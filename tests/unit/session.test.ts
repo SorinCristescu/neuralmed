@@ -9,11 +9,13 @@ const ctx: PracticeContext = {
   memberRole: "physician",
 };
 
+type FakeDb = Parameters<typeof runWithPracticeContext>[2];
+
 // Fake drizzle db: records every statement executed inside the transaction
 // callback, per transaction.
 function makeFakeDb() {
   const transactions: string[][] = [];
-  const db = {
+  const fake = {
     async transaction<T>(cb: (tx: unknown) => Promise<T>): Promise<T> {
       const executed: string[] = [];
       transactions.push(executed);
@@ -26,6 +28,8 @@ function makeFakeDb() {
       return cb(tx);
     },
   };
+  // Structural stand-in for the drizzle client; only .transaction is used.
+  const db = fake as unknown as NonNullable<FakeDb>;
   return { db, transactions };
 }
 
@@ -43,7 +47,6 @@ describe("runWithPracticeContext", () => {
         );
         return null;
       },
-      // @ts-expect-error — structural fake stands in for the drizzle client
       db,
     );
 
@@ -60,7 +63,6 @@ describe("runWithPracticeContext", () => {
   it("emits the triplet again for every new transaction", async () => {
     const { db, transactions } = makeFakeDb();
     for (let i = 0; i < 2; i++) {
-      // @ts-expect-error — structural fake
       await runWithPracticeContext(ctx, async () => null, db);
     }
     expect(transactions).toHaveLength(2);
@@ -71,12 +73,10 @@ describe("runWithPracticeContext", () => {
 
   it("propagates the callback's return value and errors", async () => {
     const { db } = makeFakeDb();
-    // @ts-expect-error — structural fake
     const value = await runWithPracticeContext(ctx, async () => 42, db);
     expect(value).toBe(42);
 
     await expect(
-      // @ts-expect-error — structural fake
       runWithPracticeContext(
         ctx,
         async () => {
