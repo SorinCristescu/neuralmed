@@ -959,7 +959,7 @@ Components: form-renderer (same schema renderer as builder preview), button-prim
 - **Patients:** separate Clerk instance (or same instance, `userType: patient` public metadata) — magic link (email) or Google OAuth; no passwords. Portal routes check `userType`.
 
 ### Provider Configuration
-- Enable Organizations; custom org roles: `physician`, `assistant`, `admin` (the owner-physician holds `physician`+`admin` in both solo practices and owner-led clinics — permissions are additive; note that `admin` grants business/operational access but never other physicians' clinical content).
+- Enable Organizations; custom org roles: `physician`, `assistant`, `admin` (the owner-physician holds `physician`+`admin` in both solo practices and owner-led clinics — permissions are additive; note that `admin` grants business/operational access but never other physicians' clinical content). *Clerk realization (TASK-003): memberships hold one role, so additivity is implemented as permission bundles — custom permissions `org:clinical:practice` + `org:business:manage`; roles `org:physician`, `org:assistant`, `org:admin`, and composite `org:owner` (clinical + business) as the org creator's default role.*
 - Webhook (svix) → `/api/webhooks/clerk`: sync `user.created`, `organizationMembership.*` into `tier1.members`.
 - Session token template includes `org_id`, `org_role` for server-side authorization.
 

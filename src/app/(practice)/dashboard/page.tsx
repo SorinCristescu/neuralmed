@@ -1,15 +1,12 @@
 import { auth, currentUser } from "@clerk/nextjs/server";
-import {
-  CreateOrganization,
-  OrganizationSwitcher,
-  UserButton,
-} from "@clerk/nextjs";
+import { OrganizationList, OrganizationSwitcher, UserButton } from "@clerk/nextjs";
 
 export const metadata = { title: "Dashboard" };
 
 // Minimal auth-aware placeholder until TASK-014 (app shell). A signed-in
-// member without an organization is prompted to create their practice —
-// the creator becomes the owner-physician (admin+physician roles).
+// member without an ACTIVE organization picks an existing practice or
+// creates one (multi-practice members possible per PRD § Auth flow); the
+// creator becomes the owner-physician.
 export default async function DashboardPage() {
   const { orgId } = await auth();
   const user = await currentUser();
@@ -18,9 +15,13 @@ export default async function DashboardPage() {
     return (
       <main className="flex flex-1 flex-col items-center justify-center gap-6 p-8">
         <p className="text-sm text-muted-foreground">
-          Creați cabinetul pentru a continua.
+          Alegeți sau creați cabinetul pentru a continua.
         </p>
-        <CreateOrganization afterCreateOrganizationUrl="/dashboard" />
+        <OrganizationList
+          hidePersonal
+          afterSelectOrganizationUrl="/dashboard"
+          afterCreateOrganizationUrl="/dashboard"
+        />
       </main>
     );
   }
