@@ -81,7 +81,7 @@
   Files: `.github/workflows/ci.yml`, `tests/isolation/tier.test.ts`, `tests/isolation/tenant.test.ts`
   Notes: typecheck, lint, vitest, migration dry-run against a shadow DB. Isolation tests per FR-032: tier1_worker → tier2 query fails; practice-A context reading practice-B rows returns empty. Runs on every PR, failure blocks merge. Verify: intentionally broken RLS policy in a branch fails CI.
 
-- [ ] **TASK-014** — Base app shell: role-aware navigation + PWA manifest
+- [ ] **TASK-014** — Base app shell: role-aware navigation + PWA manifest *(code complete + locally verified 2026-07-06; OPEN pending Vercel deploy — needs `vercel login`)*
   Files: `src/app/(practice)/layout.tsx`, `src/components/features/nav/Sidebar.tsx`, `src/app/manifest.ts`, `public/icons/*`
   Notes: Sidebar per role (physician: Dashboard/Schedule/Patients/Forms/Reports/Settings; assistant: no Patients-clinical/Forms; admin variant). PWA manifest (standalone, ro locale). Deploy to Vercel (fra1) + staging Supabase. Verify: deployed URL installable as PWA; nav renders per role.
 

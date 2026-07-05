@@ -1,5 +1,16 @@
 import { auth } from "@clerk/nextjs/server";
 
+import { Sidebar, type NavRole } from "@/components/features/nav/Sidebar";
+
+// Clerk org role -> nav role. org:owner is the owner-physician (composite
+// clinical+business role), so it gets the physician nav.
+const NAV_ROLE: Record<string, NavRole> = {
+  "org:owner": "physician",
+  "org:physician": "physician",
+  "org:assistant": "assistant",
+  "org:admin": "admin",
+};
+
 // Structural guard for the whole (practice) group: even if a new page's URL
 // is missing from the proxy route matcher, it can never render for an
 // unauthenticated visitor. Org-membership routing stays in src/proxy.ts.
@@ -8,9 +19,23 @@ export default async function PracticeLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const { isAuthenticated, redirectToSignIn } = await auth();
+  const { isAuthenticated, redirectToSignIn, orgId, orgRole } = await auth();
   if (!isAuthenticated) {
     return redirectToSignIn();
   }
-  return children;
+
+  // No active practice yet: the dashboard renders the org-onboarding flow
+  // full-screen — no sidebar.
+  if (!orgId) {
+    return children;
+  }
+
+  const role = NAV_ROLE[orgRole ?? ""] ?? "assistant";
+
+  return (
+    <div className="flex min-h-screen">
+      <Sidebar role={role} />
+      <div className="flex flex-1 flex-col">{children}</div>
+    </div>
+  );
 }
