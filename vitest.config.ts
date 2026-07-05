@@ -8,7 +8,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: ["tests/**/*.test.ts"],
+    include: ["tests/unit/**/*.test.ts"],
     // Inert connection strings: the db clients validate these at import
     // time but postgres-js opens no socket until a query runs — unit tests
     // never touch a real database.

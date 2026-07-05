@@ -13,3 +13,5 @@ the session context helper (`withPracticeContext`, TASK-009).
 
 - src/lib/db/session.ts
 - scripts/db-smoke.ts
+- tests/isolation/tier.test.ts
+- tests/isolation/tenant.test.ts

@@ -25,6 +25,14 @@ CREATE SCHEMA IF NOT EXISTS audit;  -- immutable access log
 -- ---------------------------------------------------------------------------
 DO $$
 BEGIN
+  -- PostgREST roles exist on hosted Supabase; create NOLOGIN stand-ins on
+  -- vanilla Postgres (CI shadow DB) so the REVOKEs below are portable.
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    CREATE ROLE anon NOLOGIN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    CREATE ROLE authenticated NOLOGIN;
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tier1_worker') THEN
     CREATE ROLE tier1_worker LOGIN;
   END IF;

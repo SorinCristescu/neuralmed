@@ -1,0 +1,81 @@
+# NeuralMed CI (TASK-013). Blocking gates on every PR: typecheck, lint,
+# unit tests, migration dry-run, and the FR-032 isolation suite against a
+# hermetic Postgres — cross-tier and cross-tenant attempts MUST fail.
+# Configure branch protection so this workflow is required for merge.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: ci
+      PGDATABASE: postgres
+      # Worker connections point at the service container.
+      DATABASE_URL_TIER1: postgresql://tier1_worker:ci_tier1@localhost:5432/postgres
+      DATABASE_URL_TIER2: postgresql://tier2_worker:ci_tier2@localhost:5432/postgres
+      DATABASE_URL_AUDIT: postgresql://audit_writer:ci_audit@localhost:5432/postgres
+      # Build-time stand-ins: Clerk only checks key FORMAT at build; no
+      # network calls. Runtime keys are Vercel env, never CI.
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_Y2xlcmsuZXhhbXBsZS5jb20k
+      CLERK_SECRET_KEY: sk_test_ci_placeholder
+      INNGEST_DEV: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Lint (includes tier2 import boundary)
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Migration dry-run (shadow DB)
+        run: |
+          for f in db/migrations/*.sql; do
+            echo "applying $f"
+            psql -v ON_ERROR_STOP=1 -f "$f"
+          done
+
+      - name: Provision worker credentials
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          ALTER ROLE tier1_worker WITH PASSWORD 'ci_tier1';
+          ALTER ROLE tier2_worker WITH PASSWORD 'ci_tier2';
+          ALTER ROLE audit_writer WITH PASSWORD 'ci_audit';
+          SQL
+
+      - name: Isolation tests (FR-032 — blocking)
+        run: npm run test:isolation
+
+      - name: Build
+        run: npm run build
