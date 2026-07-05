@@ -37,7 +37,7 @@ export default function SignUpPage() {
     const { error: ssoError } = await signUp.sso({
       strategy: "oauth_google",
       redirectUrl: "/dashboard",
-      redirectCallbackUrl: "/sign-up",
+      redirectCallbackUrl: "/sso-callback",
     });
     if (ssoError) {
       setError(ssoError.longMessage ?? ssoError.message);
@@ -116,8 +116,8 @@ export default function SignUpPage() {
     return (
       <main className="flex flex-1 flex-col items-center justify-center bg-background p-8">
         <NMCard className="w-full max-w-sm">
-          <NMCardHeader>
-            <NMCardTitle>Verificați emailul</NMCardTitle>
+          <NMCardHeader className="text-center">
+            <NMCardTitle className="text-3xl">Verificați emailul</NMCardTitle>
             <NMCardDescription>
               Am trimis un cod de verificare la {email}.
             </NMCardDescription>
@@ -161,8 +161,8 @@ export default function SignUpPage() {
   return (
     <main className="flex flex-1 flex-col items-center justify-center bg-background p-8">
       <NMCard className="w-full max-w-sm">
-        <NMCardHeader>
-          <NMCardTitle>Creați contul</NMCardTitle>
+        <NMCardHeader className="text-center">
+          <NMCardTitle className="text-3xl">Creați contul</NMCardTitle>
           <NMCardDescription>
             Contul dumneavoastră de medic — cabinetul se creează imediat după
             autentificare.

@@ -38,7 +38,9 @@ function NMLabel({
   );
 }
 
-// Field = label + control + hint/error line, per the DS Input spec.
+// Field = label + control + hint/error line, per the DS Input spec. The
+// error message is announced (role="alert") and associated to the control
+// via aria-describedby; children get aria-invalid when in error.
 function NMField({
   label,
   htmlFor,
@@ -54,12 +56,23 @@ function NMField({
   children: React.ReactNode;
   className?: string;
 }) {
+  const messageId = htmlFor ? `${htmlFor}-message` : undefined;
+  const describedChildren =
+    htmlFor && React.isValidElement<Record<string, unknown>>(children)
+      ? React.cloneElement(children, {
+          "aria-invalid": error ? true : undefined,
+          "aria-describedby": error || hint ? messageId : undefined,
+        })
+      : children;
+
   return (
     <div className={cn("grid gap-2", className)}>
       {label && <NMLabel htmlFor={htmlFor}>{label}</NMLabel>}
-      {children}
+      {describedChildren}
       {(error || hint) && (
         <p
+          id={messageId}
+          role={error ? "alert" : undefined}
           className={cn(
             "font-mono text-xs uppercase tracking-[0.04em]",
             error ? "text-destructive" : "text-faint",

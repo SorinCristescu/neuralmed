@@ -37,7 +37,7 @@ export default function SignInPage() {
     const { error: ssoError } = await signIn.sso({
       strategy: "oauth_google",
       redirectUrl: "/dashboard",
-      redirectCallbackUrl: "/sign-in",
+      redirectCallbackUrl: "/sso-callback",
     });
     // On success the browser navigates to Google; we only return on failure.
     if (ssoError) {
@@ -115,8 +115,8 @@ export default function SignInPage() {
     return (
       <main className="flex flex-1 flex-col items-center justify-center bg-background p-8">
         <NMCard className="w-full max-w-sm">
-          <NMCardHeader>
-            <NMCardTitle>Verificați emailul</NMCardTitle>
+          <NMCardHeader className="text-center">
+            <NMCardTitle className="text-3xl">Verificați emailul</NMCardTitle>
             <NMCardDescription>
               Am trimis un cod de conectare la {email}.
             </NMCardDescription>
@@ -160,8 +160,8 @@ export default function SignInPage() {
   return (
     <main className="flex flex-1 flex-col items-center justify-center bg-background p-8">
       <NMCard className="w-full max-w-sm">
-        <NMCardHeader>
-          <NMCardTitle>Autentificare</NMCardTitle>
+        <NMCardHeader className="text-center">
+          <NMCardTitle className="text-3xl">Autentificare</NMCardTitle>
           <NMCardDescription>
             Intrați în contul NeuralMed al cabinetului.
           </NMCardDescription>
