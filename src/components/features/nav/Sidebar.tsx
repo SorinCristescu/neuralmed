@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { OrgSwitcher } from "@/components/features/org/org-switcher";
+import { UserCard } from "@/components/features/user/user-card";
 import { cn } from "@/lib/utils";
 
 export type NavRole = "physician" | "assistant" | "admin";
@@ -17,6 +19,7 @@ const NAV: Record<NavRole, NavItem[]> = {
     { href: "/patients", label: "Pacienți" },
     { href: "/forms", label: "Formulare" },
     { href: "/reports", label: "Rapoarte" },
+    { href: "/account", label: "Cont cabinet" },
     { href: "/settings", label: "Setări" },
   ],
   assistant: [
@@ -28,6 +31,7 @@ const NAV: Record<NavRole, NavItem[]> = {
   admin: [
     { href: "/dashboard", label: "Azi" },
     { href: "/reports", label: "Rapoarte" },
+    { href: "/account", label: "Cont cabinet" },
     { href: "/settings", label: "Setări" },
   ],
 };
@@ -38,11 +42,7 @@ export function Sidebar({ role }: { role: NavRole }) {
       data-role={role}
       className="flex w-52 shrink-0 flex-col border-r border-border bg-surface-card"
     >
-      <div className="border-b border-border p-4">
-        <span className="font-sans text-lg font-bold tracking-tight text-primary">
-          NeuralMed
-        </span>
-      </div>
+      <OrgSwitcher />
       <nav aria-label="Navigare principală" className="flex flex-1 flex-col p-2">
         {NAV[role].map((item) => (
           <Link
@@ -57,6 +57,7 @@ export function Sidebar({ role }: { role: NavRole }) {
           </Link>
         ))}
       </nav>
+      <UserCard />
     </aside>
   );
 }
