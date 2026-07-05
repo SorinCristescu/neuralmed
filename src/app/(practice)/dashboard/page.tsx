@@ -1,5 +1,7 @@
 import { auth, currentUser } from "@clerk/nextjs/server";
-import { OrganizationList, OrganizationSwitcher, UserButton } from "@clerk/nextjs";
+import { OrganizationSwitcher, UserButton } from "@clerk/nextjs";
+
+import { OrgOnboarding } from "./org-onboarding";
 
 export const metadata = { title: "Dashboard" };
 
@@ -12,18 +14,7 @@ export default async function DashboardPage() {
   const user = await currentUser();
 
   if (!orgId) {
-    return (
-      <main className="flex flex-1 flex-col items-center justify-center gap-6 p-8">
-        <p className="text-sm text-muted-foreground">
-          Alegeți sau creați cabinetul pentru a continua.
-        </p>
-        <OrganizationList
-          hidePersonal
-          afterSelectOrganizationUrl="/dashboard"
-          afterCreateOrganizationUrl="/dashboard"
-        />
-      </main>
-    );
+    return <OrgOnboarding />;
   }
 
   return (
