@@ -9,7 +9,9 @@ import { cn } from "@/lib/utils";
 // border and tints to the warm-gray surface. Disabled = surface-deep bg +
 // faint text — never opacity.
 const nmButtonVariants = cva(
-  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-none border font-mono font-medium uppercase tracking-[0.04em] whitespace-nowrap transition-colors duration-150 ease-out outline-none select-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring disabled:pointer-events-none disabled:cursor-default disabled:border-surface-deep disabled:bg-surface-deep disabled:text-faint [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  // Disabled keeps each variant's own colors (indigo primary stays indigo)
+  // at reduced opacity — CTAs never fall back to a gray fill.
+  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-none border font-mono font-medium uppercase tracking-[0.04em] whitespace-nowrap transition-colors duration-150 ease-out outline-none select-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring disabled:pointer-events-none disabled:cursor-default disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
