@@ -1,0 +1,21 @@
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  resolve: {
+    alias: {
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
+    },
+  },
+  test: {
+    include: ["tests/**/*.test.ts"],
+    // Inert connection strings: the db clients validate these at import
+    // time but postgres-js opens no socket until a query runs — unit tests
+    // never touch a real database.
+    env: {
+      DATABASE_URL_TIER1: "postgresql://unit:unit@localhost:5432/unit",
+      DATABASE_URL_TIER2: "postgresql://unit:unit@localhost:5432/unit",
+      DATABASE_URL_AUDIT: "postgresql://unit:unit@localhost:5432/unit",
+    },
+  },
+});
