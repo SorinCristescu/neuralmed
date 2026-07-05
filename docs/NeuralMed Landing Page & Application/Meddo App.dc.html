@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="_ds/neuralmed-design-system-d40ecad8-f129-49e4-8115-7c0b10b25887/tokens/fonts.css">
+  <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap">
+  <link rel="stylesheet" href="_ds/neuralmed-design-system-d40ecad8-f129-49e4-8115-7c0b10b25887/tokens/colors.css">
+  <link rel="stylesheet" href="_ds/neuralmed-design-system-d40ecad8-f129-49e4-8115-7c0b10b25887/tokens/typography.css">
+  <link rel="stylesheet" href="_ds/neuralmed-design-system-d40ecad8-f129-49e4-8115-7c0b10b25887/tokens/spacing.css">
+  <link rel="stylesheet" href="_ds/neuralmed-design-system-d40ecad8-f129-49e4-8115-7c0b10b25887/tokens/effects.css">
+  <link rel="stylesheet" href="_ds/neuralmed-design-system-d40ecad8-f129-49e4-8115-7c0b10b25887/tokens/base.css">
+  <link rel="stylesheet" href="_ds/neuralmed-design-system-d40ecad8-f129-49e4-8115-7c0b10b25887/styles.css">
+  <script src="_ds/neuralmed-design-system-d40ecad8-f129-49e4-8115-7c0b10b25887/_ds_bundle.js"></script>
+  <style>
+    body{margin:0;background:#ffffff;-webkit-font-smoothing:antialiased}
+    @keyframes nmWave{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+    [data-wavebar]{display:inline-block;width:3px;height:12px;background:#4a6af6;transform-origin:center;animation:nmWave 3s ease-in-out infinite}
+    [data-wavebar]:nth-child(2){animation-delay:-1s}
+    [data-wavebar]:nth-child(3){animation-delay:-2s}
+    #ask-panel[data-open="0"]{display:none!important}
+    #ask-launcher[data-open="1"]{display:none!important}
+    #ask-panel[data-ptt="1"] [data-wavebar]{animation-duration:.5s;background:#ffffff}
+    @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+  </style>
+</helmet>
+<div style="display:flex;flex-direction:column;height:100vh;background:#ffffff;color:#202020">
+
+  <!-- ===== Header ===== -->
+  <header style="display:flex;align-items:center;gap:16px;height:56px;padding:0 20px;border-bottom:1px solid #202020;flex:none;box-sizing:border-box">
+    <span style="font-family:'Satoshi',var(--font-display);font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#4a6af6">NeuralMed</span>
+    <span style="font-family:var(--font-mono);font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:#616060;border-left:1px dashed #c5c2bd;padding-left:16px">Clinica Dr. Mărculescu — București</span>
+    <span style="font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:{{ tierColor }};border:1px solid {{ tierColor }};padding:4px 8px">{{ tierLabel }}</span>
+    <span style="margin-left:auto;display:flex;align-items:center;gap:12px">
+      <span style="font-family:var(--font-mono);font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:#3d3b3b">Dr. Elena Mărculescu</span>
+      <span style="width:28px;height:28px;background:#202020;color:#ffffff;display:inline-flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:11px">EM</span>
+    </span>
+  </header>
+
+  <div style="display:flex;flex:1;min-height:0">
+    <!-- ===== Sidebar ===== -->
+    <nav style="width:196px;flex:none;border-right:1px solid #202020;display:flex;flex-direction:column;padding:14px 0;box-sizing:border-box">
+      <sc-for list="{{ navItems }}" as="nv" hint-placeholder-count="6">
+        <button onClick="{{ nv.go }}" style="text-align:left;border:none;border-left:2px solid {{ nv.edge }};background:{{ nv.bg }};cursor:pointer;padding:11px 16px;font-family:var(--font-mono);font-size:12px;font-weight:500;letter-spacing:.05em;text-transform:uppercase;color:{{ nv.color }};transition:background .15s ease-out">{{ nv.label }}</button>
+      </sc-for>
+      <div style="margin:auto 16px 6px;border-top:1px dashed #c5c2bd;padding-top:12px">
+        <p style="font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:#9e9e9e;line-height:1.6;margin:0">Asistent automat — decizia clinică aparține medicului.</p>
+      </div>
+    </nav>
+
+    <!-- ===== Main ===== -->
+    <main style="flex:1;overflow:auto;background:{{ mainBg }};box-sizing:border-box">
+
+      <!-- ============ 1 · DASHBOARD ============ -->
+      <sc-if value="{{ isAzi }}" hint-placeholder-val="{{ true }}">
+        <div data-screen-label="Dashboard" style="padding:26px 30px;max-width:1180px">
+          <div style="display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin-bottom:20px">
+            <h1 style="font-family:var(--font-display);font-size:30px;font-weight:700;letter-spacing:-0.02em;margin:0">Marți, 7 iulie</h1>
+            <span style="font-family:var(--font-mono);font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#616060">6 pacienți · 3 note de confirmat · 1 escaladare</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:1px solid #202020;margin-bottom:24px">
+            <div style="padding:18px;border-right:1px solid #dedcda;position:relative">
+              <div style="position:absolute;top:-1px;left:-1px;width:12px;height:12px;border-top:2px solid #e65800;border-left:2px solid #e65800"></div>
+              <div style="font-family:var(--font-display);font-size:34px;font-weight:700;letter-spacing:-0.02em">3</div>
+              <div style="font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#e65800;margin-top:4px">■ Note în așteptarea semnăturii</div>
+            </div>
+            <div style="padding:18px;border-right:1px solid #dedcda">
+              <div style="font-family:var(--font-display);font-size:34px;font-weight:700;letter-spacing:-0.02em">12</div>
+              <div style="font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#4a6af6;margin-top:4px">▶ Pacienți cronici scadenți la recall</div>
+            </div>
+            <div style="padding:18px;border-right:1px solid #dedcda">
+              <div style="font-family:var(--font-display);font-size:34px;font-weight:700;letter-spacing:-0.02em">2</div>
+              <div style="font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#8a6100;margin-top:4px">▲ Alerte facturare — cer o decizie</div>
+            </div>
+            <div style="padding:18px">
+              <div style="font-family:var(--font-display);font-size:34px;font-weight:700;letter-spacing:-0.02em">98%</div>
+              <div style="font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#616060;margin-top:4px">○ Reamintiri livrate automat</div>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:24px;align-items:start">
+            <div style="border:1px solid #202020">
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #202020;background:#f2f0ee">
+                <span style="font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#202020">Programul de azi</span>
+                <span style="font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#9e9e9e">Doar pacienții tăi</span>
+              </div>
+              <sc-for list="{{ schedule }}" as="ap" hint-placeholder-count="6">
+                <div style="display:grid;grid-template-columns:56px 1fr auto;gap:14px;align-items:center;padding:12px 16px;border-bottom:1px dashed #dedcda">
+                  <span style="font-family:var(--font-mono);font-size:13px;font-weight:700;color:#202020">{{ ap.time }}</span>
+                  <span style="display:flex;flex-direction:column;gap:2px">
+                    <span style="font-family:var(--font-display);font-size:15px;font-weight:600;letter-spacing:-0.01em">{{ ap.name }}</span>
+                    <span style="font-family:var(--font-mono);font-size:11px;color:#616060">{{ ap.service }}</span>
+                  </span>
+                  <span style="font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:{{ ap.chipColor }};border:1px solid {{ ap.chipColor }};padding:4px 8px;white-space:nowrap">{{ ap.chipGlyph }} {{ ap.chipLabel }}</span>
+                </div>
+              </sc-for>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:24px">
+              <div style="border:1px solid #202020">
+                <div style="padding:12px 16px;border-bottom:1px solid #202020;background:#f2f0ee">
+                  <span style="font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase">De confirmat acum</span>
+                </div>
+                <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+                  <button onClick="{{ goScrib }}" style="display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid #e65800;background:#ffffff;padding:12px 14px;cursor:pointer;text-align:left" style-hover="background:#f2f0ee">
+                    <span style="font-family:var(--font-mono);font-size:12px;color:#202020">Notă consult — M. Ionescu, 09:00</span>
+                    <span style="font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;color:#e65800;white-space:nowrap">■ SEMNEAZĂ →</span>
+                  </button>
+                  <button onClick="{{ openAsk }}" style="display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid #e65800;background:#ffffff;padding:12px 14px;cursor:pointer;text-align:left" style-hover="background:#f2f0ee">
+                    <span style="font-family:var(--font-mono);font-size:12px;color:#202020">Reprogramare propusă — D. Stancu, 14:30</span>
+                    <span style="font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;color:#e65800;white-space:nowrap">■ DECIDE →</span>
+                  </button>
+                </div>
+              </div>
+              <div style="border:1px solid #202020">
+                <div style="padding:12px 16px;border-bottom:1px solid #202020;background:#f2f0ee">
+                  <span style="font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase">Recall cronici</span>
+                </div>
+                <div style="padding:14px 16px">
+                  <p style="font-family:var(--font-mono);font-size:12px;line-height:1.6;color:#3d3b3b;margin:0 0 12px">12 pacienți cu HTA/FiA fără vizită de peste 6 luni. Campania îi contactează pe WhatsApp, în numele tău.</p>
+                  <sc-if value="{{ campaignOff }}" hint-placeholder-val="{{ true }}">
+                    <button onClick="{{ startCampaign }}" style="width:100%;border:1px solid #4a6af6;background:#4a6af6;color:#ffffff;padding:11px 14px;cursor:pointer;font-family:var(--font-mono);font-size:11px;letter-spacing:.05em;text-transform:uppercase" style-hover="opacity:.9">▶ Activează campania de recall</button>
+                  </sc-if>
+                  <sc-if value="{{ campaignOn }}" hint-placeholder-val="{{ false }}">
+                    <div style="border:1px dashed #4a6af6;padding:11px 14px;font-family:var(--font-mono);font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:#4a6af6">○ Campanie activă — execut automat</div>
+                  </sc-if>
+                  <p style="font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:#9e9e9e;margin:10px 0 0">▶ Tu declanșezi · execuția e automată</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- ============ 2 · SCRIBE REVIEW ============ -->
+      <sc-if value="{{ isScrib }}" hint-placeholder-val="{{ false }}">
+        <div data-screen-label="Scribe review" style="padding:26px 30px;max-width:900px">
+          <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap">
+            <h1 style="font-family:var(--font-display);font-size:30px;font-weight:700;letter-spacing:-0.02em;margin:0">M. Ionescu — 09:00</h1>
+            <span style="font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:{{ signedChipColor }};border:1px solid {{ signedChipColor }};padding:4px 8px">{{ signedChipLabel }}</span>
+            <span style="margin-left:auto;font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:#9e9e9e">Audio 11:42 · consimțământ afișat</span>
+          </div>
+          <p style="font-family:var(--font-mono);font-size:12.5px;line-height:1.65;color:#616060;margin:14px 0 20px;border-left:2px solid #e65800;padding-left:12px;max-width:640px">Ciornă extrasă din consultație, pe formularul tău. Eu am schițat — nimic nu intră în fișă până nu confirmi fiecare câmp și semnezi. <span style="color:#e65800">■ Confirmare obligatorie, câmp cu câmp.</span></p>
+          <div style="border:1px solid #202020">
+            <sc-for list="{{ scribeFields }}" as="f" hint-placeholder-count="5">
+              <div style="display:grid;grid-template-columns:190px 1fr 130px;gap:16px;padding:16px;border-bottom:1px solid #dedcda;background:{{ f.rowBg }};align-items:start;transition:background .15s ease-out">
+                <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start">
+                  <span style="font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#616060">{{ f.label }}</span>
+                  <sc-if value="{{ f.typed }}" hint-placeholder-val="{{ false }}">
+                    <span style="font-family:var(--font-mono);font-size:9px;letter-spacing:.05em;text-transform:uppercase;color:#e65800;border:1px solid #e65800;padding:3px 6px">■ Doar autocomplete ICD-10</span>
+                  </sc-if>
+                </div>
+                <div>
+                  <p style="font-family:var(--font-mono);font-size:13.5px;line-height:1.6;margin:0;color:#202020">{{ f.value }}</p>
+                  <span style="font-family:var(--font-mono);font-size:9px;letter-spacing:.05em;text-transform:uppercase;color:{{ f.srcColor }}">{{ f.srcLabel }}</span>
+                </div>
+                <button onClick="{{ f.toggle }}" style="justify-self:end;border:1px solid {{ f.btnBorder }};background:{{ f.btnBg }};color:{{ f.btnColor }};padding:9px 14px;cursor:pointer;font-family:var(--font-mono);font-size:11px;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap" style-hover="opacity:.85">{{ f.btnLabel }}</button>
+              </div>
+            </sc-for>
+            <div style="padding:14px 16px;background:#f2f0ee;border-bottom:1px solid #dedcda;display:flex;align-items:center;justify-content:space-between;gap:12px">
+              <span style="font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#202020">Rp — Prescripție</span>
+              <span style="font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:#e65800">■ Confirmare doar linie cu linie — nu există „confirmă tot”</span>
+            </div>
+            <sc-for list="{{ medLines }}" as="m" hint-placeholder-count="2">
+              <div style="display:grid;grid-template-columns:190px 1fr 130px;gap:16px;padding:16px;border-bottom:1px solid #dedcda;background:{{ m.rowBg }};align-items:center">
+                <span style="font-family:var(--font-mono);font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:#616060">{{ m.rp }}</span>
+                <div>
+                  <p style="font-family:var(--font-mono);font-size:13.5px;margin:0;color:#202020">{{ m.text }}</p>
+                  <span style="font-family:var(--font-mono);font-size:11px;color:#616060">{{ m.dose }}</span>
+                </div>
+                <button onClick="{{ m.toggle }}" style="justify-self:end;border:1px solid {{ m.btnBorder }};background:{{ m.btnBg }};color:{{ m.btnColor }};padding:9px 14px;cursor:pointer;font-family:var(--font-mono);font-size:11px;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap" style-hover="opacity:.85">{{ m.btnLabel }}</button>
+              </div>
+            </sc-for>
+          </div>
+          <div style="margin-top:18px;display:flex;flex-direction:column;gap:8px">
+            <x-import component-from-global-scope="NeuralMedDesignSystem_d40eca.Button" variant="primary" size="bar" arrow="{{ true }}" disabled="{{ signDisabled }}" onClick="{{ openSignDialog }}" hint-size="100%,52px">{{ signLabel }}</x-import>
+            <p style="font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:#9e9e9e;margin:0">{{ signHint }}</p>
+          </div>
+          <x-import component-from-global-scope="NeuralMedDesignSystem_d40eca.Dialog" open="{{ signDialogOpen }}" title="Semnează nota clinică" confirm-label="Semnează nota" cancel-label="Mai editez" onConfirm="{{ doSign }}" onClose="{{ closeSignDialog }}" hint-size="0px,0px">Nota intră în fișa pacientului M. Ionescu sub semnătura ta. Follow-up-ul, recall-ul și raportarea CNAS se generează automat din ea.</x-import>
+        </div>
+      </sc-if>
+
+      <!-- ============ 3 · FORM BUILDER ============ -->
+      <sc-if value="{{ isForms }}" hint-placeholder-val="{{ false }}">
+        <div data-screen-label="Form builder" style="padding:26px 30px;max-width:1180px">
+          <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:18px">
+            <h1 style="font-family:var(--font-display);font-size:30px;font-weight:700;letter-spacing:-0.02em;margin:0">Formular consult cardiologie</h1>
+            <span style="font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#7c58e8;border:1px solid #7c58e8;padding:4px 8px">◇ {{ schemaLabel }}</span>
+            <span style="margin-left:auto;font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:#9e9e9e">Fiecare tip de câmp își poartă comportamentul de siguranță</span>
+          </div>
+          <div style="display:grid;grid-template-columns:300px 1fr;gap:24px;align-items:start">
+            <div style="border:1px solid #202020">
+              <div style="padding:12px 16px;border-bottom:1px solid #202020;background:#f2f0ee">
+                <span style="font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase">Paletă de câmpuri</span>
+              </div>
+              <sc-for list="{{ palette }}" as="p" hint-placeholder-count="6">
+                <button onClick="{{ p.add }}" style="display:flex;flex-direction:column;gap:5px;width:100%;text-align:left;border:none;border-bottom:1px dashed #dedcda;background:#ffffff;padding:13px 16px;cursor:pointer" style-hover="background:#f2f0ee">
+                  <span style="display:flex;justify-content:space-between;gap:10px;width:100%">
+                    <span style="font-family:var(--font-mono);font-size:12.5px;font-weight:500;color:#202020">{{ p.name }}</span>
+                    <span style="font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;color:#9e9e9e">+ adaugă</span>
+                  </span>
+                  <span style="font-family:var(--font-mono);font-size:9.5px;letter-spacing:.05em;text-transform:uppercase;color:{{ p.chipColor }}">{{ p.chipGlyph }} {{ p.chipLabel }}</span>
+                </button>
+              </sc-for>
+              <p style="font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:#9e9e9e;line-height:1.6;margin:0;padding:12px 16px">Siguranța e în tip, nu în opțiuni — un formular nesigur nu se poate construi.</p>
+            </div>
+            <div style="border:1px solid #202020">
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #202020;background:#f2f0ee">
+                <span style="font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase">Schema formularului</span>
+                <span style="font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:#616060">{{ fieldCount }} câmpuri</span>
+              </div>
+              <sc-for list="{{ canvasFields }}" as="c" hint-placeholder-count="5">
+                <div style="display:grid;grid-template-columns:28px 1fr auto;gap:14px;align-items:center;padding:14px 16px;border-bottom:1px dashed #dedcda">
+                  <span style="font-family:var(--font-mono);font-size:11px;color:#c5c2bd">⠿</span>
+                  <span style="display:flex;flex-direction:column;gap:3px">
+                    <span style="font-family:var(--font-mono);font-size:13px;font-weight:500;color:#202020">{{ c.name }}</span>
+                    <span style="font-family:var(--font-mono);font-size:10px;color:#616060">{{ c.hint }}</span>
+                  </span>
+                  <span style="font-family:var(--font-mono);font-size:9.5px;letter-spacing:.05em;text-transform:uppercase;color:{{ c.chipColor }};border:1px solid {{ c.chipColor }};padding:4px 8px;white-space:nowrap">{{ c.chipGlyph }} {{ c.chipLabel }}</span>
+                </div>
+              </sc-for>
+              <div style="padding:16px;display:flex;flex-direction:column;gap:8px">
+                <x-import component-from-global-scope="NeuralMedDesignSystem_d40eca.Button" variant="dark" size="bar" disabled="{{ published }}" onClick="{{ openPublishDialog }}" hint-size="100%,48px">{{ publishLabel }}</x-import>
+                <p style="font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:#7c58e8;margin:0">◇ Confirmare unică de configurare — versiunea devine activă pentru consulturile viitoare</p>
+              </div>
+            </div>
+          </div>
+          <x-import component-from-global-scope="NeuralMedDesignSystem_d40eca.Dialog" open="{{ publishDialogOpen }}" title="Publică schema v2.1" confirm-label="Publică versiunea" cancel-label="Înapoi" onConfirm="{{ doPublish }}" onClose="{{ closePublishDialog }}" hint-size="0px,0px">Confirmare de configurare (o singură dată): v2.1 devine schema activă. Notele semnate pe v2.0 rămân neatinse, cu versiunea lor.</x-import>
+        </div>
+      </sc-if>
+
+      <!-- ============ 4 · ASK MEDDO IN ACTION ============ -->
+      <sc-if value="{{ isAsk }}" hint-placeholder-val="{{ false }}">
+        <div data-screen-label="Ask Meddo" style="padding:26px 30px;max-width:1180px">
+          <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:18px">
+            <h1 style="font-family:var(--font-display);font-size:30px;font-weight:700;letter-spacing:-0.02em;margin:0">Ava — asistentul tău</h1>
+            <span style="font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#616060;border:1px solid #616060;padding:4px 8px">Automat — nu o persoană</span>
+            <span style="margin-left:auto;font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:#9e9e9e">Doar pacienții tăi, agenda ta, activitatea ta</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:24px;align-items:start">
+            <div style="border:1px solid #202020;display:flex;flex-direction:column">
+              <div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #202020;background:#202020">
+                <span style="display:inline-flex;align-items:center;gap:3px;height:12px"><span data-wavebar style="background:#ffffff"></span><span data-wavebar style="background:#ffffff"></span><span data-wavebar style="background:#ffffff"></span></span>
+                <span style="font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#ffffff">Conversație</span>
+                <span style="margin-left:auto;font-family:var(--font-mono);font-size:9px;letter-spacing:.05em;text-transform:uppercase;color:#9e9e9e">Răspuns clinic: pe ecran, implicit</span>
+              </div>
+              <div style="padding:18px;display:flex;flex-direction:column;gap:14px">
+                <div style="align-self:flex-end;max-width:78%;border:1px solid #202020;padding:10px 14px;font-family:var(--font-mono);font-size:13px;color:#202020">Cine e pacientul de la 15:00?</div>
+                <div style="align-self:flex-start;max-width:88%;background:#f2f0ee;padding:14px 16px">
+                  <div style="font-family:var(--font-mono);font-size:9px;letter-spacing:.05em;text-transform:uppercase;color:#9e9e9e;margin-bottom:8px">○ Răspuns automat, doar citire — afișat, nu rostit</div>
+                  <div style="font-family:var(--font-display);font-size:16px;font-weight:600;letter-spacing:-0.01em">15:00 — Elena Marinescu</div>
+                  <div style="font-family:var(--font-mono);font-size:11px;letter-spacing:.03em;color:#616060;margin-top:4px">Control HTA · a confirmat ieri · ultima vizită: 12 mai</div>
+                </div>
+                <div style="align-self:flex-end;max-width:78%;border:1px solid #202020;padding:10px 14px;font-family:var(--font-mono);font-size:13px;color:#202020">Anulează ora de la 14:30 și reprogramează pacientul.</div>
+                <div style="align-self:flex-start;max-width:88%;border:2px solid #e65800;background:#ffffff">
+                  <div style="display:flex;justify-content:space-between;gap:10px;background:#e65800;padding:8px 14px">
+                    <span style="font-family:var(--font-mono);font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:#ffffff">■ Propunere — nimic nu se execută fără tine</span>
+                  </div>
+                  <div style="padding:14px 16px">
+                    <p style="font-family:var(--font-mono);font-size:12.5px;line-height:1.6;margin:0 0 4px;color:#202020">D. Stancu, 14:30 → <strong>joi, 11:00</strong> (prima ta fereastră)</p>
+                    <p style="font-family:var(--font-mono);font-size:11px;line-height:1.6;margin:0 0 12px;color:#616060">Sun pacientul, confirm reprogramarea, actualizez calendarul — după click-ul tău.</p>
+                    <sc-if value="{{ proposalPending }}" hint-placeholder-val="{{ true }}">
+                      <div style="display:flex;gap:8px">
+                        <button onClick="{{ confirmProposal }}" style="flex:1;border:1px solid #4a6af6;background:#4a6af6;color:#ffffff;padding:10px 14px;cursor:pointer;font-family:var(--font-mono);font-size:11px;letter-spacing:.05em;text-transform:uppercase" style-hover="opacity:.9">Confirmă</button>
+                        <button onClick="{{ rejectProposal }}" style="flex:1;border:1px solid #202020;background:#ffffff;color:#202020;padding:10px 14px;cursor:pointer;font-family:var(--font-mono);font-size:11px;letter-spacing:.05em;text-transform:uppercase" style-hover="background:#f2f0ee">Respinge</button>
+                      </div>
+                    </sc-if>
+                    <sc-if value="{{ proposalDone }}" hint-placeholder-val="{{ false }}">
+                      <div style="border:1px dashed #4a6af6;padding:10px 14px;font-family:var(--font-mono);font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:#4a6af6">✓ Executat — pacient sunat · calendar actualizat</div>
+                    </sc-if>
+                    <sc-if value="{{ proposalRejected }}" hint-placeholder-val="{{ false }}">
+                      <div style="border:1px dashed #9e9e9e;padding:10px 14px;font-family:var(--font-mono);font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:#616060">× Respins — nu am făcut nimic</div>
+                    </sc-if>
+                  </div>
+                </div>
+              </div>
+              <div style="margin-top:auto;display:flex;gap:0;border-top:1px solid #202020">
+                <button onMouseDown="{{ pttDown }}" onMouseUp="{{ pttUp }}" onMouseLeave="{{ pttUp }}" style="flex:none;display:inline-flex;align-items:center;gap:10px;border:none;border-right:1px solid #202020;background:{{ pttBg }};color:{{ pttColor }};padding:0 18px;height:52px;cursor:pointer;font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase">
+                  <span style="display:inline-flex;align-items:center;gap:3px;height:12px"><span data-wavebar style="background:{{ pttWave }}"></span><span data-wavebar style="background:{{ pttWave }}"></span><span data-wavebar style="background:{{ pttWave }}"></span></span>
+                  {{ pttLabel }}
+                </button>
+                <input placeholder="Scrie-mi sau ține apăsat pentru voce…" style="flex:1;border:none;outline-color:#005fcc;padding:0 16px;height:52px;font-family:var(--font-mono);font-size:13px;color:#202020;background:#ffffff;box-sizing:border-box">
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:16px">
+              <div style="border:1px dashed #c5c2bd;padding:16px;position:relative">
+                <div style="position:absolute;top:-1px;left:-1px;width:12px;height:12px;border-top:2px solid #4a6af6;border-left:2px solid #4a6af6"></div>
+                <div style="font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#202020;margin-bottom:6px">Push-to-talk, implicit</div>
+                <p style="font-family:var(--font-mono);font-size:11.5px;line-height:1.65;color:#616060;margin:0">Ascult doar cât ții butonul apăsat. Fără microfon deschis permanent, fără cuvânt de trezire.</p>
+              </div>
+              <div style="border:1px dashed #c5c2bd;padding:16px;position:relative">
+                <div style="position:absolute;top:-1px;left:-1px;width:12px;height:12px;border-top:2px solid #4a6af6;border-left:2px solid #4a6af6"></div>
+                <div style="font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#202020;margin-bottom:6px">Pe ecran, nu cu voce tare</div>
+                <p style="font-family:var(--font-mono);font-size:11.5px;line-height:1.65;color:#616060;margin:0">Răspunsurile cu conținut clinic se afișează în panou — un pacient poate fi în cabinet. Vocea se activează explicit, per răspuns.</p>
+              </div>
+              <div style="border:1px dashed #c5c2bd;padding:16px;position:relative">
+                <div style="position:absolute;top:-1px;left:-1px;width:12px;height:12px;border-top:2px solid #e65800;border-left:2px solid #e65800"></div>
+                <div style="font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#e65800;margin-bottom:6px">■ Fiecare acțiune, în spatele unui card</div>
+                <p style="font-family:var(--font-mono);font-size:11.5px;line-height:1.65;color:#616060;margin:0">Programare, reprogramare, anulare, mesaj — propun, tu apeși. Niciodată auto-execuție. Scrisul clinic (note, rețete) rămâne în fluxurile lui de confirmare, nu aici.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- ============ 5 · RECEPTION ============ -->
+      <sc-if value="{{ isRec }}" hint-placeholder-val="{{ false }}">
+        <div data-screen-label="Reception" style="padding:26px 30px;max-width:1180px">
+          <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:14px">
+            <h1 style="font-family:var(--font-display);font-size:30px;font-weight:700;letter-spacing:-0.02em;margin:0">Recepție — marți, 7 iulie</h1>
+            <span style="margin-left:auto;font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:#9e9e9e">Programare pe 3 medici, după specialitate</span>
+          </div>
+          <div style="border:1px dashed #9e9e9e;background:#f2f0ee;padding:12px 16px;margin-bottom:20px;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap">
+            <span style="font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#616060;border:1px solid #616060;padding:3px 8px">Tier 1 · Operațional</span>
+            <span style="font-family:var(--font-mono);font-size:11.5px;color:#3d3b3b">Rolul de recepție nu vede conținut clinic — motivul consultației e vizibil doar medicului.</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr) 260px;gap:0;border:1px solid #202020">
+            <sc-for list="{{ recColumns }}" as="col" hint-placeholder-count="3">
+              <div style="border-right:1px solid #dedcda;display:flex;flex-direction:column">
+                <div style="padding:12px 14px;border-bottom:1px solid #202020;background:#f2f0ee">
+                  <div style="font-family:var(--font-display);font-size:14px;font-weight:600;letter-spacing:-0.01em">{{ col.doctor }}</div>
+                  <div style="font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#616060;margin-top:2px">{{ col.spec }}</div>
+                </div>
+                <sc-for list="{{ col.slots }}" as="s" hint-placeholder-count="4">
+                  <div style="display:flex;flex-direction:column;gap:4px;padding:11px 14px;border-bottom:1px dashed #dedcda;background:{{ s.bg }}">
+                    <span style="display:flex;justify-content:space-between;gap:8px">
+                      <span style="font-family:var(--font-mono);font-size:12px;font-weight:700;color:{{ s.timeColor }}">{{ s.time }}</span>
+                      <span style="font-family:var(--font-mono);font-size:9px;letter-spacing:.05em;text-transform:uppercase;color:{{ s.chColor }};border:1px solid {{ s.chBorder }};padding:2px 6px">{{ s.channel }}</span>
+                    </span>
+                    <span style="font-family:var(--font-mono);font-size:12px;color:{{ s.nameColor }}">{{ s.name }}</span>
+                    <span style="font-family:var(--font-mono);font-size:10px;color:#9e9e9e">{{ s.service }}</span>
+                  </div>
+                </sc-for>
+              </div>
+            </sc-for>
+            <div style="display:flex;flex-direction:column">
+              <div style="padding:12px 14px;border-bottom:1px solid #202020;background:#f2f0ee">
+                <span style="font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase">Canale azi</span>
+              </div>
+              <div style="padding:16px 14px;display:flex;flex-direction:column;gap:14px">
+                <sc-for list="{{ channels }}" as="ch" hint-placeholder-count="3">
+                  <div style="display:flex;flex-direction:column;gap:5px">
+                    <span style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#3d3b3b"><span>{{ ch.name }}</span><span>{{ ch.pct }}</span></span>
+                    <span style="display:block;height:10px;border:1px solid #202020"><span style="display:block;height:100%;width:{{ ch.w }};background:{{ ch.color }}"></span></span>
+                  </div>
+                </sc-for>
+                <p style="font-family:var(--font-mono);font-size:10.5px;line-height:1.65;letter-spacing:.02em;color:#616060;margin:6px 0 0;border-top:1px dashed #dedcda;padding-top:12px">○ Programările și reamintirile rulează automat. Apelurile nepreluate în 4 apeluri sunt preluate de asistent — niciun apel pierdut.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- ============ 6 · CLINIC SETUP ============ -->
+      <sc-if value="{{ isSetup }}" hint-placeholder-val="{{ false }}">
+        <div data-screen-label="Clinic setup" style="padding:26px 30px;max-width:1000px">
+          <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:18px">
+            <h1 style="font-family:var(--font-display);font-size:30px;font-weight:700;letter-spacing:-0.02em;margin:0">Clinica ta — medici și locuri</h1>
+            <span style="font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#616060;border:1px solid #616060;padding:4px 8px">Vedere proprietar</span>
+          </div>
+          <div style="border:1px solid #202020;margin-bottom:24px">
+            <div style="display:grid;grid-template-columns:1.3fr 1fr 1fr auto;gap:14px;padding:11px 16px;border-bottom:1px solid #202020;background:#f2f0ee;font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#616060">
+              <span>Medic</span><span>Asistentul lui</span><span>Stare</span><span>Loc</span>
+            </div>
+            <sc-for list="{{ seats }}" as="st" hint-placeholder-count="3">
+              <div style="display:grid;grid-template-columns:1.3fr 1fr 1fr auto;gap:14px;padding:14px 16px;border-bottom:1px dashed #dedcda;align-items:center">
+                <span style="display:flex;flex-direction:column;gap:2px">
+                  <span style="font-family:var(--font-display);font-size:15px;font-weight:600;letter-spacing:-0.01em">{{ st.name }}</span>
+                  <span style="font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#616060">{{ st.spec }}</span>
+                </span>
+                <span style="font-family:var(--font-mono);font-size:12px;color:{{ st.asstColor }}">{{ st.assistant }}</span>
+                <span style="font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:{{ st.chipColor }};border:1px solid {{ st.chipColor }};padding:4px 8px;justify-self:start">{{ st.chipGlyph }} {{ st.chipLabel }}</span>
+                <span style="font-family:var(--font-mono);font-size:12px;color:#3d3b3b;white-space:nowrap">{{ st.fee }}</span>
+              </div>
+            </sc-for>
+            <div style="display:flex;justify-content:space-between;gap:14px;padding:14px 16px;background:#202020;flex-wrap:wrap">
+              <span style="font-family:var(--font-mono);font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:#9e9e9e">Professional €349/lună + 2 locuri × €49</span>
+              <span style="font-family:var(--font-mono);font-size:13px;font-weight:700;letter-spacing:.04em;color:#ffffff">€447 / LUNĂ</span>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start">
+            <div style="border:1px solid #202020;padding:18px">
+              <div style="font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:12px">Invită un medic</div>
+              <div style="display:flex;flex-direction:column;gap:10px">
+                <input value="{{ inviteVal }}" onInput="{{ onInvite }}" placeholder="email@clinica.ro" style="border:1px solid #202020;padding:12px 14px;font-family:var(--font-mono);font-size:13px;outline-color:#005fcc;background:#ffffff;color:#202020;box-sizing:border-box;width:100%">
+                <x-import component-from-global-scope="NeuralMedDesignSystem_d40eca.Button" variant="primary" block="{{ true }}" arrow="{{ true }}" onClick="{{ sendInvite }}" hint-size="100%,44px">Trimite invitația</x-import>
+                <sc-if value="{{ inviteSent }}" hint-placeholder-val="{{ false }}">
+                  <p style="font-family:var(--font-mono);font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:#4a6af6;margin:2px 0 0">✓ Invitație trimisă — medicul își face onboarding-ul singur</p>
+                </sc-if>
+                <p style="font-family:var(--font-mono);font-size:10.5px;line-height:1.65;color:#616060;margin:2px 0 0">Fiecare medic invitat primește propriul asistent — își alege numele și vocea la prima conectare. Loc nou: €49/lună, la nivelul clinicii.</p>
+              </div>
+            </div>
+            <div style="border:1px dashed #c5c2bd;padding:18px;position:relative">
+              <div style="position:absolute;top:-1px;left:-1px;width:12px;height:12px;border-top:2px solid #7c58e8;border-left:2px solid #7c58e8"></div>
+              <div style="font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#7c58e8;margin-bottom:10px">◇ Configurări unice, confirmate la instalare</div>
+              <div style="display:flex;flex-direction:column;gap:8px;font-family:var(--font-mono);font-size:11.5px;line-height:1.6;color:#3d3b3b">
+                <span>✓ Baze de consimțământ GDPR — confirmate 12 mai</span>
+                <span>✓ Șabloane de formulare pe specialitate — v2.0</span>
+                <span>✓ Numele și vocea asistentului — per medic</span>
+                <span style="color:#9e9e9e">— Datele clinice (Tier 2) stau separat de operațional (Tier 1), by design</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- ============ 7 · HITL STATE LEGEND ============ -->
+      <sc-if value="{{ isStari }}" hint-placeholder-val="{{ false }}">
+        <div data-screen-label="HITL states" style="padding:26px 30px;max-width:1000px">
+          <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:8px">
+            <h1 style="font-family:var(--font-display);font-size:30px;font-weight:700;letter-spacing:-0.02em;margin:0">Cine acționează, și când</h1>
+            <button onClick="{{ toggleGs }}" style="margin-left:auto;border:1px solid #202020;background:{{ gsBg }};color:{{ gsColor }};padding:9px 14px;cursor:pointer;font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase" style-hover="opacity:.85">{{ gsLabel }}</button>
+          </div>
+          <p style="font-family:var(--font-mono);font-size:12.5px;line-height:1.65;color:#616060;margin:0 0 20px;max-width:680px">Cinci stări, folosite identic în toată aplicația. Culoarea nu e niciodată singurul semnal — fiecare stare are propria formă, ca să rămână lizibilă și în tonuri de gri.</p>
+          <div style="filter: {{ gsFilter }}">
+            <div style="border:1px solid #202020">
+              <sc-for list="{{ hitlStates }}" as="h" hint-placeholder-count="5">
+                <div style="display:grid;grid-template-columns:64px 240px 1fr;gap:18px;padding:18px;border-bottom:1px solid #dedcda;align-items:start">
+                  <span style="width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border:2px solid {{ h.color }};color:{{ h.color }};font-size:18px;font-family:var(--font-mono)">{{ h.glyph }}</span>
+                  <span style="display:flex;flex-direction:column;gap:4px">
+                    <span style="font-family:var(--font-mono);font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:{{ h.color }}">{{ h.name }}</span>
+                    <span style="font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:#9e9e9e">{{ h.who }}</span>
+                  </span>
+                  <span style="display:flex;flex-direction:column;gap:6px">
+                    <span style="font-family:var(--font-mono);font-size:12.5px;line-height:1.6;color:#202020">{{ h.desc }}</span>
+                    <span style="font-family:var(--font-mono);font-size:10.5px;line-height:1.6;color:#616060">{{ h.where }}</span>
+                  </span>
+                </div>
+              </sc-for>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
+              <span style="font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#e65800;border:1px solid #e65800;padding:4px 8px">■ Confirmare obligatorie</span>
+              <span style="font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#8a6100;border:1px solid #8a6100;padding:4px 8px">▲ Escaladare condiționată</span>
+              <span style="font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#4a6af6;border:1px solid #4a6af6;padding:4px 8px">▶ Declanșezi tu, execut eu</span>
+              <span style="font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#616060;border:1px solid #616060;padding:4px 8px">○ Fără om</span>
+              <span style="font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#7c58e8;border:1px solid #7c58e8;padding:4px 8px">◇ Configurare unică</span>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+    </main>
+  </div>
+
+  <!-- ===== Ask Meddo launcher + floating panel ===== -->
+  <button id="ask-launcher" data-open="{{ askOpen01 }}" onClick="{{ openAsk }}" title="Ava — asistentul tău" style="position:fixed;right:24px;bottom:24px;z-index:210;width:60px;height:60px;border:1px solid #202020;background:#4a6af6;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0" style-hover="opacity:.92">
+    <svg viewBox="0 0 40 40" width="36" height="36">
+      <circle cx="17" cy="20" r="11" fill="none" stroke="#ffffff" stroke-width="1.4"></circle>
+      <circle cx="23" cy="20" r="11" fill="none" stroke="#ffffff" stroke-width="1.4"></circle>
+      <rect x="16.8" y="16.5" width="1.6" height="7" fill="#ffffff"></rect>
+      <rect x="19.2" y="14.5" width="1.6" height="11" fill="#ffffff"></rect>
+      <rect x="21.6" y="16.5" width="1.6" height="7" fill="#ffffff"></rect>
+    </svg>
+  </button>
+  <div id="ask-panel" data-open="{{ askOpen01 }}" data-ptt="{{ ptt01 }}" style="position:fixed;right:24px;bottom:24px;z-index:220;width:392px;max-width:calc(100vw - 48px);background:#ffffff;border:1px solid #202020;display:flex;flex-direction:column;max-height:70vh">
+    <div style="display:flex;align-items:center;gap:10px;padding:12px 16px;background:#202020;flex:none">
+      <span style="display:inline-flex;align-items:center;gap:3px;height:12px"><span data-wavebar style="background:#ffffff"></span><span data-wavebar style="background:#ffffff"></span><span data-wavebar style="background:#ffffff"></span></span>
+      <span style="font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#ffffff">Ava</span>
+      <span style="font-family:var(--font-mono);font-size:9px;letter-spacing:.05em;text-transform:uppercase;color:#9e9e9e">Automat</span>
+      <button onClick="{{ closeAsk }}" style="margin-left:auto;border:none;background:transparent;color:#ffffff;cursor:pointer;font-family:var(--font-mono);font-size:14px;padding:2px 6px" style-hover="opacity:.7">×</button>
+    </div>
+    <div style="padding:16px;overflow:auto;display:flex;flex-direction:column;gap:12px">
+      <div style="align-self:flex-end;max-width:82%;border:1px solid #202020;padding:9px 12px;font-family:var(--font-mono);font-size:12px;color:#202020">Anulează ora de la 14:30 și reprogramează.</div>
+      <div style="align-self:flex-start;max-width:94%;border:2px solid #e65800;background:#ffffff">
+        <div style="background:#e65800;padding:7px 12px;font-family:var(--font-mono);font-size:8.5px;letter-spacing:.06em;text-transform:uppercase;color:#ffffff">■ Propunere — se execută doar la click-ul tău</div>
+        <div style="padding:12px">
+          <p style="font-family:var(--font-mono);font-size:12px;line-height:1.6;margin:0 0 4px;color:#202020">D. Stancu, 14:30 → <strong>joi, 11:00</strong></p>
+          <p style="font-family:var(--font-mono);font-size:10.5px;line-height:1.6;margin:0 0 10px;color:#616060">Sun pacientul, reprogramez, actualizez calendarul.</p>
+          <sc-if value="{{ proposalPending }}" hint-placeholder-val="{{ true }}">
+            <div style="display:flex;gap:8px">
+              <button onClick="{{ confirmProposal }}" style="flex:1;border:1px solid #4a6af6;background:#4a6af6;color:#ffffff;padding:9px 12px;cursor:pointer;font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase" style-hover="opacity:.9">Confirmă</button>
+              <button onClick="{{ rejectProposal }}" style="flex:1;border:1px solid #202020;background:#ffffff;color:#202020;padding:9px 12px;cursor:pointer;font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase" style-hover="background:#f2f0ee">Respinge</button>
+            </div>
+          </sc-if>
+          <sc-if value="{{ proposalDone }}" hint-placeholder-val="{{ false }}">
+            <div style="border:1px dashed #4a6af6;padding:9px 12px;font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:#4a6af6">✓ Executat — pacient sunat · calendar actualizat</div>
+          </sc-if>
+          <sc-if value="{{ proposalRejected }}" hint-placeholder-val="{{ false }}">
+            <div style="border:1px dashed #9e9e9e;padding:9px 12px;font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:#616060">× Respins — nu am făcut nimic</div>
+          </sc-if>
+        </div>
+      </div>
+      <p style="font-family:var(--font-mono);font-size:9px;letter-spacing:.05em;text-transform:uppercase;color:#9e9e9e;margin:0;text-align:center">Răspuns clinic: pe ecran, implicit</p>
+    </div>
+    <div style="margin-top:auto;display:flex;border-top:1px solid #202020;flex:none">
+      <button onMouseDown="{{ pttDown }}" onMouseUp="{{ pttUp }}" onMouseLeave="{{ pttUp }}" style="flex:none;display:inline-flex;align-items:center;gap:8px;border:none;border-right:1px solid #202020;background:{{ pttBg }};color:{{ pttColor }};padding:0 14px;height:46px;cursor:pointer;font-family:var(--font-mono);font-size:9px;letter-spacing:.05em;text-transform:uppercase">
+        <span style="display:inline-flex;align-items:center;gap:3px;height:11px"><span data-wavebar style="background:{{ pttWave }}"></span><span data-wavebar style="background:{{ pttWave }}"></span><span data-wavebar style="background:{{ pttWave }}"></span></span>
+        {{ pttLabel }}
+      </button>
+      <input placeholder="Scrie-mi…" style="flex:1;min-width:0;border:none;outline-color:#005fcc;padding:0 14px;height:46px;font-family:var(--font-mono);font-size:12px;color:#202020;background:#ffffff;box-sizing:border-box">
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:860}}">
+class Component extends DCLogic {
+  state = {
+    screen: 'azi',
+    ask: false,
+    ptt: false,
+    proposal: 'pending',
+    cf: {},
+    cm: {},
+    signed: false,
+    signDialog: false,
+    publishDialog: false,
+    published: false,
+    extraFields: [],
+    campaign: false,
+    gs: false,
+    inviteSent: false,
+    inviteVal: ''
+  };
+  ST = {
+    M: { g: '■', c: '#e65800' },
+    E: { g: '▲', c: '#8a6100' },
+    T: { g: '▶', c: '#4a6af6' },
+    A: { g: '○', c: '#616060' },
+    S: { g: '◇', c: '#7c58e8' }
+  };
+  renderVals() {
+    const s = this.state;
+    const ST = this.ST;
+    const go = (k) => () => this.setState({ screen: k });
+    const NAV = [
+      ['azi', 'Azi'], ['scrib', 'Scrib'], ['forms', 'Formulare'],
+      ['ask', 'Asistent'], ['rec', 'Recepție'], ['setup', 'Clinică'], ['stari', 'Stări HITL']
+    ];
+    const navItems = NAV.map(([k, label]) => ({
+      label,
+      go: go(k),
+      edge: s.screen === k ? '#4a6af6' : 'transparent',
+      bg: s.screen === k ? '#f2f0ee' : 'transparent',
+      color: s.screen === k ? '#202020' : '#616060'
+    }));
+    const chip = (t, label) => ({ chipGlyph: ST[t].g, chipColor: ST[t].c, chipLabel: label });
+    const schedule = [
+      { time: '09:00', name: 'M. Ionescu', service: 'Control INR — fibrilație atrială', ...chip('M', 'Notă de confirmat') },
+      { time: '09:30', name: 'A. Dumitrescu', service: 'Consult nou — intake completat', ...chip('A', 'Automat') },
+      { time: '10:15', name: 'E. Georgescu', service: 'EKG de control', ...chip('A', 'Reminder trimis') },
+      { time: '14:30', name: 'D. Stancu', service: 'Anulat — reprogramare propusă', ...chip('M', 'Decide') },
+      { time: '15:00', name: 'Elena Marinescu', service: 'Control HTA', ...chip('A', 'Confirmat ieri') },
+      { time: '16:30', name: 'V. Preda', service: 'Durere toracică — triaj', ...chip('E', 'Escaladat la tine') }
+    ];
+    const FIELDS = [
+      ['motiv', 'Motivul prezentării', 'Control periodic INR; pacient sub anticoagulant, acuză oboseală ușoară de două săptămâni.', false],
+      ['istoric', 'Istoricul bolii', 'Acenocumarol din 2023 (fibrilație atrială). Fără evenimente hemoragice. Dietă neschimbată.', false],
+      ['examen', 'Examen clinic', 'TA 135/82 mmHg. AV 74/min, neregulat. Fără edeme periferice.', false],
+      ['dg', 'Diagnostic (ICD-10)', 'I48.2 — Fibrilație atrială cronică', true],
+      ['plan', 'Conduită', 'Continuă acenocumarol în doza actuală. Repetă INR în 4 săptămâni. Recall programat automat.', false]
+    ];
+    const scribeFields = FIELDS.map(([k, label, value, typed]) => {
+      const done = !!s.cf[k];
+      return {
+        label, value, typed,
+        rowBg: done ? '#f2f0ee' : '#ffffff',
+        srcLabel: done ? '✓ Confirmat de tine' : 'Propus de AI — needitat în fișă',
+        srcColor: done ? '#4a6af6' : '#9e9e9e',
+        btnLabel: done ? '✓ Ok' : 'Confirmă',
+        btnBg: done ? '#ffffff' : '#202020',
+        btnColor: done ? '#616060' : '#ffffff',
+        btnBorder: done ? '#c5c2bd' : '#202020',
+        toggle: () => { if (!s.signed) this.setState({ cf: { ...s.cf, [k]: !done } }); }
+      };
+    });
+    const MEDS = [
+      ['m1', 'Rp / 1', 'Acenocumarol (Sintrom) 4 mg', '¼ cp seara · 30 zile'],
+      ['m2', 'Rp / 2', 'Bisoprolol 5 mg', '1 cp dimineața · 30 zile']
+    ];
+    const medLines = MEDS.map(([k, rp, text, dose]) => {
+      const done = !!s.cm[k];
+      return {
+        rp, text, dose,
+        rowBg: done ? '#f2f0ee' : '#ffffff',
+        btnLabel: done ? '✓ Linie ok' : 'Confirmă linia',
+        btnBg: done ? '#ffffff' : '#e65800',
+        btnColor: done ? '#616060' : '#ffffff',
+        btnBorder: done ? '#c5c2bd' : '#e65800',
+        toggle: () => { if (!s.signed) this.setState({ cm: { ...s.cm, [k]: !done } }); }
+      };
+    });
+    const allOk = FIELDS.every(([k]) => s.cf[k]) && MEDS.every(([k]) => s.cm[k]);
+    const PALETTE = [
+      ['Text liber', 'A', 'Fără om — text simplu', 'Câmp narativ, dictare sau tastare.'],
+      ['Scală 1–10', 'A', 'Fără om', 'Scală numerică.'],
+      ['Checkbox', 'A', 'Fără om', 'Bifă simplă.'],
+      ['Diagnostic ICD-10', 'M', 'Doar autocomplete', 'Nu acceptă text liber — doar coduri din nomenclator.'],
+      ['Medicație', 'M', 'Confirmare per linie', 'Fiecare linie Rp se confirmă separat. Fără bloc.'],
+      ['Red-flag / escaladare', 'E', 'Escaladează la medic', 'Răspunsul pozitiv notifică medicul imediat.']
+    ];
+    const palette = PALETTE.map(([name, t, chipLabel, hint]) => ({
+      name, hint,
+      chipGlyph: ST[t].g, chipColor: ST[t].c, chipLabel,
+      add: () => this.setState({ extraFields: [...this.state.extraFields, { name, t, chipLabel, hint }] })
+    }));
+    const BASE_CANVAS = [
+      ['Motivul prezentării', 'A', 'Fără om — text simplu', 'Text liber · obligatoriu'],
+      ['Simptome asociate', 'A', 'Fără om', 'Checkbox multiplu'],
+      ['Intensitatea durerii', 'A', 'Fără om', 'Scală 1–10'],
+      ['Diagnostic', 'M', 'Doar autocomplete', 'ICD-10 · fără text liber'],
+      ['Rp — Prescripție', 'M', 'Confirmare per linie', 'Medicație · linie cu linie']
+    ];
+    const canvasFields = BASE_CANVAS.map(([name, t, chipLabel, hint]) => ({
+      name, hint, chipGlyph: ST[t].g, chipColor: ST[t].c, chipLabel
+    })).concat(s.extraFields.map((f) => ({
+      name: f.name, hint: f.hint, chipGlyph: ST[f.t].g, chipColor: ST[f.t].c, chipLabel: f.chipLabel
+    })));
+    const slot = (time, name, service, channel, kind) => {
+      const free = kind === 'free';
+      const ai = kind === 'ai';
+      return {
+        time, name, service, channel,
+        bg: free ? '#ffffff' : ai ? '#eef1fe' : '#ffffff',
+        timeColor: free ? '#9e9e9e' : '#202020',
+        nameColor: free ? '#9e9e9e' : '#202020',
+        chColor: ai ? '#4a6af6' : free ? '#9e9e9e' : '#616060',
+        chBorder: ai ? '#4a6af6' : free ? '#dedcda' : '#c5c2bd'
+      };
+    };
+    const recColumns = [
+      { doctor: 'Dr. E. Mărculescu', spec: 'Cardiologie', slots: [
+        slot('09:00', 'M. Ionescu', 'Consultație de control', 'WhatsApp', 'wa'),
+        slot('10:15', 'E. Georgescu', 'EKG', 'Telefon', 'tel'),
+        slot('11:00', '— liber —', 'Slot disponibil', 'Liber', 'free'),
+        slot('15:00', 'Elena Marinescu', 'Consultație', 'AI · 22:41', 'ai')
+      ]},
+      { doctor: 'Dr. A. Ilie', spec: 'Medicină internă', slots: [
+        slot('09:30', 'C. Neagu', 'Consultație nouă', 'WhatsApp', 'wa'),
+        slot('10:30', 'R. Barbu', 'Rezultate analize', 'Portal', 'tel'),
+        slot('12:00', 'S. Popa', 'Consultație', 'AI · 06:12', 'ai'),
+        slot('14:00', '— liber —', 'Slot disponibil', 'Liber', 'free')
+      ]},
+      { doctor: 'Dr. I. Vlad', spec: 'Dermatologie', slots: [
+        slot('09:00', 'L. Marin', 'Dermatoscopie', 'Telefon', 'tel'),
+        slot('11:30', 'A. Toma', 'Consultație de control', 'WhatsApp', 'wa'),
+        slot('13:00', '— liber —', 'Slot disponibil', 'Liber', 'free'),
+        slot('16:00', 'F. Dinu', 'Consultație nouă', 'WhatsApp', 'wa')
+      ]}
+    ];
+    const channels = [
+      { name: 'WhatsApp', pct: '62%', w: '62%', color: '#202020' },
+      { name: 'Telefon', pct: '28%', w: '28%', color: '#9e9e9e' },
+      { name: 'Preluate de AI', pct: '10%', w: '10%', color: '#4a6af6' }
+    ];
+    const seats = [
+      { name: 'Dr. Elena Mărculescu', spec: 'Cardiologie · proprietar', assistant: '„Ava” · voce F1', asstColor: '#202020', chipGlyph: '○', chipColor: '#616060', chipLabel: 'Activ', fee: 'inclus' },
+      { name: 'Dr. Andrei Ilie', spec: 'Medicină internă', assistant: '„Matei” · voce M2', asstColor: '#202020', chipGlyph: '○', chipColor: '#616060', chipLabel: 'Activ', fee: '€49/lună' },
+      { name: 'Dr. Ioana Vlad', spec: 'Dermatologie', assistant: 'își alege la onboarding', asstColor: '#9e9e9e', chipGlyph: '◇', chipColor: '#7c58e8', chipLabel: 'Invitat', fee: '€49/lună' }
+    ];
+    const hitlStates = [
+      { glyph: '■', color: '#e65800', name: 'Confirmare obligatorie', who: 'Omul decide, mereu', desc: 'Nimic nu se execută fără click explicit. Rețetele se confirmă linie cu linie — confirmarea în bloc nu există în interfață.', where: 'Câmpurile notei de scrib · liniile Rp · ICD-10 · bilete de trimitere · export SIUI · fiecare acțiune propusă de asistent' },
+      { glyph: '▲', color: '#8a6100', name: 'Escaladare condiționată', who: 'Cere un om când e nevoie', desc: 'Rulează automat, dar situațiile marcate se opresc și cheamă medicul — fără alarmă falsă.', where: 'Triaj de urgență · rutarea follow-up-ului · alerte de facturare' },
+      { glyph: '▶', color: '#4a6af6', name: 'Declanșat de om, executat automat', who: 'Tu pornești, eu duc la capăt', desc: 'O decizie umană pornește un flux; execuția de după e integral automată.', where: 'Activarea campaniilor de recall' },
+      { glyph: '○', color: '#616060', name: 'Fără om', who: 'Complet automat', desc: 'Operațional pur, fără conținut clinic decizional — rulează singur.', where: 'Reamintiri · programare · rapoarte agregate · răspunsurile doar-citire ale asistentului' },
+      { glyph: '◇', color: '#7c58e8', name: 'Configurare unică', who: 'Confirmat o dată, la instalare', desc: 'Decizii de configurare care se confirmă o singură dată și rămân versionate.', where: 'Schema formularelor · bazele de consimțământ · numele și vocea asistentului' }
+    ];
+    const isOp = s.screen === 'rec' || s.screen === 'setup';
+    return {
+      navItems, schedule, scribeFields, medLines, palette, canvasFields, recColumns, channels, seats, hitlStates,
+      isAzi: s.screen === 'azi', isScrib: s.screen === 'scrib', isForms: s.screen === 'forms',
+      isAsk: s.screen === 'ask', isRec: s.screen === 'rec', isSetup: s.screen === 'setup', isStari: s.screen === 'stari',
+      mainBg: isOp ? '#faf9f8' : '#ffffff',
+      tierLabel: isOp ? 'Tier 1 · Operațional' : 'Tier 2 · Clinic (PHI)',
+      tierColor: isOp ? '#616060' : '#4a6af6',
+      goScrib: go('scrib'),
+      campaignOff: !s.campaign, campaignOn: s.campaign,
+      startCampaign: () => this.setState({ campaign: true }),
+      signedChipLabel: s.signed ? '✓ Semnată' : '■ Ciornă — nesemnată',
+      signedChipColor: s.signed ? '#4a6af6' : '#e65800',
+      signDisabled: !allOk || s.signed,
+      signLabel: s.signed ? 'Notă semnată și arhivată' : 'Confirmă și semnează nota',
+      signHint: s.signed ? '✓ Follow-up, recall și raportare CNAS — generate din nota semnată' : allOk ? 'Toate câmpurile și liniile Rp sunt confirmate — poți semna.' : 'Semnătura se activează după confirmarea fiecărui câmp și a fiecărei linii Rp.',
+      openSignDialog: () => this.setState({ signDialog: true }),
+      closeSignDialog: () => this.setState({ signDialog: false }),
+      doSign: () => this.setState({ signed: true, signDialog: false }),
+      signDialogOpen: s.signDialog,
+      schemaLabel: s.published ? 'v2.1 publicată' : 'Ciornă v2.1 · publicată: v2.0',
+      fieldCount: canvasFields.length,
+      publishLabel: s.published ? '✓ v2.1 publicată' : 'Publică schema v2.1',
+      published: s.published,
+      openPublishDialog: () => this.setState({ publishDialog: true }),
+      closePublishDialog: () => this.setState({ publishDialog: false }),
+      doPublish: () => this.setState({ published: true, publishDialog: false }),
+      publishDialogOpen: s.publishDialog,
+      proposalPending: s.proposal === 'pending',
+      proposalDone: s.proposal === 'done',
+      proposalRejected: s.proposal === 'rejected',
+      confirmProposal: () => this.setState({ proposal: 'done' }),
+      rejectProposal: () => this.setState({ proposal: 'rejected' }),
+      openAsk: () => this.setState({ ask: true }),
+      closeAsk: () => this.setState({ ask: false }),
+      askOpen01: s.ask ? '1' : '0',
+      ptt01: s.ptt ? '1' : '0',
+      pttDown: () => this.setState({ ptt: true }),
+      pttUp: () => this.setState({ ptt: false }),
+      pttBg: s.ptt ? '#4a6af6' : '#f2f0ee',
+      pttColor: s.ptt ? '#ffffff' : '#3d3b3b',
+      pttWave: s.ptt ? '#ffffff' : '#4a6af6',
+      pttLabel: s.ptt ? 'Te ascult…' : 'Ține apăsat · voce',
+      toggleGs: () => this.setState({ gs: !s.gs }),
+      gsFilter: s.gs ? 'grayscale(1)' : 'none',
+      gsBg: s.gs ? '#202020' : '#ffffff',
+      gsColor: s.gs ? '#ffffff' : '#202020',
+      gsLabel: s.gs ? 'Tonuri de gri: pornit' : 'Probă în tonuri de gri',
+      inviteVal: s.inviteVal,
+      onInvite: (e) => this.setState({ inviteVal: e.target.value }),
+      sendInvite: () => this.setState({ inviteSent: true }),
+      inviteSent: s.inviteSent
+    };
+  }
+}
+</script>
+</body>
+</html>

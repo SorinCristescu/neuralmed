@@ -1,0 +1,34 @@
+/* NeuralMed type system.
+   Inter carries display/headings; Geist Mono carries body, labels, buttons,
+   captions and code — always uppercase for labels/buttons. */
+
+:root {
+  --font-display: "Inter", -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Scale */
+  --text-display-1: 88px;   /* hero headline */
+  --text-display-2: 64px;   /* section headline */
+  --text-h1: 40px;
+  --text-h2: 28px;
+  --text-h3: 20px;
+  --text-body: 16px;
+  --text-small: 14px;
+  --text-caption: 12px;
+  --text-micro: 11px;
+
+  /* Weights */
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* Line heights */
+  --leading-display: 1.0;
+  --leading-heading: 1.15;
+  --leading-body: 1.5;
+
+  /* Mono label treatment */
+  --tracking-label: 0.04em;
+  --tracking-display: -0.03em;
+}

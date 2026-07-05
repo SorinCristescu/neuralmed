@@ -1,0 +1,43 @@
+/* NeuralMed borders, elevation, motion. Sharp corners everywhere. */
+
+:root {
+  /* Radius — the system is square. 0 on everything. */
+  --radius-0: 0px;
+
+  /* Borders */
+  --border-w: 1px;
+  --hairline: 1px solid var(--border);
+  --hairline-muted: 1px solid var(--border-muted);
+  --hairline-dashed: 1px dashed var(--border-muted);
+
+  /* Elevation — flat system; separation comes from borders, not shadows */
+  --shadow-none: none;
+  --shadow-overlay: 0 0 0 1px var(--border); /* dialogs sit on a scrim, not a shadow */
+  --scrim: rgba(0, 0, 0, 0.6);
+
+  /* Motion */
+  --duration-fast: 150ms; /* @kind other */
+  --duration-base: 300ms; /* @kind other */
+  --ease-enter: ease-out; /* @kind other */
+  --ease-exit: ease-in; /* @kind other */
+
+  /* Focus */
+  --focus-outline: 1px auto var(--focus-ring); /* @kind other */
+
+  /* Z-index scale */
+  --z-0: 0; /* @kind other */
+  --z-1: 1; /* @kind other */
+  --z-2: 2; /* @kind other */
+  --z-3: 3; /* @kind other */
+  --z-4: 4; /* @kind other */
+  --z-5: 5; /* @kind other */
+  --z-7: 7; /* @kind other */
+  --z-10: 10; /* @kind other */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms; /* @kind other */
+    --duration-base: 0ms; /* @kind other */
+  }
+}

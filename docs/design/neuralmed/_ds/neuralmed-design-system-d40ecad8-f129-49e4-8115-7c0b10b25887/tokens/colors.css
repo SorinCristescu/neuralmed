@@ -1,0 +1,58 @@
+/* NeuralMed color system.
+   Base structure inherited from the Oberon source (light theme, warm-gray
+   surfaces, near-black borders); brand primary/secondary sampled from the
+   NeuralMed logo (indigo #4a6af6 → teal #0dc0af gradient mark). */
+
+:root {
+  /* ---- Brand (from logo) ---- */
+  --brand-primary: #4a6af6;        /* "Neural" indigo-blue */
+  --brand-primary-strong: #3d55d8; /* pressed / darker step */
+  --brand-primary-soft: #e9edfe;   /* tinted surface */
+  --brand-secondary: #0dc0af;      /* "Med" teal */
+  --brand-secondary-strong: #0aa294;
+  --brand-secondary-soft: #e2f8f5;
+  --brand-gradient: linear-gradient(135deg, #0ec1ab 0%, #239aea 50%, #506df9 100%); /* @kind other */
+
+  /* ---- Neutrals (Oberon warm grays) ---- */
+  --bg-1: #ffffff;                 /* page background */
+  --bg-2: #f2f0ee;                 /* surface: cards, panels, chips */
+  --bg-3: #dedcda;                 /* deeper surface / hover on surface */
+  --neutral-4: #d2ceca;
+  --neutral-5: #c5c2bd;
+  --neutral-6: #9e9e9e;
+  --neutral-7: #616060;
+  --neutral-8: #4a4948;
+  --neutral-9: #3d3b3b;
+  --ink: #202020;                  /* border ink + dark-section base */
+  --ink-deep: #141414;             /* darkest dark-section background */
+  --black: #000000;
+  --white: #ffffff;
+
+  /* ---- Text ---- */
+  --text-primary: #000000;
+  --text-muted: #616060;
+  --text-faint: #9e9e9e;
+  --text-on-dark: #ffffff;
+  --text-muted-on-dark: #9e9e9e;
+  --text-on-primary: #ffffff;
+
+  /* ---- Semantic ---- */
+  --accent: var(--brand-primary);  /* CTAs, links, active states */
+  --danger: #e65800;               /* errors, destructive, red-flag escalation */
+  --danger-soft: #fdeee3;
+  --success: #0dc0af;              /* confirmed states share the teal */
+  --success-soft: #e2f8f5;
+  --warning: #e68c55;
+  --info: #0000ee;                 /* raw link blue (rare, legacy) */
+  --focus-ring: #005fcc;           /* focus outline color */
+
+  /* ---- Surfaces (aliases) ---- */
+  --surface-page: var(--bg-1);
+  --surface-card: var(--bg-2);
+  --surface-dark: var(--ink);
+  --surface-dark-deep: var(--ink-deep);
+  --border: #202020;
+  --border-muted: #c5c2bd;
+  --border-dashed: 1px dashed #c5c2bd; /* @kind other */ /* hairline grid lines */
+  --border-on-dark: #3d3b3b;
+}

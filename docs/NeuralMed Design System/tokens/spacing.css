@@ -1,0 +1,26 @@
+/* NeuralMed spacing — 4px base grid, compact density (from Oberon). */
+
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+  --space-30: 120px;
+
+  /* Layout */
+  --container-max: 1520px;
+  --section-pad-y: 120px;
+  --gutter: 40px;
+
+  /* Breakpoints (reference; use in @media) */
+  --bp-lg: 810px;
+  --bp-xl: 1200px;
+  --bp-2xl: 1440px;
+}

@@ -1,0 +1,25 @@
+<!-- @dsCard group="Colors" viewport="700x170" name="Brand colors" subtitle="Primary indigo + secondary teal, sampled from the logo" -->
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../styles.css">
+<style>
+  body { padding: 16px; }
+  .row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .sw { height: 96px; display: flex; flex-direction: column; justify-content: flex-end; padding: 8px; box-sizing: border-box; }
+  .sw span { font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; display: block; }
+</style>
+</head>
+<body>
+<div class="row">
+  <div class="sw" style="background: var(--brand-primary); color: #ffffff;"><span>primary</span><span>#4a6af6</span></div>
+  <div class="sw" style="background: var(--brand-primary-strong); color: #ffffff;"><span>primary-strong</span><span>#3d55d8</span></div>
+  <div class="sw" style="background: var(--brand-primary-soft); color: var(--brand-primary-strong);"><span>primary-soft</span><span>#e9edfe</span></div>
+  <div class="sw" style="background: var(--brand-secondary); color: #ffffff;"><span>secondary</span><span>#0dc0af</span></div>
+  <div class="sw" style="background: var(--brand-secondary-strong); color: #ffffff;"><span>secondary-strong</span><span>#0aa294</span></div>
+  <div class="sw" style="background: var(--brand-secondary-soft); color: var(--brand-secondary-strong);"><span>secondary-soft</span><span>#e2f8f5</span></div>
+</div>
+<p class="nm-caption" style="margin: 12px 0 0;">Indigo = the one accent (CTAs, links, active). Teal = confirmed/positive only.</p>
+</body>
+</html>

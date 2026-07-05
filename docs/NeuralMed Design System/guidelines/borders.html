@@ -1,0 +1,22 @@
+<!-- @dsCard group="Spacing" viewport="700x170" name="Borders & corners" subtitle="Square everything; borders do the elevation" -->
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../styles.css">
+<style>
+  body { padding: 16px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  .box { height: 84px; display: flex; align-items: flex-end; padding: 8px; box-sizing: border-box; }
+  .box span { font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+</style>
+</head>
+<body>
+<div class="row">
+  <div class="box" style="background: var(--bg-2); border: 1px solid var(--border);"><span>solid 1px #202020 · radius 0</span></div>
+  <div class="box" style="background: var(--bg-1); border: 1px dashed var(--border-muted);"><span>dashed 1px #c5c2bd · grid lines</span></div>
+  <div class="box" style="background: var(--ink); border: 1px solid var(--border-on-dark);"><span style="color: var(--text-muted-on-dark);">on dark · #3d3b3b</span></div>
+</div>
+<p class="nm-caption" style="margin: 12px 0 0;">No border-radius. No box-shadows. No blur. No pills.</p>
+</body>
+</html>

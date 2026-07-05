@@ -1,0 +1,45 @@
+/* Minimal base — body defaults and shared text classes. */
+
+body {
+  margin: 0;
+  background: var(--surface-page);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-heading);
+  margin: 0;
+}
+
+/* Mono uppercase label — the system's most common text treatment */
+.nm-label {
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+.nm-caption {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+a { color: inherit; }
+
+:focus-visible {
+  outline: 1px auto var(--focus-ring);
+}
+
+::selection {
+  background: var(--brand-primary);
+  color: #ffffff;
+}

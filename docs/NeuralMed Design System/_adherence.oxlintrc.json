@@ -1,0 +1,367 @@
+{
+  "plugins": [
+    "react",
+    "import"
+  ],
+  "rules": {
+    "react/forbid-elements": [
+      "warn",
+      {
+        "forbid": []
+      }
+    ],
+    "no-restricted-imports": [
+      "warn",
+      {
+        "patterns": [
+          {
+            "group": [
+              "components/display/**",
+              "components/feedback/**",
+              "components/forms/**",
+              "components/motifs/**",
+              "components/navigation/**",
+              "ds-load.js",
+              "ui_kits/app/**",
+              "ui_kits/website/**"
+            ],
+            "message": "Import design-system components from 'index.js', not component internals."
+          }
+        ]
+      }
+    ],
+    "no-restricted-syntax": [
+      "warn",
+      {
+        "selector": "Literal[value=/#[0-9a-fA-F]{3,8}\\b/]",
+        "message": "Raw hex color — use a design-system color token via var()."
+      },
+      {
+        "selector": "Literal[value=/\\b\\d+px\\b/]",
+        "message": "Raw px value — use a design-system spacing token via var()."
+      },
+      {
+        "selector": "Literal[value=/font-family\\s*:\\s*(?!['\\\"]?(?:Inter|Geist Mono))/i]",
+        "message": "Font not provided by the design system. Available: Inter, Geist Mono."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Badge'] > JSXAttribute > JSXIdentifier[name!=/^(?:tone|children|style|key|ref|className|style|children)$/]",
+        "message": "<Badge> doesn't accept that prop. Declared props: tone, children, style."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Badge'] > JSXAttribute[name.name='tone'] > Literal[value!=/^(?:neutral|accent|success|danger|dark|outline)$/]",
+        "message": "<Badge> tone must be one of 'neutral' | 'accent' | 'success' | 'danger' | 'dark' | 'outline'."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Button'] > JSXAttribute > JSXIdentifier[name!=/^(?:variant|size|arrow|block|disabled|children|style|onClick|key|ref|className|style|children)$/]",
+        "message": "<Button> doesn't accept that prop. Declared props: variant, size, arrow, block, disabled, children, style, onClick."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Button'] > JSXAttribute[name.name='variant'] > Literal[value!=/^(?:primary|dark|light|ghost|danger)$/]",
+        "message": "<Button> variant must be one of 'primary' | 'dark' | 'light' | 'ghost' | 'danger'."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Button'] > JSXAttribute[name.name='size'] > Literal[value!=/^(?:sm|md|bar)$/]",
+        "message": "<Button> size must be one of 'sm' | 'md' | 'bar'."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Card'] > JSXAttribute > JSXIdentifier[name!=/^(?:variant|padding|children|style|key|ref|className|style|children)$/]",
+        "message": "<Card> doesn't accept that prop. Declared props: variant, padding, children, style."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Card'] > JSXAttribute[name.name='variant'] > Literal[value!=/^(?:surface|outline|plain|dark)$/]",
+        "message": "<Card> variant must be one of 'surface' | 'outline' | 'plain' | 'dark'."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Dialog'] > JSXAttribute > JSXIdentifier[name!=/^(?:open|title|children|confirmLabel|cancelLabel|onConfirm|onClose|danger|style|key|ref|className|style|children)$/]",
+        "message": "<Dialog> doesn't accept that prop. Declared props: open, title, children, confirmLabel, cancelLabel, onConfirm, onClose, danger, style."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Footer'] > JSXAttribute > JSXIdentifier[name!=/^(?:brand|tagline|columns|note|style|key|ref|className|style|children)$/]",
+        "message": "<Footer> doesn't accept that prop. Declared props: brand, tagline, columns, note, style."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Input'] > JSXAttribute > JSXIdentifier[name!=/^(?:label|hint|error|block|placeholder|value|type|onChange|style|inputStyle|key|ref|className|style|children)$/]",
+        "message": "<Input> doesn't accept that prop. Declared props: label, hint, error, block, placeholder, value, type, onChange, style, inputStyle."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='NavBar'] > JSXAttribute > JSXIdentifier[name!=/^(?:logoSrc|brand|links|ctaLabel|onCta|bordered|style|key|ref|className|style|children)$/]",
+        "message": "<NavBar> doesn't accept that prop. Declared props: logoSrc, brand, links, ctaLabel, onCta, bordered, style."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='SectionChip'] > JSXAttribute > JSXIdentifier[name!=/^(?:number|label|tone|style|key|ref|className|style|children)$/]",
+        "message": "<SectionChip> doesn't accept that prop. Declared props: number, label, tone, style."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='SectionChip'] > JSXAttribute[name.name='tone'] > Literal[value!=/^(?:accent|teal|dark)$/]",
+        "message": "<SectionChip> tone must be one of 'accent' | 'teal' | 'dark'."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Stat'] > JSXAttribute > JSXIdentifier[name!=/^(?:value|label|tone|onDark|style|key|ref|className|style|children)$/]",
+        "message": "<Stat> doesn't accept that prop. Declared props: value, label, tone, onDark, style."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Stat'] > JSXAttribute[name.name='tone'] > Literal[value!=/^(?:accent|teal|danger)$/]",
+        "message": "<Stat> tone must be one of 'accent' | 'teal' | 'danger'."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Table'] > JSXAttribute > JSXIdentifier[name!=/^(?:columns|rows|dense|onDark|style|key|ref|className|style|children)$/]",
+        "message": "<Table> doesn't accept that prop. Declared props: columns, rows, dense, onDark, style."
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": [
+        "**/index.js"
+      ],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    }
+  ],
+  "x-omelette": {
+    "components": {
+      "Badge": {
+        "replaces": []
+      },
+      "Button": {
+        "replaces": []
+      },
+      "Card": {
+        "replaces": []
+      },
+      "Dialog": {
+        "replaces": []
+      },
+      "Footer": {
+        "replaces": []
+      },
+      "Input": {
+        "replaces": []
+      },
+      "NavBar": {
+        "replaces": []
+      },
+      "SectionChip": {
+        "replaces": []
+      },
+      "Stat": {
+        "replaces": []
+      },
+      "Table": {
+        "replaces": []
+      }
+    },
+    "tokens": [
+      "--accent",
+      "--bg-1",
+      "--bg-2",
+      "--bg-3",
+      "--black",
+      "--border",
+      "--border-dashed",
+      "--border-muted",
+      "--border-on-dark",
+      "--border-w",
+      "--bp-2xl",
+      "--bp-lg",
+      "--bp-xl",
+      "--brand-gradient",
+      "--brand-primary",
+      "--brand-primary-soft",
+      "--brand-primary-strong",
+      "--brand-secondary",
+      "--brand-secondary-soft",
+      "--brand-secondary-strong",
+      "--container-max",
+      "--danger",
+      "--danger-soft",
+      "--duration-base",
+      "--duration-fast",
+      "--ease-enter",
+      "--ease-exit",
+      "--focus-outline",
+      "--focus-ring",
+      "--font-display",
+      "--font-mono",
+      "--gutter",
+      "--hairline",
+      "--hairline-dashed",
+      "--hairline-muted",
+      "--info",
+      "--ink",
+      "--ink-deep",
+      "--leading-body",
+      "--leading-display",
+      "--leading-heading",
+      "--neutral-4",
+      "--neutral-5",
+      "--neutral-6",
+      "--neutral-7",
+      "--neutral-8",
+      "--neutral-9",
+      "--radius-0",
+      "--scrim",
+      "--section-pad-y",
+      "--shadow-none",
+      "--shadow-overlay",
+      "--space-1",
+      "--space-10",
+      "--space-12",
+      "--space-16",
+      "--space-2",
+      "--space-20",
+      "--space-3",
+      "--space-30",
+      "--space-4",
+      "--space-5",
+      "--space-6",
+      "--space-8",
+      "--success",
+      "--success-soft",
+      "--surface-card",
+      "--surface-dark",
+      "--surface-dark-deep",
+      "--surface-page",
+      "--text-body",
+      "--text-caption",
+      "--text-display-1",
+      "--text-display-2",
+      "--text-faint",
+      "--text-h1",
+      "--text-h2",
+      "--text-h3",
+      "--text-micro",
+      "--text-muted",
+      "--text-muted-on-dark",
+      "--text-on-dark",
+      "--text-on-primary",
+      "--text-primary",
+      "--text-small",
+      "--tracking-display",
+      "--tracking-label",
+      "--warning",
+      "--weight-bold",
+      "--weight-medium",
+      "--weight-regular",
+      "--weight-semibold",
+      "--white",
+      "--z-0",
+      "--z-1",
+      "--z-10",
+      "--z-2",
+      "--z-3",
+      "--z-4",
+      "--z-5",
+      "--z-7"
+    ],
+    "tokenKinds": {
+      "--brand-primary": "color",
+      "--brand-primary-strong": "color",
+      "--brand-primary-soft": "color",
+      "--brand-secondary": "color",
+      "--brand-secondary-strong": "color",
+      "--brand-secondary-soft": "color",
+      "--brand-gradient": "other",
+      "--bg-1": "color",
+      "--bg-2": "color",
+      "--bg-3": "color",
+      "--neutral-4": "color",
+      "--neutral-5": "color",
+      "--neutral-6": "color",
+      "--neutral-7": "color",
+      "--neutral-8": "color",
+      "--neutral-9": "color",
+      "--ink": "color",
+      "--ink-deep": "color",
+      "--black": "color",
+      "--white": "color",
+      "--text-primary": "font",
+      "--text-muted": "font",
+      "--text-faint": "font",
+      "--text-on-dark": "font",
+      "--text-muted-on-dark": "font",
+      "--text-on-primary": "font",
+      "--accent": "color",
+      "--danger": "color",
+      "--danger-soft": "color",
+      "--success": "color",
+      "--success-soft": "color",
+      "--warning": "color",
+      "--info": "color",
+      "--focus-ring": "color",
+      "--surface-page": "color",
+      "--surface-card": "color",
+      "--surface-dark": "color",
+      "--surface-dark-deep": "color",
+      "--border": "color",
+      "--border-muted": "color",
+      "--border-dashed": "other",
+      "--border-on-dark": "color",
+      "--font-display": "font",
+      "--font-mono": "font",
+      "--text-display-1": "font",
+      "--text-display-2": "font",
+      "--text-h1": "font",
+      "--text-h2": "font",
+      "--text-h3": "font",
+      "--text-body": "font",
+      "--text-small": "font",
+      "--text-caption": "font",
+      "--text-micro": "font",
+      "--weight-regular": "font",
+      "--weight-medium": "font",
+      "--weight-semibold": "font",
+      "--weight-bold": "font",
+      "--leading-display": "font",
+      "--leading-heading": "font",
+      "--leading-body": "font",
+      "--tracking-label": "font",
+      "--tracking-display": "font",
+      "--space-1": "spacing",
+      "--space-2": "spacing",
+      "--space-3": "spacing",
+      "--space-4": "spacing",
+      "--space-5": "spacing",
+      "--space-6": "spacing",
+      "--space-8": "spacing",
+      "--space-10": "spacing",
+      "--space-12": "spacing",
+      "--space-16": "spacing",
+      "--space-20": "spacing",
+      "--space-30": "spacing",
+      "--container-max": "spacing",
+      "--section-pad-y": "spacing",
+      "--gutter": "spacing",
+      "--bp-lg": "spacing",
+      "--bp-xl": "spacing",
+      "--bp-2xl": "spacing",
+      "--radius-0": "radius",
+      "--border-w": "spacing",
+      "--hairline": "color",
+      "--hairline-muted": "color",
+      "--hairline-dashed": "color",
+      "--shadow-none": "shadow",
+      "--shadow-overlay": "shadow",
+      "--scrim": "color",
+      "--duration-fast": "other",
+      "--duration-base": "other",
+      "--ease-enter": "other",
+      "--ease-exit": "other",
+      "--focus-outline": "other",
+      "--z-0": "other",
+      "--z-1": "other",
+      "--z-2": "other",
+      "--z-3": "other",
+      "--z-4": "other",
+      "--z-5": "other",
+      "--z-7": "other",
+      "--z-10": "other"
+    },
+    "fontFamilies": [
+      "Geist Mono",
+      "Inter"
+    ]
+  }
+}
