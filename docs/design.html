@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuralMed Design System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* ---- colors ---- */
+  --color-primary: #4A6AF6;
+  --color-primary-strong: #3D55D8;
+  --color-primary-pressed: #3448B8;
+  --color-primary-soft: #E9EDFE;
+  --color-on-primary: #FFFFFF;
+  --color-secondary: #0DC0AF;
+  --color-secondary-strong: #0AA294;
+  --color-secondary-soft: #E2F8F5;
+  --color-surface: #FFFFFF;
+  --color-surface-card: #F2F0EE;
+  --color-surface-deep: #DEDCDA;
+  --color-surface-dark: #202020;
+  --color-surface-dark-deep: #141414;
+  --color-on-surface: #000000;
+  --color-on-surface-muted: #616060;
+  --color-on-surface-faint: #9E9E9E;
+  --color-on-dark: #FFFFFF;
+  --color-on-dark-muted: #9E9E9E;
+  --color-border: #202020;
+  --color-border-muted: #C5C2BD;
+  --color-border-on-dark: #3D3B3B;
+  --color-error: #E65800;
+  --color-error-soft: #FDEEE3;
+  --color-success: #0DC0AF;
+  --color-success-soft: #E2F8F5;
+  --color-warning: #E68C55;
+  --color-focus: #005FCC;
+  --color-hitl-confirm: #E65800;
+  --color-hitl-escalate: #8A6100;
+  --color-hitl-trigger: #4A6AF6;
+  --color-hitl-auto: #616060;
+  --color-hitl-setup: #7C58E8;
+  /* ---- typography ---- */
+  --font-display: "Inter", -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --type-display-1-size: 88px; --type-display-2-size: 64px;
+  --type-h1-size: 40px; --type-h2-size: 28px; --type-h3-size: 20px;
+  --type-body-size: 16px; --type-small-size: 14px;
+  --type-caption-size: 12px; --type-micro-size: 11px;
+  --tracking-display: -0.03em; --tracking-label: 0.04em;
+  /* ---- rounded ---- */
+  --rounded-none: 0px;
+  /* ---- spacing ---- */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
+  --space-12: 48px; --space-16: 64px; --space-20: 80px; --space-30: 120px;
+  /* ---- effects ---- */
+  --duration-fast: 150ms;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--color-surface);
+  color: var(--color-on-surface);
+  font-family: var(--font-mono);
+  font-size: var(--type-body-size);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+main { max-width: 1080px; margin: 0 auto; padding: var(--space-10) var(--space-6) var(--space-30); }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; margin: 0; }
+section { margin-top: var(--space-20); border-top: 1px solid var(--color-border); padding-top: var(--space-6); }
+section > h2 { font-size: var(--type-h2-size); font-weight: 700; letter-spacing: -0.02em; margin-bottom: var(--space-6); }
+.kicker {
+  font-family: var(--font-mono); font-size: var(--type-caption-size);
+  letter-spacing: var(--tracking-label); text-transform: uppercase;
+  color: var(--color-on-surface-muted); display: block; margin-bottom: var(--space-2);
+}
+.note { font-size: var(--type-small-size); color: var(--color-on-surface-muted); max-width: 70ch; }
+.grid { display: grid; gap: var(--space-4); }
+.cols-3 { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.cols-2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+
+/* header */
+header.page { padding-top: var(--space-12); }
+header.page h1 { font-size: var(--type-display-2-size); font-weight: 700; letter-spacing: var(--tracking-display); line-height: 1.0; }
+header.page p { max-width: 62ch; }
+
+/* swatches */
+.swatch { border: 1px solid var(--color-border-muted); }
+.swatch .chip { height: 72px; display: flex; align-items: flex-end; padding: var(--space-2); font-size: var(--type-caption-size); letter-spacing: var(--tracking-label); text-transform: uppercase; }
+.swatch .meta { padding: var(--space-2); font-size: var(--type-caption-size); color: var(--color-on-surface-muted); display: flex; justify-content: space-between; gap: var(--space-2); text-transform: uppercase; letter-spacing: var(--tracking-label); }
+
+/* type specimens */
+.specimen { display: grid; grid-template-columns: 200px 1fr; gap: var(--space-4); border-top: 1px dashed var(--color-border-muted); padding: var(--space-4) 0; align-items: baseline; }
+.specimen .spec { font-size: var(--type-caption-size); text-transform: uppercase; letter-spacing: var(--tracking-label); color: var(--color-on-surface-muted); }
+
+/* spacing bars */
+.space-row { display: flex; align-items: center; gap: var(--space-4); border-top: 1px dashed var(--color-border-muted); padding: var(--space-2) 0; }
+.space-row .bar { background: var(--color-primary); height: 16px; }
+.space-row .lbl { width: 160px; font-size: var(--type-caption-size); text-transform: uppercase; letter-spacing: var(--tracking-label); color: var(--color-on-surface-muted); }
+
+/* buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  font-family: var(--font-mono); font-weight: 500; font-size: var(--type-small-size);
+  letter-spacing: var(--tracking-label); text-transform: uppercase;
+  border-radius: var(--rounded-none); border: 1px solid transparent;
+  padding: 12px 20px; cursor: pointer;
+  transition: background-color var(--duration-fast) ease-out, color var(--duration-fast) ease-out;
+}
+.btn-primary { background: var(--color-primary); color: var(--color-on-primary); border-color: var(--color-primary); }
+.btn-primary:hover { background: var(--color-primary-strong); }
+.btn-primary:active { background: var(--color-primary-pressed); }
+.btn-primary-hover-static { background: var(--color-primary-strong); color: var(--color-on-primary); }
+.btn-primary-pressed-static { background: var(--color-primary-pressed); color: var(--color-on-primary); }
+.btn-dark { background: var(--color-surface-dark); color: var(--color-on-dark); border-color: var(--color-surface-dark); }
+.btn-dark:hover { background: #000000; }
+.btn-ghost { background: var(--color-surface); color: var(--color-on-surface); border-color: var(--color-border); }
+.btn-ghost:hover { background: var(--color-surface-card); }
+.btn-ghost-hover-static { background: var(--color-surface-card); color: var(--color-on-surface); border-color: var(--color-border); }
+.btn-danger { background: var(--color-error); color: var(--color-on-primary); border-color: var(--color-error); }
+.btn-danger:hover { background: #C94D00; }
+.btn-disabled { background: var(--color-surface-deep); color: var(--color-on-surface-faint); border-color: var(--color-surface-deep); cursor: default; }
+.btn-bar { width: 100%; padding: 20px 24px; }
+.btn:focus-visible { outline: 1px auto var(--color-focus); }
+
+/* inputs */
+.field { display: flex; flex-direction: column; gap: var(--space-2); max-width: 320px; }
+.field .flabel { font-size: var(--type-caption-size); text-transform: uppercase; letter-spacing: var(--tracking-label); color: var(--color-on-surface-muted); }
+.field input {
+  font-family: var(--font-mono); font-size: var(--type-small-size); letter-spacing: var(--tracking-label);
+  color: var(--color-on-surface); background: var(--color-surface);
+  border: 1px solid var(--color-border); border-radius: var(--rounded-none);
+  padding: 12px; outline: none; transition: border-color var(--duration-fast) ease-out;
+}
+.field input:focus { border-color: var(--color-primary); outline: 1px auto var(--color-focus); }
+.field.is-focus input { border-color: var(--color-primary); }
+.field.is-error input { border-color: var(--color-error); }
+.field .fhint { font-size: var(--type-caption-size); text-transform: uppercase; letter-spacing: var(--tracking-label); color: var(--color-on-surface-faint); }
+.field.is-error .fhint { color: var(--color-error); }
+
+/* badges */
+.badge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px;
+  border-radius: var(--rounded-none); font-family: var(--font-mono);
+  font-size: var(--type-caption-size); font-weight: 500;
+  letter-spacing: var(--tracking-label); text-transform: uppercase;
+  border: 1px solid transparent;
+}
+.badge-neutral { background: var(--color-surface-card); color: var(--color-on-surface-muted); }
+.badge-accent { background: var(--color-primary-soft); color: var(--color-primary-strong); }
+.badge-success { background: var(--color-success-soft); color: var(--color-secondary-strong); }
+.badge-danger { background: var(--color-error-soft); color: var(--color-error); }
+.badge-dark { background: var(--color-surface-dark); color: var(--color-on-dark); }
+.badge-outline { background: transparent; color: var(--color-on-surface); border-color: var(--color-border); }
+
+/* cards */
+.card { border-radius: var(--rounded-none); padding: var(--space-4); }
+.card-surface { background: var(--color-surface-card); border: 1px solid var(--color-border); }
+.card-outline { background: var(--color-surface); border: 1px solid var(--color-border); }
+.card-dark { background: var(--color-surface-dark); border: 1px solid var(--color-surface-dark); color: var(--color-on-dark); }
+.card .ctitle { font-family: var(--font-display); font-size: var(--type-h3-size); font-weight: 600; letter-spacing: -0.01em; margin-bottom: var(--space-2); }
+.card p { margin: 0; font-size: var(--type-small-size); }
+.card-dark p { color: var(--color-on-dark-muted); }
+
+/* table */
+table.demo { border-collapse: collapse; width: 100%; max-width: 560px; border: 1px solid var(--color-border); }
+table.demo th { background: var(--color-surface-card); color: var(--color-on-surface-muted); font-size: var(--type-caption-size); font-weight: 500; letter-spacing: var(--tracking-label); text-transform: uppercase; text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--color-border); }
+table.demo td { font-size: var(--type-small-size); padding: 8px 12px; border-bottom: 1px solid var(--color-border-muted); }
+table.demo tr:last-child td { border-bottom: none; }
+
+/* dialog demo */
+.dialog-stage { background: rgba(0,0,0,0.6); padding: var(--space-10); display: flex; justify-content: center; }
+.dialog { background: var(--color-surface); border: 1px solid var(--color-border); padding: var(--space-6); max-width: 380px; }
+.dialog h3 { font-size: var(--type-h3-size); font-weight: 600; margin-bottom: var(--space-2); }
+.dialog p { font-size: var(--type-small-size); color: var(--color-on-surface-muted); margin: 0 0 var(--space-4); }
+
+/* section chip */
+.schip { display: inline-flex; }
+.schip .num { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 8px; background: var(--color-primary); color: var(--color-on-primary); font-size: var(--type-caption-size); font-weight: 500; }
+.schip .lab { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; background: var(--color-surface-deep); font-size: var(--type-caption-size); font-weight: 500; letter-spacing: var(--tracking-label); text-transform: uppercase; }
+
+/* nav demo */
+.nav-demo { height: 64px; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; border: 1px solid var(--color-border); }
+.nav-demo .wordmark { font-weight: 700; color: var(--color-primary); font-family: var(--font-display); letter-spacing: -0.01em; }
+
+/* hitl */
+.hitl { display: flex; flex-direction: column; gap: var(--space-2); }
+.hitl .row { display: flex; align-items: center; gap: var(--space-3); border-top: 1px dashed var(--color-border-muted); padding: var(--space-2) 0; font-size: var(--type-small-size); }
+.hitl .glyph { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 13px; }
+
+/* elevation */
+.elev { border: 1px solid var(--color-border); padding: var(--space-4); background: var(--color-surface); }
+.elev-dashed { border: 1px dashed var(--color-border-muted); }
+
+/* do/don't */
+.dd { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-6); }
+.dd ul { margin: 0; padding: 0; list-style: none; }
+.dd li { border-top: 1px dashed var(--color-border-muted); padding: var(--space-2) 0; font-size: var(--type-small-size); }
+.dd .do li::before { content: "✓ "; color: var(--color-secondary-strong); }
+.dd .dont li::before { content: "✗ "; color: var(--color-error); }
+.dd h3 { font-size: var(--type-h3-size); font-weight: 600; margin-bottom: var(--space-3); }
+
+@media (max-width: 720px) {
+  .dd { grid-template-columns: 1fr; }
+  .specimen { grid-template-columns: 1fr; }
+  :root { --type-display-1-size: 56px; --type-display-2-size: 40px; }
+}
+</style>
+</head>
+<body>
+<main>
+
+<header class="page">
+  <span class="kicker">NeuralMed · Design System</span>
+  <h1>Light, technical, editorial.</h1>
+  <p class="note">A precision instrument for Romanian medical practices — not a consumer app.
+  This page is the human-readable mirror of <code>docs/design.md</code> (the source of truth for
+  coding agents). Every value rendered here comes from the same tokens.</p>
+</header>
+
+<section>
+  <h2>Colors</h2>
+  <span class="kicker">Brand</span>
+  <div class="grid cols-3">
+    <div class="swatch"><div class="chip" style="background:var(--color-primary);color:var(--color-on-primary)">on-primary</div><div class="meta"><span>primary</span><span>#4A6AF6</span></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--color-primary-strong);color:var(--color-on-primary)">hover</div><div class="meta"><span>primary-strong</span><span>#3D55D8</span></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--color-primary-pressed);color:var(--color-on-primary)">pressed</div><div class="meta"><span>primary-pressed</span><span>#3448B8</span></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--color-primary-soft);color:var(--color-primary-strong)">tint</div><div class="meta"><span>primary-soft</span><span>#E9EDFE</span></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--color-secondary);color:#fff">confirmed</div><div class="meta"><span>secondary / success</span><span>#0DC0AF</span></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--color-secondary-soft);color:var(--color-secondary-strong)">tint</div><div class="meta"><span>secondary-soft</span><span>#E2F8F5</span></div></div>
+  </div>
+  <span class="kicker" style="margin-top:var(--space-6)">Surfaces &amp; ink</span>
+  <div class="grid cols-3">
+    <div class="swatch"><div class="chip" style="background:var(--color-surface);color:var(--color-on-surface);border-bottom:1px dashed var(--color-border-muted)">page</div><div class="meta"><span>surface</span><span>#FFFFFF</span></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--color-surface-card);color:var(--color-on-surface)">cards / panels</div><div class="meta"><span>surface-card</span><span>#F2F0EE</span></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--color-surface-deep);color:var(--color-on-surface)">deep / hover</div><div class="meta"><span>surface-deep</span><span>#DEDCDA</span></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--color-surface-dark);color:var(--color-on-dark)">dark sections</div><div class="meta"><span>surface-dark</span><span>#202020</span></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--color-surface-dark-deep);color:var(--color-on-dark)">darkest</div><div class="meta"><span>surface-dark-deep</span><span>#141414</span></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--color-border);color:#fff">border ink</div><div class="meta"><span>border</span><span>#202020</span></div></div>
+  </div>
+  <span class="kicker" style="margin-top:var(--space-6)">Semantic</span>
+  <div class="grid cols-3">
+    <div class="swatch"><div class="chip" style="background:var(--color-error);color:#fff">error</div><div class="meta"><span>error / danger</span><span>#E65800</span></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--color-success);color:#fff">success</div><div class="meta"><span>success</span><span>#0DC0AF</span></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--color-warning);color:#fff">warning</div><div class="meta"><span>warning</span><span>#E68C55</span></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--color-focus);color:#fff">focus ring</div><div class="meta"><span>focus</span><span>#005FCC</span></div></div>
+  </div>
+  <span class="kicker" style="margin-top:var(--space-6)">HITL states (glyph + color, never color alone)</span>
+  <div class="hitl">
+    <div class="row"><span class="glyph" style="background:var(--color-hitl-confirm)">■</span> hitl-confirm — mandatory confirmation <span style="color:var(--color-on-surface-muted)">#E65800</span></div>
+    <div class="row"><span class="glyph" style="background:var(--color-hitl-escalate)">▲</span> hitl-escalate — conditional escalation <span style="color:var(--color-on-surface-muted)">#8A6100</span></div>
+    <div class="row"><span class="glyph" style="background:var(--color-hitl-trigger)">▶</span> hitl-trigger — human trigger / auto execution <span style="color:var(--color-on-surface-muted)">#4A6AF6</span></div>
+    <div class="row"><span class="glyph" style="background:var(--color-hitl-auto)">○</span> hitl-auto — no human in loop <span style="color:var(--color-on-surface-muted)">#616060</span></div>
+    <div class="row"><span class="glyph" style="background:var(--color-hitl-setup)">◇</span> hitl-setup — one-time setup <span style="color:var(--color-on-surface-muted)">#7C58E8</span></div>
+  </div>
+</section>
+
+<section>
+  <h2>Typography</h2>
+  <p class="note">Inter for headings (sentence case, tight). Geist Mono for everything else — labels and buttons always UPPERCASE +0.04em.</p>
+  <div class="specimen"><span class="spec">display-1 · Inter 88/1.0 · 700 · −0.03em</span><span style="font-family:var(--font-display);font-size:var(--type-display-1-size);font-weight:700;letter-spacing:var(--tracking-display);line-height:1">Aa</span></div>
+  <div class="specimen"><span class="spec">display-2 · Inter 64/1.0 · 700 · −0.03em</span><span style="font-family:var(--font-display);font-size:var(--type-display-2-size);font-weight:700;letter-spacing:var(--tracking-display);line-height:1">Documentation that finishes when the visit does</span></div>
+  <div class="specimen"><span class="spec">h1 · Inter 40/1.15 · 700 · −0.03em</span><span style="font-family:var(--font-display);font-size:var(--type-h1-size);font-weight:700;letter-spacing:var(--tracking-display)">Less time on documentation</span></div>
+  <div class="specimen"><span class="spec">h2 · Inter 28/1.15 · 700 · −0.02em</span><span style="font-family:var(--font-display);font-size:var(--type-h2-size);font-weight:700;letter-spacing:-0.02em">More time with the patient</span></div>
+  <div class="specimen"><span class="spec">h3 · Inter 20/1.15 · 600 · −0.01em</span><span style="font-family:var(--font-display);font-size:var(--type-h3-size);font-weight:600;letter-spacing:-0.01em">You confirm, you decide, you sign</span></div>
+  <div class="specimen"><span class="spec">body · Geist Mono 16/1.5 · 400</span><span>The AI doesn't generate a diagnosis — it drafts the note from what was said. Diacritics: ă â î ș ț.</span></div>
+  <div class="specimen"><span class="spec">small · Geist Mono 14/1.5 · 400</span><span style="font-size:var(--type-small-size)">Table cells, input text, secondary copy.</span></div>
+  <div class="specimen"><span class="spec">label · Geist Mono 14 · 500 · +0.04em · UPPER</span><span style="font-size:var(--type-small-size);font-weight:500;letter-spacing:var(--tracking-label);text-transform:uppercase">Schedule an assessment</span></div>
+  <div class="specimen"><span class="spec">caption · Geist Mono 12 · 500 · +0.04em · UPPER</span><span style="font-size:var(--type-caption-size);font-weight:500;letter-spacing:var(--tracking-label);text-transform:uppercase;color:var(--color-on-surface-muted)">Cut admin time by up to 50%</span></div>
+  <div class="specimen"><span class="spec">micro · Geist Mono 11 · 400 · +0.04em</span><span style="font-size:var(--type-micro-size);letter-spacing:var(--tracking-label);color:var(--color-on-surface-faint)">FOOTNOTES, TIMESTAMPS, AXIS LABELS</span></div>
+</section>
+
+<section>
+  <h2>Spacing</h2>
+  <p class="note">4px base grid, compact density. Tight 4–8 · groups 12–16 · sections 24–32 · breaks 48+ · page sections 120.</p>
+  <div class="space-row"><span class="lbl">space-1 · 4px</span><div class="bar" style="width:4px"></div></div>
+  <div class="space-row"><span class="lbl">space-2 · 8px</span><div class="bar" style="width:8px"></div></div>
+  <div class="space-row"><span class="lbl">space-3 · 12px</span><div class="bar" style="width:12px"></div></div>
+  <div class="space-row"><span class="lbl">space-4 · 16px</span><div class="bar" style="width:16px"></div></div>
+  <div class="space-row"><span class="lbl">space-5 · 20px</span><div class="bar" style="width:20px"></div></div>
+  <div class="space-row"><span class="lbl">space-6 · 24px</span><div class="bar" style="width:24px"></div></div>
+  <div class="space-row"><span class="lbl">space-8 · 32px</span><div class="bar" style="width:32px"></div></div>
+  <div class="space-row"><span class="lbl">space-10 · 40px</span><div class="bar" style="width:40px"></div></div>
+  <div class="space-row"><span class="lbl">space-12 · 48px</span><div class="bar" style="width:48px"></div></div>
+  <div class="space-row"><span class="lbl">space-16 · 64px</span><div class="bar" style="width:64px"></div></div>
+  <div class="space-row"><span class="lbl">space-20 · 80px</span><div class="bar" style="width:80px"></div></div>
+  <div class="space-row"><span class="lbl">space-30 · 120px</span><div class="bar" style="width:120px"></div></div>
+</section>
+
+<section>
+  <h2>Radius</h2>
+  <p class="note">The system is square. Radius 0 on everything — no pills, no rounded cards, no exceptions.</p>
+  <div style="display:flex;gap:var(--space-4);align-items:center">
+    <div style="width:96px;height:96px;border:1px solid var(--color-border);border-radius:var(--rounded-none);display:flex;align-items:center;justify-content:center;font-size:var(--type-caption-size);text-transform:uppercase;letter-spacing:var(--tracking-label)">none · 0px</div>
+  </div>
+</section>
+
+<section>
+  <h2>Elevation &amp; Depth</h2>
+  <p class="note">Flat. Borders over shadows, always: 1px solid ink, 1px dashed muted, or a surface change. Dialogs sit on a 60% scrim, not a drop shadow.</p>
+  <div class="grid cols-3">
+    <div class="elev"><span class="kicker">hairline</span>1px solid #202020</div>
+    <div class="elev elev-dashed"><span class="kicker">hairline-dashed</span>1px dashed #C5C2BD</div>
+    <div class="elev" style="background:var(--color-surface-card);border-color:var(--color-surface-card)"><span class="kicker">surface change</span>#F2F0EE on white</div>
+  </div>
+</section>
+
+<section>
+  <h2>Components</h2>
+
+  <span class="kicker">Buttons — mono uppercase, sharp, 150ms; disabled is never opacity</span>
+  <div style="display:flex;flex-wrap:wrap;gap:var(--space-3);margin-bottom:var(--space-3)">
+    <button class="btn btn-primary">→ Schedule an assessment</button>
+    <button class="btn btn-primary-hover-static">Primary · hover</button>
+    <button class="btn btn-primary-pressed-static">Primary · pressed</button>
+    <button class="btn btn-dark">Dark</button>
+    <button class="btn btn-ghost">Ghost</button>
+    <button class="btn btn-ghost-hover-static">Ghost · hover</button>
+    <button class="btn btn-danger">Danger</button>
+    <button class="btn btn-disabled" disabled>Disabled</button>
+  </div>
+  <button class="btn btn-primary btn-bar">Bar button — full-width, flush in the grid</button>
+
+  <span class="kicker" style="margin-top:var(--space-6)">Inputs — white field, ink border; focus = primary border + #005FCC outline</span>
+  <div style="display:flex;flex-wrap:wrap;gap:var(--space-6)">
+    <div class="field"><span class="flabel">Patient name</span><input placeholder="e.g. A. Popescu"><span class="fhint">Default</span></div>
+    <div class="field is-focus"><span class="flabel">Patient name</span><input value="A. Popescu"><span class="fhint">Focus (static)</span></div>
+    <div class="field is-error"><span class="flabel">CNP</span><input value="123"><span class="fhint">Invalid CNP</span></div>
+  </div>
+
+  <span class="kicker" style="margin-top:var(--space-6)">Badges</span>
+  <div style="display:flex;flex-wrap:wrap;gap:var(--space-3)">
+    <span class="badge badge-neutral">Neutral</span>
+    <span class="badge badge-accent">Accent</span>
+    <span class="badge badge-success">✓ Confirmed</span>
+    <span class="badge badge-danger">■ Needs confirmation</span>
+    <span class="badge badge-dark">Tier 2 · Clinic</span>
+    <span class="badge badge-outline">Outline</span>
+  </div>
+
+  <span class="kicker" style="margin-top:var(--space-6)">Cards — flat panels, border not shadow</span>
+  <div class="grid cols-3">
+    <div class="card card-surface"><div class="ctitle">Surface</div><p>Warm gray on white with an ink border.</p></div>
+    <div class="card card-outline"><div class="ctitle">Outline</div><p>White with an ink border.</p></div>
+    <div class="card card-dark"><div class="ctitle" style="color:var(--color-on-dark)">Dark</div><p>Pricing, stats, footer blocks.</p></div>
+  </div>
+
+  <span class="kicker" style="margin-top:var(--space-6)">Table — hairline rows, no zebra striping</span>
+  <table class="demo">
+    <thead><tr><th>Ora</th><th>Pacient</th><th>Stare</th></tr></thead>
+    <tbody>
+      <tr><td>09:00</td><td>A. Popescu</td><td><span class="badge badge-success">✓ Confirmat</span></td></tr>
+      <tr><td>09:30</td><td>M. Ionescu</td><td><span class="badge badge-danger">■ De confirmat</span></td></tr>
+      <tr><td>10:00</td><td>E. Georgescu</td><td><span class="badge badge-neutral">Programat</span></td></tr>
+    </tbody>
+  </table>
+
+  <span class="kicker" style="margin-top:var(--space-6)">Dialog — on a scrim, 1px border, no shadow</span>
+  <div class="dialog-stage">
+    <div class="dialog">
+      <h3>Confirmare</h3>
+      <p>Nimic clinic nu se salvează fără o confirmare explicită.</p>
+      <div style="display:flex;gap:var(--space-2)"><button class="btn btn-primary">Confirm</button><button class="btn btn-ghost">Renunț</button></div>
+    </div>
+  </div>
+
+  <span class="kicker" style="margin-top:var(--space-6)">Section chip &amp; corner bracket — signature motifs</span>
+  <div style="display:flex;align-items:center;gap:var(--space-8)">
+    <span class="schip"><span class="num">01</span><span class="lab">Intro</span></span>
+    <span class="schip"><span class="num" style="background:var(--color-surface-dark)">02</span><span class="lab">Pricing</span></span>
+    <div style="position:relative;padding:var(--space-4) 0 0 var(--space-4)">
+      <span style="position:absolute;top:0;left:0;width:16px;height:16px;border-top:2px solid var(--color-primary);border-left:2px solid var(--color-primary)"></span>
+      <span style="font-family:var(--font-display);font-size:var(--type-h2-size);font-weight:700">50%+</span>
+      <span class="kicker">admin time down</span>
+    </div>
+  </div>
+
+  <span class="kicker" style="margin-top:var(--space-6)">Nav — 64px fixed row, logo left, boxed CTA right</span>
+  <div class="nav-demo">
+    <span class="wordmark">NeuralMed</span>
+    <button class="btn btn-primary" style="padding:8px 16px;font-size:var(--type-caption-size)">Programează un demo</button>
+  </div>
+</section>
+
+<section>
+  <h2>Do's and Don'ts</h2>
+  <div class="dd">
+    <div class="do">
+      <h3>✓ Do</h3>
+      <ul>
+        <li>Separate with 1px hairlines (solid ink / dashed muted); let the grid organize the page.</li>
+        <li>Set every label, button, stat, caption in Geist Mono UPPERCASE +0.04em; Inter for sentence-case headings only.</li>
+        <li>Reserve indigo for interactive elements; pair every HITL color with its glyph (■ ▲ ▶ ○ ◇).</li>
+        <li>Keep screens to 1–2 background colors and 3–4 type sizes; prove claims with numbers.</li>
+        <li>Honor prefers-reduced-motion; 150ms ease-out transitions, fades and small translates only.</li>
+        <li>Use grayscale/duotone technical imagery (dithered dot-texture) when imagery is needed at all.</li>
+      </ul>
+    </div>
+    <div class="dont">
+      <h3>✗ Don't</h3>
+      <ul>
+        <li>No rounded corners, pills, or circles — radius is 0 everywhere.</li>
+        <li>No box-shadows, blur, glassmorphism, or gradients on controls — the gradient lives only in the logo mark.</li>
+        <li>No emoji, exclamation marks, superlatives, AI-hype visuals, color photography, or illustrations.</li>
+        <li>Never use color as the sole carrier of state meaning — grayscale-safe is a hard requirement.</li>
+        <li>Never signal disabled with opacity, hover with shadows, or focus with box-shadow.</li>
+        <li>Never add a third typeface, zebra striping, or an icon library when → ✓ × will do.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+</main>
+</body>
+</html>
