@@ -37,12 +37,15 @@ function NMGoogleButton({
   return (
     <NMButton
       type="button"
-      variant="ghost"
+      variant="primary"
       className="w-full"
       disabled={disabled}
       onClick={onClick}
     >
-      <GoogleMark />
+      {/* White square keeps the multicolor Google mark legible on indigo */}
+      <span className="flex size-5 items-center justify-center bg-white">
+        <GoogleMark />
+      </span>
       {children}
     </NMButton>
   );
