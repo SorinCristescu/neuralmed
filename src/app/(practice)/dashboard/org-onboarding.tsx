@@ -161,20 +161,11 @@ export function OrgOnboarding() {
                     <span aria-hidden>+</span>
                   )}
                 </button>
-                <div className="grid gap-1">
-                  <NMButton
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={pending}
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    {logoPreview ? "Schimbă sigla" : "Încarcă sigla"}
-                  </NMButton>
-                  <span className="font-mono text-xs uppercase tracking-[0.04em] text-faint">
-                    PNG / JPG · max 5MB
-                  </span>
-                </div>
+                <span className="font-mono text-xs uppercase tracking-[0.04em] text-faint">
+                  Apăsați pentru a încărca
+                  <br />
+                  PNG / JPG · max 5MB
+                </span>
                 <input
                   ref={fileInputRef}
                   type="file"
