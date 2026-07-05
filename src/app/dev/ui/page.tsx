@@ -1,5 +1,6 @@
 "use client";
 
+import { notFound } from "next/navigation";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -70,6 +71,10 @@ function Section({
 
 // Development-only gallery of the installed UI primitives (TASK-002).
 export default function UiGalleryPage() {
+  if (process.env.NODE_ENV === "production") {
+    notFound();
+  }
+
   return (
     <main className="mx-auto w-full max-w-3xl space-y-8 p-8">
       <h1 className="text-2xl font-semibold tracking-tight">UI primitives</h1>
