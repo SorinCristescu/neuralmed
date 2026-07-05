@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     template: "%s · NeuralMed",
   },
   description:
-    "NeuralMed automates the work around the medical act — reception, clinical documentation, patient follow-up, and CNAS billing — without ever automating the clinical decision itself.",
+    "NeuralMed automatizează munca din jurul actului medical — recepție, documentație clinică, follow-up pacienți și raportare CNAS — fără să automatizeze vreodată decizia clinică.",
 };
 
 export default function RootLayout({
