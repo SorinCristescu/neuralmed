@@ -5,11 +5,24 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  /* NeuralMed DS palette extensions (docs/design.md § Colors) */
+  --color-ink: #202020;
+  --color-ink-deep: #141414;
+  --color-primary-strong: #3d55d8;
+  --color-primary-pressed: #3448b8;
+  --color-primary-soft: #e9edfe;
+  --color-surface-card: #f2f0ee;
+  --color-surface-deep: #dedcda;
+  --color-faint: #9e9e9e;
+  --color-success: #0dc0af;
+  --color-success-soft: #e2f8f5;
+  --color-danger-strong: #c94d00;
+  --color-border-muted: #c5c2bd;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-inter);
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-geist-sans);
+  --font-heading: var(--font-inter);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -48,39 +61,42 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* NeuralMed DS tokens (docs/design.md): white page, warm-gray panels,
+   near-black ink borders, indigo primary, focus ring #005FCC, radius 0,
+   borders over shadows. */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --background: #ffffff;
+  --foreground: #000000;
+  --card: #ffffff;
+  --card-foreground: #000000;
+  --popover: #ffffff;
+  --popover-foreground: #000000;
+  --primary: #4a6af6;
+  --primary-foreground: #ffffff;
+  --secondary: #f2f0ee;
+  --secondary-foreground: #000000;
+  --muted: #f2f0ee;
+  --muted-foreground: #616060;
+  --accent: #f2f0ee;
+  --accent-foreground: #000000;
+  --destructive: #e65800;
+  --border: #202020;
+  --input: #202020;
+  --ring: #005fcc;
+  --chart-1: #4a6af6;
+  --chart-2: #0dc0af;
+  --chart-3: #616060;
+  --chart-4: #9e9e9e;
+  --chart-5: #202020;
+  --radius: 0rem;
+  --sidebar: #f2f0ee;
+  --sidebar-foreground: #000000;
+  --sidebar-primary: #4a6af6;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e9edfe;
+  --sidebar-accent-foreground: #3d55d8;
+  --sidebar-border: #202020;
+  --sidebar-ring: #005fcc;
 }
 
 .dark {
@@ -121,10 +137,16 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* DS type roles: Geist Mono carries body/labels/controls; Inter carries
+     headings (sentence case, tight). */
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-mono;
   }
-  html {
-    @apply font-sans;
+  h1,
+  h2,
+  h3,
+  h4,
+  [data-slot="card-title"] {
+    @apply font-sans tracking-tight;
   }
 }
