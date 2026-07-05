@@ -52,7 +52,12 @@ export default function SignUpPage() {
     }
 
     if (signUp.status === "complete") {
-      await signUp.finalize();
+      const { error: finalizeError } = await signUp.finalize();
+      if (finalizeError) {
+        setError(finalizeError.longMessage ?? finalizeError.message);
+        setPending(false);
+        return;
+      }
       router.push("/dashboard");
       return;
     }
@@ -84,10 +89,17 @@ export default function SignUpPage() {
       }
 
       if (signUp.status === "complete") {
-        await signUp.finalize();
+        const { error: finalizeError } = await signUp.finalize();
+        if (finalizeError) {
+          setError(finalizeError.longMessage ?? finalizeError.message);
+          setPending(false);
+          return;
+        }
         router.push("/dashboard");
         return;
       }
+      // Instance config requires only email+password today; if required
+      // fields are ever added in Clerk, this needs a "continue" step.
       setError("Verificarea nu s-a putut finaliza.");
       setPending(false);
     },
@@ -125,11 +137,15 @@ export default function SignUpPage() {
               size="sm"
               disabled={pending}
               onClick={async () => {
+                if (!signUp || pending) return;
+                setPending(true);
                 setError(null);
-                const result = await signUp?.verifications.sendEmailCode();
-                if (result?.error) {
-                  setError(result.error.longMessage ?? result.error.message);
+                const { error: resendError } =
+                  await signUp.verifications.sendEmailCode();
+                if (resendError) {
+                  setError(resendError.longMessage ?? resendError.message);
                 }
+                setPending(false);
               }}
             >
               Retrimite codul

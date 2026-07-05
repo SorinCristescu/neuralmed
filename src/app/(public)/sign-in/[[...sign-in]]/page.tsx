@@ -52,20 +52,25 @@ export default function SignInPage() {
     }
 
     if (signIn.status === "complete") {
-      await signIn.finalize();
+      const { error: finalizeError } = await signIn.finalize();
+      if (finalizeError) {
+        setError(finalizeError.longMessage ?? finalizeError.message);
+        setPending(false);
+        return;
+      }
       router.push("/dashboard");
       return;
     }
 
     // Password alone wasn't enough (e.g. email-code verification required):
     // fall back to an emailed one-time code when the instance supports it.
+    // needs_second_factor lands in the else branch — MFA is intentionally
+    // disabled instance-wide until a TOTP step exists here.
     const emailCodeSupported = signIn.supportedFirstFactors.some(
       (f) => f.strategy === "email_code",
     );
     if (signIn.status === "needs_first_factor" && emailCodeSupported) {
-      const { error: sendError } = await signIn.emailCode.sendCode({
-        emailAddress: email,
-      });
+      const { error: sendError } = await signIn.emailCode.sendCode();
       if (sendError) {
         setError(sendError.longMessage ?? sendError.message);
       } else {
@@ -95,7 +100,12 @@ export default function SignInPage() {
       }
 
       if (signIn.status === "complete") {
-        await signIn.finalize();
+        const { error: finalizeError } = await signIn.finalize();
+        if (finalizeError) {
+          setError(finalizeError.longMessage ?? finalizeError.message);
+          setPending(false);
+          return;
+        }
         router.push("/dashboard");
         return;
       }
