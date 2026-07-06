@@ -21,9 +21,9 @@ export function UserCard() {
     <Link
       href="/profile"
       className={cn(
-        "flex items-center gap-3 py-4 px-2 rounded-none bg-transparent! font-mono text-xs font-medium uppercase tracking-[0.04em]",
+        "flex items-center gap-1 py-2 px-2 rounded-none bg-transparent! font-mono text-xs font-medium uppercase tracking-[0.04em]",
         "hover:text-primary!  hover:bg-background!",
-        "group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-2",
+        "group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-1",
         active ? "text-primary! bg-background!" : "text-foreground!",
       )}
     >

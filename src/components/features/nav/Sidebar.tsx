@@ -16,7 +16,7 @@ export type { NavCaps };
 export function Sidebar({ caps }: { caps: NavCaps }) {
   return (
     <SidebarRoot collapsible="icon" className="border-none w-50">
-      <SidebarHeader className="h-14 flex-row items-center gap-2 border-b border-border-muted px-4 group-data-[collapsible=icon]:pl-2">
+      <SidebarHeader className="h-14 flex-row items-center gap-2 border-b border-border-muted px-4 group-data-[collapsible=icon]:px-1">
         {/* Logo placeholder — swap for the real mark when available. */}
         <span
           aria-hidden
@@ -28,10 +28,10 @@ export function Sidebar({ caps }: { caps: NavCaps }) {
           neuralmed
         </span>
       </SidebarHeader>
-      <SidebarContent className="px-2 group-data-[collapsible=icon]:pl-0">
+      <SidebarContent className="px-2 group-data-[collapsible=icon]:px-1">
         <SidebarNav caps={caps} />
       </SidebarContent>
-      <SidebarFooter className="pl-1.5 pr-0 group-data-[collapsible=icon]:pl-1">
+      <SidebarFooter className="px-2 group-data-[collapsible=icon]:px-1">
         <UserCard />
       </SidebarFooter>
     </SidebarRoot>

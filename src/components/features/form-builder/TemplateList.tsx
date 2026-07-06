@@ -12,6 +12,7 @@ import {
   createFromStarter,
   createTemplate,
 } from "@/features/forms/server/actions";
+import { UploadDropzone } from "@/components/features/form-builder/UploadDropzone";
 import { NMButton } from "@/components/nm/button";
 import {
   NMDialog,
@@ -90,7 +91,7 @@ function StatusChip({ status, version }: { status: string; version: number }) {
 function CreateDialog() {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
-  const [mode, setMode] = React.useState<"blank" | "starter">("blank");
+  const [mode, setMode] = React.useState<"blank" | "starter" | "upload">("blank");
   const [kind, setKind] = React.useState<FormKind>("clinical_note");
   const [name, setName] = React.useState("");
   const [starterKey, setStarterKey] = React.useState(Object.keys(STARTERS)[0] ?? "");
@@ -128,8 +129,8 @@ function CreateDialog() {
         <NMDialogHeader>
           <NMDialogTitle>Formular nou</NMDialogTitle>
           <NMDialogDescription>
-            Porniți de la zero sau dintr-un șablon. Import din document (PDF/
-            Word cu schiță AI) sosește în curând.
+            Porniți de la zero, dintr-un șablon sau dintr-un document existent
+            (PDF/Word — AI pregătește o schiță pe care o revizuiți).
           </NMDialogDescription>
         </NMDialogHeader>
 
@@ -141,6 +142,7 @@ function CreateDialog() {
                 [
                   { value: "blank", label: "Gol" },
                   { value: "starter", label: "Din șablon" },
+                  { value: "upload", label: "Din document" },
                 ] as const
               ).map((o) => (
                 <button
@@ -162,34 +164,37 @@ function CreateDialog() {
             </div>
           </div>
 
-          {mode === "blank" ? (
-            <>
-              <div className="grid gap-2">
-                <NMLabel htmlFor="new-kind">Tip</NMLabel>
-                <NMSelect value={kind} onValueChange={(v) => setKind(v as FormKind)}>
-                  <NMSelectTrigger id="new-kind" aria-label="Tip formular">
-                    <NMSelectValue />
-                  </NMSelectTrigger>
-                  <NMSelectContent>
-                    {KIND_OPTIONS.map((o) => (
-                      <NMSelectItem key={o.value} value={o.value}>
-                        {o.label}
-                      </NMSelectItem>
-                    ))}
-                  </NMSelectContent>
-                </NMSelect>
-              </div>
-              <NMField label="Nume" htmlFor="new-name">
-                <NMInput
-                  id="new-name"
-                  required
-                  placeholder="ex. Notă consultație cardiologie"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </NMField>
-            </>
-          ) : (
+          {(mode === "blank" || mode === "upload") && (
+            <div className="grid gap-2">
+              <NMLabel htmlFor="new-kind">Tip</NMLabel>
+              <NMSelect value={kind} onValueChange={(v) => setKind(v as FormKind)}>
+                <NMSelectTrigger id="new-kind" aria-label="Tip formular">
+                  <NMSelectValue />
+                </NMSelectTrigger>
+                <NMSelectContent>
+                  {KIND_OPTIONS.map((o) => (
+                    <NMSelectItem key={o.value} value={o.value}>
+                      {o.label}
+                    </NMSelectItem>
+                  ))}
+                </NMSelectContent>
+              </NMSelect>
+            </div>
+          )}
+
+          {mode === "blank" && (
+            <NMField label="Nume" htmlFor="new-name">
+              <NMInput
+                id="new-name"
+                required
+                placeholder="ex. Notă consultație cardiologie"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </NMField>
+          )}
+
+          {mode === "starter" && (
             <div className="grid gap-2">
               <NMLabel htmlFor="new-starter">Șablon</NMLabel>
               <NMSelect value={starterKey} onValueChange={setStarterKey}>
@@ -207,13 +212,23 @@ function CreateDialog() {
             </div>
           )}
 
-          <NMButton
-            type="submit"
-            size="bar"
-            disabled={pending || (mode === "blank" && !name.trim())}
-          >
-            {pending ? "Se creează…" : "Creează formularul"}
-          </NMButton>
+          {mode === "upload" ? (
+            <UploadDropzone
+              kind={kind}
+              onQueued={(templateId) => {
+                setOpen(false);
+                router.push(`/forms/${templateId}`);
+              }}
+            />
+          ) : (
+            <NMButton
+              type="submit"
+              size="bar"
+              disabled={pending || (mode === "blank" && !name.trim())}
+            >
+              {pending ? "Se creează…" : "Creează formularul"}
+            </NMButton>
+          )}
         </form>
       </NMDialogContent>
     </NMDialog>
