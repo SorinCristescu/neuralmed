@@ -126,6 +126,8 @@ export const formTemplates = tier1.table(
     status: varchar("status", { length: 15 }).notNull().default("draft"),
     currentVersion: integer("current_version").notNull().default(0), // 0 = never published
     source: varchar("source", { length: 20 }).notNull().default("builder"),
+    // AI drafting failure surfaced in the builder (US-002 edge, 0007).
+    draftError: text("draft_error"),
     ...timestamps,
   },
   (t) => [

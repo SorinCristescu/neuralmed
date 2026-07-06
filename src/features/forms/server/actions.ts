@@ -159,6 +159,8 @@ export async function getVersion(params: z.infer<typeof getVersionSchema>) {
           name: template.name,
           status: template.status,
           currentVersion: template.currentVersion,
+          source: template.source,
+          draftError: template.draftError,
           version: 0,
           publishedAt: null,
           publishedBy: null,
@@ -177,6 +179,8 @@ export async function getVersion(params: z.infer<typeof getVersionSchema>) {
         name: template.name,
         status: template.status,
         currentVersion: template.currentVersion,
+        source: template.source,
+        draftError: template.draftError,
         version: row.version,
         publishedAt: row.publishedAt,
         publishedBy: row.publishedBy,
@@ -237,6 +241,14 @@ export async function saveDraft(params: z.infer<typeof saveDraftSchema>) {
           target: [formTemplateVersions.templateId, formTemplateVersions.version],
           set: { schema: shape.data },
         });
+
+      // A manual save supersedes any AI-drafting failure (US-002 edge).
+      if (template.draftError !== null) {
+        await tx
+          .update(formTemplates)
+          .set({ draftError: null })
+          .where(eq(formTemplates.id, template.id));
+      }
 
       return { ok: true as const };
     });

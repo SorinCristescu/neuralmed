@@ -49,12 +49,16 @@ export function BuilderShell({
   currentVersion,
   frozenKeys,
   initialSchema,
+  draftError = null,
+  aiDraftPending = false,
 }: {
   templateId: string;
   templateName: string;
   currentVersion: number;
   frozenKeys: string[];
   initialSchema: FormSchema;
+  draftError?: string | null;
+  aiDraftPending?: boolean;
 }) {
   const [fields, setFields] = React.useState<FormField[]>(initialSchema.fields);
   const [version, setVersion] = React.useState(currentVersion);
@@ -221,6 +225,24 @@ export function BuilderShell({
           />
         </div>
       </header>
+
+      {aiDraftPending && (
+        <p className="border border-border-muted bg-primary-soft p-3 font-mono text-xs uppercase tracking-[0.04em] text-foreground">
+          Schița AI se pregătește din documentul încărcat (~1 minut) —
+          reîncărcați pagina pentru a o vedea. Puteți începe și manual: orice
+          salvare are prioritate.
+        </p>
+      )}
+
+      {draftError && (
+        <p
+          role="alert"
+          className="border border-destructive bg-danger-soft p-3 font-mono text-xs uppercase tracking-[0.04em] text-foreground"
+        >
+          Schița AI a eșuat: {draftError} Continuați manual construind câmpurile
+          din paletă sau creați un formular nou dintr-un șablon.
+        </p>
+      )}
 
       {formIssues.length > 0 && (
         <ul className="grid gap-1 border border-destructive bg-danger-soft p-3">

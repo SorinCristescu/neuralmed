@@ -33,6 +33,11 @@ export default async function FormBuilderPage({
     }
   }
 
+  // AI drafting still running: ai_upload template with no version rows yet
+  // and no recorded failure (TASK-023).
+  const aiDraftPending =
+    meta.source === "ai_upload" && meta.version === 0 && !meta.draftError;
+
   return (
     <main className="flex flex-1 flex-col overflow-y-auto">
       <div className="p-8">
@@ -42,6 +47,8 @@ export default async function FormBuilderPage({
           currentVersion={meta.currentVersion}
           frozenKeys={frozenKeys}
           initialSchema={result.data.schema as FormSchema}
+          draftError={meta.draftError}
+          aiDraftPending={aiDraftPending}
         />
       </div>
     </main>
