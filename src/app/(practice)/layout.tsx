@@ -68,7 +68,7 @@ export default async function PracticeLayout({
     >
       <Sidebar caps={caps} />
       <BreadcrumbTabProvider>
-        <div className="flex h-svh min-w-0 flex-1 flex-col overflow-hidden pl-[10px]">
+        <div className="flex h-svh min-w-0 flex-1 flex-col overflow-hidden pl-2.5">
           <Topbar />
           {children}
         </div>

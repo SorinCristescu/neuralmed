@@ -1,0 +1,91 @@
+- generic:
+  - main:
+    - paragraph: /dev/forms — FormRenderer kitchen sink (TASK-017)
+    - generic:
+      - heading [level=2]: Notă consultație cardiologie (demo)
+      - heading [level=3]: Anamneză
+      - generic:
+        - generic: Motivul prezentării *
+        - textbox: Durere toracică la efort de aproximativ două săptămâni.
+      - generic:
+        - generic: Debutul simptomelor
+        - textbox
+      - generic:
+        - generic: Intensitatea durerii toracice *
+        - radiogroup:
+          - radio: "1"
+          - radio: "2"
+          - radio: "3"
+          - radio: "4"
+          - radio: "5"
+          - radio: "6"
+          - radio [checked]: "7"
+          - radio: "8"
+          - radio: "9"
+          - radio: "10"
+      - heading [level=3]: Examen clinic
+      - generic:
+        - generic: Tensiune arterială sistolică *
+        - generic:
+          - textbox: "140"
+          - generic: mmHg
+      - generic:
+        - generic: Frecvență cardiacă
+        - generic:
+          - textbox
+          - generic: bpm
+      - generic:
+        - generic: Ritm *
+        - combobox [expanded]:
+          - generic: Alegeți…
+          - img
+        - combobox
+        - alert: Acest câmp este obligatoriu.
+      - generic:
+        - generic: Semne asociate
+        - generic:
+          - generic:
+            - checkbox
+            - text: Dispnee
+          - generic:
+            - checkbox
+            - text: Palpitații
+          - generic:
+            - checkbox
+            - text: Edeme gambiere
+          - generic:
+            - checkbox
+            - text: Sincopă
+      - heading [level=3]: Concluzii
+      - generic:
+        - generic: Diagnostic (ICD-10) *
+        - textbox [invalid]
+        - alert: Acest câmp este obligatoriu.
+      - generic:
+        - generic: Tratament recomandat
+        - textbox
+      - generic:
+        - generic:
+          - checkbox
+          - text: Prezintă semne de alarmă
+      - generic:
+        - generic: Data controlului
+        - textbox
+      - generic:
+        - generic:
+          - checkbox
+          - text: Pacientul a fost informat și este de acord *
+        - alert: Acest câmp este obligatoriu.
+      - generic:
+        - button: Salvează nota
+  - region "Notifications alt+T"
+  - button "Open Next.js Dev Tools" [ref=f1e83] [cursor=pointer]:
+    - img [ref=f1e84]
+  - alert: NeuralMed
+  - listbox [ref=f1e124]:
+    - option "Sinusal" [active] [ref=f1e125] [cursor=pointer]:
+      - generic [ref=f1e126]: Sinusal
+    - option "Fibrilație atrială" [ref=f1e127] [cursor=pointer]:
+      - generic [ref=f1e128]: Fibrilație atrială
+    - option "Flutter atrial" [ref=f1e129] [cursor=pointer]:
+      - generic [ref=f1e130]: Flutter atrial

@@ -22,6 +22,23 @@ function NMInput({
   );
 }
 
+// Multi-line variant of NMInput — same DS treatment.
+function NMTextarea({
+  className,
+  ...props
+}: React.ComponentProps<"textarea">) {
+  return (
+    <textarea
+      data-slot="nm-textarea"
+      className={cn(
+        "min-h-24 w-full rounded-none border border-border bg-card px-3 py-3 font-mono text-sm tracking-[0.04em] text-foreground transition-colors duration-150 ease-out outline-none placeholder:text-faint focus-visible:border-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring disabled:cursor-default disabled:bg-surface-card disabled:text-muted-foreground aria-invalid:border-destructive",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 function NMLabel({
   className,
   ...props
@@ -85,4 +102,4 @@ function NMField({
   );
 }
 
-export { NMField, NMInput, NMLabel };
+export { NMField, NMInput, NMLabel, NMTextarea };

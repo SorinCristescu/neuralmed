@@ -1,0 +1,17 @@
+[  128170ms] [LOG] [Client Instrumentation Hook] Slow execution detected: 30ms (Note: Code download overhead is not included in this measurement) @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:712
+[  128179ms] [LOG] %c Console Ninja extension is connected to Next.js browser, background: rgb(30,30,30); color: rgb(255,213,92) see https://tinyurl.com/2vt8jxzw for more info. @ :0
+[  128430ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  129450ms] [LOG] [HMR] connected @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  130883ms] [WARNING] Clerk: Clerk has been loaded with development keys. Development instances have strict usage limits and should not be used when deploying your application to production. Learn more: https://clerk.com/docs/deployments/overview @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  135954ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  145617ms] [LOG] [Fast Refresh] done in 9761ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  150917ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  157511ms] [LOG] [Fast Refresh] done in 6432ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  169622ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  170698ms] [LOG] [Fast Refresh] done in 1171ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  186317ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  186376ms] [LOG] [Fast Refresh] done in 251ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  196900ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  197317ms] [LOG] [Fast Refresh] done in 520ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  203843ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  212654ms] [LOG] [Fast Refresh] done in 8949ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083

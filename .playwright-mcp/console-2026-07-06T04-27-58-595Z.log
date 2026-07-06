@@ -1,0 +1,177 @@
+[    2875ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[    4276ms] [LOG] [Fast Refresh] done in 1502ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[    4383ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[    6492ms] [LOG] [Fast Refresh] done in 2212ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[    6847ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[    7067ms] [LOG] [Fast Refresh] done in 322ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[    8021ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[    8147ms] [LOG] [Fast Refresh] done in 226ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[    8385ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[    9212ms] [LOG] [Fast Refresh] done in 932ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   16031ms] [LOG] %c Console Ninja extension is connected to Next.js browser, background: rgb(30,30,30); color: rgb(255,213,92) see https://tinyurl.com/2vt8jxzw for more info. @ :0
+[   16042ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   16595ms] [LOG] [HMR] connected @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   17450ms] [WARNING] Clerk: Clerk has been loaded with development keys. Development instances have strict usage limits and should not be used when deploying your application to production. Learn more: https://clerk.com/docs/deployments/overview @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   19777ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   32780ms] [LOG] [Fast Refresh] done in 13107ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   33229ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   33378ms] [LOG] [Fast Refresh] done in 249ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   33501ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   33585ms] [LOG] [Fast Refresh] done in 185ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   33784ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   33865ms] [LOG] [Fast Refresh] done in 183ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   33968ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   34161ms] [LOG] [Fast Refresh] done in 294ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   35228ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   35472ms] [LOG] [Fast Refresh] done in 346ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   35647ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   35837ms] [LOG] [Fast Refresh] done in 290ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   36011ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   36995ms] [LOG] [Fast Refresh] done in 1084ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   37103ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   39323ms] [LOG] [Fast Refresh] done in 2320ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   41054ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   43146ms] [LOG] [Fast Refresh] done in 2193ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   47643ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   49198ms] [LOG] [Fast Refresh] done in 1657ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   49312ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   49590ms] [LOG] [Fast Refresh] done in 380ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   49692ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   49730ms] [LOG] [Fast Refresh] done in 139ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   50579ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   51667ms] [LOG] [Fast Refresh] done in 1188ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   53849ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   59225ms] [LOG] [Fast Refresh] done in 4181ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   64960ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   66554ms] [LOG] [Fast Refresh] done in 1705ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   71611ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   77215ms] [LOG] [Fast Refresh] done in 5704ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   79327ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   79517ms] [LOG] [Fast Refresh] done in 291ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   79659ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   80938ms] [LOG] [Fast Refresh] done in 1380ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   82325ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   82533ms] [LOG] [Fast Refresh] done in 310ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   82832ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   83040ms] [LOG] [Fast Refresh] done in 308ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   86216ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   86251ms] [LOG] [Fast Refresh] done in 137ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   87267ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   88097ms] [LOG] [Fast Refresh] done in 942ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   93940ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   94798ms] [LOG] [Fast Refresh] done in 964ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   95498ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   96015ms] [LOG] [Fast Refresh] done in 618ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   97419ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   97769ms] [LOG] [Fast Refresh] done in 451ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   98559ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   98962ms] [LOG] [Fast Refresh] done in 505ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[   99603ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  100339ms] [LOG] [Fast Refresh] done in 837ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  100714ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  100839ms] [LOG] [Fast Refresh] done in 226ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  101085ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  101128ms] [LOG] [Fast Refresh] done in 144ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  101241ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  101279ms] [LOG] [Fast Refresh] done in 138ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  114570ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  115835ms] [LOG] [Fast Refresh] done in 842ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  118321ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  119893ms] [LOG] [Fast Refresh] done in 1673ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  120541ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  123533ms] [LOG] [Fast Refresh] done in 3092ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  126272ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  126803ms] [LOG] [Fast Refresh] done in 631ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  127318ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  128103ms] [LOG] [Fast Refresh] done in 892ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  129234ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  129709ms] [LOG] [Fast Refresh] done in 576ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  130595ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  134967ms] [LOG] [Fast Refresh] done in 4472ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  135084ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  137356ms] [LOG] [Fast Refresh] done in 2375ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  139029ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  139459ms] [LOG] [Fast Refresh] done in 532ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  139594ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  140390ms] [LOG] [Fast Refresh] done in 898ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  143830ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  144685ms] [LOG] [Fast Refresh] done in 955ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  145891ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  146138ms] [LOG] [Fast Refresh] done in 347ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  147932ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  148119ms] [LOG] [Fast Refresh] done in 340ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  148237ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  149011ms] [LOG] [Fast Refresh] done in 880ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  151719ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  152005ms] [LOG] [Fast Refresh] done in 386ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  166093ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  181580ms] [LOG] [Fast Refresh] done in 15299ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  193683ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  193850ms] [LOG] [Fast Refresh] done in 268ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  193992ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  194715ms] [LOG] [Fast Refresh] done in 835ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  194840ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  195538ms] [LOG] [Fast Refresh] done in 800ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  195923ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  195962ms] [LOG] [Fast Refresh] done in 140ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  197401ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  197874ms] [LOG] [Fast Refresh] done in 574ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  198941ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  199179ms] [LOG] [Fast Refresh] done in 349ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  200311ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  200634ms] [LOG] [Fast Refresh] done in 427ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  201226ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  201378ms] [LOG] [Fast Refresh] done in 300ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  201982ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  202035ms] [LOG] [Fast Refresh] done in 153ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  202216ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  202852ms] [LOG] [Fast Refresh] done in 735ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  202996ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  203011ms] [LOG] [Fast Refresh] done in 116ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  210171ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  210246ms] [LOG] [Fast Refresh] done in 175ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  213727ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  214881ms] [LOG] [Fast Refresh] done in 1401ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  215296ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  215424ms] [LOG] [Fast Refresh] done in 242ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  215679ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  215963ms] [LOG] [Fast Refresh] done in 384ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  216252ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  216416ms] [LOG] [Fast Refresh] done in 266ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  216905ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  217046ms] [LOG] [Fast Refresh] done in 242ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  220058ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  220088ms] [LOG] [Fast Refresh] done in 130ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  221700ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  221870ms] [LOG] [Fast Refresh] done in 272ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  221980ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  222112ms] [LOG] [Fast Refresh] done in 233ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  222227ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  222259ms] [LOG] [Fast Refresh] done in 133ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  223579ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  223760ms] [LOG] [Fast Refresh] done in 282ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  229620ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  229780ms] [LOG] [Fast Refresh] done in 261ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  231945ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  232197ms] [LOG] [Fast Refresh] done in 353ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  235091ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  235093ms] [LOG] [Fast Refresh] done in 103ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  235366ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  235434ms] [LOG] [Fast Refresh] done in 168ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  235550ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  235558ms] [LOG] [Fast Refresh] done in 111ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  237074ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  237131ms] [LOG] [Fast Refresh] done in 159ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  238361ms] [WARNING] Select is changing from uncontrolled to controlled. Components should not switch from controlled to uncontrolled (or vice versa). Decide between using a controlled or uncontrolled value for the lifetime of the component. @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  238679ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  243691ms] [LOG] [Fast Refresh] done in 5114ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  253496ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  254435ms] [LOG] [Fast Refresh] done in 1039ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  263660ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  264023ms] [LOG] [Fast Refresh] done in 463ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  297742ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  299745ms] [LOG] [Fast Refresh] done in 2105ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  306610ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  306767ms] [LOG] [Fast Refresh] done in 257ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  320875ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
+[  320991ms] [LOG] [Fast Refresh] done in 217ms @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_13-jpzv._.js:1083
