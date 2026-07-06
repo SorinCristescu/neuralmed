@@ -1,0 +1,26 @@
+import type { MemberRole } from "@/lib/auth/context";
+
+// Template kinds and who may create/edit/publish them (TASK-016 role guard):
+// physicians manage every kind; admins only the non-clinical ones (consent,
+// admin_doc — practice paperwork, not extraction contracts for clinical
+// content); assistants manage none. Reads are open to all members. Clerk
+// permissions gate the UI; this guard is the server-side floor.
+export const FORM_KINDS = [
+  "clinical_note",
+  "previsit_intake",
+  "followup",
+  "consent",
+  "admin_doc",
+] as const;
+export type FormKind = (typeof FORM_KINDS)[number];
+
+const NON_CLINICAL_KINDS: ReadonlySet<FormKind> = new Set([
+  "consent",
+  "admin_doc",
+]);
+
+export function canManageKind(role: MemberRole, kind: FormKind): boolean {
+  if (role === "physician") return true;
+  if (role === "admin") return NON_CLINICAL_KINDS.has(kind);
+  return false;
+}

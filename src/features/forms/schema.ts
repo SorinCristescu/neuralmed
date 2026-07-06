@@ -110,3 +110,33 @@ export type FormSchema = z.infer<typeof formSchema>;
 export function parseFormSchema(input: unknown) {
   return formSchema.safeParse(input);
 }
+
+// Autosave gate (saveDraft): a half-built form is legitimate — empty labels,
+// missing options, no fields yet. Only the envelope must hold so the JSONB
+// column never stores junk; full validation happens at publish.
+export const draftShapeSchema = z.object({
+  title: z.string().max(160),
+  locale: z.literal("ro"),
+  fields: z.array(z.record(z.string(), z.unknown())),
+});
+
+export type FormSchemaIssue = { path: string; message: string };
+
+// Zod issues → serializable, dot-path form for the builder's inline errors
+// (server actions can only return plain data).
+export function toFormSchemaIssues(error: z.ZodError): FormSchemaIssue[] {
+  return error.issues.map((issue) => ({
+    path: issue.path.join("."),
+    message: issue.message,
+  }));
+}
+
+export type PublishValidation =
+  | { ok: true; schema: FormSchema }
+  | { ok: false; issues: FormSchemaIssue[] };
+
+export function validateForPublish(input: unknown): PublishValidation {
+  const result = parseFormSchema(input);
+  if (result.success) return { ok: true, schema: result.data };
+  return { ok: false, issues: toFormSchemaIssues(result.error) };
+}

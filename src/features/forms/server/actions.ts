@@ -1,0 +1,376 @@
+"use server";
+
+import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { z } from "zod";
+
+import { canManageKind, FORM_KINDS, type FormKind } from "@/features/forms/guard";
+import {
+  draftShapeSchema,
+  toFormSchemaIssues,
+  validateForPublish,
+  type FormSchemaIssue,
+} from "@/features/forms/schema";
+import { STARTERS } from "@/features/forms/starters";
+import { getPracticeContext } from "@/lib/auth/context";
+import { db1 } from "@/lib/db/tier1/client";
+import { formTemplates, formTemplateVersions } from "@/lib/db/tier1/schema";
+
+// Forms server actions (TASK-016, PRD § API — form builder). Tier1 only;
+// every query filters by the caller's practiceId (tier1 has no RLS — the
+// worker role sees all rows, so practice scoping lives here). Per PRD § API
+// Design Philosophy every action runs: Zod-validate input → resolve Clerk
+// member → authorize role → execute; failures return
+// { ok: false, error: { code, message } } — never thrown across the wire.
+// Server Functions are reachable by direct POST: authz is never trusted
+// from the UI.
+
+export type ActionErrorCode = "FORBIDDEN" | "VALIDATION" | "CONFLICT" | "GONE";
+export type ActionFailure = {
+  ok: false;
+  error: { code: ActionErrorCode; message: string; issues?: FormSchemaIssue[] };
+};
+
+function fail(
+  code: ActionErrorCode,
+  message: string,
+  issues?: FormSchemaIssue[],
+): ActionFailure {
+  return { ok: false, error: { code, message, ...(issues ? { issues } : {}) } };
+}
+
+const GONE_TEMPLATE = fail(
+  "GONE",
+  "Formularul nu există sau nu aparține cabinetului.",
+);
+const FORBIDDEN = fail(
+  "FORBIDDEN",
+  "Rolul dumneavoastră nu poate administra acest tip de formular.",
+);
+
+// The FR-004 trigger raises when anything UPDATEs a published version row.
+// Every write that could lose that race maps it to a CONFLICT failure
+// instead of throwing across the wire. Drizzle wraps driver errors, so the
+// trigger message may sit anywhere on the cause chain.
+function isImmutableVersionError(err: unknown): boolean {
+  for (let e = err; e instanceof Error; e = e.cause) {
+    if (e.message.includes("published and immutable")) return true;
+  }
+  return false;
+}
+
+const templateIdSchema = z.object({ templateId: z.uuid() });
+
+type TemplateRow = typeof formTemplates.$inferSelect;
+
+async function findTemplate(
+  practiceId: string,
+  templateId: string,
+): Promise<TemplateRow | undefined> {
+  return db1.query.formTemplates.findFirst({
+    where: and(
+      eq(formTemplates.id, templateId),
+      eq(formTemplates.practiceId, practiceId),
+    ),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// forms.list({ kind?, cursor?, limit? }) — reads are open to every member.
+// Cursor-based per PRD (limit ≤ 50): rows ordered (kind, name, id); the
+// cursor is the id of the last row of the previous page.
+const listSchema = z.object({
+  kind: z.enum(FORM_KINDS).optional(),
+  cursor: z.uuid().optional(),
+  limit: z.number().int().min(1).max(50).optional(),
+});
+
+export async function listTemplates(params?: z.infer<typeof listSchema>) {
+  const parsed = listSchema.safeParse(params ?? {});
+  if (!parsed.success) return fail("VALIDATION", "Parametri de listare invalizi.");
+  const { kind, cursor, limit = 50 } = parsed.data;
+
+  const ctx = await getPracticeContext();
+
+  let after;
+  if (cursor) {
+    const row = await findTemplate(ctx.practiceId, cursor);
+    if (!row) return fail("GONE", "Cursorul de paginare nu mai este valid.");
+    // Keyset continuation over the (kind, name, id) ordering.
+    after = sql`(${formTemplates.kind}, ${formTemplates.name}, ${formTemplates.id}) > (${row.kind}, ${row.name}, ${row.id})`;
+  }
+
+  const rows = await db1.query.formTemplates.findMany({
+    where: and(
+      eq(formTemplates.practiceId, ctx.practiceId),
+      kind ? eq(formTemplates.kind, kind) : undefined,
+      after,
+    ),
+    orderBy: [asc(formTemplates.kind), asc(formTemplates.name), asc(formTemplates.id)],
+    limit,
+  });
+
+  return {
+    ok: true as const,
+    data: {
+      templates: rows,
+      nextCursor: rows.length === limit ? rows[rows.length - 1].id : null,
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// forms.getVersion({ templateId, version? }) — omitted version → the latest
+// row (the working draft if one exists, else the current published version).
+const getVersionSchema = templateIdSchema.extend({
+  version: z.number().int().min(1).optional(),
+});
+
+export async function getVersion(params: z.infer<typeof getVersionSchema>) {
+  const parsed = getVersionSchema.safeParse(params);
+  if (!parsed.success) return fail("VALIDATION", "Parametri invalizi.");
+
+  const ctx = await getPracticeContext();
+  const template = await findTemplate(ctx.practiceId, parsed.data.templateId);
+  if (!template) return GONE_TEMPLATE;
+
+  const row = await db1.query.formTemplateVersions.findFirst({
+    where:
+      parsed.data.version === undefined
+        ? eq(formTemplateVersions.templateId, template.id)
+        : and(
+            eq(formTemplateVersions.templateId, template.id),
+            eq(formTemplateVersions.version, parsed.data.version),
+          ),
+    orderBy: desc(formTemplateVersions.version),
+  });
+  if (!row) return fail("GONE", "Versiunea cerută nu există.");
+
+  return {
+    ok: true as const,
+    data: {
+      schema: row.schema,
+      meta: {
+        templateId: template.id,
+        kind: template.kind as FormKind,
+        name: template.name,
+        status: template.status,
+        currentVersion: template.currentVersion,
+        version: row.version,
+        publishedAt: row.publishedAt,
+        publishedBy: row.publishedBy,
+      },
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// forms.saveDraft({ templateId, schema }) — the builder's autosave. The
+// working draft is the single unpublished row at current_version + 1;
+// lenient envelope check only (publish is the real gate). The template row
+// is locked FOR UPDATE so a concurrent publish can't bump current_version
+// between the version computation and the upsert (both writers serialize on
+// that lock).
+const saveDraftSchema = templateIdSchema.extend({ schema: z.unknown() });
+
+export async function saveDraft(params: z.infer<typeof saveDraftSchema>) {
+  const parsed = saveDraftSchema.safeParse(params);
+  if (!parsed.success) return fail("VALIDATION", "Parametri invalizi.");
+
+  const ctx = await getPracticeContext();
+
+  const shape = draftShapeSchema.safeParse(parsed.data.schema);
+  if (!shape.success) {
+    return fail(
+      "VALIDATION",
+      "Schema trimisă nu are forma unui formular.",
+      toFormSchemaIssues(shape.error),
+    );
+  }
+
+  try {
+    return await db1.transaction(async (tx) => {
+      const [template] = await tx
+        .select()
+        .from(formTemplates)
+        .where(
+          and(
+            eq(formTemplates.id, parsed.data.templateId),
+            eq(formTemplates.practiceId, ctx.practiceId),
+          ),
+        )
+        .for("update");
+      if (!template) return GONE_TEMPLATE;
+      if (!canManageKind(ctx.memberRole, template.kind as FormKind)) {
+        return FORBIDDEN;
+      }
+
+      await tx
+        .insert(formTemplateVersions)
+        .values({
+          templateId: template.id,
+          version: template.currentVersion + 1,
+          schema: shape.data,
+        })
+        .onConflictDoUpdate({
+          target: [formTemplateVersions.templateId, formTemplateVersions.version],
+          set: { schema: shape.data },
+        });
+
+      return { ok: true as const };
+    });
+  } catch (err) {
+    if (isImmutableVersionError(err)) {
+      return fail("CONFLICT", "Versiunea a fost publicată între timp — reîncărcați formularul.");
+    }
+    throw err;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// forms.publish({ templateId }) — validates the working draft against the
+// full FormSchema contract, then marks the version row published — its final
+// permitted UPDATE; the FR-004 trigger seals it — and bumps the template.
+// Everything (lock → read draft → validate → seal → bump) happens inside one
+// transaction with the template row locked FOR UPDATE, so a concurrent
+// saveDraft or second publish serializes behind it instead of racing.
+export async function publish(params: z.infer<typeof templateIdSchema>) {
+  const parsed = templateIdSchema.safeParse(params);
+  if (!parsed.success) return fail("VALIDATION", "Parametri invalizi.");
+
+  const ctx = await getPracticeContext();
+
+  try {
+    return await db1.transaction(async (tx) => {
+      const [template] = await tx
+        .select()
+        .from(formTemplates)
+        .where(
+          and(
+            eq(formTemplates.id, parsed.data.templateId),
+            eq(formTemplates.practiceId, ctx.practiceId),
+          ),
+        )
+        .for("update");
+      if (!template) return GONE_TEMPLATE;
+      if (!canManageKind(ctx.memberRole, template.kind as FormKind)) {
+        return FORBIDDEN;
+      }
+
+      const draftVersion = template.currentVersion + 1;
+      const [draft] = await tx
+        .select()
+        .from(formTemplateVersions)
+        .where(
+          and(
+            eq(formTemplateVersions.templateId, template.id),
+            eq(formTemplateVersions.version, draftVersion),
+          ),
+        )
+        .for("update");
+      if (!draft || draft.publishedAt !== null) {
+        return fail(
+          "CONFLICT",
+          "Nu există o schiță de publicat — salvați mai întâi modificările.",
+        );
+      }
+
+      const validation = validateForPublish(draft.schema);
+      if (!validation.ok) {
+        return fail(
+          "VALIDATION",
+          "Formularul nu poate fi publicat — corectați câmpurile semnalate.",
+          validation.issues,
+        );
+      }
+
+      await tx
+        .update(formTemplateVersions)
+        .set({
+          schema: validation.schema, // trimmed, parsed form — what extraction sees
+          publishedAt: new Date(),
+          publishedBy: ctx.memberId,
+        })
+        .where(eq(formTemplateVersions.id, draft.id));
+      await tx
+        .update(formTemplates)
+        .set({ currentVersion: draftVersion, status: "active" })
+        .where(eq(formTemplates.id, template.id));
+
+      return { ok: true as const, data: { version: draftVersion } };
+    });
+  } catch (err) {
+    if (isImmutableVersionError(err)) {
+      return fail("CONFLICT", "Versiunea a fost publicată între timp — reîncărcați formularul.");
+    }
+    throw err;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// forms.createFromStarter({ starterKey }) — copies a starter into a NEW
+// draft template (v1 unpublished): the practice always reviews before
+// publishing (FR-005).
+const starterSchema = z.object({ starterKey: z.string().min(1).max(64) });
+
+export async function createFromStarter(params: z.infer<typeof starterSchema>) {
+  const parsed = starterSchema.safeParse(params);
+  if (!parsed.success) return fail("VALIDATION", "Parametri invalizi.");
+
+  const ctx = await getPracticeContext();
+  // Object.hasOwn: a key like "toString" must not resolve via the prototype.
+  if (!Object.hasOwn(STARTERS, parsed.data.starterKey)) {
+    return fail("GONE", "Șablonul cerut nu există.");
+  }
+  const starter = STARTERS[parsed.data.starterKey];
+  if (!canManageKind(ctx.memberRole, starter.kind)) return FORBIDDEN;
+
+  const templateId = await db1.transaction(async (tx) => {
+    const [template] = await tx
+      .insert(formTemplates)
+      .values({
+        practiceId: ctx.practiceId,
+        kind: starter.kind,
+        name: starter.name,
+        source: "starter_template",
+      })
+      .returning({ id: formTemplates.id });
+    await tx.insert(formTemplateVersions).values({
+      templateId: template.id,
+      version: 1,
+      schema: starter.schema,
+    });
+    return template.id;
+  });
+
+  return { ok: true as const, data: { templateId } };
+}
+
+// ---------------------------------------------------------------------------
+// forms.create — blank template for the builder's "create new" menu (PRD
+// § UI/UX: "create-new menu (blank / from starter / from upload)"; the
+// upload source is TASK-021).
+const createSchema = z.object({
+  kind: z.enum(FORM_KINDS),
+  name: z.string().trim().min(1, "Numele formularului este obligatoriu.").max(160),
+});
+
+export async function createTemplate(params: z.infer<typeof createSchema>) {
+  const parsed = createSchema.safeParse(params);
+  if (!parsed.success) {
+    return fail("VALIDATION", "Numele sau tipul formularului este invalid.");
+  }
+
+  const ctx = await getPracticeContext();
+  if (!canManageKind(ctx.memberRole, parsed.data.kind)) return FORBIDDEN;
+
+  const [template] = await db1
+    .insert(formTemplates)
+    .values({
+      practiceId: ctx.practiceId,
+      kind: parsed.data.kind,
+      name: parsed.data.name,
+    })
+    .returning({ id: formTemplates.id });
+
+  return { ok: true as const, data: { templateId: template.id } };
+}

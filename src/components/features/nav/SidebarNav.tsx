@@ -101,7 +101,7 @@ export function SidebarNav({ caps }: { caps: NavCaps }) {
                   // active link turn indigo — text *and* icon (the icon
                   // inherits currentColor). No accent fill in any state.
                   className={cn(
-                    "py-2 pl-2 rounded-none bg-transparent! font-mono text-xs font-medium uppercase tracking-[0.04em]",
+                    "pl-2 rounded-none bg-transparent! font-mono text-xs font-medium uppercase tracking-[0.04em]",
                     "hover:text-primary!  hover:bg-background!",
                     active
                       ? "text-primary! bg-background!"
