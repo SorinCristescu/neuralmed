@@ -1,0 +1,231 @@
+# Romanian cardiology vocabulary for STT benchmarking (TASK-029).
+# One term per line; lines starting with # are ignored.
+# Sent to Deepgram as keyterm (nova-3) / keywords (nova-2) parameters.
+
+# --- Diagnoses & conditions ---
+hipertensiune arterială
+hipertensiune esențială
+hipotensiune
+fibrilație atrială
+flutter atrial
+tahicardie supraventriculară
+tahicardie ventriculară
+bradicardie sinusală
+aritmie extrasistolică
+extrasistole ventriculare
+extrasistole atriale
+bloc atrioventricular
+bloc de ramură stângă
+bloc de ramură dreaptă
+insuficiență cardiacă
+insuficiență cardiacă congestivă
+insuficiență ventriculară stângă
+cardiomiopatie dilatativă
+cardiomiopatie hipertrofică
+cardiopatie ischemică
+angină pectorală
+angină instabilă
+infarct miocardic
+infarct miocardic acut
+sindrom coronarian acut
+ateroscleroză
+stenoză aortică
+insuficiență mitrală
+insuficiență aortică
+insuficiență tricuspidiană
+prolaps de valvă mitrală
+regurgitare mitrală
+pericardită
+miocardită
+endocardită
+embolie pulmonară
+tromboză venoasă profundă
+tromboflebită
+anevrism de aortă
+disecție de aortă
+arteriopatie obliterantă
+boală vasculară periferică
+varice hidrostatice
+cord pulmonar cronic
+hipertensiune pulmonară
+edem pulmonar acut
+șoc cardiogen
+stop cardiorespirator
+sincopă vasovagală
+lipotimie
+dislipidemie
+hipercolesterolemie
+hipertrigliceridemie
+diabet zaharat
+sindrom metabolic
+obezitate abdominală
+boală renală cronică
+accident vascular cerebral
+atac ischemic tranzitoriu
+
+# --- Symptoms & signs ---
+dispnee de efort
+dispnee paroxistică nocturnă
+ortopnee
+palpitații
+durere retrosternală
+durere precordială
+junghi toracic
+edeme gambiere
+edeme perimaleolare
+cianoză periferică
+vertij
+cefalee occipitală
+astenie fizică
+fatigabilitate
+claudicație intermitentă
+sufluri cardiace
+suflu sistolic
+suflu diastolic
+galop ventricular
+raluri de stază
+turgescență jugulară
+hepatomegalie de stază
+reflux hepatojugular
+puls filiform
+puls aritmic
+zgomote cardiace ritmice
+
+# --- Measurements & findings ---
+tensiune arterială
+tensiune sistolică
+tensiune diastolică
+milimetri coloană de mercur
+frecvență cardiacă
+alură ventriculară
+bătăi pe minut
+fracție de ejecție
+ritm sinusal
+interval PR
+segment ST
+supradenivelare de segment ST
+subdenivelare de segment ST
+undă T negativă
+undă Q patologică
+interval QT prelungit
+hipertrofie ventriculară stângă
+dilatare atrială stângă
+colesterol total
+LDL colesterol
+HDL colesterol
+trigliceride
+glicemie à jeun
+hemoglobină glicozilată
+creatinină serică
+rată de filtrare glomerulară
+potasemie
+natremie
+NT-proBNP
+troponină
+INR
+timp de protrombină
+D-dimeri
+saturație de oxigen
+
+# --- Investigations & procedures ---
+electrocardiogramă
+ecocardiografie transtoracică
+ecocardiografie transesofagiană
+monitorizare Holter
+Holter tensional
+test de efort
+ergometrie
+coronarografie
+angioplastie coronariană
+stent farmacologic
+bypass aortocoronarian
+cardioversie electrică
+ablație prin cateter
+cardiostimulator
+pacemaker
+defibrilator implantabil
+scintigrafie miocardică
+angio-CT coronarian
+rezonanță magnetică cardiacă
+ecografie Doppler
+indice gleznă-braț
+puncție pericardică
+revascularizare miocardică
+
+# --- Medication (substances & classes) ---
+metoprolol
+bisoprolol
+carvedilol
+nebivolol
+atenolol
+perindopril
+ramipril
+enalapril
+lisinopril
+candesartan
+valsartan
+telmisartan
+losartan
+amlodipină
+lercanidipină
+diltiazem
+verapamil
+indapamidă
+hidroclorotiazidă
+furosemid
+torasemid
+spironolactonă
+eplerenonă
+atorvastatină
+rosuvastatină
+simvastatină
+ezetimib
+fenofibrat
+aspenter
+acid acetilsalicilic
+clopidogrel
+ticagrelor
+prasugrel
+apixaban
+rivaroxaban
+dabigatran
+edoxaban
+acenocumarol
+warfarină
+sintrom
+digoxin
+amiodaronă
+propafenonă
+sotalol
+ivabradină
+sacubitril valsartan
+dapagliflozin
+empagliflozin
+metformin
+nitroglicerină
+izosorbid mononitrat
+molsidomină
+trimetazidină
+pentoxifilin
+sulodexid
+heparină fracționată
+enoxaparină
+
+# --- Dosing & administration ---
+miligrame
+micrograme
+comprimat filmat
+o dată pe zi
+de două ori pe zi
+dimineața și seara
+înainte de masă
+după masă
+subcutanat
+intravenos
+per os
+doză de încărcare
+doză de întreținere
+schemă terapeutică
+contraindicație
+interacțiune medicamentoasă
+reacție adversă

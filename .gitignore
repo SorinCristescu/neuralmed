@@ -43,3 +43,6 @@ next-env.d.ts
 
 # Browser-session artifacts (playwright MCP)
 .playwright-mcp/
+
+# STT benchmark raw transcripts (may contain PHI — never commit)
+.stt-benchmark/

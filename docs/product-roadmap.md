@@ -163,11 +163,11 @@
 **Phase prompt — give this to your coding agent:**
 > "Read docs/product-roadmap.md and find Phase 2. Then read only the Reference sections listed above from docs/prd.md, docs/product-vision.md, and docs/design.md if present. Continue from the first unchecked task. TASK-029 and TASK-030 are de-risking gates — do them first and surface results to the founder before continuing. When done, branch `phase-2/ai-scribe-magic-moment`, commit, push, open a PR."
 
-- [ ] **TASK-029** — ⚠️ DE-RISK GATE: STT benchmark on Romanian medical audio
+- [ ] **TASK-029** — ⚠️ DE-RISK GATE: STT benchmark on Romanian medical audio *(harness built 2026-07-06 — blocked on founder: DEEPGRAM_API_KEY + consented/scripted audio sample; see docs/decisions/stt-benchmark.md)*
   Files: `scripts/stt-benchmark.ts`, `docs/decisions/stt-benchmark.md`
   Notes: Script: audio file(s) → Deepgram Nova-3 (`language: ro`, with/without custom vocabulary of ~200 cardiology terms) → WER report vs hand-corrected reference. Founder supplies consented sample or realistic scripted stand-in. Record verdict + decision in the decisions doc (PRD § Open Questions Q1). Verify: benchmark report committed; founder sign-off noted.
 
-- [ ] **TASK-030** — ⚠️ DE-RISK GATE: PWA audio capture interruption test
+- [ ] **TASK-030** — ⚠️ DE-RISK GATE: PWA audio capture interruption test *(harness built 2026-07-06 at /dev/capture-test — blocked on founder: run the 5 scenarios on a real iPhone; see docs/decisions/ios-capture.md)*
   Files: `src/app/dev/capture-test/page.tsx`, `docs/decisions/ios-capture.md`
   Notes: Minimal MediaRecorder page with 60s chunked upload to Supabase Storage; test on real iOS Safari: screen lock, incoming call, backgrounding. Document results + go/no-go on Capacitor fallback (PRD § Open Questions Q3). Verify: decision doc committed.
 
