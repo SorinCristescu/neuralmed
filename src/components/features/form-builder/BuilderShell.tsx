@@ -258,6 +258,10 @@ export function BuilderShell({
       )}
 
       <DndContext
+        // Stable id: dnd-kit otherwise numbers its a11y elements
+        // (DndDescribedBy-N) from a global counter, which drifts between the
+        // server render and hydration → hydration mismatch.
+        id="form-builder-dnd"
         sensors={sensors}
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
