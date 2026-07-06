@@ -1,0 +1,121 @@
+"use client";
+
+import * as React from "react";
+import { useTheme } from "next-themes";
+
+import { cn } from "@/lib/utils";
+
+function Segmented({
+  value,
+  options,
+  onChange,
+  ariaLabel,
+}: {
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (v: string) => void;
+  ariaLabel: string;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label={ariaLabel}
+      className="inline-flex border border-border"
+    >
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={cn(
+            "px-4 py-2 font-mono text-xs font-medium uppercase tracking-[0.04em] transition-colors duration-150 ease-out outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring",
+            value === o.value
+              ? "bg-primary text-primary-foreground"
+              : "bg-card text-foreground hover:bg-surface-card",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// Hydration-safe "mounted" flag without setState-in-effect.
+const emptySubscribe = () => () => {};
+function useMounted() {
+  return React.useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
+}
+
+export function ThemeToggle() {
+  const { theme, setTheme } = useTheme();
+  const mounted = useMounted();
+  if (!mounted) return null; // theme is unknown until hydration
+
+  return (
+    <Segmented
+      ariaLabel="Temă"
+      value={theme ?? "light"}
+      onChange={setTheme}
+      options={[
+        { value: "light", label: "Luminos" },
+        { value: "dark", label: "Întunecat" },
+      ]}
+    />
+  );
+}
+
+// Language preference lives in a cookie; exposed as an external store so
+// the toggle reads/writes it without effects.
+const LANG_COOKIE = "nm-lang";
+const langListeners = new Set<() => void>();
+
+function readLang(): string {
+  return (
+    document.cookie
+      .split("; ")
+      .find((c) => c.startsWith(`${LANG_COOKIE}=`))
+      ?.split("=")[1] ?? "ro"
+  );
+}
+
+function subscribeLang(cb: () => void) {
+  langListeners.add(cb);
+  return () => langListeners.delete(cb);
+}
+
+export function LanguageToggle() {
+  const lang = React.useSyncExternalStore(subscribeLang, readLang, () => "ro");
+
+  function handleChange(value: string) {
+    document.cookie = `${LANG_COOKIE}=${value}; path=/; max-age=31536000; samesite=lax`;
+    document.documentElement.lang = value;
+    langListeners.forEach((cb) => cb());
+  }
+
+  return (
+    <div className="grid gap-2">
+      <Segmented
+        ariaLabel="Limbă"
+        value={lang}
+        onChange={handleChange}
+        options={[
+          { value: "ro", label: "Română" },
+          { value: "en", label: "English" },
+        ]}
+      />
+      {lang === "en" && (
+        <p className="font-mono text-xs uppercase tracking-[0.04em] text-faint">
+          English translation ships with the i18n pass — UI stays Romanian
+          for now.
+        </p>
+      )}
+    </div>
+  );
+}

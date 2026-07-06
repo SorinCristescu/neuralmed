@@ -6,17 +6,40 @@ import { useRouter } from "next/navigation";
 import { useClerk, useUser } from "@clerk/nextjs";
 
 import { readClerkError } from "@/components/features/org/create-cabinet-form";
-import { NMButton } from "@/components/nm/button";
 import {
-  NMCard,
-  NMCardContent,
-  NMCardDescription,
-  NMCardHeader,
-  NMCardTitle,
-} from "@/components/nm/card";
+  LanguageToggle,
+  ThemeToggle,
+} from "@/components/features/user/preferences";
+import { NMButton } from "@/components/nm/button";
 import { NMField, NMInput, NMLabel } from "@/components/nm/input";
 
-// Profil personal — custom NM UI, no Clerk prebuilt profile sheet.
+function Block({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="grid max-w-xl gap-4 border-t border-border pt-6">
+      <div>
+        <h2 className="font-sans text-xl font-semibold tracking-tight">
+          {title}
+        </h2>
+        {description && (
+          <p className="font-mono text-sm text-muted-foreground">
+            {description}
+          </p>
+        )}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+// Profil personal — flat content blocks, custom NM UI, no Clerk sheets.
 export default function ProfilePage() {
   const { isLoaded, user } = useUser();
   const { signOut } = useClerk();
@@ -27,6 +50,8 @@ export default function ProfilePage() {
   const [error, setError] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState(false);
+  const [deleteConfirm, setDeleteConfirm] = React.useState("");
+  const [deleteError, setDeleteError] = React.useState<string | null>(null);
   const avatarInputRef = React.useRef<HTMLInputElement>(null);
 
   if (!isLoaded || !user) {
@@ -79,12 +104,25 @@ export default function ProfilePage() {
     }
   }
 
+  async function handleDelete() {
+    if (!user || pending || deleteConfirm !== "ȘTERGE") return;
+    setPending(true);
+    setDeleteError(null);
+    try {
+      await user.delete();
+      window.location.href = "/";
+    } catch (err) {
+      setDeleteError(readClerkError(err));
+      setPending(false);
+    }
+  }
+
   return (
     <main className="flex flex-1 flex-col gap-6 p-8">
-      <header>
+      <header className="max-w-xl">
         <h1 className="font-sans text-3xl font-bold tracking-tight">Profil</h1>
         <p className="font-mono text-sm text-muted-foreground">
-          Datele contului personal.
+          {user.primaryEmailAddress?.emailAddress}
         </p>
       </header>
 
@@ -94,71 +132,109 @@ export default function ProfilePage() {
         </p>
       )}
 
-      <NMCard className="max-w-xl">
-        <NMCardHeader>
-          <NMCardTitle>Date personale</NMCardTitle>
-          <NMCardDescription>{user.primaryEmailAddress?.emailAddress}</NMCardDescription>
-        </NMCardHeader>
-        <NMCardContent>
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={() => avatarInputRef.current?.click()}
-              disabled={pending}
-              className="flex size-16 shrink-0 items-center justify-center overflow-hidden border border-border bg-white transition-colors duration-150 ease-out hover:bg-surface-card disabled:cursor-default"
-              aria-label="Schimbă fotografia"
-            >
-              <Image
-                src={user.imageUrl}
-                alt="Fotografie de profil"
-                width={64}
-                height={64}
-                unoptimized
-                className="size-full object-cover"
-              />
-            </button>
-            <NMLabel>Apăsați fotografia pentru a o schimba</NMLabel>
-            <input
-              ref={avatarInputRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              className="sr-only"
-              onChange={handleAvatar}
+      <Block title="Date personale">
+        <div className="flex items-center gap-4">
+          <button
+            type="button"
+            onClick={() => avatarInputRef.current?.click()}
+            disabled={pending}
+            className="flex size-16 shrink-0 items-center justify-center overflow-hidden border border-border bg-card transition-colors duration-150 ease-out hover:bg-surface-card disabled:cursor-default"
+            aria-label="Schimbă fotografia"
+          >
+            <Image
+              src={user.imageUrl}
+              alt="Fotografie de profil"
+              width={64}
+              height={64}
+              unoptimized
+              className="size-full object-cover"
             />
-          </div>
+          </button>
+          <NMLabel>Apăsați fotografia pentru a o schimba</NMLabel>
+          <input
+            ref={avatarInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="sr-only"
+            onChange={handleAvatar}
+          />
+        </div>
 
-          <form onSubmit={handleSave} className="grid gap-3">
-            <NMField label="Prenume" htmlFor="first-name">
-              <NMInput
-                id="first-name"
-                value={first}
-                onChange={(e) => setFirstName(e.target.value)}
-              />
-            </NMField>
-            <NMField label="Nume" htmlFor="last-name" error={error}>
-              <NMInput
-                id="last-name"
-                value={last}
-                onChange={(e) => setLastName(e.target.value)}
-              />
-            </NMField>
+        <form onSubmit={handleSave} className="grid gap-3">
+          <NMField label="Prenume" htmlFor="first-name">
+            <NMInput
+              id="first-name"
+              value={first}
+              onChange={(e) => setFirstName(e.target.value)}
+            />
+          </NMField>
+          <NMField label="Nume" htmlFor="last-name" error={error}>
+            <NMInput
+              id="last-name"
+              value={last}
+              onChange={(e) => setLastName(e.target.value)}
+            />
+          </NMField>
+          <div>
             <NMButton type="submit" disabled={pending}>
               Salvează
             </NMButton>
-          </form>
-
-          <div className="border-t border-border pt-4">
-            <NMButton
-              type="button"
-              variant="ghost"
-              disabled={pending}
-              onClick={() => signOut({ redirectUrl: "/" })}
-            >
-              Deconectare
-            </NMButton>
           </div>
-        </NMCardContent>
-      </NMCard>
+        </form>
+      </Block>
+
+      <Block title="Preferințe" description="Temă și limbă.">
+        <div className="grid gap-2">
+          <NMLabel>Temă</NMLabel>
+          <ThemeToggle />
+        </div>
+        <div className="grid gap-2">
+          <NMLabel>Limbă</NMLabel>
+          <LanguageToggle />
+        </div>
+      </Block>
+
+      <Block title="Sesiune">
+        <div>
+          <NMButton
+            type="button"
+            variant="ghost"
+            disabled={pending}
+            onClick={() => signOut({ redirectUrl: "/" })}
+          >
+            Deconectare
+          </NMButton>
+        </div>
+      </Block>
+
+      <Block
+        title="Ștergere cont"
+        description="Acțiune permanentă — contul și accesul la cabinete se pierd definitiv."
+      >
+        <NMField
+          label='Scrieți "ȘTERGE" pentru a confirma'
+          htmlFor="delete-confirm"
+          error={deleteError}
+        >
+          <NMInput
+            id="delete-confirm"
+            value={deleteConfirm}
+            onChange={(e) => setDeleteConfirm(e.target.value)}
+            placeholder="ȘTERGE"
+            className="max-w-48"
+          />
+        </NMField>
+        <div>
+          <NMButton
+            type="button"
+            variant="danger"
+            disabled={pending || deleteConfirm !== "ȘTERGE"}
+            onClick={handleDelete}
+          >
+            Șterge contul definitiv
+          </NMButton>
+        </div>
+      </Block>
     </main>
   );
 }

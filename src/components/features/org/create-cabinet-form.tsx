@@ -86,7 +86,7 @@ export function CreateCabinetForm({ afterCreateUrl = "/dashboard" }: { afterCrea
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={pending}
-            className="flex size-16 shrink-0 items-center justify-center overflow-hidden border border-border bg-white text-2xl text-faint transition-colors duration-150 ease-out hover:bg-surface-card disabled:cursor-default"
+            className="flex size-16 shrink-0 items-center justify-center overflow-hidden border border-border bg-card text-2xl text-faint transition-colors duration-150 ease-out hover:bg-surface-card disabled:cursor-default"
             aria-label="Încărcați sigla"
           >
             {logoPreview ? (

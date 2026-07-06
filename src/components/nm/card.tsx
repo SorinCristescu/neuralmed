@@ -10,7 +10,7 @@ const nmCardVariants = cva("rounded-none border", {
   variants: {
     variant: {
       surface: "border-border bg-surface-card text-foreground",
-      outline: "border-border bg-white text-foreground",
+      outline: "border-border bg-card text-foreground",
       dark: "border-ink bg-ink text-white",
     },
   },

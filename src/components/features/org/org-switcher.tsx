@@ -28,8 +28,13 @@ export function OrgSwitcher() {
     router.refresh();
   }
 
+  // Newly created cabinets must show up without a full reload.
+  function handleOpenChange(open: boolean) {
+    if (open) void userMemberships?.revalidate?.();
+  }
+
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root onOpenChange={handleOpenChange}>
       <DropdownMenu.Trigger
         className="flex w-full items-center justify-between gap-2 border-b border-border p-4 text-left font-mono text-xs font-medium uppercase tracking-[0.04em] text-foreground outline-none transition-colors duration-150 ease-out hover:bg-surface-deep focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring data-[state=open]:bg-surface-deep"
         aria-label="Schimbă cabinetul"
@@ -59,7 +64,7 @@ export function OrgSwitcher() {
           side="bottom"
           align="start"
           sideOffset={0}
-          className="z-50 w-[var(--radix-dropdown-menu-trigger-width)] border border-border bg-white"
+          className="z-50 w-[var(--radix-dropdown-menu-trigger-width)] border border-border bg-card"
         >
           {others.map((m) => (
             <DropdownMenu.Item

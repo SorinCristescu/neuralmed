@@ -16,7 +16,7 @@ function NMOtpSlot({ index }: { index: number }) {
       data-slot="nm-otp-slot"
       data-active={slot?.isActive || undefined}
       className={cn(
-        "relative flex h-10 w-10 items-center justify-center border-y border-r border-border bg-white font-mono text-sm text-foreground transition-colors duration-150 ease-out first:border-l",
+        "relative flex h-10 w-10 items-center justify-center border-y border-r border-border bg-card font-mono text-sm text-foreground transition-colors duration-150 ease-out first:border-l",
         slot?.isActive && "z-10 border-x border-primary",
       )}
     >

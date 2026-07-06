@@ -5,19 +5,21 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  /* NeuralMed DS palette extensions (docs/design.md § Colors) */
+  /* NeuralMed DS palette extensions (docs/design.md § Colors).
+     Theme-invariant brand values are literal; surface-dependent ones map
+     to --nm-* variables set per theme below. */
   --color-ink: #202020;
   --color-ink-deep: #141414;
   --color-primary-strong: #3d55d8;
   --color-primary-pressed: #3448b8;
-  --color-primary-soft: #e9edfe;
-  --color-surface-card: #f2f0ee;
-  --color-surface-deep: #dedcda;
-  --color-faint: #9e9e9e;
+  --color-primary-soft: var(--nm-primary-soft);
+  --color-surface-card: var(--nm-surface-card);
+  --color-surface-deep: var(--nm-surface-deep);
+  --color-faint: var(--nm-faint);
   --color-success: #0dc0af;
-  --color-success-soft: #e2f8f5;
+  --color-success-soft: var(--nm-success-soft);
   --color-danger-strong: #c94d00;
-  --color-border-muted: #c5c2bd;
+  --color-border-muted: var(--nm-border-muted);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-inter);
@@ -97,43 +99,58 @@
   --sidebar-accent-foreground: #3d55d8;
   --sidebar-border: #202020;
   --sidebar-ring: #005fcc;
+  /* NM surface-dependent extensions */
+  --nm-surface-card: #f2f0ee;
+  --nm-surface-deep: #dedcda;
+  --nm-faint: #9e9e9e;
+  --nm-border-muted: #c5c2bd;
+  --nm-primary-soft: #e9edfe;
+  --nm-success-soft: #e2f8f5;
 }
 
-/* NeuralMed is a light-only design system (docs/design.md): the dark theme
-   mirrors the light tokens so brand colors — indigo primary CTAs above all —
-   stay correct whether or not a `.dark` class is applied. */
+/* NeuralMed dark theme — built from the DS's dark-section tokens
+   (docs/design.md: surface-dark #202020 / surface-dark-deep #141414,
+   border-on-dark #3d3b3b, on-dark text). Brand indigo, teal and danger are
+   theme-invariant: CTAs stay indigo in both themes. */
 .dark {
-  --background: #ffffff;
-  --foreground: #000000;
-  --card: #ffffff;
-  --card-foreground: #000000;
-  --popover: #ffffff;
-  --popover-foreground: #000000;
+  --background: #141414;
+  --foreground: #ffffff;
+  --card: #202020;
+  --card-foreground: #ffffff;
+  --popover: #202020;
+  --popover-foreground: #ffffff;
   --primary: #4a6af6;
   --primary-foreground: #ffffff;
-  --secondary: #f2f0ee;
-  --secondary-foreground: #000000;
-  --muted: #f2f0ee;
-  --muted-foreground: #616060;
-  --accent: #f2f0ee;
-  --accent-foreground: #000000;
+  --secondary: #202020;
+  --secondary-foreground: #ffffff;
+  --muted: #202020;
+  --muted-foreground: #9e9e9e;
+  --accent: #3d3b3b;
+  --accent-foreground: #ffffff;
   --destructive: #e65800;
-  --border: #202020;
-  --input: #202020;
+  --border: #3d3b3b;
+  --input: #3d3b3b;
   --ring: #005fcc;
   --chart-1: #4a6af6;
   --chart-2: #0dc0af;
-  --chart-3: #616060;
-  --chart-4: #9e9e9e;
-  --chart-5: #202020;
-  --sidebar: #f2f0ee;
-  --sidebar-foreground: #000000;
+  --chart-3: #9e9e9e;
+  --chart-4: #616060;
+  --chart-5: #dedcda;
+  --sidebar: #202020;
+  --sidebar-foreground: #ffffff;
   --sidebar-primary: #4a6af6;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e9edfe;
-  --sidebar-accent-foreground: #3d55d8;
-  --sidebar-border: #202020;
+  --sidebar-accent: #1c2650;
+  --sidebar-accent-foreground: #e9edfe;
+  --sidebar-border: #3d3b3b;
   --sidebar-ring: #005fcc;
+  /* NM surface-dependent extensions */
+  --nm-surface-card: #202020;
+  --nm-surface-deep: #3d3b3b;
+  --nm-faint: #9e9e9e;
+  --nm-border-muted: #3d3b3b;
+  --nm-primary-soft: #1c2650;
+  --nm-success-soft: #0d2f2b;
 }
 
 @layer base {

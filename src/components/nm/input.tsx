@@ -14,7 +14,7 @@ function NMInput({
     <input
       data-slot="nm-input"
       className={cn(
-        "w-full rounded-none border border-border bg-white px-3 py-3 font-mono text-sm tracking-[0.04em] text-foreground transition-colors duration-150 ease-out outline-none placeholder:text-faint focus-visible:border-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring disabled:cursor-default disabled:bg-surface-card disabled:text-muted-foreground aria-invalid:border-destructive",
+        "w-full rounded-none border border-border bg-card px-3 py-3 font-mono text-sm tracking-[0.04em] text-foreground transition-colors duration-150 ease-out outline-none placeholder:text-faint focus-visible:border-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring disabled:cursor-default disabled:bg-surface-card disabled:text-muted-foreground aria-invalid:border-destructive",
         className,
       )}
       {...props}
