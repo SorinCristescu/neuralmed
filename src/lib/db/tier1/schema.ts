@@ -16,9 +16,10 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
-// Mirrors db/migrations/0002_tier1_core.sql + 0005_forms.sql. SQL migrations
-// are the source of truth (SQL-first, applied by CI/psql — never drizzle
-// push); this schema exists for typed queries.
+// Mirrors db/migrations/0002_tier1_core.sql + 0005_forms.sql +
+// 0006_ai_usage.sql. SQL migrations are the source of truth (SQL-first,
+// applied by CI/psql — never drizzle push); this schema exists for typed
+// queries.
 export const tier1 = pgSchema("tier1");
 
 const timestamps = {
@@ -167,6 +168,31 @@ export const formTemplateVersions = tier1.table(
       t.version.desc(),
     ),
     check("form_template_versions_version_check", sql`${t.version} > 0`),
+  ],
+);
+
+// Per-practice AI token accounting — task label + counts only, no content.
+export const aiUsage = tier1.table(
+  "ai_usage",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    practiceId: uuid("practice_id")
+      .notNull()
+      .references(() => practices.id, { onDelete: "cascade" }),
+    task: varchar("task", { length: 30 }).notNull(),
+    model: varchar("model", { length: 60 }).notNull(),
+    inputTokens: integer("input_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index("ai_usage_practice_idx").on(t.practiceId, t.createdAt),
+    check(
+      "ai_usage_task_check",
+      sql`${t.task} IN ('classify','chat','redact_pass','extract','form_draft')`,
+    ),
   ],
 );
 
