@@ -6,9 +6,11 @@ import { getVersion } from "@/features/forms/server/actions";
 
 export const metadata = { title: "Editor formular" };
 
-// Builder page (TASK-018): loads the template's working state (latest draft,
-// published snapshot, or the empty form for a fresh template) and hands it
-// to the client builder. getVersion enforces practice scoping.
+// Builder page (TASK-018/019): loads the template's working state (latest
+// draft, published snapshot, or the empty form for a fresh template) and
+// hands it to the client builder. Keys that exist in the last PUBLISHED
+// version are frozen — stable across versions per the FormSchema contract.
+// getVersion enforces practice scoping.
 export default async function FormBuilderPage({
   params,
 }: {
@@ -18,12 +20,27 @@ export default async function FormBuilderPage({
   const result = await getVersion({ templateId: id });
   if (!result.ok) notFound();
 
+  const { meta } = result.data;
+
+  let frozenKeys: string[] = [];
+  if (meta.currentVersion > 0) {
+    const published = await getVersion({
+      templateId: id,
+      version: meta.currentVersion,
+    });
+    if (published.ok) {
+      frozenKeys = (published.data.schema as FormSchema).fields.map((f) => f.key);
+    }
+  }
+
   return (
     <main className="flex flex-1 flex-col overflow-y-auto">
       <div className="p-8">
         <BuilderShell
-          templateId={result.data.meta.templateId}
-          templateName={result.data.meta.name}
+          templateId={meta.templateId}
+          templateName={meta.name}
+          currentVersion={meta.currentVersion}
+          frozenKeys={frozenKeys}
           initialSchema={result.data.schema as FormSchema}
         />
       </div>

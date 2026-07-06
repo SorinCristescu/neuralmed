@@ -65,6 +65,27 @@ const SAFETY_LABELS: Record<NonNullable<FormField["safetyType"]>, string> = {
   red_flag: "Semnal de alarmă",
 };
 
+// Label → key suggestion (TASK-019): RO diacritics folded, snake_case,
+// guaranteed to satisfy the contract's ^[a-z][a-z0-9_]*$ — "Tensiune
+// arterială" → "tensiune_arteriala". Falls back to "camp" for labels with
+// no usable characters.
+const DIACRITICS: Record<string, string> = {
+  ă: "a", â: "a", î: "i", ș: "s", ş: "s", ț: "t", ţ: "t",
+};
+
+export function suggestKey(label: string): string {
+  const slug = label
+    .toLowerCase()
+    .replace(/[ăâîșşțţ]/g, (c) => DIACRITICS[c] ?? c)
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .replace(/_{2,}/g, "_");
+  if (!slug) return "camp";
+  return /^[a-z]/.test(slug) ? slug : `camp_${slug}`;
+}
+
 // snake_case key, unique against the existing set: camp_text, camp_text_2 …
 export function uniqueKey(base: string, existing: ReadonlySet<string>): string {
   if (!existing.has(base)) return base;

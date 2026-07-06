@@ -37,9 +37,15 @@ const SAFETY_EXPLANATIONS: Record<NonNullable<FormField["safetyType"]>, string> 
 
 function CanvasRow({
   field,
+  selected,
+  issues,
+  onSelect,
   onDelete,
 }: {
   field: FormField;
+  selected: boolean;
+  issues: string[];
+  onSelect: (key: string) => void;
   onDelete: (key: string) => void;
 }) {
   const {
@@ -55,10 +61,14 @@ function CanvasRow({
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
+      onClick={() => onSelect(field.key)}
+      aria-current={selected ? "true" : undefined}
       className={cn(
-        "flex items-center gap-3 border border-border-muted bg-card p-3",
+        "flex cursor-pointer items-center gap-3 border border-border-muted bg-card p-3 transition-colors duration-150 ease-out",
         field.type === "section" && "border-l-2 border-l-ink bg-surface-card",
         field.safetyType && "border-l-2 border-l-primary",
+        selected && "border-primary",
+        issues.length > 0 && "border-destructive",
         isDragging && "z-10 opacity-60",
       )}
     >
@@ -88,12 +98,24 @@ function CanvasRow({
             {SAFETY_EXPLANATIONS[field.safetyType]}
           </p>
         )}
+        {issues.map((message) => (
+          <p
+            key={message}
+            role="alert"
+            className="mt-1 font-mono text-[11px] uppercase tracking-[0.04em] text-destructive"
+          >
+            {message}
+          </p>
+        ))}
       </div>
 
       <button
         type="button"
         aria-label={`Șterge câmpul ${field.label}`}
-        onClick={() => onDelete(field.key)}
+        onClick={(e) => {
+          e.stopPropagation();
+          onDelete(field.key);
+        }}
         className="shrink-0 text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-destructive focus-visible:text-destructive"
       >
         <Trash2 className="size-4" />
@@ -104,9 +126,15 @@ function CanvasRow({
 
 export function Canvas({
   fields,
+  selectedKey,
+  issues,
+  onSelect,
   onDelete,
 }: {
   fields: FormField[];
+  selectedKey: string | null;
+  issues: Record<string, string[]>;
+  onSelect: (key: string) => void;
   onDelete: (key: string) => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: "canvas" });
@@ -130,7 +158,14 @@ export function Canvas({
           </li>
         )}
         {fields.map((field) => (
-          <CanvasRow key={field.key} field={field} onDelete={onDelete} />
+          <CanvasRow
+            key={field.key}
+            field={field}
+            selected={field.key === selectedKey}
+            issues={issues[field.key] ?? []}
+            onSelect={onSelect}
+            onDelete={onDelete}
+          />
         ))}
       </ol>
     </SortableContext>

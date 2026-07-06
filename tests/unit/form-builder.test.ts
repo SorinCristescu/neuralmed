@@ -1,7 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { newField, PALETTE, uniqueKey } from "@/features/forms/builder";
-import { formFieldSchema } from "@/features/forms/schema";
+import { newField, PALETTE, suggestKey, uniqueKey } from "@/features/forms/builder";
+import { FIELD_KEY_PATTERN, formFieldSchema } from "@/features/forms/schema";
+
+describe("suggestKey", () => {
+  it("folds RO diacritics and snake_cases", () => {
+    expect(suggestKey("Tensiune arterială")).toBe("tensiune_arteriala");
+    expect(suggestKey("Înălțime (cm)")).toBe("inaltime_cm");
+    expect(suggestKey("Șold / Țesut")).toBe("sold_tesut");
+  });
+
+  it("always yields a contract-valid key", () => {
+    for (const label of ["123 zile", "  ", "!!!", "Ăă", "Data nașterii"]) {
+      expect(FIELD_KEY_PATTERN.test(suggestKey(label)), label).toBe(true);
+    }
+  });
+});
 
 describe("uniqueKey", () => {
   it("returns the base when free, suffixes when taken", () => {
