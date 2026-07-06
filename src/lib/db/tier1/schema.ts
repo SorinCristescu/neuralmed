@@ -16,9 +16,9 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
-// Mirrors db/migrations/0002_tier1_core.sql. SQL migrations are the source
-// of truth (SQL-first, applied by CI/psql — never drizzle push); this schema
-// exists for typed queries.
+// Mirrors db/migrations/0002_tier1_core.sql + 0005_forms.sql. SQL migrations
+// are the source of truth (SQL-first, applied by CI/psql — never drizzle
+// push); this schema exists for typed queries.
 export const tier1 = pgSchema("tier1");
 
 const timestamps = {
@@ -110,6 +110,63 @@ export const memberAvailability = tier1.table(
     index("member_availability_member_idx").on(t.memberId, t.weekday),
     check("member_availability_weekday_check", sql`${t.weekday} BETWEEN 0 AND 6`),
     check("member_availability_range_check", sql`${t.endTime} > ${t.startTime}`),
+  ],
+);
+
+export const formTemplates = tier1.table(
+  "form_templates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    practiceId: uuid("practice_id")
+      .notNull()
+      .references(() => practices.id, { onDelete: "cascade" }),
+    kind: varchar("kind", { length: 20 }).notNull(),
+    name: varchar("name", { length: 160 }).notNull(),
+    status: varchar("status", { length: 15 }).notNull().default("draft"),
+    currentVersion: integer("current_version").notNull().default(0), // 0 = never published
+    source: varchar("source", { length: 20 }).notNull().default("builder"),
+    ...timestamps,
+  },
+  (t) => [
+    index("form_templates_practice_idx").on(t.practiceId, t.kind),
+    check(
+      "form_templates_kind_check",
+      sql`${t.kind} IN ('clinical_note','previsit_intake','followup','consent','admin_doc')`,
+    ),
+    check(
+      "form_templates_status_check",
+      sql`${t.status} IN ('draft','active','archived')`,
+    ),
+    check(
+      "form_templates_source_check",
+      sql`${t.source} IN ('builder','ai_upload','starter_template')`,
+    ),
+  ],
+);
+
+// schema JSONB holds a FormSchema (src/features/forms/schema.ts) — validated
+// at the application boundary with Zod; published rows are immutable (DB
+// trigger, FR-004).
+export const formTemplateVersions = tier1.table(
+  "form_template_versions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    templateId: uuid("template_id")
+      .notNull()
+      .references(() => formTemplates.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    schema: jsonb("schema").notNull(),
+    publishedBy: uuid("published_by").references(() => members.id),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    unique().on(t.templateId, t.version),
+    index("form_template_versions_template_idx").on(
+      t.templateId,
+      t.version.desc(),
+    ),
+    check("form_template_versions_version_check", sql`${t.version} > 0`),
   ],
 );
 

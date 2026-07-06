@@ -22,9 +22,9 @@ export function UserCard() {
       href="/profile"
       className={cn(
         "flex items-center gap-3 py-4 px-2 rounded-none bg-transparent! font-mono text-xs font-medium uppercase tracking-[0.04em]",
-        "hover:text-primary!",
+        "hover:text-primary!  hover:bg-background!",
         "group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-2",
-        active ? "text-primary! bg-surface-deep!" : "text-foreground!",
+        active ? "text-primary! bg-background!" : "text-foreground!",
       )}
     >
       <Image
@@ -36,17 +36,8 @@ export function UserCard() {
         className="size-7 shrink-0 object-cover"
       />
       <span className="min-w-0 group-data-[collapsible=icon]:hidden">
-        <span
-          className={cn(
-            "rounded-none bg-transparent! font-mono text-xs font-medium uppercase tracking-[0.04em]",
-            "hover:text-primary!",
-            active ? "text-primary! bg-surface-deep!" : "text-foreground!",
-          )}
-        >
+        <span className="rounded-none font-mono text-xs font-medium uppercase tracking-[0.04em]">
           {name}
-        </span>
-        <span className="block font-mono text-[10px] uppercase tracking-[0.04em] text-faint">
-          Profil
         </span>
       </span>
     </Link>

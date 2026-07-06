@@ -1,0 +1,112 @@
+import { z } from "zod";
+
+// FormSchema — the JSONB extraction contract (PRD § FormSchema). This Zod
+// schema is the single validation gate: the builder validates on publish,
+// the AI form-drafting job validates Claude's output against it, and the
+// renderer trusts anything that passed it. SQL stores it opaquely (jsonb);
+// nothing below the app layer re-checks shape.
+
+// snake_case, starts with a letter; stable across versions once published.
+export const FIELD_KEY_PATTERN = /^[a-z][a-z0-9_]*$/;
+
+export const FIELD_TYPES = [
+  "text",
+  "textarea",
+  "number",
+  "scale",
+  "checkbox",
+  "select",
+  "multiselect",
+  "date",
+  "section",
+] as const;
+
+export const SAFETY_TYPES = ["icd10", "medication", "red_flag"] as const;
+
+// Field types whose UI/extraction need an options list.
+const OPTION_TYPES = new Set(["select", "multiselect", "scale"]);
+
+export const formFieldSchema = z
+  .object({
+    key: z
+      .string()
+      .regex(
+        FIELD_KEY_PATTERN,
+        "Cheia trebuie să fie snake_case și să înceapă cu o literă (ex. tensiune_arteriala).",
+      )
+      .max(64),
+    label: z.string().trim().min(1, "Eticheta nu poate fi goală.").max(200),
+    type: z.enum(FIELD_TYPES),
+    required: z.boolean(),
+    options: z
+      .array(
+        z.object({
+          value: z.string().trim().min(1).max(120),
+          label: z.string().trim().min(1).max(200),
+        }),
+      )
+      .min(1)
+      .optional(),
+    unit: z.string().trim().min(1).max(20).optional(), // number fields: 'mmHg', 'bpm'
+    aiInstructions: z.string().trim().max(500).optional(),
+    safetyType: z.enum(SAFETY_TYPES).optional(),
+  })
+  .superRefine((field, ctx) => {
+    if (OPTION_TYPES.has(field.type) && !field.options) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["options"],
+        message: `Câmpurile de tip „${field.type}” au nevoie de o listă de opțiuni.`,
+      });
+    }
+    if (!OPTION_TYPES.has(field.type) && field.options) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["options"],
+        message: `Câmpurile de tip „${field.type}” nu acceptă opțiuni.`,
+      });
+    }
+    if (field.unit && field.type !== "number") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["unit"],
+        message: "Unitatea de măsură există doar pentru câmpuri numerice.",
+      });
+    }
+    if (field.type === "section" && field.required) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["required"],
+        message: "O secțiune este doar un titlu — nu poate fi obligatorie.",
+      });
+    }
+  });
+
+export const formSchema = z
+  .object({
+    title: z.string().trim().min(1, "Titlul formularului este obligatoriu.").max(160),
+    locale: z.literal("ro"),
+    fields: z.array(formFieldSchema).min(1, "Formularul are nevoie de cel puțin un câmp."),
+  })
+  .superRefine((schema, ctx) => {
+    const seen = new Set<string>();
+    schema.fields.forEach((field, i) => {
+      if (seen.has(field.key)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["fields", i, "key"],
+          message: `Cheia „${field.key}” se repetă — cheile trebuie să fie unice.`,
+        });
+      }
+      seen.add(field.key);
+    });
+  });
+
+export type FormField = z.infer<typeof formFieldSchema>;
+export type FormSchema = z.infer<typeof formSchema>;
+
+// Validation entry point for publish / AI-draft ingestion. Returns the parsed
+// (trimmed) schema — store THIS, not the raw input.
+export function parseFormSchema(input: unknown) {
+  return formSchema.safeParse(input);
+}
