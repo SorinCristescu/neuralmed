@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useTheme } from "next-themes";
+import { useTheme, type Theme } from "@/components/theme-provider";
 
 import { cn } from "@/lib/utils";
 
@@ -61,8 +61,8 @@ export function ThemeToggle() {
   return (
     <Segmented
       ariaLabel="Temă"
-      value={theme ?? "light"}
-      onChange={setTheme}
+      value={theme}
+      onChange={(v) => setTheme(v as Theme)}
       options={[
         { value: "light", label: "Luminos" },
         { value: "dark", label: "Întunecat" },
