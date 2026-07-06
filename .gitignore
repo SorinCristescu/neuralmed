@@ -49,3 +49,4 @@ next-env.d.ts
 
 # Python service venvs
 services/**/.venv/
+__pycache__/
