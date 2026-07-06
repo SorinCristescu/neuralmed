@@ -151,10 +151,9 @@ export function Canvas({
           // The full shrink chain: min-w-0 lets the canvas shrink as a flex
           // child, and the explicit minmax(0,1fr) column lets rows shrink
           // below their content width — otherwise a long truncated label
-          // (consent clauses) sets the row's minimum and pushes the right
-          // rail off-screen. max-w-2xl keeps the canvas from sprawling on
-          // wide windows.
-          "grid min-h-64 min-w-0 max-w-2xl flex-1 grid-cols-[minmax(0,1fr)] content-start gap-2 border border-dashed border-border-muted p-3 transition-colors duration-150 ease-out",
+          // (consent clauses) sets the row's minimum and breaks the 50/50
+          // column split. No max-width: the list fills its half exactly.
+          "grid min-h-64 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-2 border border-dashed border-border-muted p-3 transition-colors duration-150 ease-out",
           isOver && "border-primary bg-primary-soft/40",
         )}
       >

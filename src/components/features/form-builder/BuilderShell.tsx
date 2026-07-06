@@ -283,8 +283,10 @@ export function BuilderShell({
         {/* Two viewport-locked columns — Secțiuni formular | Proprietăți/
             Previzualizare — each with a fixed header and its own vertical
             scroll; the Câmpuri palette is a collapsible drawer on the right. */}
-        <div className="flex min-h-0 flex-1 items-stretch gap-6">
-          <section className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-h-0 flex-1 items-stretch gap-12">
+          {/* Hard 50/50 split: identical basis + grow/shrink on both columns
+              (the drawer, when open, takes its width from both equally). */}
+          <section className="flex min-w-0 flex-1 basis-1/2 flex-col">
             <div className="flex h-11 shrink-0 items-center border-b border-border-muted">
               <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-foreground">
                 Secțiuni formular
@@ -301,7 +303,7 @@ export function BuilderShell({
             </div>
           </section>
 
-          <aside className="flex min-w-0 flex-1 flex-col">
+          <aside className="flex min-w-0 flex-1 basis-1/2 flex-col">
             <NMTabs
               defaultValue="proprietati"
               className="flex min-h-0 flex-1 flex-col"
