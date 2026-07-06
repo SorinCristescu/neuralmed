@@ -22,9 +22,9 @@ export function UserCard() {
       href="/profile"
       className={cn(
         "flex items-center gap-1 py-2 px-2 rounded-none bg-transparent! font-mono text-xs font-medium uppercase tracking-[0.04em]",
-        "hover:text-primary!  hover:bg-background!",
+        "hover:text-primary!",
         "group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-1",
-        active ? "text-primary! bg-background!" : "text-foreground!",
+        active ? "text-primary!" : "text-foreground!",
       )}
     >
       <Image
