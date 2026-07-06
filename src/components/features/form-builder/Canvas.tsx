@@ -64,7 +64,7 @@ function CanvasRow({
       onClick={() => onSelect(field.key)}
       aria-current={selected ? "true" : undefined}
       className={cn(
-        "flex cursor-pointer items-center gap-3 border border-border-muted bg-card p-3 transition-colors duration-150 ease-out",
+        "flex min-w-0 cursor-pointer items-center gap-3 border border-border-muted bg-card p-3 transition-colors duration-150 ease-out",
         field.type === "section" && "border-l-2 border-l-ink bg-surface-card",
         field.safetyType && "border-l-2 border-l-primary",
         selected && "border-primary",
@@ -148,9 +148,13 @@ export function Canvas({
         ref={setNodeRef}
         aria-label="Câmpurile formularului"
         className={cn(
-          // min-w-0: as a flex child the canvas must be allowed to shrink —
-          // otherwise its content width forces horizontal page scroll.
-          "grid min-h-64 min-w-0 flex-1 content-start gap-2 border border-dashed border-border-muted p-3 transition-colors duration-150 ease-out",
+          // The full shrink chain: min-w-0 lets the canvas shrink as a flex
+          // child, and the explicit minmax(0,1fr) column lets rows shrink
+          // below their content width — otherwise a long truncated label
+          // (consent clauses) sets the row's minimum and pushes the right
+          // rail off-screen. max-w-2xl keeps the canvas from sprawling on
+          // wide windows.
+          "grid min-h-64 min-w-0 max-w-2xl flex-1 grid-cols-[minmax(0,1fr)] content-start gap-2 border border-dashed border-border-muted p-3 transition-colors duration-150 ease-out",
           isOver && "border-primary bg-primary-soft/40",
         )}
       >
