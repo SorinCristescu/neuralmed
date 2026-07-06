@@ -1,0 +1,138 @@
+"use client";
+
+import * as React from "react";
+import { useDroppable } from "@dnd-kit/core";
+import {
+  SortableContext,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { GripVertical, Lock, Trash2 } from "lucide-react";
+
+import type { FormField } from "@/features/forms/schema";
+import { cn } from "@/lib/utils";
+
+// Builder canvas (TASK-018): the draft's field list as a sortable column.
+// Rows reorder by drag (grip), delete inline, and palette drops insert at
+// the hovered position. Selection/property editing arrives with TASK-019.
+
+const TYPE_LABELS: Record<FormField["type"], string> = {
+  text: "Text scurt",
+  textarea: "Text lung",
+  number: "Număr",
+  scale: "Scară",
+  checkbox: "Bifă",
+  select: "Alegere unică",
+  multiselect: "Alegeri multiple",
+  date: "Dată",
+  section: "Secțiune",
+};
+
+const SAFETY_EXPLANATIONS: Record<NonNullable<FormField["safetyType"]>, string> = {
+  icd10: "Doar coduri din nomenclator — AI propune termeni de căutare, niciodată coduri.",
+  medication: "Fiecare linie de medicație se confirmă individual înainte de a intra în notă.",
+  red_flag: "Orice valoare pozitivă creează automat o escaladare către medic.",
+};
+
+function CanvasRow({
+  field,
+  onDelete,
+}: {
+  field: FormField;
+  onDelete: (key: string) => void;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: field.key, data: { source: "canvas" } });
+
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={cn(
+        "flex items-center gap-3 border border-border-muted bg-card p-3",
+        field.type === "section" && "border-l-2 border-l-ink bg-surface-card",
+        field.safetyType && "border-l-2 border-l-primary",
+        isDragging && "z-10 opacity-60",
+      )}
+    >
+      <button
+        type="button"
+        aria-label={`Mută câmpul ${field.label}`}
+        {...listeners}
+        {...attributes}
+        className="cursor-grab text-faint outline-none hover:text-foreground focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring"
+      >
+        <GripVertical className="size-4" />
+      </button>
+
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-mono text-sm text-foreground">
+          {field.label}
+          {field.required && <span className="text-destructive"> *</span>}
+        </p>
+        <p className="flex flex-wrap items-center gap-x-2 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
+          <span>{TYPE_LABELS[field.type]}</span>
+          <span className="text-faint">· {field.key}</span>
+          {field.unit && <span className="text-faint">· {field.unit}</span>}
+        </p>
+        {field.safetyType && (
+          <p className="mt-1 flex items-start gap-1.5 font-mono text-[11px] leading-snug text-primary">
+            <Lock aria-hidden className="mt-0.5 size-3 shrink-0" />
+            {SAFETY_EXPLANATIONS[field.safetyType]}
+          </p>
+        )}
+      </div>
+
+      <button
+        type="button"
+        aria-label={`Șterge câmpul ${field.label}`}
+        onClick={() => onDelete(field.key)}
+        className="shrink-0 text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-destructive focus-visible:text-destructive"
+      >
+        <Trash2 className="size-4" />
+      </button>
+    </li>
+  );
+}
+
+export function Canvas({
+  fields,
+  onDelete,
+}: {
+  fields: FormField[];
+  onDelete: (key: string) => void;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: "canvas" });
+
+  return (
+    <SortableContext
+      items={fields.map((f) => f.key)}
+      strategy={verticalListSortingStrategy}
+    >
+      <ol
+        ref={setNodeRef}
+        aria-label="Câmpurile formularului"
+        className={cn(
+          "grid min-h-64 flex-1 content-start gap-2 border border-dashed border-border-muted p-3 transition-colors duration-150 ease-out",
+          isOver && "border-primary bg-primary-soft/40",
+        )}
+      >
+        {fields.length === 0 && (
+          <li className="flex min-h-56 items-center justify-center font-mono text-xs uppercase tracking-[0.04em] text-faint">
+            Trageți câmpuri din paletă aici
+          </li>
+        )}
+        {fields.map((field) => (
+          <CanvasRow key={field.key} field={field} onDelete={onDelete} />
+        ))}
+      </ol>
+    </SortableContext>
+  );
+}

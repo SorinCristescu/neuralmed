@@ -143,7 +143,29 @@ export async function getVersion(params: z.infer<typeof getVersionSchema>) {
           ),
     orderBy: desc(formTemplateVersions.version),
   });
-  if (!row) return fail("GONE", "Versiunea cerută nu există.");
+  if (!row) {
+    if (parsed.data.version !== undefined) {
+      return fail("GONE", "Versiunea cerută nu există.");
+    }
+    // A blank template (created, never autosaved): its working state is an
+    // empty form — the builder starts here and saveDraft creates v1.
+    return {
+      ok: true as const,
+      data: {
+        schema: { title: template.name, locale: "ro" as const, fields: [] },
+        meta: {
+          templateId: template.id,
+          kind: template.kind as FormKind,
+          name: template.name,
+          status: template.status,
+          currentVersion: template.currentVersion,
+          version: 0,
+          publishedAt: null,
+          publishedBy: null,
+        },
+      },
+    };
+  }
 
   return {
     ok: true as const,
