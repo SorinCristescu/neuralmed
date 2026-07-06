@@ -1,6 +1,10 @@
-import { auth } from "@clerk/nextjs/server";
+import { auth, clerkClient } from "@clerk/nextjs/server";
 import { and, eq } from "drizzle-orm";
 
+import {
+  upsertMember,
+  upsertPractice,
+} from "@/features/onboarding/server/sync";
 import { db1 } from "@/lib/db/tier1/client";
 import { members, practices } from "@/lib/db/tier1/schema";
 
@@ -13,29 +17,61 @@ export type PracticeContext = {
 };
 
 // Resolves the caller's practice context from Clerk (active org + user) and
-// the tier1 mirror rows. Throws when unauthenticated or not yet synced —
-// callers never receive a partial context.
+// the tier1 mirror rows. Webhooks are the primary sync path (TASK-008), but
+// they are not a guarantee — orgs created before the webhook endpoint
+// existed, missed deliveries, replays — so a missing mirror row SELF-HEALS
+// here: fetch the truth from Clerk's backend API and run the same
+// idempotent upserts the webhook uses. Throws only when unauthenticated or
+// when Clerk itself doesn't know the org/user.
 export async function getPracticeContext(): Promise<PracticeContext> {
-  const { userId, orgId } = await auth();
+  const { userId, orgId, orgRole } = await auth();
   if (!userId || !orgId) {
     throw new Error("Unauthenticated or no active practice");
   }
 
-  const practice = await db1.query.practices.findFirst({
+  let practice = await db1.query.practices.findFirst({
     where: eq(practices.clerkOrgId, orgId),
   });
   if (!practice) {
-    throw new Error("Practice not synced yet (Clerk webhook pending)");
+    const clerk = await clerkClient();
+    const org = await clerk.organizations.getOrganization({
+      organizationId: orgId,
+    });
+    await upsertPractice({ clerkOrgId: orgId, name: org.name });
+    practice = await db1.query.practices.findFirst({
+      where: eq(practices.clerkOrgId, orgId),
+    });
+  }
+  if (!practice) {
+    throw new Error("Practice sync failed (Clerk org lookup)");
   }
 
-  const member = await db1.query.members.findFirst({
+  let member = await db1.query.members.findFirst({
     where: and(
       eq(members.practiceId, practice.id),
       eq(members.clerkUserId, userId),
     ),
   });
   if (!member) {
-    throw new Error("Member not synced yet (Clerk webhook pending)");
+    const clerk = await clerkClient();
+    const user = await clerk.users.getUser(userId);
+    const displayName =
+      user.fullName || user.primaryEmailAddress?.emailAddress || "Membru";
+    await upsertMember({
+      clerkOrgId: orgId,
+      clerkUserId: userId,
+      clerkRole: orgRole ?? "org:member",
+      displayName,
+    });
+    member = await db1.query.members.findFirst({
+      where: and(
+        eq(members.practiceId, practice.id),
+        eq(members.clerkUserId, userId),
+      ),
+    });
+  }
+  if (!member) {
+    throw new Error("Member sync failed (Clerk membership lookup)");
   }
 
   return {
