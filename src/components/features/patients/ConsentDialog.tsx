@@ -1,0 +1,310 @@
+"use client";
+
+import * as React from "react";
+import { useRouter } from "next/navigation";
+
+import {
+  CONSENT_KINDS,
+  type ConsentKind,
+} from "@/features/patients/consent";
+import {
+  grantConsent,
+  revokeConsent,
+  type ConsentRow,
+  type ConsentTemplateOption,
+} from "@/features/patients/server/actions";
+import { NMButton } from "@/components/nm/button";
+import {
+  NMDialog,
+  NMDialogContent,
+  NMDialogDescription,
+  NMDialogHeader,
+  NMDialogTitle,
+} from "@/components/nm/dialog";
+import { NMLabel } from "@/components/nm/input";
+import {
+  NMSelect,
+  NMSelectContent,
+  NMSelectItem,
+  NMSelectTrigger,
+  NMSelectValue,
+} from "@/components/nm/select";
+import { formatAppTime } from "@/lib/datetime";
+import { cn } from "@/lib/utils";
+import { notify } from "@/lib/toast";
+
+// In-office consent flow (TASK-032, FR-007): three kinds per patient ×
+// practice; granting records WHICH published consent text the patient
+// agreed to (form_template_version_id); revocation stamps revoked_at —
+// history is never deleted.
+
+export const CONSENT_LABELS: Record<ConsentKind, string> = {
+  gdpr_contact: "Contact (programări și comunicări)",
+  gdpr_health_data: "Prelucrare date de sănătate (GDPR)",
+  audio_recording: "Înregistrare audio a consultației",
+};
+
+// Preselect the published consent text whose name matches the kind.
+const TEMPLATE_HINTS: Record<ConsentKind, RegExp> = {
+  gdpr_contact: /contact/i,
+  gdpr_health_data: /s[ăa]n[ăa]tate/i,
+  audio_recording: /audio/i,
+};
+
+const METHOD_LABELS: Record<string, string> = {
+  in_office: "în cabinet",
+  portal: "portal",
+  whatsapp: "WhatsApp",
+};
+
+const NONE = "none";
+
+function GrantDialog({
+  patientId,
+  kind,
+  templates,
+  open,
+  onOpenChange,
+}: {
+  patientId: string;
+  kind: ConsentKind;
+  templates: ConsentTemplateOption[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const router = useRouter();
+  const suggested =
+    templates.find((t) => TEMPLATE_HINTS[kind].test(t.name))?.versionId ?? NONE;
+  // Mounted fresh per grant attempt (keyed by kind in ConsentsCard), so the
+  // initial state is the suggestion — no sync effect needed.
+  const [versionId, setVersionId] = React.useState(suggested);
+  const [pending, setPending] = React.useState(false);
+
+  async function handleGrant(e: React.FormEvent) {
+    e.preventDefault();
+    if (pending) return;
+    setPending(true);
+    try {
+      const result = await grantConsent({
+        patientId,
+        kind,
+        formTemplateVersionId: versionId === NONE ? null : versionId,
+      });
+      if (!result.ok) {
+        notify.error(result.error.message);
+        return;
+      }
+      notify.success("Consimțământul a fost înregistrat.");
+      onOpenChange(false);
+      router.refresh();
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <NMDialog open={open} onOpenChange={onOpenChange}>
+      <NMDialogContent>
+        <NMDialogHeader>
+          <NMDialogTitle>Colectare consimțământ</NMDialogTitle>
+          <NMDialogDescription>
+            {CONSENT_LABELS[kind]} — colectat în cabinet, o singură dată,
+            păstrat conform Legii 46/2003.
+          </NMDialogDescription>
+        </NMDialogHeader>
+        <form onSubmit={handleGrant} className="grid gap-3">
+          <div className="grid gap-2">
+            <NMLabel htmlFor="consent-text">Textul prezentat pacientului</NMLabel>
+            <NMSelect value={versionId} onValueChange={setVersionId}>
+              <NMSelectTrigger id="consent-text" aria-label="Text consimțământ">
+                <NMSelectValue />
+              </NMSelectTrigger>
+              <NMSelectContent>
+                {templates.map((t) => (
+                  <NMSelectItem key={t.versionId} value={t.versionId}>
+                    {t.name} (v{t.version})
+                  </NMSelectItem>
+                ))}
+                <NMSelectItem value={NONE}>
+                  Fără text asociat (verbal / pe hârtie)
+                </NMSelectItem>
+              </NMSelectContent>
+            </NMSelect>
+            {templates.length === 0 ? (
+              <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
+                Niciun formular de consimțământ publicat — puteți publica unul
+                din Formulare.
+              </p>
+            ) : versionId === NONE ? (
+              <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-warning">
+                Recomandat: selectați textul prezentat pacientului — dovada
+                consimțământului trimite la versiunea exactă.
+              </p>
+            ) : null}
+          </div>
+          <NMButton type="submit" disabled={pending}>
+            {pending ? "Se salvează…" : "Confirm — pacientul a fost de acord"}
+          </NMButton>
+        </form>
+      </NMDialogContent>
+    </NMDialog>
+  );
+}
+
+function RevokeDialog({
+  consentId,
+  patientId,
+  kind,
+  open,
+  onOpenChange,
+}: {
+  consentId: string;
+  patientId: string;
+  kind: ConsentKind;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const router = useRouter();
+  const [pending, setPending] = React.useState(false);
+
+  async function handleRevoke() {
+    if (pending) return;
+    setPending(true);
+    try {
+      const result = await revokeConsent({ consentId, patientId });
+      if (!result.ok) {
+        notify.error(result.error.message);
+        return;
+      }
+      notify.warning("Consimțământul a fost revocat.");
+      onOpenChange(false);
+      router.refresh();
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <NMDialog open={open} onOpenChange={onOpenChange}>
+      <NMDialogContent>
+        <NMDialogHeader>
+          <NMDialogTitle>Revocare consimțământ</NMDialogTitle>
+          <NMDialogDescription>
+            {CONSENT_LABELS[kind]} — revocarea se aplică imediat; pentru
+            înregistrarea audio, capturile viitoare vor fi blocate. Istoricul
+            rămâne păstrat.
+          </NMDialogDescription>
+        </NMDialogHeader>
+        <div className="flex justify-end gap-2">
+          <NMButton variant="ghost" onClick={() => onOpenChange(false)}>
+            Renunță
+          </NMButton>
+          <NMButton variant="danger" disabled={pending} onClick={handleRevoke}>
+            {pending ? "Se revocă…" : "Revocă"}
+          </NMButton>
+        </div>
+      </NMDialogContent>
+    </NMDialog>
+  );
+}
+
+export function ConsentsCard({
+  patientId,
+  consents,
+  templates,
+}: {
+  patientId: string;
+  consents: ConsentRow[];
+  templates: ConsentTemplateOption[];
+}) {
+  const [grantKind, setGrantKind] = React.useState<ConsentKind | null>(null);
+  const [revoking, setRevoking] = React.useState<ConsentRow | null>(null);
+
+  // Latest consent per kind decides the displayed state.
+  const byKind = new Map<ConsentKind, ConsentRow>();
+  for (const c of consents) {
+    if (!byKind.has(c.kind)) byKind.set(c.kind, c);
+  }
+
+  return (
+    <section className="grid gap-2">
+      <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
+        Consimțăminte
+      </h2>
+      <ul className="grid gap-px border border-border-muted bg-border-muted">
+        {CONSENT_KINDS.map((kind) => {
+          const current = byKind.get(kind);
+          const active = current != null && current.revokedAt == null;
+          return (
+            <li
+              key={kind}
+              className="flex items-center justify-between gap-4 bg-card p-4"
+            >
+              <span className="min-w-0">
+                <span className="block truncate font-mono text-sm text-foreground">
+                  {CONSENT_LABELS[kind]}
+                </span>
+                <span className="block font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
+                  {active
+                    ? `acordat ${formatAppTime(current.grantedAt, "d MMM yyyy")} · ${METHOD_LABELS[current.method] ?? current.method}`
+                    : current
+                      ? `revocat ${formatAppTime(current.revokedAt!, "d MMM yyyy")}`
+                      : "necolectat"}
+                </span>
+              </span>
+              <span className="flex shrink-0 items-center gap-2">
+                <span
+                  className={cn(
+                    "inline-block px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em]",
+                    active
+                      ? "bg-success-soft text-foreground"
+                      : "bg-warning-soft text-foreground",
+                  )}
+                >
+                  {active ? "Activ" : "Lipsă"}
+                </span>
+                {active ? (
+                  <NMButton
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setRevoking(current)}
+                  >
+                    Revocă
+                  </NMButton>
+                ) : (
+                  <NMButton size="sm" onClick={() => setGrantKind(kind)}>
+                    Colectează
+                  </NMButton>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+
+      {grantKind && (
+        <GrantDialog
+          key={grantKind}
+          patientId={patientId}
+          kind={grantKind}
+          templates={templates}
+          open
+          onOpenChange={(open) => {
+            if (!open) setGrantKind(null);
+          }}
+        />
+      )}
+      {revoking && (
+        <RevokeDialog
+          consentId={revoking.id}
+          patientId={patientId}
+          kind={revoking.kind}
+          open
+          onOpenChange={(open) => {
+            if (!open) setRevoking(null);
+          }}
+        />
+      )}
+    </section>
+  );
+}
