@@ -380,6 +380,9 @@ export default function OrganizationPage() {
               )}
             </div>
 
+            {/* Wide content pans inside its own container — the page itself
+                never scrolls horizontally. */}
+            <div className="w-full min-w-0 overflow-x-auto">
             <table className="w-full border-collapse">
               <thead>
                 <tr className="border-b border-border-muted text-left">
@@ -487,6 +490,7 @@ export default function OrganizationPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           </section>
 
           {/* Confirm removing a member's access or revoking an invitation. */}

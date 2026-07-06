@@ -148,7 +148,9 @@ export function Canvas({
         ref={setNodeRef}
         aria-label="Câmpurile formularului"
         className={cn(
-          "grid min-h-64 flex-1 content-start gap-2 border border-dashed border-border-muted p-3 transition-colors duration-150 ease-out",
+          // min-w-0: as a flex child the canvas must be allowed to shrink —
+          // otherwise its content width forces horizontal page scroll.
+          "grid min-h-64 min-w-0 flex-1 content-start gap-2 border border-dashed border-border-muted p-3 transition-colors duration-150 ease-out",
           isOver && "border-primary bg-primary-soft/40",
         )}
       >

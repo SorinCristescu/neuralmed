@@ -48,7 +48,10 @@ export function Palette() {
   const safety = PALETTE.filter((i) => i.safetyType);
 
   return (
-    <aside aria-label="Paletă de câmpuri" className="grid w-60 shrink-0 content-start gap-2">
+    <aside
+      aria-label="Paletă de câmpuri"
+      className="grid w-44 shrink-0 content-start gap-2 lg:w-60"
+    >
       <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
         Câmpuri
       </h2>

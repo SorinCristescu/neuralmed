@@ -267,16 +267,20 @@ export function BuilderShell({
         onDragEnd={handleDragEnd}
         onDragCancel={() => setActiveDrag(null)}
       >
-        <div className="flex items-start gap-6">
-          <Palette />
-          <Canvas
-            fields={fields}
-            selectedKey={selectedKey}
-            issues={fieldIssues}
-            onSelect={selectField}
-            onDelete={handleDelete}
-          />
-          <aside className="w-96 shrink-0">
+        {/* Fits the window at every width — never horizontal page scroll:
+            wide → palette | canvas | rail; narrow → the rail drops below. */}
+        <div className="flex flex-col items-stretch gap-6 xl:flex-row xl:items-start">
+          <div className="flex min-w-0 flex-1 items-start gap-4 lg:gap-6">
+            <Palette />
+            <Canvas
+              fields={fields}
+              selectedKey={selectedKey}
+              issues={fieldIssues}
+              onSelect={selectField}
+              onDelete={handleDelete}
+            />
+          </div>
+          <aside className="w-full min-w-0 shrink-0 xl:w-96">
             <NMTabs defaultValue="proprietati">
               <NMTabsList>
                 <NMTabsTrigger value="proprietati">Proprietăți</NMTabsTrigger>

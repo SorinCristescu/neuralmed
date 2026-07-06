@@ -169,6 +169,16 @@
   body {
     @apply bg-background text-foreground font-mono;
   }
+  /* Content always fits the window horizontally: pages scroll vertically
+     only. `clip` (not hidden) so no scroll container is created; anything
+     genuinely wide (tables) pans inside its own overflow-x-auto wrapper. */
+  html,
+  body {
+    overflow-x: clip;
+  }
+  main {
+    overflow-x: clip;
+  }
   h1,
   h2,
   h3,
