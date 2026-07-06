@@ -186,7 +186,10 @@ describe("scribe capture (consent gate + version snapshot)", () => {
     }
   });
 
-  it("chunk upload URLs are issued only for the owner's in-progress visit", async () => {
+  // Needs real Supabase Storage — skipped on the CI shadow DB.
+  it.skipIf(!process.env.SUPABASE_SECRET_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL)(
+    "chunk upload URLs are issued only for the owner's in-progress visit",
+    async () => {
     const ok = await createChunkUploadUrlForContext(ctx(), {
       visitId: firstVisitId,
       chunkIndex: 0,
@@ -204,7 +207,8 @@ describe("scribe capture (consent gate + version snapshot)", () => {
       mimeType: "audio/mp4",
     });
     expect(foreign.ok).toBe(false);
-  });
+  },
+  );
 
   it("endVisit transitions once, emits IDs only, and rolls back on event failure", async () => {
     // Event-send failure → status rolled back for retry.

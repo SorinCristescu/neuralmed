@@ -33,6 +33,9 @@ jobs:
       DATABASE_URL_TIER1: postgresql://tier1_worker:ci_tier1@localhost:5432/postgres
       DATABASE_URL_TIER2: postgresql://tier2_worker:ci_tier2@localhost:5432/postgres
       DATABASE_URL_AUDIT: postgresql://audit_writer:ci_audit@localhost:5432/postgres
+      # Superuser connection — isolation tests use it for audit-log
+      # verification and cross-role cleanup (BYPASSRLS, like hosted postgres).
+      DATABASE_URL_ADMIN: postgresql://postgres:ci@localhost:5432/postgres
       # Build-time stand-ins: Clerk only checks key FORMAT at build; no
       # network calls. Runtime keys are Vercel env, never CI.
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_Y2xlcmsuZXhhbXBsZS5jb20k

@@ -14,11 +14,15 @@ import { createChunkUploadUrl, listSessionChunks } from "./actions";
 // lifecycle event with a timestamp. Run the scenarios listed on the page on a
 // real iPhone, then record the verdict in docs/decisions/ios-capture.md.
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-  { auth: { persistSession: false, autoRefreshToken: false } },
-);
+// Lazy — building without Supabase env vars (CI) must not throw at module
+// evaluation; the client is only needed once an upload actually happens.
+let supabaseClient: ReturnType<typeof createClient> | null = null;
+const supabase = () =>
+  (supabaseClient ??= createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false } },
+  ));
 const BUCKET = "capture-test";
 const SESSION_KEY = "nm-capture-test-session";
 
@@ -140,7 +144,7 @@ export function CaptureTestClient() {
         mimeType: baseMime,
       });
       if (!res.ok) return fail(res.error);
-      const { error } = await supabase.storage
+      const { error } = await supabase().storage
         .from(BUCKET)
         .uploadToSignedUrl(res.data.path, res.data.token, blob, {
           contentType: baseMime,
