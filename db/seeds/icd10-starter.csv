@@ -1,0 +1,40 @@
+I10;Hipertensiune esențială (primară)
+I11.0;Boală cardiacă hipertensivă cu insuficiență cardiacă (congestivă)
+I11.9;Boală cardiacă hipertensivă fără insuficiență cardiacă (congestivă)
+I12.0;Boală renală hipertensivă cu insuficiență renală
+I12.9;Boală renală hipertensivă fără insuficiență renală
+I13.0;Boală cardiacă și renală hipertensivă cu insuficiență cardiacă (congestivă)
+I13.9;Boală cardiacă și renală hipertensivă, nespecificată
+I15.0;Hipertensiune renovasculară
+I15.9;Hipertensiune secundară, nespecificată
+I20.0;Angină instabilă
+I20.9;Angină pectorală, nespecificată
+I21.9;Infarct miocardic acut, nespecificat
+I25.1;Boală cardiacă aterosclerotică
+I25.9;Boală cardiacă ischemică cronică, nespecificată
+I26.9;Embolie pulmonară fără mențiune de cord pulmonar acut
+I34.0;Insuficiență mitrală
+I35.0;Stenoză (a valvei) aortice
+I44.2;Bloc atrioventricular complet
+I47.1;Tahicardie supraventriculară
+I48;Fibrilație și flutter atrial
+I49.9;Aritmie cardiacă, nespecificată
+I50.0;Insuficiență cardiacă congestivă
+I50.9;Insuficiență cardiacă, nespecificată
+I63.9;Infarct cerebral, nespecificat
+I70.9;Ateroscleroză generalizată și nespecificată
+I73.9;Boală vasculară periferică, nespecificată
+I80.2;Flebită și tromboflebită a altor vase profunde ale membrelor inferioare
+I83.9;Vene varicoase ale membrelor inferioare fără ulcerație sau inflamație
+E11.9;Diabet zaharat tip 2 fără complicații
+E66.9;Obezitate, nespecificată
+E78.0;Hipercolesterolemie pură
+E78.2;Hiperlipidemie mixtă
+E78.5;Hiperlipidemie, nespecificată
+J18.9;Pneumonie, nespecificată
+J44.9;Boală pulmonară obstructivă cronică, nespecificată
+J45.9;Astm, nespecificat
+N18.9;Boală renală cronică, nespecificată
+R03.0;Valoare crescută a tensiunii arteriale, fără diagnostic de hipertensiune
+R07.4;Durere toracică, nespecificată
+Z03.5;Observație pentru alte boli cardiovasculare suspectate

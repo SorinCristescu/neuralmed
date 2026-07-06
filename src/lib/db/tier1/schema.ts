@@ -198,6 +198,13 @@ export const aiUsage = tier1.table(
   ],
 );
 
+// ICD-10 RO nomenclature (0008/0009) — the only source icd10 safety fields
+// accept; searched via public.f_unaccent + pg_trgm (see icd10.ts).
+export const icd10Codes = tier1.table("icd10_codes", {
+  code: varchar("code", { length: 10 }).primaryKey(),
+  labelRo: text("label_ro").notNull(),
+});
+
 export const memberTimeOff = tier1.table(
   "member_time_off",
   {
