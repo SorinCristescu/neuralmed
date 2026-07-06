@@ -7,6 +7,7 @@ import {
   Bell,
   Building2,
   CalendarClock,
+  FileText,
   LayoutDashboard,
   type LucideIcon,
   Pill,
@@ -66,6 +67,14 @@ const NAV: NavItem[] = [
     label: "Medicație",
     icon: Pill,
     show: (c) => c.clinical,
+  },
+  {
+    href: "/forms",
+    label: "Formulare",
+    // Physicians manage every template kind; admins the non-clinical ones
+    // (consents, admin docs) — the forms pages re-check per kind.
+    icon: FileText,
+    show: (c) => c.clinical || c.manage,
   },
   { href: "/reports", label: "Rapoarte", icon: BarChart3, show: () => true },
   { href: "/notifications", label: "Notificări", icon: Bell, show: () => true },
