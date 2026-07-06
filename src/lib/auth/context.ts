@@ -14,6 +14,10 @@ export type PracticeContext = {
   practiceId: string;
   memberId: string;
   memberRole: MemberRole;
+  // Audit identity (audit.access_log.actor_clerk_id). Optional because
+  // worker paths (Inngest, webhooks) construct contexts without a Clerk
+  // session — the audit layer records "system" for those.
+  clerkUserId?: string;
 };
 
 // Resolves the caller's practice context from Clerk (active org + user) and
@@ -78,5 +82,6 @@ export async function getPracticeContext(): Promise<PracticeContext> {
     practiceId: practice.id,
     memberId: member.id,
     memberRole: member.role as MemberRole,
+    clerkUserId: userId,
   };
 }

@@ -1,20 +1,37 @@
 import { sql } from "drizzle-orm";
 
 import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
+import { logAccess, type AuditAction } from "@/lib/db/audit/log";
 import { db2 } from "@/lib/db/tier2/client";
 
-// THE tier2 access path (TASK-009). Every tier2 read/write goes through
-// withPracticeContext: a transaction whose first statement sets the RLS
-// session variables (set_config(..., true) == SET LOCAL — transaction-
-// scoped, parameterizable, safe on the transaction pooler because Supavisor
-// pins the connection for the transaction's duration). RLS policies on
-// tier2 tables key off app.practice_id / app.member_id / app.member_role.
+// THE tier2 access path (TASK-009 + TASK-031). Every tier2 read/write goes
+// through a transaction whose first statement sets the RLS session
+// variables (set_config(..., true) == SET LOCAL — transaction-scoped,
+// parameterizable, safe on the transaction pooler because Supavisor pins
+// the connection for the transaction's duration). RLS policies on tier2
+// tables key off app.practice_id / app.member_id / app.member_role.
+//
+// AUDIT IS NOT OPTIONAL: the request-path API (withPracticeContext) and the
+// worker API (runWithAuditedPracticeContext) both demand an AuditDescriptor
+// — there is no unaudited request-path entry point. The audit row is
+// written BEFORE the PHI transaction (intent logging, fail-closed): if the
+// audit store is unreachable, PHI is not touched. An over-log (audit row
+// for a transaction that then failed) is compliance-safe; the reverse is
+// not. runWithPracticeContext stays exported, unaudited, for tests and
+// seed scripts ONLY.
 
 type Tier2Db = Pick<typeof db2, "transaction">;
 export type Tier2Tx = Parameters<Parameters<typeof db2.transaction>[0]>[0];
 
-// Context-explicit primitive — used by tests, scripts, and webhook/Inngest
-// code paths that resolve context without a Clerk request.
+export type AuditDescriptor = {
+  action: AuditAction;
+  patientId?: string;
+  resourceTable?: string;
+  resourceId?: string;
+};
+
+// Context-explicit UNAUDITED primitive — tests and seed scripts only.
+// Product code (request handlers, workers) uses the audited entry points.
 export async function runWithPracticeContext<T>(
   ctx: PracticeContext,
   fn: (tx: Tier2Tx) => Promise<T>,
@@ -30,10 +47,30 @@ export async function runWithPracticeContext<T>(
   });
 }
 
-// Request-path entry point: Clerk auth() -> member row -> scoped transaction.
+// Context-explicit audited entry point — webhook/Inngest paths that resolve
+// context without a Clerk request (actor recorded as "system" unless the
+// context carries a Clerk user).
+export async function runWithAuditedPracticeContext<T>(
+  ctx: PracticeContext,
+  audit: AuditDescriptor,
+  fn: (tx: Tier2Tx) => Promise<T>,
+  db: Tier2Db = db2,
+): Promise<T> {
+  await logAccess({
+    actorClerkId: ctx.clerkUserId ?? "system",
+    actorMemberId: ctx.memberId,
+    practiceId: ctx.practiceId,
+    ...audit,
+  });
+  return runWithPracticeContext(ctx, fn, db);
+}
+
+// Request-path entry point: Clerk auth() -> member row -> audit intent ->
+// scoped transaction.
 export async function withPracticeContext<T>(
+  audit: AuditDescriptor,
   fn: (tx: Tier2Tx) => Promise<T>,
 ): Promise<T> {
   const ctx = await getPracticeContext();
-  return runWithPracticeContext(ctx, fn);
+  return runWithAuditedPracticeContext(ctx, audit, fn);
 }
