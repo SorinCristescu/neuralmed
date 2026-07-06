@@ -43,27 +43,23 @@ function PaletteEntry({ item }: { item: PaletteItem }) {
   );
 }
 
+// Width-free list: the palette drawer (BuilderShell) owns the width, the
+// fixed "Câmpuri" header and the vertical scroll.
 export function Palette() {
   const base = PALETTE.filter((i) => !i.safetyType);
   const safety = PALETTE.filter((i) => i.safetyType);
 
   return (
-    <aside
-      aria-label="Paletă de câmpuri"
-      className="grid w-44 shrink-0 content-start gap-2 lg:w-60"
-    >
-      <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
-        Câmpuri
-      </h2>
+    <div className="grid w-full content-start gap-2">
       {base.map((item) => (
         <PaletteEntry key={item.id} item={item} />
       ))}
-      <h2 className="mt-3 flex items-center gap-1.5 font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
+      <h3 className="mt-3 flex items-center gap-1.5 font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
         <Lock aria-hidden className="size-3" /> Câmpuri cu reguli de siguranță
-      </h2>
+      </h3>
       {safety.map((item) => (
         <PaletteEntry key={item.id} item={item} />
       ))}
-    </aside>
+    </div>
   );
 }

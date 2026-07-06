@@ -11,6 +11,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
+import { Plus, X } from "lucide-react";
 
 import { Canvas } from "@/components/features/form-builder/Canvas";
 import { Palette } from "@/components/features/form-builder/Palette";
@@ -26,7 +27,9 @@ import {
   NMTabsList,
   NMTabsTrigger,
 } from "@/components/nm/tabs";
+import { NMButton } from "@/components/nm/button";
 import { notify } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 
 // Builder shell (TASK-018/019): palette → canvas dnd with debounced
 // autosave; selecting a row opens its property editor; the right rail
@@ -62,6 +65,7 @@ export function BuilderShell({
 }) {
   const [fields, setFields] = React.useState<FormField[]>(initialSchema.fields);
   const [version, setVersion] = React.useState(currentVersion);
+  const [paletteOpen, setPaletteOpen] = React.useState(false);
   // The nonce keys the PropertyPanel per *selection*, not per field key —
   // editing the key must not remount the panel mid-typing.
   const [selection, setSelection] = React.useState<{
@@ -201,7 +205,7 @@ export function BuilderShell({
     : null;
 
   return (
-    <div className="grid gap-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
       <header className="flex flex-wrap items-baseline justify-between gap-4">
         <div className="flex items-baseline gap-3">
           <h1 className="font-sans text-2xl font-bold tracking-tight">
@@ -267,28 +271,54 @@ export function BuilderShell({
         onDragEnd={handleDragEnd}
         onDragCancel={() => setActiveDrag(null)}
       >
-        {/* Fits the window at every width — never horizontal page scroll:
-            wide → palette | canvas | rail; narrow → the rail drops below. */}
-        <div className="flex flex-col items-stretch gap-6 xl:flex-row xl:items-start">
-          <div className="flex min-w-0 flex-1 items-start gap-4 lg:gap-6">
-            <Palette />
-            <Canvas
-              fields={fields}
-              selectedKey={selectedKey}
-              issues={fieldIssues}
-              onSelect={selectField}
-              onDelete={handleDelete}
-            />
-          </div>
-          <aside className="w-full min-w-0 shrink-0 xl:w-96">
-            <NMTabs defaultValue="proprietati">
-              <NMTabsList>
-                <NMTabsTrigger value="proprietati">Proprietăți</NMTabsTrigger>
-                <NMTabsTrigger value="previzualizare">
-                  Previzualizare
-                </NMTabsTrigger>
-              </NMTabsList>
-              <NMTabsContent value="proprietati" className="pt-4">
+        {/* Two viewport-locked columns — Secțiuni formular | Proprietăți/
+            Previzualizare — each with a fixed header and its own vertical
+            scroll; the Câmpuri palette is a collapsible drawer on the right. */}
+        <div className="flex min-h-0 flex-1 items-stretch gap-6">
+          <section className="flex min-w-0 flex-1 flex-col">
+            <div className="flex h-11 shrink-0 items-center border-b border-border-muted">
+              <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-foreground">
+                Secțiuni formular
+              </h2>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto pt-4 pr-2">
+              <Canvas
+                fields={fields}
+                selectedKey={selectedKey}
+                issues={fieldIssues}
+                onSelect={selectField}
+                onDelete={handleDelete}
+              />
+            </div>
+          </section>
+
+          <aside className="flex min-w-0 flex-1 flex-col">
+            <NMTabs
+              defaultValue="proprietati"
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              <div className="flex h-11 shrink-0 items-center justify-between gap-4 border-b border-border-muted">
+                <NMTabsList className="border-b-0">
+                  <NMTabsTrigger value="proprietati">Proprietăți</NMTabsTrigger>
+                  <NMTabsTrigger value="previzualizare">
+                    Previzualizare
+                  </NMTabsTrigger>
+                </NMTabsList>
+                {!paletteOpen && (
+                  <NMButton
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setPaletteOpen(true)}
+                  >
+                    <Plus aria-hidden /> Adaugă secțiune
+                  </NMButton>
+                )}
+              </div>
+              <NMTabsContent
+                value="proprietati"
+                className="min-h-0 flex-1 overflow-y-auto pt-4 pr-2"
+              >
                 {selectedField ? (
                   <PropertyPanel
                     key={selection.nonce}
@@ -306,14 +336,46 @@ export function BuilderShell({
                   />
                 ) : (
                   <p className="font-mono text-xs uppercase tracking-[0.04em] text-faint">
-                    Selectați un câmp din canvas pentru a-l edita.
+                    Selectați un câmp din listă pentru a-l edita.
                   </p>
                 )}
               </NMTabsContent>
-              <NMTabsContent value="previzualizare" className="pt-4">
+              <NMTabsContent
+                value="previzualizare"
+                className="min-h-0 flex-1 overflow-y-auto pt-4 pr-2"
+              >
                 <PreviewPane schema={schema} />
               </NMTabsContent>
             </NMTabs>
+          </aside>
+
+          {/* Câmpuri drawer: slides in from the right; stays open for
+              drag-and-drop onto Secțiuni formular; X collapses it away. */}
+          <aside
+            aria-label="Paletă de câmpuri"
+            aria-hidden={!paletteOpen}
+            className={cn(
+              "flex shrink-0 flex-col overflow-hidden transition-[width,opacity] duration-200 ease-out",
+              paletteOpen ? "w-60 opacity-100" : "w-0 opacity-0",
+            )}
+          >
+            <div className="flex h-11 shrink-0 items-center justify-between border-b border-border-muted">
+              <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-foreground">
+                Câmpuri
+              </h2>
+              <button
+                type="button"
+                aria-label="Închide paleta de câmpuri"
+                onClick={() => setPaletteOpen(false)}
+                className="text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-foreground focus-visible:text-foreground"
+                tabIndex={paletteOpen ? 0 : -1}
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto pt-4 pr-1">
+              <Palette />
+            </div>
           </aside>
         </div>
         <DragOverlay>

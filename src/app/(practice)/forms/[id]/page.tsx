@@ -39,8 +39,10 @@ export default async function FormBuilderPage({
     meta.source === "ai_upload" && meta.version === 0 && !meta.draftError;
 
   return (
-    <main className="flex flex-1 flex-col overflow-y-auto">
-      <div className="p-8">
+    // Viewport-locked: the two builder columns (and the palette drawer)
+    // scroll internally under fixed headers — the page itself never scrolls.
+    <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col p-8 pb-4">
         <BuilderShell
           templateId={meta.templateId}
           templateName={meta.name}

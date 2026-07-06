@@ -159,8 +159,8 @@ export function Canvas({
         )}
       >
         {fields.length === 0 && (
-          <li className="flex min-h-56 items-center justify-center font-mono text-xs uppercase tracking-[0.04em] text-faint">
-            Trageți câmpuri din paletă aici
+          <li className="flex min-h-56 items-center justify-center px-4 text-center font-mono text-xs uppercase tracking-[0.04em] text-faint">
+            Apăsați „Adaugă secțiune” și trageți câmpuri aici
           </li>
         )}
         {fields.map((field) => (
