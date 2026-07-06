@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useDraggable } from "@dnd-kit/core";
-import { Lock } from "lucide-react";
+import { Lock, Move } from "lucide-react";
 
 import { PALETTE, type PaletteItem } from "@/features/forms/builder";
 import { cn } from "@/lib/utils";
@@ -24,7 +24,7 @@ function PaletteEntry({ item }: { item: PaletteItem }) {
       {...listeners}
       {...attributes}
       className={cn(
-        "grid w-full cursor-grab gap-1 border border-border-muted bg-card p-3 text-left transition-colors duration-150 ease-out hover:border-primary",
+        "group relative grid w-full cursor-grab gap-1 border border-border-muted bg-card p-3 text-left transition-colors duration-150 ease-out hover:border-primary",
         "outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring",
         item.safetyType && "border-primary/40 bg-primary-soft",
         isDragging && "opacity-40",
@@ -39,6 +39,20 @@ function PaletteEntry({ item }: { item: PaletteItem }) {
       <span className="font-mono text-[11px] leading-snug text-muted-foreground">
         {item.hint}
       </span>
+      {/* Hover affordance: overlay inviting the drag onto Secțiuni formular.
+          pointer-events-none so the drag pointerdown still lands on the
+          button; hidden while a drag is in progress. */}
+      {!isDragging && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 grid place-items-center gap-0 bg-primary/90 p-2 text-center opacity-0 transition-opacity duration-150 ease-out group-hover:opacity-100 group-focus-visible:opacity-100"
+        >
+          <Move className="mx-auto size-4 text-primary-foreground" />
+          <span className="font-mono text-[10px] font-medium uppercase leading-snug tracking-[0.04em] text-primary-foreground">
+            Trageți în Secțiuni formular
+          </span>
+        </span>
+      )}
     </button>
   );
 }

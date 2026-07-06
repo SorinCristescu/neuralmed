@@ -222,6 +222,15 @@ export function BuilderShell({
           >
             {SAVE_LABEL[saveState]}
           </p>
+          <NMButton
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-expanded={paletteOpen}
+            onClick={() => setPaletteOpen((open) => !open)}
+          >
+            <Plus aria-hidden /> Adaugă secțiune
+          </NMButton>
           <PublishDialog
             nextVersion={version + 1}
             pending={publishing}
@@ -297,23 +306,13 @@ export function BuilderShell({
               defaultValue="proprietati"
               className="flex min-h-0 flex-1 flex-col"
             >
-              <div className="flex h-11 shrink-0 items-center justify-between gap-4 border-b border-border-muted">
+              <div className="flex h-11 shrink-0 items-center border-b border-border-muted">
                 <NMTabsList className="border-b-0">
                   <NMTabsTrigger value="proprietati">Proprietăți</NMTabsTrigger>
                   <NMTabsTrigger value="previzualizare">
                     Previzualizare
                   </NMTabsTrigger>
                 </NMTabsList>
-                {!paletteOpen && (
-                  <NMButton
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setPaletteOpen(true)}
-                  >
-                    <Plus aria-hidden /> Adaugă secțiune
-                  </NMButton>
-                )}
               </div>
               <NMTabsContent
                 value="proprietati"
