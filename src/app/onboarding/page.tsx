@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
 
 import { Wizard } from "@/components/features/onboarding/Wizard";
+import { listTemplates } from "@/features/forms/server/actions";
 import { getOnboarding } from "@/features/onboarding/server/actions";
 
 export const metadata = { title: "Configurare cabinet" };
@@ -14,8 +15,21 @@ export default async function OnboardingPage() {
   if (!isAuthenticated) return redirectToSignIn();
   if (!orgId) redirect("/dashboard"); // cabinet selection/creation first
 
-  const result = await getOnboarding();
+  const [result, templatesResult] = await Promise.all([
+    getOnboarding(),
+    listTemplates({ kind: "clinical_note" }),
+  ]);
   if (!result.ok) redirect("/dashboard");
+
+  const clinicalTemplates = templatesResult.ok
+    ? templatesResult.data.templates.map((t) => ({
+        id: t.id,
+        name: t.name,
+        status: t.status,
+        currentVersion: t.currentVersion,
+        draftError: t.draftError,
+      }))
+    : [];
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 overflow-y-auto p-8 pt-12">
@@ -24,6 +38,7 @@ export default async function OnboardingPage() {
         practice={result.data.practice}
         team={result.data.team}
         physicianCount={result.data.physicianCount}
+        clinicalTemplates={clinicalTemplates}
       />
     </main>
   );

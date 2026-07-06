@@ -206,6 +206,26 @@ export async function advanceOnboarding(params: z.infer<typeof advanceSchema>) {
     return fail("CONFLICT", "Pașii se parcurg în ordine.");
   }
 
+  // Forms-step gate (TASK-026, FR-001): the practice can't go operational
+  // without at least one PUBLISHED clinical-note template — the scribe has
+  // no extraction contract otherwise.
+  if (parsed.data.to === "operational") {
+    const published = await db1.query.formTemplates.findFirst({
+      where: (t, { and: all, eq: is, gt }) =>
+        all(
+          is(t.practiceId, ctx.practiceId),
+          is(t.kind, "clinical_note"),
+          gt(t.currentVersion, 0),
+        ),
+    });
+    if (!published) {
+      return fail(
+        "CONFLICT",
+        "Publicați mai întâi cel puțin o notă clinică (din document, șablon sau construită manual).",
+      );
+    }
+  }
+
   await db1
     .update(practices)
     .set({ onboardingState: parsed.data.to })
