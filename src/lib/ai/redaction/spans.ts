@@ -2,7 +2,7 @@
 // Security: "Redaction produces redacted_text + a reversible redaction_map
 // stored only in tier2"). Pure text machinery — no I/O.
 
-export type RedactionKind = "cnp" | "phone" | "person";
+export type RedactionKind = "cnp" | "phone" | "person" | "other";
 
 export type RedactionSpan = {
   start: number; // inclusive, UTF-16 offsets into the original text
@@ -20,6 +20,7 @@ const PLACEHOLDER_LABEL: Record<RedactionKind, string> = {
   cnp: "CNP",
   phone: "TELEFON",
   person: "NUME",
+  other: "PII", // residual identifiers (addresses, emails) from the Haiku pass
 };
 
 /**
@@ -46,6 +47,30 @@ export function codePointSpanToUtf16(
   if (cp === span.end) end = utf16;
   if (start < 0 || end < 0 || end <= start) return null;
   return { start, end };
+}
+
+/**
+ * Locate every verbatim occurrence of each item in `text`. Items containing
+ * placeholder brackets or not occurring verbatim are discarded — a caller
+ * (the Haiku pass) may only ADD redactions it can anchor exactly.
+ */
+export function locateAll(
+  text: string,
+  items: { text: string; kind: RedactionKind }[],
+): RedactionSpan[] {
+  const spans: RedactionSpan[] = [];
+  for (const item of items) {
+    if (item.text.length < 2) continue;
+    if (item.text.includes("[") || item.text.includes("]")) continue;
+    let from = 0;
+    for (;;) {
+      const at = text.indexOf(item.text, from);
+      if (at === -1) break;
+      spans.push({ start: at, end: at + item.text.length, kind: item.kind });
+      from = at + item.text.length;
+    }
+  }
+  return spans;
 }
 
 /**
@@ -80,7 +105,12 @@ export function applyRedactions(
   const merged = mergeSpans(spans);
   const map: RedactionMapEntry[] = [];
   const byKindValue = new Map<string, string>(); // `${kind}:${original}` → placeholder
-  const counters: Record<RedactionKind, number> = { cnp: 0, phone: 0, person: 0 };
+  const counters: Record<RedactionKind, number> = {
+    cnp: 0,
+    phone: 0,
+    person: 0,
+    other: 0,
+  };
 
   let redactedText = "";
   let cursor = 0;
