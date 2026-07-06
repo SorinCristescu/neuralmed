@@ -1,0 +1,128 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  BarChart3,
+  Bell,
+  Building2,
+  CalendarClock,
+  LayoutDashboard,
+  type LucideIcon,
+  Pill,
+  Settings,
+  Users,
+} from "lucide-react";
+
+import {
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from "@/components/ui/sidebar";
+import { cn } from "@/lib/utils";
+
+// A member's navigation is driven by *capabilities*, not a single role, so a
+// person who is both an admin and a doctor (e.g. an owner-physician, or an
+// admin who also holds org:clinical:practice) sees the union — clinical pages
+// *and* the organization admin. The layout derives these from the Clerk role
+// plus permissions.
+export type NavCaps = {
+  // Sees the shared calendar / appointments (physicians, assistants, owners).
+  schedule: boolean;
+  // Sees clinical pages: patients, medication (any doctor).
+  clinical: boolean;
+  // Sees the organization/admin page (owners, admins).
+  manage: boolean;
+};
+
+type NavItem = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  show: (caps: NavCaps) => boolean;
+};
+
+// Fixed top→bottom order (TASK-014); each member sees this order filtered to
+// their capabilities. Hiding a link is UX only — the real scoping is RLS at
+// the DB layer.
+const NAV: NavItem[] = [
+  { href: "/dashboard", label: "Azi", icon: LayoutDashboard, show: () => true },
+  {
+    href: "/appointments",
+    label: "Programări",
+    icon: CalendarClock,
+    show: (c) => c.schedule,
+  },
+  {
+    href: "/patients",
+    label: "Pacienți",
+    icon: Users,
+    show: (c) => c.clinical,
+  },
+  {
+    href: "/medications",
+    label: "Medicație",
+    icon: Pill,
+    show: (c) => c.clinical,
+  },
+  { href: "/reports", label: "Rapoarte", icon: BarChart3, show: () => true },
+  { href: "/notifications", label: "Notificări", icon: Bell, show: () => true },
+  {
+    href: "/account",
+    label: "Organizație",
+    icon: Building2,
+    show: (c) => c.clinical || c.manage,
+  },
+  { href: "/settings", label: "Setări", icon: Settings, show: () => true },
+];
+
+export function SidebarNav({ caps }: { caps: NavCaps }) {
+  const pathname = usePathname();
+
+  return (
+    // Top padding drops the first link down so its text lines up horizontally
+    // with the first page tab. Tabs sit at pt-6 + the trigger's py-3; the menu
+    // button is h-8 centered, so 20px here (+ SidebarContent's p-2) matches.
+    <SidebarGroup className="pt-8">
+      <SidebarGroupContent>
+        {/* ~8px between links. */}
+        <SidebarMenu className="gap-2">
+          {NAV.filter((item) => item.show(caps)).map((item) => {
+            const active =
+              pathname === item.href || pathname.startsWith(`${item.href}/`);
+            return (
+              <SidebarMenuItem key={item.href}>
+                <SidebarMenuButton
+                  asChild
+                  isActive={active}
+                  // DS override: flat, mono uppercase; both hover and the
+                  // active link turn indigo — text *and* icon (the icon
+                  // inherits currentColor). No accent fill in any state.
+                  className={cn(
+                    "p-2 rounded-none bg-transparent! font-mono text-xs font-medium uppercase tracking-[0.04em]",
+                    "hover:text-primary!",
+                    active
+                      ? "text-primary! bg-background!"
+                      : "text-foreground!",
+                  )}
+                >
+                  <Link
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                  >
+                    {/* Enlarged over the button's default size-4 (16px);
+                        important beats the button's [&_svg]:size-4. */}
+                    <item.icon aria-hidden className="size-4.5!" />
+                    <span>{item.label}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            );
+          })}
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
+  );
+}

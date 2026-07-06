@@ -7,9 +7,9 @@ import { useRouter } from "next/navigation";
 import { useOrganization, useOrganizationList } from "@clerk/nextjs";
 import { DropdownMenu } from "radix-ui";
 
-// Cabinet switcher — first element of the sidebar. Closed: the active
-// cabinet's name. Open: the other cabinets (if any) + "new cabinet".
-// Custom NM styling on the Radix primitive; no Clerk prebuilt UI.
+// Cabinet switcher — the first crumb of the top-bar breadcrumb. Closed: the
+// active cabinet's name + logo. Open: the other cabinets (if any) + "new
+// cabinet". Custom NM styling on the Radix primitive; no Clerk prebuilt UI.
 export function OrgSwitcher() {
   const { organization } = useOrganization();
   const { isLoaded, setActive, userMemberships } = useOrganizationList({
@@ -36,24 +36,20 @@ export function OrgSwitcher() {
   return (
     <DropdownMenu.Root onOpenChange={handleOpenChange}>
       <DropdownMenu.Trigger
-        className="flex w-full items-center justify-between gap-2 border-b border-border p-4 text-left font-mono text-xs font-medium uppercase tracking-[0.04em] text-foreground outline-none transition-colors duration-150 ease-out hover:bg-surface-deep focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring data-[state=open]:bg-surface-deep"
+        className="flex max-w-[16rem] items-center gap-1.5 text-left font-mono text-xs font-medium uppercase tracking-[0.04em] text-foreground outline-none transition-colors duration-150 ease-out hover:text-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring data-[state=open]:text-primary"
         aria-label="Schimbă cabinetul"
       >
-        <span className="flex min-w-0 items-center gap-2">
-          {organization?.imageUrl && (
-            <Image
-              src={organization.imageUrl}
-              alt=""
-              width={20}
-              height={20}
-              unoptimized
-              className="size-5 shrink-0 border border-border object-cover"
-            />
-          )}
-          <span className="truncate">
-            {organization?.name ?? "Cabinet"}
-          </span>
-        </span>
+        {organization?.imageUrl && (
+          <Image
+            src={organization.imageUrl}
+            alt=""
+            width={18}
+            height={18}
+            unoptimized
+            className="size-[18px] shrink-0 border border-border object-cover"
+          />
+        )}
+        <span className="truncate">{organization?.name ?? "Cabinet"}</span>
         <span aria-hidden className="text-faint">
           ▾
         </span>
@@ -63,8 +59,8 @@ export function OrgSwitcher() {
         <DropdownMenu.Content
           side="bottom"
           align="start"
-          sideOffset={0}
-          className="z-50 w-[var(--radix-dropdown-menu-trigger-width)] border border-border bg-card"
+          sideOffset={6}
+          className="z-50 min-w-[14rem] border border-border bg-card"
         >
           {others.map((m) => (
             <DropdownMenu.Item

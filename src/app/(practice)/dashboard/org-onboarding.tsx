@@ -17,6 +17,7 @@ import {
   NMCardTitle,
 } from "@/components/nm/card";
 import { NMDivider } from "@/components/nm/google-button";
+import { notify } from "@/lib/toast";
 
 // First-run organization onboarding (no active practice yet). Invited
 // doctors pick an existing clinic; a new owner creates one.
@@ -26,7 +27,6 @@ export function OrgOnboarding() {
   });
   const router = useRouter();
 
-  const [error, setError] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState(false);
 
   const memberships = userMemberships?.data ?? [];
@@ -34,12 +34,11 @@ export function OrgOnboarding() {
   async function handleSelect(organizationId: string) {
     if (!isLoaded || pending) return;
     setPending(true);
-    setError(null);
     try {
       await setActive({ organization: organizationId });
       router.refresh();
     } catch (err) {
-      setError(readClerkError(err));
+      notify.error(readClerkError(err));
       setPending(false);
     }
   }
@@ -73,11 +72,6 @@ export function OrgOnboarding() {
                   </NMButton>
                 ))}
               </div>
-              {error && (
-                <p className="font-mono text-xs uppercase tracking-[0.04em] text-destructive">
-                  {error}
-                </p>
-              )}
               <NMDivider label="sau creați" />
             </>
           )}

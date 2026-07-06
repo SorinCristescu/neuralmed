@@ -1,71 +1,39 @@
-import Link from "next/link";
-
-import { OrgSwitcher } from "@/components/features/org/org-switcher";
+import { SidebarNav, type NavCaps } from "@/components/features/nav/SidebarNav";
 import { UserCard } from "@/components/features/user/user-card";
-import { cn } from "@/lib/utils";
+import {
+  Sidebar as SidebarRoot,
+  SidebarContent,
+  SidebarFooter,
+  SidebarHeader,
+} from "@/components/ui/sidebar";
 
-export type NavRole = "physician" | "assistant" | "admin";
+export type { NavCaps };
 
-type NavItem = { href: string; label: string };
-
-// Role-scoped navigation (TASK-014). Physicians (and the owner-physician)
-// get the full clinical nav; assistants never see clinical patients or
-// forms; pure admins get the business set. This mirrors — but never
-// replaces — the DB-level scoping: hiding a link is UX, RLS is security.
-const NAV: Record<NavRole, NavItem[]> = {
-  physician: [
-    { href: "/account", label: "Organizație" },
-    { href: "/dashboard", label: "Azi" },
-    { href: "/schedule", label: "Program" },
-    { href: "/patients", label: "Pacienți" },
-    { href: "/forms", label: "Formulare" },
-    { href: "/reports", label: "Rapoarte" },
-    { href: "/settings", label: "Setări" },
-  ],
-  assistant: [
-    { href: "/dashboard", label: "Azi" },
-    { href: "/schedule", label: "Program" },
-    { href: "/reports", label: "Rapoarte" },
-    { href: "/settings", label: "Setări" },
-  ],
-  admin: [
-    { href: "/account", label: "Organizație" },
-    { href: "/dashboard", label: "Azi" },
-    { href: "/reports", label: "Rapoarte" },
-    { href: "/settings", label: "Setări" },
-  ],
-};
-
-export function Sidebar({ role }: { role: NavRole }) {
+// App sidebar, built on the shadcn Sidebar primitive (SidebarProvider lives in
+// the practice layout, which also renders the trigger in the top bar). Header:
+// logo placeholder + wordmark, aligned with the top-bar breadcrumb. Content:
+// the capability-scoped nav. Footer: the user card.
+export function Sidebar({ caps }: { caps: NavCaps }) {
   return (
-    <aside
-      data-role={role}
-      className="flex h-screen w-52 shrink-0 flex-col border-r border-border bg-surface-card"
-    >
-      <div className="border-b border-border p-4">
-        <span className="font-sans text-lg font-bold tracking-tight text-primary">
-          NeuralMed
+    <SidebarRoot collapsible="icon" className="border-border-muted">
+      <SidebarHeader className="h-14 flex-row items-center gap-2 border-b border-border-muted px-4 group-data-[collapsible=icon]:px-2">
+        {/* Logo placeholder — swap for the real mark when available. */}
+        <span
+          aria-hidden
+          className="flex size-8 shrink-0 items-center justify-center bg-primary font-mono text-[8px] font-bold uppercase tracking-[0.08em] text-primary-foreground"
+        >
+          LOGO
         </span>
-      </div>
-      <OrgSwitcher />
-      <nav
-        aria-label="Navigare principală"
-        className="flex flex-1 flex-col overflow-y-auto p-2"
-      >
-        {NAV[role].map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className={cn(
-              "px-3 py-2.5 font-mono text-xs font-medium uppercase tracking-[0.04em] text-foreground",
-              "transition-colors duration-150 ease-out hover:bg-surface-deep",
-            )}
-          >
-            {item.label}
-          </Link>
-        ))}
-      </nav>
-      <UserCard />
-    </aside>
+        <span className="font-sans text-xl font-bold tracking-tight text-primary group-data-[collapsible=icon]:hidden">
+          neuralmed
+        </span>
+      </SidebarHeader>
+      <SidebarContent className="pl-1.5 group-data-[collapsible=icon]:pl-0">
+        <SidebarNav caps={caps} />
+      </SidebarContent>
+      <SidebarFooter className="pl-1.5 group-data-[collapsible=icon]:px-1">
+        <UserCard />
+      </SidebarFooter>
+    </SidebarRoot>
   );
 }

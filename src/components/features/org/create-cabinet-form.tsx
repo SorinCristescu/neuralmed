@@ -7,6 +7,7 @@ import { useOrganizationList } from "@clerk/nextjs";
 
 import { NMButton } from "@/components/nm/button";
 import { NMField, NMInput, NMLabel } from "@/components/nm/input";
+import { notify } from "@/lib/toast";
 
 const MAX_LOGO_BYTES = 5 * 1024 * 1024; // 5 MB
 
@@ -31,7 +32,6 @@ export function CreateCabinetForm({ afterCreateUrl = "/dashboard" }: { afterCrea
   const [name, setName] = React.useState("");
   const [logoFile, setLogoFile] = React.useState<File | null>(null);
   const [logoPreview, setLogoPreview] = React.useState<string | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
@@ -45,14 +45,13 @@ export function CreateCabinetForm({ afterCreateUrl = "/dashboard" }: { afterCrea
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      setError("Sigla trebuie să fie o imagine.");
+      notify.error("Sigla trebuie să fie o imagine.");
       return;
     }
     if (file.size > MAX_LOGO_BYTES) {
-      setError("Sigla depășește 5 MB.");
+      notify.error("Sigla depășește 5 MB.");
       return;
     }
-    setError(null);
     if (logoPreview) URL.revokeObjectURL(logoPreview);
     setLogoFile(file);
     setLogoPreview(URL.createObjectURL(file));
@@ -62,17 +61,17 @@ export function CreateCabinetForm({ afterCreateUrl = "/dashboard" }: { afterCrea
     e.preventDefault();
     if (!isLoaded || pending) return;
     setPending(true);
-    setError(null);
     try {
       const organization = await createOrganization({ name });
       if (logoFile) {
         await organization.setLogo({ file: logoFile });
       }
       await setActive({ organization });
+      notify.success("Cabinetul a fost creat.");
       router.push(afterCreateUrl);
       router.refresh();
     } catch (err) {
-      setError(readClerkError(err));
+      notify.error(readClerkError(err));
       setPending(false);
     }
   }
@@ -117,7 +116,7 @@ export function CreateCabinetForm({ afterCreateUrl = "/dashboard" }: { afterCrea
         </div>
       </div>
 
-      <NMField label="Numele cabinetului" htmlFor="org-name" error={error}>
+      <NMField label="Numele cabinetului" htmlFor="org-name">
         <NMInput
           id="org-name"
           type="text"

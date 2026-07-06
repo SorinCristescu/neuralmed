@@ -11,6 +11,12 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
+      // NeuralMed: CRUD feedback surfaces bottom-center, auto-dismisses after
+      // a few seconds (animated), and can be dismissed early via the close
+      // button.
+      position="bottom-center"
+      duration={4000}
+      closeButton
       icons={{
         success: (
           <CircleCheckIcon className="size-4" />
@@ -37,8 +43,13 @@ const Toaster = ({ ...props }: ToasterProps) => {
         } as React.CSSProperties
       }
       toastOptions={{
+        // Per-type backgrounds pulled from the DS status tokens. The trailing
+        // `!` (Tailwind v4 important) beats Sonner's inline --normal-* vars.
         classNames: {
-          toast: "cn-toast",
+          toast: "cn-toast font-mono text-sm tracking-[0.01em]",
+          success: "bg-success-soft! text-foreground! border-success!",
+          warning: "bg-warning-soft! text-foreground! border-warning!",
+          error: "bg-danger-soft! text-foreground! border-destructive!",
         },
       }}
       {...props}

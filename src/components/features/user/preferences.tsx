@@ -20,7 +20,7 @@ function Segmented({
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className="inline-flex border border-border"
+      className="inline-flex w-fit border border-border"
     >
       {options.map((o) => (
         <button

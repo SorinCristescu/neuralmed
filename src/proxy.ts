@@ -10,7 +10,10 @@ import { NextResponse } from "next/server";
 const isPracticeRoute = createRouteMatcher([
   "/dashboard(.*)",
   "/schedule(.*)",
+  "/appointments(.*)",
   "/patients(.*)",
+  "/medications(.*)",
+  "/notifications(.*)",
   "/visits(.*)",
   "/forms(.*)",
   "/reports(.*)",

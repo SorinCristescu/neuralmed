@@ -18,7 +18,10 @@
   --color-faint: var(--nm-faint);
   --color-success: #0dc0af;
   --color-success-soft: var(--nm-success-soft);
+  --color-warning: #d98a00;
+  --color-warning-soft: var(--nm-warning-soft);
   --color-danger-strong: #c94d00;
+  --color-danger-soft: var(--nm-danger-soft);
   --color-border-muted: var(--nm-border-muted);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -103,9 +106,11 @@
   --nm-surface-card: #f2f0ee;
   --nm-surface-deep: #dedcda;
   --nm-faint: #9e9e9e;
-  --nm-border-muted: #c5c2bd;
+  --nm-border-muted: #d8d5d0;
   --nm-primary-soft: #e9edfe;
   --nm-success-soft: #e2f8f5;
+  --nm-warning-soft: #fbefd2;
+  --nm-danger-soft: #fde6dc;
 }
 
 /* NeuralMed dark theme — built from the DS's dark-section tokens
@@ -148,9 +153,11 @@
   --nm-surface-card: #202020;
   --nm-surface-deep: #3d3b3b;
   --nm-faint: #9e9e9e;
-  --nm-border-muted: #3d3b3b;
+  --nm-border-muted: #2f2d2d;
   --nm-primary-soft: #1c2650;
   --nm-success-soft: #0d2f2b;
+  --nm-warning-soft: #33280a;
+  --nm-danger-soft: #3a1e10;
 }
 
 @layer base {
