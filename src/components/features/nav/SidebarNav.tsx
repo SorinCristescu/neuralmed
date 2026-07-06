@@ -85,7 +85,7 @@ export function SidebarNav({ caps }: { caps: NavCaps }) {
     // Top padding drops the first link down so its text lines up horizontally
     // with the first page tab. Tabs sit at pt-6 + the trigger's py-3; the menu
     // button is h-8 centered, so 20px here (+ SidebarContent's p-2) matches.
-    <SidebarGroup className="pt-8">
+    <SidebarGroup className="pt-8 pr-0">
       <SidebarGroupContent>
         {/* ~8px between links. */}
         <SidebarMenu className="gap-2">
@@ -101,7 +101,7 @@ export function SidebarNav({ caps }: { caps: NavCaps }) {
                   // active link turn indigo — text *and* icon (the icon
                   // inherits currentColor). No accent fill in any state.
                   className={cn(
-                    "p-2 rounded-none bg-transparent! font-mono text-xs font-medium uppercase tracking-[0.04em]",
+                    "py-2 pl-2 rounded-none bg-transparent! font-mono text-xs font-medium uppercase tracking-[0.04em]",
                     "hover:text-primary!  hover:bg-background!",
                     active
                       ? "text-primary! bg-background!"

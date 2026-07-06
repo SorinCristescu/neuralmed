@@ -15,8 +15,8 @@ export type { NavCaps };
 // the capability-scoped nav. Footer: the user card.
 export function Sidebar({ caps }: { caps: NavCaps }) {
   return (
-    <SidebarRoot collapsible="icon" className="border-border-muted">
-      <SidebarHeader className="h-14 flex-row items-center gap-2 border-b border-border-muted px-4 group-data-[collapsible=icon]:px-2">
+    <SidebarRoot collapsible="icon" className="border-none">
+      <SidebarHeader className="h-14 flex-row items-center gap-2 border-b border-border-muted px-4 group-data-[collapsible=icon]:pl-2">
         {/* Logo placeholder — swap for the real mark when available. */}
         <span
           aria-hidden
@@ -31,7 +31,7 @@ export function Sidebar({ caps }: { caps: NavCaps }) {
       <SidebarContent className="pl-1.5 group-data-[collapsible=icon]:pl-0">
         <SidebarNav caps={caps} />
       </SidebarContent>
-      <SidebarFooter className="pl-1.5 group-data-[collapsible=icon]:px-1">
+      <SidebarFooter className="pl-1.5 pr-0 group-data-[collapsible=icon]:pl-1">
         <UserCard />
       </SidebarFooter>
     </SidebarRoot>
