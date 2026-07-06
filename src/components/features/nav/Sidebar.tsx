@@ -28,7 +28,7 @@ export function Sidebar({ caps }: { caps: NavCaps }) {
           neuralmed
         </span>
       </SidebarHeader>
-      <SidebarContent className="pl-1.5 group-data-[collapsible=icon]:pl-0">
+      <SidebarContent className="px-2 group-data-[collapsible=icon]:pl-0">
         <SidebarNav caps={caps} />
       </SidebarContent>
       <SidebarFooter className="pl-1.5 pr-0 group-data-[collapsible=icon]:pl-1">
