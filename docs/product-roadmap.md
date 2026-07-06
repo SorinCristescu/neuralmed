@@ -4,7 +4,7 @@
 > The coding agent MUST mark tasks `- [x]` as they are finished.
 
 **Status:** 28/107 tasks complete
-**Current Phase:** Phase 1 — Onboarding & the Form Builder
+**Current Phase:** Phase 2 — AI Scribe (the Magic Moment)
 
 ## Build Philosophy
 
