@@ -1,3 +1,4 @@
+import { clerkClient } from "@clerk/nextjs/server";
 import { Webhook } from "svix";
 
 import {
@@ -57,11 +58,28 @@ export async function POST(req: Request) {
     case "organizationMembership.updated": {
       const org = data.organization as Record<string, unknown>;
       const userData = data.public_user_data as Record<string, unknown>;
+      const clerkUserId = userData.user_id as string;
+
+      // Invited physicians carry their specialty on the invitation's public
+      // metadata, which Clerk merges into the user on accept — fetch it so
+      // the members row lands with the specialty already set (TASK-025).
+      let specialty: string | null = null;
+      try {
+        const clerk = await clerkClient();
+        const user = await clerk.users.getUser(clerkUserId);
+        const value = user.publicMetadata?.specialty;
+        if (typeof value === "string" && value) specialty = value;
+      } catch {
+        // Metadata lookup is best-effort; the wizard's operational step can
+        // still set the specialty later.
+      }
+
       await upsertMember({
         clerkOrgId: org.id as string,
-        clerkUserId: userData.user_id as string,
+        clerkUserId,
         clerkRole: data.role as string,
         displayName: displayNameFrom(userData),
+        specialty,
       });
       break;
     }

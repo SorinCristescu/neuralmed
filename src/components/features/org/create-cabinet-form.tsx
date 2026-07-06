@@ -25,7 +25,7 @@ export function readClerkError(err: unknown) {
 // Create-cabinet form (name + optional logo). Used by the first-run
 // onboarding and by /organizations/new. The creator becomes the
 // owner-physician (Clerk creator role org:owner).
-export function CreateCabinetForm({ afterCreateUrl = "/dashboard" }: { afterCreateUrl?: string }) {
+export function CreateCabinetForm({ afterCreateUrl = "/onboarding" }: { afterCreateUrl?: string }) {
   const { isLoaded, createOrganization, setActive } = useOrganizationList();
   const router = useRouter();
 

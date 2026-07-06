@@ -53,6 +53,10 @@ export async function upsertMember(params: {
   clerkUserId: string;
   clerkRole: string;
   displayName: string;
+  // Physician specialty — carried on the Clerk invitation's public metadata
+  // (merged into the user on accept) and by the onboarding wizard. Never
+  // cleared by a sync that doesn't know it (see set below).
+  specialty?: string | null;
 }) {
   const role = mapClerkRole(params.clerkRole);
   if (!role) {
@@ -82,10 +86,16 @@ export async function upsertMember(params: {
       clerkUserId: params.clerkUserId,
       role,
       displayName: params.displayName,
+      specialty: params.specialty ?? null,
     })
     .onConflictDoUpdate({
       target: [members.practiceId, members.clerkUserId],
-      set: { role, displayName: params.displayName },
+      set: {
+        role,
+        displayName: params.displayName,
+        // Only overwrite specialty when this sync actually carries one.
+        ...(params.specialty ? { specialty: params.specialty } : {}),
+      },
     });
 }
 

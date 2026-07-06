@@ -21,6 +21,7 @@ const isPracticeRoute = createRouteMatcher([
   "/account(.*)",
   "/profile(.*)",
   "/organizations(.*)",
+  "/onboarding(.*)",
 ]);
 
 export default clerkMiddleware(async (auth, req) => {
