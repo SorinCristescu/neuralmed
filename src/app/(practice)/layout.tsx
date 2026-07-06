@@ -32,10 +32,14 @@ export default async function PracticeLayout({
 
   const role = NAV_ROLE[orgRole ?? ""] ?? "assistant";
 
+  // Viewport-locked shell: the sidebar is always exactly 100vh; the page
+  // column scrolls internally (pages keep their own sticky headers).
   return (
-    <div className="flex min-h-screen">
+    <div className="flex h-screen overflow-hidden">
       <Sidebar role={role} />
-      <div className="flex flex-1 flex-col">{children}</div>
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        {children}
+      </div>
     </div>
   );
 }

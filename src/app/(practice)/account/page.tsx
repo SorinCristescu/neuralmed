@@ -163,13 +163,14 @@ export default function OrganizationPage() {
   }
 
   return (
-    <main className="flex flex-1 flex-col gap-6 p-8">
-      <header className="max-w-2xl">
-        <h1 className="font-sans text-3xl font-bold tracking-tight">
+    <main className="flex flex-1 flex-col overflow-y-auto">
+      <header className="sticky top-0 z-10 border-b border-border bg-background px-8 py-6">
+        <h1 className="max-w-2xl font-sans text-3xl font-bold tracking-tight">
           Datele organizației și administrarea echipei
         </h1>
       </header>
 
+      <div className="flex flex-col gap-6 p-8 pt-6 [&>section:first-of-type]:border-t-0 [&>section:first-of-type]:pt-0">
       {notice && (
         <p className="max-w-2xl border border-border bg-success-soft px-4 py-2 font-mono text-xs uppercase tracking-[0.04em] text-foreground">
           ✓ {notice}
@@ -348,6 +349,7 @@ export default function OrganizationPage() {
           </form>
         </Block>
       )}
+      </div>
     </main>
   );
 }

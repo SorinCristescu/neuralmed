@@ -118,14 +118,15 @@ export default function ProfilePage() {
   }
 
   return (
-    <main className="flex flex-1 flex-col gap-6 p-8">
-      <header className="max-w-xl">
+    <main className="flex flex-1 flex-col overflow-y-auto">
+      <header className="sticky top-0 z-10 border-b border-border bg-background px-8 py-6">
         <h1 className="font-sans text-3xl font-bold tracking-tight">Profil</h1>
         <p className="font-mono text-sm text-muted-foreground">
           {user.primaryEmailAddress?.emailAddress}
         </p>
       </header>
 
+      <div className="flex flex-col gap-6 p-8 pt-6 [&>section:first-of-type]:border-t-0 [&>section:first-of-type]:pt-0">
       {notice && (
         <p className="max-w-xl border border-border bg-success-soft px-4 py-2 font-mono text-xs uppercase tracking-[0.04em] text-foreground">
           ✓ {notice}
@@ -235,6 +236,7 @@ export default function ProfilePage() {
           </NMButton>
         </div>
       </Block>
+      </div>
     </main>
   );
 }

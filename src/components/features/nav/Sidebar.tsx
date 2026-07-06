@@ -40,7 +40,7 @@ export function Sidebar({ role }: { role: NavRole }) {
   return (
     <aside
       data-role={role}
-      className="flex w-52 shrink-0 flex-col border-r border-border bg-surface-card"
+      className="flex h-screen w-52 shrink-0 flex-col border-r border-border bg-surface-card"
     >
       <div className="border-b border-border p-4">
         <span className="font-sans text-lg font-bold tracking-tight text-primary">
@@ -48,7 +48,10 @@ export function Sidebar({ role }: { role: NavRole }) {
         </span>
       </div>
       <OrgSwitcher />
-      <nav aria-label="Navigare principală" className="flex flex-1 flex-col p-2">
+      <nav
+        aria-label="Navigare principală"
+        className="flex flex-1 flex-col overflow-y-auto p-2"
+      >
         {NAV[role].map((item) => (
           <Link
             key={item.href}
