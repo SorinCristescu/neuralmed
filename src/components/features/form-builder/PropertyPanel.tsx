@@ -42,8 +42,12 @@ export function PropertyPanel({
   onChange: (next: FormField) => void;
 }) {
   // Manual key edits stop the auto-suggestion for this field. The shell
-  // remounts this panel per selection (nonce key), which resets the flag.
+  // remounts this panel per selection (nonce key), which resets both flags.
   const [keyTouched, setKeyTouched] = React.useState(false);
+  // FR-005: vetted legal wording (consent cores) unlocks only after an
+  // explicit acknowledgment, once per selection.
+  const [legalAcknowledged, setLegalAcknowledged] = React.useState(false);
+  const legalLocked = Boolean(field.legalCore) && !legalAcknowledged;
 
   const keyValid = FIELD_KEY_PATTERN.test(field.key);
   const keyTaken = otherKeys.has(field.key);
@@ -78,10 +82,33 @@ export function PropertyPanel({
         </ul>
       )}
 
+      {field.legalCore && (
+        <div className="grid gap-2 border border-primary/40 bg-primary-soft p-3">
+          <p className="flex items-start gap-1.5 font-mono text-[11px] leading-snug text-foreground">
+            <Lock aria-hidden className="mt-0.5 size-3 shrink-0 text-primary" />
+            Text juridic verificat (șablon revizuit). Modificarea formulării vă
+            transferă responsabilitatea conținutului juridic.
+          </p>
+          {legalLocked && (
+            <div>
+              <NMButton
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setLegalAcknowledged(true)}
+              >
+                Înțeleg — modific textul juridic
+              </NMButton>
+            </div>
+          )}
+        </div>
+      )}
+
       <NMField label="Etichetă" htmlFor="prop-label">
         <NMInput
           id="prop-label"
           value={field.label}
+          disabled={legalLocked}
           onChange={(e) => handleLabelChange(e.target.value)}
         />
       </NMField>

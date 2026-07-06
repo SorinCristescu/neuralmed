@@ -50,6 +50,10 @@ export const formFieldSchema = z
     unit: z.string().trim().min(1).max(20).optional(), // number fields: 'mmHg', 'bpm'
     aiInstructions: z.string().trim().max(500).optional(),
     safetyType: z.enum(SAFETY_TYPES).optional(),
+    // FR-005: vetted legal core (consent templates). Marked fields carry
+    // reviewed legal wording — the builder demands an explicit acknowledged
+    // warning before altering them. Optional extension over PRD § FormSchema.
+    legalCore: z.boolean().optional(),
   })
   .superRefine((field, ctx) => {
     if (OPTION_TYPES.has(field.type) && !field.options) {

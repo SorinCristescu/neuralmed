@@ -105,4 +105,36 @@ describe("starter registry", () => {
       expect(result.ok, `starter ${key} must be publishable`).toBe(true);
     }
   });
+
+  it("ships the TASK-024 library: cardiology, intake, follow-up, 3 consents", () => {
+    expect(Object.keys(STARTERS).sort()).toEqual([
+      "cardiology_clinical_note",
+      "cardiology_followup",
+      "consent_audio_recording",
+      "consent_gdpr_contact",
+      "consent_gdpr_health_data",
+      "intake_generic",
+    ]);
+    expect(STARTERS.cardiology_clinical_note.kind).toBe("clinical_note");
+    // The clinical note carries all three safety types.
+    const safety = STARTERS.cardiology_clinical_note.schema.fields.map(
+      (f) => f.safetyType,
+    );
+    expect(safety).toContain("icd10");
+    expect(safety).toContain("medication");
+    expect(safety).toContain("red_flag");
+  });
+
+  it("every consent clause carries the vetted legal-core marker", () => {
+    for (const key of [
+      "consent_gdpr_contact",
+      "consent_gdpr_health_data",
+      "consent_audio_recording",
+    ]) {
+      const fields = STARTERS[key].schema.fields;
+      const checkboxes = fields.filter((f) => f.type === "checkbox");
+      expect(checkboxes.length, key).toBeGreaterThanOrEqual(3);
+      expect(checkboxes.every((f) => f.legalCore === true), key).toBe(true);
+    }
+  });
 });
