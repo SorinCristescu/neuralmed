@@ -4,6 +4,7 @@ import { auth } from "@clerk/nextjs/server";
 import { Wizard } from "@/components/features/onboarding/Wizard";
 import { listTemplates } from "@/features/forms/server/actions";
 import { getOnboarding } from "@/features/onboarding/server/actions";
+import { getOperational } from "@/features/onboarding/server/operational";
 
 export const metadata = { title: "Configurare cabinet" };
 
@@ -15,9 +16,10 @@ export default async function OnboardingPage() {
   if (!isAuthenticated) return redirectToSignIn();
   if (!orgId) redirect("/dashboard"); // cabinet selection/creation first
 
-  const [result, templatesResult] = await Promise.all([
+  const [result, templatesResult, operationalResult] = await Promise.all([
     getOnboarding(),
     listTemplates({ kind: "clinical_note" }),
+    getOperational(),
   ]);
   if (!result.ok) redirect("/dashboard");
 
@@ -39,6 +41,7 @@ export default async function OnboardingPage() {
         team={result.data.team}
         physicianCount={result.data.physicianCount}
         clinicalTemplates={clinicalTemplates}
+        operational={operationalResult.ok ? operationalResult.data : null}
       />
     </main>
   );

@@ -9,6 +9,10 @@ import {
   FormsStep,
   type OnboardingTemplate,
 } from "@/components/features/onboarding/FormsStep";
+import {
+  OperationalStep,
+  type OperationalData,
+} from "@/components/features/onboarding/OperationalStep";
 import { Stepper } from "@/components/features/onboarding/Stepper";
 import { NMButton } from "@/components/nm/button";
 import { NMField, NMInput, NMLabel } from "@/components/nm/input";
@@ -288,12 +292,14 @@ export function Wizard({
   team,
   physicianCount,
   clinicalTemplates,
+  operational,
 }: {
   initialState: OnboardingState;
   practice: { name: string; specialty: string };
   team: TeamMember[];
   physicianCount: number;
   clinicalTemplates: OnboardingTemplate[];
+  operational: OperationalData | null;
 }) {
   const router = useRouter();
   const [state, setState] = React.useState<OnboardingState>(initialState);
@@ -343,12 +349,21 @@ export function Wizard({
         />
       )}
 
-      {state === "operational" && (
-        <StubStep
-          note="Pasul Program și servicii (orar per medic, tipuri de vizită, CNAS) sosește cu TASK-027 — deocamdată continuați."
-          onDone={() => void advance("active")}
-        />
-      )}
+      {state === "operational" &&
+        (operational ? (
+          <OperationalStep
+            data={operational}
+            onDone={() => {
+              setState("active");
+              router.refresh();
+            }}
+          />
+        ) : (
+          <StubStep
+            note="Datele operaționale nu au putut fi încărcate — reîncărcați pagina."
+            onDone={() => router.refresh()}
+          />
+        ))}
 
       {state === "active" && (
         <div className="grid max-w-md gap-4">

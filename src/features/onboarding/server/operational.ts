@@ -1,0 +1,287 @@
+"use server";
+
+import { auth } from "@clerk/nextjs/server";
+import { and, eq, gt } from "drizzle-orm";
+import { z } from "zod";
+
+import { SPECIALTY_VALUES } from "@/features/onboarding/specialties";
+import { getPracticeContext } from "@/lib/auth/context";
+import { db1 } from "@/lib/db/tier1/client";
+import {
+  formTemplates,
+  memberAvailability,
+  members,
+  practices,
+  visitTypes,
+} from "@/lib/db/tier1/schema";
+
+// Operational-step server actions (TASK-027, FR-001): per-physician weekly
+// hours (the slot engine's input, FR-018), physician specialties, visit
+// types (with note/intake template assignment) and CNAS details. Same
+// conventions as the other onboarding actions: Zod → authz (owner/admin) →
+// execute; practice scoping on every query.
+
+export type OperationalFailure = {
+  ok: false;
+  error: { code: "FORBIDDEN" | "VALIDATION" | "CONFLICT" | "GONE"; message: string };
+};
+
+function fail(
+  code: OperationalFailure["error"]["code"],
+  message: string,
+): OperationalFailure {
+  return { ok: false, error: { code, message } };
+}
+
+const MANAGE_ROLES = new Set(["org:owner", "org:admin"]);
+
+async function requireOwner() {
+  const [{ orgRole }, ctx] = await Promise.all([auth(), getPracticeContext()]);
+  return MANAGE_ROLES.has(orgRole ?? "") ? ctx : null;
+}
+
+// Snapshot for the step UI.
+export async function getOperational() {
+  const ctx = await getPracticeContext();
+
+  const [practice, team, availability, types, templates] = await Promise.all([
+    db1.query.practices.findFirst({ where: eq(practices.id, ctx.practiceId) }),
+    db1.query.members.findMany({
+      where: and(eq(members.practiceId, ctx.practiceId), eq(members.role, "physician")),
+      orderBy: members.createdAt,
+    }),
+    db1.query.memberAvailability.findMany({
+      where: eq(memberAvailability.practiceId, ctx.practiceId),
+    }),
+    db1.query.visitTypes.findMany({
+      where: eq(visitTypes.practiceId, ctx.practiceId),
+      orderBy: visitTypes.createdAt,
+    }),
+    db1.query.formTemplates.findMany({
+      where: and(
+        eq(formTemplates.practiceId, ctx.practiceId),
+        gt(formTemplates.currentVersion, 0),
+      ),
+    }),
+  ]);
+  if (!practice) return fail("GONE", "Cabinetul nu există.");
+
+  const cnas = (practice.cnasDetails ?? {}) as Record<string, string>;
+  return {
+    ok: true as const,
+    data: {
+      physicians: team.map((m) => ({
+        id: m.id,
+        displayName: m.displayName,
+        specialty: m.specialty,
+      })),
+      availability: availability.map((a) => ({
+        memberId: a.memberId,
+        weekday: a.weekday,
+        // Postgres TIME comes back as HH:MM:SS; the grid speaks HH:MM.
+        startTime: a.startTime.slice(0, 5),
+        endTime: a.endTime.slice(0, 5),
+      })),
+      visitTypes: types.map((t) => ({
+        id: t.id,
+        name: t.name,
+        specialty: t.specialty,
+        durationMin: t.durationMin,
+        priceCents: t.priceCents,
+        noteTemplateId: t.noteTemplateId,
+        intakeTemplateId: t.intakeTemplateId,
+      })),
+      templates: templates.map((t) => ({ id: t.id, kind: t.kind, name: t.name })),
+      cnas: {
+        contracted: practice.cnasContracted,
+        contractNumber: cnas.contractNumber ?? "",
+        cui: cnas.cui ?? "",
+      },
+    },
+  };
+}
+
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+const hoursSchema = z.object({
+  memberId: z.uuid(),
+  specialty: z.enum(SPECIALTY_VALUES),
+  // One interval per weekday (0 = Monday) — the MVP grid.
+  hours: z
+    .array(
+      z
+        .object({
+          weekday: z.number().int().min(0).max(6),
+          startTime: z.string().regex(TIME_PATTERN),
+          endTime: z.string().regex(TIME_PATTERN),
+        })
+        .refine((h) => h.startTime < h.endTime, {
+          message: "Ora de final trebuie să fie după cea de început.",
+        }),
+    )
+    .max(7),
+});
+
+// Replace-all weekly hours + specialty for one physician.
+export async function savePhysicianSchedule(params: z.infer<typeof hoursSchema>) {
+  const parsed = hoursSchema.safeParse(params);
+  if (!parsed.success) {
+    return fail("VALIDATION", parsed.error.issues[0]?.message ?? "Date invalide.");
+  }
+  const ctx = await requireOwner();
+  if (!ctx) return fail("FORBIDDEN", "Doar administratorul configurează programul.");
+
+  const member = await db1.query.members.findFirst({
+    where: and(
+      eq(members.id, parsed.data.memberId),
+      eq(members.practiceId, ctx.practiceId),
+    ),
+  });
+  if (!member || member.role !== "physician") {
+    return fail("GONE", "Medicul nu există în acest cabinet.");
+  }
+
+  await db1.transaction(async (tx) => {
+    await tx
+      .update(members)
+      .set({ specialty: parsed.data.specialty })
+      .where(eq(members.id, member.id));
+    await tx
+      .delete(memberAvailability)
+      .where(eq(memberAvailability.memberId, member.id));
+    if (parsed.data.hours.length > 0) {
+      await tx.insert(memberAvailability).values(
+        parsed.data.hours.map((h) => ({
+          practiceId: ctx.practiceId,
+          memberId: member.id,
+          weekday: h.weekday,
+          startTime: h.startTime,
+          endTime: h.endTime,
+        })),
+      );
+    }
+  });
+
+  return { ok: true as const };
+}
+
+const visitTypeSchema = z.object({
+  id: z.uuid().optional(),
+  name: z.string().trim().min(2).max(120),
+  specialty: z.enum(SPECIALTY_VALUES),
+  durationMin: z.number().int().min(5).max(240),
+  priceCents: z.number().int().min(0).max(10_000_00),
+  noteTemplateId: z.uuid().nullable().optional(),
+  intakeTemplateId: z.uuid().nullable().optional(),
+});
+
+export async function upsertVisitType(params: z.infer<typeof visitTypeSchema>) {
+  const parsed = visitTypeSchema.safeParse(params);
+  if (!parsed.success) {
+    return fail("VALIDATION", parsed.error.issues[0]?.message ?? "Date invalide.");
+  }
+  const ctx = await requireOwner();
+  if (!ctx) return fail("FORBIDDEN", "Doar administratorul configurează serviciile.");
+
+  const values = {
+    name: parsed.data.name,
+    specialty: parsed.data.specialty,
+    durationMin: parsed.data.durationMin,
+    priceCents: parsed.data.priceCents,
+    noteTemplateId: parsed.data.noteTemplateId ?? null,
+    intakeTemplateId: parsed.data.intakeTemplateId ?? null,
+  };
+
+  if (parsed.data.id) {
+    const [updated] = await db1
+      .update(visitTypes)
+      .set(values)
+      .where(
+        and(eq(visitTypes.id, parsed.data.id), eq(visitTypes.practiceId, ctx.practiceId)),
+      )
+      .returning({ id: visitTypes.id });
+    if (!updated) return fail("GONE", "Tipul de vizită nu există.");
+    return { ok: true as const, data: { id: updated.id } };
+  }
+
+  const [created] = await db1
+    .insert(visitTypes)
+    .values({ practiceId: ctx.practiceId, ...values })
+    .returning({ id: visitTypes.id });
+  return { ok: true as const, data: { id: created.id } };
+}
+
+export async function deleteVisitType(params: { id: string }) {
+  const parsed = z.object({ id: z.uuid() }).safeParse(params);
+  if (!parsed.success) return fail("VALIDATION", "Parametri invalizi.");
+  const ctx = await requireOwner();
+  if (!ctx) return fail("FORBIDDEN", "Doar administratorul configurează serviciile.");
+
+  await db1
+    .delete(visitTypes)
+    .where(and(eq(visitTypes.id, parsed.data.id), eq(visitTypes.practiceId, ctx.practiceId)));
+  return { ok: true as const };
+}
+
+const cnasSchema = z.object({
+  contracted: z.boolean(),
+  contractNumber: z.string().trim().max(60).optional(),
+  cui: z.string().trim().max(20).optional(),
+});
+
+export async function saveCnas(params: z.infer<typeof cnasSchema>) {
+  const parsed = cnasSchema.safeParse(params);
+  if (!parsed.success) return fail("VALIDATION", "Date CNAS invalide.");
+  const ctx = await requireOwner();
+  if (!ctx) return fail("FORBIDDEN", "Doar administratorul configurează CNAS.");
+
+  await db1
+    .update(practices)
+    .set({
+      cnasContracted: parsed.data.contracted,
+      cnasDetails: parsed.data.contracted
+        ? { contractNumber: parsed.data.contractNumber ?? "", cui: parsed.data.cui ?? "" }
+        : null,
+    })
+    .where(eq(practices.id, ctx.practiceId));
+  return { ok: true as const };
+}
+
+// Completion (US-001): every physician has hours, at least one visit type
+// exists → the practice goes ACTIVE.
+export async function completeOnboarding() {
+  const ctx = await requireOwner();
+  if (!ctx) return fail("FORBIDDEN", "Doar administratorul finalizează configurarea.");
+
+  const [physicians, availability, types, practice] = await Promise.all([
+    db1.query.members.findMany({
+      where: and(eq(members.practiceId, ctx.practiceId), eq(members.role, "physician")),
+    }),
+    db1.query.memberAvailability.findMany({
+      where: eq(memberAvailability.practiceId, ctx.practiceId),
+    }),
+    db1.query.visitTypes.findMany({ where: eq(visitTypes.practiceId, ctx.practiceId) }),
+    db1.query.practices.findFirst({ where: eq(practices.id, ctx.practiceId) }),
+  ]);
+  if (!practice) return fail("GONE", "Cabinetul nu există.");
+  if (practice.onboardingState !== "operational") {
+    return fail("CONFLICT", "Pașii se parcurg în ordine.");
+  }
+
+  const withHours = new Set(availability.map((a) => a.memberId));
+  const missing = physicians.filter((p) => !withHours.has(p.id));
+  if (missing.length > 0) {
+    return fail(
+      "CONFLICT",
+      `Setați programul pentru: ${missing.map((m) => m.displayName).join(", ")}.`,
+    );
+  }
+  if (types.length === 0) {
+    return fail("CONFLICT", "Adăugați cel puțin un tip de vizită.");
+  }
+
+  await db1
+    .update(practices)
+    .set({ onboardingState: "active" })
+    .where(eq(practices.id, ctx.practiceId));
+  return { ok: true as const };
+}
