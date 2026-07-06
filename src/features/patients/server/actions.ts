@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, gt, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { isValidCnp } from "@/features/patients/cnp";
+import { isValidCnp } from "@/lib/cnp";
 import { CONSENT_KINDS, type ConsentKind } from "@/features/patients/consent";
 import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";

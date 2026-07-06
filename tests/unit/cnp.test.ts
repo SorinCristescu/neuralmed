@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isValidCnp } from "../../src/features/patients/cnp";
+import { isValidCnp } from "../../src/lib/cnp";
 
 // 1 96 03 15 03 001 → weighted sum 185, 185 % 11 = 9 → control digit 9.
 const VALID = "1960315030019";

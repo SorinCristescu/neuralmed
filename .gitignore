@@ -46,3 +46,6 @@ next-env.d.ts
 
 # STT benchmark raw transcripts (may contain PHI — never commit)
 .stt-benchmark/
+
+# Python service venvs
+services/**/.venv/
