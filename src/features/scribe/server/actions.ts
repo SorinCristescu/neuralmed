@@ -16,6 +16,10 @@ import {
   reviewMedicationLineForContext,
 } from "@/features/scribe/server/review";
 import { confirmNoteForContext } from "@/features/scribe/server/confirm";
+import {
+  getManualFormForContext,
+  manualNoteForContext,
+} from "@/features/scribe/server/manual";
 import { getReviewQueueForContext } from "@/features/scribe/server/queue";
 import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
 import { inngest } from "@/inngest/client";
@@ -232,6 +236,53 @@ export async function confirmNote(input: z.infer<typeof visitIdSchema>) {
   } catch (err) {
     console.error(
       `[scribe] note.confirmed emit failed for visit ${parsed.data.visitId}:`,
+      err,
+    );
+  }
+
+  return { ok: true as const, data: { noteId: result.noteId } };
+}
+
+const manualNoteSchema = z.object({
+  visitId: z.uuid(),
+  fields: z.record(z.string(), z.unknown()),
+});
+
+export async function getManualForm(input: z.infer<typeof visitIdSchema>) {
+  const parsed = visitIdSchema.safeParse(input);
+  if (!parsed.success) return fail("VALIDATION", "Date invalide.");
+  const ctx = await requirePhysician();
+  if (!ctx) return FORBIDDEN;
+
+  const result = await getManualFormForContext(ctx, parsed.data);
+  if (!result.ok) return fail(result.error.code, result.error.message);
+  return { ok: true as const, data: result.data };
+}
+
+export async function manualNote(input: z.infer<typeof manualNoteSchema>) {
+  const parsed = manualNoteSchema.safeParse(input);
+  if (!parsed.success) return fail("VALIDATION", "Date invalide.");
+  const ctx = await requirePhysician();
+  if (!ctx) return FORBIDDEN;
+
+  const result = await manualNoteForContext(ctx, parsed.data);
+  if (!result.ok) return fail(result.error.code, result.error.message);
+
+  // A manual note also enters the record — same IDs-only seam as confirmNote.
+  try {
+    await inngest.send({
+      name: "note.confirmed",
+      data: {
+        visitId: parsed.data.visitId,
+        noteId: result.noteId,
+        practiceId: ctx.practiceId,
+        physicianId: ctx.memberId,
+        manual: true,
+      },
+    });
+  } catch (err) {
+    console.error(
+      `[scribe] note.confirmed (manual) emit failed for visit ${parsed.data.visitId}:`,
       err,
     );
   }

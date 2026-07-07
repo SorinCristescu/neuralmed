@@ -4,6 +4,7 @@ import { auth } from "@clerk/nextjs/server";
 import { BreadcrumbTabProvider } from "@/components/features/nav/breadcrumb-tabs";
 import { Sidebar, type NavCaps } from "@/components/features/nav/Sidebar";
 import { Topbar } from "@/components/features/nav/Topbar";
+import { OfflineManualNoteSync } from "@/components/features/scribe/OfflineManualNoteSync";
 import { SidebarProvider } from "@/components/ui/sidebar";
 
 // Navigation is capability-driven, not role-driven, so a member who is both an
@@ -73,6 +74,9 @@ export default async function PracticeLayout({
           {children}
         </div>
       </BreadcrumbTabProvider>
+      {/* Replays offline manual notes on reconnect, from any page (physicians
+          only — the server action forbids non-physicians regardless). */}
+      {clinical && <OfflineManualNoteSync />}
     </SidebarProvider>
   );
 }

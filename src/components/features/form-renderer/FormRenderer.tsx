@@ -24,6 +24,10 @@ type Props = {
   submitLabel?: string;
   disabled?: boolean;
   idPrefix?: string;
+  // Seed the form with previously-entered values (e.g. an offline manual-note
+  // draft restored from IndexedDB). Merged over the schema's blank defaults;
+  // only read at mount, so pass the values already resolved.
+  initialValues?: Record<string, unknown>;
 };
 
 export function FormRenderer({
@@ -32,14 +36,15 @@ export function FormRenderer({
   submitLabel = "Trimite",
   disabled,
   idPrefix,
+  initialValues,
 }: Props) {
   const resolver = React.useMemo(
     () => zodResolver(buildFormValuesSchema(schema)),
     [schema],
   );
   const defaultValues = React.useMemo(
-    () => buildDefaultValues(schema),
-    [schema],
+    () => ({ ...buildDefaultValues(schema), ...(initialValues ?? {}) }),
+    [schema, initialValues],
   );
 
   const form = useForm<Record<string, unknown>>({
