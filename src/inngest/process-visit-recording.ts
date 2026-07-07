@@ -347,6 +347,7 @@ export const processVisitRecording = inngest.createFunction(
           await tx.execute(sql`
             update tier2.visits
             set status = 'draft_ready',
+                draft_ready_at = now(),
                 processing_error = ${
                   degraded
                     ? "Extragerea AI a eșuat — schița are toate câmpurile goale; completați manual din transcriere."

@@ -100,6 +100,10 @@ export const visits = tier2.table(
     processingError: text("processing_error"),
     startedAt: timestamp("started_at", { withTimezone: true }),
     endedAt: timestamp("ended_at", { withTimezone: true }),
+    // Stamped ONCE when the pipeline flips to draft_ready — the stable FIFO
+    // ordering/age key for the review queue (TASK-043); updated_at can't be
+    // trusted for this (its trigger rewrites it on any update).
+    draftReadyAt: timestamp("draft_ready_at", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [

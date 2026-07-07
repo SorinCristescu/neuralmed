@@ -16,6 +16,7 @@ import {
   reviewMedicationLineForContext,
 } from "@/features/scribe/server/review";
 import { confirmNoteForContext } from "@/features/scribe/server/confirm";
+import { getReviewQueueForContext } from "@/features/scribe/server/queue";
 import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
 import { inngest } from "@/inngest/client";
 
@@ -236,6 +237,25 @@ export async function confirmNote(input: z.infer<typeof visitIdSchema>) {
   }
 
   return { ok: true as const, data: { noteId: result.noteId } };
+}
+
+export async function getReviewQueue() {
+  const ctx = await requirePhysician();
+  // Non-physicians have no clinical queue — the dashboard renders their
+  // role-appropriate variant (no physician-framed copy).
+  if (!ctx) {
+    return { ok: true as const, data: { isPhysician: false, items: [] } };
+  }
+
+  // A transient DB/RLS/audit failure must not 500 the physician's home route
+  // — surface an error state the page can render (and retry via reload).
+  try {
+    const result = await getReviewQueueForContext(ctx);
+    return { ok: true as const, data: { isPhysician: true, items: result.items } };
+  } catch (err) {
+    console.error("[scribe] getReviewQueue failed:", err);
+    return fail("CONFLICT", "Coada de revizuire nu s-a putut încărca.");
+  }
 }
 
 export async function getDraft(input: z.infer<typeof visitIdSchema>) {
