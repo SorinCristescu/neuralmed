@@ -2,7 +2,7 @@ import { eq, inArray } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 
 import type { PracticeContext } from "@/lib/auth/context";
-import { runWithAuditedPracticeContext } from "@/lib/db/session";
+import { runWithAuditedPracticeContext, type Tier2Tx } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { formTemplateVersions, icd10Codes } from "@/lib/db/tier1/schema";
 import {
@@ -56,12 +56,56 @@ export type ReviewView = {
   };
 };
 
-const failure = (
+export const failure = (
   code: CaptureFailure["code"],
   message: string,
 ): { ok: false; error: CaptureFailure } => ({ ok: false, error: { code, message } });
 
-async function loadSchema(
+const DRAFT_FROZEN = "Nota a fost confirmată — schița nu mai poate fi modificată.";
+
+// Tagged outcome of a per-field/line write closure, so callers narrow cleanly
+// (null = row/field gone → GONE).
+type WriteOutcome =
+  | { ok: true; entry: ReviewFieldEntry }
+  | { ok: false; code: CaptureFailure["code"]; message: string }
+  | null;
+
+const written = (entry: ReviewFieldEntry): WriteOutcome => ({ ok: true, entry });
+const blocked = (message: string): WriteOutcome => ({
+  ok: false,
+  code: "VALIDATION",
+  message,
+});
+const draftFrozen = (): WriteOutcome => ({
+  ok: false,
+  code: "CONFLICT",
+  message: DRAFT_FROZEN,
+});
+
+function finishWrite(
+  outcome: WriteOutcome,
+  goneMessage: string,
+): { ok: true; entry: ReviewFieldEntry } | { ok: false; error: CaptureFailure } {
+  if (!outcome) return failure("GONE", goneMessage);
+  if (!outcome.ok) return failure(outcome.code, outcome.message);
+  return { ok: true, entry: outcome.entry };
+}
+
+// True once the visit has left review (confirmed). Read WITHOUT a lock so the
+// per-field write path takes only the note_drafts row lock — that single lock
+// serializes it against confirmNote (which also locks note_drafts before it
+// reads the fields and flips the status), with no lock-ordering deadlock.
+async function visitLeftReview(
+  tx: Tier2Tx,
+  visitId: string,
+): Promise<boolean> {
+  const rows = (await tx.execute(sql`
+    select status from tier2.visits where id = ${visitId}
+  `)) as unknown as { status: string }[];
+  return rows.length === 0 || rows[0].status !== "draft_ready";
+}
+
+export async function loadSchema(
   versionId: string,
 ): Promise<FormSchema | null> {
   const row = await db1.query.formTemplateVersions.findFirst({
@@ -250,6 +294,11 @@ export async function reviewFieldForContext(
         for update
       `)) as unknown as { fields: Record<string, ReviewFieldEntry> }[];
       if (rows.length === 0) return null;
+      // Once the note is signed the draft is frozen — re-check under the draft
+      // lock so an edit can't land after confirmation (the note is immutable).
+      if (await visitLeftReview(tx, params.visitId)) {
+        return draftFrozen();
+      }
       const entry = rows[0].fields[params.fieldKey];
       if (!entry) return null;
 
@@ -262,7 +311,7 @@ export async function reviewFieldForContext(
           Array.isArray(entry.value) &&
           entry.value.length > 0
         ) {
-          return { blocked: "Confirmați fiecare medicament individual." };
+          return blocked("Confirmați fiecare medicament individual.");
         }
         // FR-013: AI search terms are never a final diagnosis — icd10
         // confirms only after a nomenclature selection replaced them.
@@ -271,10 +320,9 @@ export async function reviewFieldForContext(
           Array.isArray(entry.value) &&
           entry.value.some((v) => typeof v === "string")
         ) {
-          return {
-            blocked:
-              "Alegeți diagnosticul din nomenclatorul ICD-10 — termenii propuși de AI nu se pot confirma direct.",
-          };
+          return blocked(
+            "Alegeți diagnosticul din nomenclatorul ICD-10 — termenii propuși de AI nu se pot confirma direct.",
+          );
         }
         next.status = "confirmed";
       } else if (params.action.kind === "reject") {
@@ -286,7 +334,7 @@ export async function reviewFieldForContext(
           Array.isArray(entry.value) &&
           entry.value.length > 0
         ) {
-          return { blocked: "Respingeți fiecare medicament individual." };
+          return blocked("Respingeți fiecare medicament individual.");
         }
         next.status = "rejected";
       } else {
@@ -301,16 +349,10 @@ export async function reviewFieldForContext(
         set fields = jsonb_set(fields, array[${params.fieldKey}], ${JSON.stringify(next)}::jsonb)
         where visit_id = ${params.visitId}
       `);
-      return next;
+      return written(next);
     },
   );
-  if (!updated) {
-    return failure("GONE", "Schița sau câmpul nu mai există.");
-  }
-  if ("blocked" in updated) {
-    return failure("VALIDATION", updated.blocked);
-  }
-  return { ok: true, entry: updated };
+  return finishWrite(updated, "Schița sau câmpul nu mai există.");
 }
 
 // ---------------------------------------------------------------------------
@@ -403,6 +445,7 @@ export async function reviewMedicationLineForContext(
         for update
       `)) as unknown as { fields: Record<string, ReviewFieldEntry> }[];
       if (rows.length === 0) return null;
+      if (await visitLeftReview(tx, params.visitId)) return draftFrozen();
       const entry = rows[0].fields[params.fieldKey];
       if (!entry) return null;
 
@@ -445,13 +488,10 @@ export async function reviewMedicationLineForContext(
         set fields = jsonb_set(fields, array[${params.fieldKey}], ${JSON.stringify(next)}::jsonb)
         where visit_id = ${params.visitId}
       `);
-      return next;
+      return written(next);
     },
   );
-  if (!updated) {
-    return failure("GONE", "Linia sau schița nu mai există.");
-  }
-  return { ok: true, entry: updated };
+  return finishWrite(updated, "Linia sau schița nu mai există.");
 }
 
 // ---------------------------------------------------------------------------
@@ -511,6 +551,7 @@ export async function reviewIcd10ForContext(
         for update
       `)) as unknown as { fields: Record<string, ReviewFieldEntry> }[];
       if (rows.length === 0) return null;
+      if (await visitLeftReview(tx, params.visitId)) return draftFrozen();
       const entry = rows[0].fields[params.fieldKey];
       if (!entry) return null;
 
@@ -525,13 +566,10 @@ export async function reviewIcd10ForContext(
         set fields = jsonb_set(fields, array[${params.fieldKey}], ${JSON.stringify(next)}::jsonb)
         where visit_id = ${params.visitId}
       `);
-      return next;
+      return written(next);
     },
   );
-  if (!updated) {
-    return failure("GONE", "Schița sau câmpul nu mai există.");
-  }
-  return { ok: true, entry: updated };
+  return finishWrite(updated, "Schița sau câmpul nu mai există.");
 }
 
 // Shared gate for the per-field actions: the visit must be OURS and still

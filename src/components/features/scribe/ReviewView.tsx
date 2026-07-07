@@ -1,9 +1,11 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 
 import type { FormField, FormSchema } from "@/features/forms/schema";
-import { reviewField } from "@/features/scribe/server/actions";
+import { confirmNote, reviewField } from "@/features/scribe/server/actions";
+import { evaluateReviewGate } from "@/features/scribe/review-gate";
 import type { ReviewFieldEntry } from "@/features/scribe/server/review";
 import { FieldReview } from "@/components/features/scribe/FieldReview";
 import { TranscriptPane } from "@/components/features/scribe/TranscriptPane";
@@ -17,9 +19,9 @@ import { notify } from "@/lib/toast";
 // Every action persists immediately (optimistic, rolled back on failure) —
 // closing the browser mid-review loses nothing (PRD edge).
 //
-// The final "Confirmă nota" gate (required fields + safety confirmations →
-// immutable note) is TASK-042's server action; its enablement logic is
-// already enforced here so the button lights up the moment it lands.
+// "Confirmă nota" (TASK-042) enables once every required field is resolved and
+// no medication line is pending, then writes the immutable note; the server
+// re-checks the same gate. A confirmed visit renders read-only (readOnly).
 
 export function ReviewView({
   visitId,
@@ -34,9 +36,11 @@ export function ReviewView({
   redactedText: string;
   readOnly: boolean;
 }) {
+  const router = useRouter();
   const [fields, setFields] = React.useState(initialFields);
   const [focusIndex, setFocusIndex] = React.useState(0);
   const [editingKey, setEditingKey] = React.useState<string | null>(null);
+  const [confirming, setConfirming] = React.useState(false);
 
   const reviewable = React.useMemo(
     () => schema.fields.filter((f) => f.type !== "section"),
@@ -197,33 +201,38 @@ export function ReviewView({
     }
   };
 
-  // TASK-042's confirmNote gate, surfaced early: every required field must
-  // be resolved (confirmed/edited) and nothing may still be pending.
-  const entries = reviewable.map((f) => ({ field: f, entry: fields[f.key] }));
-  const resolved = entries.filter(
-    (x) => x.entry && x.entry.status !== "pending",
-  ).length;
-  // A required field is resolved only by a confirmed/edited NON-NULL value.
-  const requiredUnresolved = entries.filter(
-    ({ field, entry }) =>
-      field.required &&
-      (!entry ||
-        entry.status === "pending" ||
-        entry.status === "rejected" ||
-        entry.value === null),
-  );
-  // FR-012: every medication line needs its own confirmation.
-  const pendingMedicationLines = entries.reduce((count, { field, entry }) => {
-    if (field.safetyType !== "medication" || !Array.isArray(entry?.value)) {
-      return count;
-    }
-    return (
-      count +
-      entry.value.filter(
-        (_, i) => (entry.lineStatuses?.[i] ?? "pending") === "pending",
-      ).length
-    );
-  }, 0);
+  // The confirmNote gate, from the ONE shared pure function the server also
+  // uses (confirm.ts) — so the button and the server never disagree.
+  const gate = evaluateReviewGate(schema, fields);
+  const requiredUnresolved = gate.requiredUnresolved;
+  const pendingMedicationLines = gate.pendingMedicationLines;
+  const resolved = reviewable.filter((f) => {
+    const e = fields[f.key];
+    return e && e.status !== "pending";
+  }).length;
+  const canConfirm = !readOnly && !confirming && gate.ok;
+
+  // Confirm the note → immutable tier2.notes (TASK-042). The server re-checks
+  // every gate; on success the visit flips to 'confirmed' and a refresh brings
+  // back the read-only view.
+  const submitNote = () => {
+    if (readOnly || confirming) return;
+    setConfirming(true);
+    void confirmNote({ visitId })
+      .then((result) => {
+        if (!result.ok) {
+          notify.error(result.error.message);
+          setConfirming(false);
+          return;
+        }
+        notify.success("Nota a fost confirmată și semnată.");
+        router.refresh();
+      })
+      .catch(() => {
+        notify.error("Nota nu a fost confirmată — reîncercați.");
+        setConfirming(false);
+      });
+  };
 
   return (
     <div className="grid gap-4">
@@ -237,10 +246,15 @@ export function ReviewView({
         {!readOnly && (
           <NMButton
             size="sm"
-            disabled
-            title="Confirmarea notei sosește în curând"
+            disabled={!canConfirm}
+            onClick={submitNote}
+            title={
+              canConfirm
+                ? "Semnează și blochează nota"
+                : "Rezolvați câmpurile obligatorii și medicamentele înainte de confirmare"
+            }
           >
-            Confirmă nota
+            {confirming ? "Se confirmă…" : "Confirmă nota"}
           </NMButton>
         )}
       </div>

@@ -15,7 +15,9 @@ import {
   reviewIcd10ForContext,
   reviewMedicationLineForContext,
 } from "@/features/scribe/server/review";
+import { confirmNoteForContext } from "@/features/scribe/server/confirm";
 import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
+import { inngest } from "@/inngest/client";
 
 // Scribe visit-lifecycle actions (TASK-033, PRD § API — scribe). Thin
 // Clerk + Zod boundary over capture.ts (context-explicit, isolation-tested).
@@ -202,6 +204,38 @@ export async function reviewIcd10(input: z.infer<typeof reviewIcd10Schema>) {
   const result = await reviewIcd10ForContext(ctx, parsed.data);
   if (!result.ok) return fail(result.error.code, result.error.message);
   return { ok: true as const, data: { entry: result.entry } };
+}
+
+export async function confirmNote(input: z.infer<typeof visitIdSchema>) {
+  const parsed = visitIdSchema.safeParse(input);
+  if (!parsed.success) return fail("VALIDATION", "Date invalide.");
+  const ctx = await requirePhysician();
+  if (!ctx) return FORBIDDEN;
+
+  const result = await confirmNoteForContext(ctx, parsed.data);
+  if (!result.ok) return fail(result.error.code, result.error.message);
+
+  // note.confirmed seam (IDs only, PHI discipline): the summary job and
+  // billing draft consume this later. The note is already committed, so a
+  // failed emit is non-fatal — the dashboard reads visits.status regardless.
+  try {
+    await inngest.send({
+      name: "note.confirmed",
+      data: {
+        visitId: parsed.data.visitId,
+        noteId: result.noteId,
+        practiceId: ctx.practiceId,
+        physicianId: ctx.memberId,
+      },
+    });
+  } catch (err) {
+    console.error(
+      `[scribe] note.confirmed emit failed for visit ${parsed.data.visitId}:`,
+      err,
+    );
+  }
+
+  return { ok: true as const, data: { noteId: result.noteId } };
 }
 
 export async function getDraft(input: z.infer<typeof visitIdSchema>) {

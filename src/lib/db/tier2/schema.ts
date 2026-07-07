@@ -177,6 +177,9 @@ export const noteDrafts = tier2.table(
     // Sanitized ExtractionResult keyed by FormSchema field key (TASK-038's
     // shapes); per-field review confirmations arrive with TASK-040.
     fields: jsonb("fields").notNull(),
+    // Computed once at confirmation (TASK-042): { fields: {key:{distance,
+    // aiLength, finalLength}}, aggregate: {...} } — the FR-014 metric.
+    editDistance: jsonb("edit_distance"),
     ...timestamps,
   },
   (t) => [
@@ -187,5 +190,105 @@ export const noteDrafts = tier2.table(
       foreignColumns: [visits.id, visits.practiceId, visits.physicianId],
     }).onDelete("cascade"),
     index("note_drafts_practice_idx").on(t.practiceId),
+  ],
+);
+
+// Confirmed clinical note — IMMUTABLE (0013 trigger forbids UPDATE/DELETE).
+// One per visit; corrections append a noteAmendments row instead.
+export const notes = tier2.table(
+  "notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    visitId: uuid("visit_id").notNull(),
+    practiceId: uuid("practice_id").notNull(),
+    physicianId: uuid("physician_id").notNull(),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patients.id),
+    templateVersionId: uuid("template_version_id").notNull(),
+    // { [fieldKey]: confirmedValue } — confirmed/edited values only.
+    fields: jsonb("fields").notNull(),
+    icd10Codes: text("icd10_codes").array().notNull().default(sql`'{}'`),
+    confirmedBy: uuid("confirmed_by").notNull(),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    unique("notes_visit_unique").on(t.visitId),
+    // Pin the scoping tuple to the visit (as on note_drafts).
+    foreignKey({
+      columns: [t.visitId, t.practiceId, t.physicianId],
+      foreignColumns: [visits.id, visits.practiceId, visits.physicianId],
+    }),
+    // Lets prescriptions FK the full scoping tuple.
+    unique("notes_id_scope_unique").on(t.id, t.practiceId, t.physicianId),
+    index("notes_practice_idx").on(t.practiceId),
+    index("notes_patient_idx").on(t.patientId),
+  ],
+);
+
+export const prescriptions = tier2.table(
+  "prescriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    noteId: uuid("note_id").notNull(),
+    practiceId: uuid("practice_id").notNull(),
+    physicianId: uuid("physician_id").notNull(),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patients.id),
+    // [{ drug, dose, frequency, duration, confirmedAt }] — each line was
+    // individually confirmed in review (FR-012) before this row could exist.
+    lines: jsonb("lines").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.noteId, t.practiceId, t.physicianId],
+      foreignColumns: [notes.id, notes.practiceId, notes.physicianId],
+    }),
+    index("prescriptions_note_idx").on(t.noteId),
+    index("prescriptions_practice_idx").on(t.practiceId),
+  ],
+);
+
+// Correction of a confirmed note — same shape + supersedes + reason. Also
+// immutable; a further correction supersedes it in turn (append-only history).
+export const noteAmendments = tier2.table(
+  "note_amendments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    visitId: uuid("visit_id").notNull(),
+    practiceId: uuid("practice_id").notNull(),
+    physicianId: uuid("physician_id").notNull(),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patients.id),
+    templateVersionId: uuid("template_version_id").notNull(),
+    fields: jsonb("fields").notNull(),
+    icd10Codes: text("icd10_codes").array().notNull().default(sql`'{}'`),
+    supersedesNoteId: uuid("supersedes_note_id").notNull(),
+    reason: text("reason").notNull(),
+    confirmedBy: uuid("confirmed_by").notNull(),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.visitId, t.practiceId, t.physicianId],
+      foreignColumns: [visits.id, visits.practiceId, visits.physicianId],
+    }),
+    index("note_amendments_visit_idx").on(t.visitId),
+    index("note_amendments_practice_idx").on(t.practiceId),
   ],
 );
