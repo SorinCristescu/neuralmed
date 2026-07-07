@@ -1,0 +1,332 @@
+"use client";
+
+import * as React from "react";
+
+import type { FormField, FormSchema } from "@/features/forms/schema";
+import { reviewField } from "@/features/scribe/server/actions";
+import type { ReviewFieldEntry } from "@/features/scribe/server/review";
+import { FieldReview } from "@/components/features/scribe/FieldReview";
+import { TranscriptPane } from "@/components/features/scribe/TranscriptPane";
+import { NMButton } from "@/components/nm/button";
+import { notify } from "@/lib/toast";
+
+// Review surface (TASK-040, PRD § UI/UX Visit — Capture & Review, review
+// mode): left = fields in schema order, right = redacted transcript with
+// highlight sync to the focused field's evidence. Keyboard-first:
+//   Tab/↓ next · Shift+Tab/↑ previous · Enter confirm · E edit · R reject
+// Every action persists immediately (optimistic, rolled back on failure) —
+// closing the browser mid-review loses nothing (PRD edge).
+//
+// The final "Confirmă nota" gate (required fields + safety confirmations →
+// immutable note) is TASK-042's server action; its enablement logic is
+// already enforced here so the button lights up the moment it lands.
+
+export function ReviewView({
+  visitId,
+  schema,
+  initialFields,
+  redactedText,
+  readOnly,
+}: {
+  visitId: string;
+  schema: FormSchema;
+  initialFields: Record<string, ReviewFieldEntry>;
+  redactedText: string;
+  readOnly: boolean;
+}) {
+  const [fields, setFields] = React.useState(initialFields);
+  const [focusIndex, setFocusIndex] = React.useState(0);
+  const [editingKey, setEditingKey] = React.useState<string | null>(null);
+
+  const reviewable = React.useMemo(
+    () => schema.fields.filter((f) => f.type !== "section"),
+    [schema],
+  );
+  // key → roving-focus index, so the render map below is O(n), not O(n²).
+  const indexByKey = React.useMemo(() => {
+    const m = new Map<string, number>();
+    reviewable.forEach((f, i) => m.set(f.key, i));
+    return m;
+  }, [reviewable]);
+  const rowRefs = React.useRef<(HTMLDivElement | null)[]>([]);
+
+  // Roving focus: the focused row is the only tab stop.
+  React.useEffect(() => {
+    if (!editingKey) rowRefs.current[focusIndex]?.focus();
+  }, [focusIndex, editingKey]);
+
+  const focusedField: FormField | undefined = reviewable[focusIndex];
+  const focusedEntry = focusedField ? fields[focusedField.key] : undefined;
+
+  const persist = React.useCallback(
+    (
+      field: FormField,
+      action:
+        | { kind: "confirm" }
+        | { kind: "reject" }
+        | { kind: "edit"; value: unknown },
+    ) => {
+      const previous = fields[field.key];
+      if (!previous) return;
+
+      // Optimistic apply; the server response (or a rollback) reconciles.
+      const optimistic: ReviewFieldEntry =
+        action.kind === "edit"
+          ? {
+              ...previous,
+              value: action.value as ReviewFieldEntry["value"],
+              aiValue:
+                previous.aiValue === undefined
+                  ? previous.value
+                  : previous.aiValue,
+              status: "edited",
+            }
+          : {
+              ...previous,
+              status: action.kind === "confirm" ? "confirmed" : "rejected",
+            };
+      setFields((prev) => ({ ...prev, [field.key]: optimistic }));
+
+      void reviewField({ visitId, fieldKey: field.key, action })
+        .then((result) => {
+          if (!result.ok) {
+            setFields((prev) => ({ ...prev, [field.key]: previous }));
+            notify.error(result.error.message);
+            return;
+          }
+          setFields((prev) => ({ ...prev, [field.key]: result.data.entry }));
+        })
+        .catch(() => {
+          setFields((prev) => ({ ...prev, [field.key]: previous }));
+          notify.error(
+            "Acțiunea nu a fost salvată — verificați conexiunea și reîncercați.",
+          );
+        });
+    },
+    [fields, visitId],
+  );
+
+  const advance = React.useCallback(() => {
+    setFocusIndex((i) => Math.min(i + 1, reviewable.length - 1));
+  }, [reviewable.length]);
+
+  const confirmField = (field: FormField) => {
+    if (readOnly) return;
+    const entry = fields[field.key];
+    // Client mirrors of the server safety guards (FR-012/FR-013) — the
+    // server enforces them regardless.
+    if (
+      field.safetyType === "medication" &&
+      Array.isArray(entry?.value) &&
+      entry.value.length > 0
+    ) {
+      notify.warning("Confirmați fiecare medicament individual.");
+      return;
+    }
+    if (
+      field.safetyType === "icd10" &&
+      Array.isArray(entry?.value) &&
+      entry.value.some((v) => typeof v === "string")
+    ) {
+      notify.warning(
+        "Alegeți diagnosticul din nomenclatorul ICD-10 — termenii AI nu se confirmă direct.",
+      );
+      return;
+    }
+    persist(field, { kind: "confirm" });
+    advance();
+  };
+  const rejectField = (field: FormField) => {
+    if (readOnly) return;
+    const entry = fields[field.key];
+    // FR-012 mirror of the server guard: medications reject per line, never
+    // as a whole field — the server enforces this regardless.
+    if (
+      field.safetyType === "medication" &&
+      Array.isArray(entry?.value) &&
+      entry.value.length > 0
+    ) {
+      notify.warning("Respingeți fiecare medicament individual.");
+      return;
+    }
+    persist(field, { kind: "reject" });
+    advance();
+  };
+  const startEdit = (field: FormField) => {
+    if (readOnly) return;
+    // Safety-typed fields edit through their dedicated components, already
+    // visible while the row is focused.
+    if (field.safetyType === "icd10" || field.safetyType === "medication") {
+      return;
+    }
+    setEditingKey(field.key);
+  };
+
+  const onListKeyDown = (e: React.KeyboardEvent) => {
+    if (editingKey) return; // the editor owns the keyboard while open
+    const field = focusedField;
+    if (!field) return;
+    switch (e.key) {
+      case "ArrowDown":
+        e.preventDefault();
+        advance();
+        break;
+      case "ArrowUp":
+        e.preventDefault();
+        setFocusIndex((i) => Math.max(i - 1, 0));
+        break;
+      case "Tab":
+        e.preventDefault();
+        if (e.shiftKey) setFocusIndex((i) => Math.max(i - 1, 0));
+        else advance();
+        break;
+      case "Enter":
+        e.preventDefault();
+        confirmField(field);
+        break;
+      case "e":
+      case "E":
+        e.preventDefault();
+        startEdit(field);
+        break;
+      case "r":
+      case "R":
+        e.preventDefault();
+        rejectField(field);
+        break;
+    }
+  };
+
+  // TASK-042's confirmNote gate, surfaced early: every required field must
+  // be resolved (confirmed/edited) and nothing may still be pending.
+  const entries = reviewable.map((f) => ({ field: f, entry: fields[f.key] }));
+  const resolved = entries.filter(
+    (x) => x.entry && x.entry.status !== "pending",
+  ).length;
+  // A required field is resolved only by a confirmed/edited NON-NULL value.
+  const requiredUnresolved = entries.filter(
+    ({ field, entry }) =>
+      field.required &&
+      (!entry ||
+        entry.status === "pending" ||
+        entry.status === "rejected" ||
+        entry.value === null),
+  );
+  // FR-012: every medication line needs its own confirmation.
+  const pendingMedicationLines = entries.reduce((count, { field, entry }) => {
+    if (field.safetyType !== "medication" || !Array.isArray(entry?.value)) {
+      return count;
+    }
+    return (
+      count +
+      entry.value.filter(
+        (_, i) => (entry.lineStatuses?.[i] ?? "pending") === "pending",
+      ).length
+    );
+  }, 0);
+
+  return (
+    <div className="grid gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
+          {resolved}/{reviewable.length} câmpuri revizuite
+          <span className="ml-3 text-faint">
+            Tab/↓ următorul · Enter confirmă · E editează · R respinge
+          </span>
+        </p>
+        {!readOnly && (
+          <NMButton
+            size="sm"
+            disabled
+            title="Confirmarea notei sosește în curând"
+          >
+            Confirmă nota
+          </NMButton>
+        )}
+      </div>
+
+      {(requiredUnresolved.length > 0 || pendingMedicationLines > 0) &&
+        !readOnly && (
+          <p className="border border-border-muted bg-surface-card p-3 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
+            {requiredUnresolved.length > 0 && (
+              <>
+                {requiredUnresolved.length}{" "}
+                {requiredUnresolved.length === 1
+                  ? "câmp obligatoriu nerezolvat"
+                  : "câmpuri obligatorii nerezolvate"}
+              </>
+            )}
+            {requiredUnresolved.length > 0 && pendingMedicationLines > 0 && " · "}
+            {pendingMedicationLines > 0 && (
+              <>
+                {pendingMedicationLines}{" "}
+                {pendingMedicationLines === 1
+                  ? "medicament neconfirmat"
+                  : "medicamente neconfirmate"}
+              </>
+            )}{" "}
+            — nota se poate confirma doar după rezolvarea lor.
+          </p>
+        )}
+
+      <div className="grid gap-4 lg:h-[calc(100vh-16rem)] lg:grid-cols-2">
+        <div
+          className="min-h-0 overflow-y-auto border border-border-muted"
+          onKeyDown={onListKeyDown}
+          role="list"
+          aria-label="Câmpurile notei clinice"
+        >
+          <div className="grid gap-px bg-border-muted">
+            {schema.fields.map((field) => {
+              if (field.type === "section") {
+                return (
+                  <div
+                    key={field.key}
+                    className="bg-surface-card px-4 py-2 font-mono text-[11px] font-medium uppercase tracking-[0.04em] text-faint"
+                  >
+                    {field.label}
+                  </div>
+                );
+              }
+              const index = indexByKey.get(field.key) ?? -1;
+              const entry = fields[field.key];
+              if (!entry) return null;
+              return (
+                <FieldReview
+                  key={field.key}
+                  ref={(el) => {
+                    rowRefs.current[index] = el;
+                  }}
+                  visitId={visitId}
+                  field={field}
+                  entry={entry}
+                  focused={index === focusIndex}
+                  editing={editingKey === field.key}
+                  readOnly={readOnly}
+                  onFocus={() => setFocusIndex(index)}
+                  onConfirm={() => confirmField(field)}
+                  onReject={() => rejectField(field)}
+                  onEditStart={() => startEdit(field)}
+                  onEditSave={(value) => {
+                    persist(field, { kind: "edit", value });
+                    setEditingKey(null);
+                    advance();
+                  }}
+                  onEditCancel={() => setEditingKey(null)}
+                  onEntryChange={(updated) =>
+                    setFields((prev) => ({ ...prev, [field.key]: updated }))
+                  }
+                />
+              );
+            })}
+          </div>
+        </div>
+
+        <TranscriptPane
+          redactedText={redactedText}
+          highlight={focusedEntry?.evidence ?? null}
+        />
+      </div>
+    </div>
+  );
+}

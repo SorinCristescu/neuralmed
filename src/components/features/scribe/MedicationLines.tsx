@@ -1,0 +1,275 @@
+"use client";
+
+import * as React from "react";
+
+import { reviewMedicationLine } from "@/features/scribe/server/actions";
+import type { MedicationLine } from "@/lib/ai/extraction/extract";
+import type {
+  ReviewFieldEntry,
+  ReviewFieldStatus,
+} from "@/features/scribe/server/review";
+import { NMButton } from "@/components/nm/button";
+import { NMInput } from "@/components/nm/input";
+import { notify } from "@/lib/toast";
+import { cn } from "@/lib/utils";
+
+// Medication per-line review (TASK-041, FR-012): every line carries its own
+// confirm/edit/reject — deliberately heavier than the generic fields (US-007,
+// § Voice & Tone: safety friction is intentional). NO bulk action exists,
+// here or server-side.
+
+const LINE_STATUS_LABEL: Record<ReviewFieldStatus, string> = {
+  pending: "De confirmat",
+  confirmed: "Confirmat",
+  edited: "Editat",
+  rejected: "Respins",
+};
+
+const LINE_STATUS_CLASS: Record<ReviewFieldStatus, string> = {
+  pending: "bg-warning/10 text-warning",
+  confirmed: "bg-success/10 text-success",
+  edited: "bg-primary/10 text-primary",
+  rejected: "bg-destructive/10 text-destructive",
+};
+
+function LineEditor({
+  initial,
+  onSave,
+  onCancel,
+}: {
+  initial: MedicationLine;
+  onSave: (line: MedicationLine) => void;
+  onCancel: () => void;
+}) {
+  const [line, setLine] = React.useState(initial);
+  const set = (key: keyof MedicationLine) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setLine((prev) => ({ ...prev, [key]: e.target.value }));
+
+  const save = () => {
+    if (line.drug.trim() === "") {
+      notify.error("Denumirea medicamentului este obligatorie.");
+      return;
+    }
+    onSave({
+      drug: line.drug.trim(),
+      dose: line.dose?.trim() || null,
+      frequency: line.frequency?.trim() || null,
+      duration: line.duration?.trim() || null,
+    });
+  };
+
+  return (
+    <div
+      className="grid gap-2"
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === "Escape") onCancel();
+        if (e.key === "Enter") {
+          e.preventDefault();
+          save();
+        }
+      }}
+    >
+      <div className="grid gap-2 sm:grid-cols-4">
+        <NMInput
+          aria-label="Medicament"
+          placeholder="Medicament"
+          value={line.drug}
+          onChange={set("drug")}
+          autoFocus
+        />
+        <NMInput
+          aria-label="Doză"
+          placeholder="Doză (ex. 50 mg)"
+          value={line.dose ?? ""}
+          onChange={set("dose")}
+        />
+        <NMInput
+          aria-label="Frecvență"
+          placeholder="Frecvență"
+          value={line.frequency ?? ""}
+          onChange={set("frequency")}
+        />
+        <NMInput
+          aria-label="Durată"
+          placeholder="Durată"
+          value={line.duration ?? ""}
+          onChange={set("duration")}
+        />
+      </div>
+      <div className="flex gap-2">
+        <NMButton size="sm" onClick={save}>
+          Salvează linia
+        </NMButton>
+        <NMButton size="sm" variant="ghost" onClick={onCancel}>
+          Renunță
+        </NMButton>
+      </div>
+    </div>
+  );
+}
+
+export function MedicationLines({
+  visitId,
+  fieldKey,
+  entry,
+  readOnly,
+  onEntryChange,
+}: {
+  visitId: string;
+  fieldKey: string;
+  entry: ReviewFieldEntry;
+  readOnly: boolean;
+  onEntryChange: (entry: ReviewFieldEntry) => void;
+}) {
+  const [editingIndex, setEditingIndex] = React.useState<number | null>(null);
+  const [adding, setAdding] = React.useState(false);
+  const [pendingIndex, setPendingIndex] = React.useState<number | null>(null);
+
+  const lines: MedicationLine[] = Array.isArray(entry.value)
+    ? (entry.value as MedicationLine[])
+    : [];
+  const statuses: ReviewFieldStatus[] = lines.map(
+    (_, i) => entry.lineStatuses?.[i] ?? "pending",
+  );
+
+  const act = async (
+    lineIndex: number,
+    action:
+      | { kind: "confirm" }
+      | { kind: "reject" }
+      | { kind: "edit"; line: MedicationLine }
+      | { kind: "add"; line: MedicationLine },
+  ) => {
+    setPendingIndex(lineIndex);
+    try {
+      const result = await reviewMedicationLine({
+        visitId,
+        fieldKey,
+        lineIndex,
+        action,
+      });
+      if (!result.ok) {
+        notify.error(result.error.message);
+        return;
+      }
+      onEntryChange(result.data.entry);
+      // Close only the surface this action came from — confirming/rejecting
+      // one line must not collapse an editor open on another line (which
+      // would discard the physician's uncommitted input there).
+      if (action.kind === "edit") setEditingIndex(null);
+      if (action.kind === "add") setAdding(false);
+    } catch {
+      notify.error("Acțiunea nu a fost salvată — reîncercați.");
+    } finally {
+      setPendingIndex(null);
+    }
+  };
+
+  return (
+    <div className="grid gap-2">
+      {lines.length === 0 && (
+        <p className="text-sm text-faint">— niciun medicament identificat —</p>
+      )}
+      {lines.map((line, i) => {
+        const status = statuses[i];
+        const busy = pendingIndex === i;
+        return (
+          <div
+            key={i}
+            className={cn(
+              "grid gap-2 border-2 p-3",
+              status === "pending" ? "border-warning/60" : "border-border-muted",
+              status === "rejected" && "opacity-60",
+            )}
+          >
+            {editingIndex === i ? (
+              <LineEditor
+                initial={line}
+                onSave={(edited) => void act(i, { kind: "edit", line: edited })}
+                onCancel={() => setEditingIndex(null)}
+              />
+            ) : (
+              <>
+                <div className="flex items-start justify-between gap-3">
+                  <p
+                    className={cn(
+                      "text-sm font-medium text-foreground",
+                      status === "rejected" && "line-through",
+                    )}
+                  >
+                    {line.drug}
+                    <span className="ml-2 font-normal text-muted-foreground">
+                      {[line.dose, line.frequency, line.duration]
+                        .filter(Boolean)
+                        .join(" · ") || "fără detalii de dozaj"}
+                    </span>
+                  </p>
+                  <span
+                    className={cn(
+                      "shrink-0 px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em]",
+                      LINE_STATUS_CLASS[status],
+                    )}
+                  >
+                    {LINE_STATUS_LABEL[status]}
+                  </span>
+                </div>
+                {!readOnly && (
+                  <div className="flex flex-wrap gap-2">
+                    {status !== "confirmed" && status !== "rejected" && (
+                      <NMButton
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => void act(i, { kind: "confirm" })}
+                      >
+                        Confirmă linia
+                      </NMButton>
+                    )}
+                    <NMButton
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => setEditingIndex(i)}
+                    >
+                      Editează
+                    </NMButton>
+                    {status !== "rejected" && (
+                      <NMButton
+                        size="sm"
+                        variant="ghost"
+                        disabled={busy}
+                        onClick={() => void act(i, { kind: "reject" })}
+                      >
+                        Respinge
+                      </NMButton>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        );
+      })}
+
+      {!readOnly &&
+        (adding ? (
+          <div className="border-2 border-dashed border-border-muted p-3">
+            <LineEditor
+              initial={{ drug: "", dose: null, frequency: null, duration: null }}
+              onSave={(line) => void act(-1, { kind: "add", line })}
+              onCancel={() => setAdding(false)}
+            />
+          </div>
+        ) : (
+          <NMButton
+            size="sm"
+            variant="ghost"
+            className="justify-self-start"
+            onClick={() => setAdding(true)}
+          >
+            + Adaugă medicament
+          </NMButton>
+        ))}
+    </div>
+  );
+}

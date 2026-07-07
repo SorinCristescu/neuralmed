@@ -9,6 +9,12 @@ import {
   getRecordingStateForContext,
   startCaptureForContext,
 } from "@/features/scribe/server/capture";
+import {
+  getReviewForContext,
+  reviewFieldForContext,
+  reviewIcd10ForContext,
+  reviewMedicationLineForContext,
+} from "@/features/scribe/server/review";
 import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
 
 // Scribe visit-lifecycle actions (TASK-033, PRD § API — scribe). Thin
@@ -108,6 +114,94 @@ export async function endVisit(input: z.infer<typeof visitIdSchema>) {
   const result = await endVisitForContext(ctx, parsed.data);
   if (!result.ok) return fail(result.error.code, result.error.message);
   return { ok: true as const, data: {} };
+}
+
+export async function getReview(input: z.infer<typeof visitIdSchema>) {
+  const parsed = visitIdSchema.safeParse(input);
+  if (!parsed.success) return fail("VALIDATION", "Date invalide.");
+  const ctx = await requirePhysician();
+  if (!ctx) return FORBIDDEN;
+
+  const result = await getReviewForContext(ctx, parsed.data);
+  if (!result.ok) return fail(result.error.code, result.error.message);
+  return { ok: true as const, data: result.data };
+}
+
+const reviewFieldSchema = z.object({
+  visitId: z.uuid(),
+  fieldKey: z.string().regex(/^[a-z][a-z0-9_]*$/).max(64),
+  action: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("confirm") }),
+    z.object({ kind: z.literal("reject") }),
+    z.object({ kind: z.literal("edit"), value: z.unknown() }),
+  ]),
+});
+
+export async function reviewField(input: z.infer<typeof reviewFieldSchema>) {
+  const parsed = reviewFieldSchema.safeParse(input);
+  if (!parsed.success) return fail("VALIDATION", "Date invalide.");
+  const ctx = await requirePhysician();
+  if (!ctx) return FORBIDDEN;
+
+  const result = await reviewFieldForContext(ctx, {
+    visitId: parsed.data.visitId,
+    fieldKey: parsed.data.fieldKey,
+    action: parsed.data.action as
+      | { kind: "confirm" }
+      | { kind: "reject" }
+      | { kind: "edit"; value: unknown },
+  });
+  if (!result.ok) return fail(result.error.code, result.error.message);
+  return { ok: true as const, data: { entry: result.entry } };
+}
+
+const medicationLineInput = z.object({
+  drug: z.string().min(1).max(200),
+  dose: z.string().max(120).nullable(),
+  frequency: z.string().max(120).nullable(),
+  duration: z.string().max(120).nullable(),
+});
+
+const reviewMedicationSchema = z.object({
+  visitId: z.uuid(),
+  fieldKey: z.string().regex(/^[a-z][a-z0-9_]*$/).max(64),
+  lineIndex: z.number().int().min(-1).max(999),
+  action: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("confirm") }),
+    z.object({ kind: z.literal("reject") }),
+    z.object({ kind: z.literal("edit"), line: medicationLineInput }),
+    z.object({ kind: z.literal("add"), line: medicationLineInput }),
+  ]),
+});
+
+export async function reviewMedicationLine(
+  input: z.infer<typeof reviewMedicationSchema>,
+) {
+  const parsed = reviewMedicationSchema.safeParse(input);
+  if (!parsed.success) return fail("VALIDATION", "Date invalide.");
+  const ctx = await requirePhysician();
+  if (!ctx) return FORBIDDEN;
+
+  const result = await reviewMedicationLineForContext(ctx, parsed.data);
+  if (!result.ok) return fail(result.error.code, result.error.message);
+  return { ok: true as const, data: { entry: result.entry } };
+}
+
+const reviewIcd10Schema = z.object({
+  visitId: z.uuid(),
+  fieldKey: z.string().regex(/^[a-z][a-z0-9_]*$/).max(64),
+  codes: z.array(z.string().trim().min(2).max(10)).min(1).max(20),
+});
+
+export async function reviewIcd10(input: z.infer<typeof reviewIcd10Schema>) {
+  const parsed = reviewIcd10Schema.safeParse(input);
+  if (!parsed.success) return fail("VALIDATION", "Date invalide.");
+  const ctx = await requirePhysician();
+  if (!ctx) return FORBIDDEN;
+
+  const result = await reviewIcd10ForContext(ctx, parsed.data);
+  if (!result.ok) return fail(result.error.code, result.error.message);
+  return { ok: true as const, data: { entry: result.entry } };
 }
 
 export async function getDraft(input: z.infer<typeof visitIdSchema>) {

@@ -29,11 +29,24 @@ export type MedicationLine = {
   duration: string | null;
 };
 
+// Extraction only ever proposes SEARCH TERMS for icd10 fields (string[]);
+// the review surface (TASK-041) replaces them with nomenclature selections —
+// the only value shape the note confirm accepts for icd10 (FR-013).
+export type Icd10Selection = { code: string; name: string };
+
 export type ExtractedField = {
-  value: string | boolean | string[] | MedicationLine[] | null;
+  value:
+    | string
+    | boolean
+    | string[]
+    | MedicationLine[]
+    | Icd10Selection[]
+    | null;
   confidence: number;
   evidence: string | null;
-  status: "pending"; // note_drafts contract: pending|confirmed|edited|rejected
+  // note_drafts contract; extraction always emits "pending" — the review
+  // surface (TASK-040) moves entries through the other states.
+  status: "pending" | "confirmed" | "edited" | "rejected";
 };
 
 export type ExtractionResult = Record<string, ExtractedField>;
@@ -44,8 +57,10 @@ const rawEntrySchema = z.object({
   evidence: z.unknown(),
 });
 
-const DECIMAL_PATTERN = /^-?\d+([.,]\d+)?$/;
-const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+// Shared with the review edit path (validateEditValue) so the number/date
+// formats a physician may type never drift from what extraction sanitizes.
+export const DECIMAL_PATTERN = /^-?\d+([.,]\d+)?$/;
+export const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 // Codes are forbidden in icd10 search terms (FR-013) — and models smuggle
 // them INSIDE terms ("fibrilație atrială (I48)", "i48.1"), so codes are
 // stripped token-wise, case-insensitively, not just exact-matched. Losing a

@@ -2,13 +2,18 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { CaptureView } from "@/components/features/scribe/CaptureView";
-import { getDraft, getRecordingState } from "@/features/scribe/server/actions";
+import { ReviewView } from "@/components/features/scribe/ReviewView";
+import {
+  getDraft,
+  getRecordingState,
+  getReview,
+} from "@/features/scribe/server/actions";
 
 export const metadata = { title: "Consultație" };
 
-// Visit surface (TASK-034, PRD § UI/UX Visit — Capture & Review). Capture
-// mode ships here; the per-field review panes replace the processing/draft
-// placeholders with TASK-040 once the pipeline (TASK-039) produces drafts.
+// Visit surface (TASK-034 capture + TASK-040 review, PRD § UI/UX Visit —
+// Capture & Review): capture mode while in_progress, pipeline status while
+// processing, two-pane per-field review once the draft exists.
 
 function StatusPanel({
   title,
@@ -45,7 +50,7 @@ export default async function VisitPage({
     }
     throw new Error(result.error.message);
   }
-  const { visit } = result.data;
+  const { visit, draft } = result.data;
   const patientName = visit.patientName;
 
   // Capture mode shows the server's ledger in the resume banner. (The
@@ -59,9 +64,17 @@ export default async function VisitPage({
     uploadedCount = rec.data.uploadedCount;
   }
 
+  // Review mode needs the schema + redacted transcript alongside the draft.
+  const review =
+    draft && (visit.status === "draft_ready" || visit.status === "confirmed")
+      ? await getReview({ visitId: visit.id })
+      : null;
+
+  const wide = review?.ok ?? false;
+
   return (
     <main className="flex flex-1 flex-col overflow-y-auto">
-      <div className="grid max-w-3xl gap-8 p-8">
+      <div className={`grid gap-8 p-8 ${wide ? "max-w-6xl" : "max-w-3xl"}`}>
         <header className="grid gap-1">
           <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
             Consultație
@@ -110,9 +123,7 @@ export default async function VisitPage({
             </StatusPanel>
           ))}
 
-        {(visit.status === "draft_ready" ||
-          visit.status === "confirmed" ||
-          visit.status === "manual") && (
+        {(visit.status === "draft_ready" || visit.status === "confirmed") && (
           <>
             {/* Degraded draft (extraction failed → empty fields): the
                 pipeline leaves the explanation on the visit. */}
@@ -126,20 +137,50 @@ export default async function VisitPage({
                 </p>
               </section>
             )}
-            <StatusPanel title="Revizuire">
-              <p>
-                Revizuirea per câmp a schiței sosește în curând — până atunci
-                vizita poate fi consultată din{" "}
-                <Link
-                  href={`/patients/${visit.patientId}`}
-                  className="underline underline-offset-4"
-                >
-                  fișa pacientului
-                </Link>
-                .
-              </p>
-            </StatusPanel>
+            {review?.ok ? (
+              <ReviewView
+                visitId={visit.id}
+                schema={review.data.schema}
+                initialFields={review.data.draft.fields}
+                redactedText={review.data.redactedText}
+                readOnly={visit.status === "confirmed"}
+              />
+            ) : (
+              <StatusPanel title="Revizuire">
+                <p>
+                  {review && !review.ok
+                    ? review.error.message
+                    : "Schița nu este încă disponibilă."}
+                </p>
+                <p className="mt-2 text-muted-foreground">
+                  Până atunci, vizita poate fi consultată din{" "}
+                  <Link
+                    href={`/patients/${visit.patientId}`}
+                    className="underline underline-offset-4"
+                  >
+                    fișa pacientului
+                  </Link>
+                  .
+                </p>
+              </StatusPanel>
+            )}
           </>
+        )}
+
+        {visit.status === "manual" && (
+          <StatusPanel title="Notă manuală">
+            <p>
+              Vizita se documentează manual — formularul sosește în curând;
+              până atunci vizita poate fi consultată din{" "}
+              <Link
+                href={`/patients/${visit.patientId}`}
+                className="underline underline-offset-4"
+              >
+                fișa pacientului
+              </Link>
+              .
+            </p>
+          </StatusPanel>
         )}
       </div>
     </main>
