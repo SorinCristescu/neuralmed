@@ -187,7 +187,7 @@
   Files: `src/app/(practice)/visits/[id]/page.tsx`, `src/components/features/scribe/CaptureView.tsx`, `src/lib/capture/recorder.ts`
   Notes: MediaRecorder 60s chunks → direct-to-storage signed URLs; visible indicator + consent notice + pause/end; resume banner after interruption (FR-006); manual-note escape hatch always visible. Verify: kill the tab mid-recording, reopen, chunks ≤60s lost.
 
-- [ ] **TASK-035** — Deepgram batch integration + webhook
+- [x] **TASK-035** — Deepgram batch integration + webhook *(done 2026-07-07; one async request per self-contained chunk, HMAC-signed callback URLs (Deepgram doesn't sign callbacks), webhook accumulates parts into ONE transcripts row (0012 unique) and emits transcript.ready exactly once; live key verified — nova-3 `language: ro` transcribed a synthetic cardiology sentence near-perfectly (noted in docs/decisions/stt-benchmark.md); custom vocabulary deferred to TASK-029's verdict (nova-3 keyterms are English-only). DEPLOY CHECKLIST: set APP_URL (public URL — callbacks can't reach localhost; without it dev uses STT_STUB=1), set DEEPGRAM_API_URL to the EU endpoint, disable retention in the Deepgram console)*
   Files: `src/lib/stt/deepgram.ts`, `src/app/api/webhooks/deepgram/route.ts`
   Notes: Batch request w/ callback URL, `language: 'ro'`, custom vocabulary from TASK-029 findings; webhook validates + writes `transcripts.raw_text/stt_meta`, emits `transcript.ready`. EU processing + zero retention project settings documented. Verify: sample audio round-trips to a transcript row.
 
@@ -203,8 +203,8 @@
   Files: `src/lib/ai/extraction/promptBuilder.ts`, `src/lib/ai/extraction/extract.ts`, `src/lib/ai/prompts/extraction.ts`
   Notes: `buildExtractionPrompt(schema, redactedText)` renders fields (key/label/type/aiInstructions) into a tool input_schema mirroring FormSchema types; icd10 fields → search terms only; medication → structured lines; missing = null with "not found", never invented (FR-010). Per-field confidence + evidence spans. Verify: golden-transcript fixture extracts correctly against the cardiology starter schema.
 
-- [ ] **TASK-039** — Inngest `process-visit-recording` pipeline
-  Files: `src/inngest/process-visit-recording.ts`, `db/migrations/0007_note_drafts.sql`
+- [x] **TASK-039** — Inngest `process-visit-recording` pipeline *(done 2026-07-07; migration is 0012 (0007 was long taken); worker context = the visit's physician from the event (visit.ended now carries physicianId), audited as "system"; redact+extract share ONE step — the gate's branded transcript must never cross a serialization boundary; stuck>30min = per-visit waitForEvent timeout + onFailure flag (a cross-tenant sweep query is impossible under forced RLS, and this is exact instead of 15-min-granular); extraction failure on the last attempt degrades to the contract all-fields-empty draft; failures set visits.processing_error, status stays processing, audio preserved; notification = draft.ready event seam for TASK-043; VERIFIED live end-to-end in dev: seeded ended visit + real audio chunk → stub STT → real spaCy+Haiku gate → real Sonnet extraction → draft_ready with metoprolol in tratament, redacted transcript name-free)*
+  Files: `src/inngest/process-visit-recording.ts`, `db/migrations/0012_note_drafts.sql`
   Notes: `visit.ended` → assemble chunks → STT (await `transcript.ready`) → redaction gate → extraction → `note_drafts` row → notification. Idempotent steps; concurrency caps (Deepgram 10); failure at any stage flags visit + preserves audio (Edge Cases table). Stuck >30 min sweep. Verify: end-to-end from ended visit to draft row in dev.
 
 - [ ] **TASK-040** — Review UI: per-field confirmation with keyboard flow

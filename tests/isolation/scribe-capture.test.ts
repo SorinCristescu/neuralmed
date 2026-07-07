@@ -233,7 +233,7 @@ describe("scribe capture (consent gate + version snapshot)", () => {
     expect(sent).toEqual([
       {
         name: "visit.ended",
-        data: { visitId: firstVisitId, practiceId },
+        data: { visitId: firstVisitId, practiceId, physicianId: drId },
       },
     ]);
 

@@ -312,14 +312,37 @@ describe("tier2 core RLS (patients / consents / visits / recordings / transcript
   });
 
   it("a transcript claiming a different physician than its visit fails the composite FK", async () => {
+    // A fresh visit with no transcript yet, so the composite FK (not the
+    // one-transcript-per-visit unique from 0012) is what rejects the forgery.
+    const [fresh] = await runWithPracticeContext(ctx(practiceA, drA1), (tx) =>
+      one<{ id: string }>(
+        tx,
+        sql`insert into tier2.visits
+              (practice_id, physician_id, patient_id, note_template_version_id, status)
+            values (${practiceA}, ${drA1}, ${patientWithVisit}, ${templateVersion}, 'ended')
+            returning id`,
+      ),
+    );
     await expectRejects(
       runWithPracticeContext(ctx(practiceA, drA2), (tx) =>
         tx.execute(sql`
           insert into tier2.transcripts (visit_id, practice_id, physician_id, raw_text)
-          values (${visitId}, ${practiceA}, ${drA2}, 'furat')
+          values (${fresh.id}, ${practiceA}, ${drA2}, 'furat')
         `),
       ),
       /foreign key/,
+    );
+  });
+
+  it("a second transcript for the same visit is refused (0012 unique)", async () => {
+    await expectRejects(
+      runWithPracticeContext(ctx(practiceA, drA1), (tx) =>
+        tx.execute(sql`
+          insert into tier2.transcripts (visit_id, practice_id, physician_id, raw_text)
+          values (${visitId}, ${practiceA}, ${drA1}, 'duplicat')
+        `),
+      ),
+      /transcripts_visit_unique/,
     );
   });
 

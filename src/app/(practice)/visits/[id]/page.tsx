@@ -84,35 +84,62 @@ export default async function VisitPage({
           />
         )}
 
-        {(visit.status === "ended" || visit.status === "processing") && (
-          <StatusPanel title="Se procesează">
-            <p>
-              Înregistrarea trece prin transcriere și extragere — schița notei
-              apare de regulă în aproximativ două minute, în{" "}
-              <Link href="/dashboard" className="underline underline-offset-4">
-                coada de revizuire
-              </Link>
-              .
-            </p>
-          </StatusPanel>
-        )}
+        {(visit.status === "ended" || visit.status === "processing") &&
+          (visit.processingError ? (
+            <section className="grid gap-2 border border-warning bg-warning/10 p-8">
+              <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-warning">
+                Procesarea a întâmpinat o problemă
+              </h2>
+              <p className="text-sm text-foreground">{visit.processingError}</p>
+              <p className="text-sm text-muted-foreground">
+                Înregistrarea audio este păstrată — nimic nu s-a pierdut.
+                Documentați vizita manual; reprocesarea automată sosește
+                într-o versiune viitoare.
+              </p>
+            </section>
+          ) : (
+            <StatusPanel title="Se procesează">
+              <p>
+                Înregistrarea trece prin transcriere și extragere — schița
+                notei apare de regulă în aproximativ două minute, în{" "}
+                <Link href="/dashboard" className="underline underline-offset-4">
+                  coada de revizuire
+                </Link>
+                .
+              </p>
+            </StatusPanel>
+          ))}
 
         {(visit.status === "draft_ready" ||
           visit.status === "confirmed" ||
           visit.status === "manual") && (
-          <StatusPanel title="Revizuire">
-            <p>
-              Revizuirea per câmp a schiței sosește în curând — până atunci
-              vizita poate fi consultată din{" "}
-              <Link
-                href={`/patients/${visit.patientId}`}
-                className="underline underline-offset-4"
-              >
-                fișa pacientului
-              </Link>
-              .
-            </p>
-          </StatusPanel>
+          <>
+            {/* Degraded draft (extraction failed → empty fields): the
+                pipeline leaves the explanation on the visit. */}
+            {visit.processingError && (
+              <section className="border border-warning bg-warning/10 p-4">
+                <p className="font-mono text-xs uppercase tracking-[0.04em] text-warning">
+                  Schiță incompletă
+                </p>
+                <p className="mt-1 text-sm text-foreground">
+                  {visit.processingError}
+                </p>
+              </section>
+            )}
+            <StatusPanel title="Revizuire">
+              <p>
+                Revizuirea per câmp a schiței sosește în curând — până atunci
+                vizita poate fi consultată din{" "}
+                <Link
+                  href={`/patients/${visit.patientId}`}
+                  className="underline underline-offset-4"
+                >
+                  fișa pacientului
+                </Link>
+                .
+              </p>
+            </StatusPanel>
+          </>
         )}
       </div>
     </main>

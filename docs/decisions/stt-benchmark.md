@@ -45,3 +45,18 @@
 ---
 
 <!-- benchmark runs are appended below by scripts/stt-benchmark.ts -->
+
+## Preliminary signal (2026-07-07, not a benchmark run)
+
+While wiring TASK-035, a synthetic sample (macOS TTS voice "Ioana" reading a
+scripted cardiology sentence with vitals) was sent to the live API with the
+founder's key — `nova-3`, `language: ro`, `smart_format`:
+
+> in: „...palpitații și oboseală la efort. Tensiune arterială o sută cincizeci cu nouăzeci și cinci."
+> out: „Pacientul se prezintă pentru palpitații și oboseală la efort, tensiunea arterială 150 cu 95."
+
+Verbatim transcription including number normalization ("o sută cincizeci" →
+"150"). Synthetic TTS audio is far cleaner than consultation-room speech, so
+this does NOT satisfy the benchmark — but it derisks the plumbing (key,
+model, `ro` support) and is an encouraging baseline. The real run still
+needs the founder's consented/scripted sample.

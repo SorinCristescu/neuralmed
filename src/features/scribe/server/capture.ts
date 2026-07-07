@@ -323,9 +323,15 @@ export async function endVisitForContext(
 
   try {
     // IDs only — the pipeline (TASK-039) fetches everything else itself.
+    // physicianId lets the worker rebuild the physician-scoped RLS context
+    // without a bootstrap read it has no context to perform.
     await sendEvent({
       name: "visit.ended",
-      data: { visitId: params.visitId, practiceId: ctx.practiceId },
+      data: {
+        visitId: params.visitId,
+        practiceId: ctx.practiceId,
+        physicianId: ctx.memberId,
+      },
     });
   } catch (err) {
     // Roll the transition back so the physician can retry — until the
@@ -352,9 +358,9 @@ export async function endVisitForContext(
 }
 
 // ---------------------------------------------------------------------------
-// getDraft — the review-surface read (physician-scoped via RLS). The
-// note_drafts table lands with the pipeline (TASK-039); until then the
-// shape is { visit, draft: null } so TASK-040's UI has a stable seam.
+// getDraft — the review-surface read (physician-scoped via RLS). Returns the
+// pipeline's note_drafts row once it exists (TASK-039); TASK-040's review UI
+// renders draft.fields against the visit's schema version.
 // ---------------------------------------------------------------------------
 
 export type VisitDraftView = {
@@ -364,10 +370,15 @@ export type VisitDraftView = {
     patientName: string;
     status: string;
     noteTemplateVersionId: string;
+    processingError: string | null;
     startedAt: string | null;
     endedAt: string | null;
   };
-  draft: null;
+  draft: {
+    id: string;
+    fields: unknown;
+    createdAt: string;
+  } | null;
 };
 
 export async function getDraftForContext(
@@ -386,9 +397,13 @@ export async function getDraftForContext(
     async (tx) =>
       (await tx.execute(sql`
         select v.id, v.patient_id, p.full_name, v.status,
-               v.note_template_version_id, v.started_at, v.ended_at
+               v.note_template_version_id, v.processing_error,
+               v.started_at, v.ended_at,
+               d.id as draft_id, d.fields as draft_fields,
+               d.created_at as draft_created_at
         from tier2.visits v
         join tier2.patients p on p.id = v.patient_id
+        left join tier2.note_drafts d on d.visit_id = v.id
         where v.id = ${params.visitId} and v.physician_id = ${ctx.memberId}
         limit 1
       `)) as unknown as {
@@ -397,8 +412,12 @@ export async function getDraftForContext(
         full_name: string;
         status: string;
         note_template_version_id: string;
+        processing_error: string | null;
         started_at: string | null;
         ended_at: string | null;
+        draft_id: string | null;
+        draft_fields: unknown;
+        draft_created_at: string | null;
       }[],
   );
   if (rows.length === 0) {
@@ -414,10 +433,17 @@ export async function getDraftForContext(
         patientName: v.full_name,
         status: v.status,
         noteTemplateVersionId: v.note_template_version_id,
+        processingError: v.processing_error,
         startedAt: v.started_at ? String(v.started_at) : null,
         endedAt: v.ended_at ? String(v.ended_at) : null,
       },
-      draft: null,
+      draft: v.draft_id
+        ? {
+            id: v.draft_id,
+            fields: v.draft_fields,
+            createdAt: String(v.draft_created_at),
+          }
+        : null,
     },
   };
 }

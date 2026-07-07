@@ -62,6 +62,17 @@ const EMPTY: ExtractedField = {
   status: "pending",
 };
 
+/** The contract degraded draft (PRD edge: extraction fails → all fields
+ *  "not found", manual completion). Sections are layout, not data. */
+export function emptyExtraction(schema: FormSchema): ExtractionResult {
+  const result: ExtractionResult = {};
+  for (const field of schema.fields) {
+    if (field.type === "section") continue;
+    result[field.key] = EMPTY;
+  }
+  return result;
+}
+
 function sanitizeValue(field: FormField, value: unknown): ExtractedField["value"] {
   if (value === null || value === undefined) return null;
 

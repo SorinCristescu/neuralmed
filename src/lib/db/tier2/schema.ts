@@ -94,6 +94,10 @@ export const visits = tier2.table(
     appointmentId: uuid("appointment_id"), // tier1 ref, nullable for walk-ins
     noteTemplateVersionId: uuid("note_template_version_id").notNull(),
     status: varchar("status", { length: 20 }).notNull().default("in_progress"),
+    // Pipeline failure flag (TASK-039): set with the visit left in
+    // 'processing', so audio is preserved and the UI can offer the manual
+    // path (PRD § Edge Cases — Scribe pipeline).
+    processingError: text("processing_error"),
     startedAt: timestamp("started_at", { withTimezone: true }),
     endedAt: timestamp("ended_at", { withTimezone: true }),
     ...timestamps,
@@ -155,6 +159,33 @@ export const transcripts = tier2.table(
       columns: [t.visitId, t.practiceId, t.physicianId],
       foreignColumns: [visits.id, visits.practiceId, visits.physicianId],
     }).onDelete("cascade"),
+    // One transcript per visit — the STT webhook accumulates chunk callbacks
+    // into this row (TASK-035); re-transcription updates in place.
+    unique("transcripts_visit_unique").on(t.visitId),
     index("transcripts_visit_idx").on(t.visitId),
+  ],
+);
+
+export const noteDrafts = tier2.table(
+  "note_drafts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    visitId: uuid("visit_id").notNull(),
+    practiceId: uuid("practice_id").notNull(),
+    physicianId: uuid("physician_id").notNull(),
+    transcriptId: uuid("transcript_id").references(() => transcripts.id),
+    // Sanitized ExtractionResult keyed by FormSchema field key (TASK-038's
+    // shapes); per-field review confirmations arrive with TASK-040.
+    fields: jsonb("fields").notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    // One draft per visit — pipeline replays upsert, never duplicate.
+    unique("note_drafts_visit_unique").on(t.visitId),
+    foreignKey({
+      columns: [t.visitId, t.practiceId, t.physicianId],
+      foreignColumns: [visits.id, visits.practiceId, visits.physicianId],
+    }).onDelete("cascade"),
+    index("note_drafts_practice_idx").on(t.practiceId),
   ],
 );
