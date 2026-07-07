@@ -183,7 +183,7 @@
   Files: `src/features/scribe/server/actions.ts`
   Notes: `scribe.startCapture` (consent check → visit row + signed chunk-upload URLs, snapshots `note_template_version_id` from visit type), `scribe.endVisit` (status + `visit.ended` event), `scribe.getDraft`, per PRD § API Specification. Verify: vitest on consent-gate and version snapshotting.
 
-- [ ] **TASK-034** — Capture UI: recording, chunked upload, interruption recovery
+- [x] **TASK-034** — Capture UI: recording, chunked upload, interruption recovery *(done 2026-07-07; +StartVisitButton on the patient record (entry point), +getRecordingState — the SERVER is the chunk-index ledger, so cross-device/stale-tab resume can't collide with uploaded paths; finish() refuses to end while chunks are unuploaded (no silent audio loss) and reconciles GONE races; recorder engine unit-tested incl. stop-vs-rotation and getUserMedia-abort races; two workflow review rounds, 13 findings fixed; manual-note button is a stub until TASK-044; real-iPhone walkthrough + authed click-through pending founder, same as TASK-030)*
   Files: `src/app/(practice)/visits/[id]/page.tsx`, `src/components/features/scribe/CaptureView.tsx`, `src/lib/capture/recorder.ts`
   Notes: MediaRecorder 60s chunks → direct-to-storage signed URLs; visible indicator + consent notice + pause/end; resume banner after interruption (FR-006); manual-note escape hatch always visible. Verify: kill the tab mid-recording, reopen, chunks ≤60s lost.
 

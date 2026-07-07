@@ -1,0 +1,124 @@
+"use client";
+
+import * as React from "react";
+import { useRouter } from "next/navigation";
+
+import { startCapture } from "@/features/scribe/server/actions";
+import { NMButton } from "@/components/nm/button";
+import {
+  NMDialog,
+  NMDialogContent,
+  NMDialogDescription,
+  NMDialogHeader,
+  NMDialogTitle,
+} from "@/components/nm/dialog";
+import { NMLabel } from "@/components/nm/input";
+import {
+  NMSelect,
+  NMSelectContent,
+  NMSelectItem,
+  NMSelectTrigger,
+  NMSelectValue,
+} from "@/components/nm/select";
+import { notify } from "@/lib/toast";
+
+// Capture entry point (TASK-034): pick the visit type — its note template
+// version is snapshotted by startCapture — then land on /visits/[id] in
+// capture mode. The audio-consent gate is enforced server-side inside the
+// startCapture transaction (TASK-033); the inline warning here just saves
+// the physician a round-trip when consent is visibly missing.
+
+export type VisitTypeOption = {
+  id: string;
+  name: string;
+  durationMin: number;
+};
+
+export function StartVisitButton({
+  patientId,
+  visitTypes,
+  hasAudioConsent,
+}: {
+  patientId: string;
+  visitTypes: VisitTypeOption[];
+  hasAudioConsent: boolean;
+}) {
+  const router = useRouter();
+  const [open, setOpen] = React.useState(false);
+  const [visitTypeId, setVisitTypeId] = React.useState(
+    visitTypes[0]?.id ?? "",
+  );
+  const [pending, setPending] = React.useState(false);
+
+  async function handleStart(e: React.FormEvent) {
+    e.preventDefault();
+    if (pending || !visitTypeId) return;
+    setPending(true);
+    try {
+      const result = await startCapture({ patientId, visitTypeId });
+      if (!result.ok) {
+        notify.error(result.error.message);
+        return;
+      }
+      router.push(`/visits/${result.data.visitId}`);
+    } catch {
+      notify.error(
+        "Consultația nu a putut fi pornită — verificați conexiunea și reîncercați.",
+      );
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <>
+      <NMButton size="sm" onClick={() => setOpen(true)}>
+        Începe consultația
+      </NMButton>
+      <NMDialog open={open} onOpenChange={setOpen}>
+        <NMDialogContent>
+          <NMDialogHeader>
+            <NMDialogTitle>Începe consultația</NMDialogTitle>
+            <NMDialogDescription>
+              Consultația se înregistrează audio, iar nota clinică se
+              redactează automat pe formularul tipului de vizită ales.
+            </NMDialogDescription>
+          </NMDialogHeader>
+          {!hasAudioConsent && (
+            <p className="border border-warning bg-warning/10 p-3 font-mono text-[11px] uppercase tracking-[0.04em] text-warning">
+              Pacientul nu are consimțământ activ de înregistrare audio —
+              colectați-l mai întâi din secțiunea Consimțăminte.
+            </p>
+          )}
+          {visitTypes.length === 0 ? (
+            <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
+              Niciun tip de vizită configurat — adăugați unul din setările
+              operaționale.
+            </p>
+          ) : (
+            <form onSubmit={handleStart} className="grid gap-3">
+              <div className="grid gap-2">
+                <NMLabel htmlFor="visit-type">Tip de vizită</NMLabel>
+                <NMSelect value={visitTypeId} onValueChange={setVisitTypeId}>
+                  <NMSelectTrigger id="visit-type" aria-label="Tip de vizită">
+                    <NMSelectValue />
+                  </NMSelectTrigger>
+                  <NMSelectContent>
+                    {visitTypes.map((vt) => (
+                      <NMSelectItem key={vt.id} value={vt.id}>
+                        {vt.name} ({vt.durationMin} min)
+                      </NMSelectItem>
+                    ))}
+                  </NMSelectContent>
+                </NMSelect>
+              </div>
+              <NMButton type="submit" disabled={pending || !hasAudioConsent}>
+                {pending ? "Se pornește…" : "Pornește captura"}
+              </NMButton>
+            </form>
+          )}
+        </NMDialogContent>
+      </NMDialog>
+    </>
+  );
+}

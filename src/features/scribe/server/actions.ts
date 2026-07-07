@@ -6,6 +6,7 @@ import {
   createChunkUploadUrlForContext,
   endVisitForContext,
   getDraftForContext,
+  getRecordingStateForContext,
   startCaptureForContext,
 } from "@/features/scribe/server/capture";
 import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
@@ -83,6 +84,20 @@ export async function createVisitChunkUploadUrl(
 }
 
 const visitIdSchema = z.object({ visitId: z.uuid() });
+
+export async function getRecordingState(input: z.infer<typeof visitIdSchema>) {
+  const parsed = visitIdSchema.safeParse(input);
+  if (!parsed.success) return fail("VALIDATION", "Date invalide.");
+  const ctx = await requirePhysician();
+  if (!ctx) return FORBIDDEN;
+
+  const result = await getRecordingStateForContext(ctx, parsed.data);
+  if (!result.ok) return fail(result.error.code, result.error.message);
+  return {
+    ok: true as const,
+    data: { uploadedCount: result.uploadedCount, nextIndex: result.nextIndex },
+  };
+}
 
 export async function endVisit(input: z.infer<typeof visitIdSchema>) {
   const parsed = visitIdSchema.safeParse(input);

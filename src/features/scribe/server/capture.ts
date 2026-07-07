@@ -21,7 +21,11 @@ import { inngest } from "@/inngest/client";
 //     "Publish while a visit is mid-extraction on the old version").
 //   * Events carry IDs only, never PHI (src/inngest/client.ts convention).
 
-export const VISIT_RECORDINGS_BUCKET = "visit-recordings";
+// Bucket name lives in the client-safe recorder module (the browser needs it
+// for uploadToSignedUrl); re-exported here for the server-side callers.
+import { VISIT_RECORDINGS_BUCKET } from "@/lib/capture/recorder";
+
+export { VISIT_RECORDINGS_BUCKET };
 
 export type CaptureFailure = {
   code: "CONSENT_MISSING" | "GONE" | "VALIDATION" | "CONFLICT";
@@ -235,6 +239,55 @@ export async function createChunkUploadUrlForContext(
 }
 
 // ---------------------------------------------------------------------------
+// recording state — the server-authoritative chunk ledger. Local chunk
+// indices live in localStorage, so resuming on ANOTHER device would restart
+// at 0 and collide with uploaded paths; the client seeds its index from
+// nextIndex before recording (TASK-034).
+// ---------------------------------------------------------------------------
+
+export async function getRecordingStateForContext(
+  ctx: PracticeContext,
+  params: { visitId: string },
+): Promise<
+  | { ok: true; uploadedCount: number; nextIndex: number }
+  | { ok: false; error: CaptureFailure }
+> {
+  const visit = await runWithAuditedPracticeContext(
+    ctx,
+    {
+      action: "recording.read",
+      resourceTable: "tier2.recordings",
+      resourceId: params.visitId,
+    },
+    async (tx) =>
+      (await tx.execute(sql`
+        select id from tier2.visits
+        where id = ${params.visitId} and physician_id = ${ctx.memberId}
+        limit 1
+      `)) as unknown as { id: string }[],
+  );
+  if (visit.length === 0) {
+    return failure("GONE", "Vizita nu există sau nu vă aparține.");
+  }
+
+  await ensureBucket();
+  const { data, error } = await storageAdmin.storage
+    .from(VISIT_RECORDINGS_BUCKET)
+    .list(`${ctx.practiceId}/${params.visitId}`, { limit: 1000 });
+  if (error) return failure("CONFLICT", error.message);
+
+  const indices = (data ?? [])
+    .map((f) => /^chunk-(\d{3})\./.exec(f.name)?.[1])
+    .filter((m): m is string => m != null)
+    .map(Number);
+  return {
+    ok: true,
+    uploadedCount: indices.length,
+    nextIndex: indices.length === 0 ? 0 : Math.max(...indices) + 1,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // endVisit — status transition + visit.ended event (IDs only)
 // ---------------------------------------------------------------------------
 
@@ -308,6 +361,7 @@ export type VisitDraftView = {
   visit: {
     id: string;
     patientId: string;
+    patientName: string;
     status: string;
     noteTemplateVersionId: string;
     startedAt: string | null;
@@ -331,14 +385,16 @@ export async function getDraftForContext(
     },
     async (tx) =>
       (await tx.execute(sql`
-        select id, patient_id, status, note_template_version_id,
-               started_at, ended_at
-        from tier2.visits
-        where id = ${params.visitId} and physician_id = ${ctx.memberId}
+        select v.id, v.patient_id, p.full_name, v.status,
+               v.note_template_version_id, v.started_at, v.ended_at
+        from tier2.visits v
+        join tier2.patients p on p.id = v.patient_id
+        where v.id = ${params.visitId} and v.physician_id = ${ctx.memberId}
         limit 1
       `)) as unknown as {
         id: string;
         patient_id: string;
+        full_name: string;
         status: string;
         note_template_version_id: string;
         started_at: string | null;
@@ -355,6 +411,7 @@ export async function getDraftForContext(
       visit: {
         id: v.id,
         patientId: v.patient_id,
+        patientName: v.full_name,
         status: v.status,
         noteTemplateVersionId: v.note_template_version_id,
         startedAt: v.started_at ? String(v.started_at) : null,
