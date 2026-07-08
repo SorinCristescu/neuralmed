@@ -37,7 +37,7 @@ export function CharacterRig() {
       <div
         id="dock-caption"
         aria-hidden
-        className="pointer-events-none fixed right-11 bottom-45 z-30 max-w-75 text-right opacity-0 transition-opacity duration-400"
+        className="pointer-events-none fixed right-15 bottom-45 z-30 max-w-75 text-right opacity-0 transition-opacity duration-400"
       >
         <div className="inline-block border border-dashed border-[#c5c2bd] bg-white px-3.5 py-2.5 font-mono text-[11px] leading-relaxed tracking-wider uppercase text-[#3d3b3b]">
           <span id="narr-ro" data-l="ro" />
