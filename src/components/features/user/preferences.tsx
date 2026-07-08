@@ -1,9 +1,18 @@
 "use client";
 
 import * as React from "react";
+import { Moon, Sun } from "lucide-react";
 import { useTheme, type Theme } from "@/components/theme-provider";
 
 import { cn } from "@/lib/utils";
+
+type SegmentedOption = {
+  value: string;
+  // Accessible name — the visible text when no icon is given, and the
+  // sr-only/title label when an icon replaces it.
+  label: string;
+  icon?: React.ReactNode;
+};
 
 function Segmented({
   value,
@@ -12,7 +21,7 @@ function Segmented({
   ariaLabel,
 }: {
   value: string;
-  options: { value: string; label: string }[];
+  options: SegmentedOption[];
   onChange: (v: string) => void;
   ariaLabel: string;
 }) {
@@ -28,15 +37,17 @@ function Segmented({
           type="button"
           role="radio"
           aria-checked={value === o.value}
+          aria-label={o.icon ? o.label : undefined}
+          title={o.icon ? o.label : undefined}
           onClick={() => onChange(o.value)}
           className={cn(
-            "px-4 py-2 font-mono text-xs font-medium uppercase tracking-[0.04em] transition-colors duration-150 ease-out outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring",
+            "flex items-center justify-center px-4 py-2 font-mono text-xs font-medium uppercase tracking-[0.04em] transition-colors duration-150 ease-out outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring",
             value === o.value
               ? "bg-primary text-primary-foreground"
               : "bg-card text-foreground hover:bg-surface-card",
           )}
         >
-          {o.label}
+          {o.icon ?? o.label}
         </button>
       ))}
     </div>
@@ -64,8 +75,8 @@ export function ThemeToggle() {
       value={theme}
       onChange={(v) => setTheme(v as Theme)}
       options={[
-        { value: "light", label: "Luminos" },
-        { value: "dark", label: "Întunecat" },
+        { value: "light", label: "Luminos", icon: <Sun className="size-4" /> },
+        { value: "dark", label: "Întunecat", icon: <Moon className="size-4" /> },
       ]}
     />
   );
@@ -106,8 +117,8 @@ export function LanguageToggle() {
         value={lang}
         onChange={handleChange}
         options={[
-          { value: "ro", label: "Română" },
-          { value: "en", label: "English" },
+          { value: "ro", label: "RO" },
+          { value: "en", label: "EN" },
         ]}
       />
       {lang === "en" && (
