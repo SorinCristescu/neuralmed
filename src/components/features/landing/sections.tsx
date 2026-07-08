@@ -15,6 +15,7 @@ import {
 } from "./diagrams";
 import { setLandingLang, useLandingLang } from "./lang-store";
 import { ArrowLink, Bi, DiagramFrame, SectionChip, Stat } from "./primitives";
+import { NARRATOR, type NarratedSectionId } from "./voice-lines";
 
 // The landing's 12 screens + chrome, copy verbatim from the design artifact
 // (Meddo Landing.dc.html — RO primary, EN secondary). The page speaks as
@@ -29,25 +30,24 @@ const BODY = "font-mono text-[15px] leading-[1.7]";
 
 function CapabilitySection({
   id,
-  narrRo,
-  narrEn,
   chip,
   children,
   className,
 }: {
-  id: string;
-  narrRo: string;
-  narrEn: string;
+  id: NarratedSectionId;
   chip: React.ReactNode;
   children: React.ReactNode;
   className?: string;
 }) {
+  // Caption + spoken script come from the shared line map (voice-lines.ts), so
+  // the on-screen narrator text and Ava's mp3 for this section can't drift.
+  const narr = NARRATOR[id];
   return (
     <section
       id={id}
       data-reveal
-      data-narr-ro={narrRo}
-      data-narr-en={narrEn}
+      data-narr-ro={narr.ro}
+      data-narr-en={narr.en}
       className={
         className ?? "mx-auto max-w-300 h-screen items-center px-8 pt-37.5"
       }
@@ -70,7 +70,11 @@ export function HeroSection({ onToggleSound }: { onToggleSound: () => void }) {
       className="relative flex min-h-screen flex-col items-center justify-start px-8 pt-28 pb-12 text-center"
     >
       <div data-rv className="relative z-2 mb-6.5">
-        <SectionChip number="01" labelRo="Candidatură" labelEn="Application" />
+        <SectionChip
+          number="01"
+          labelRo="Ai nevoie ne un assitent?"
+          labelEn="Application"
+        />
       </div>
       <div className="relative mb-2 flex items-center justify-center">
         <div
@@ -135,12 +139,12 @@ export function HeroSection({ onToggleSound }: { onToggleSound: () => void }) {
             <Bi ro="Sunet pornit — îți vorbesc" en="Sound on — I’m speaking" />
           </span>
         </button>
-        {/* <span className="font-mono text-[10px] tracking-widder uppercase text-[#9e9e9e]">
+        <span className="font-mono text-[10px] tracking-widder uppercase text-[#9e9e9e]">
           <Bi
-            ro="Asistent automat, nu o persoană — ți-o spun mereu · Demo silențios, vocea vine în produs"
-            en="Automated assistant, not a person — I’ll always say so · Silent demo, voice ships in product"
+            ro="Asistent automat, nu o persoană — ți-o spun mereu · Pornește sunetul ca să-mi auzi vocea"
+            en="Automated assistant, not a person — I’ll always say so · Turn sound on to hear my voice"
           />
-        </span> */}
+        </span>
       </div>
     </section>
   );
@@ -172,8 +176,8 @@ export function NotSection() {
     <section
       id="s-not"
       data-reveal
-      data-narr-ro="Întâi, ce nu fac."
-      data-narr-en="First — what I don't do."
+      data-narr-ro={NARRATOR["s-not"].ro}
+      data-narr-en={NARRATOR["s-not"].en}
       className="mx-auto max-w-300 px-8 pt-37.5"
     >
       <div data-rv>
@@ -211,8 +215,6 @@ export function JourneySection() {
   return (
     <CapabilitySection
       id="s-journey"
-      narrRo="Niciun pacient nu se pierde pe drum."
-      narrEn="No patient falls through."
       chip={
         <SectionChip
           number="03"
@@ -246,8 +248,6 @@ export function AlwaysSection() {
   return (
     <CapabilitySection
       id="s-always"
-      narrRo="Răspund mereu. Chiar și la 3 noaptea."
-      narrEn="I always answer. Even at 3 a.m."
       chip={
         <SectionChip
           number="04"
@@ -281,8 +281,6 @@ export function ScribeSection() {
   return (
     <CapabilitySection
       id="s-scribe"
-      narrRo="Eu schițez. Tu semnezi."
-      narrEn="I draft. You sign."
       chip={<SectionChip number="05" labelRo="Scrib AI" labelEn="AI Scribe" />}
     >
       <div>
@@ -316,8 +314,6 @@ export function PaperSection() {
   return (
     <CapabilitySection
       id="s-paper"
-      narrRo="Hârtiile sunt treaba mea."
-      narrEn="Paperwork is my job."
       chip={
         <SectionChip number="06" labelRo="Birocrația" labelEn="The paperwork" />
       }
@@ -344,8 +340,6 @@ export function AskSection() {
   return (
     <CapabilitySection
       id="s-ask"
-      narrRo="Întreabă-mă orice."
-      narrEn="Ask me anything."
       chip={<SectionChip number="07" labelRo="Întreabă-mă" labelEn="Ask me" />}
     >
       <div>
@@ -373,8 +367,6 @@ export function ActSection() {
   return (
     <CapabilitySection
       id="s-act"
-      narrRo="Spune-mi — și e ca și făcut. După confirmarea ta."
-      narrEn="Say it — and it's done. After you confirm."
       chip={<SectionChip number="08" labelRo="Acționez" labelEn="I act" />}
     >
       <DiagramFrame>
@@ -408,8 +400,6 @@ export function CostSection() {
   return (
     <CapabilitySection
       id="s-cost"
-      narrRo="Costul? O fracțiune."
-      narrEn="The cost? A fraction."
       chip={<SectionChip number="09" labelRo="Costul" labelEn="The cost" />}
       className="mx-auto max-w-300 px-8 py-37.5"
     >
@@ -441,8 +431,8 @@ export function RefsSection() {
     <section
       id="s-refs"
       data-reveal
-      data-narr-ro="Referințele mele."
-      data-narr-en="My references."
+      data-narr-ro={NARRATOR["s-refs"].ro}
+      data-narr-en={NARRATOR["s-refs"].en}
       className="bg-ink px-8 py-22"
     >
       <div className="mx-auto max-w-300">
@@ -529,8 +519,8 @@ export function PricingSection() {
     <section
       id="s-pricing"
       data-reveal
-      data-narr-ro="Salariul meu. Mai mic decât crezi."
-      data-narr-en="My salary. Smaller than you'd think."
+      data-narr-ro={NARRATOR["s-pricing"].ro}
+      data-narr-en={NARRATOR["s-pricing"].en}
       className="bg-[#141414] px-8 py-27.5"
     >
       <div className="mx-auto max-w-300">
@@ -584,22 +574,45 @@ export function PricingSection() {
 
 // ── 12 · Hire me (closing) ───────────────────────────────────────────────────
 
-export function HireSection({ speak }: { speak: (ms: number) => void }) {
+export function HireSection({
+  speak,
+  playName,
+}: {
+  speak: (ms: number) => void;
+  playName: (name: string) => void;
+}) {
   const lang = useLandingLang();
   // Local state on purpose: a keystroke re-renders this section only, not
   // the whole landing.
   const [name, setName] = React.useState("");
   const reacted = name.trim().length > 1;
+  // Debounce the spoken name so Ava reads it once the visitor stops typing —
+  // one TTS call, not one per keystroke.
+  const nameTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  React.useEffect(
+    () => () => {
+      if (nameTimer.current) clearTimeout(nameTimer.current);
+    },
+    [],
+  );
 
   const onNameChange = (value: string) => {
     setName(value);
-    if (value.trim().length > 1) speak(700);
+    const trimmed = value.trim();
+    if (trimmed.length > 1) {
+      speak(700); // visual pulse when muted (no-ops once sound is on)
+      if (nameTimer.current) clearTimeout(nameTimer.current);
+      nameTimer.current = setTimeout(() => playName(trimmed), 600);
+    }
   };
 
   return (
     <section
       id="s-hire"
       data-reveal
+      data-narr-ro={NARRATOR["s-cta"].ro}
+      data-narr-en={NARRATOR["s-cta"].en}
+      data-narr-clip="s-cta"
       className="relative flex min-h-screen flex-col items-center justify-center bg-white px-8 pt-35 pb-30 text-center"
     >
       <div className="relative mb-2.5 flex items-center justify-center">
@@ -795,7 +808,7 @@ export function LandingNav() {
       </a>
       <div className="hidden items-center gap-7 font-mono text-xs tracking-[0.04em] uppercase md:flex">
         <a href="#s-not" className="px-0.5 py-1 text-ink hover:bg-[#f2f0ee]">
-          <Bi ro="Despre mine" en="About me" />
+          <Bi ro="Ce nu sunt" en="About me" />
         </a>
         <a
           href="#s-journey"

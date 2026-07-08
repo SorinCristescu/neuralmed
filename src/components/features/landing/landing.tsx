@@ -71,7 +71,7 @@ export function Landing() {
         <CostSection />
         <RefsSection />
         <PricingSection />
-        <HireSection speak={motion.speak} />
+        <HireSection speak={motion.speak} playName={motion.playName} />
       </main>
       <LandingFooter />
       <ScrollCue />

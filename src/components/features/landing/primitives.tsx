@@ -133,7 +133,10 @@ export function DiagramFrame({ children }: { children: React.ReactNode }) {
         aria-hidden
         className="absolute -top-px -left-px h-3.5 w-3.5 border-t-2 border-l-2 border-[#4a6af6]"
       />
-      {children}
+      {/* Illustration rendered 25% larger than the plate, centered. Transform
+          (not width) so the dashed frame keeps its size and only the artwork
+          grows. */}
+      <div className="origin-center scale-125">{children}</div>
     </div>
   );
 }

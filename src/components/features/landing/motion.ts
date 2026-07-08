@@ -4,6 +4,8 @@ import { DrawSVGPlugin } from "gsap/DrawSVGPlugin";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 
+import { createLandingAudio, type LandingAudio } from "./audio";
+
 // The landing's scroll choreography, per docs/…/gsap-spec.md: SplitText
 // word reveals on [data-split], entrance tweens on [data-rv]/[data-pop]/
 // [data-grow], DrawSVG on [data-draw], the narrator dock, the name cycle,
@@ -21,10 +23,14 @@ const NAMES = ["Meddo", "Ava", "Ioana", "Alex"];
 const EASE = "power3.out";
 
 type MotionControls = {
-  // Pulse the voice bars for `ms` (no-op while sound is on — bars already run).
+  // Pulse the voice bars for `ms` (no-op while sound is on — Ava's real audio
+  // drives the bars then).
   speak: (ms: number) => void;
-  // Sound toggle keeps the bars in talk tempo while on.
+  // Sound toggle: enables audio and plays the greeting on turn-on, stops on
+  // turn-off.
   setSound: (on: boolean) => void;
+  // Speak the visitor's typed name via the live TTS route (no-op muted).
+  playName: (name: string) => void;
 };
 
 export function useLandingMotion(
@@ -32,6 +38,9 @@ export function useLandingMotion(
 ): MotionControls {
   const soundRef = React.useRef(false);
   const speakTimeout = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The audio controller is created in the effect (it needs the mounted root to
+  // drive data-speaking); the callbacks below reach it through this ref.
+  const audioRef = React.useRef<LandingAudio | null>(null);
 
   // The speaking signal lives on the MorphingLogo's own root (it observes
   // its data-speaking to set its morph tempo). speak() is a transient pulse
@@ -50,15 +59,18 @@ export function useLandingMotion(
     [rootRef],
   );
 
-  const setSound = React.useCallback(
-    (on: boolean) => {
-      soundRef.current = on;
-      rootRef.current
-        ?.querySelector("[data-morphing-logo]")
-        ?.setAttribute("data-speaking", on ? "1" : "0");
-    },
-    [rootRef],
-  );
+  const setSound = React.useCallback((on: boolean) => {
+    soundRef.current = on;
+    // Audio owns data-speaking while enabled: turning on plays the greeting
+    // (which animates the bars for its real duration); turning off stops
+    // playback and clears the signal.
+    audioRef.current?.setEnabled(on);
+    if (on) audioRef.current?.playClip("greeting");
+  }, []);
+
+  const playName = React.useCallback((name: string) => {
+    audioRef.current?.playName(name);
+  }, []);
 
   React.useEffect(() => {
     const root = rootRef.current;
@@ -78,6 +90,19 @@ export function useLandingMotion(
     const slotSwaps = new Map<HTMLElement, ReturnType<typeof setTimeout>>();
     const cleanups: (() => void)[] = [];
     let tick: (() => void) | null = null;
+
+    // Ava's voice. Drives data-speaking on the morphing logo for the real
+    // duration of whatever clip is playing, so the bars animate exactly while
+    // she talks. Disabled until the visitor turns sound on.
+    const logo = root.querySelector("[data-morphing-logo]");
+    const audio = createLandingAudio((on) =>
+      logo?.setAttribute("data-speaking", on ? "1" : "0"),
+    );
+    audioRef.current = audio;
+    cleanups.push(() => {
+      audio.dispose();
+      audioRef.current = null;
+    });
 
     const ctx = gsap.context(() => {
       // ── Copy reveals (spec § 2) ─────────────────────────────────────────
@@ -160,7 +185,7 @@ export function useLandingMotion(
       const narrRo = root.querySelector("#narr-ro");
       const narrEn = root.querySelector("#narr-en");
       const dockLine = root.querySelector("#dock-line");
-      const setCaption = (sec: Element) => {
+      const setCaption = (sec: Element, playAudio: boolean) => {
         const ro = sec.getAttribute("data-narr-ro");
         const en = sec.getAttribute("data-narr-en");
         if (!ro) return;
@@ -173,15 +198,24 @@ export function useLandingMotion(
             { width: 110, duration: 0.6, ease: "power1.out" },
           );
         }
-        speak(1500);
+        // Muted: a visual pulse (speak no-ops once sound is on). With sound on,
+        // the section's clip plays and drives the bars. The clip id defaults to
+        // the section id but a section may override it via data-narr-clip (the
+        // closing "s-hire" section speaks the "s-cta" clip). Forward entry only,
+        // so scrolling back up doesn't re-trigger her.
+        if (soundRef.current) {
+          if (playAudio) audio.playClip(sec.getAttribute("data-narr-clip") ?? sec.id);
+        } else {
+          speak(1500);
+        }
       };
       root.querySelectorAll("[data-narr-ro]").forEach((sec) => {
         ScrollTrigger.create({
           trigger: sec,
           start: "top 55%",
           end: "bottom 45%",
-          onEnter: () => setCaption(sec),
-          onEnterBack: () => setCaption(sec),
+          onEnter: () => setCaption(sec, true),
+          onEnterBack: () => setCaption(sec, false),
         });
       });
 
@@ -376,5 +410,5 @@ export function useLandingMotion(
     };
   }, [rootRef, speak]);
 
-  return { speak, setSound };
+  return { speak, setSound, playName };
 }
