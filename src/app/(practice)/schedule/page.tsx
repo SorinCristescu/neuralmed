@@ -1,11 +1,7 @@
-export const metadata = { title: "Program" };
+import { redirect } from "next/navigation";
 
+// The staff calendar lives at /appointments (the nav's "Programări" entry).
+// This route exists in older links/docs — keep it as an alias.
 export default function Page() {
-  return (
-    <main className="flex flex-1 flex-col items-center justify-center p-8">
-      <p className="font-mono text-sm uppercase tracking-[0.04em] text-muted-foreground">
-        Calendarul cabinetului sosește în Faza 3.
-      </p>
-    </main>
-  );
+  redirect("/appointments");
 }
