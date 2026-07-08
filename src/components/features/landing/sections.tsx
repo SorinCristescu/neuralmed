@@ -669,9 +669,41 @@ export function HireSection({ speak }: { speak: (ms: number) => void }) {
 
 // ── Chrome ───────────────────────────────────────────────────────────────────
 
-export function LandingNav() {
+// RO/EN switch — lives in the footer (moved out of the nav per founder
+// request). `onDark` restyles it for the dark footer while keeping the same
+// square, ink-bordered language.
+export function LanguageToggle({ onDark = false }: { onDark?: boolean }) {
   const lang = useLandingLang();
+  const border = onDark ? "border-[#3d3b3b]" : "border-[#202020]";
+  return (
+    <div className={`flex border ${border}`}>
+      {(["ro", "en"] as const).map((l) => (
+        <button
+          key={l}
+          type="button"
+          onClick={() => setLandingLang(l)}
+          aria-pressed={lang === l}
+          aria-label={l === "ro" ? "Română" : "English"}
+          className={`cursor-pointer px-3 py-[7px] font-mono text-[11px] tracking-[0.04em] uppercase transition-colors duration-150 ${
+            l === "en" ? `border-l ${border}` : ""
+          } ${
+            lang === l
+              ? onDark
+                ? "bg-white text-[#202020]"
+                : "bg-[#202020] text-white"
+              : onDark
+                ? "bg-transparent text-[#9e9e9e] hover:bg-[#2c2c2c]"
+                : "bg-transparent text-[#202020] hover:bg-[#f2f0ee]"
+          }`}
+        >
+          {l}
+        </button>
+      ))}
+    </div>
+  );
+}
 
+export function LandingNav() {
   return (
     <nav className="fixed top-0 right-0 left-0 z-100 box-border flex h-16 items-center justify-between gap-4 border-b border-[#dedcda] bg-white/72 px-8 backdrop-blur-xl">
       <a href="#s-intro" className="flex items-center">
@@ -700,31 +732,9 @@ export function LandingNav() {
           <Bi ro="Salariul meu" en="My salary" />
         </a>
       </div>
-      <div className="flex items-center gap-4">
-        <div className="flex border border-[#202020]">
-          {(["ro", "en"] as const).map((l) => (
-            <button
-              key={l}
-              type="button"
-              onClick={() => setLandingLang(l)}
-              aria-pressed={lang === l}
-              aria-label={l === "ro" ? "Română" : "English"}
-              className={`cursor-pointer px-3 py-[7px] font-mono text-[11px] tracking-[0.04em] uppercase transition-colors duration-150 ${
-                l === "en" ? "border-l border-[#202020]" : ""
-              } ${
-                lang === l
-                  ? "bg-[#202020] text-white"
-                  : "bg-transparent text-[#202020] hover:bg-[#f2f0ee]"
-              }`}
-            >
-              {l}
-            </button>
-          ))}
-        </div>
-        <ArrowLink href="#s-hire" className="px-4 py-2">
-          <Bi ro="Angajează-mă" en="Hire me" />
-        </ArrowLink>
-      </div>
+      <ArrowLink href="#s-hire" className="px-4 py-2">
+        <Bi ro="Angajează-mă" en="Hire me" />
+      </ArrowLink>
     </nav>
   );
 }
@@ -780,14 +790,17 @@ export function LandingFooter() {
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap justify-between gap-4 pt-6 font-mono text-[10px] tracking-[0.05em] uppercase text-[#616060]">
-          <span>
+        <div className="flex flex-wrap items-center justify-between gap-4 pt-6 font-mono text-[10px] tracking-[0.05em] uppercase text-[#616060]">
+          <span className="max-w-125">
             <Bi
               ro="Meddo este un asistent automat. Decizia clinică aparține, întotdeauna, medicului."
               en="Meddo is an automated assistant. The clinical decision always belongs to the physician."
             />
           </span>
-          <span>© 2026 NEURALMED</span>
+          <div className="flex items-center gap-4">
+            <LanguageToggle onDark />
+            <span>© 2026 NEURALMED</span>
+          </div>
         </div>
       </div>
     </footer>
