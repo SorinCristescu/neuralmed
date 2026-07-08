@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useSignUp } from "@clerk/nextjs";
 import Link from "next/link";
@@ -19,6 +20,20 @@ import { NMField, NMInput } from "@/components/nm/input";
 import { NMOtp } from "@/components/nm/otp";
 
 type Step = "start" | "verify";
+
+// Brand wordmark shown inside the auth card, above the title.
+function Wordmark() {
+  return (
+    <Image
+      src="/assets/logo-wordmark.svg"
+      alt="NeuralMed"
+      width={176}
+      height={33}
+      priority
+      className="justify-self-center"
+    />
+  );
+}
 
 export default function SignUpPage() {
   const { signUp } = useSignUp();
@@ -117,6 +132,7 @@ export default function SignUpPage() {
       <main className="flex flex-1 flex-col items-center justify-center bg-background p-8">
         <NMCard className="w-full max-w-sm">
           <NMCardHeader className="text-center">
+            <Wordmark />
             <NMCardTitle className="text-3xl">Verificați emailul</NMCardTitle>
             <NMCardDescription>
               Am trimis un cod de verificare la {email}.
@@ -162,6 +178,7 @@ export default function SignUpPage() {
     <main className="flex flex-1 flex-col items-center justify-center bg-background p-8">
       <NMCard className="w-full max-w-sm">
         <NMCardHeader className="text-center">
+          <Wordmark />
           <NMCardTitle className="text-3xl">Creați contul</NMCardTitle>
           <NMCardDescription>
             Contul dumneavoastră de medic — cabinetul se creează imediat după

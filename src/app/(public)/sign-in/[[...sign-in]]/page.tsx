@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useSignIn } from "@clerk/nextjs";
 import Link from "next/link";
@@ -19,6 +20,20 @@ import { NMField, NMInput } from "@/components/nm/input";
 import { NMOtp } from "@/components/nm/otp";
 
 type Step = "start" | "code";
+
+// Brand wordmark shown inside the auth card, above the title.
+function Wordmark() {
+  return (
+    <Image
+      src="/assets/logo-wordmark.svg"
+      alt="NeuralMed"
+      width={176}
+      height={33}
+      priority
+      className="justify-self-center"
+    />
+  );
+}
 
 export default function SignInPage() {
   const { signIn } = useSignIn();
@@ -115,7 +130,8 @@ export default function SignInPage() {
     return (
       <main className="flex flex-1 flex-col items-center justify-center bg-background p-8">
         <NMCard className="w-full max-w-sm">
-          <NMCardHeader className="text-center">
+          <NMCardHeader className="text-center gap-4">
+            <Wordmark />
             <NMCardTitle className="text-3xl">Verificați emailul</NMCardTitle>
             <NMCardDescription>
               Am trimis un cod de conectare la {email}.
@@ -160,7 +176,8 @@ export default function SignInPage() {
   return (
     <main className="flex flex-1 flex-col items-center justify-center bg-background p-8">
       <NMCard className="w-full max-w-sm">
-        <NMCardHeader className="text-center">
+        <NMCardHeader className="text-center gap-4">
+          <Wordmark />
           <NMCardTitle className="text-3xl">Autentificare</NMCardTitle>
           <NMCardDescription>
             Intrați în contul NeuralMed al cabinetului.
@@ -168,7 +185,10 @@ export default function SignInPage() {
         </NMCardHeader>
         <form onSubmit={handleEmail}>
           <NMCardContent>
-            <NMGoogleButton disabled={!signIn || pending} onClick={handleGoogle}>
+            <NMGoogleButton
+              disabled={!signIn || pending}
+              onClick={handleGoogle}
+            >
               Continuă cu Google
             </NMGoogleButton>
             <NMDivider label="sau" />
