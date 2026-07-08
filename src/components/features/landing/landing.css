@@ -1,0 +1,157 @@
+/* Landing-only styles, ported from the design artifact
+   (docs/NeuralMed-Landing-Page-&-Application/Meddo Landing.dc.html).
+   The character's idle motion (breathing, voice bars, wave chips, scroll
+   cue) is CSS-keyframe-driven exactly like the artifact; GSAP owns the
+   scroll choreography (see motion.ts). Language and sound are DOM
+   attributes on #meddo-root so a toggle never re-renders the page. */
+
+#meddo-root {
+  /* The landing is a fixed-light marketing page: it must render identically
+     whether the app theme is light or dark, so it reads from its own
+     palette instead of the theme-flipping app tokens. Values are the DS
+     palette verbatim (docs/design.md § Colors). */
+  --lp-ink: #202020;
+  --lp-ink-deep: #141414;
+  --lp-muted: #616060;
+  --lp-soft: #3d3b3b;
+  --lp-faint: #9e9e9e;
+  --lp-hairline: #c5c2bd;
+  --lp-hairline-soft: #dedcda;
+  --lp-panel: #f2f0ee;
+  --lp-primary: #4a6af6;
+}
+
+html:has(#meddo-root) {
+  scroll-behavior: smooth;
+}
+
+@keyframes nmBreath {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.035);
+  }
+}
+@keyframes nmWave {
+  0%,
+  100% {
+    transform: scaleY(0.22);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+/* The brand mark's data-dash pills double as the voice: a scaleX+opacity
+   pulse reads as "data flowing" idle and as speech at talk tempo. */
+@keyframes nmPill {
+  0%,
+  100% {
+    transform: scaleX(0.55);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+/* The wave drifts slowly inside the circle mask — the mark feels alive
+   without moving as a whole. */
+@keyframes nmDrift {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.6px);
+  }
+}
+@keyframes nmBob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(7px);
+  }
+}
+
+#char-breath {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nmBreath 5.4s ease-in-out infinite;
+}
+#char-sea {
+  animation: nmDrift 6.5s ease-in-out infinite;
+}
+#char-wave path {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nmPill 3.2s ease-in-out infinite;
+}
+#char-wave path:nth-child(1) {
+  animation-delay: -2.1s;
+}
+#char-wave path:nth-child(2) {
+  animation-delay: -0.9s;
+}
+#char-wave path:nth-child(3) {
+  animation-delay: -1.6s;
+}
+#char-wave path:nth-child(4) {
+  animation-delay: -0.4s;
+}
+#char-rig[data-speaking="1"] #char-wave path {
+  animation-duration: 0.62s;
+}
+
+[data-wavebar] {
+  display: inline-block;
+  width: 3px;
+  height: 13px;
+  background: var(--lp-primary);
+  transform-origin: center;
+  animation: nmWave 2.9s ease-in-out infinite;
+}
+[data-wavebar]:nth-child(2) {
+  animation-delay: -0.9s;
+}
+[data-wavebar]:nth-child(3) {
+  animation-delay: -1.8s;
+}
+#meddo-root[data-sound="on"] [data-wavebar] {
+  animation-duration: 0.6s;
+}
+
+/* Bilingual copy: both languages are in the DOM; the root attribute picks
+   one. Sound button label pair works the same way. */
+#meddo-root[data-lang="ro"] [data-l="en"] {
+  display: none !important;
+}
+#meddo-root[data-lang="en"] [data-l="ro"] {
+  display: none !important;
+}
+#meddo-root[data-sound="off"] [data-snd="on"] {
+  display: none !important;
+}
+#meddo-root[data-sound="on"] [data-snd="off"] {
+  display: none !important;
+}
+
+#cue-arrow {
+  display: inline-block;
+  animation: nmBob 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #meddo-root *,
+  #char-rig,
+  #char-rig * {
+    animation: none !important;
+    transition: none !important;
+  }
+  html:has(#meddo-root) {
+    scroll-behavior: auto;
+  }
+}
