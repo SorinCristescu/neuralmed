@@ -33,15 +33,18 @@ export function useLandingMotion(
   const soundRef = React.useRef(false);
   const speakTimeout = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // The speaking signal lives on the MorphingLogo's own root (it observes
+  // its data-speaking to set its morph tempo). speak() is a transient pulse
+  // (scroll narrator, name-cycle tick); setSound() holds it on.
   const speak = React.useCallback(
     (ms: number) => {
-      const rig = rootRef.current?.querySelector("#char-rig");
-      if (!rig || soundRef.current) return;
+      const logo = rootRef.current?.querySelector("[data-morphing-logo]");
+      if (!logo || soundRef.current) return;
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      rig.setAttribute("data-speaking", "1");
+      logo.setAttribute("data-speaking", "1");
       if (speakTimeout.current) clearTimeout(speakTimeout.current);
       speakTimeout.current = setTimeout(() => {
-        if (!soundRef.current) rig.setAttribute("data-speaking", "0");
+        if (!soundRef.current) logo.setAttribute("data-speaking", "0");
       }, ms);
     },
     [rootRef],
@@ -51,7 +54,7 @@ export function useLandingMotion(
     (on: boolean) => {
       soundRef.current = on;
       rootRef.current
-        ?.querySelector("#char-rig")
+        ?.querySelector("[data-morphing-logo]")
         ?.setAttribute("data-speaking", on ? "1" : "0");
     },
     [rootRef],
@@ -271,7 +274,7 @@ export function useLandingMotion(
             y: hr.top + hr.height / 2,
             s: hr.width / 320,
           };
-          const dock = { x: vw - 108, y: vh - 112, s: 0.36 };
+          const dock = { x: vw - 108, y: vh - 112, s: 0.288 };
           let close: { x: number; y: number; s: number } | null = null;
           let p2 = 0;
           if (closeSlot) {
@@ -283,7 +286,19 @@ export function useLandingMotion(
             };
             p2 = smooth(clamp((vh * 0.92 - cr.top) / (vh * 0.55), 0, 1));
           }
-          const p1 = smooth(clamp((vh * 0.42 - hero.y) / (vh * 0.6), 0, 1));
+          // Docking must be driven by how far the hero slot has SCROLLED from
+          // its resting place, not by its absolute viewport-Y. The slot rests
+          // at a fixed pixel offset (justify-start), so on tall viewports it
+          // sits well above vh*0.42 and the raw formula would report the
+          // character part-way to the dock at scroll-top — off-centre on big
+          // screens. Subtracting the resting bias pins p1 to 0 at scroll-top
+          // on every screen; short viewports (slot already below 42%) keep the
+          // original behaviour since their bias is 0.
+          const heroRestY = hr.top + window.scrollY + hr.height / 2;
+          const heroBias = Math.max(0, vh * 0.42 - heroRestY);
+          const p1 = smooth(
+            clamp((vh * 0.42 - hero.y - heroBias) / (vh * 0.6), 0, 1),
+          );
           const quad = (
             a: { x: number; y: number; s: number },
             b: { x: number; y: number; s: number },

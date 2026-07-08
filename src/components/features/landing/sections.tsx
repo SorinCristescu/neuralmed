@@ -1,7 +1,9 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { Moon, Sun } from "lucide-react";
 
+import { useTheme, type Theme } from "@/components/theme-provider";
 import {
   ActDiagram,
   AlwaysDiagram,
@@ -46,10 +48,12 @@ function CapabilitySection({
       data-reveal
       data-narr-ro={narrRo}
       data-narr-en={narrEn}
-      className={className ?? "mx-auto max-w-300 px-8 pt-[150px]"}
+      className={
+        className ?? "mx-auto max-w-300 h-screen items-center px-8 pt-37.5"
+      }
     >
       <div data-rv>{chip}</div>
-      <div className="mt-[30px] grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] items-center gap-14">
+      <div className="mt-7.5 grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] items-center gap-14">
         {children}
       </div>
     </section>
@@ -73,23 +77,24 @@ export function HeroSection({ onToggleSound }: { onToggleSound: () => void }) {
           aria-hidden
           className="absolute h-105 w-105 max-w-[88vw]"
           style={{
-            backgroundImage: "radial-gradient(#dedcda 1.2px, transparent 1.2px)",
+            backgroundImage:
+              "radial-gradient(#dedcda 1.2px, transparent 1.2px)",
             backgroundSize: "9px 9px",
           }}
         />
         {/* Layout anchor the fixed character rig maps onto (motion.ts). */}
-        <div id="hero-char-slot" className="relative h-75 w-75" />
+        <div id="hero-char-slot" className="relative h-60 w-60" />
       </div>
       <h1
         data-split
-        className="mt-[30px] mb-5.5 max-w-245 font-sans text-[clamp(46px,7vw,88px)] font-bold leading-[1.02] tracking-[-0.03em] text-black"
+        className="mt-7.5 mb-5.5 max-w-245 font-sans text-[clamp(46px,7vw,88px)] font-bold leading-[1.02] tracking-[-0.03em] text-black"
       >
         <Bi
           ro={
             <>
               Bună — eu sunt{" "}
               <span className="name-cycle inline-block min-w-[3ch] text-left text-[#4a6af6]">
-                Meddo
+                Ava
               </span>
               .
             </>
@@ -98,14 +103,14 @@ export function HeroSection({ onToggleSound }: { onToggleSound: () => void }) {
             <>
               Hi — I&rsquo;m{" "}
               <span className="name-cycle inline-block min-w-[3ch] text-left text-[#4a6af6]">
-                Meddo
+                Ava
               </span>
               .
             </>
           }
         />
       </h1>
-      <p data-rv className={`${BODY} mb-[30px] max-w-150 text-[#3d3b3b]`}>
+      <p data-rv className={`${BODY} mb-7.5 max-w-150 text-[#3d3b3b]`}>
         <Bi
           ro="Sau cum alegi tu să-mi spui, ca să ne fie familiar. Candidez la postul de asistent al cabinetului tău. Vrei să vezi ce știu să fac? Derulează — mă prezint pe scurt."
           en="Or whatever you’d like to call me, so we feel familiar. I’m applying to be your practice’s assistant. Want to see what I can do? Scroll — let me introduce myself."
@@ -116,9 +121,9 @@ export function HeroSection({ onToggleSound }: { onToggleSound: () => void }) {
           id="sound-btn"
           type="button"
           onClick={onToggleSound}
-          className="inline-flex cursor-pointer items-center gap-3 border border-[#202020] bg-white px-4.5 py-3 font-mono text-xs tracking-[0.04em] uppercase text-[#202020] transition-colors duration-150 ease-out hover:bg-[#f2f0ee] focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#005fcc]"
+          className="inline-flex cursor-pointer items-center gap-3 border border-ink bg-white px-4.5 py-3 font-mono text-xs tracking-[0.04em] uppercase text-ink transition-colors duration-150 ease-out hover:bg-[#f2f0ee] focus-visible:outline-1 focus-visible:outline-[#005fcc]"
         >
-          <span aria-hidden className="inline-flex h-3.5 items-center gap-[3px]">
+          <span aria-hidden className="inline-flex h-3.5 items-center gap-0.75">
             <span data-wavebar />
             <span data-wavebar />
             <span data-wavebar />
@@ -130,22 +135,33 @@ export function HeroSection({ onToggleSound }: { onToggleSound: () => void }) {
             <Bi ro="Sunet pornit — îți vorbesc" en="Sound on — I’m speaking" />
           </span>
         </button>
-        <span className="font-mono text-[10px] tracking-[0.05em] uppercase text-[#9e9e9e]">
+        {/* <span className="font-mono text-[10px] tracking-widder uppercase text-[#9e9e9e]">
           <Bi
             ro="Asistent automat, nu o persoană — ți-o spun mereu · Demo silențios, vocea vine în produs"
             en="Automated assistant, not a person — I’ll always say so · Silent demo, voice ships in product"
           />
-        </span>
-      </div>
-      <div className="sticky bottom-0 mt-auto flex flex-col items-center gap-1.5 self-stretch pt-5 pb-6.5 font-mono text-[10px] tracking-[0.06em] uppercase text-[#616060]">
-        <span>
-          <Bi ro="Derulează — mă prezint" en="Scroll — I’ll introduce myself" />
-        </span>
-        <span id="cue-arrow" className="text-sm">
-          ↓
-        </span>
+        </span> */}
       </div>
     </section>
+  );
+}
+
+// The scroll cue lives at the landing root (not inside the hero) so it stays
+// pinned to the viewport bottom the whole way down the page. Decorative +
+// click-through, so it never blocks the content it floats over.
+export function ScrollCue() {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col items-center gap-1.5 pt-5 pb-6.5 font-mono text-[10px] tracking-[0.06em] uppercase text-[#616060]"
+    >
+      <span>
+        <Bi ro="Derulează — mă prezint" en="Scroll — I’ll introduce myself" />
+      </span>
+      <span id="cue-arrow" className="text-sm">
+        ↓
+      </span>
+    </div>
   );
 }
 
@@ -158,20 +174,20 @@ export function NotSection() {
       data-reveal
       data-narr-ro="Întâi, ce nu fac."
       data-narr-en="First — what I don't do."
-      className="mx-auto max-w-300 px-8 pt-[150px]"
+      className="mx-auto max-w-300 px-8 pt-37.5"
     >
       <div data-rv>
         <SectionChip number="02" labelRo="Ce nu sunt" labelEn="What I'm not" />
       </div>
-      <div className="mt-[30px] grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] items-start gap-14">
+      <div className="mt-7.5 grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] items-start gap-14">
         <h2 data-split className={H2}>
           <Bi
-            ro="Înainte să-ți spun ce fac — ce nu fac."
-            en="Before I tell you what I do — what I don’t."
+            ro="Înainte să-ți spun ce nu fac."
+            en="Before I tell you what I don’t."
           />
         </h2>
         <div className="border-l border-dashed border-[#c5c2bd] pl-12">
-          <p data-rv className={`${BODY} mb-4 text-[#202020]`}>
+          <p data-rv className={`${BODY} mb-4 text-ink`}>
             <Bi
               ro="Nu pun diagnostice. Nu recomand tratamente. Nu iau nicio decizie clinică. Schițez nota din ce s-a spus în consultație — tu confirmi, tu decizi, tu semnezi. Ca până acum."
               en="I don’t diagnose. I don’t recommend treatment. I make no clinical decision. I draft the note from what was said — you confirm, you decide, you sign. Same as now."
@@ -179,7 +195,7 @@ export function NotSection() {
           </p>
           <p data-rv className={`${BODY} text-[#616060]`}>
             <Bi
-              ro="Nimic nu intră în fișa pacientului fără click-ul tău explicit. Și oricât de fermecător aș fi: sunt un asistent automat, și ți-o spun de fiecare dată."
+              ro="Nimic nu intră în fișa pacientului fără apobarea ta explicita. Și oricât de fermecător aș fi: sunt un asistent automat, și ți-o spun de fiecare dată."
               en="Nothing enters the patient record without your explicit click. And however charming I get: I’m an automated assistant, and I say so every time."
             />
           </p>
@@ -208,7 +224,7 @@ export function JourneySection() {
       <div>
         <h2 data-split className={`${H2} mb-5`}>
           <Bi
-            ro="Mă ocup de fiecare interacțiune cu pacientul. De la un capăt la altul."
+            ro="Mă ocup de fiecare interacțiune cu pacientul."
             en="I handle every patient interaction. End to end."
           />
         </h2>
@@ -233,7 +249,11 @@ export function AlwaysSection() {
       narrRo="Răspund mereu. Chiar și la 3 noaptea."
       narrEn="I always answer. Even at 3 a.m."
       chip={
-        <SectionChip number="04" labelRo="Recepție 24/7" labelEn="Reception 24/7" />
+        <SectionChip
+          number="04"
+          labelRo="Recepție 24/7"
+          labelEn="Reception 24/7"
+        />
       }
     >
       <DiagramFrame>
@@ -241,7 +261,10 @@ export function AlwaysSection() {
       </DiagramFrame>
       <div>
         <h2 data-split className={`${H2} mb-5`}>
-          <Bi ro="Răspund mereu. La orice oră." en="I answer, always. Any hour." />
+          <Bi
+            ro="Răspund mereu. La orice oră."
+            en="I answer, always. Any hour."
+          />
         </h2>
         <p data-rv className={`${BODY} max-w-130 text-[#3d3b3b]`}>
           <Bi
@@ -359,7 +382,10 @@ export function ActSection() {
       </DiagramFrame>
       <div>
         <h2 data-split className={`${H2} mb-5`}>
-          <Bi ro="Execut, nu doar informez." en="I act — I don’t just inform." />
+          <Bi
+            ro="Execut, nu doar informez."
+            en="I act — I don’t just inform."
+          />
         </h2>
         <p data-rv className={`${BODY} mb-3.5 max-w-130 text-[#3d3b3b]`}>
           <Bi
@@ -385,7 +411,7 @@ export function CostSection() {
       narrRo="Costul? O fracțiune."
       narrEn="The cost? A fraction."
       chip={<SectionChip number="09" labelRo="Costul" labelEn="The cost" />}
-      className="mx-auto max-w-300 px-8 py-[150px]"
+      className="mx-auto max-w-300 px-8 py-37.5"
     >
       <div>
         <h2 data-split className={`${H2} mb-5`}>
@@ -417,7 +443,7 @@ export function RefsSection() {
       data-reveal
       data-narr-ro="Referințele mele."
       data-narr-en="My references."
-      className="bg-[#202020] px-8 py-22"
+      className="bg-ink px-8 py-22"
     >
       <div className="mx-auto max-w-300">
         <div data-rv className="mb-10">
@@ -544,7 +570,7 @@ export function PricingSection() {
         </div>
         <p
           data-rv
-          className="mt-4 font-mono text-[11px] tracking-[0.05em] uppercase text-[#9e9e9e]"
+          className="mt-4 font-mono text-[11px] tracking-wider uppercase text-[#9e9e9e]"
         >
           <Bi
             ro="Pe clinică, lunar. Fiecare medic invitat primește propriul asistent — tarif per loc, la nivelul clinicii."
@@ -581,18 +607,22 @@ export function HireSection({ speak }: { speak: (ms: number) => void }) {
           aria-hidden
           className="absolute h-90 w-90 max-w-[86vw]"
           style={{
-            backgroundImage: "radial-gradient(#dedcda 1.2px, transparent 1.2px)",
+            backgroundImage:
+              "radial-gradient(#dedcda 1.2px, transparent 1.2px)",
             backgroundSize: "9px 9px",
           }}
         />
         {/* Layout anchor for the rig's return journey (motion.ts). */}
-        <div id="closing-char-slot" className="relative h-65 w-65" />
+        <div id="closing-char-slot" className="relative h-52 w-52" />
       </div>
       <h2
         data-split
         className="mt-7 mb-5 max-w-205 font-sans text-[clamp(38px,5.4vw,68px)] font-bold leading-[1.04] tracking-[-0.03em] text-black"
       >
-        <Bi ro="Mulțumesc că m-ai ascultat." en="Thank you for hearing me out." />
+        <Bi
+          ro="Mulțumesc că m-ai ascultat."
+          en="Thank you for hearing me out."
+        />
       </h2>
       <p data-rv className={`${BODY} mb-3 max-w-155 text-[#3d3b3b]`}>
         <Bi
@@ -602,7 +632,7 @@ export function HireSection({ speak }: { speak: (ms: number) => void }) {
       </p>
       <p
         data-rv
-        className="mb-[30px] font-sans text-[22px] font-semibold tracking-[-0.01em] text-black"
+        className="mb-7.5 font-sans text-[22px] font-semibold tracking-[-0.01em] text-black"
       >
         <Bi ro="Deci — cum îmi vei spune?" en="So — what will you name me?" />
       </p>
@@ -613,7 +643,7 @@ export function HireSection({ speak }: { speak: (ms: number) => void }) {
           onChange={(e) => onNameChange(e.target.value)}
           placeholder={lang === "ro" ? "Scrie-mi numele…" : "Type my name…"}
           aria-label={lang === "ro" ? "Numele asistentului" : "Assistant name"}
-          className="box-border h-13 w-60 border border-[#202020] bg-white px-4.5 font-mono text-sm text-[#202020] outline-[#005fcc] placeholder:text-[#9e9e9e]"
+          className="box-border h-13 w-60 border border-ink bg-white px-4.5 font-mono text-sm text-ink outline-[#005fcc] placeholder:text-[#9e9e9e]"
         />
         <ArrowLink href="/sign-up" className="h-13 px-6">
           <Bi ro="Angajează-mă" en="Hire me" />
@@ -636,19 +666,13 @@ export function HireSection({ speak }: { speak: (ms: number) => void }) {
             ro={
               <>
                 Ne-am înțeles. De azi, îmi spui{" "}
-                <span className="font-semibold text-[#202020]">
-                  {name.trim()}
-                </span>
-                .
+                <span className="font-semibold text-ink">{name.trim()}</span>.
               </>
             }
             en={
               <>
                 It&rsquo;s settled. From today, you call me{" "}
-                <span className="font-semibold text-[#202020]">
-                  {name.trim()}
-                </span>
-                .
+                <span className="font-semibold text-ink">{name.trim()}</span>.
               </>
             }
           />
@@ -656,7 +680,7 @@ export function HireSection({ speak }: { speak: (ms: number) => void }) {
       </p>
       <p
         data-rv
-        className="mt-9 max-w-140 font-mono text-[11px] tracking-[0.05em] uppercase text-[#9e9e9e]"
+        className="mt-9 max-w-140 font-mono text-[11px] tracking-wider uppercase text-[#9e9e9e]"
       >
         <Bi
           ro="Ai o clinică? Invită fiecare medic — fiecare primește propriul asistent, cu numele lui."
@@ -674,7 +698,7 @@ export function HireSection({ speak }: { speak: (ms: number) => void }) {
 // square, ink-bordered language.
 export function LanguageToggle({ onDark = false }: { onDark?: boolean }) {
   const lang = useLandingLang();
-  const border = onDark ? "border-[#3d3b3b]" : "border-[#202020]";
+  const border = onDark ? "border-[#3d3b3b]" : "border-ink";
   return (
     <div className={`flex border ${border}`}>
       {(["ro", "en"] as const).map((l) => (
@@ -684,21 +708,75 @@ export function LanguageToggle({ onDark = false }: { onDark?: boolean }) {
           onClick={() => setLandingLang(l)}
           aria-pressed={lang === l}
           aria-label={l === "ro" ? "Română" : "English"}
-          className={`cursor-pointer px-3 py-[7px] font-mono text-[11px] tracking-[0.04em] uppercase transition-colors duration-150 ${
+          className={`cursor-pointer px-3 py-1.75 font-mono text-[11px] tracking-[0.04em] uppercase transition-colors duration-150 ${
             l === "en" ? `border-l ${border}` : ""
           } ${
             lang === l
               ? onDark
-                ? "bg-white text-[#202020]"
-                : "bg-[#202020] text-white"
+                ? "bg-white text-ink"
+                : "bg-ink text-white"
               : onDark
                 ? "bg-transparent text-[#9e9e9e] hover:bg-[#2c2c2c]"
-                : "bg-transparent text-[#202020] hover:bg-[#f2f0ee]"
+                : "bg-transparent text-ink hover:bg-[#f2f0ee]"
           }`}
         >
           {l}
         </button>
       ))}
+    </div>
+  );
+}
+
+// Theme unknown until hydration — render nothing server-side so the active
+// state never mismatches (repo convention, see user/preferences.tsx).
+function useMounted() {
+  return React.useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
+}
+
+// App light/dark switch — sits beside the language toggle in the footer so a
+// visitor can pick their preferred theme before signing in. The landing is
+// fixed-light and doesn't restyle; this writes the app-wide preference
+// (theme-provider) the practice UI reads after sign-in. Mirrors
+// LanguageToggle's square, ink-bordered language with Sun/Moon icons.
+export function ThemeToggle({ onDark = false }: { onDark?: boolean }) {
+  const { theme, setTheme } = useTheme();
+  const mounted = useMounted();
+  const border = onDark ? "border-[#3d3b3b]" : "border-ink";
+  const options = [
+    { value: "light" as Theme, label: "Luminos", icon: Sun },
+    { value: "dark" as Theme, label: "Întunecat", icon: Moon },
+  ];
+  return (
+    <div className={`flex border ${border}`}>
+      {options.map(({ value, label, icon: Icon }, i) => {
+        const active = mounted && theme === value;
+        return (
+          <button
+            key={value}
+            type="button"
+            onClick={() => setTheme(value)}
+            aria-pressed={active}
+            aria-label={label}
+            className={`flex cursor-pointer items-center px-3 py-2 transition-colors duration-150 ${
+              i === 1 ? `border-l ${border}` : ""
+            } ${
+              active
+                ? onDark
+                  ? "bg-white text-ink"
+                  : "bg-ink text-white"
+                : onDark
+                  ? "bg-transparent text-[#9e9e9e] hover:bg-[#2c2c2c]"
+                  : "bg-transparent text-ink hover:bg-[#f2f0ee]"
+            }`}
+          >
+            <Icon className="size-3.5" />
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -716,18 +794,18 @@ export function LandingNav() {
         />
       </a>
       <div className="hidden items-center gap-7 font-mono text-xs tracking-[0.04em] uppercase md:flex">
-        <a href="#s-not" className="px-0.5 py-1 text-[#202020] hover:bg-[#f2f0ee]">
+        <a href="#s-not" className="px-0.5 py-1 text-ink hover:bg-[#f2f0ee]">
           <Bi ro="Despre mine" en="About me" />
         </a>
         <a
           href="#s-journey"
-          className="px-0.5 py-1 text-[#202020] hover:bg-[#f2f0ee]"
+          className="px-0.5 py-1 text-ink hover:bg-[#f2f0ee]"
         >
           <Bi ro="Ce știu să fac" en="What I can do" />
         </a>
         <a
           href="#s-pricing"
-          className="px-0.5 py-1 text-[#202020] hover:bg-[#f2f0ee]"
+          className="px-0.5 py-1 text-ink hover:bg-[#f2f0ee]"
         >
           <Bi ro="Salariul meu" en="My salary" />
         </a>
@@ -741,7 +819,7 @@ export function LandingNav() {
 
 export function LandingFooter() {
   return (
-    <footer className="bg-[#202020] px-8 pt-16 pb-10">
+    <footer className="bg-ink px-8 pt-16 pb-10">
       <div className="mx-auto max-w-300">
         <div className="flex flex-wrap items-start justify-between gap-8 border-b border-[#3d3b3b] pb-10">
           <div>
@@ -754,12 +832,12 @@ export function LandingFooter() {
             />
             <p className="max-w-85 font-mono text-xs leading-relaxed text-[#9e9e9e]">
               <Bi
-                ro="Mai puțin timp pe documentație. Mai mult timp cu pacientul."
-                en="Less time on documentation. More time with the patient."
+                ro="Mai mult timp cu pacientul."
+                en="More time with the patient."
               />
             </p>
           </div>
-          <div className="flex gap-16 font-mono text-[11px] tracking-[0.05em] uppercase">
+          <div className="flex gap-16 font-mono text-[11px] tracking-wider uppercase">
             <div className="flex flex-col gap-2.5">
               <span className="text-[#616060]">
                 <Bi ro="Produs" en="Product" />
@@ -790,7 +868,7 @@ export function LandingFooter() {
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-6 font-mono text-[10px] tracking-[0.05em] uppercase text-[#616060]">
+        <div className="flex flex-wrap items-center justify-between gap-4 pt-6 font-mono text-[10px] tracking-wider uppercase text-[#616060]">
           <span className="max-w-125">
             <Bi
               ro="Meddo este un asistent automat. Decizia clinică aparține, întotdeauna, medicului."
@@ -798,6 +876,7 @@ export function LandingFooter() {
             />
           </span>
           <div className="flex items-center gap-4">
+            <ThemeToggle onDark />
             <LanguageToggle onDark />
             <span>© 2026 NEURALMED</span>
           </div>

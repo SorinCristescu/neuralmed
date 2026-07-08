@@ -25,15 +25,8 @@ html:has(#meddo-root) {
   scroll-behavior: smooth;
 }
 
-@keyframes nmBreath {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.035);
-  }
-}
+/* The character mark (breathing, morph, speaking tempo) is fully owned by
+   the MorphingLogo component's own GSAP timeline — no CSS here. */
 @keyframes nmWave {
   0%,
   100% {
@@ -41,30 +34,6 @@ html:has(#meddo-root) {
   }
   50% {
     transform: scaleY(1);
-  }
-}
-/* The brand mark's data-dash pills double as the voice: a scaleX+opacity
-   pulse reads as "data flowing" idle and as speech at talk tempo. */
-@keyframes nmPill {
-  0%,
-  100% {
-    transform: scaleX(0.55);
-    opacity: 0.55;
-  }
-  50% {
-    transform: scaleX(1);
-    opacity: 1;
-  }
-}
-/* The wave drifts slowly inside the circle mask — the mark feels alive
-   without moving as a whole. */
-@keyframes nmDrift {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-1.6px);
   }
 }
 @keyframes nmBob {
@@ -75,35 +44,6 @@ html:has(#meddo-root) {
   50% {
     transform: translateY(7px);
   }
-}
-
-#char-breath {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: nmBreath 5.4s ease-in-out infinite;
-}
-#char-sea {
-  animation: nmDrift 6.5s ease-in-out infinite;
-}
-#char-wave path {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: nmPill 3.2s ease-in-out infinite;
-}
-#char-wave path:nth-child(1) {
-  animation-delay: -2.1s;
-}
-#char-wave path:nth-child(2) {
-  animation-delay: -0.9s;
-}
-#char-wave path:nth-child(3) {
-  animation-delay: -1.6s;
-}
-#char-wave path:nth-child(4) {
-  animation-delay: -0.4s;
-}
-#char-rig[data-speaking="1"] #char-wave path {
-  animation-duration: 0.62s;
 }
 
 [data-wavebar] {

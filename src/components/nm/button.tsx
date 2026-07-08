@@ -19,7 +19,7 @@ const nmButtonVariants = cva(
           "border-primary bg-primary text-primary-foreground hover:border-primary-strong hover:bg-primary-strong active:border-primary-pressed active:bg-primary-pressed",
         dark: "border-ink bg-ink text-white hover:bg-black active:bg-black",
         ghost:
-          "border-border bg-background text-foreground hover:bg-surface-card active:bg-surface-deep",
+          "border-border bg-background text-foreground hover:border-primary hover:bg-primary hover:text-white active:bg-surface-deep",
         danger:
           "border-destructive bg-destructive text-white hover:border-danger-strong hover:bg-danger-strong",
         link: "border-transparent text-foreground underline-offset-4 hover:underline disabled:border-transparent disabled:bg-transparent",

@@ -20,6 +20,7 @@ import {
   PricingSection,
   RefsSection,
   ScribeSection,
+  ScrollCue,
 } from "./sections";
 
 import "./landing.css";
@@ -73,6 +74,7 @@ export function Landing() {
         <HireSection speak={motion.speak} />
       </main>
       <LandingFooter />
+      <ScrollCue />
     </div>
   );
 }

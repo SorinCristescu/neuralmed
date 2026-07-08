@@ -131,7 +131,7 @@ export default function SignUpPage() {
     return (
       <main className="flex flex-1 flex-col items-center justify-center bg-background p-8">
         <NMCard className="w-full max-w-sm">
-          <NMCardHeader className="text-center">
+          <NMCardHeader className="text-center gap-4">
             <Wordmark />
             <NMCardTitle className="text-3xl">Verificați emailul</NMCardTitle>
             <NMCardDescription>
@@ -177,7 +177,7 @@ export default function SignUpPage() {
   return (
     <main className="flex flex-1 flex-col items-center justify-center bg-background p-8">
       <NMCard className="w-full max-w-sm">
-        <NMCardHeader className="text-center">
+        <NMCardHeader className="text-center gap-4">
           <Wordmark />
           <NMCardTitle className="text-3xl">Creați contul</NMCardTitle>
           <NMCardDescription>
@@ -187,7 +187,10 @@ export default function SignUpPage() {
         </NMCardHeader>
         <form onSubmit={handleEmail}>
           <NMCardContent>
-            <NMGoogleButton disabled={!signUp || pending} onClick={handleGoogle}>
+            <NMGoogleButton
+              disabled={!signUp || pending}
+              onClick={handleGoogle}
+            >
               Continuă cu Google
             </NMGoogleButton>
             <NMDivider label="sau" />
