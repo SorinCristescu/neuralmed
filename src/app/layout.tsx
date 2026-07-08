@@ -38,11 +38,19 @@ export default function RootLayout({
       <html
         lang="ro"
         suppressHydrationWarning
+        // The landing sets scroll-behavior:smooth (scoped via :has); this
+        // attr restores Next's pre-16 override so SPA navigations and
+        // back/forward scroll restoration still jump instantly (see the
+        // bundled guide upgrading/version-16.md § Scroll Behavior Override).
+        data-scroll-behavior="smooth"
         className={`${inter.variable} ${geistMono.variable} h-full antialiased`}
       >
-        <body className="min-h-full flex flex-col">
-          {/* First in body: sets the .dark class before content paints. */}
+        <head>
+          {/* Sets the .dark class during HTML parsing, before first paint
+              (see the guide referenced in theme-script.tsx). */}
           <ThemeScript />
+        </head>
+        <body className="min-h-full flex flex-col">
           {children}
           <Toaster />
         </body>

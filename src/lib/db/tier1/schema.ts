@@ -225,3 +225,49 @@ export const memberTimeOff = tier1.table(
     check("member_time_off_range_check", sql`${t.endsAt} > ${t.startsAt}`),
   ],
 );
+
+// Appointments live in tier1 (0015). patient_ref is an OPAQUE tier2.patients.id
+// with no cross-schema FK. Double-booking per physician is a DB-level GiST
+// exclusion constraint (not expressible in drizzle — see the migration). tier1
+// has no FORCE RLS, so callers MUST scope by practiceId.
+export const appointments = tier1.table(
+  "appointments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    practiceId: uuid("practice_id")
+      .notNull()
+      .references(() => practices.id, { onDelete: "cascade" }),
+    physicianId: uuid("physician_id")
+      .notNull()
+      .references(() => members.id),
+    visitTypeId: uuid("visit_type_id")
+      .notNull()
+      .references(() => visitTypes.id),
+    patientRef: uuid("patient_ref").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    status: varchar("status", { length: 20 }).notNull().default("booked"),
+    channel: varchar("channel", { length: 15 }).notNull(),
+    reminderT24SentAt: timestamp("reminder_t24_sent_at", { withTimezone: true }),
+    reminderT2SentAt: timestamp("reminder_t2_sent_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index("appointments_practice_starts_idx").on(t.practiceId, t.startsAt),
+    index("appointments_practice_status_starts_idx").on(
+      t.practiceId,
+      t.status,
+      t.startsAt,
+    ),
+    index("appointments_physician_starts_idx").on(t.physicianId, t.startsAt),
+    check(
+      "appointments_status_check",
+      sql`${t.status} IN ('booked','confirmed','completed','no_show','cancelled')`,
+    ),
+    check(
+      "appointments_channel_check",
+      sql`${t.channel} IN ('whatsapp','phone_ai','staff','portal')`,
+    ),
+    check("appointments_range_check", sql`${t.endsAt} > ${t.startsAt}`),
+  ],
+);

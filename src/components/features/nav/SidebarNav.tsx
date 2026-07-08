@@ -111,8 +111,8 @@ export function SidebarNav({ caps }: { caps: NavCaps }) {
                   // inherits currentColor). No accent fill in any state.
                   className={cn(
                     "px-2 rounded-none bg-transparent! font-mono text-xs font-medium uppercase tracking-[0.04em]",
-                    "hover:text-primary!",
-                    active ? "text-primary!" : "text-foreground!",
+                    "hover:bg-primary! hover:text-white!",
+                    active ? "text-white! bg-primary!" : "text-foreground!",
                   )}
                 >
                   <Link

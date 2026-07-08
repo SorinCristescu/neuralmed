@@ -1,0 +1,69 @@
+import { cva } from "class-variance-authority";
+import { ClipboardPen, Globe, MessageCircle, Phone } from "lucide-react";
+
+import type { AppointmentChannel, TEventColor } from "./types";
+
+// Shared status-color styling for appointment badges/blocks/cards. One
+// definition instead of big-calendar's per-component copies; colors ride the
+// NeuralMed tokens (opacity mixes so both themes work without extra vars):
+// indigo = booked (brand primary), teal = confirmed (success), amber =
+// no-show (warning), gray = completed, red = danger (unused in the grid).
+
+export const eventColorVariants = cva("", {
+  variants: {
+    color: {
+      indigo:
+        "border-primary/40 bg-primary/10 text-primary-strong dark:text-primary [&_.event-dot]:fill-primary",
+      teal: "border-success/40 bg-success/10 text-success [&_.event-dot]:fill-success",
+      amber:
+        "border-warning/40 bg-warning/10 text-warning [&_.event-dot]:fill-warning",
+      gray: "border-border-muted bg-muted text-muted-foreground [&_.event-dot]:fill-muted-foreground",
+      red: "border-destructive/40 bg-destructive/10 text-destructive [&_.event-dot]:fill-destructive",
+      // Dot variants: neutral chrome, only the dot carries the color.
+      "indigo-dot": "border-border-muted bg-card [&_.event-dot]:fill-primary",
+      "teal-dot": "border-border-muted bg-card [&_.event-dot]:fill-success",
+      "amber-dot": "border-border-muted bg-card [&_.event-dot]:fill-warning",
+      "gray-dot":
+        "border-border-muted bg-card [&_.event-dot]:fill-muted-foreground",
+      "red-dot": "border-border-muted bg-card [&_.event-dot]:fill-destructive",
+    },
+  },
+  defaultVariants: { color: "indigo-dot" },
+});
+
+export type EventColorKey = TEventColor | `${TEventColor}-dot`;
+
+export function eventColorKey(
+  color: TEventColor,
+  badgeVariant: "dot" | "colored" | "mixed",
+): EventColorKey {
+  return badgeVariant === "dot" ? (`${color}-dot` as EventColorKey) : color;
+}
+
+export function EventDot({ className }: { className?: string }) {
+  return (
+    <svg width="8" height="8" viewBox="0 0 8 8" className={className}>
+      <circle cx="4" cy="4" r="4" />
+    </svg>
+  );
+}
+
+// Channel provenance icon (TASK-048: "channel icons") — how the booking
+// entered the calendar.
+export function ChannelIcon({
+  channel,
+  className,
+}: {
+  channel: AppointmentChannel;
+  className?: string;
+}) {
+  const Icon =
+    channel === "whatsapp"
+      ? MessageCircle
+      : channel === "phone_ai"
+        ? Phone
+        : channel === "portal"
+          ? Globe
+          : ClipboardPen;
+  return <Icon className={className} aria-label={channel} />;
+}

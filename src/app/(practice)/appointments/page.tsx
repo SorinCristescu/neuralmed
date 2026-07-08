@@ -1,11 +1,79 @@
+import { CalendarContainer } from "@/components/features/schedule/calendar/container";
+import { CalendarProvider } from "@/components/features/schedule/calendar/context";
+import { rangeForView } from "@/components/features/schedule/calendar/helpers";
+import type { TCalendarView } from "@/components/features/schedule/calendar/types";
+import { listCalendarDataForContext } from "@/features/schedule/server/appointments";
+import { getPracticeContext } from "@/lib/auth/context";
+
 export const metadata = { title: "Programări" };
 
-export default function Page() {
+// Staff calendar (TASK-048, US-011) on the big-calendar architecture
+// (github.com/lramos33/big-calendar, adapted to the NeuralMed DS): five views
+// (zi/săptămână/lună/an/agendă), physician filter, drag-reschedule with a
+// DB-guarded conflict toast, quick-book from any 15-minute block, channel
+// provenance icons. The initial fetch covers the current month grid so
+// day/week/month/agenda all render without a client refetch; year (or
+// navigating away) refetches on demand.
+
+const VALID_VIEWS = ["day", "week", "month", "year", "agenda"] as const;
+
+export default async function AppointmentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string }>;
+}) {
+  const { view: rawView } = await searchParams;
+  const view = (VALID_VIEWS as readonly string[]).includes(rawView ?? "")
+    ? (rawView as TCalendarView)
+    : "week";
+
+  const ctx = await getPracticeContext();
+
+  // The calendar is a clinical surface: physicians and assistants work it,
+  // admins have none (mirrors the patients page and the layout's `schedule`
+  // capability = clinical || assistant). Without this a pure admin could load
+  // the page and read every patient's name.
+  if (ctx.memberRole === "admin") {
+    return (
+      <main className="flex flex-1 flex-col items-center justify-center p-8">
+        <p className="font-mono text-sm uppercase tracking-[0.04em] text-muted-foreground">
+          Rolul de administrator nu are acces la calendarul programărilor.
+        </p>
+      </main>
+    );
+  }
+
+  const initialRange = rangeForView(view === "year" ? "year" : "month", new Date());
+  const result = await listCalendarDataForContext(ctx, initialRange);
+
+  if (!result.ok) {
+    return (
+      <main className="flex flex-1 flex-col overflow-y-auto p-8">
+        <section className="max-w-xl border border-warning bg-warning/10 p-6">
+          <p className="font-mono text-xs uppercase tracking-[0.04em] text-warning">
+            Calendarul nu a putut fi încărcat
+          </p>
+          <p className="mt-2 text-sm text-foreground">{result.error.message}</p>
+        </section>
+      </main>
+    );
+  }
+
   return (
-    <main className="flex flex-1 flex-col items-center justify-center p-8">
-      <p className="font-mono text-sm uppercase tracking-[0.04em] text-muted-foreground">
-        Programările pacienților sosesc în Faza 3.
-      </p>
+    <main className="flex flex-1 flex-col overflow-y-auto">
+      <div className="flex flex-1 flex-col gap-4 p-4 lg:p-6">
+        <CalendarProvider
+          physicians={result.physicians}
+          visitTypes={result.visitTypes}
+          initialAppointments={result.appointments}
+          initialRange={{
+            from: initialRange.from.toISOString(),
+            to: initialRange.to.toISOString(),
+          }}
+        >
+          <CalendarContainer initialView={view} />
+        </CalendarProvider>
+      </div>
     </main>
   );
 }
