@@ -18,6 +18,7 @@ type ConversationRow = {
   patient_phone: string;
   channel: string;
   messages: { role: string; body: string; ts: string; twilioSid?: string }[];
+  state: { botFrozen?: boolean; triage?: { matched: string; at: string } };
   last_message_at: string;
 };
 
@@ -52,7 +53,7 @@ async function seedPractice() {
 function readThread(ctx: PracticeContext, phone: string) {
   return runWithPracticeContext(ctx, async (tx) => {
     const rows = (await tx.execute(sql`
-      select id, patient_phone, channel, messages, last_message_at
+      select id, patient_phone, channel, messages, state, last_message_at
       from tier2.conversations
       where patient_phone = ${phone} and channel = 'whatsapp'
     `)) as unknown as ConversationRow[];
@@ -135,6 +136,48 @@ describe("reception conversations (TASK-049)", () => {
     expect(Date.parse(String(after.last_message_at))).toBeGreaterThanOrEqual(
       Date.parse(String(before.last_message_at)),
     );
+  });
+
+  it("urgent triage freezes the thread atomically with the 112 reply (TASK-050)", async () => {
+    const { practiceId, ctx } = await seedPractice();
+    const phone = `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
+    const messageSid = sid();
+
+    const result = await recordInboundWhatsAppMessage({
+      practiceId,
+      patientPhone: phone,
+      body: "am durere in piept",
+      twilioSid: messageSid,
+      triage: { matched: "durere in piept", reply: "Sunați la 112." },
+    });
+    expect(result.duplicate).toBe(false);
+
+    const [row] = await readThread(ctx, phone);
+    expect(row.messages.map((m) => m.role)).toEqual(["patient", "agent"]);
+    expect(row.messages[1].body).toBe("Sunați la 112.");
+    expect(row.state.botFrozen).toBe(true);
+    expect(row.state.triage?.matched).toBe("durere in piept");
+
+    // Replaying the urgent SID appends nothing.
+    const replay = await recordInboundWhatsAppMessage({
+      practiceId,
+      patientPhone: phone,
+      body: "am durere in piept",
+      twilioSid: messageSid,
+      triage: { matched: "durere in piept", reply: "Sunați la 112." },
+    });
+    expect(replay.duplicate).toBe(true);
+
+    // A later normal message appends but does NOT clear the freeze.
+    await recordInboundWhatsAppMessage({
+      practiceId,
+      patientPhone: phone,
+      body: "multumesc",
+      twilioSid: sid(),
+    });
+    const [after] = await readThread(ctx, phone);
+    expect(after.messages).toHaveLength(3);
+    expect(after.state.botFrozen).toBe(true);
   });
 
   it("another practice cannot see the thread (RLS)", async () => {

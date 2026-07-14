@@ -43,33 +43,51 @@ export type RecordInboundResult =
 // so a redelivered MessageSid updates nothing and returns no row — that
 // empty result IS the duplicate signal (TASK-051 must not run an agent turn
 // on it). Concurrent deliveries serialize on the conflict row lock.
+//
+// `triage` (TASK-050, FR-017) is computed by the caller BEFORE this call
+// (it is pure); when set, the templated agent reply and the bot freeze
+// (state.botFrozen + state.triage) land in the SAME statement as the
+// inbound append — a crash or retry can never record an urgent message
+// without its freeze. Later non-urgent messages merge '{}' into state, so
+// an existing freeze is never cleared by traffic (unfreezing is a staff
+// action, out of scope here).
 export async function recordInboundWhatsAppMessage(input: {
   practiceId: string;
   patientPhone: string; // normalized E.164 (whatsapp: prefix already stripped)
   body: string;
   twilioSid: string;
+  triage?: { matched: string; reply: string };
 }): Promise<RecordInboundResult> {
   const sidProbe = JSON.stringify([{ twilioSid: input.twilioSid }]);
+  const patientMsg = sql`jsonb_build_object(
+    'role', 'patient', 'body', ${input.body}::text,
+    'ts', now(), 'twilioSid', ${input.twilioSid}::text
+  )`;
+  const newMessages = input.triage
+    ? sql`jsonb_build_array(${patientMsg}, jsonb_build_object(
+        'role', 'agent', 'body', ${input.triage.reply}::text, 'ts', now()
+      ))`
+    : sql`jsonb_build_array(${patientMsg})`;
+  const stateDelta = input.triage
+    ? sql`jsonb_build_object('botFrozen', true, 'triage', jsonb_build_object(
+        'matched', ${input.triage.matched}::text, 'at', now()
+      ))`
+    : sql`'{}'::jsonb`;
+
   const rows = await runWithAuditedSystemContext(
     input.practiceId,
     { action: "conversation.write", resourceTable: "tier2.conversations" },
     async (tx) =>
       (await tx.execute(sql`
         insert into tier2.conversations
-          (practice_id, patient_phone, channel, messages, last_message_at)
+          (practice_id, patient_phone, channel, messages, state, last_message_at)
         values (
           ${input.practiceId}, ${input.patientPhone}, 'whatsapp',
-          jsonb_build_array(jsonb_build_object(
-            'role', 'patient', 'body', ${input.body}::text,
-            'ts', now(), 'twilioSid', ${input.twilioSid}::text
-          )),
-          now()
+          ${newMessages}, ${stateDelta}, now()
         )
         on conflict on constraint conversations_thread_unique do update
-          set messages = tier2.conversations.messages || jsonb_build_object(
-                'role', 'patient', 'body', ${input.body}::text,
-                'ts', now(), 'twilioSid', ${input.twilioSid}::text
-              ),
+          set messages = tier2.conversations.messages || ${newMessages},
+              state = tier2.conversations.state || ${stateDelta},
               last_message_at = now()
           where not tier2.conversations.messages @> ${sidProbe}::jsonb
         returning id
