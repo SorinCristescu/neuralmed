@@ -65,6 +65,28 @@ export async function runWithAuditedPracticeContext<T>(
   return runWithPracticeContext(ctx, fn, db);
 }
 
+// Member-less SYSTEM context (TASK-049): inbound channel webhooks (Twilio)
+// act for a practice but for no member. Only app.practice_id is set; the
+// member variables are cleared, so every member/role-scoped policy denies —
+// this context can touch ONLY tables with practice-scoped policies
+// (tier2.conversations). Audited as actor "system", no member id.
+export async function runWithAuditedSystemContext<T>(
+  practiceId: string,
+  audit: AuditDescriptor,
+  fn: (tx: Tier2Tx) => Promise<T>,
+  db: Tier2Db = db2,
+): Promise<T> {
+  await logAccess({ actorClerkId: "system", practiceId, ...audit });
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`
+      SELECT set_config('app.practice_id', ${practiceId}, true),
+             set_config('app.member_id', '', true),
+             set_config('app.member_role', '', true)
+    `);
+    return fn(tx);
+  });
+}
+
 // Request-path entry point: Clerk auth() -> member row -> audit intent ->
 // scoped transaction.
 export async function withPracticeContext<T>(

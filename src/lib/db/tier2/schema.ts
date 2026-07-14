@@ -235,6 +235,39 @@ export const notes = tier2.table(
   ],
 );
 
+// WhatsApp/voice threads (TASK-049) — bodies may contain PHI. Thread key is
+// (practice_id, patient_phone, channel); the webhook upserts on it. RLS is
+// practice-scoped only (reception is practice-wide work — see 0016).
+export const conversations = tier2.table(
+  "conversations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    practiceId: uuid("practice_id").notNull(),
+    patientPhone: varchar("patient_phone", { length: 32 }).notNull(),
+    patientId: uuid("patient_id").references(() => patients.id),
+    channel: varchar("channel", { length: 10 }).notNull(),
+    // [{role: 'patient'|'agent'|'staff', body, ts, twilioSid?}]
+    messages: jsonb("messages").notNull().default(sql`'[]'`),
+    state: jsonb("state").notNull().default(sql`'{}'`),
+    lastMessageAt: timestamp("last_message_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    ...timestamps,
+  },
+  (t) => [
+    unique("conversations_thread_unique").on(
+      t.practiceId,
+      t.patientPhone,
+      t.channel,
+    ),
+    index("conversations_practice_last_message_idx").on(
+      t.practiceId,
+      t.lastMessageAt,
+    ),
+    check("conversations_channel_check", sql`${t.channel} IN ('whatsapp','voice')`),
+  ],
+);
+
 export const prescriptions = tier2.table(
   "prescriptions",
   {
