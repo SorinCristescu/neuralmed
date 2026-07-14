@@ -1,0 +1,118 @@
+import { randomUUID } from "node:crypto";
+
+import { sql } from "drizzle-orm";
+
+import type { PracticeContext } from "@/lib/auth/context";
+import {
+  runWithAuditedPracticeContext,
+  runWithAuditedSystemContext,
+} from "@/lib/db/session";
+
+// Staff tasks core (TASK-053) — context-explicit, isolation-tested; the
+// Clerk+Zod boundary lives in actions.ts. RLS (0017) shapes visibility by
+// role, so list/resolve need no role logic here.
+
+export type TaskSource =
+  | "reception_handoff"
+  | "urgency_triage"
+  | "followup_urgent"
+  | "followup_attention";
+
+export type StaffTask = {
+  id: string;
+  assigneeRole: "physician" | "assistant";
+  source: TaskSource;
+  detail: Record<string, unknown>;
+  status: "open" | "done" | "dismissed";
+  createdAt: string;
+};
+
+// Creation path for the member-less webhook/agent flows. detail stays in
+// tier2 — it may carry the conversation id, matched keyword, phone. Any
+// off-platform notification about it must stay content-minimal (§4).
+// The id is generated app-side, NOT via RETURNING: an INSERT..RETURNING row
+// must also pass the SELECT policy, and the role-shaped tasks_select_role
+// (rightly) has no arm for the member-less system context.
+export async function createSystemTask(input: {
+  practiceId: string;
+  assigneeRole: "physician" | "assistant";
+  source: TaskSource;
+  detail: Record<string, unknown>;
+  physicianId?: string;
+  patientId?: string;
+}): Promise<{ taskId: string }> {
+  const taskId = randomUUID();
+  const detail = JSON.stringify(input.detail);
+  await runWithAuditedSystemContext(
+    input.practiceId,
+    { action: "task.write", resourceTable: "tier2.tasks", resourceId: taskId },
+    (tx) =>
+      tx.execute(sql`
+        insert into tier2.tasks
+          (id, practice_id, assignee_role, physician_id, patient_id, source, detail)
+        values (${taskId}, ${input.practiceId}, ${input.assigneeRole},
+                ${input.physicianId ?? null}, ${input.patientId ?? null},
+                ${input.source}, ${detail}::jsonb)
+      `),
+  );
+  return { taskId };
+}
+
+// Open tasks visible to THIS member — RLS does the role shaping.
+export async function listOpenTasksForContext(
+  ctx: PracticeContext,
+): Promise<StaffTask[]> {
+  const rows = await runWithAuditedPracticeContext(
+    ctx,
+    { action: "task.read", resourceTable: "tier2.tasks" },
+    async (tx) =>
+      (await tx.execute(sql`
+        select id, assignee_role, source, detail, status, created_at
+        from tier2.tasks
+        where status = 'open'
+        order by created_at desc
+        limit 50
+      `)) as unknown as {
+        id: string;
+        assignee_role: StaffTask["assigneeRole"];
+        source: TaskSource;
+        detail: Record<string, unknown>;
+        status: StaffTask["status"];
+        created_at: string | Date;
+      }[],
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    assigneeRole: r.assignee_role,
+    source: r.source,
+    detail: r.detail,
+    status: r.status,
+    createdAt: new Date(r.created_at).toISOString(),
+  }));
+}
+
+// Resolve/dismiss — the UPDATE is RLS-guarded to the same visibility as
+// SELECT; the status guard makes resolution idempotent and first-wins.
+export async function resolveTaskForContext(
+  ctx: PracticeContext,
+  input: { taskId: string; resolution: "done" | "dismissed" },
+): Promise<{ ok: true } | { ok: false }> {
+  const rows = await runWithAuditedPracticeContext(
+    ctx,
+    {
+      action: "task.write",
+      resourceTable: "tier2.tasks",
+      resourceId: input.taskId,
+    },
+    async (tx) =>
+      (await tx.execute(sql`
+        update tier2.tasks
+        set status = ${input.resolution},
+            resolved_by = ${ctx.memberId},
+            resolved_at = now()
+        where id = ${input.taskId} and status = 'open'
+        returning id
+      `)) as unknown as { id: string }[],
+  );
+  return rows.length > 0 ? { ok: true } : { ok: false };
+}

@@ -9,6 +9,7 @@ import {
   triageMessage,
 } from "@/features/reception/triage";
 import { normalizePhone } from "@/features/schedule/server/appointments";
+import { createSystemTask } from "@/features/tasks/server/tasks";
 import { db1 } from "@/lib/db/tier1/client";
 import { practices } from "@/lib/db/tier1/schema";
 import {
@@ -122,8 +123,30 @@ export async function POST(request: NextRequest) {
 
   // The 112 redirect is returned even on a duplicate SID: if Twilio is
   // retrying, the previous response may never have reached it — a repeated
-  // emergency redirect is harmless, a missing one is not.
-  if (triage.urgent) return twiml(EMERGENCY_RESPONSE_RO);
+  // emergency redirect is harmless, a missing one is not. The staff alert
+  // task (TASK-053, high priority) is created once, on first delivery.
+  if (triage.urgent) {
+    if (!recorded.duplicate) {
+      try {
+        await createSystemTask({
+          practiceId: practice.id,
+          assigneeRole: "assistant",
+          source: "urgency_triage",
+          detail: {
+            conversationId: recorded.conversationId,
+            matched: triage.matched,
+            patientPhone: normalizePhone(From.slice("whatsapp:".length)),
+          },
+        });
+      } catch (err) {
+        console.error(
+          "[reception] triage alert task creation failed:",
+          err instanceof Error ? err.message : err,
+        );
+      }
+    }
+    return twiml(EMERGENCY_RESPONSE_RO);
+  }
   // Duplicate delivery of a normal message: never run a second agent turn.
   if (recorded.duplicate) return twiml();
 

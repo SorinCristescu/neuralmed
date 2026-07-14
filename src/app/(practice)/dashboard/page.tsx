@@ -1,7 +1,9 @@
 import { auth } from "@clerk/nextjs/server";
 
 import { ReviewQueue } from "@/components/features/dashboard/ReviewQueue";
+import { TaskList } from "@/components/features/tasks/TaskList";
 import { getReviewQueue } from "@/features/scribe/server/actions";
+import { getOpenTasks } from "@/features/tasks/server/actions";
 
 import { OrgOnboarding } from "./org-onboarding";
 
@@ -17,7 +19,10 @@ export default async function DashboardPage() {
     return <OrgOnboarding />;
   }
 
-  const queue = await getReviewQueue();
+  const [queue, openTasks] = await Promise.all([
+    getReviewQueue(),
+    getOpenTasks(),
+  ]);
   const now = new Date();
 
   return (
@@ -38,8 +43,8 @@ export default async function DashboardPage() {
               </p>
               <p className="text-sm text-muted-foreground">
                 Coada de revizuire a schițelor este vizibilă medicilor.
-                Programările și sarcinile echipei sosesc cu modulul de
-                programări.
+                Sarcinile echipei — conversații de preluat, alerte de urgență
+                — apar în panoul de sarcini.
               </p>
             </div>
           )}
@@ -47,12 +52,15 @@ export default async function DashboardPage() {
 
         <aside className="grid content-start gap-3">
           <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
-            Azi
+            Sarcini
           </h2>
-          <div className="border border-border-muted bg-surface-card p-4 text-sm text-muted-foreground">
-            Programările și sarcinile de azi apar aici odată cu modulul de
-            programări.
-          </div>
+          {openTasks.ok ? (
+            <TaskList tasks={openTasks.tasks} now={now} />
+          ) : (
+            <div className="border border-border-muted bg-surface-card p-4 text-sm text-muted-foreground">
+              Sarcinile nu au putut fi încărcate.
+            </div>
+          )}
         </aside>
       </div>
     </main>

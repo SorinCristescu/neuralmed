@@ -8,6 +8,7 @@ import {
   type ConversationMessage,
 } from "@/features/reception/server/conversation";
 import { sendBookingConfirmation } from "@/features/reception/server/messages";
+import { createSystemTask } from "@/features/tasks/server/tasks";
 import {
   bookAppointmentForContext,
   cancelAppointmentForContext,
@@ -488,7 +489,31 @@ export async function runReceptionAgent(
     return reply;
   }
 
+  // Handoff task for the assistant dashboard (TASK-053) — created BEFORE
+  // the freeze/reply, so a frozen thread can never exist without its task.
+  // Best-effort beyond that: a task failure is logged loudly, not fatal.
+  const createHandoffTask = async (reason: string) => {
+    try {
+      await createSystemTask({
+        practiceId: input.practiceId,
+        assigneeRole: "assistant",
+        source: "reception_handoff",
+        detail: {
+          conversationId: input.conversationId,
+          patientPhone: conversation.patientPhone,
+          reason,
+        },
+      });
+    } catch (err) {
+      console.error(
+        `[reception] handoff task creation failed for conversation ${input.conversationId}:`,
+        err instanceof Error ? err.message : err,
+      );
+    }
+  };
+
   if (outcome.kind === "handoff") {
+    await createHandoffTask(outcome.reason);
     const reply = withTransparency(RECEPTION_HANDOFF_RO);
     await appendAgentMessage({
       practiceId: input.practiceId,
@@ -506,6 +531,9 @@ export async function runReceptionAgent(
   // consecutive failure hands the thread to staff (US-009 edge case).
   const failedTurns = (conversation.state.failedTurns ?? 0) + 1;
   const handingOff = failedTurns >= 2;
+  if (handingOff) {
+    await createHandoffTask(`nerezolvat după ${failedTurns} încercări eșuate`);
+  }
   const reply = withTransparency(
     handingOff ? RECEPTION_HANDOFF_RO : RECEPTION_FALLBACK_RO,
   );

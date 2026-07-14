@@ -197,6 +197,39 @@ export const noteDrafts = tier2.table(
   ],
 );
 
+// Staff work items (TASK-053) — reception handoffs, triage alerts, later
+// follow-up escalations. Role-shaped RLS (0017): assistant tasks visible to
+// assistants+admins; physician tasks to physicians (own-only when
+// physician_id is set). No DELETE — resolution is a status change.
+export const tasks = tier2.table(
+  "tasks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    practiceId: uuid("practice_id").notNull(),
+    assigneeRole: varchar("assignee_role", { length: 20 }).notNull(),
+    physicianId: uuid("physician_id"),
+    patientId: uuid("patient_id").references(() => patients.id),
+    source: varchar("source", { length: 30 }).notNull(),
+    detail: jsonb("detail").notNull(),
+    status: varchar("status", { length: 15 }).notNull().default("open"),
+    resolvedBy: uuid("resolved_by"),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index("tasks_practice_status_created_idx").on(
+      t.practiceId,
+      t.status,
+      t.createdAt,
+    ),
+    check(
+      "tasks_assignee_role_check",
+      sql`${t.assigneeRole} IN ('physician','assistant')`,
+    ),
+    check("tasks_status_check", sql`${t.status} IN ('open','done','dismissed')`),
+  ],
+);
+
 // Confirmed clinical note — IMMUTABLE (0013 trigger forbids UPDATE/DELETE).
 // One per visit; corrections append a noteAmendments row instead.
 export const notes = tier2.table(
