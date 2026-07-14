@@ -1,0 +1,142 @@
+import { sql } from "drizzle-orm";
+
+import {
+  reminderBody,
+  sendPracticeWhatsApp,
+  type OutboundTransport,
+} from "@/features/reception/server/messages";
+import { runWithAuditedSystemContext } from "@/lib/db/session";
+import { db1 } from "@/lib/db/tier1/client";
+
+import { inngest } from "./client";
+
+// T-24h / T-2h reminders (TASK-052, FR-019), cron */15 per PRD § Inngest.
+//
+// Exactly-once: each window has a stamp column and the cron CLAIMS by
+// stamping in the same UPDATE that selects due rows (claim-first) — two
+// overlapping runs can never both send, and a re-run sends nothing. The
+// price is at-most-once: a send failure after the claim loses that
+// reminder (logged; reminders are best-effort, bookings are not).
+//
+// A late booking already inside the 2h window gets ONLY the T-2 reminder —
+// the T-2 claim back-stamps T-24 so the next run can't send a stale
+// "reminder for tomorrow" about an appointment happening within the hour.
+
+type ClaimedReminder = {
+  id: string;
+  practice_id: string;
+  patient_ref: string;
+  starts_at: string | Date;
+  practice_name: string;
+  whatsapp_number: string;
+  physician_name: string;
+  visit_type_name: string;
+};
+
+const CLAIM_RETURNING = sql`
+  returning a.id, a.practice_id, a.patient_ref, a.starts_at,
+            p.name as practice_name, p.whatsapp_number,
+            m.display_name as physician_name, vt.name as visit_type_name
+`;
+
+async function claimWindow(
+  kind: "t24" | "t2",
+  nowIso: string,
+): Promise<ClaimedReminder[]> {
+  const stamp =
+    kind === "t2"
+      ? sql`reminder_t2_sent_at = now(),
+            reminder_t24_sent_at = coalesce(a.reminder_t24_sent_at, now())`
+      : sql`reminder_t24_sent_at = now()`;
+  const due =
+    kind === "t2"
+      ? sql`a.reminder_t2_sent_at is null
+            and a.starts_at <= ${nowIso}::timestamptz + interval '2 hours'`
+      : sql`a.reminder_t24_sent_at is null
+            and a.starts_at <= ${nowIso}::timestamptz + interval '24 hours'`;
+  return (await db1.execute(sql`
+    update tier1.appointments a
+    set ${stamp}
+    from tier1.practices p, tier1.members m, tier1.visit_types vt
+    where p.id = a.practice_id
+      and m.id = a.physician_id
+      and vt.id = a.visit_type_id
+      and p.whatsapp_number is not null
+      and a.status in ('booked', 'confirmed')
+      and a.starts_at > ${nowIso}::timestamptz
+      and ${due}
+    ${CLAIM_RETURNING}
+  `)) as unknown as ClaimedReminder[];
+}
+
+async function patientPhone(
+  practiceId: string,
+  patientRef: string,
+): Promise<string | null> {
+  const rows = await runWithAuditedSystemContext(
+    practiceId,
+    {
+      action: "patient.read",
+      resourceTable: "tier2.patients",
+      patientId: patientRef,
+    },
+    async (tx) =>
+      (await tx.execute(sql`
+        select phone from tier2.patients where id = ${patientRef}
+      `)) as unknown as { phone: string | null }[],
+  );
+  return rows[0]?.phone ?? null;
+}
+
+export async function sendDueReminders(
+  opts: { now?: Date; transport?: OutboundTransport } = {},
+): Promise<{ t24: number; t2: number }> {
+  const nowIso = (opts.now ?? new Date()).toISOString();
+  const sent = { t24: 0, t2: 0 };
+
+  // T-2 first, so its T-24 back-stamp shields the T-24 claim below.
+  for (const kind of ["t2", "t24"] as const) {
+    for (const claimed of await claimWindow(kind, nowIso)) {
+      const phone = await patientPhone(claimed.practice_id, claimed.patient_ref);
+      if (!phone) {
+        console.warn(
+          `[reminders] appointment ${claimed.id}: patient has no phone — skipped`,
+        );
+        continue;
+      }
+      try {
+        const ok = await sendPracticeWhatsApp(
+          {
+            practiceId: claimed.practice_id,
+            fromNumber: claimed.whatsapp_number,
+            patientPhone: phone,
+            body: reminderBody(kind, {
+              visitTypeName: claimed.visit_type_name,
+              physicianName: claimed.physician_name,
+              startsAt: new Date(claimed.starts_at),
+              practiceName: claimed.practice_name,
+            }),
+          },
+          opts.transport,
+        );
+        if (ok) sent[kind]++;
+      } catch (err) {
+        // Claimed but not delivered — surfaced for alerting, never retried
+        // blindly (the stamp is the idempotency contract).
+        console.error(
+          `[reminders] send failed for appointment ${claimed.id}:`,
+          err instanceof Error ? err.message : err,
+        );
+      }
+    }
+  }
+  return sent;
+}
+
+export const sendReminders = inngest.createFunction(
+  { id: "send-reminders", triggers: [{ cron: "*/15 * * * *" }] },
+  async ({ step }) => {
+    const sent = await step.run("send-due-reminders", () => sendDueReminders());
+    return { ok: true, ...sent };
+  },
+);

@@ -7,6 +7,7 @@ import {
   loadConversation,
   type ConversationMessage,
 } from "@/features/reception/server/conversation";
+import { sendBookingConfirmation } from "@/features/reception/server/messages";
 import {
   bookAppointmentForContext,
   cancelAppointmentForContext,
@@ -253,7 +254,7 @@ async function executeTool(
     }
     case "book": {
       const input = parseOrThrow(bookInput, rawInput);
-      return bookAppointmentForContext(ctx, {
+      const booked = await bookAppointmentForContext(ctx, {
         visitTypeId: input.visitTypeId,
         physicianId: input.physicianId,
         startsAt: input.startsAt,
@@ -261,6 +262,23 @@ async function executeTool(
         patient: { name: input.patientName, phone: patientPhone },
         channel: "whatsapp",
       });
+      if ("ok" in booked && booked.ok) {
+        // Deterministic confirmation with the intake placeholder (TASK-052)
+        // — best-effort, never unwinds the booking.
+        try {
+          await sendBookingConfirmation({
+            practiceId,
+            appointmentId: booked.appointmentId,
+            patientPhone,
+          });
+        } catch (err) {
+          console.error(
+            `[reception] booking confirmation failed for ${booked.appointmentId}:`,
+            err instanceof Error ? err.message : err,
+          );
+        }
+      }
+      return booked;
     }
     case "reschedule": {
       const input = parseOrThrow(rescheduleInput, rawInput);
