@@ -9,6 +9,7 @@ import {
 } from "@/features/reception/server/conversation";
 import { sendBookingConfirmation } from "@/features/reception/server/messages";
 import { createSystemTask } from "@/features/tasks/server/tasks";
+import { trackServer } from "@/lib/analytics-server";
 import {
   bookAppointmentForContext,
   cancelAppointmentForContext,
@@ -264,6 +265,11 @@ async function executeTool(
         channel: "whatsapp",
       });
       if ("ok" in booked && booked.ok) {
+        await trackServer("booking_completed", {
+          practiceId,
+          appointmentId: booked.appointmentId,
+          channel: "whatsapp",
+        });
         // Deterministic confirmation with the intake placeholder (TASK-052)
         // — best-effort, never unwinds the booking.
         try {
@@ -494,7 +500,7 @@ export async function runReceptionAgent(
   // Best-effort beyond that: a task failure is logged loudly, not fatal.
   const createHandoffTask = async (reason: string) => {
     try {
-      await createSystemTask({
+      const { taskId } = await createSystemTask({
         practiceId: input.practiceId,
         assigneeRole: "assistant",
         source: "reception_handoff",
@@ -503,6 +509,11 @@ export async function runReceptionAgent(
           patientPhone: conversation.patientPhone,
           reason,
         },
+      });
+      await trackServer("handoff_created", {
+        practiceId: input.practiceId,
+        conversationId: input.conversationId,
+        taskId,
       });
     } catch (err) {
       console.error(

@@ -26,7 +26,8 @@ export default defineConfig({
     },
   },
   test: {
-    include: ["tests/isolation/**/*.test.ts"],
+    // e2e specs share the live-DB harness (mocked Twilio + mocked model).
+    include: ["tests/isolation/**/*.test.ts", "tests/e2e/**/*.spec.ts"],
     env: loadEnvLocal(),
     testTimeout: 30_000,
     // DB tests share tables — no parallel files.

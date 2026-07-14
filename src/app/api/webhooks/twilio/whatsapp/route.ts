@@ -10,6 +10,7 @@ import {
 } from "@/features/reception/triage";
 import { normalizePhone } from "@/features/schedule/server/appointments";
 import { createSystemTask } from "@/features/tasks/server/tasks";
+import { trackServer } from "@/lib/analytics-server";
 import { db1 } from "@/lib/db/tier1/client";
 import { practices } from "@/lib/db/tier1/schema";
 import {
@@ -144,6 +145,11 @@ export async function POST(request: NextRequest) {
           err instanceof Error ? err.message : err,
         );
       }
+      // IDs only — the matched keyword stays in tier2, never in PostHog.
+      await trackServer("triage_escalated", {
+        practiceId: practice.id,
+        conversationId: recorded.conversationId,
+      });
     }
     return twiml(EMERGENCY_RESPONSE_RO);
   }
