@@ -231,6 +231,33 @@ export async function listCalendarDataForContext(
   };
 }
 
+// ── Providers ───────────────────────────────────────────────────────────────
+
+// PRD § API — schedule.listProviders: resolve "any cardiologist" or a named
+// doctor to physicianId(s). tier1, non-PHI; used by the reception agent
+// (TASK-051) and staff UIs alike.
+export async function listProviders(params: {
+  practiceId: string;
+  specialty?: string;
+}): Promise<{ physicianId: string; name: string; specialty: string | null }[]> {
+  const rows = await db1
+    .select({
+      physicianId: members.id,
+      name: members.displayName,
+      specialty: members.specialty,
+    })
+    .from(members)
+    .where(
+      and(
+        eq(members.practiceId, params.practiceId),
+        eq(members.role, "physician"),
+        ...(params.specialty ? [eq(members.specialty, params.specialty)] : []),
+      ),
+    )
+    .orderBy(members.displayName);
+  return rows;
+}
+
 // ── Booking ─────────────────────────────────────────────────────────────────
 
 // Keep + and digits; "0722 123 456" ≡ "0722-123-456". Not full E.164

@@ -37,6 +37,81 @@ export type RecordInboundResult =
   | { duplicate: false; conversationId: string }
   | { duplicate: true };
 
+export type ConversationState = {
+  botFrozen?: boolean;
+  triage?: { matched: string; at: string };
+  handoff?: { reason: string; at: string };
+  failedTurns?: number;
+};
+
+export type LoadedConversation = {
+  id: string;
+  patientPhone: string;
+  messages: ConversationMessage[];
+  state: ConversationState;
+};
+
+// Audited read of one thread for the agent turn (TASK-051).
+export async function loadConversation(
+  practiceId: string,
+  conversationId: string,
+): Promise<LoadedConversation | null> {
+  const rows = await runWithAuditedSystemContext(
+    practiceId,
+    {
+      action: "conversation.read",
+      resourceTable: "tier2.conversations",
+      resourceId: conversationId,
+    },
+    async (tx) =>
+      (await tx.execute(sql`
+        select id, patient_phone, messages, state
+        from tier2.conversations where id = ${conversationId}
+      `)) as unknown as {
+        id: string;
+        patient_phone: string;
+        messages: ConversationMessage[];
+        state: ConversationState;
+      }[],
+  );
+  if (rows.length === 0) return null;
+  return {
+    id: rows[0].id,
+    patientPhone: rows[0].patient_phone,
+    messages: rows[0].messages,
+    state: rows[0].state,
+  };
+}
+
+// Append the agent's reply and merge state flags (failedTurns, handoff,
+// botFrozen) in one statement.
+export async function appendAgentMessage(input: {
+  practiceId: string;
+  conversationId: string;
+  body: string;
+  stateDelta?: ConversationState;
+}): Promise<void> {
+  const delta = JSON.stringify(input.stateDelta ?? {});
+  await runWithAuditedSystemContext(
+    input.practiceId,
+    {
+      action: "conversation.write",
+      resourceTable: "tier2.conversations",
+      resourceId: input.conversationId,
+    },
+    (tx) =>
+      tx.execute(sql`
+        update tier2.conversations
+        set messages = messages || jsonb_build_object(
+              'role', 'agent', 'body', ${input.body}::text, 'ts', now()
+            ),
+            state = state || ${delta}::jsonb,
+            last_message_at = now()
+        where id = ${input.conversationId}
+      `),
+  );
+}
+
 // Append an inbound patient message to its thread, creating the thread on
 // first contact. SINGLE statement, replay-safe (PRD § Edge Cases — webhook
 // replay): the ON CONFLICT update is guarded by `WHERE NOT messages @> sid`,

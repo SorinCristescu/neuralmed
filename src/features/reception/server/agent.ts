@@ -1,0 +1,509 @@
+import type Anthropic from "@anthropic-ai/sdk";
+import { and, eq, gt, inArray, sql } from "drizzle-orm";
+import { z } from "zod";
+
+import {
+  appendAgentMessage,
+  loadConversation,
+  type ConversationMessage,
+} from "@/features/reception/server/conversation";
+import {
+  bookAppointmentForContext,
+  cancelAppointmentForContext,
+  listProviders,
+  rescheduleAppointmentForContext,
+} from "@/features/schedule/server/appointments";
+import { listSlots } from "@/features/schedule/server/slots";
+import { systemPracticeContext } from "@/lib/auth/context";
+import { runClaude } from "@/lib/ai/client";
+import {
+  buildReceptionSystemPrompt,
+  RECEPTION_FALLBACK_RO,
+  RECEPTION_HANDOFF_RO,
+  transparencyLine,
+} from "@/lib/ai/prompts/reception";
+import { runWithAuditedSystemContext } from "@/lib/db/session";
+import { db1 } from "@/lib/db/tier1/client";
+import {
+  appointments,
+  members,
+  practices,
+  visitTypes,
+} from "@/lib/db/tier1/schema";
+import { formatAppTime } from "@/lib/datetime";
+
+// WhatsApp reception agent (TASK-051, FR-016/US-011a): Claude tool-use over
+// the calendar functions, running under the member-less SYSTEM context.
+// Invariants enforced HERE, not in the prompt:
+//   - triage already ran (TASK-050) and a frozen thread never reaches a model;
+//   - the patient's phone comes from the conversation row — `book` takes only
+//     a name, so the model cannot book against an invented number;
+//   - every calendar mutation goes through the same practice-scoped schedule
+//     functions the staff UI uses (double-booking stays a DB guarantee);
+//   - the transparency line is prepended deterministically to the first
+//     reply of a thread;
+//   - Haiku first, ONE Sonnet retry on a low-confidence turn (FR-016), then
+//     the deterministic fallback; the second failed turn hands off to staff.
+
+const MAX_STEPS = 8; // tool-use round-trips per turn
+const HISTORY_LIMIT = 30; // thread messages sent to the model
+const SLOT_LIMIT = 12; // slots per list_slots result
+const DEFAULT_SEARCH_DAYS = 14;
+
+const TOOLS: Anthropic.Tool[] = [
+  {
+    name: "list_providers",
+    description:
+      "Listează medicii cabinetului, opțional filtrați după specialitate (ex: 'cardiologie').",
+    input_schema: {
+      type: "object",
+      properties: { specialty: { type: "string" } },
+    },
+  },
+  {
+    name: "list_slots",
+    description:
+      "Intervalele libere pentru un tip de vizită. Fără physicianId caută la TOȚI medicii eligibili (specialitatea tipului de vizită) și returnează cele mai devreme intervale; cu physicianId caută doar la acel medic.",
+    input_schema: {
+      type: "object",
+      properties: {
+        visitTypeId: { type: "string" },
+        physicianId: { type: "string" },
+        from: {
+          type: "string",
+          description: "Începutul căutării, ISO 8601. Implicit: acum.",
+        },
+        days: { type: "integer", minimum: 1, maximum: 31 },
+      },
+      required: ["visitTypeId"],
+    },
+  },
+  {
+    name: "book",
+    description:
+      "Creează programarea DUPĂ ce pacientul a confirmat explicit intervalul. physicianId și startsAt vin din slotul ales din list_slots.",
+    input_schema: {
+      type: "object",
+      properties: {
+        visitTypeId: { type: "string" },
+        physicianId: { type: "string" },
+        startsAt: { type: "string", description: "ISO 8601" },
+        patientName: { type: "string", description: "Numele complet al pacientului" },
+      },
+      required: ["visitTypeId", "physicianId", "startsAt", "patientName"],
+    },
+  },
+  {
+    name: "reschedule",
+    description:
+      "Mută o programare existentă (appointmentId din lista programărilor pacientului) la o nouă oră confirmată de pacient.",
+    input_schema: {
+      type: "object",
+      properties: {
+        appointmentId: { type: "string" },
+        startsAt: { type: "string", description: "ISO 8601" },
+      },
+      required: ["appointmentId", "startsAt"],
+    },
+  },
+  {
+    name: "cancel",
+    description: "Anulează o programare existentă, după confirmarea pacientului.",
+    input_schema: {
+      type: "object",
+      properties: {
+        appointmentId: { type: "string" },
+        reason: { type: "string" },
+      },
+      required: ["appointmentId"],
+    },
+  },
+  {
+    name: "handoff",
+    description:
+      "Predă conversația unui coleg uman de la recepție — când cererea nu poate fi rezolvată cu instrumentele sau pacientul cere un om.",
+    input_schema: {
+      type: "object",
+      properties: { reason: { type: "string" } },
+      required: ["reason"],
+    },
+  },
+];
+
+const listProvidersInput = z.object({ specialty: z.string().optional() });
+const listSlotsInput = z.object({
+  visitTypeId: z.uuid(),
+  physicianId: z.uuid().optional(),
+  from: z.string().optional(),
+  days: z.number().int().min(1).max(31).optional(),
+});
+const bookInput = z.object({
+  visitTypeId: z.uuid(),
+  physicianId: z.uuid(),
+  startsAt: z.string(),
+  patientName: z.string().min(3).max(255),
+});
+const rescheduleInput = z.object({
+  appointmentId: z.uuid(),
+  startsAt: z.string(),
+});
+const cancelInput = z.object({
+  appointmentId: z.uuid(),
+  reason: z.string().max(500).optional(),
+});
+const handoffInput = z.object({ reason: z.string().max(500) });
+
+class ToolInputError extends Error {}
+
+type AgentDeps = { runClaudeFn?: typeof runClaude };
+
+// Upcoming appointments for this phone at this practice — lets the model
+// reschedule/cancel by appointmentId without a lookup tool. Patient
+// resolution runs under the system context, so only patients visible to
+// this practice (registrar / visit / consent) can surface.
+async function upcomingAppointmentsForPhone(
+  practiceId: string,
+  phone: string,
+): Promise<
+  {
+    appointmentId: string;
+    startsAt: string;
+    physicianName: string;
+    visitTypeName: string;
+    status: string;
+  }[]
+> {
+  const patientRows = await runWithAuditedSystemContext(
+    practiceId,
+    { action: "patient.read", resourceTable: "tier2.patients" },
+    async (tx) =>
+      (await tx.execute(sql`
+        select id from tier2.patients
+        where phone_hash = encode(sha256(${phone}::bytea), 'hex')
+      `)) as unknown as { id: string }[],
+  );
+  if (patientRows.length === 0) return [];
+
+  const rows = await db1
+    .select({
+      appointmentId: appointments.id,
+      startsAt: appointments.startsAt,
+      status: appointments.status,
+      physicianName: members.displayName,
+      visitTypeName: visitTypes.name,
+    })
+    .from(appointments)
+    .innerJoin(members, eq(members.id, appointments.physicianId))
+    .innerJoin(visitTypes, eq(visitTypes.id, appointments.visitTypeId))
+    .where(
+      and(
+        eq(appointments.practiceId, practiceId),
+        inArray(
+          appointments.patientRef,
+          patientRows.map((p) => p.id),
+        ),
+        inArray(appointments.status, ["booked", "confirmed"]),
+        gt(appointments.startsAt, new Date()),
+      ),
+    )
+    .orderBy(appointments.startsAt)
+    .limit(5);
+
+  return rows.map((r) => ({
+    appointmentId: r.appointmentId,
+    startsAt: new Date(r.startsAt).toISOString(),
+    physicianName: r.physicianName,
+    visitTypeName: r.visitTypeName,
+    status: r.status,
+  }));
+}
+
+// Execute one tool call. Schedule failures (CONFLICT with alternatives,
+// GONE, VALIDATION) are results the model should see and recover from, not
+// errors; only malformed input throws (an escalation signal).
+async function executeTool(
+  practiceId: string,
+  patientPhone: string,
+  name: string,
+  rawInput: unknown,
+): Promise<unknown> {
+  const ctx = systemPracticeContext(practiceId);
+  switch (name) {
+    case "list_providers": {
+      const input = parseOrThrow(listProvidersInput, rawInput);
+      return listProviders({ practiceId, specialty: input.specialty });
+    }
+    case "list_slots": {
+      const input = parseOrThrow(listSlotsInput, rawInput);
+      const from = input.from ? new Date(input.from) : new Date();
+      if (Number.isNaN(from.getTime())) throw new ToolInputError("from invalid");
+      const days = input.days ?? DEFAULT_SEARCH_DAYS;
+      const to = new Date(from.getTime() + days * 86_400_000);
+      const slots = await listSlots({
+        practiceId,
+        visitTypeId: input.visitTypeId,
+        physicianId: input.physicianId,
+        from,
+        to,
+      });
+      return {
+        slots: slots.slice(0, SLOT_LIMIT),
+        totalInWindow: slots.length,
+      };
+    }
+    case "book": {
+      const input = parseOrThrow(bookInput, rawInput);
+      return bookAppointmentForContext(ctx, {
+        visitTypeId: input.visitTypeId,
+        physicianId: input.physicianId,
+        startsAt: input.startsAt,
+        // The phone is NEVER model-supplied — it is the channel identity.
+        patient: { name: input.patientName, phone: patientPhone },
+        channel: "whatsapp",
+      });
+    }
+    case "reschedule": {
+      const input = parseOrThrow(rescheduleInput, rawInput);
+      return rescheduleAppointmentForContext(ctx, input);
+    }
+    case "cancel": {
+      const input = parseOrThrow(cancelInput, rawInput);
+      return cancelAppointmentForContext(ctx, input);
+    }
+    default:
+      throw new ToolInputError(`unknown tool: ${name}`);
+  }
+}
+
+function parseOrThrow<T>(schema: z.ZodType<T>, input: unknown): T {
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) throw new ToolInputError(z.prettifyError(parsed.error));
+  return parsed.data;
+}
+
+// Thread → Anthropic messages: patient=user, agent=assistant, capped, and
+// trimmed so the sequence starts with a user turn (API requirement).
+function toModelMessages(
+  messages: ConversationMessage[],
+): Anthropic.MessageParam[] {
+  const mapped = messages
+    .filter((m) => m.role === "patient" || m.role === "agent")
+    .slice(-HISTORY_LIMIT)
+    .map<Anthropic.MessageParam>((m) => ({
+      role: m.role === "patient" ? "user" : "assistant",
+      content: m.body,
+    }));
+  const firstUser = mapped.findIndex((m) => m.role === "user");
+  return firstUser === -1 ? [] : mapped.slice(firstUser);
+}
+
+type TurnOutcome =
+  | { kind: "reply"; text: string }
+  | { kind: "handoff"; reason: string }
+  | { kind: "low_confidence"; why: string };
+
+async function runTurn(
+  task: "chat" | "chat_escalated",
+  input: {
+    practiceId: string;
+    patientPhone: string;
+    system: string;
+    history: Anthropic.MessageParam[];
+  },
+  runClaudeFn: typeof runClaude,
+): Promise<TurnOutcome> {
+  const messages: Anthropic.MessageParam[] = [...input.history];
+  let invalidInputs = 0;
+
+  for (let step = 0; step < MAX_STEPS; step++) {
+    const response = await runClaudeFn({
+      task,
+      source: "patient_direct",
+      practiceId: input.practiceId,
+      system: input.system,
+      messages,
+      tools: TOOLS,
+      maxTokens: 1024,
+    });
+
+    const toolUses = response.content.filter(
+      (b): b is Anthropic.ToolUseBlock => b.type === "tool_use",
+    );
+    if (toolUses.length === 0) {
+      const text = response.content
+        .filter((b): b is Anthropic.TextBlock => b.type === "text")
+        .map((b) => b.text)
+        .join("")
+        .trim();
+      return text
+        ? { kind: "reply", text }
+        : { kind: "low_confidence", why: "empty reply" };
+    }
+
+    const handoffCall = toolUses.find((t) => t.name === "handoff");
+    if (handoffCall) {
+      const parsed = handoffInput.safeParse(handoffCall.input);
+      return {
+        kind: "handoff",
+        reason: parsed.success ? parsed.data.reason : "nespecificat",
+      };
+    }
+
+    const results: Anthropic.ToolResultBlockParam[] = [];
+    for (const call of toolUses) {
+      try {
+        const result = await executeTool(
+          input.practiceId,
+          input.patientPhone,
+          call.name,
+          call.input,
+        );
+        results.push({
+          type: "tool_result",
+          tool_use_id: call.id,
+          content: JSON.stringify(result),
+        });
+      } catch (err) {
+        if (!(err instanceof ToolInputError)) throw err;
+        invalidInputs++;
+        if (invalidInputs >= 2) {
+          return { kind: "low_confidence", why: "repeated invalid tool input" };
+        }
+        results.push({
+          type: "tool_result",
+          tool_use_id: call.id,
+          content: `Parametri invalizi: ${err.message}`,
+          is_error: true,
+        });
+      }
+    }
+    messages.push(
+      { role: "assistant", content: response.content },
+      { role: "user", content: results },
+    );
+  }
+  return { kind: "low_confidence", why: "tool loop exhausted" };
+}
+
+// Run one agent turn for a thread whose latest message is an unanswered
+// patient message. Returns the reply to send (already persisted to the
+// thread), or null when the bot must stay silent (frozen/handed-off thread).
+export async function runReceptionAgent(
+  input: { practiceId: string; conversationId: string },
+  deps: AgentDeps = {},
+): Promise<string | null> {
+  const runClaudeFn = deps.runClaudeFn ?? runClaude;
+
+  const conversation = await loadConversation(
+    input.practiceId,
+    input.conversationId,
+  );
+  if (!conversation) return null;
+  if (conversation.state.botFrozen) return null; // triage/handoff owns it
+
+  const [practice] = await db1
+    .select({ name: practices.name })
+    .from(practices)
+    .where(eq(practices.id, input.practiceId));
+  if (!practice) return null;
+
+  const [types, providers, upcoming] = await Promise.all([
+    db1
+      .select({
+        id: visitTypes.id,
+        name: visitTypes.name,
+        specialty: visitTypes.specialty,
+        durationMin: visitTypes.durationMin,
+      })
+      .from(visitTypes)
+      .where(
+        and(eq(visitTypes.practiceId, input.practiceId), eq(visitTypes.active, true)),
+      ),
+    listProviders({ practiceId: input.practiceId }),
+    upcomingAppointmentsForPhone(input.practiceId, conversation.patientPhone),
+  ]);
+
+  const system = buildReceptionSystemPrompt({
+    practiceName: practice.name,
+    nowLocal: formatAppTime(new Date(), "EEEE, d MMMM yyyy, HH:mm"),
+    visitTypes: types,
+    providers,
+    upcomingAppointments: upcoming,
+  });
+  const history = toModelMessages(conversation.messages);
+  if (history.length === 0) return null;
+
+  const turnInput = {
+    practiceId: input.practiceId,
+    patientPhone: conversation.patientPhone,
+    system,
+    history,
+  };
+
+  let outcome: TurnOutcome;
+  try {
+    outcome = await runTurn("chat", turnInput, runClaudeFn);
+    if (outcome.kind === "low_confidence") {
+      // FR-016: one Sonnet retry before giving up on the turn.
+      outcome = await runTurn("chat_escalated", turnInput, runClaudeFn);
+    }
+  } catch (err) {
+    console.error(
+      `[reception] agent turn failed for conversation ${input.conversationId}:`,
+      err instanceof Error ? err.message : err,
+    );
+    outcome = { kind: "low_confidence", why: "agent error" };
+  }
+
+  const isFirstReply = !conversation.messages.some((m) => m.role === "agent");
+  const withTransparency = (text: string) =>
+    isFirstReply ? `${transparencyLine(practice.name)}\n\n${text}` : text;
+
+  if (outcome.kind === "reply") {
+    const reply = withTransparency(outcome.text);
+    await appendAgentMessage({
+      practiceId: input.practiceId,
+      conversationId: input.conversationId,
+      body: reply,
+      stateDelta: { failedTurns: 0 },
+    });
+    return reply;
+  }
+
+  if (outcome.kind === "handoff") {
+    const reply = withTransparency(RECEPTION_HANDOFF_RO);
+    await appendAgentMessage({
+      practiceId: input.practiceId,
+      conversationId: input.conversationId,
+      body: reply,
+      stateDelta: {
+        botFrozen: true,
+        handoff: { reason: outcome.reason, at: new Date().toISOString() },
+      },
+    });
+    return reply;
+  }
+
+  // Failed turn (Haiku AND Sonnet): deterministic fallback; the SECOND
+  // consecutive failure hands the thread to staff (US-009 edge case).
+  const failedTurns = (conversation.state.failedTurns ?? 0) + 1;
+  const handingOff = failedTurns >= 2;
+  const reply = withTransparency(
+    handingOff ? RECEPTION_HANDOFF_RO : RECEPTION_FALLBACK_RO,
+  );
+  await appendAgentMessage({
+    practiceId: input.practiceId,
+    conversationId: input.conversationId,
+    body: reply,
+    stateDelta: handingOff
+      ? {
+          botFrozen: true,
+          handoff: {
+            reason: `nerezolvat după ${failedTurns} încercări eșuate`,
+            at: new Date().toISOString(),
+          },
+        }
+      : { failedTurns },
+  });
+  return reply;
+}

@@ -5,6 +5,7 @@
 export const AI_TASKS = [
   "classify", // cheap routing/intent decisions
   "chat", // reception conversation turns
+  "chat_escalated", // reception turn retried on Sonnet (FR-016 low-confidence path)
   "redact_pass", // PHI redaction pre-pass
   "extract", // transcript → form-schema extraction
   "form_draft", // uploaded document → FormSchema draft
@@ -19,6 +20,7 @@ const SONNET = process.env.AI_MODEL_SONNET ?? "claude-sonnet-5";
 export const MODEL_BY_TASK: Record<AiTask, string> = {
   classify: HAIKU,
   chat: HAIKU,
+  chat_escalated: SONNET,
   redact_pass: HAIKU,
   extract: SONNET,
   form_draft: SONNET,
@@ -27,7 +29,11 @@ export const MODEL_BY_TASK: Record<AiTask, string> = {
 // Provenance of the prompt text. tier2 content may ONLY reach an external
 // LLM after the redaction gate (Phase 2) has produced a 'tier2_redacted'
 // payload — the client throws on 'tier2_raw', unconditionally.
-export type AiSource = "tier1" | "tier2_redacted" | "tier2_raw";
+// 'patient_direct' (TASK-051, FR-016) is reception-conversation text: stored
+// in tier2 (PHI-treated at rest) but AUTHORED BY THE PATIENT and knowingly
+// addressed to the bot (transparency line opens every conversation) — a
+// different provenance than clinical records, which never bypass the gate.
+export type AiSource = "tier1" | "tier2_redacted" | "tier2_raw" | "patient_direct";
 
 export type AiUsageRow = {
   practiceId: string;

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
+import { runReceptionAgent } from "@/features/reception/server/agent";
 import { recordInboundWhatsAppMessage } from "@/features/reception/server/conversation";
 import {
   EMERGENCY_RESPONSE_RO,
@@ -25,8 +26,8 @@ import {
 // Triage (TASK-050, FR-017) runs on EVERY inbound before anything else may
 // consult an LLM: a deterministic keyword match freezes the conversation for
 // the bot and replies with the templated 112 redirect — atomically with the
-// message append. Non-urgent messages get an empty TwiML <Response/> (no
-// auto-reply until the TASK-051 reception agent).
+// message append. Non-urgent messages run one reception-agent turn
+// (TASK-051) and reply with its text; frozen/handed-off threads stay silent.
 // Message bodies are PHI: they are never logged here, only stored in tier2.
 
 const paramsSchema = z.object({
@@ -36,10 +37,16 @@ const paramsSchema = z.object({
   Body: z.string().default(""), // empty for media-only messages (media ignored for now)
 });
 
-// `message` must stay XML-safe (no & < >) — the only caller passes the
-// fixed EMERGENCY_RESPONSE_RO template, never user input.
+// Replies are model text as of TASK-051 — escape for the TwiML text node.
+function escapeXml(text: string): string {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
 function twiml(message?: string) {
-  const inner = message ? `<Message>${message}</Message>` : "";
+  const inner = message ? `<Message>${escapeXml(message)}</Message>` : "";
   return new NextResponse(
     `<?xml version="1.0" encoding="UTF-8"?><Response>${inner}</Response>`,
     { status: 200, headers: { "Content-Type": "text/xml" } },
@@ -103,7 +110,7 @@ export async function POST(request: NextRequest) {
 
   // Throwing here is fine: Twilio retries on 5xx and the write is
   // SID-idempotent, so a retry can never double-record.
-  await recordInboundWhatsAppMessage({
+  const recorded = await recordInboundWhatsAppMessage({
     practiceId: practice.id,
     patientPhone: normalizePhone(From.slice("whatsapp:".length)),
     body: Body,
@@ -116,5 +123,26 @@ export async function POST(request: NextRequest) {
   // The 112 redirect is returned even on a duplicate SID: if Twilio is
   // retrying, the previous response may never have reached it — a repeated
   // emergency redirect is harmless, a missing one is not.
-  return twiml(triage.urgent ? EMERGENCY_RESPONSE_RO : undefined);
+  if (triage.urgent) return twiml(EMERGENCY_RESPONSE_RO);
+  // Duplicate delivery of a normal message: never run a second agent turn.
+  if (recorded.duplicate) return twiml();
+
+  // Reception agent turn (TASK-051). Synchronous TwiML reply.
+  // ponytail: sync-only — a slow turn leans on Twilio's ~15s webhook
+  // timeout; TASK-052's messages.ts (REST sending) adds ack-then-reply.
+  try {
+    const reply = await runReceptionAgent({
+      practiceId: practice.id,
+      conversationId: recorded.conversationId,
+    });
+    return twiml(reply ?? undefined);
+  } catch (err) {
+    // Inbound is already recorded; better a silent turn than a Twilio
+    // retry storm. No message content in the log (PHI).
+    console.error(
+      `[reception] agent turn errored for conversation ${recorded.conversationId}:`,
+      err instanceof Error ? err.message : err,
+    );
+    return twiml();
+  }
 }

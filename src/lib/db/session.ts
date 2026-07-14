@@ -1,6 +1,10 @@
 import { sql } from "drizzle-orm";
 
-import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
+import {
+  getPracticeContext,
+  systemPracticeContext,
+  type PracticeContext,
+} from "@/lib/auth/context";
 import { logAccess, type AuditAction } from "@/lib/db/audit/log";
 import { db2 } from "@/lib/db/tier2/client";
 
@@ -58,7 +62,9 @@ export async function runWithAuditedPracticeContext<T>(
 ): Promise<T> {
   await logAccess({
     actorClerkId: ctx.clerkUserId ?? "system",
-    actorMemberId: ctx.memberId,
+    // A system context (systemPracticeContext) carries memberId "" — the
+    // audit column is a nullable UUID, so record no member, not "".
+    actorMemberId: ctx.memberId || undefined,
     practiceId: ctx.practiceId,
     ...audit,
   });
@@ -66,25 +72,22 @@ export async function runWithAuditedPracticeContext<T>(
 }
 
 // Member-less SYSTEM context (TASK-049): inbound channel webhooks (Twilio)
-// act for a practice but for no member. Only app.practice_id is set; the
-// member variables are cleared, so every member/role-scoped policy denies —
-// this context can touch ONLY tables with practice-scoped policies
-// (tier2.conversations). Audited as actor "system", no member id.
+// act for a practice but for no member. Only app.practice_id carries a
+// value; the empty member variables make every member/role-scoped policy
+// deny — this context reaches only practice-scoped tables
+// (tier2.conversations, patients-as-registrar). Audited as actor "system".
 export async function runWithAuditedSystemContext<T>(
   practiceId: string,
   audit: AuditDescriptor,
   fn: (tx: Tier2Tx) => Promise<T>,
   db: Tier2Db = db2,
 ): Promise<T> {
-  await logAccess({ actorClerkId: "system", practiceId, ...audit });
-  return db.transaction(async (tx) => {
-    await tx.execute(sql`
-      SELECT set_config('app.practice_id', ${practiceId}, true),
-             set_config('app.member_id', '', true),
-             set_config('app.member_role', '', true)
-    `);
-    return fn(tx);
-  });
+  return runWithAuditedPracticeContext(
+    systemPracticeContext(practiceId),
+    audit,
+    fn,
+    db,
+  );
 }
 
 // Request-path entry point: Clerk auth() -> member row -> audit intent ->

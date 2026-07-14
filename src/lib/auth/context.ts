@@ -20,6 +20,15 @@ export type PracticeContext = {
   clerkUserId?: string;
 };
 
+// Member-less SYSTEM actor (TASK-051): channel webhooks and their agent act
+// for a practice, not a member. The empty member fields become empty RLS
+// session variables (NULLIF-guarded in every policy), so member/role-scoped
+// policies deny — this context reaches only practice-scoped tables
+// (conversations, patients-as-registrar). Audited as actor "system".
+export function systemPracticeContext(practiceId: string): PracticeContext {
+  return { practiceId, memberId: "", memberRole: "" as MemberRole };
+}
+
 // Resolves the caller's practice context from Clerk (active org + user) and
 // the tier1 mirror rows. Webhooks are the primary sync path (TASK-008), but
 // they are not a guarantee — orgs created before the webhook endpoint
