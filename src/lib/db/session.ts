@@ -62,9 +62,11 @@ export async function runWithAuditedPracticeContext<T>(
 ): Promise<T> {
   await logAccess({
     actorClerkId: ctx.clerkUserId ?? "system",
-    // A system context (systemPracticeContext) carries memberId "" — the
-    // audit column is a nullable UUID, so record no member, not "".
-    actorMemberId: ctx.memberId || undefined,
+    // Only the EXPLICIT system brand may record a member-less access; an
+    // accidentally-empty memberId on an unbranded context hits the uuid
+    // cast in the audit INSERT and blocks the PHI transaction (fail
+    // closed) — the audit row is written before PHI is touched.
+    actorMemberId: ctx.system ? undefined : ctx.memberId,
     practiceId: ctx.practiceId,
     ...audit,
   });
@@ -75,19 +77,16 @@ export async function runWithAuditedPracticeContext<T>(
 // act for a practice but for no member. Only app.practice_id carries a
 // value; the empty member variables make every member/role-scoped policy
 // deny — this context reaches only practice-scoped tables
-// (tier2.conversations, patients-as-registrar). Audited as actor "system".
+// (tier2.conversations, patients-as-registrar, tasks-insert). Audited as
+// actor "system" with NO member id — the only path allowed to do so.
 export async function runWithAuditedSystemContext<T>(
   practiceId: string,
   audit: AuditDescriptor,
   fn: (tx: Tier2Tx) => Promise<T>,
   db: Tier2Db = db2,
 ): Promise<T> {
-  return runWithAuditedPracticeContext(
-    systemPracticeContext(practiceId),
-    audit,
-    fn,
-    db,
-  );
+  await logAccess({ actorClerkId: "system", practiceId, ...audit });
+  return runWithPracticeContext(systemPracticeContext(practiceId), fn, db);
 }
 
 // Request-path entry point: Clerk auth() -> member row -> audit intent ->

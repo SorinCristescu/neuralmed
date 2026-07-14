@@ -202,6 +202,15 @@ describe("WhatsApp reception e2e (Flow 3, mocked Twilio + mocked model)", () => 
     const clinic = await seedClinic();
     const patient = phone();
 
+    // First inbound: the deterministic transparency greeting — the model is
+    // NEVER consulted before disclosure (phase-3 review).
+    const first = await POST(
+      signedPost(inbound(clinic.whatsappNumber, patient, "Bună ziua")),
+    );
+    const firstXml = await first.text();
+    expect(firstXml).toContain("asistentul virtual");
+    expect(runClaudeMock).not.toHaveBeenCalled();
+
     let step = 0;
     runClaudeMock.mockImplementation(async (params) => {
       step++;
@@ -254,7 +263,6 @@ describe("WhatsApp reception e2e (Flow 3, mocked Twilio + mocked model)", () => 
     expect(res.status).toBe(200);
     const xml = await res.text();
     expect(res.headers.get("Content-Type")).toBe("text/xml");
-    expect(xml).toContain("asistentul virtual"); // transparency line
     expect(xml).toContain("V-am programat. Pe curând!");
 
     // Real appointment row, whatsapp provenance.
@@ -326,6 +334,11 @@ describe("WhatsApp reception e2e (Flow 3, mocked Twilio + mocked model)", () => 
   it("handoff path: staff task + handoff_created metric", async () => {
     const clinic = await seedClinic();
     const patient = phone();
+
+    // Disclosure turn first.
+    await POST(signedPost(inbound(clinic.whatsappNumber, patient, "buna ziua")));
+    expect(runClaudeMock).not.toHaveBeenCalled();
+
     runClaudeMock.mockResolvedValue(
       assistantMsg(
         [

@@ -31,8 +31,10 @@ export const MODEL_BY_TASK: Record<AiTask, string> = {
 // payload — the client throws on 'tier2_raw', unconditionally.
 // 'patient_direct' (TASK-051, FR-016) is reception-conversation text: stored
 // in tier2 (PHI-treated at rest) but AUTHORED BY THE PATIENT and knowingly
-// addressed to the bot (transparency line opens every conversation) — a
-// different provenance than clinical records, which never bypass the gate.
+// addressed to the bot — the agent runner delivers the deterministic
+// transparency greeting and sets state.transparencySent BEFORE any model
+// turn, so no message reaches an LLM prior to disclosure. A different
+// provenance than clinical records, which never bypass the gate.
 export type AiSource = "tier1" | "tier2_redacted" | "tier2_raw" | "patient_direct";
 
 export type AiUsageRow = {

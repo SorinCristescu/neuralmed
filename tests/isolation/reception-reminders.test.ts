@@ -81,8 +81,11 @@ async function seedClinic() {
 async function bookAt(
   clinic: Awaited<ReturnType<typeof seedClinic>>,
   startsAt: Date,
+  phoneOverride?: string,
 ) {
-  const phone = `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
+  const phone =
+    phoneOverride ??
+    `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
   const result = await bookAppointmentForContext(clinic.staffCtx, {
     visitTypeId: clinic.visitTypeId,
     physicianId: clinic.physicianId,
@@ -179,6 +182,46 @@ describe("send-reminders (TASK-052, time-warped)", () => {
     expect(thread.messages).toHaveLength(1);
     expect(thread.messages[0].role).toBe("agent");
     expect(thread.messages[0].body).toContain("reamintim");
+  });
+
+  it("a staff-typed national number is stored canonically and reminded at E.164", async () => {
+    const clinic = await seedClinic();
+    const national = `07${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
+    const appt = await bookAt(clinic, inDays(2, 12), national);
+    const { sent, transport } = collector();
+
+    await sendDueReminders({
+      now: new Date(appt.startsAt.getTime() - 20 * 3600_000),
+      transport,
+    });
+    // Delivered to the E.164 spelling, not the national one.
+    const mine = sent.filter((m) => m.to === `+4${national}`);
+    expect(mine).toHaveLength(1);
+    expect(sent.filter((m) => m.to === national)).toHaveLength(0);
+  });
+
+  it("a failed send reverts the stamp so the next run retries (no silent loss)", async () => {
+    const clinic = await seedClinic();
+    const appt = await bookAt(clinic, inDays(2, 15));
+    const { sent, transport } = collector();
+    let failures = 0;
+    const flaky: OutboundTransport = async (input) => {
+      if (input.to === appt.phone && failures === 0) {
+        failures++;
+        throw new Error("[twilio] send failed: HTTP 400");
+      }
+      return transport(input);
+    };
+
+    const now = new Date(appt.startsAt.getTime() - 20 * 3600_000);
+    await sendDueReminders({ now, transport: flaky }); // fails → stamp reverted
+    expect(toMine(sent, appt.phone)).toHaveLength(0);
+
+    await sendDueReminders({ now, transport: flaky }); // retry succeeds
+    expect(toMine(sent, appt.phone)).toHaveLength(1);
+
+    await sendDueReminders({ now, transport: flaky }); // and only once
+    expect(toMine(sent, appt.phone)).toHaveLength(1);
   });
 
   it("booking confirmation carries the intake placeholder and mirrors to the thread", async () => {

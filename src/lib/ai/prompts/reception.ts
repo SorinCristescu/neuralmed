@@ -21,11 +21,17 @@ export type ReceptionPromptInput = {
   }[];
 };
 
-// FR-016: transparency line opens every NEW conversation. Prepended
-// deterministically by the agent runner to the first reply of a thread —
-// never left to the model.
+// FR-016: transparency line opens every NEW conversation. Sent as a
+// DETERMINISTIC first reply BEFORE any model turn (phase-3 review): the
+// patient must know they are talking to a bot before their words are
+// processed by one — regardless of whether the thread was born from their
+// message or from an outbound reminder/confirmation mirror.
 export function transparencyLine(practiceName: string): string {
   return `Bună ziua! Sunt asistentul virtual al cabinetului ${practiceName}. Vă pot ajuta cu programări, reprogramări sau anulări.`;
+}
+
+export function receptionGreeting(practiceName: string): string {
+  return `${transparencyLine(practiceName)} Cu ce vă pot ajuta?`;
 }
 
 // Deterministic copy for turns the agent could not complete (kept

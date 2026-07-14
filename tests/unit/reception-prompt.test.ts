@@ -4,6 +4,7 @@ import {
   buildReceptionSystemPrompt,
   RECEPTION_FALLBACK_RO,
   RECEPTION_HANDOFF_RO,
+  receptionGreeting,
   transparencyLine,
 } from "@/lib/ai/prompts/reception";
 
@@ -68,6 +69,12 @@ describe("fixed reception copy", () => {
     const line = transparencyLine("Cabinet Test");
     expect(line).toContain("Cabinet Test");
     expect(line).toContain("asistentul virtual");
+  });
+
+  it("the disclosure greeting is the transparency line plus an invitation", () => {
+    const greeting = receptionGreeting("Cabinet Test");
+    expect(greeting).toContain(transparencyLine("Cabinet Test"));
+    expect(greeting).not.toMatch(/[&<>]/);
   });
 
   it("fallback and handoff copy stay TwiML-safe", () => {

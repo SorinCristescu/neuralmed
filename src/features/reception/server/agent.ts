@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import type Anthropic from "@anthropic-ai/sdk";
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -15,6 +17,7 @@ import {
   cancelAppointmentForContext,
   listProviders,
   rescheduleAppointmentForContext,
+  roPhoneVariants,
 } from "@/features/schedule/server/appointments";
 import { listSlots } from "@/features/schedule/server/slots";
 import { systemPracticeContext } from "@/lib/auth/context";
@@ -23,7 +26,7 @@ import {
   buildReceptionSystemPrompt,
   RECEPTION_FALLBACK_RO,
   RECEPTION_HANDOFF_RO,
-  transparencyLine,
+  receptionGreeting,
 } from "@/lib/ai/prompts/reception";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
@@ -160,8 +163,11 @@ class ToolInputError extends Error {}
 
 type AgentDeps = { runClaudeFn?: typeof runClaude };
 
-// Upcoming appointments for this phone at this practice — lets the model
-// reschedule/cancel by appointmentId without a lookup tool. Patient
+// Upcoming appointments for this phone at this practice — the model's
+// reschedule/cancel universe AND the ownership boundary: an appointmentId
+// outside this set is refused (phase-3 review — a leaked UUID must not let
+// one patient mutate another's appointment). Lookup tries BOTH Romanian
+// phone spellings (staff-typed national vs channel E.164). Patient
 // resolution runs under the system context, so only patients visible to
 // this practice (registrar / visit / consent) can surface.
 async function upcomingAppointmentsForPhone(
@@ -176,13 +182,16 @@ async function upcomingAppointmentsForPhone(
     status: string;
   }[]
 > {
+  const hashes = roPhoneVariants(phone).map((v) =>
+    createHash("sha256").update(v).digest("hex"),
+  );
   const patientRows = await runWithAuditedSystemContext(
     practiceId,
     { action: "patient.read", resourceTable: "tier2.patients" },
     async (tx) =>
       (await tx.execute(sql`
         select id from tier2.patients
-        where phone_hash = encode(sha256(${phone}::bytea), 'hex')
+        where phone_hash in (${sql.join(hashes.map((h) => sql`${h}`), sql`, `)})
       `)) as unknown as { id: string }[],
   );
   if (patientRows.length === 0) return [];
@@ -209,8 +218,7 @@ async function upcomingAppointmentsForPhone(
         gt(appointments.startsAt, new Date()),
       ),
     )
-    .orderBy(appointments.startsAt)
-    .limit(5);
+    .orderBy(appointments.startsAt);
 
   return rows.map((r) => ({
     appointmentId: r.appointmentId,
@@ -219,6 +227,24 @@ async function upcomingAppointmentsForPhone(
     visitTypeName: r.visitTypeName,
     status: r.status,
   }));
+}
+
+// Ownership boundary for mutations on EXISTING appointments (phase-3
+// review): the model may only touch appointments that belong to the
+// conversation's phone — a UUID from anywhere else gets the same GONE a
+// nonexistent appointment would, leaking nothing.
+const NOT_YOUR_APPOINTMENT = {
+  ok: false as const,
+  error: { code: "GONE", message: "Programarea nu există." },
+};
+
+async function ownsAppointment(
+  practiceId: string,
+  patientPhone: string,
+  appointmentId: string,
+): Promise<boolean> {
+  const own = await upcomingAppointmentsForPhone(practiceId, patientPhone);
+  return own.some((a) => a.appointmentId === appointmentId);
 }
 
 // Execute one tool call. Schedule failures (CONFLICT with alternatives,
@@ -289,10 +315,16 @@ async function executeTool(
     }
     case "reschedule": {
       const input = parseOrThrow(rescheduleInput, rawInput);
+      if (!(await ownsAppointment(practiceId, patientPhone, input.appointmentId))) {
+        return NOT_YOUR_APPOINTMENT;
+      }
       return rescheduleAppointmentForContext(ctx, input);
     }
     case "cancel": {
       const input = parseOrThrow(cancelInput, rawInput);
+      if (!(await ownsAppointment(practiceId, patientPhone, input.appointmentId))) {
+        return NOT_YOUR_APPOINTMENT;
+      }
       return cancelAppointmentForContext(ctx, input);
     }
     default:
@@ -327,6 +359,13 @@ type TurnOutcome =
   | { kind: "handoff"; reason: string }
   | { kind: "low_confidence"; why: string };
 
+// `mutated` — a side-effecting tool (book/reschedule/cancel) SUCCEEDED
+// during the turn. A mutated turn must never be replayed on the Sonnet
+// tier (phase-3 review: the retry would re-book from the same history).
+type TurnResult = { outcome: TurnOutcome; mutated: boolean };
+
+const MUTATING_TOOLS = new Set(["book", "reschedule", "cancel"]);
+
 async function runTurn(
   task: "chat" | "chat_escalated",
   input: {
@@ -336,9 +375,10 @@ async function runTurn(
     history: Anthropic.MessageParam[];
   },
   runClaudeFn: typeof runClaude,
-): Promise<TurnOutcome> {
+): Promise<TurnResult> {
   const messages: Anthropic.MessageParam[] = [...input.history];
   let invalidInputs = 0;
+  let mutated = false;
 
   for (let step = 0; step < MAX_STEPS; step++) {
     const response = await runClaudeFn({
@@ -360,17 +400,23 @@ async function runTurn(
         .map((b) => b.text)
         .join("")
         .trim();
-      return text
-        ? { kind: "reply", text }
-        : { kind: "low_confidence", why: "empty reply" };
+      return {
+        outcome: text
+          ? { kind: "reply", text }
+          : { kind: "low_confidence", why: "empty reply" },
+        mutated,
+      };
     }
 
     const handoffCall = toolUses.find((t) => t.name === "handoff");
     if (handoffCall) {
       const parsed = handoffInput.safeParse(handoffCall.input);
       return {
-        kind: "handoff",
-        reason: parsed.success ? parsed.data.reason : "nespecificat",
+        outcome: {
+          kind: "handoff",
+          reason: parsed.success ? parsed.data.reason : "nespecificat",
+        },
+        mutated,
       };
     }
 
@@ -383,6 +429,12 @@ async function runTurn(
           call.name,
           call.input,
         );
+        if (
+          MUTATING_TOOLS.has(call.name) &&
+          (result as { ok?: boolean } | null)?.ok === true
+        ) {
+          mutated = true;
+        }
         results.push({
           type: "tool_result",
           tool_use_id: call.id,
@@ -392,7 +444,10 @@ async function runTurn(
         if (!(err instanceof ToolInputError)) throw err;
         invalidInputs++;
         if (invalidInputs >= 2) {
-          return { kind: "low_confidence", why: "repeated invalid tool input" };
+          return {
+            outcome: { kind: "low_confidence", why: "repeated invalid tool input" },
+            mutated,
+          };
         }
         results.push({
           type: "tool_result",
@@ -407,7 +462,7 @@ async function runTurn(
       { role: "user", content: results },
     );
   }
-  return { kind: "low_confidence", why: "tool loop exhausted" };
+  return { outcome: { kind: "low_confidence", why: "tool loop exhausted" }, mutated };
 }
 
 // Run one agent turn for a thread whose latest message is an unanswered
@@ -431,6 +486,23 @@ export async function runReceptionAgent(
     .from(practices)
     .where(eq(practices.id, input.practiceId));
   if (!practice) return null;
+
+  // FR-016 disclosure BEFORE any model turn (phase-3 review): the first
+  // reply of every thread is the deterministic transparency greeting and no
+  // LLM sees the conversation until it has been delivered. This also covers
+  // threads born from outbound reminders/confirmations — those contain
+  // agent-role messages but no disclosure, so the flag, not message roles,
+  // is the source of truth.
+  if (!conversation.state.transparencySent) {
+    const greeting = receptionGreeting(practice.name);
+    const applied = await appendAgentMessage({
+      practiceId: input.practiceId,
+      conversationId: input.conversationId,
+      body: greeting,
+      stateDelta: { transparencySent: true },
+    });
+    return applied ? greeting : null;
+  }
 
   const [types, providers, upcoming] = await Promise.all([
     db1
@@ -467,10 +539,13 @@ export async function runReceptionAgent(
 
   let outcome: TurnOutcome;
   try {
-    outcome = await runTurn("chat", turnInput, runClaudeFn);
-    if (outcome.kind === "low_confidence") {
-      // FR-016: one Sonnet retry before giving up on the turn.
-      outcome = await runTurn("chat_escalated", turnInput, runClaudeFn);
+    const first = await runTurn("chat", turnInput, runClaudeFn);
+    outcome = first.outcome;
+    if (outcome.kind === "low_confidence" && !first.mutated) {
+      // FR-016: one Sonnet retry before giving up on the turn — but NEVER
+      // after a successful mutation (phase-3 review): replaying the turn
+      // from the same history would book/cancel a second time.
+      outcome = (await runTurn("chat_escalated", turnInput, runClaudeFn)).outcome;
     }
   } catch (err) {
     console.error(
@@ -480,19 +555,16 @@ export async function runReceptionAgent(
     outcome = { kind: "low_confidence", why: "agent error" };
   }
 
-  const isFirstReply = !conversation.messages.some((m) => m.role === "agent");
-  const withTransparency = (text: string) =>
-    isFirstReply ? `${transparencyLine(practice.name)}\n\n${text}` : text;
-
   if (outcome.kind === "reply") {
-    const reply = withTransparency(outcome.text);
-    await appendAgentMessage({
+    const applied = await appendAgentMessage({
       practiceId: input.practiceId,
       conversationId: input.conversationId,
-      body: reply,
+      body: outcome.text,
       stateDelta: { failedTurns: 0 },
     });
-    return reply;
+    // A freeze landed mid-turn (e.g. a triage message on a parallel
+    // delivery): the thread is no longer the bot's — stay silent.
+    return applied ? outcome.text : null;
   }
 
   // Handoff task for the assistant dashboard (TASK-053) — created BEFORE
@@ -525,17 +597,16 @@ export async function runReceptionAgent(
 
   if (outcome.kind === "handoff") {
     await createHandoffTask(outcome.reason);
-    const reply = withTransparency(RECEPTION_HANDOFF_RO);
-    await appendAgentMessage({
+    const applied = await appendAgentMessage({
       practiceId: input.practiceId,
       conversationId: input.conversationId,
-      body: reply,
+      body: RECEPTION_HANDOFF_RO,
       stateDelta: {
         botFrozen: true,
         handoff: { reason: outcome.reason, at: new Date().toISOString() },
       },
     });
-    return reply;
+    return applied ? RECEPTION_HANDOFF_RO : null;
   }
 
   // Failed turn (Haiku AND Sonnet): deterministic fallback; the SECOND
@@ -545,10 +616,8 @@ export async function runReceptionAgent(
   if (handingOff) {
     await createHandoffTask(`nerezolvat după ${failedTurns} încercări eșuate`);
   }
-  const reply = withTransparency(
-    handingOff ? RECEPTION_HANDOFF_RO : RECEPTION_FALLBACK_RO,
-  );
-  await appendAgentMessage({
+  const reply = handingOff ? RECEPTION_HANDOFF_RO : RECEPTION_FALLBACK_RO;
+  const applied = await appendAgentMessage({
     practiceId: input.practiceId,
     conversationId: input.conversationId,
     body: reply,
@@ -562,5 +631,5 @@ export async function runReceptionAgent(
         }
       : { failedTurns },
   });
-  return reply;
+  return applied ? reply : null;
 }

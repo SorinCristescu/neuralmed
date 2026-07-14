@@ -64,13 +64,30 @@ const phone = () =>
 describe("tier2.tasks (TASK-053)", () => {
   it("agent handoff creates an assistant-visible task with conversation context", async () => {
     const clinic = await seedPractice();
+    const patientPhone = phone();
     const recorded = await recordInboundWhatsAppMessage({
       practiceId: clinic.practiceId,
-      patientPhone: phone(),
-      body: "vreau sa vorbesc cu cineva",
+      patientPhone,
+      body: "buna ziua",
       twilioSid: sid(),
     });
     if (recorded.duplicate) throw new Error("unexpected duplicate");
+
+    // Turn 1 is the deterministic disclosure greeting — no model involved.
+    const never = (async () => {
+      throw new Error("model must not run during disclosure");
+    }) as unknown as typeof runClaude;
+    const greeting = await runReceptionAgent(
+      { practiceId: clinic.practiceId, conversationId: recorded.conversationId },
+      { runClaudeFn: never },
+    );
+    expect(greeting).toContain("asistentul virtual");
+    await recordInboundWhatsAppMessage({
+      practiceId: clinic.practiceId,
+      patientPhone,
+      body: "vreau sa vorbesc cu cineva",
+      twilioSid: sid(),
+    });
 
     // Scripted model: immediate handoff.
     const scripted = (async () =>

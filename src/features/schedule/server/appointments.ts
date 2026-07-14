@@ -251,7 +251,11 @@ export async function listProviders(params: {
       and(
         eq(members.practiceId, params.practiceId),
         eq(members.role, "physician"),
-        ...(params.specialty ? [eq(members.specialty, params.specialty)] : []),
+        // Case-insensitive: the reception agent passes free text and a
+        // casing mismatch must not report "no such doctor".
+        ...(params.specialty
+          ? [sql`lower(${members.specialty}) = lower(${params.specialty})`]
+          : []),
       ),
     )
     .orderBy(members.displayName);
@@ -267,18 +271,43 @@ export function normalizePhone(phone: string): string {
   return phone.replace(/[^\d+]/g, "");
 }
 
+// Romanian mobiles arrive in two spellings of the same number — national
+// ("07…", staff typing) and E.164 ("+407…", the WhatsApp channel). Lookups
+// must try both; storage and locks use the canonical E.164 form. Non-RO
+// shapes stay as entered (never guess a country code).
+export function roPhoneVariants(phone: string): string[] {
+  const p = normalizePhone(phone);
+  const variants = new Set([p]);
+  if (/^\+40\d{9}$/.test(p)) variants.add(`0${p.slice(3)}`);
+  if (/^07\d{8}$/.test(p)) variants.add(`+4${p}`);
+  return [...variants];
+}
+
+// Outbound WhatsApp needs E.164; converts the national RO shape, passes
+// through anything already-international, refuses the rest.
+export function toRoE164(phone: string): string | null {
+  const p = normalizePhone(phone);
+  if (p.startsWith("+")) return p;
+  if (/^07\d{8}$/.test(p)) return `+4${p}`;
+  return null;
+}
+
 // Resolve a patient by phone within the practice-visible set, creating a
 // tier2 stub for an unknown number (PRD: booking from an unknown phone).
 async function resolvePatient(
   ctx: PracticeContext,
   patient: { name: string; phone: string },
 ): Promise<{ id: string } | ScheduleFailure> {
-  const phone = normalizePhone(patient.phone);
+  const raw = normalizePhone(patient.phone);
   const name = patient.name.trim();
   if (!name) return failure("VALIDATION", "Numele pacientului este obligatoriu.");
-  if (!/^\+?\d{6,15}$/.test(phone)) {
+  if (!/^\+?\d{6,15}$/.test(raw)) {
     return failure("VALIDATION", "Număr de telefon invalid.");
   }
+  // Store + lock the canonical E.164 spelling; look up under BOTH spellings
+  // so a staff-typed "07…" and the WhatsApp "+407…" resolve to one patient.
+  const phone = toRoE164(raw) ?? raw;
+  const variants = roPhoneVariants(raw);
 
   // Lookup + create-if-missing in ONE audited transaction. phone is a shared
   // contact key (a family shares a number), not an identity, so there is no
@@ -298,7 +327,9 @@ async function resolvePatient(
         sql`select pg_advisory_xact_lock(hashtext(${`${ctx.practiceId}:${phone}`}))`,
       );
       const found = (await tx.execute(sql`
-        select id from tier2.patients where phone = ${phone} limit 1
+        select id from tier2.patients
+        where phone in (${sql.join(variants.map((v) => sql`${v}`), sql`, `)})
+        limit 1
       `)) as unknown as { id: string }[];
       if (found.length > 0) return found[0].id;
       // App-generated id, NO RETURNING: with FORCE RLS, INSERT ... RETURNING

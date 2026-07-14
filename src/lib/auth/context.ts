@@ -18,6 +18,11 @@ export type PracticeContext = {
   // worker paths (Inngest, webhooks) construct contexts without a Clerk
   // session — the audit layer records "system" for those.
   clerkUserId?: string;
+  // EXPLICIT member-less brand, set only by systemPracticeContext. The
+  // audit layer records no member ONLY for branded contexts — an
+  // accidentally-empty memberId without the brand still fails closed on
+  // the audit uuid cast before any PHI is touched.
+  system?: true;
 };
 
 // Member-less SYSTEM actor (TASK-051): channel webhooks and their agent act
@@ -26,7 +31,7 @@ export type PracticeContext = {
 // policies deny — this context reaches only practice-scoped tables
 // (conversations, patients-as-registrar). Audited as actor "system".
 export function systemPracticeContext(practiceId: string): PracticeContext {
-  return { practiceId, memberId: "", memberRole: "" as MemberRole };
+  return { practiceId, memberId: "", memberRole: "" as MemberRole, system: true };
 }
 
 // Resolves the caller's practice context from Clerk (active org + user) and

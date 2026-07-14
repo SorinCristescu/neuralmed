@@ -18,7 +18,10 @@ export type ConversationMessage = {
 // Twilio WhatsApp 24-hour customer-service window (PRD § External deps):
 // free-form outbound is allowed only within 24h of the LAST PATIENT message;
 // everything else (reminders, follow-ups, re-engagement) must use a
-// pre-approved template. TASK-052 routes every outbound through this.
+// pre-approved template. NOT yet consulted by the send path — the sandbox
+// accepts freeform bodies, so messages.ts sends those; the production
+// ContentSid routing (required before GA, launch-checklist item) is what
+// must gate on this helper.
 export function outboundMessageKind(
   messages: ConversationMessage[],
   now: Date = new Date(),
@@ -42,6 +45,9 @@ export type ConversationState = {
   triage?: { matched: string; at: string };
   handoff?: { reason: string; at: string };
   failedTurns?: number;
+  // FR-016: set when the deterministic transparency greeting was delivered;
+  // no model turn runs on a thread without it.
+  transparencySent?: boolean;
 };
 
 export type LoadedConversation = {
@@ -84,23 +90,27 @@ export async function loadConversation(
 }
 
 // Append the agent's reply and merge state flags (failedTurns, handoff,
-// botFrozen) in one statement.
+// botFrozen) in one statement. Guarded against a freeze that landed while
+// the turn was in flight (phase-3 review): a thread frozen by triage/handoff
+// after the agent loaded it must NOT receive the stale reply — the guard is
+// in the UPDATE itself, so the check and the append are one atomic step.
+// Returns false when the append was refused; the caller stays silent.
 export async function appendAgentMessage(input: {
   practiceId: string;
   conversationId: string;
   body: string;
   stateDelta?: ConversationState;
-}): Promise<void> {
+}): Promise<boolean> {
   const delta = JSON.stringify(input.stateDelta ?? {});
-  await runWithAuditedSystemContext(
+  const rows = await runWithAuditedSystemContext(
     input.practiceId,
     {
       action: "conversation.write",
       resourceTable: "tier2.conversations",
       resourceId: input.conversationId,
     },
-    (tx) =>
-      tx.execute(sql`
+    async (tx) =>
+      (await tx.execute(sql`
         update tier2.conversations
         set messages = messages || jsonb_build_object(
               'role', 'agent', 'body', ${input.body}::text, 'ts', now()
@@ -108,8 +118,11 @@ export async function appendAgentMessage(input: {
             state = state || ${delta}::jsonb,
             last_message_at = now()
         where id = ${input.conversationId}
-      `),
+          and not coalesce((state->>'botFrozen')::boolean, false)
+        returning id
+      `)) as unknown as { id: string }[],
   );
+  return rows.length > 0;
 }
 
 // Append an inbound patient message to its thread, creating the thread on

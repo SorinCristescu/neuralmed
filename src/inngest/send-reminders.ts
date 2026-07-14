@@ -5,6 +5,7 @@ import {
   sendPracticeWhatsApp,
   type OutboundTransport,
 } from "@/features/reception/server/messages";
+import { toRoE164 } from "@/features/schedule/server/appointments";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 
@@ -97,10 +98,14 @@ export async function sendDueReminders(
   // T-2 first, so its T-24 back-stamp shields the T-24 claim below.
   for (const kind of ["t2", "t24"] as const) {
     for (const claimed of await claimWindow(kind, nowIso)) {
-      const phone = await patientPhone(claimed.practice_id, claimed.patient_ref);
+      const stored = await patientPhone(claimed.practice_id, claimed.patient_ref);
+      // WhatsApp addressing needs E.164 — convert staff-typed national
+      // numbers ("07…" → "+407…"); an unconvertible number can never
+      // deliver, so it stays stamped (no point retrying) and is logged.
+      const phone = stored ? toRoE164(stored) : null;
       if (!phone) {
         console.warn(
-          `[reminders] appointment ${claimed.id}: patient has no phone — skipped`,
+          `[reminders] appointment ${claimed.id}: no deliverable phone — skipped`,
         );
         continue;
       }
@@ -121,12 +126,24 @@ export async function sendDueReminders(
         );
         if (ok) sent[kind]++;
       } catch (err) {
-        // Claimed but not delivered — surfaced for alerting, never retried
-        // blindly (the stamp is the idempotency contract).
+        // Delivery FAILED (transport error, e.g. a template-window
+        // rejection) — revert this window's stamp so the next cron run
+        // retries instead of silently losing the reminder for good
+        // (phase-3 review). Only the claimed column reverts: a T-2
+        // failure keeps its T-24 back-stamp, so a retry can never send a
+        // stale "tomorrow" message. Crash-between-send-and-revert still
+        // errs on at-most-once, as designed.
         console.error(
-          `[reminders] send failed for appointment ${claimed.id}:`,
+          `[reminders] send failed for appointment ${claimed.id} — will retry next run:`,
           err instanceof Error ? err.message : err,
         );
+        const stampColumn =
+          kind === "t2"
+            ? sql`reminder_t2_sent_at = null`
+            : sql`reminder_t24_sent_at = null`;
+        await db1.execute(sql`
+          update tier1.appointments set ${stampColumn} where id = ${claimed.id}
+        `);
       }
     }
   }
