@@ -9,6 +9,7 @@ import type {
   Icd10Selection,
   MedicationLine,
 } from "@/lib/ai/extraction/extract";
+import { bumpFormularyUse } from "@/features/medicines/server/formulary";
 import { resolveMedicineAt } from "@/features/medicines/server/resolve";
 import { recordPrescribedCims } from "@/features/medicines/sync/prescribed-count";
 import { canonicalFieldText, computeEditDistance } from "@/lib/text/edit-distance";
@@ -283,6 +284,12 @@ export async function confirmNoteForContext(
   // note is already durably confirmed, so a counter miss never blocks care.
   if (written.prescribedCims.length > 0) {
     await recordPrescribedCims(written.prescribedCims).catch(() => {});
+    // What the physician actually prescribes rises in THEIR own list (§7.4).
+    await bumpFormularyUse(
+      ctx.practiceId,
+      ctx.memberId,
+      written.prescribedCims,
+    ).catch(() => {});
   }
   return { ok: true, noteId: written.noteId, editDistance: written.editDistance };
 }

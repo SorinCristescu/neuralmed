@@ -454,3 +454,32 @@ export const medicineRcp = tier1.table(
   },
   (t) => [unique().on(t.cimCode, t.sha256)],
 );
+
+// Specialty ranking hint (0023) — SUGGESTION ONLY, never a filter (§7.3-7.4,
+// §2.8/§2.10). Seeded from ATC; reorders search, never restricts it.
+export const medicineSpecialtyHint = tier1.table(
+  "medicine_specialty_hint",
+  {
+    cimCode: text("cim_code")
+      .notNull()
+      .references(() => medicines.cimCode),
+    specialty: text("specialty").notNull(),
+    weight: numeric("weight", { precision: 4, scale: 3 }).notNull().default("0.5"),
+    derivedFrom: text("derived_from").notNull(), // atc_heuristic | usage | manual
+  },
+  (t) => [primaryKey({ columns: [t.cimCode, t.specialty] })],
+);
+
+// Per-practice formulary (0023). physician_id NULL = practice-wide; set =
+// personal. Uniqueness is enforced by two partial indexes in the migration.
+export const practiceFormulary = tier1.table("practice_formulary", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  practiceId: uuid("practice_id").notNull(),
+  cimCode: text("cim_code")
+    .notNull()
+    .references(() => medicines.cimCode),
+  physicianId: uuid("physician_id"),
+  pinned: boolean("pinned").notNull().default(false),
+  useCount: integer("use_count").notNull().default(0),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+});

@@ -39,9 +39,24 @@ export async function searchMedicines(
       error: { code: "VALIDATION", message: "Căutare prea scurtă." },
     };
   }
-  await getPracticeContext(); // members only; the nomenclature is shared
-  return { ok: true, data: await queryMedicines(parsed.data.q, parsed.data.limit ?? 20) };
+  const ctx = await getPracticeContext(); // members only; the nomenclature is shared
+  return {
+    ok: true,
+    data: await queryMedicines(parsed.data.q, parsed.data.limit ?? 20, {
+      practiceId: ctx.practiceId,
+      physicianId: ctx.memberId,
+    }),
+  };
 }
+
+// Optional per-caller ranking context (brief §7.4). Affects ORDER only — the
+// WHERE clause NEVER references it, so search always returns the full
+// nomenclator regardless of specialty (§2.8, asserted in tests).
+export type RankContext = {
+  practiceId: string;
+  physicianId: string | null;
+  specialty?: string | null;
+};
 
 // Pure query core (no auth) — the testable seam, mirroring the repo's
 // ...ForContext split. Dual-name search + attribution, reads tier1.medicines
@@ -49,25 +64,43 @@ export async function searchMedicines(
 export async function queryMedicines(
   q: string,
   limit: number,
+  rank?: RankContext,
 ): Promise<{ hits: MedicineHit[]; meta: MedicinesSearchMeta }> {
+  // Formulary/specialty ranking signals, LEFT JOINed so they only reorder —
+  // a medicine absent from the formulary still ranks (its signals are 0).
+  const practiceId = rank?.practiceId ?? null;
+  const physicianId = rank?.physicianId ?? null;
+  const specialty = rank?.specialty ?? null;
   const rows = await db1.execute(sql`
-    SELECT cim_code, commercial_name, dci, concentration, pharm_form
-    FROM tier1.medicines
-    WHERE active = true
+    SELECT m.cim_code, m.commercial_name, m.dci, m.concentration, m.pharm_form
+    FROM tier1.medicines m
+    LEFT JOIN tier1.practice_formulary f
+      ON f.cim_code = m.cim_code
+     AND f.practice_id = ${practiceId}::uuid
+     AND (f.physician_id = ${physicianId}::uuid OR f.physician_id IS NULL)
+    LEFT JOIN tier1.medicine_specialty_hint h
+      ON h.cim_code = m.cim_code AND h.specialty = ${specialty}
+    WHERE m.active = true
       AND (
-        public.f_unaccent(commercial_name) ILIKE public.f_unaccent(CAST(${"%" + q + "%"} AS text))
-        OR public.f_unaccent(coalesce(dci,'')) ILIKE public.f_unaccent(CAST(${"%" + q + "%"} AS text))
-        OR public.f_unaccent(commercial_name) OPERATOR(public.%) public.f_unaccent(CAST(${q} AS text))
-        OR public.f_unaccent(coalesce(dci,'')) OPERATOR(public.%) public.f_unaccent(CAST(${q} AS text))
+        public.f_unaccent(m.commercial_name) ILIKE public.f_unaccent(CAST(${"%" + q + "%"} AS text))
+        OR public.f_unaccent(coalesce(m.dci,'')) ILIKE public.f_unaccent(CAST(${"%" + q + "%"} AS text))
+        OR public.f_unaccent(m.commercial_name) OPERATOR(public.%) public.f_unaccent(CAST(${q} AS text))
+        OR public.f_unaccent(coalesce(m.dci,'')) OPERATOR(public.%) public.f_unaccent(CAST(${q} AS text))
       )
+    GROUP BY m.cim_code, m.commercial_name, m.dci, m.concentration, m.pharm_form
     ORDER BY
-      (public.f_unaccent(commercial_name) ILIKE public.f_unaccent(CAST(${q + "%"} AS text))) DESC,
-      (public.f_unaccent(coalesce(dci,'')) ILIKE public.f_unaccent(CAST(${q + "%"} AS text))) DESC,
+      -- Curation first, then learned usage, then the specialty hint, then
+      -- text relevance. Ranking only — never a filter (§2.8).
+      bool_or(f.pinned) DESC NULLS LAST,
+      coalesce(max(f.use_count), 0) DESC,
+      coalesce(max(h.weight), 0) DESC,
+      (public.f_unaccent(m.commercial_name) ILIKE public.f_unaccent(CAST(${q + "%"} AS text))) DESC,
+      (public.f_unaccent(coalesce(m.dci,'')) ILIKE public.f_unaccent(CAST(${q + "%"} AS text))) DESC,
       GREATEST(
-        public.similarity(public.f_unaccent(commercial_name), public.f_unaccent(CAST(${q} AS text))),
-        public.similarity(public.f_unaccent(coalesce(dci,'')), public.f_unaccent(CAST(${q} AS text)))
+        public.similarity(public.f_unaccent(m.commercial_name), public.f_unaccent(CAST(${q} AS text))),
+        public.similarity(public.f_unaccent(coalesce(m.dci,'')), public.f_unaccent(CAST(${q} AS text)))
       ) DESC,
-      commercial_name
+      m.commercial_name
     LIMIT ${limit}
   `);
 

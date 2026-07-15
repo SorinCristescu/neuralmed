@@ -7,6 +7,7 @@ import {
   isMedicinesOperator,
   resolveAnomaly,
 } from "@/features/medicines/server/anomalies";
+import { setPinned } from "@/features/medicines/server/formulary";
 import { getPracticeContext } from "@/lib/auth/context";
 
 // Clerk+Zod boundary over the anomaly queue core. The queue is
@@ -34,5 +35,32 @@ export async function resolveMedicinesAnomaly(
     return result.ok ? { ok: true } : { ok: false, error: result.error };
   } catch {
     return { ok: false, error: "Acțiunea a eșuat." };
+  }
+}
+
+const pinSchema = z.object({
+  cimCode: z.string().trim().min(1).max(40),
+  pinned: z.boolean(),
+  scope: z.enum(["personal", "practice"]).default("personal"),
+});
+
+// Pin/unpin a medicine in the formulary (brief §7.4). A pin is curation that
+// outranks both usage and the specialty heuristic — never a filter.
+export async function pinMedicine(
+  input: z.infer<typeof pinSchema>,
+): Promise<{ ok: boolean }> {
+  const parsed = pinSchema.safeParse(input);
+  if (!parsed.success) return { ok: false };
+  try {
+    const ctx = await getPracticeContext();
+    await setPinned(
+      ctx.practiceId,
+      parsed.data.scope === "practice" ? null : ctx.memberId,
+      parsed.data.cimCode,
+      parsed.data.pinned,
+    );
+    return { ok: true };
+  } catch {
+    return { ok: false };
   }
 }

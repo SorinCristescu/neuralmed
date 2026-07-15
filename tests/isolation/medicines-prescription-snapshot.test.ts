@@ -131,6 +131,8 @@ afterAll(async () => {
   await db1.execute(sql`DELETE FROM tier1.medicine_prices WHERE cim_code = ${CIM}`);
   await db1.execute(sql`DELETE FROM tier1.medicine_reimbursement WHERE cim_code = ${CIM}`);
   await db1.execute(sql`DELETE FROM tier1.medicine_prescription_stats WHERE cim_code = ${CIM}`);
+  // Confirm now bumps the formulary (§7.4) — clear the FK before the medicine.
+  await db1.execute(sql`DELETE FROM tier1.practice_formulary WHERE cim_code = ${CIM}`);
   await db1.execute(sql`DELETE FROM tier1.medicines WHERE cim_code = ${CIM}`);
 });
 
