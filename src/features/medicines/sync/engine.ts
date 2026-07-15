@@ -15,6 +15,13 @@ import { SOURCE_CONFIGS, type MedSource } from "../sources";
 import { sha256Hex } from "./fingerprint";
 import { parseXlsx } from "./parse";
 import {
+  classifyAnmdmr,
+  classifyPrices,
+  classifyReimbursement,
+  type Anomaly,
+} from "./classify";
+import { prescribedCimsAmong } from "./prescribed-count";
+import {
   diffScd2,
   normalizeDate,
   normalizeNumber,
@@ -53,6 +60,17 @@ export type SyncDeps = {
    * the LISTING/ordinance, never from the fetch date (§4.5).
    */
   validFrom?: string;
+  /**
+   * Skip §4.3 classification and apply unconditionally. Set ONLY by the
+   * anomaly-resolution path (a human explicitly approved this snapshot).
+   */
+  force?: boolean;
+  /**
+   * TEST-ONLY: fixed baseline for row_count_drop instead of the last
+   * applied run's rows_in (keeps fixture-sized tests hermetic on a shared
+   * DB). `null` disables the check, as on a bootstrap sync.
+   */
+  previousRowsIn?: number | null;
 };
 
 export type SyncOutcome =
@@ -353,10 +371,14 @@ async function runPipeline(
     .where(eq(medSourceSnapshot.id, snapshot.id));
 
   const result = await applyForSource(runId, source, snapshot.id, parsed.rows, deps);
-  await db1
-    .update(medSourceSnapshot)
-    .set({ status: result.outcome === "applied" ? "applied" : "failed" })
-    .where(eq(medSourceSnapshot.id, snapshot.id));
+  if (result.outcome !== "escalated") {
+    // Escalated snapshots STAY 'parsed' — staged, awaiting a human decision
+    // (applyStagedSnapshot). Applied/failed are terminal states.
+    await db1
+      .update(medSourceSnapshot)
+      .set({ status: result.outcome === "applied" ? "applied" : "failed" })
+      .where(eq(medSourceSnapshot.id, snapshot.id));
+  }
   return result;
 }
 
@@ -367,7 +389,7 @@ async function applyForSource(
   rows: Record<string, string>[],
   deps: SyncDeps,
 ): Promise<SyncResult> {
-  if (source === "anmdmr") return applyAnmdmr(runId, rows, deps);
+  if (source === "anmdmr") return applyAnmdmr(runId, snapshotId, rows, deps);
   if (source === "canamed") return applyCanamed(runId, snapshotId, rows, deps);
   return applyCnas(runId, snapshotId, rows, deps);
 }
@@ -382,6 +404,71 @@ async function escalate(
   await writeAnomaly(runId, kind, payload);
   await finishRun(runId, "escalated", rowsIn === undefined ? {} : { rowsIn });
   return { runId, outcome: "escalated", anomalies: [kind] };
+}
+
+// §4.3: ANY anomaly → stage + escalate, DO NOT apply. The snapshot stays
+// 'parsed' (staged); a human resolution re-applies it via applyStagedSnapshot.
+async function escalateMany(
+  runId: string,
+  snapshotId: string,
+  anomalies: Anomaly[],
+  rowsIn: number,
+  extra: Record<string, unknown> = {},
+): Promise<SyncResult> {
+  for (const a of anomalies) {
+    await writeAnomaly(runId, a.kind, { ...a.payload, ...extra, snapshotId });
+  }
+  await finishRun(runId, "escalated", { rowsIn });
+  return { runId, outcome: "escalated", anomalies: anomalies.map((a) => a.kind) };
+}
+
+async function previousAppliedRowsIn(source: MedSource): Promise<number | null> {
+  const rows = await db1
+    .select({ rowsIn: medSyncRun.rowsIn })
+    .from(medSyncRun)
+    .where(sql`${medSyncRun.source} = ${source} AND ${medSyncRun.outcome} = 'applied'`)
+    .orderBy(sql`${medSyncRun.startedAt} DESC`)
+    .limit(1);
+  return rows[0]?.rowsIn ?? null;
+}
+
+// Human-approved re-apply for an escalated snapshot (anomaly resolution
+// 'apply'): reload the STAGED rows — exactly what was fetched and parsed —
+// and run the same apply path with classification skipped.
+export async function applyStagedSnapshot(
+  source: MedSource,
+  snapshotId: string,
+  opts: { validFrom?: string } = {},
+): Promise<SyncResult> {
+  const staged = await db1
+    .select({ raw: medStagingRaw.raw, sourceRow: medStagingRaw.sourceRow })
+    .from(medStagingRaw)
+    .where(eq(medStagingRaw.snapshotId, snapshotId))
+    .orderBy(medStagingRaw.sourceRow);
+  if (staged.length === 0) {
+    throw new Error(`No staged rows for snapshot ${snapshotId}`);
+  }
+  const rows = staged.map((s) => s.raw as Record<string, string>);
+  const runId = await startRun(source);
+  try {
+    const result = await applyForSource(runId, source, snapshotId, rows, {
+      getBytes: () => {
+        throw new Error("unreachable: staged apply");
+      },
+      force: true,
+      validFrom: opts.validFrom,
+    });
+    if (result.outcome === "applied") {
+      await db1
+        .update(medSourceSnapshot)
+        .set({ status: "applied" })
+        .where(eq(medSourceSnapshot.id, snapshotId));
+    }
+    return result;
+  } catch (err) {
+    await finishRun(runId, "failed", { error: String(err) }).catch(() => {});
+    throw err;
+  }
 }
 
 // Join-key integrity (§1): the CIM code is canonical. A price/reimbursement
@@ -401,6 +488,7 @@ async function findUnknownCims(cims: string[]): Promise<string[]> {
 
 async function applyAnmdmr(
   runId: string,
+  snapshotId: string,
   rows: Record<string, string>[],
   deps: SyncDeps,
 ): Promise<SyncResult> {
@@ -425,8 +513,32 @@ async function applyAnmdmr(
 
   const diff = await diffMedicines(normalized, deps.scopeCimCodes);
 
-  // Change classification (§4.3) — completed in Phase C; Phase A treats
-  // identity churn as routine.
+  // §4.3 classification: any anomaly stages + escalates, nothing applies.
+  if (!deps.force) {
+    const anomalies = classifyAnmdmr({
+      added: diff.added.length,
+      changed: diff.changed.map((c) => ({
+        cimCode: c.after.cimCode,
+        beforeStatus: c.before.appStatus,
+        afterStatus: c.after.appStatus,
+      })),
+      removedCims: diff.removed.map((r) => r.cimCode),
+      prescribedRemovedCims: await prescribedCimsAmong(
+        diff.removed.map((r) => r.cimCode),
+      ),
+      rowsIn: rows.length,
+      previousRowsIn:
+        deps.previousRowsIn !== undefined
+          ? deps.previousRowsIn
+          : await previousAppliedRowsIn("anmdmr"),
+      hadPriorState:
+        diff.unchanged + diff.changed.length + diff.removed.length > 0,
+      tolerances: SOURCE_CONFIGS.anmdmr.tolerances,
+    });
+    if (anomalies.length > 0) {
+      return escalateMany(runId, snapshotId, anomalies, rows.length);
+    }
+  }
 
   const now = new Date();
   await db1.transaction(async (tx) => {
@@ -578,7 +690,37 @@ async function applyCanamed(
     throw err;
   }
 
-  // Price-change classification (§4.3 price_jump) lands in Phase C.
+  // §4.3 classification: price jumps beyond tolerance, mass change, row drop.
+  if (!deps.force) {
+    const openByKey = new Map(openRows.map((o) => [o.key, o]));
+    const jumps: { cimCode: string; field: string; from: number; to: number }[] = [];
+    for (const r of incoming) {
+      const open = openByKey.get(r.key);
+      if (!open) continue;
+      for (const field of ["priceProducer", "priceWholesale", "priceRetail"] as const) {
+        const from = open.values[field];
+        const to = r.values[field];
+        if (from !== null && to !== null && from !== to) {
+          jumps.push({ cimCode: r.key, field, from, to });
+        }
+      }
+    }
+    const anomalies = classifyPrices({
+      jumps,
+      changedTotal:
+        plan.opens.length + plan.closes.length + plan.corrections.length,
+      rowsIn: rows.length,
+      previousRowsIn:
+        deps.previousRowsIn !== undefined
+          ? deps.previousRowsIn
+          : await previousAppliedRowsIn("canamed"),
+      hadPriorState: openRows.length > 0,
+      tolerances: SOURCE_CONFIGS.canamed.tolerances,
+    });
+    if (anomalies.length > 0) {
+      return escalateMany(runId, snapshotId, anomalies, rows.length);
+    }
+  }
 
   const toRow = (r: Scd2Incoming<PriceValues>) => ({
     cimCode: r.key,
@@ -727,6 +869,25 @@ async function applyCnas(
       );
     }
     throw err;
+  }
+
+  // §4.3: reimbursement updates are routine; volume guards still apply.
+  if (!deps.force) {
+    const anomalies = classifyReimbursement({
+      changedTotal:
+        plan.opens.length + plan.closes.length + plan.corrections.length,
+      rowsIn: rows.length,
+      previousRowsIn:
+        deps.previousRowsIn !== undefined
+          ? deps.previousRowsIn
+          : await previousAppliedRowsIn("cnas"),
+      hadPriorState: openRows.length > 0,
+      tolerances: SOURCE_CONFIGS.cnas.tolerances,
+    });
+    if (anomalies.length > 0) {
+      // validFrom rides along so a human 'apply' can replay the ordinance.
+      return escalateMany(runId, snapshotId, anomalies, rows.length, { validFrom });
+    }
   }
 
   const toRow = (r: Scd2Incoming<ReimbValues>) => {

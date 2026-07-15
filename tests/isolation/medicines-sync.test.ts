@@ -26,6 +26,7 @@ const deps = (bytes: Uint8Array): SyncDeps => ({
   getBytes: async () => ({ bytes, sourceUrl: "fixture://anmdmr" }),
   uploadRaw: async () => null,
   scopeCimCodes: CIMS,
+  previousRowsIn: null, // hermetic: don't compare fixture sizes to real runs
 });
 
 const V1: AnmdmrFixtureRow[] = [

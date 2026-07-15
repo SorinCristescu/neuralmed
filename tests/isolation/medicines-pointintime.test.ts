@@ -25,6 +25,7 @@ const deps = (bytes: Uint8Array, extra: Partial<SyncDeps> = {}): SyncDeps => ({
   getBytes: async () => ({ bytes, sourceUrl: `fixture://pit-${randomUUID()}` }),
   uploadRaw: async () => null,
   scopeCimCodes: [CIM],
+  previousRowsIn: null, // hermetic: don't compare fixture sizes to real runs
   ...extra,
 });
 

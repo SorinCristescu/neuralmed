@@ -1,4 +1,5 @@
 import { fetchSource, runMedicinesSync } from "@/features/medicines/sync/engine";
+import { notifyEscalation } from "@/features/medicines/sync/notify";
 import { db1 } from "@/lib/db/tier1/client";
 import { medSyncRun } from "@/lib/db/tier1/schema";
 
@@ -23,8 +24,10 @@ export const syncCanamed = inngest.createFunction(
     },
   },
   async ({ step }) => {
-    return step.run("sync", () =>
+    const result = await step.run("sync", () =>
       runMedicinesSync("canamed", { getBytes: () => fetchSource("canamed") }),
     );
+    await step.run("notify", () => notifyEscalation("canamed", result));
+    return result;
   },
 );

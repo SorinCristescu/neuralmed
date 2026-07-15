@@ -8,6 +8,7 @@ import {
   jsonb,
   numeric,
   pgSchema,
+  primaryKey,
   smallint,
   text,
   time,
@@ -415,3 +416,17 @@ export const medSyncAnomaly = tier1.table("med_sync_anomaly", {
     .notNull()
     .defaultNow(),
 });
+
+// Anonymous prescription aggregate (0021): cim × month × count, maintained
+// by the confirm flow. The medicines sync reads THIS, never tier2 (§11).
+export const medicinePrescriptionStats = tier1.table(
+  "medicine_prescription_stats",
+  {
+    cimCode: text("cim_code")
+      .notNull()
+      .references(() => medicines.cimCode),
+    month: date("month").notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.cimCode, t.month] })],
+);
