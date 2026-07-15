@@ -1,8 +1,11 @@
 import { auth, clerkClient } from "@clerk/nextjs/server";
+import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 
 import {
   isSuperAdmin,
+  platformCaps,
+  type PlatformCaps,
   type PlatformRole,
 } from "@/lib/auth/platform-capabilities";
 import { db1 } from "@/lib/db/tier1/client";
@@ -64,4 +67,18 @@ export async function getPlatformContext(): Promise<PlatformContext | null> {
     isSuperAdmin: false,
     platformRole: staff.platformRole as PlatformRole,
   };
+}
+
+// Page-level authorization for a capability-scoped platform route. The layout
+// gates "is a platform staffer at all"; this gates "has THIS capability" —
+// nav hiding is UX only, this is the real enforcement (a marketer who types
+// /clients, a financial who types /users). notFound() so a staffer without
+// the capability cannot even tell the route exists. Every capability-scoped
+// platform page/action calls this at its top.
+export async function requirePlatformCap(
+  cap: keyof PlatformCaps,
+): Promise<PlatformContext> {
+  const ctx = await getPlatformContext();
+  if (!ctx || !platformCaps(ctx)[cap]) notFound();
+  return ctx;
 }

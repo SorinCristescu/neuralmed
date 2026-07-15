@@ -1,9 +1,11 @@
 import { ClientsTable } from "@/components/features/platform/ClientsTable";
 import { listClients } from "@/features/platform/server/clients";
+import { requirePlatformCap } from "@/lib/auth/platform-context";
 
 export const metadata = { title: "Clienți" };
 
 export default async function ClientsPage() {
+  await requirePlatformCap("clients");
   const clients = await listClients();
 
   return (

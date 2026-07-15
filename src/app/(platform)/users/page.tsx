@@ -1,5 +1,6 @@
 import { UserAccountsTable } from "@/components/features/platform/UserAccountsTable";
 import { listUserAccounts } from "@/features/accounts/server/user-accounts";
+import { requirePlatformCap } from "@/lib/auth/platform-context";
 
 export const metadata = { title: "Utilizatori" };
 
@@ -12,6 +13,7 @@ export default async function UsersPage({
 }: {
   searchParams: Promise<{ q?: string; status?: string; sort?: string }>;
 }) {
+  await requirePlatformCap("users");
   const { q, status, sort } = await searchParams;
   const users = await listUserAccounts({
     q: q || undefined,
