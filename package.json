@@ -9,7 +9,8 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:isolation": "vitest run --config vitest.isolation.config.ts",
-    "gen:voice": "node --env-file=.env.local --import tsx scripts/generate-voice.ts"
+    "gen:voice": "node --env-file=.env.local --import tsx scripts/generate-voice.ts",
+    "db:studio": "node --env-file=.env.local ./node_modules/drizzle-kit/bin.cjs studio"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.110.0",

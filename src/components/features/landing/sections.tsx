@@ -72,7 +72,7 @@ export function HeroSection({ onToggleSound }: { onToggleSound: () => void }) {
       <div data-rv className="relative z-2 mb-6.5">
         <SectionChip
           number="01"
-          labelRo="Ai nevoie ne un assitent?"
+          labelRo="Ai nevoie de un asitent?"
           labelEn="Application"
         />
       </div>

@@ -31,7 +31,12 @@ export type PracticeContext = {
 // policies deny — this context reaches only practice-scoped tables
 // (conversations, patients-as-registrar). Audited as actor "system".
 export function systemPracticeContext(practiceId: string): PracticeContext {
-  return { practiceId, memberId: "", memberRole: "" as MemberRole, system: true };
+  return {
+    practiceId,
+    memberId: "",
+    memberRole: "" as MemberRole,
+    system: true,
+  };
 }
 
 // Resolves the caller's practice context from Clerk (active org + user) and
