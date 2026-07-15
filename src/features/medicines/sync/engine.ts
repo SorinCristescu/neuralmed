@@ -6,12 +6,22 @@ import {
   medStagingRaw,
   medSyncAnomaly,
   medSyncRun,
+  medicinePrices,
+  medicineReimbursement,
   medicines,
 } from "@/lib/db/tier1/schema";
 
 import { SOURCE_CONFIGS, type MedSource } from "../sources";
 import { sha256Hex } from "./fingerprint";
 import { parseXlsx } from "./parse";
+import {
+  diffScd2,
+  normalizeDate,
+  normalizeNumber,
+  Scd2BackdatedError,
+  type Scd2Incoming,
+  type Scd2Open,
+} from "./scd2";
 
 // The ingestion pipeline (brief §4.1): fetch → hash → fingerprint → stage →
 // diff → classify → apply, with the §2 invariants enforced structurally:
@@ -38,6 +48,11 @@ export type SyncDeps = {
    * can't deactivate the rest of the shared dev database.
    */
   scopeCimCodes?: string[];
+  /**
+   * CNAS only: validity date of the ordinance being ingested — derived from
+   * the LISTING/ordinance, never from the fetch date (§4.5).
+   */
+  validFrom?: string;
 };
 
 export type SyncOutcome =
@@ -353,8 +368,35 @@ async function applyForSource(
   deps: SyncDeps,
 ): Promise<SyncResult> {
   if (source === "anmdmr") return applyAnmdmr(runId, rows, deps);
-  // canamed / cnas land in Phase B.
-  throw new Error(`Apply for source '${source}' not implemented yet`);
+  if (source === "canamed") return applyCanamed(runId, snapshotId, rows, deps);
+  return applyCnas(runId, snapshotId, rows, deps);
+}
+
+// Shared escalation shorthand: anomaly row + escalated run, nothing applied.
+async function escalate(
+  runId: string,
+  kind: string,
+  payload: Record<string, unknown>,
+  rowsIn?: number,
+): Promise<SyncResult> {
+  await writeAnomaly(runId, kind, payload);
+  await finishRun(runId, "escalated", rowsIn === undefined ? {} : { rowsIn });
+  return { runId, outcome: "escalated", anomalies: [kind] };
+}
+
+// Join-key integrity (§1): the CIM code is canonical. A price/reimbursement
+// row for a CIM the nomenclator doesn't know is escalated, never dropped.
+async function findUnknownCims(cims: string[]): Promise<string[]> {
+  const unique = [...new Set(cims)];
+  const known = new Set<string>();
+  for (const batch of chunk(unique, 1000)) {
+    const rows = await db1
+      .select({ cimCode: medicines.cimCode })
+      .from(medicines)
+      .where(inArray(medicines.cimCode, batch));
+    for (const r of rows) known.add(r.cimCode);
+  }
+  return unique.filter((c) => !known.has(c));
 }
 
 async function applyAnmdmr(
@@ -437,6 +479,301 @@ async function applyAnmdmr(
     rowsAdded: counts.added,
     rowsChanged: counts.changed,
     rowsRemoved: counts.removed,
+  });
+  return { runId, outcome: "applied", anomalies: [], counts };
+}
+
+// ── CANAMED: SCD2 price versions ───────────────────────────────────────────
+
+type PriceValues = {
+  priceProducer: number | null;
+  priceWholesale: number | null;
+  priceRetail: number | null;
+};
+
+const asNum = (v: string | null): number | null => (v === null ? null : Number(v));
+
+async function applyCanamed(
+  runId: string,
+  snapshotId: string,
+  rows: Record<string, string>[],
+  deps: SyncDeps,
+): Promise<SyncResult> {
+  const incoming: Scd2Incoming<PriceValues>[] = [];
+  const invalid: { row: number; reason: string }[] = [];
+  rows.forEach((raw, i) => {
+    const cim = (raw.cimCode ?? "").trim();
+    const validFrom = normalizeDate(raw.validFrom ?? "");
+    const producer = normalizeNumber(raw.priceProducer ?? "");
+    const wholesale = normalizeNumber(raw.priceWholesale ?? "");
+    const retail = normalizeNumber(raw.priceRetail ?? "");
+    if (!cim) invalid.push({ row: i + 2, reason: "cim_code lipsă" });
+    else if (!validFrom) invalid.push({ row: i + 2, reason: "dată valabilitate invalidă" });
+    else if (producer === undefined || wholesale === undefined || retail === undefined)
+      invalid.push({ row: i + 2, reason: "preț nenumeric" });
+    else
+      incoming.push({
+        key: cim,
+        validFrom,
+        values: {
+          priceProducer: asNum(producer),
+          priceWholesale: asNum(wholesale),
+          priceRetail: asNum(retail),
+        },
+      });
+  });
+  if (invalid.length > 0) {
+    return escalate(
+      runId,
+      "parse_error",
+      { source: "canamed", invalidRows: invalid.slice(0, 50), invalidCount: invalid.length },
+      rows.length,
+    );
+  }
+
+  const unknown = await findUnknownCims(incoming.map((r) => r.key));
+  if (unknown.length > 0) {
+    return escalate(
+      runId,
+      "parse_error",
+      { source: "canamed", reason: "cim necunoscut în nomenclator", unknownCims: unknown.slice(0, 50), unknownCount: unknown.length },
+      rows.length,
+    );
+  }
+
+  const openRows: Scd2Open<PriceValues>[] = [];
+  for (const batch of chunk([...new Set(incoming.map((r) => r.key))], 1000)) {
+    const found = await db1
+      .select()
+      .from(medicinePrices)
+      .where(
+        sql`${inArray(medicinePrices.cimCode, batch)} AND ${medicinePrices.validTo} IS NULL`,
+      );
+    for (const r of found) {
+      openRows.push({
+        id: r.id,
+        key: r.cimCode,
+        validFrom: r.validFrom,
+        values: {
+          priceProducer: asNum(r.priceProducer),
+          priceWholesale: asNum(r.priceWholesale),
+          priceRetail: asNum(r.priceRetail),
+        },
+      });
+    }
+  }
+
+  let plan;
+  try {
+    plan = diffScd2(incoming, openRows);
+  } catch (err) {
+    if (err instanceof Scd2BackdatedError) {
+      return escalate(
+        runId,
+        "parse_error",
+        { source: "canamed", reason: "versiune retrodatată", key: err.key, incomingFrom: err.incomingFrom, openFrom: err.openFrom },
+        rows.length,
+      );
+    }
+    throw err;
+  }
+
+  // Price-change classification (§4.3 price_jump) lands in Phase C.
+
+  const toRow = (r: Scd2Incoming<PriceValues>) => ({
+    cimCode: r.key,
+    priceProducer: r.values.priceProducer?.toString() ?? null,
+    priceWholesale: r.values.priceWholesale?.toString() ?? null,
+    priceRetail: r.values.priceRetail?.toString() ?? null,
+    validFrom: r.validFrom,
+    snapshotId,
+  });
+  await db1.transaction(async (tx) => {
+    await deps.duringApply?.();
+    for (const c of plan.closes) {
+      await tx
+        .update(medicinePrices)
+        .set({ validTo: c.validTo })
+        .where(eq(medicinePrices.id, c.id));
+    }
+    for (const c of plan.corrections) {
+      await tx
+        .update(medicinePrices)
+        .set({
+          priceProducer: c.values.priceProducer?.toString() ?? null,
+          priceWholesale: c.values.priceWholesale?.toString() ?? null,
+          priceRetail: c.values.priceRetail?.toString() ?? null,
+          snapshotId,
+        })
+        .where(eq(medicinePrices.id, c.id));
+    }
+    for (const batch of chunk(plan.opens, 500)) {
+      await tx.insert(medicinePrices).values(batch.map(toRow));
+    }
+  });
+
+  const counts = {
+    rowsIn: rows.length,
+    added: plan.opens.length,
+    changed: plan.closes.length + plan.corrections.length,
+    removed: 0,
+  };
+  await finishRun(runId, "applied", {
+    rowsIn: counts.rowsIn,
+    rowsAdded: counts.added,
+    rowsChanged: counts.changed,
+    rowsRemoved: 0,
+  });
+  return { runId, outcome: "applied", anomalies: [], counts };
+}
+
+// ── CNAS: SCD2 reimbursement versions (valid_from = ordinance date, §4.5) ──
+
+const SUBLISTS = new Set(["A", "B", "C1", "C2", "C3", "D", "E1", "E2"]);
+
+type ReimbValues = {
+  referencePrice: number | null;
+  copayPercent: number | null;
+};
+
+async function applyCnas(
+  runId: string,
+  snapshotId: string,
+  rows: Record<string, string>[],
+  deps: SyncDeps,
+): Promise<SyncResult> {
+  const validFrom = deps.validFrom && normalizeDate(deps.validFrom);
+  if (!validFrom) {
+    return escalate(
+      runId,
+      "parse_error",
+      { source: "cnas", reason: "dată de valabilitate a ordinului lipsă/invalidă (§4.5)" },
+      rows.length,
+    );
+  }
+
+  const incoming: Scd2Incoming<ReimbValues>[] = [];
+  const invalid: { row: number; reason: string }[] = [];
+  rows.forEach((raw, i) => {
+    const cim = (raw.cimCode ?? "").trim();
+    const sublist = (raw.sublist ?? "").trim().toUpperCase();
+    const referencePrice = normalizeNumber(raw.referencePrice ?? "");
+    const copayPercent = normalizeNumber(raw.copayPercent ?? "");
+    if (!cim) invalid.push({ row: i + 2, reason: "cim_code lipsă" });
+    else if (!SUBLISTS.has(sublist)) invalid.push({ row: i + 2, reason: `sublistă necunoscută: ${sublist}` });
+    else if (referencePrice === undefined || copayPercent === undefined)
+      invalid.push({ row: i + 2, reason: "valoare nenumerică" });
+    else
+      incoming.push({
+        key: `${cim}|${sublist}`,
+        validFrom,
+        values: {
+          referencePrice: asNum(referencePrice),
+          copayPercent: asNum(copayPercent),
+        },
+      });
+  });
+  if (invalid.length > 0) {
+    return escalate(
+      runId,
+      "parse_error",
+      { source: "cnas", invalidRows: invalid.slice(0, 50), invalidCount: invalid.length },
+      rows.length,
+    );
+  }
+
+  const cims = incoming.map((r) => r.key.split("|")[0]);
+  const unknown = await findUnknownCims(cims);
+  if (unknown.length > 0) {
+    return escalate(
+      runId,
+      "parse_error",
+      { source: "cnas", reason: "cim necunoscut în nomenclator", unknownCims: unknown.slice(0, 50), unknownCount: unknown.length },
+      rows.length,
+    );
+  }
+
+  const openRows: Scd2Open<ReimbValues>[] = [];
+  for (const batch of chunk([...new Set(cims)], 1000)) {
+    const found = await db1
+      .select()
+      .from(medicineReimbursement)
+      .where(
+        sql`${inArray(medicineReimbursement.cimCode, batch)} AND ${medicineReimbursement.validTo} IS NULL`,
+      );
+    for (const r of found) {
+      openRows.push({
+        id: r.id,
+        key: `${r.cimCode}|${r.sublist}`,
+        validFrom: r.validFrom,
+        values: {
+          referencePrice: asNum(r.referencePrice),
+          copayPercent: asNum(r.copayPercent),
+        },
+      });
+    }
+  }
+
+  let plan;
+  try {
+    plan = diffScd2(incoming, openRows);
+  } catch (err) {
+    if (err instanceof Scd2BackdatedError) {
+      return escalate(
+        runId,
+        "parse_error",
+        { source: "cnas", reason: "versiune retrodatată", key: err.key, incomingFrom: err.incomingFrom, openFrom: err.openFrom },
+        rows.length,
+      );
+    }
+    throw err;
+  }
+
+  const toRow = (r: Scd2Incoming<ReimbValues>) => {
+    const [cimCode, sublist] = r.key.split("|");
+    return {
+      cimCode,
+      sublist,
+      referencePrice: r.values.referencePrice?.toString() ?? null,
+      copayPercent: r.values.copayPercent?.toString() ?? null,
+      validFrom: r.validFrom,
+      snapshotId,
+    };
+  };
+  await db1.transaction(async (tx) => {
+    await deps.duringApply?.();
+    for (const c of plan.closes) {
+      await tx
+        .update(medicineReimbursement)
+        .set({ validTo: c.validTo })
+        .where(eq(medicineReimbursement.id, c.id));
+    }
+    for (const c of plan.corrections) {
+      await tx
+        .update(medicineReimbursement)
+        .set({
+          referencePrice: c.values.referencePrice?.toString() ?? null,
+          copayPercent: c.values.copayPercent?.toString() ?? null,
+          snapshotId,
+        })
+        .where(eq(medicineReimbursement.id, c.id));
+    }
+    for (const batch of chunk(plan.opens, 500)) {
+      await tx.insert(medicineReimbursement).values(batch.map(toRow));
+    }
+  });
+
+  const counts = {
+    rowsIn: rows.length,
+    added: plan.opens.length,
+    changed: plan.closes.length + plan.corrections.length,
+    removed: 0,
+  };
+  await finishRun(runId, "applied", {
+    rowsIn: counts.rowsIn,
+    rowsAdded: counts.added,
+    rowsChanged: counts.changed,
+    rowsRemoved: 0,
   });
   return { runId, outcome: "applied", anomalies: [], counts };
 }
