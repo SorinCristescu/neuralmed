@@ -32,28 +32,33 @@ async function seedPractice() {
     })
     .returning({ id: practices.id });
 
-  const member = async (role: string, name: string) => {
+  const member = async (role: string, name: string, isAdmin = false) => {
     const [row] = await db1
       .insert(members)
       .values({
         practiceId: practice.id,
         clerkUserId: `user_${randomUUID().slice(0, 12)}`,
         role,
+        isAdmin,
         displayName: name,
         specialty: role === "physician" ? "cardiologie" : undefined,
       })
       .returning({ id: members.id });
     return row.id;
   };
-  const ctx = (memberId: string, memberRole: PracticeContext["memberRole"]) =>
-    ({ practiceId: practice.id, memberId, memberRole }) as PracticeContext;
+  const ctx = (
+    memberId: string,
+    isAdmin: boolean,
+    clinicalRole: PracticeContext["clinicalRole"],
+  ) =>
+    ({ practiceId: practice.id, memberId, isAdmin, clinicalRole }) as PracticeContext;
 
   return {
     practiceId: practice.id,
-    assistantCtx: ctx(await member("assistant", "Asistenta"), "assistant"),
-    adminCtx: ctx(await member("admin", "Admin"), "admin"),
-    physicianCtx: ctx(await member("physician", "Dr. Unu"), "physician"),
-    otherPhysicianCtx: ctx(await member("physician", "Dr. Doi"), "physician"),
+    assistantCtx: ctx(await member("assistant", "Asistenta"), false, "assistant"),
+    adminCtx: ctx(await member("none", "Admin", true), true, "none"),
+    physicianCtx: ctx(await member("physician", "Dr. Unu"), false, "physician"),
+    otherPhysicianCtx: ctx(await member("physician", "Dr. Doi"), false, "physician"),
   };
 }
 

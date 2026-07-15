@@ -152,7 +152,8 @@ describe("🎯 magic moment — transcript → keyboard review → immutable not
     const ctx: PracticeContext = {
       practiceId,
       memberId: physicianId,
-      memberRole: "physician",
+      isAdmin: false,
+      clinicalRole: "physician",
       clerkUserId: "user_magic_moment",
     };
 

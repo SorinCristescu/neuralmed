@@ -45,7 +45,8 @@ export async function runWithPracticeContext<T>(
     await tx.execute(sql`
       SELECT set_config('app.practice_id', ${ctx.practiceId}, true),
              set_config('app.member_id', ${ctx.memberId}, true),
-             set_config('app.member_role', ${ctx.memberRole}, true)
+             set_config('app.member_role', ${ctx.clinicalRole}, true),
+             set_config('app.is_admin', ${ctx.isAdmin ? "true" : "false"}, true)
     `);
     return fn(tx);
   });

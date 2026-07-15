@@ -75,7 +75,8 @@ export async function POST(request: NextRequest) {
   const ctx: PracticeContext = {
     practiceId,
     memberId: physicianId,
-    memberRole: "physician",
+    isAdmin: false,
+    clinicalRole: "physician",
   };
 
   const chunkKey = String(chunk);

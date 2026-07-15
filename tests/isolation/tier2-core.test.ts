@@ -30,8 +30,11 @@ const templateVersion = randomUUID();
 const ctx = (
   practiceId: string,
   memberId: string,
-  memberRole: PracticeContext["memberRole"] = "physician",
-): PracticeContext => ({ practiceId, memberId, memberRole });
+  role: "physician" | "assistant" | "admin" = "physician",
+): PracticeContext =>
+  role === "admin"
+    ? { practiceId, memberId, isAdmin: true, clinicalRole: "none" }
+    : { practiceId, memberId, isAdmin: false, clinicalRole: role };
 
 // DATABASE_URL_ADMIN's password contains a literal '@' — split on the LAST
 // '@' instead of trusting URL parsing.

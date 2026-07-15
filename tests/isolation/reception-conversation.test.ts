@@ -45,7 +45,8 @@ async function seedPractice() {
   const ctx: PracticeContext = {
     practiceId: practice.id,
     memberId: assistant.id,
-    memberRole: "assistant",
+    isAdmin: false,
+    clinicalRole: "assistant",
   };
   return { practiceId: practice.id, ctx };
 }

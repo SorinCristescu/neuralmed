@@ -21,8 +21,11 @@ const drA2 = randomUUID(); // physician 2 in practice A
 const ctx = (
   practiceId: string,
   memberId: string,
-  memberRole: PracticeContext["memberRole"] = "physician",
-): PracticeContext => ({ practiceId, memberId, memberRole });
+  role: "physician" | "assistant" | "admin" = "physician",
+): PracticeContext =>
+  role === "admin"
+    ? { practiceId, memberId, isAdmin: true, clinicalRole: "none" }
+    : { practiceId, memberId, isAdmin: false, clinicalRole: role };
 
 async function rows(tx: Tier2Tx) {
   const result = await tx.execute(

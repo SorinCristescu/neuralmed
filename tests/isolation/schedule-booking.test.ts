@@ -81,7 +81,8 @@ async function seedClinic() {
   const ctx: PracticeContext = {
     practiceId,
     memberId: assistant.id,
-    memberRole: "assistant",
+    isAdmin: false,
+    clinicalRole: "assistant",
   };
   return { ctx, practiceId, physicianId: doc.id, visitTypeId: vt.id };
 }
@@ -231,7 +232,8 @@ describe("schedule booking (patient resolution + provenance)", () => {
     const stranger: PracticeContext = {
       practiceId: randomUUID(),
       memberId: randomUUID(),
-      memberRole: "assistant",
+      isAdmin: false,
+      clinicalRole: "assistant",
     };
     const foreign = await rescheduleAppointmentForContext(stranger, {
       appointmentId: booked.appointmentId,

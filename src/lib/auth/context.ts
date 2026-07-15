@@ -5,15 +5,15 @@ import {
   upsertMember,
   upsertPractice,
 } from "@/features/onboarding/server/sync";
+import type { ClinicalRole } from "@/lib/auth/capabilities";
 import { db1 } from "@/lib/db/tier1/client";
 import { members, practices } from "@/lib/db/tier1/schema";
-
-export type MemberRole = "physician" | "assistant" | "admin";
 
 export type PracticeContext = {
   practiceId: string;
   memberId: string;
-  memberRole: MemberRole;
+  isAdmin: boolean;
+  clinicalRole: ClinicalRole;
   // Audit identity (audit.access_log.actor_clerk_id). Optional because
   // worker paths (Inngest, webhooks) construct contexts without a Clerk
   // session — the audit layer records "system" for those.
@@ -34,7 +34,8 @@ export function systemPracticeContext(practiceId: string): PracticeContext {
   return {
     practiceId,
     memberId: "",
-    memberRole: "" as MemberRole,
+    isAdmin: false,
+    clinicalRole: "none",
     system: true,
   };
 }
@@ -100,7 +101,8 @@ export async function getPracticeContext(): Promise<PracticeContext> {
   return {
     practiceId: practice.id,
     memberId: member.id,
-    memberRole: member.role as MemberRole,
+    isAdmin: member.isAdmin,
+    clinicalRole: member.role as ClinicalRole, // DB column `role` holds the clinical function
     clerkUserId: userId,
   };
 }

@@ -94,7 +94,8 @@ describe("scribe review queue", () => {
     const ctx: PracticeContext = {
       practiceId,
       memberId: drId,
-      memberRole: "physician",
+      isAdmin: false,
+      clinicalRole: "physician",
     };
 
     // Two draft_ready (different ages) + one confirmed + one in_progress.
@@ -114,14 +115,16 @@ describe("scribe review queue", () => {
     const drA: PracticeContext = {
       practiceId,
       memberId: randomUUID(),
-      memberRole: "physician",
+      isAdmin: false,
+      clinicalRole: "physician",
     };
     await seedVisit(drA, versionId, "draft_ready", "2026-07-07T09:00:00Z");
 
     const drB: PracticeContext = {
       practiceId,
       memberId: randomUUID(),
-      memberRole: "physician",
+      isAdmin: false,
+      clinicalRole: "physician",
     };
     const { items } = await getReviewQueueForContext(drB);
     expect(items).toEqual([]);

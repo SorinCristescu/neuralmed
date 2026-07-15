@@ -100,7 +100,7 @@ describe("scribe review (per-field, medication lines, icd10)", () => {
 
     const physicianId = randomUUID();
     const patientId = randomUUID();
-    ctx = { practiceId, memberId: physicianId, memberRole: "physician" };
+    ctx = { practiceId, memberId: physicianId, isAdmin: false, clinicalRole: "physician" };
 
     visitId = await runWithPracticeContext(ctx, async (tx) => {
       await tx.execute(sql`
@@ -256,7 +256,8 @@ describe("scribe review (per-field, medication lines, icd10)", () => {
     const stranger: PracticeContext = {
       practiceId,
       memberId: randomUUID(),
-      memberRole: "physician",
+      isAdmin: false,
+      clinicalRole: "physician",
     };
     const attempt = await reviewFieldForContext(stranger, {
       visitId,

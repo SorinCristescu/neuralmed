@@ -63,7 +63,8 @@ async function seedVisit(status: string): Promise<{
   const ctx: PracticeContext = {
     practiceId: practice.id,
     memberId: physicianId,
-    memberRole: "physician",
+    isAdmin: false,
+    clinicalRole: "physician",
   };
   const visitId = await runWithPracticeContext(ctx, async (tx) => {
     await tx.execute(sql`
@@ -174,7 +175,8 @@ describe("scribe manual note", () => {
     const stranger: PracticeContext = {
       practiceId,
       memberId: randomUUID(),
-      memberRole: "physician",
+      isAdmin: false,
+      clinicalRole: "physician",
     };
     const result = await manualNoteForContext(stranger, {
       visitId,

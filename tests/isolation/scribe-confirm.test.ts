@@ -136,7 +136,8 @@ async function seedVisit(
   const ctx: PracticeContext = {
     practiceId,
     memberId: physicianId,
-    memberRole: "physician",
+    isAdmin: false,
+    clinicalRole: "physician",
   };
 
   const visitId = await runWithPracticeContext(ctx, async (tx) => {
@@ -373,7 +374,8 @@ describe("scribe confirm (immutable notes, prescriptions, edit distance)", () =>
     const stranger: PracticeContext = {
       practiceId,
       memberId: randomUUID(),
-      memberRole: "physician",
+      isAdmin: false,
+      clinicalRole: "physician",
     };
     const result = await confirmNoteForContext(stranger, { visitId });
     expect(result.ok).toBe(false);

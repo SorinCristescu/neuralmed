@@ -6,7 +6,8 @@ import type { PracticeContext } from "@/lib/auth/context";
 const ctx: PracticeContext = {
   practiceId: "11111111-1111-1111-1111-111111111111",
   memberId: "22222222-2222-2222-2222-222222222222",
-  memberRole: "physician",
+  isAdmin: false,
+  clinicalRole: "physician",
 };
 
 type FakeDb = Parameters<typeof runWithPracticeContext>[2];
@@ -34,7 +35,7 @@ function makeFakeDb() {
 }
 
 describe("runWithPracticeContext", () => {
-  it("emits the SET LOCAL triplet as the first statement of the transaction", async () => {
+  it("emits the SET LOCAL quartet as the first statement of the transaction", async () => {
     const { db, transactions } = makeFakeDb();
     let sawContextBeforeWork = false;
 
@@ -55,12 +56,13 @@ describe("runWithPracticeContext", () => {
     expect(first).toContain("app.practice_id");
     expect(first).toContain("app.member_id");
     expect(first).toContain("app.member_role");
+    expect(first).toContain("app.is_admin");
     expect(first).toContain("set_config");
     expect(first).toContain(ctx.practiceId);
     expect(sawContextBeforeWork).toBe(true);
   });
 
-  it("emits the triplet again for every new transaction", async () => {
+  it("emits the quartet again for every new transaction", async () => {
     const { db, transactions } = makeFakeDb();
     for (let i = 0; i < 2; i++) {
       await runWithPracticeContext(ctx, async () => null, db);

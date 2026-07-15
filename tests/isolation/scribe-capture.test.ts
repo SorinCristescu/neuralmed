@@ -37,7 +37,8 @@ let firstVisitId = "";
 const ctx = (memberId = drId): PracticeContext => ({
   practiceId,
   memberId,
-  memberRole: "physician",
+  isAdmin: false,
+  clinicalRole: "physician",
 });
 
 const SCHEMA_V = (title: string) => ({ title, locale: "ro", fields: [] });

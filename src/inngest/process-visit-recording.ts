@@ -54,7 +54,8 @@ function pipelineContext(data: {
   return {
     practiceId: data.practiceId,
     memberId: data.physicianId,
-    memberRole: "physician",
+    isAdmin: false,
+    clinicalRole: "physician",
   };
 }
 
