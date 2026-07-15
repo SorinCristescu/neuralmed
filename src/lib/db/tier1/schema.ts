@@ -60,7 +60,9 @@ export const members = tier1.table(
       .notNull()
       .references(() => practices.id, { onDelete: "cascade" }),
     clerkUserId: text("clerk_user_id").notNull(),
-    role: varchar("role", { length: 20 }).notNull(),
+    // keep column name `role`; it now holds the clinical function.
+    role: varchar("role", { length: 20 }).notNull().default("none"),
+    isAdmin: boolean("is_admin").notNull().default(false),
     displayName: varchar("display_name", { length: 255 }).notNull(),
     specialty: varchar("specialty", { length: 100 }),
     ...timestamps,
@@ -68,7 +70,7 @@ export const members = tier1.table(
   (t) => [
     unique().on(t.practiceId, t.clerkUserId),
     index("members_practice_idx").on(t.practiceId),
-    check("members_role_check", sql`${t.role} IN ('physician','assistant','admin')`),
+    check("members_role_check", sql`${t.role} IN ('physician','assistant','none')`),
   ],
 );
 
