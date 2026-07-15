@@ -76,24 +76,28 @@ describe("draft autosave shape (lenient)", () => {
   });
 });
 
+const physician = { isAdmin: false, clinicalRole: "physician" as const };
+const admin = { isAdmin: true, clinicalRole: "none" as const };
+const assistant = { isAdmin: false, clinicalRole: "assistant" as const };
+
 describe("role guard", () => {
   it("physicians manage every kind", () => {
     for (const kind of FORM_KINDS) {
-      expect(canManageKind("physician", kind)).toBe(true);
+      expect(canManageKind(physician, kind)).toBe(true);
     }
   });
 
   it("admins manage only non-clinical kinds", () => {
-    expect(canManageKind("admin", "consent")).toBe(true);
-    expect(canManageKind("admin", "admin_doc")).toBe(true);
-    expect(canManageKind("admin", "clinical_note")).toBe(false);
-    expect(canManageKind("admin", "previsit_intake")).toBe(false);
-    expect(canManageKind("admin", "followup")).toBe(false);
+    expect(canManageKind(admin, "consent")).toBe(true);
+    expect(canManageKind(admin, "admin_doc")).toBe(true);
+    expect(canManageKind(admin, "clinical_note")).toBe(false);
+    expect(canManageKind(admin, "previsit_intake")).toBe(false);
+    expect(canManageKind(admin, "followup")).toBe(false);
   });
 
   it("assistants manage none", () => {
     for (const kind of FORM_KINDS) {
-      expect(canManageKind("assistant", kind)).toBe(false);
+      expect(canManageKind(assistant, kind)).toBe(false);
     }
   });
 });

@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { isValidCnp } from "@/lib/cnp";
 import { CONSENT_KINDS, type ConsentKind } from "@/features/patients/consent";
+import { canClinical } from "@/lib/auth/capabilities";
 import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
 import { formTemplates, formTemplateVersions } from "@/lib/db/tier1/schema";
@@ -46,9 +47,7 @@ const FORBIDDEN = fail(
 
 async function requirePatientAccess(): Promise<PracticeContext | null> {
   const ctx = await getPracticeContext();
-  return ctx.memberRole === "physician" || ctx.memberRole === "assistant"
-    ? ctx
-    : null;
+  return canClinical(ctx) ? ctx : null;
 }
 
 

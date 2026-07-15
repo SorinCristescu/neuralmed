@@ -1,5 +1,6 @@
 import { PatientsView } from "@/components/features/patients/PatientsView";
 import { listPatients } from "@/features/patients/server/actions";
+import { canClinical } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 
 export const metadata = { title: "Pacienți" };
@@ -14,7 +15,7 @@ export default async function PatientsPage({
 }) {
   const [{ q }, ctx] = await Promise.all([searchParams, getPracticeContext()]);
 
-  if (ctx.memberRole === "admin") {
+  if (!canClinical(ctx)) {
     return (
       <main className="flex flex-1 flex-col items-center justify-center p-8">
         <p className="font-mono text-sm uppercase tracking-[0.04em] text-muted-foreground">

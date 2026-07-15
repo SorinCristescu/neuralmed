@@ -42,7 +42,7 @@ function canUpload(role: Parameters<typeof canManageKind>[0]) {
 // forms.uploadSourceDocument({ file }) → { uploadId }
 export async function uploadSourceDocument(formData: FormData) {
   const ctx = await getPracticeContext();
-  if (!canUpload(ctx.memberRole)) {
+  if (!canUpload(ctx)) {
     return fail("FORBIDDEN", "Rolul dumneavoastră nu poate importa formulare.");
   }
 
@@ -91,7 +91,7 @@ export async function draftFromUpload(params: z.infer<typeof draftSchema>) {
   if (!parsed.success) return fail("VALIDATION", "Parametri invalizi.");
 
   const ctx = await getPracticeContext();
-  if (!canManageKind(ctx.memberRole, parsed.data.kind)) {
+  if (!canManageKind(ctx, parsed.data.kind)) {
     return fail("FORBIDDEN", "Rolul dumneavoastră nu poate administra acest tip de formular.");
   }
   // Tenancy: an upload id must live under the caller's own practice prefix.

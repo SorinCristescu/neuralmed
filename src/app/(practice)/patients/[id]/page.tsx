@@ -8,6 +8,7 @@ import {
   getPatient,
   listPublishedConsentTemplates,
 } from "@/features/patients/server/actions";
+import { canClinical, isPhysician } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
 import { members, visitTypes } from "@/lib/db/tier1/schema";
@@ -47,7 +48,7 @@ export default async function PatientPage({
   params: Promise<{ id: string }>;
 }) {
   const [{ id }, ctx] = await Promise.all([params, getPracticeContext()]);
-  if (ctx.memberRole === "admin") notFound();
+  if (!canClinical(ctx)) notFound();
 
   const [result, templatesResult] = await Promise.all([
     getPatient({ id }),
@@ -63,13 +64,13 @@ export default async function PatientPage({
   const { patient, consents, visits } = result.data;
   const templates = templatesResult.ok ? templatesResult.data.templates : [];
 
-  const isPhysician = ctx.memberRole === "physician";
+  const isPhysicianView = isPhysician(ctx);
   const [physicianRows, visitTypeRows] = await Promise.all([
     db1
       .select({ id: members.id, name: members.displayName })
       .from(members)
       .where(eq(members.practiceId, ctx.practiceId)),
-    isPhysician
+    isPhysicianView
       ? db1
           .select({
             id: visitTypes.id,
@@ -99,7 +100,7 @@ export default async function PatientPage({
             <h1 className="font-sans text-2xl font-bold tracking-tight">
               {patient.fullName}
             </h1>
-            {isPhysician && (
+            {isPhysicianView && (
               <StartVisitButton
                 patientId={patient.id}
                 visitTypes={visitTypeRows}
@@ -156,7 +157,7 @@ export default async function PatientPage({
                 );
                 // The visit surface is physician-scoped (getDraft checks
                 // physician_id) — only the owning physician gets a link.
-                const linked = isPhysician && v.physicianId === ctx.memberId;
+                const linked = isPhysicianView && v.physicianId === ctx.memberId;
                 return (
                   <li key={v.id} className="bg-card">
                     {linked ? (

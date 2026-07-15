@@ -18,8 +18,7 @@ export default async function FormsPage() {
   ]);
   const templates: TemplateListRow[] = result.ok ? result.data.templates : [];
   const canManage =
-    canManageKind(ctx.memberRole, "clinical_note") ||
-    canManageKind(ctx.memberRole, "consent");
+    canManageKind(ctx, "clinical_note") || canManageKind(ctx, "consent");
 
   return (
     <main className="flex flex-1 flex-col overflow-y-auto">

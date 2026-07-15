@@ -226,7 +226,7 @@ export async function saveDraft(params: z.infer<typeof saveDraftSchema>) {
         )
         .for("update");
       if (!template) return GONE_TEMPLATE;
-      if (!canManageKind(ctx.memberRole, template.kind as FormKind)) {
+      if (!canManageKind(ctx, template.kind as FormKind)) {
         return FORBIDDEN;
       }
 
@@ -286,7 +286,7 @@ export async function publish(params: z.infer<typeof templateIdSchema>) {
         )
         .for("update");
       if (!template) return GONE_TEMPLATE;
-      if (!canManageKind(ctx.memberRole, template.kind as FormKind)) {
+      if (!canManageKind(ctx, template.kind as FormKind)) {
         return FORBIDDEN;
       }
 
@@ -356,7 +356,7 @@ export async function createFromStarter(params: z.infer<typeof starterSchema>) {
     return fail("GONE", "Șablonul cerut nu există.");
   }
   const starter = STARTERS[parsed.data.starterKey];
-  if (!canManageKind(ctx.memberRole, starter.kind)) return FORBIDDEN;
+  if (!canManageKind(ctx, starter.kind)) return FORBIDDEN;
 
   const templateId = await db1.transaction(async (tx) => {
     const [template] = await tx
@@ -395,7 +395,7 @@ export async function createTemplate(params: z.infer<typeof createSchema>) {
   }
 
   const ctx = await getPracticeContext();
-  if (!canManageKind(ctx.memberRole, parsed.data.kind)) return FORBIDDEN;
+  if (!canManageKind(ctx, parsed.data.kind)) return FORBIDDEN;
 
   const [template] = await db1
     .insert(formTemplates)

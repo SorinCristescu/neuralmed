@@ -21,6 +21,7 @@ import {
   manualNoteForContext,
 } from "@/features/scribe/server/manual";
 import { getReviewQueueForContext } from "@/features/scribe/server/queue";
+import { isPhysician } from "@/lib/auth/capabilities";
 import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
 import { inngest } from "@/inngest/client";
 
@@ -55,7 +56,7 @@ const FORBIDDEN = fail(
 
 async function requirePhysician(): Promise<PracticeContext | null> {
   const ctx = await getPracticeContext();
-  return ctx.memberRole === "physician" ? ctx : null;
+  return isPhysician(ctx) ? ctx : null;
 }
 
 const startSchema = z.object({
