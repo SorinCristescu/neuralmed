@@ -69,6 +69,7 @@ export async function getOnboarding() {
         specialty: m.specialty,
       })),
       physicianCount: team.filter((m) => m.role === "physician").length,
+      self: { memberId: ctx.memberId, isAdmin: ctx.isAdmin, clinicalRole: ctx.clinicalRole },
     },
   };
 }

@@ -3,11 +3,12 @@
 import * as React from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useAuth, useOrganization, useUser } from "@clerk/nextjs";
+import { useOrganization } from "@clerk/nextjs";
 import { Plus, Trash2 } from "lucide-react";
 
 import { useReportBreadcrumbTab } from "@/components/features/nav/breadcrumb-tabs";
 import { readClerkError } from "@/components/features/org/create-cabinet-form";
+import { DeclarePhysicianDialog } from "@/components/features/org/DeclarePhysicianDialog";
 import { NMButton } from "@/components/nm/button";
 import {
   NMDialog,
@@ -31,6 +32,15 @@ import {
   NMTabsList,
   NMTabsTrigger,
 } from "@/components/nm/tabs";
+import {
+  getOnboarding,
+  setMemberAdmin,
+  setMemberClinicalRole,
+} from "@/features/onboarding/server/actions";
+import {
+  SPECIALTIES,
+  type SpecialtyValue,
+} from "@/features/onboarding/specialties";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -78,6 +88,20 @@ function RoleBadges({ role }: { role: string }) {
   );
 }
 
+type TeamMember = {
+  id: string;
+  displayName: string;
+  clinicalRole: string;
+  isAdmin: boolean;
+  specialty: string | null;
+};
+
+const CLINICAL_ROLE_OPTIONS = [
+  { value: "physician", label: "Medic" },
+  { value: "assistant", label: "Asistent" },
+  { value: "none", label: "Fără" },
+] as const;
+
 function StatusBadge({ status }: { status: "active" | "pending" }) {
   const pending = status === "pending";
   return (
@@ -96,20 +120,184 @@ function StatusBadge({ status }: { status: "active" | "pending" }) {
   );
 }
 
+// One row per DB team member — two independent dimensions (role-model
+// redesign task 7): the clinical function (physician/assistant/none) and
+// the is_admin flag, each mutated through its own Task 6 server action.
+// Choosing "Medic" requires a specialty (the action rejects it otherwise),
+// so that choice stages a specialty picker instead of saving immediately.
+function MemberRow({
+  member,
+  isSelf,
+  canManage,
+  onChanged,
+}: {
+  member: TeamMember;
+  isSelf: boolean;
+  canManage: boolean;
+  onChanged: () => Promise<void>;
+}) {
+  const [awaitingSpecialty, setAwaitingSpecialty] = React.useState(false);
+  const [pendingSpecialty, setPendingSpecialty] = React.useState<
+    SpecialtyValue | ""
+  >((member.specialty as SpecialtyValue) ?? "");
+  const [saving, setSaving] = React.useState(false);
+
+  async function changeClinicalRole(
+    clinicalRole: "physician" | "assistant" | "none",
+    specialty?: SpecialtyValue,
+  ) {
+    setSaving(true);
+    try {
+      const result = await setMemberClinicalRole({
+        memberId: member.id,
+        clinicalRole,
+        ...(specialty ? { specialty } : {}),
+      });
+      if (!result.ok) {
+        notify.error(result.error.message);
+        return;
+      }
+      setAwaitingSpecialty(false);
+      await onChanged();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function toggleAdmin(isAdmin: boolean) {
+    setSaving(true);
+    try {
+      const result = await setMemberAdmin({ memberId: member.id, isAdmin });
+      if (!result.ok) {
+        notify.error(result.error.message);
+        return;
+      }
+      await onChanged();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <tr className="border-b border-dashed border-border-muted">
+      <td className="py-2.5 pr-3 font-mono text-sm">
+        <span className="min-w-0 truncate">{member.displayName}</span>
+        {isSelf && <span className="text-muted-foreground"> (eu)</span>}
+      </td>
+      <td className="py-2.5 pr-3">
+        <div className="grid gap-1.5">
+          <NMSelect
+            value={member.clinicalRole}
+            disabled={!canManage || saving}
+            onValueChange={(v) => {
+              if (v === "physician") {
+                setPendingSpecialty((member.specialty as SpecialtyValue) ?? "");
+                setAwaitingSpecialty(true);
+              } else {
+                setAwaitingSpecialty(false);
+                void changeClinicalRole(v as "assistant" | "none");
+              }
+            }}
+          >
+            <NMSelectTrigger aria-label="Rol clinic" className="w-40 py-2 text-xs">
+              <NMSelectValue />
+            </NMSelectTrigger>
+            <NMSelectContent>
+              {CLINICAL_ROLE_OPTIONS.map((r) => (
+                <NMSelectItem key={r.value} value={r.value}>
+                  {r.label}
+                </NMSelectItem>
+              ))}
+            </NMSelectContent>
+          </NMSelect>
+          {awaitingSpecialty && (
+            <div className="flex items-center gap-2">
+              <NMSelect
+                value={pendingSpecialty}
+                onValueChange={(v) => setPendingSpecialty(v as SpecialtyValue)}
+              >
+                <NMSelectTrigger aria-label="Specialitate" className="w-40 py-2 text-xs">
+                  <NMSelectValue placeholder="Specialitate" />
+                </NMSelectTrigger>
+                <NMSelectContent>
+                  {SPECIALTIES.map((s) => (
+                    <NMSelectItem key={s.value} value={s.value}>
+                      {s.label}
+                    </NMSelectItem>
+                  ))}
+                </NMSelectContent>
+              </NMSelect>
+              <NMButton
+                size="sm"
+                disabled={saving || !pendingSpecialty}
+                onClick={() => {
+                  if (!pendingSpecialty) return;
+                  void changeClinicalRole("physician", pendingSpecialty);
+                }}
+              >
+                Salvează
+              </NMButton>
+            </div>
+          )}
+        </div>
+      </td>
+      <td className="py-2.5 pr-3">
+        <label className="flex cursor-pointer items-center gap-2 font-mono text-xs uppercase tracking-[0.04em]">
+          <input
+            type="checkbox"
+            checked={member.isAdmin}
+            disabled={!canManage || saving}
+            onChange={(e) => void toggleAdmin(e.target.checked)}
+            className="size-3.5 accent-primary"
+          />
+          Admin
+        </label>
+      </td>
+      <td className="py-2.5 pr-3">
+        <StatusBadge status="active" />
+      </td>
+      {canManage && <td className="py-2.5 text-right" />}
+    </tr>
+  );
+}
+
 // Organizație: cabinet data + team administration as flat content blocks.
-// Mutations gated by org:sys_memberships:manage in the UI, enforced by
-// Clerk server-side regardless.
+// Two-dimension membership (role-model redesign): is_admin gates management
+// (DB is the source of truth — no Clerk has()/orgRole checks here) and the
+// clinical function (physician/assistant/none) drives calendar/patients
+// access elsewhere in the app.
 export default function OrganizationPage() {
-  const { has } = useAuth();
-  const { user } = useUser();
-  const { isLoaded, organization, memberships, invitations } = useOrganization({
-    memberships: { infinite: true },
+  const { isLoaded, organization, invitations } = useOrganization({
     invitations: { infinite: true },
   });
   const router = useRouter();
 
-  const canManage =
-    has?.({ permission: "org:sys_memberships:manage" }) ?? false;
+  // DB is the source of truth for authz: no Clerk has()/orgRole gate here —
+  // `self.isAdmin` comes from tier1.members via getOnboarding().
+  const [team, setTeam] = React.useState<TeamMember[]>([]);
+  const [self, setSelf] = React.useState<{
+    memberId: string;
+    isAdmin: boolean;
+    clinicalRole: string;
+  } | null>(null);
+  const canManage = self?.isAdmin ?? false;
+
+  // .then() (not async/await) so the setState calls live inside a callback
+  // closure — keeps this clear of the "no setState synchronously in an
+  // effect" lint rule, same pattern as the debounced-search effects
+  // elsewhere (e.g. MedicineCombobox).
+  const refreshTeam = React.useCallback(() => {
+    return getOnboarding().then((result) => {
+      if (result.ok) {
+        setTeam(result.data.team);
+        setSelf(result.data.self);
+      }
+    });
+  }, []);
+
+  React.useEffect(() => {
+    void refreshTeam();
+  }, [refreshTeam]);
 
   const [tab, setTab] = React.useState("date-organizatie");
   const [name, setName] = React.useState<string | null>(null);
@@ -117,7 +305,6 @@ export default function OrganizationPage() {
   const [inviteRole, setInviteRole] = React.useState<string>("org:physician");
   const [pending, setPending] = React.useState(false);
   const [removeTarget, setRemoveTarget] = React.useState<{
-    kind: "member" | "invitation";
     id: string;
     name: string;
   } | null>(null);
@@ -192,22 +379,6 @@ export default function OrganizationPage() {
     }
   }
 
-  async function handleRemove(membershipId: string) {
-    const membership = memberships?.data?.find((m) => m.id === membershipId);
-    if (!membership || pending) return;
-    setPending(true);
-    try {
-      await membership.destroy();
-      notify.warning("Accesul a fost eliminat din organizație.");
-      setRemoveTarget(null);
-      await memberships?.revalidate?.();
-    } catch (err) {
-      notify.error(readClerkError(err));
-    } finally {
-      setPending(false);
-    }
-  }
-
   async function handleRevoke(invitationId: string) {
     const invitation = invitations?.data?.find((i) => i.id === invitationId);
     if (!invitation || pending) return;
@@ -226,11 +397,7 @@ export default function OrganizationPage() {
 
   async function handleConfirmRemove() {
     if (!removeTarget) return;
-    if (removeTarget.kind === "member") {
-      await handleRemove(removeTarget.id);
-    } else {
-      await handleRevoke(removeTarget.id);
-    }
+    await handleRevoke(removeTarget.id);
   }
 
   return (
@@ -323,7 +490,11 @@ export default function OrganizationPage() {
               <h2 className="font-sans text-xl font-semibold tracking-tight">
                 Echipa organizației
               </h2>
-              {canManage && (
+              <div className="flex items-center gap-2">
+                {self?.isAdmin && self.clinicalRole === "none" && (
+                  <DeclarePhysicianDialog onDeclared={refreshTeam} />
+                )}
+                {canManage && (
                 <NMDialog open={inviteOpen} onOpenChange={setInviteOpen}>
                   <NMDialogTrigger asChild>
                     <NMButton size="sm">
@@ -377,7 +548,8 @@ export default function OrganizationPage() {
                     </form>
                   </NMDialogContent>
                 </NMDialog>
-              )}
+                )}
+              </div>
             </div>
 
             {/* Wide content pans inside its own container — the page itself
@@ -390,7 +562,10 @@ export default function OrganizationPage() {
                     Membru
                   </th>
                   <th className="pb-2 font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
-                    Roluri
+                    Rol clinic
+                  </th>
+                  <th className="pb-2 font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                    Admin
                   </th>
                   <th className="pb-2 font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
                     Status
@@ -403,53 +578,15 @@ export default function OrganizationPage() {
                 </tr>
               </thead>
               <tbody>
-                {(memberships?.data ?? []).map((m) => {
-                  const isSelf = m.publicUserData?.userId === user?.id;
-                  const memberName =
-                    m.publicUserData?.firstName || m.publicUserData?.lastName
-                      ? `${m.publicUserData?.firstName ?? ""} ${m.publicUserData?.lastName ?? ""}`.trim()
-                      : (m.publicUserData?.identifier ?? "Membru");
-                  return (
-                    <tr
-                      key={m.id}
-                      className="border-b border-dashed border-border-muted"
-                    >
-                      <td className="py-2.5 pr-3 font-mono text-sm">
-                        <span className="min-w-0 truncate">{memberName}</span>
-                        {isSelf && (
-                          <span className="text-muted-foreground"> (eu)</span>
-                        )}
-                      </td>
-                      <td className="py-2.5 pr-3">
-                        <RoleBadges role={m.role} />
-                      </td>
-                      <td className="py-2.5 pr-3">
-                        <StatusBadge status="active" />
-                      </td>
-                      {canManage && (
-                        <td className="py-2.5 text-right">
-                          {!isSelf && (
-                            <button
-                              type="button"
-                              aria-label={`Elimină accesul lui ${memberName}`}
-                              disabled={pending}
-                              onClick={() =>
-                                setRemoveTarget({
-                                  kind: "member",
-                                  id: m.id,
-                                  name: memberName,
-                                })
-                              }
-                              className="inline-flex text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-destructive focus-visible:text-destructive disabled:pointer-events-none disabled:opacity-50"
-                            >
-                              <Trash2 className="size-4" />
-                            </button>
-                          )}
-                        </td>
-                      )}
-                    </tr>
-                  );
-                })}
+                {team.map((m) => (
+                  <MemberRow
+                    key={m.id}
+                    member={m}
+                    isSelf={m.id === self?.memberId}
+                    canManage={canManage}
+                    onChanged={refreshTeam}
+                  />
+                ))}
 
                 {(invitations?.data ?? []).map((inv) => (
                   <tr
@@ -464,6 +601,7 @@ export default function OrganizationPage() {
                     <td className="py-2.5 pr-3">
                       <RoleBadges role={inv.role} />
                     </td>
+                    <td className="py-2.5 pr-3" />
                     <td className="py-2.5 pr-3">
                       <StatusBadge status="pending" />
                     </td>
@@ -475,7 +613,6 @@ export default function OrganizationPage() {
                           disabled={pending}
                           onClick={() =>
                             setRemoveTarget({
-                              kind: "invitation",
                               id: inv.id,
                               name: inv.emailAddress,
                             })
@@ -493,7 +630,7 @@ export default function OrganizationPage() {
             </div>
           </section>
 
-          {/* Confirm removing a member's access or revoking an invitation. */}
+          {/* Confirm revoking a pending invitation. */}
           <NMDialog
             open={removeTarget !== null}
             onOpenChange={(open) => {
@@ -504,9 +641,7 @@ export default function OrganizationPage() {
               <NMDialogHeader>
                 <NMDialogTitle>Eliminați accesul?</NMDialogTitle>
                 <NMDialogDescription>
-                  {removeTarget?.kind === "invitation"
-                    ? `Invitația pentru ${removeTarget?.name} va fi anulată.`
-                    : `${removeTarget?.name} va pierde accesul la organizație.`}{" "}
+                  {`Invitația pentru ${removeTarget?.name} va fi anulată.`}{" "}
                   Acțiunea nu poate fi anulată.
                 </NMDialogDescription>
               </NMDialogHeader>
