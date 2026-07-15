@@ -148,11 +148,13 @@ async function main() {
   const founderMemberId = founder.id;
 
   // ── Step 1: founder = pure admin + declared physician/cardiologie ────────
+  const founderChanged =
+    !founder.isAdmin || founder.role !== "physician" || founder.specialty !== "cardiologie";
   await db1
     .update(members)
     .set({ isAdmin: true, role: "physician", specialty: "cardiologie" })
     .where(eq(members.id, founderMemberId));
-  tally("founder role", false);
+  tally("founder role", founderChanged);
 
   const founderCtx: PracticeContext = {
     practiceId,
@@ -368,13 +370,19 @@ async function main() {
   });
 
   // ── Step 6: appointments (previous + next 2 weeks, tier1, plain db1 insert) ─
+  // Guarded per (physicianId, patientRef) — NOT (physicianId, startsAt) — because
+  // startsAt is computed relative to todayMidnight (now()) and would move on a
+  // cross-day re-run, missing the guard and inserting duplicate appointments
+  // (plus re-derived visits/notes/prescriptions). The (d, p) -> patientIndex
+  // mapping below is a pure function of (d, p) only — it doesn't depend on
+  // "today" — so for a fixed physician each mock patient index appears at most
+  // once across d ∈ [-14, 14] (29 < PATIENT_COUNT), making (physicianId,
+  // patientRef) a stable natural key across calendar days.
   const CHANNELS = ["whatsapp", "phone_ai", "staff", "portal"] as const;
   const now = new Date();
   const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const physicianIds = [founderMemberId, physician2Id];
 
-  const rangeStart = new Date(todayMidnight.getTime() - 14 * 86_400_000);
-  const rangeEnd = new Date(todayMidnight.getTime() + 15 * 86_400_000);
   const existingAppts = await db1
     .select({
       id: appointments.id,
@@ -391,12 +399,7 @@ async function main() {
       ),
     );
   const apptByKey = new Map(
-    existingAppts
-      .filter((a) => {
-        const t = new Date(a.startsAt).getTime();
-        return t >= rangeStart.getTime() && t <= rangeEnd.getTime();
-      })
-      .map((a) => [`${a.physicianId}|${new Date(a.startsAt).toISOString()}`, a]),
+    existingAppts.map((a) => [`${a.physicianId}|${a.patientRef}`, a]),
   );
 
   type SeededAppt = {
@@ -412,12 +415,9 @@ async function main() {
     for (let p = 0; p < physicianIds.length; p++) {
       if ((d + p) % 3 === 0) continue; // deterministic gaps
       const physicianId = physicianIds[p];
-      const hour = 9 + ((Math.abs(d) + p) % 7);
-      const minute = (d % 2 === 0 ? 0 : 30) as 0 | 30;
-      const startsAt = new Date(todayMidnight);
-      startsAt.setDate(startsAt.getDate() + d);
-      startsAt.setHours(hour, minute, 0, 0);
-      const key = `${physicianId}|${startsAt.toISOString()}`;
+      const patientIndex = (((d + p * 13) % PATIENT_COUNT) + PATIENT_COUNT) % PATIENT_COUNT;
+      const patientRef = patientIds[patientIndex];
+      const key = `${physicianId}|${patientRef}`;
 
       const existing = apptByKey.get(key);
       if (existing) {
@@ -432,12 +432,16 @@ async function main() {
         continue;
       }
 
+      const hour = 9 + ((Math.abs(d) + p) % 7);
+      const minute = (d % 2 === 0 ? 0 : 30) as 0 | 30;
+      const startsAt = new Date(todayMidnight);
+      startsAt.setDate(startsAt.getDate() + d);
+      startsAt.setHours(hour, minute, 0, 0);
+
       const vtIndex = (((d + p + 10) % visitTypeDefs.length) + visitTypeDefs.length) % visitTypeDefs.length;
       const visitTypeId = visitTypeIds[vtIndex];
       const durationMin = visitTypeDefs[vtIndex].durationMin;
       const endsAt = new Date(startsAt.getTime() + durationMin * 60_000);
-      const patientIndex = (((d + p * 13) % PATIENT_COUNT) + PATIENT_COUNT) % PATIENT_COUNT;
-      const patientRef = patientIds[patientIndex];
       const channel = CHANNELS[(((d + p) % CHANNELS.length) + CHANNELS.length) % CHANNELS.length];
       const isPast = startsAt.getTime() < now.getTime();
       const status = isPast
