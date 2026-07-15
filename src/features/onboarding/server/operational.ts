@@ -1,10 +1,10 @@
 "use server";
 
-import { auth } from "@clerk/nextjs/server";
 import { and, eq, gt } from "drizzle-orm";
 import { z } from "zod";
 
 import { SPECIALTY_VALUES } from "@/features/onboarding/specialties";
+import { canManage, isPhysician, type ClinicalRole } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
 import {
@@ -33,11 +33,9 @@ function fail(
   return { ok: false, error: { code, message } };
 }
 
-const MANAGE_ROLES = new Set(["org:owner", "org:admin"]);
-
-async function requireOwner() {
-  const [{ orgRole }, ctx] = await Promise.all([auth(), getPracticeContext()]);
-  return MANAGE_ROLES.has(orgRole ?? "") ? ctx : null;
+async function requireAdmin() {
+  const ctx = await getPracticeContext();
+  return canManage(ctx) ? ctx : null;
 }
 
 // Snapshot for the step UI.
@@ -127,7 +125,7 @@ export async function savePhysicianSchedule(params: z.infer<typeof hoursSchema>)
   if (!parsed.success) {
     return fail("VALIDATION", parsed.error.issues[0]?.message ?? "Date invalide.");
   }
-  const ctx = await requireOwner();
+  const ctx = await requireAdmin();
   if (!ctx) return fail("FORBIDDEN", "Doar administratorul configurează programul.");
 
   const member = await db1.query.members.findFirst({
@@ -136,7 +134,7 @@ export async function savePhysicianSchedule(params: z.infer<typeof hoursSchema>)
       eq(members.practiceId, ctx.practiceId),
     ),
   });
-  if (!member || member.role !== "physician") {
+  if (!member || !isPhysician({ isAdmin: member.isAdmin, clinicalRole: member.role as ClinicalRole })) {
     return fail("GONE", "Medicul nu există în acest cabinet.");
   }
 
@@ -179,7 +177,7 @@ export async function upsertVisitType(params: z.infer<typeof visitTypeSchema>) {
   if (!parsed.success) {
     return fail("VALIDATION", parsed.error.issues[0]?.message ?? "Date invalide.");
   }
-  const ctx = await requireOwner();
+  const ctx = await requireAdmin();
   if (!ctx) return fail("FORBIDDEN", "Doar administratorul configurează serviciile.");
 
   const values = {
@@ -213,7 +211,7 @@ export async function upsertVisitType(params: z.infer<typeof visitTypeSchema>) {
 export async function deleteVisitType(params: { id: string }) {
   const parsed = z.object({ id: z.uuid() }).safeParse(params);
   if (!parsed.success) return fail("VALIDATION", "Parametri invalizi.");
-  const ctx = await requireOwner();
+  const ctx = await requireAdmin();
   if (!ctx) return fail("FORBIDDEN", "Doar administratorul configurează serviciile.");
 
   await db1
@@ -231,7 +229,7 @@ const cnasSchema = z.object({
 export async function saveCnas(params: z.infer<typeof cnasSchema>) {
   const parsed = cnasSchema.safeParse(params);
   if (!parsed.success) return fail("VALIDATION", "Date CNAS invalide.");
-  const ctx = await requireOwner();
+  const ctx = await requireAdmin();
   if (!ctx) return fail("FORBIDDEN", "Doar administratorul configurează CNAS.");
 
   await db1
@@ -249,7 +247,7 @@ export async function saveCnas(params: z.infer<typeof cnasSchema>) {
 // Completion (US-001): every physician has hours, at least one visit type
 // exists → the practice goes ACTIVE.
 export async function completeOnboarding() {
-  const ctx = await requireOwner();
+  const ctx = await requireAdmin();
   if (!ctx) return fail("FORBIDDEN", "Doar administratorul finalizează configurarea.");
 
   const [physicians, availability, types, practice] = await Promise.all([

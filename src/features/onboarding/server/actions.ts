@@ -4,12 +4,17 @@ import { auth, clerkClient } from "@clerk/nextjs/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
+import {
+  setMemberAdminForContext,
+  setMemberClinicalRoleForContext,
+} from "@/features/onboarding/server/members";
 import { SPECIALTY_VALUES } from "@/features/onboarding/specialties";
 import {
   canAdvance,
   ONBOARDING_STATES,
   type OnboardingState,
 } from "@/features/onboarding/steps";
+import { canManage } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
 import { members, practices } from "@/lib/db/tier1/schema";
@@ -17,8 +22,8 @@ import { members, practices } from "@/lib/db/tier1/schema";
 // Onboarding wizard server actions (TASK-025, FR-001, PRD § API —
 // onboarding.*). Per the API philosophy: Zod-validate → resolve member →
 // authorize → execute; { ok, data } | { ok:false, error:{ code, message } }.
-// Wizard mutations are business administration: they demand the Clerk
-// org:owner/org:admin role, not just membership.
+// Wizard mutations are business administration: they demand admin
+// capability (canManage) — the DB is_admin flag is the source of truth.
 
 export type OnboardingErrorCode = "FORBIDDEN" | "VALIDATION" | "CONFLICT" | "GONE";
 export type OnboardingFailure = {
@@ -30,14 +35,9 @@ function fail(code: OnboardingErrorCode, message: string): OnboardingFailure {
   return { ok: false, error: { code, message } };
 }
 
-const MANAGE_ROLES = new Set(["org:owner", "org:admin"]);
-
-async function requireOwner() {
-  const [{ orgId, orgRole }, ctx] = await Promise.all([
-    auth(),
-    getPracticeContext(),
-  ]);
-  if (!orgId || !MANAGE_ROLES.has(orgRole ?? "")) {
+async function requireAdmin() {
+  const [{ orgId }, ctx] = await Promise.all([auth(), getPracticeContext()]);
+  if (!orgId || !canManage(ctx)) {
     return { ctx: null, orgId: null } as const;
   }
   return { ctx, orgId } as const;
@@ -64,7 +64,8 @@ export async function getOnboarding() {
       team: team.map((m) => ({
         id: m.id,
         displayName: m.displayName,
-        role: m.role,
+        clinicalRole: m.role,
+        isAdmin: m.isAdmin,
         specialty: m.specialty,
       })),
       physicianCount: team.filter((m) => m.role === "physician").length,
@@ -83,7 +84,7 @@ export async function saveAccountStep(params: z.infer<typeof accountSchema>) {
   if (!parsed.success) {
     return fail("VALIDATION", parsed.error.issues[0]?.message ?? "Date invalide.");
   }
-  const { ctx, orgId } = await requireOwner();
+  const { ctx, orgId } = await requireAdmin();
   if (!ctx) return fail("FORBIDDEN", "Doar administratorul configurează cabinetul.");
 
   await db1
@@ -121,12 +122,6 @@ const inviteSchema = z.object({
   specialty: z.enum(SPECIALTY_VALUES).optional(),
 });
 
-const CLERK_ROLE: Record<string, string> = {
-  physician: "org:physician",
-  assistant: "org:assistant",
-  admin: "org:admin",
-};
-
 export async function inviteTeamMember(params: z.infer<typeof inviteSchema>) {
   const parsed = inviteSchema.safeParse(params);
   if (!parsed.success) {
@@ -136,8 +131,14 @@ export async function inviteTeamMember(params: z.infer<typeof inviteSchema>) {
     return fail("VALIDATION", "Alegeți specialitatea medicului invitat.");
   }
 
-  const { ctx, orgId } = await requireOwner();
+  const { ctx, orgId } = await requireAdmin();
   if (!ctx) return fail("FORBIDDEN", "Doar administratorul invită colegi.");
+
+  // Clinical roles are no longer represented in Clerk (only the built-in
+  // org:admin/org:member) — the clinical function travels in publicMetadata
+  // and is applied by the sync layer when the invite is accepted.
+  const isAdminInvite = parsed.data.role === "admin";
+  const clinicalRole = isAdminInvite ? "none" : parsed.data.role;
 
   const { userId } = await auth();
   try {
@@ -145,11 +146,9 @@ export async function inviteTeamMember(params: z.infer<typeof inviteSchema>) {
     await clerk.organizations.createOrganizationInvitation({
       organizationId: orgId,
       emailAddress: parsed.data.email,
-      role: CLERK_ROLE[parsed.data.role],
+      role: isAdminInvite ? "org:admin" : "org:member",
       inviterUserId: userId ?? undefined,
-      publicMetadata: parsed.data.specialty
-        ? { specialty: parsed.data.specialty }
-        : undefined,
+      publicMetadata: { clinicalRole, specialty: parsed.data.specialty },
     });
   } catch (err) {
     const clerkError = err as { errors?: { message?: string }[] };
@@ -185,6 +184,78 @@ export async function inviteTeamMember(params: z.infer<typeof inviteSchema>) {
   return { ok: true as const, data: { email: parsed.data.email } };
 }
 
+// onboarding.declareSelfPhysician — an admin who onboarded as a pure admin
+// (clinicalRole "none") declares themself a treating physician too.
+const declareSelfSchema = z.object({ specialty: z.enum(SPECIALTY_VALUES) });
+
+export async function declareSelfPhysician(params: z.infer<typeof declareSelfSchema>) {
+  const parsed = declareSelfSchema.safeParse(params);
+  if (!parsed.success) {
+    return fail("VALIDATION", parsed.error.issues[0]?.message ?? "Date invalide.");
+  }
+  const { ctx } = await requireAdmin();
+  if (!ctx) return fail("FORBIDDEN", "Doar administratorul își poate declara rolul clinic.");
+  if (ctx.clinicalRole !== "none") {
+    return fail("CONFLICT", "Aveți deja un rol clinic.");
+  }
+  return setMemberClinicalRoleForContext(ctx, {
+    memberId: ctx.memberId,
+    clinicalRole: "physician",
+    specialty: parsed.data.specialty,
+  });
+}
+
+// onboarding.setMemberClinicalRole — admin-only; changes a colleague's
+// clinical function. Physicians require a specialty.
+const setClinicalRoleSchema = z.object({
+  memberId: z.uuid(),
+  clinicalRole: z.enum(["physician", "assistant", "none"]),
+  specialty: z.enum(SPECIALTY_VALUES).optional(),
+});
+
+export async function setMemberClinicalRole(params: z.infer<typeof setClinicalRoleSchema>) {
+  const parsed = setClinicalRoleSchema.safeParse(params);
+  if (!parsed.success) {
+    return fail("VALIDATION", parsed.error.issues[0]?.message ?? "Date invalide.");
+  }
+  const { ctx } = await requireAdmin();
+  if (!ctx) return fail("FORBIDDEN", "Doar administratorul modifică rolurile clinice.");
+  return setMemberClinicalRoleForContext(ctx, parsed.data);
+}
+
+// onboarding.setMemberAdmin — admin-only; toggles the business/admin
+// dimension, with a last-admin guard and a best-effort Clerk membership bump
+// (the DB is the source of truth for authorization).
+const setAdminSchema = z.object({ memberId: z.uuid(), isAdmin: z.boolean() });
+
+export async function setMemberAdmin(params: z.infer<typeof setAdminSchema>) {
+  const parsed = setAdminSchema.safeParse(params);
+  if (!parsed.success) return fail("VALIDATION", "Parametri invalizi.");
+  const { ctx, orgId } = await requireAdmin();
+  if (!ctx) return fail("FORBIDDEN", "Doar administratorul modifică rolurile de administrare.");
+
+  const result = await setMemberAdminForContext(ctx, parsed.data);
+  if (!result.ok) return fail(result.error.code as OnboardingErrorCode, result.error.message);
+
+  const member = await db1.query.members.findFirst({
+    where: eq(members.id, parsed.data.memberId),
+  });
+  if (member?.clerkUserId) {
+    try {
+      const clerk = await clerkClient();
+      await clerk.organizations.updateOrganizationMembership({
+        organizationId: orgId,
+        userId: member.clerkUserId,
+        role: parsed.data.isAdmin ? "org:admin" : "org:member",
+      });
+    } catch {
+      // Best-effort — tier1.members.is_admin is already the source of truth.
+    }
+  }
+
+  return { ok: true as const };
+}
+
 // Advance the wizard exactly one step forward (resumable by construction —
 // the page always renders the stored state).
 const advanceSchema = z.object({ to: z.enum(ONBOARDING_STATES) });
@@ -193,7 +264,7 @@ export async function advanceOnboarding(params: z.infer<typeof advanceSchema>) {
   const parsed = advanceSchema.safeParse(params);
   if (!parsed.success) return fail("VALIDATION", "Pas necunoscut.");
 
-  const { ctx } = await requireOwner();
+  const { ctx } = await requireAdmin();
   if (!ctx) return fail("FORBIDDEN", "Doar administratorul configurează cabinetul.");
 
   const practice = await db1.query.practices.findFirst({

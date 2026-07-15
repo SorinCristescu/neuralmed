@@ -40,7 +40,8 @@ import { notify } from "@/lib/toast";
 type TeamMember = {
   id: string;
   displayName: string;
-  role: string;
+  clinicalRole: string;
+  isAdmin: boolean;
   specialty: string | null;
 };
 
@@ -188,7 +189,7 @@ function TeamStep({
               {m.displayName}
               <span className="text-muted-foreground">
                 {" "}
-                · {ROLE_LABELS[m.role] ?? m.role}
+                · {m.isAdmin ? "Administrator" : (ROLE_LABELS[m.clinicalRole] ?? m.clinicalRole)}
                 {m.specialty
                   ? ` · ${SPECIALTIES.find((s) => s.value === m.specialty)?.label ?? m.specialty}`
                   : ""}
