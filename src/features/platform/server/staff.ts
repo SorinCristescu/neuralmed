@@ -86,15 +86,18 @@ export async function inviteStaff(
       return { ok: true, data: { email, status: "active" } };
     }
 
+    // Create the Clerk invitation FIRST — if it throws (already invited /
+    // transient), we return without leaving an orphaned staff row that would
+    // then block every retry on the email-unique constraint.
+    await clerk.invitations.createInvitation({
+      emailAddress: email,
+      publicMetadata: { platformRole: parsed.data.platformRole },
+    });
     await db1.insert(platformStaff).values({
       email,
       platformRole: parsed.data.platformRole,
       status: "invited",
       invitedBy: admin.clerkUserId,
-    });
-    await clerk.invitations.createInvitation({
-      emailAddress: email,
-      publicMetadata: { platformRole: parsed.data.platformRole },
     });
     return { ok: true, data: { email, status: "invited" } };
   } catch (err) {

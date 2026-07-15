@@ -44,7 +44,10 @@ export async function getPlatformContext(): Promise<PlatformContext | null> {
       const invited = await db1.query.platformStaff.findFirst({
         where: eq(platformStaff.email, email),
       });
-      if (invited && !invited.clerkUserId) {
+      // Only heal a genuinely-pending invite. Gating on status too means a row
+      // the superAdmin suspended BEFORE the person's first sign-in stays
+      // suspended (else binding would flip it back to active — an auth bypass).
+      if (invited && !invited.clerkUserId && invited.status === "invited") {
         await db1
           .update(platformStaff)
           .set({ clerkUserId: userId, status: "active" })
