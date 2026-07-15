@@ -430,3 +430,27 @@ export const medicinePrescriptionStats = tier1.table(
   },
   (t) => [primaryKey({ columns: [t.cimCode, t.month] })],
 );
+
+// RCP (SmPC) documents (0022) — verbatim §4.5 retrieval only, NEVER
+// interpreted, no LLM in the path (§9). superseded_at NULL = current version.
+export const medicineRcp = tier1.table(
+  "medicine_rcp",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    cimCode: text("cim_code")
+      .notNull()
+      .references(() => medicines.cimCode),
+    rcpUrl: text("rcp_url").notNull(),
+    rcpVersion: date("rcp_version").notNull(),
+    sha256: text("sha256").notNull(),
+    rawPath: text("raw_path").notNull(),
+    fullText: text("full_text"),
+    section45: text("section_4_5"),
+    sliceOk: boolean("slice_ok").notNull().default(false),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    supersededAt: timestamp("superseded_at", { withTimezone: true }),
+  },
+  (t) => [unique().on(t.cimCode, t.sha256)],
+);
