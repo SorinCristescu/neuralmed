@@ -18,6 +18,7 @@ import {
   type MedicationLine,
 } from "@/lib/ai/extraction/extract";
 import type { CaptureFailure } from "@/features/scribe/server/capture";
+import { lookupMedicine } from "@/features/medicines/server/resolve";
 
 // Review surface core (TASK-040, PRD § UI/UX Visit — Capture & Review,
 // review mode). Context-explicit like capture.ts; actions.ts wraps with
@@ -383,6 +384,13 @@ export function validateMedicationLine(
   ) {
     return { ok: false, message: "Denumirea medicamentului este obligatorie." };
   }
+  // cimCode binds the line to the nomenclator (§6). Structural validation
+  // only preserves it; EXISTENCE is checked against tier1.medicines in the
+  // async review/confirm paths (a client cannot fabricate a real CIM).
+  const cimCode =
+    typeof raw.cimCode === "string" && raw.cimCode.trim() !== ""
+      ? raw.cimCode.trim()
+      : null;
   return {
     ok: true,
     line: {
@@ -390,6 +398,7 @@ export function validateMedicationLine(
       dose: optional(raw.dose),
       frequency: optional(raw.frequency),
       duration: optional(raw.duration),
+      cimCode,
     },
   };
 }
@@ -428,6 +437,19 @@ export async function reviewMedicationLineForContext(
     const validated = validateMedicationLine(params.action.line);
     if (!validated.ok) return failure("VALIDATION", validated.message);
     actionLine = validated.line;
+    // §6: a nomenclator-bound line must reference a medicine that actually
+    // exists — the client cannot invent a CIM. Canonicalise the drug name
+    // from tier1.medicines so the stored line never trusts client text.
+    if (actionLine.cimCode) {
+      const found = await lookupMedicine(actionLine.cimCode);
+      if (!found) {
+        return failure(
+          "VALIDATION",
+          "Medicamentul selectat nu există în nomenclator.",
+        );
+      }
+      actionLine = { ...actionLine, drug: found.commercialName };
+    }
   }
   const { action } = params;
 

@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import { reviewMedicationLine } from "@/features/scribe/server/actions";
+import { MedicineCombobox } from "@/components/features/scribe/MedicineCombobox";
 import type { MedicationLine } from "@/lib/ai/extraction/extract";
 import type {
   ReviewFieldEntry,
@@ -55,6 +56,7 @@ function LineEditor({
       dose: line.dose?.trim() || null,
       frequency: line.frequency?.trim() || null,
       duration: line.duration?.trim() || null,
+      cimCode: line.cimCode ?? null,
     });
   };
 
@@ -70,13 +72,27 @@ function LineEditor({
         }
       }}
     >
+      <MedicineCombobox
+        seedQuery={line.drug}
+        onPick={(sel) =>
+          setLine((prev) => ({ ...prev, drug: sel.drug, cimCode: sel.cimCode }))
+        }
+      />
+      {line.cimCode ? (
+        <p className="text-[11px] text-success">
+          Legat de nomenclator (CIM {line.cimCode})
+        </p>
+      ) : null}
       <div className="grid gap-2 sm:grid-cols-4">
         <NMInput
           aria-label="Medicament"
           placeholder="Medicament"
           value={line.drug}
-          onChange={set("drug")}
-          autoFocus
+          onChange={(e) =>
+            // Editing the free-text name unbinds a prior nomenclator pick —
+            // the stored line must never claim a CIM the text no longer matches.
+            setLine((prev) => ({ ...prev, drug: e.target.value, cimCode: null }))
+          }
         />
         <NMInput
           aria-label="Doză"

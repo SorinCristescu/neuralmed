@@ -9,6 +9,8 @@ import type {
   Icd10Selection,
   MedicationLine,
 } from "@/lib/ai/extraction/extract";
+import { resolveMedicineAt } from "@/features/medicines/server/resolve";
+import { recordPrescribedCims } from "@/features/medicines/sync/prescribed-count";
 import { canonicalFieldText, computeEditDistance } from "@/lib/text/edit-distance";
 import {
   failure,
@@ -180,7 +182,8 @@ export async function confirmNoteForContext(
       // Serialize concurrent confirms on this visit (the loser sees
       // 'confirmed' and is rejected; notes.visit_id UNIQUE is the backstop).
       const vrows = (await tx.execute(sql`
-        select status, patient_id, note_template_version_id
+        select status, patient_id, note_template_version_id,
+               coalesce(started_at, created_at) as visit_at
         from tier2.visits
         where id = ${params.visitId} and physician_id = ${ctx.memberId}
         for update
@@ -188,11 +191,14 @@ export async function confirmNoteForContext(
         status: string;
         patient_id: string;
         note_template_version_id: string;
+        visit_at: Date;
       }[];
       if (vrows.length === 0) return { gone: true as const };
       if (vrows[0].status !== "draft_ready") return { conflict: true as const };
       const patientId = vrows[0].patient_id;
       const templateVersionId = vrows[0].note_template_version_id;
+      // Billing/reimbursement resolves AS OF the visit date (§3), not today.
+      const visitDate = new Date(vrows[0].visit_at).toISOString().slice(0, 10);
 
       // FRESH draft under the SAME row lock the review write path takes — a
       // concurrent per-field edit is either already committed (and read here)
@@ -230,12 +236,19 @@ export async function confirmNoteForContext(
       const noteId = noteRows[0].id;
 
       if (assembled.prescriptionLines.length > 0) {
+        // For nomenclator-bound lines, re-validate existence (backstop, like
+        // ICD-10) and embed the point-in-time price/reimbursement snapshot
+        // resolved at the visit date (§3). tier1 reads only — no PHI leaves.
+        const lines = await enrichPrescriptionLines(
+          assembled.prescriptionLines,
+          visitDate,
+        );
         await tx.execute(sql`
           insert into tier2.prescriptions
             (note_id, practice_id, physician_id, patient_id, lines)
           values
             (${noteId}, ${ctx.practiceId}, ${ctx.memberId}, ${patientId},
-             ${JSON.stringify(assembled.prescriptionLines)}::jsonb)
+             ${JSON.stringify(lines)}::jsonb)
         `);
       }
 
@@ -251,7 +264,10 @@ export async function confirmNoteForContext(
         where id = ${params.visitId}
       `);
 
-      return { noteId, editDistance };
+      const prescribedCims = assembled.prescriptionLines
+        .map((l) => l.cimCode)
+        .filter((c): c is string => typeof c === "string" && c !== "");
+      return { noteId, editDistance, prescribedCims };
     },
   );
 
@@ -262,7 +278,40 @@ export async function confirmNoteForContext(
   if ("gate" in written && written.gate) {
     return { ok: false, error: written.gate };
   }
+  // Post-commit: bump the anonymous tier1 prescription aggregate (§11) — the
+  // ONLY signal the withdrawn-active-medicine check reads. Best-effort; the
+  // note is already durably confirmed, so a counter miss never blocks care.
+  if (written.prescribedCims.length > 0) {
+    await recordPrescribedCims(written.prescribedCims).catch(() => {});
+  }
   return { ok: true, noteId: written.noteId, editDistance: written.editDistance };
+}
+
+// Embed the point-in-time price/reimbursement snapshot (§3) into each
+// nomenclator-bound line. tier1 reads only (resolveMedicineAt) — no PHI
+// leaves tier2. Free-text lines (no cimCode) pass through untouched.
+async function enrichPrescriptionLines(
+  lines: (MedicationLine & { confirmedAt: string })[],
+  visitDate: string,
+): Promise<(MedicationLine & { confirmedAt: string })[]> {
+  return Promise.all(
+    lines.map(async (line) => {
+      if (!line.cimCode) return line;
+      const resolved = await resolveMedicineAt(line.cimCode, visitDate);
+      return {
+        ...line,
+        resolved: resolved
+          ? {
+              priceRetail: resolved.priceRetail,
+              sublist: resolved.sublist,
+              referencePrice: resolved.referencePrice,
+              copayPercent: resolved.copayPercent,
+              asOfDate: resolved.asOfDate,
+            }
+          : null,
+      };
+    }),
+  );
 }
 
 type LoadedDraft = {

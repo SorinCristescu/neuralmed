@@ -58,3 +58,24 @@ export async function resolveMedicineAt(
     asOfDate: date,
   };
 }
+
+// Existence check for a picked CIM (the review + confirm write-time guard,
+// §6). Returns canonical names so a stored line never trusts client text.
+export async function lookupMedicine(
+  cimCode: string,
+): Promise<{ cimCode: string; commercialName: string; dci: string | null } | null> {
+  const rows = await db1.execute(sql`
+    SELECT cim_code, commercial_name, dci
+    FROM tier1.medicines
+    WHERE cim_code = ${cimCode} AND active = true
+    LIMIT 1
+  `);
+  const row = (rows as unknown as {
+    cim_code: string;
+    commercial_name: string;
+    dci: string | null;
+  }[])[0];
+  return row
+    ? { cimCode: row.cim_code, commercialName: row.commercial_name, dci: row.dci }
+    : null;
+}

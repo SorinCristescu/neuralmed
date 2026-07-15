@@ -22,11 +22,27 @@ import { buildExtractionTool, EXTRACTION_TOOL_NAME } from "./promptBuilder";
 // null), enum membership, no ICD codes in search terms, evidence must be a
 // verbatim substring of the transcript (anti-hallucination).
 
+// Point-in-time price/reimbursement snapshot embedded in a prescription line
+// at confirm time (brief §3): a historical record stays reproducible even if
+// versioning logic changes later. Resolved via resolveMedicineAt(cim, date).
+export type MedicationSnapshot = {
+  priceRetail: string | null;
+  sublist: string | null;
+  referencePrice: string | null;
+  copayPercent: string | null;
+  asOfDate: string; // visit date the values were resolved at
+};
+
 export type MedicationLine = {
   drug: string;
   dose: string | null;
   frequency: string | null;
   duration: string | null;
+  // Set when the physician picks from the nomenclator (§6); absent for
+  // AI-extracted free-text lines the physician confirms as-is.
+  cimCode?: string | null;
+  // Denormalised billing snapshot, populated at confirm time (§3).
+  resolved?: MedicationSnapshot | null;
 };
 
 // Extraction only ever proposes SEARCH TERMS for icd10 fields (string[]);
