@@ -34,6 +34,7 @@ import {
 } from "@/components/nm/tabs";
 import {
   getOnboarding,
+  inviteTeamMember,
   setMemberAdmin,
   setMemberClinicalRole,
 } from "@/features/onboarding/server/actions";
@@ -44,10 +45,14 @@ import {
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
+// Non-`org:`-prefixed values — these go to inviteTeamMember (the server
+// action), never to Clerk's client-side inviteMember. Clerk only knows
+// built-in org:admin/org:member; org:physician/org:assistant don't exist
+// there (that was the bug this redesign fixed).
 const ROLE_OPTIONS = [
-  { value: "org:physician", label: "Medic" },
-  { value: "org:assistant", label: "Asistent" },
-  { value: "org:admin", label: "Administrator" },
+  { value: "physician", label: "Medic" },
+  { value: "assistant", label: "Asistent" },
+  { value: "admin", label: "Administrator" },
 ] as const;
 
 const ROLE_LABELS: Record<string, string> = {
@@ -55,6 +60,7 @@ const ROLE_LABELS: Record<string, string> = {
   "org:physician": "Medic",
   "org:assistant": "Asistent",
   "org:admin": "Administrator",
+  "org:member": "Membru",
 };
 
 const TAB_LABELS: Record<string, string> = {
@@ -302,7 +308,10 @@ export default function OrganizationPage() {
   const [tab, setTab] = React.useState("date-organizatie");
   const [name, setName] = React.useState<string | null>(null);
   const [inviteEmail, setInviteEmail] = React.useState("");
-  const [inviteRole, setInviteRole] = React.useState<string>("org:physician");
+  const [inviteRole, setInviteRole] = React.useState<string>("physician");
+  const [inviteSpecialty, setInviteSpecialty] = React.useState<
+    SpecialtyValue | ""
+  >("");
   const [pending, setPending] = React.useState(false);
   const [removeTarget, setRemoveTarget] = React.useState<{
     id: string;
@@ -361,19 +370,26 @@ export default function OrganizationPage() {
 
   async function handleInvite(e: React.FormEvent) {
     e.preventDefault();
-    if (!organization || pending) return;
+    if (pending) return;
+    if (inviteRole === "physician" && !inviteSpecialty) return;
     setPending(true);
     try {
-      await organization.inviteMember({
-        emailAddress: inviteEmail,
-        role: inviteRole,
+      const result = await inviteTeamMember({
+        email: inviteEmail,
+        role: inviteRole as "physician" | "assistant" | "admin",
+        ...(inviteRole === "physician"
+          ? { specialty: inviteSpecialty as SpecialtyValue }
+          : {}),
       });
+      if (!result.ok) {
+        notify.error(result.error.message);
+        return;
+      }
       notify.success(`Invitație trimisă la ${inviteEmail}.`);
       setInviteEmail("");
+      setInviteSpecialty("");
       setInviteOpen(false);
       await invitations?.revalidate?.();
-    } catch (err) {
-      notify.error(readClerkError(err));
     } finally {
       setPending(false);
     }
@@ -538,10 +554,41 @@ export default function OrganizationPage() {
                           </NMSelectContent>
                         </NMSelect>
                       </div>
+                      {inviteRole === "physician" && (
+                        <div className="grid gap-2">
+                          <NMLabel htmlFor="invite-specialty">
+                            Specialitatea medicului
+                          </NMLabel>
+                          <NMSelect
+                            value={inviteSpecialty}
+                            onValueChange={(v) =>
+                              setInviteSpecialty(v as SpecialtyValue)
+                            }
+                          >
+                            <NMSelectTrigger
+                              id="invite-specialty"
+                              aria-label="Specialitate"
+                            >
+                              <NMSelectValue placeholder="Alegeți specialitatea" />
+                            </NMSelectTrigger>
+                            <NMSelectContent>
+                              {SPECIALTIES.map((s) => (
+                                <NMSelectItem key={s.value} value={s.value}>
+                                  {s.label}
+                                </NMSelectItem>
+                              ))}
+                            </NMSelectContent>
+                          </NMSelect>
+                        </div>
+                      )}
                       <NMButton
                         type="submit"
                         size="bar"
-                        disabled={pending || !inviteEmail}
+                        disabled={
+                          pending ||
+                          !inviteEmail ||
+                          (inviteRole === "physician" && !inviteSpecialty)
+                        }
                       >
                         Trimite invitația
                       </NMButton>

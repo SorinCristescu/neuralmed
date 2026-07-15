@@ -34,24 +34,34 @@ export async function setMemberAdminForContext(
   ctx: PracticeContext,
   input: { memberId: string; isAdmin: boolean },
 ): Promise<Result> {
-  if (!input.isAdmin) {
-    const others = await db1.query.members.findMany({
-      where: and(
-        eq(members.practiceId, ctx.practiceId),
-        eq(members.isAdmin, true),
-        ne(members.id, input.memberId),
-      ),
-    });
-    if (others.length === 0) {
-      return {
-        ok: false,
-        error: { code: "FORBIDDEN", message: "Organizația trebuie să aibă cel puțin un administrator." },
-      };
+  // Count + update run inside one transaction with a row lock (same
+  // `.for("update")` idiom as forms/server/actions.ts) so two concurrent
+  // demotions can't both pass the count check and leave zero admins — the
+  // second transaction blocks until the first commits its update.
+  return db1.transaction(async (tx) => {
+    if (!input.isAdmin) {
+      const others = await tx
+        .select({ id: members.id })
+        .from(members)
+        .where(
+          and(
+            eq(members.practiceId, ctx.practiceId),
+            eq(members.isAdmin, true),
+            ne(members.id, input.memberId),
+          ),
+        )
+        .for("update");
+      if (others.length === 0) {
+        return {
+          ok: false,
+          error: { code: "FORBIDDEN", message: "Organizația trebuie să aibă cel puțin un administrator." },
+        };
+      }
     }
-  }
-  await db1
-    .update(members)
-    .set({ isAdmin: input.isAdmin })
-    .where(and(eq(members.id, input.memberId), eq(members.practiceId, ctx.practiceId)));
-  return { ok: true };
+    await tx
+      .update(members)
+      .set({ isAdmin: input.isAdmin })
+      .where(and(eq(members.id, input.memberId), eq(members.practiceId, ctx.practiceId)));
+    return { ok: true };
+  });
 }

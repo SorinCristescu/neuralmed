@@ -39,6 +39,15 @@ export function DeclarePhysicianDialog({
   const [specialty, setSpecialty] = React.useState<SpecialtyValue | "">("");
   const [pending, setPending] = React.useState(false);
 
+  // Single close path so Cancel and the dialog's own dismiss (escape,
+  // overlay click) both clear the staged specialty — no stale value can
+  // survive to the next open.
+  function handleOpenChange(next: boolean) {
+    if (pending) return;
+    setOpen(next);
+    if (!next) setSpecialty("");
+  }
+
   async function handleAccept() {
     if (!specialty || pending) return;
     setPending(true);
@@ -58,14 +67,7 @@ export function DeclarePhysicianDialog({
   }
 
   return (
-    <NMDialog
-      open={open}
-      onOpenChange={(next) => {
-        if (pending) return;
-        setOpen(next);
-        if (!next) setSpecialty("");
-      }}
-    >
+    <NMDialog open={open} onOpenChange={handleOpenChange}>
       <NMDialogTrigger asChild>
         <NMButton size="sm" variant="ghost">
           Deveniți medic
@@ -102,7 +104,7 @@ export function DeclarePhysicianDialog({
             variant="ghost"
             size="sm"
             disabled={pending}
-            onClick={() => setOpen(false)}
+            onClick={() => handleOpenChange(false)}
           >
             Anulează
           </NMButton>
