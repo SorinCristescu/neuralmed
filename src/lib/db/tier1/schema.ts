@@ -53,8 +53,70 @@ export const practices = tier1.table("practices", {
   onboardingState: varchar("onboarding_state", { length: 30 })
     .notNull()
     .default("created"),
+  // Contact + postal address (0026) — non-PHI business data for the Platform
+  // HQ Clients view; nullable, populated by onboarding/settings.
+  contactEmail: varchar("contact_email", { length: 255 }),
+  contactPhone: varchar("contact_phone", { length: 32 }),
+  addressLine: varchar("address_line", { length: 255 }),
+  city: varchar("city", { length: 120 }),
+  county: varchar("county", { length: 120 }),
+  postalCode: varchar("postal_code", { length: 20 }),
   ...timestamps,
 });
+
+// Platform HQ staff (0024) — NeuralMed's own employees, NOT practice members.
+// superAdmin is env-only (SUPERADMIN_CLERK_IDS), never stored here.
+export const platformStaff = tier1.table(
+  "platform_staff",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clerkUserId: text("clerk_user_id").unique(),
+    email: varchar("email", { length: 255 }).notNull().unique(),
+    platformRole: varchar("platform_role", { length: 20 }).notNull(),
+    status: varchar("status", { length: 15 }).notNull().default("invited"),
+    invitedBy: text("invited_by"),
+    ...timestamps,
+  },
+  (t) => [
+    index("platform_staff_role_idx").on(t.platformRole),
+    check(
+      "platform_staff_role_check",
+      sql`${t.platformRole} IN ('marketer','sales','financial')`,
+    ),
+    check(
+      "platform_staff_status_check",
+      sql`${t.status} IN ('invited','active','suspended')`,
+    ),
+  ],
+);
+
+// Non-medical account directory (0025) — the person as a portable account.
+// NO PHI: name/email/phone only. patient_ref is an opaque tier2.patients.id
+// with no cross-schema FK. Seed of the portability initiative (B).
+export const userAccounts = tier1.table(
+  "user_accounts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clerkUserId: text("clerk_user_id").unique(),
+    patientRef: uuid("patient_ref"),
+    fullName: varchar("full_name", { length: 255 }).notNull(),
+    email: varchar("email", { length: 255 }),
+    phone: varchar("phone", { length: 32 }),
+    status: varchar("status", { length: 20 }).notNull().default("active"),
+    contactConsent: boolean("contact_consent").notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [
+    index("user_accounts_status_idx").on(t.status),
+    uniqueIndex("user_accounts_patient_ref_idx")
+      .on(t.patientRef)
+      .where(sql`${t.patientRef} IS NOT NULL`),
+    check(
+      "user_accounts_status_check",
+      sql`${t.status} IN ('active','invited','suspended','deactivated')`,
+    ),
+  ],
+);
 
 export const members = tier1.table(
   "members",

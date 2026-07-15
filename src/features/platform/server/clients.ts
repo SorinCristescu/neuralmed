@@ -1,0 +1,75 @@
+import "server-only";
+
+import { asc, desc, eq, sql } from "drizzle-orm";
+
+import { db1 } from "@/lib/db/tier1/client";
+import { members, practices } from "@/lib/db/tier1/schema";
+
+// Platform HQ reads tier1 UNSCOPED — no practiceId filter — because staff see
+// every client. tier1 has no PHI; a tier2 query from this connection would
+// fail in the database. These functions must never import db2.
+
+export type ClientRow = {
+  id: string;
+  name: string;
+  specialty: string;
+  onboardingState: string;
+  subscriptionTier: string;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  city: string | null;
+  county: string | null;
+  memberCount: number;
+  createdAt: Date;
+};
+
+export async function listClients(): Promise<ClientRow[]> {
+  return db1
+    .select({
+      id: practices.id,
+      name: practices.name,
+      specialty: practices.specialty,
+      onboardingState: practices.onboardingState,
+      subscriptionTier: practices.subscriptionTier,
+      contactEmail: practices.contactEmail,
+      contactPhone: practices.contactPhone,
+      city: practices.city,
+      county: practices.county,
+      memberCount: sql<number>`(SELECT count(*)::int FROM tier1.members m WHERE m.practice_id = ${practices.id})`,
+      createdAt: practices.createdAt,
+    })
+    .from(practices)
+    .orderBy(desc(practices.createdAt));
+}
+
+export type ClientDetail = {
+  practice: typeof practices.$inferSelect;
+  members: {
+    id: string;
+    displayName: string;
+    role: string;
+    isAdmin: boolean;
+    specialty: string | null;
+  }[];
+};
+
+export async function getClient(id: string): Promise<ClientDetail | null> {
+  const practice = await db1.query.practices.findFirst({
+    where: eq(practices.id, id),
+  });
+  if (!practice) return null;
+
+  const team = await db1
+    .select({
+      id: members.id,
+      displayName: members.displayName,
+      role: members.role,
+      isAdmin: members.isAdmin,
+      specialty: members.specialty,
+    })
+    .from(members)
+    .where(eq(members.practiceId, id))
+    .orderBy(asc(members.createdAt));
+
+  return { practice, members: team };
+}

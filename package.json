@@ -11,6 +11,7 @@
     "test:isolation": "vitest run --config vitest.isolation.config.ts",
     "gen:voice": "node --env-file=.env.local --import tsx scripts/generate-voice.ts",
     "seed:mock": "node --env-file=.env.local --import tsx scripts/seed-mock-data.ts",
+    "backfill:user-accounts": "node --env-file=.env.local --import tsx scripts/backfill-user-accounts.ts",
     "db:studio": "node --env-file=.env.local ./node_modules/drizzle-kit/bin.cjs studio"
   },
   "dependencies": {

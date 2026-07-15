@@ -1,0 +1,44 @@
+export type PlatformRole = "marketer" | "sales" | "financial";
+
+// superAdmin identity lives in an env allowlist, never in the DB — same
+// posture as the medicines operator allowlist (isMedicinesOperator). It is
+// not grantable from inside the app. Pure (env-only) so it stays testable
+// without the Clerk/DB imports platform-context.ts pulls in.
+function superAdminIds(): string[] {
+  return (process.env.SUPERADMIN_CLERK_IDS ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+export function isSuperAdmin(clerkUserId: string | null | undefined): boolean {
+  return !!clerkUserId && superAdminIds().includes(clerkUserId);
+}
+
+export type PlatformCaps = {
+  isSuperAdmin: boolean;
+  clients: boolean; // organizations directory
+  users: boolean; // account directory
+  billing: boolean; // M3
+  campaigns: boolean; // M4 (CRM / marketing)
+  databases: boolean; // M2 (reference-data operations)
+};
+
+// Derives what a platform staffer can see from superAdmin + their single
+// platform role. superAdmin sees everything; each role a focused subset.
+// Same `show(caps)` predicate shape the practice nav uses.
+export function platformCaps(ctx: {
+  isSuperAdmin: boolean;
+  platformRole: PlatformRole | null;
+}): PlatformCaps {
+  const sa = ctx.isSuperAdmin;
+  const r = ctx.platformRole;
+  return {
+    isSuperAdmin: sa,
+    clients: sa || r === "sales" || r === "financial",
+    users: sa || r === "sales" || r === "marketer",
+    billing: sa || r === "financial",
+    campaigns: sa || r === "marketer",
+    databases: sa, // reference-data ops are superAdmin-only for now
+  };
+}

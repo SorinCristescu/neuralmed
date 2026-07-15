@@ -1,0 +1,68 @@
+import { afterEach, describe, expect, it } from "vitest";
+
+import { isSuperAdmin, platformCaps } from "@/lib/auth/platform-capabilities";
+
+describe("platformCaps", () => {
+  it("superAdmin sees everything", () => {
+    const c = platformCaps({ isSuperAdmin: true, platformRole: null });
+    expect(c).toMatchObject({
+      isSuperAdmin: true,
+      clients: true,
+      users: true,
+      billing: true,
+      campaigns: true,
+      databases: true,
+    });
+  });
+
+  it("marketer: users + campaigns only", () => {
+    const c = platformCaps({ isSuperAdmin: false, platformRole: "marketer" });
+    expect(c.users).toBe(true);
+    expect(c.campaigns).toBe(true);
+    expect(c.clients).toBe(false);
+    expect(c.billing).toBe(false);
+    expect(c.databases).toBe(false);
+  });
+
+  it("sales: clients + users", () => {
+    const c = platformCaps({ isSuperAdmin: false, platformRole: "sales" });
+    expect(c.clients).toBe(true);
+    expect(c.users).toBe(true);
+    expect(c.billing).toBe(false);
+    expect(c.campaigns).toBe(false);
+  });
+
+  it("financial: clients + billing", () => {
+    const c = platformCaps({ isSuperAdmin: false, platformRole: "financial" });
+    expect(c.clients).toBe(true);
+    expect(c.billing).toBe(true);
+    expect(c.users).toBe(false);
+    expect(c.campaigns).toBe(false);
+  });
+});
+
+describe("isSuperAdmin", () => {
+  const original = process.env.SUPERADMIN_CLERK_IDS;
+  afterEach(() => {
+    process.env.SUPERADMIN_CLERK_IDS = original;
+  });
+
+  it("matches an id in the allowlist (comma + space tolerant)", () => {
+    process.env.SUPERADMIN_CLERK_IDS = "user_a, user_b ,user_c";
+    expect(isSuperAdmin("user_b")).toBe(true);
+    expect(isSuperAdmin("user_c")).toBe(true);
+  });
+
+  it("rejects unknown ids and empty input", () => {
+    process.env.SUPERADMIN_CLERK_IDS = "user_a";
+    expect(isSuperAdmin("user_z")).toBe(false);
+    expect(isSuperAdmin("")).toBe(false);
+    expect(isSuperAdmin(null)).toBe(false);
+    expect(isSuperAdmin(undefined)).toBe(false);
+  });
+
+  it("is empty-safe when the env var is unset", () => {
+    delete process.env.SUPERADMIN_CLERK_IDS;
+    expect(isSuperAdmin("user_a")).toBe(false);
+  });
+});

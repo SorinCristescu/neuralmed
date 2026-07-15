@@ -1,0 +1,82 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  Building2,
+  LayoutDashboard,
+  type LucideIcon,
+  Settings,
+  Users,
+} from "lucide-react";
+
+import {
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from "@/components/ui/sidebar";
+import type { PlatformCaps } from "@/lib/auth/platform-capabilities";
+import { cn } from "@/lib/utils";
+
+type NavItem = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  show: (caps: PlatformCaps) => boolean;
+};
+
+// Platform HQ navigation, capability-scoped. Milestone 1 ships Azi / Clienți /
+// Utilizatori / Setări; later-milestone links (Campanii, Facturare, Financiar,
+// Baze de date, Rapoarte, Notificări, Programări) are added here as each
+// milestone lands — no empty pages scaffolded ahead of time.
+const PLATFORM_NAV: NavItem[] = [
+  { href: "/today", label: "Azi", icon: LayoutDashboard, show: () => true },
+  { href: "/clients", label: "Clienți", icon: Building2, show: (c) => c.clients },
+  { href: "/users", label: "Utilizatori", icon: Users, show: (c) => c.users },
+  {
+    href: "/platform/settings",
+    label: "Setări",
+    icon: Settings,
+    show: (c) => c.isSuperAdmin, // staff invites live here
+  },
+];
+
+export function PlatformSidebarNav({ caps }: { caps: PlatformCaps }) {
+  const pathname = usePathname();
+
+  return (
+    <SidebarGroup className="pt-8">
+      <SidebarGroupContent>
+        <SidebarMenu className="gap-2">
+          {PLATFORM_NAV.filter((item) => item.show(caps)).map((item) => {
+            const active =
+              pathname === item.href || pathname.startsWith(`${item.href}/`);
+            return (
+              <SidebarMenuItem key={item.href}>
+                <SidebarMenuButton
+                  asChild
+                  isActive={active}
+                  className={cn(
+                    "px-2 rounded-none bg-transparent! font-mono text-xs font-medium uppercase tracking-[0.04em]",
+                    "hover:bg-primary! hover:text-white!",
+                    active ? "text-white! bg-primary!" : "text-foreground!",
+                  )}
+                >
+                  <Link
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                  >
+                    <item.icon aria-hidden className="size-4.5!" />
+                    <span>{item.label}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            );
+          })}
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
+  );
+}

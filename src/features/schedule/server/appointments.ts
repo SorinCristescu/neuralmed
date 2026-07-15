@@ -4,6 +4,7 @@ import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { appointments, members, visitTypes } from "@/lib/db/tier1/schema";
+import { upsertUserAccountForPatient } from "@/features/accounts/server/user-accounts";
 import { listSlots, type Slot } from "@/features/schedule/server/slots";
 
 // Appointment CRUD (TASK-047, PRD § API — schedule.*). Appointments are
@@ -319,7 +320,7 @@ async function resolvePatient(
   // transaction with the insert; a xact lock released at tx-commit gives no
   // protection across two separate transactions.
   const id = crypto.randomUUID();
-  const resolvedId = await runWithAuditedPracticeContext(
+  const resolved = await runWithAuditedPracticeContext(
     ctx,
     { action: "patient.write", resourceTable: "tier2.patients", patientId: id },
     async (tx) => {
@@ -331,7 +332,7 @@ async function resolvePatient(
         where phone in (${sql.join(variants.map((v) => sql`${v}`), sql`, `)})
         limit 1
       `)) as unknown as { id: string }[];
-      if (found.length > 0) return found[0].id;
+      if (found.length > 0) return { id: found[0].id, created: false };
       // App-generated id, NO RETURNING: with FORCE RLS, INSERT ... RETURNING
       // evaluates the SELECT policy, and patient_visible() cannot see the row
       // being inserted inside the same statement's snapshot — it would refuse.
@@ -339,10 +340,26 @@ async function resolvePatient(
         insert into tier2.patients (id, full_name, phone, created_by_practice_id)
         values (${id}, ${name}, ${phone}, ${ctx.practiceId})
       `);
-      return id;
+      return { id, created: true };
     },
   );
-  return { id: resolvedId };
+
+  // Mirror the new patient's NON-MEDICAL fields into the tier1 account
+  // directory so the person immediately has a platform-visible account.
+  // Best-effort (tier1, separate connection): must never fail the booking.
+  if (resolved.created) {
+    try {
+      await upsertUserAccountForPatient({
+        patientRef: resolved.id,
+        fullName: name,
+        phone,
+      });
+    } catch (err) {
+      console.error("user_accounts dual-write failed", err);
+    }
+  }
+
+  return { id: resolved.id };
 }
 
 export async function bookAppointmentForContext(

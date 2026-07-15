@@ -24,7 +24,24 @@ const isPracticeRoute = createRouteMatcher([
   "/onboarding(.*)",
 ]);
 
+// The (platform) route group — NeuralMed's own staff control-plane. Platform
+// staff are identified by clerk_user_id (env superAdmin OR a platform_staff
+// row), NOT by an active practice org, so the org-gate below must NOT run for
+// these routes. Membership authorization is a DB round-trip and belongs in
+// src/app/(platform)/layout.tsx (getPlatformContext, fail closed) — the edge
+// only enforces "signed in". Routes never overlap the practice matcher.
+const isPlatformRoute = createRouteMatcher([
+  "/today(.*)",
+  "/clients(.*)",
+  "/users(.*)",
+  "/platform(.*)", // reserved namespace for later-milestone pages
+]);
+
 export default clerkMiddleware(async (auth, req) => {
+  if (isPlatformRoute(req)) {
+    await auth.protect(); // signed-in only; staff role check lives in the layout
+    return; // skip the practice org-gate entirely
+  }
   if (isPracticeRoute(req)) {
     const { orgId } = await auth.protect();
     // Signed in but no active practice: only /dashboard is reachable —
