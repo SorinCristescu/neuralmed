@@ -5,6 +5,7 @@ import { draftFormFromUpload } from "@/inngest/draft-form-from-upload";
 import { heartbeat } from "@/inngest/heartbeat";
 import { processVisitRecording } from "@/inngest/process-visit-recording";
 import { sendReminders } from "@/inngest/send-reminders";
+import { checkMedicinesStaleness } from "@/inngest/check-medicines-staleness";
 import { syncAnmdmr } from "@/inngest/sync-anmdmr";
 import { syncCanamed } from "@/inngest/sync-canamed";
 import { syncCnas } from "@/inngest/sync-cnas";
@@ -21,5 +22,6 @@ export const { GET, POST, PUT } = serve({
     syncAnmdmr,
     syncCanamed,
     syncCnas,
+    checkMedicinesStaleness,
   ],
 });
