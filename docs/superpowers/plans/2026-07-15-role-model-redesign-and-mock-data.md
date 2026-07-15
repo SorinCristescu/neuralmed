@@ -41,21 +41,23 @@ Create `db/migrations/0019_member_two_dimensional_roles.sql`:
 --   clinical_role -> physician | assistant | none (clinical surface + scoping)
 -- Authorization moves fully to the DB; Clerk keeps only built-in org:admin/member.
 
+-- DECISION (pre-flight): keep the column named `role` (it now holds the
+-- CLINICAL function physician|assistant|none) to avoid churning appointments.ts
+-- + ~7 test seeds. Only the admin dimension is new.
 ALTER TABLE tier1.members
   ADD COLUMN is_admin boolean NOT NULL DEFAULT false;
 
--- Rename the single role column to the clinical dimension and widen its domain.
+-- Widen `role`'s domain to the clinical function and default to 'none'.
 ALTER TABLE tier1.members DROP CONSTRAINT members_role_check;
-ALTER TABLE tier1.members RENAME COLUMN role TO clinical_role;
-ALTER TABLE tier1.members ALTER COLUMN clinical_role SET DEFAULT 'none';
+ALTER TABLE tier1.members ALTER COLUMN role SET DEFAULT 'none';
 
 -- Backfill: admins lose their clinical function; physicians/assistants keep it.
-UPDATE tier1.members SET is_admin = true,  clinical_role = 'none'      WHERE clinical_role = 'admin';
--- (physician/assistant rows already hold the correct clinical_role; is_admin stays false)
+UPDATE tier1.members SET is_admin = true, role = 'none' WHERE role = 'admin';
+-- (physician/assistant rows already hold the correct role; is_admin stays false)
 
 ALTER TABLE tier1.members
-  ADD CONSTRAINT members_clinical_role_check
-  CHECK (clinical_role IN ('physician','assistant','none'));
+  ADD CONSTRAINT members_role_check
+  CHECK (role IN ('physician','assistant','none'));
 
 -- Rework tier2.tasks RLS: the old policies granted assistant tasks to
 -- member_role IN ('assistant','admin'). 'admin' is no longer a member_role;
@@ -116,17 +118,16 @@ Expected: `0019 applied`
 
 - [ ] **Step 3: Update the Drizzle schema mirror**
 
-In `src/lib/db/tier1/schema.ts`, in the `members` table definition, replace the `role` column and its check:
+In `src/lib/db/tier1/schema.ts`, in the `members` table definition, **keep** the `role` field/column, add its default, add `isAdmin`, and widen the check:
 
 ```ts
-// was: role: varchar("role", { length: 20 }).notNull(),
-clinicalRole: varchar("clinical_role", { length: 20 }).notNull().default("none"),
+// keep column name `role`; it now holds the clinical function.
+role: varchar("role", { length: 20 }).notNull().default("none"),
 isAdmin: boolean("is_admin").notNull().default(false),
 // ...
-// was: check("members_role_check", sql`${t.role} IN ('physician','assistant','admin')`),
-check("members_clinical_role_check", sql`${t.clinicalRole} IN ('physician','assistant','none')`),
+check("members_role_check", sql`${t.role} IN ('physician','assistant','none')`),
 ```
-Add `boolean` to the `drizzle-orm/pg-core` import if not already present.
+Add `boolean` to the `drizzle-orm/pg-core` import if not already present. Do **not** rename the column — `appointments.ts` and the test seeds keep using `members.role`.
 
 - [ ] **Step 4: Write the isolation test**
 
@@ -139,26 +140,25 @@ import { describe, expect, it } from "vitest";
 import { db1 } from "@/lib/db/tier1/client";
 
 describe("0019 two-dimensional member roles (live DB)", () => {
-  it("members has is_admin + clinical_role with the new check, no legacy 'admin'", async () => {
+  it("members gained is_admin; role now allows 'none' and no legacy 'admin' rows remain", async () => {
     const cols = (await db1.execute(sql`
       select column_name from information_schema.columns
       where table_schema='tier1' and table_name='members'
-        and column_name in ('is_admin','clinical_role','role')
+        and column_name in ('is_admin','role')
       order by column_name`)) as unknown as { column_name: string }[];
     const names = cols.map((c) => c.column_name);
     expect(names).toContain("is_admin");
-    expect(names).toContain("clinical_role");
-    expect(names).not.toContain("role");
+    expect(names).toContain("role");
 
     const legacy = (await db1.execute(sql`
-      select count(*)::int n from tier1.members where clinical_role = 'admin'`)) as unknown as { n: number }[];
+      select count(*)::int n from tier1.members where role = 'admin'`)) as unknown as { n: number }[];
     expect(legacy[0].n).toBe(0);
   });
 
-  it("rejects an invalid clinical_role value", async () => {
+  it("rejects an invalid role value ('admin' is no longer allowed)", async () => {
     await expect(
       db1.execute(sql`
-        insert into tier1.members (practice_id, clerk_user_id, clinical_role, display_name)
+        insert into tier1.members (practice_id, clerk_user_id, role, display_name)
         values (${randomUUID()}, ${"u_" + randomUUID()}, 'admin', 'Bad')`),
     ).rejects.toThrow();
   });
@@ -313,10 +313,12 @@ In `getPracticeContext`, change the final return to read the new columns:
     practiceId: practice.id,
     memberId: member.id,
     isAdmin: member.isAdmin,
-    clinicalRole: member.clinicalRole as ClinicalRole,
+    clinicalRole: member.role as ClinicalRole, // DB column `role` holds the clinical function
     clerkUserId: userId,
   };
 ```
+
+> Note (applies to every task): the DB column and Drizzle field stay named **`role`** and hold the clinical function (`physician|assistant|none`). The app-level vocabulary is `clinicalRole` (in `PracticeContext`/`MemberCaps`); the mapping is `clinicalRole ⇄ members.role`. Anywhere a code block below writes `clinicalRole:` inside a Drizzle `.values(...)`/`.set(...)`, use `role:` instead.
 
 - [ ] **Step 2: Update the session variable setter**
 
@@ -737,4 +739,4 @@ git commit -m "feat(scripts): idempotent mock-data seeder for Cabinet Dr. House"
 
 **Type consistency:** `MemberCaps`/`ClinicalRole` (Task 2) are the single shared vocabulary; `PracticeContext` (Task 3) is a `MemberCaps` superset so it passes directly to `canClinical`/`isPhysician`/`canManageKind`; `is_admin`/`clinical_role` column names match across migration (1), schema (1), context (3), sync (4), actions (6), seeder (8).
 
-**Note on `role` rename:** Task 1 renames `role`→`clinical_role`. Every downstream reference is enumerated in Task 5's file list; after Task 5, `npx tsc --noEmit` must be clean (the compiler is the completeness check for the rename).
+**Note on column naming (pre-flight decision):** The DB column stays **`role`** (holding `physician|assistant|none`) — NOT renamed — so `appointments.ts` and all existing `role:`-seed test files keep working untouched. Only `is_admin` is new and only the removed `'admin'` value changes meaning. The app-level name is `clinicalRole`, mapped to `members.role` in `context.ts`. After Task 5, `npx tsc --noEmit` must be clean.
