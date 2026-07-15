@@ -60,18 +60,28 @@ export async function POST(req: Request) {
       const userData = data.public_user_data as Record<string, unknown>;
       const clerkUserId = userData.user_id as string;
 
-      // Invited physicians carry their specialty on the invitation's public
-      // metadata, which Clerk merges into the user on accept — fetch it so
-      // the members row lands with the specialty already set (TASK-025).
+      // Invited members carry their clinical role + specialty on the
+      // invitation's public metadata, which Clerk merges into the user on
+      // accept — fetch it so the members row lands with clinical_role
+      // already set (TASK-025). Absent on plain membership syncs (role
+      // changes, re-invites without metadata), so upsertMember must not
+      // clobber an existing clinical_role when these are missing.
+      let clinicalRole: "physician" | "assistant" | undefined;
       let specialty: string | null = null;
       try {
         const clerk = await clerkClient();
         const user = await clerk.users.getUser(clerkUserId);
-        const value = user.publicMetadata?.specialty;
-        if (typeof value === "string" && value) specialty = value;
+        const roleValue = user.publicMetadata?.clinicalRole;
+        if (roleValue === "physician" || roleValue === "assistant") {
+          clinicalRole = roleValue;
+        }
+        const specialtyValue = user.publicMetadata?.specialty;
+        if (typeof specialtyValue === "string" && specialtyValue) {
+          specialty = specialtyValue;
+        }
       } catch {
         // Metadata lookup is best-effort; the wizard's operational step can
-        // still set the specialty later.
+        // still set clinical_role/specialty later.
       }
 
       await upsertMember({
@@ -79,6 +89,7 @@ export async function POST(req: Request) {
         clerkUserId,
         clerkRole: data.role as string,
         displayName: displayNameFrom(userData),
+        clinicalRole,
         specialty,
       });
       break;
