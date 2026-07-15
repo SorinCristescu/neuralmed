@@ -2,15 +2,18 @@ import {
   boolean,
   char,
   check,
+  date,
   index,
   integer,
   jsonb,
+  numeric,
   pgSchema,
   smallint,
   text,
   time,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
@@ -273,3 +276,142 @@ export const appointments = tier1.table(
     check("appointments_range_check", sql`${t.endsAt} > ${t.startsAt}`),
   ],
 );
+
+// ── Medicines reference database (0020, docs/brief-medicines-db.md) ─────────
+// Public reference data, NO PHI. SQL migration is the source of truth; the
+// trigram/partial indexes live only in 0020 (not expressible or not needed
+// here). Point-in-time resolution uses raw SQL (medicines/server/resolve.ts).
+
+export const medSourceSnapshot = tier1.table(
+  "med_source_snapshot",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    source: text("source").notNull(), // 'anmdmr' | 'canamed' | 'cnas'
+    sourceUrl: text("source_url").notNull(),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    sha256: text("sha256").notNull(),
+    bytes: integer("bytes"),
+    schemaFinger: text("schema_finger"),
+    status: text("status").notNull(), // fetched|parsed|applied|failed|unchanged
+    rawPath: text("raw_path"),
+  },
+  (t) => [unique().on(t.source, t.sha256)],
+);
+
+export const medStagingRaw = tier1.table("med_staging_raw", {
+  snapshotId: uuid("snapshot_id").references(() => medSourceSnapshot.id, {
+    onDelete: "cascade",
+  }),
+  sourceRow: integer("source_row"),
+  raw: jsonb("raw").notNull(),
+});
+
+export const medicines = tier1.table("medicines", {
+  cimCode: text("cim_code").primaryKey(),
+  commercialName: text("commercial_name").notNull(),
+  dci: text("dci"),
+  atcCode: text("atc_code"),
+  pharmForm: text("pharm_form"),
+  concentration: text("concentration"),
+  package: text("package"),
+  mah: text("mah"),
+  appNumber: text("app_number"),
+  appStatus: text("app_status"),
+  rcpUrl: text("rcp_url"), // discovered from the nomenclator, never constructed (§9.2)
+  firstSeenAt: timestamp("first_seen_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  active: boolean("active").notNull().default(true),
+});
+
+export const medicinePrices = tier1.table(
+  "medicine_prices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    cimCode: text("cim_code")
+      .notNull()
+      .references(() => medicines.cimCode),
+    priceProducer: numeric("price_producer", { precision: 12, scale: 4 }),
+    priceWholesale: numeric("price_wholesale", { precision: 12, scale: 4 }),
+    priceRetail: numeric("price_retail", { precision: 12, scale: 4 }),
+    validFrom: date("valid_from").notNull(),
+    validTo: date("valid_to"), // NULL = current
+    snapshotId: uuid("snapshot_id").references(() => medSourceSnapshot.id),
+  },
+  (t) => [uniqueIndex("medicine_prices_cim_valid_idx").on(t.cimCode, t.validFrom)],
+);
+
+export const medicineReimbursement = tier1.table(
+  "medicine_reimbursement",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    cimCode: text("cim_code")
+      .notNull()
+      .references(() => medicines.cimCode),
+    sublist: text("sublist").notNull(), // A|B|C1|C2|C3|D|E1|E2
+    referencePrice: numeric("reference_price", { precision: 12, scale: 4 }),
+    copayPercent: numeric("copay_percent", { precision: 5, scale: 2 }),
+    validFrom: date("valid_from").notNull(),
+    validTo: date("valid_to"),
+    snapshotId: uuid("snapshot_id").references(() => medSourceSnapshot.id),
+  },
+  (t) => [
+    uniqueIndex("medicine_reimbursement_cim_sublist_valid_idx").on(
+      t.cimCode,
+      t.sublist,
+      t.validFrom,
+    ),
+  ],
+);
+
+// Supplements are a SEPARATE entity (§8): deliberately no FK to medicines,
+// never returned by medicine autocomplete, never prescribable.
+export const supplements = tier1.table("supplements", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  notifNumber: text("notif_number"),
+  notifSeries: text("notif_series"),
+  productName: text("product_name").notNull(),
+  holder: text("holder"),
+  authority: text("authority").notNull(),
+  ordinance: text("ordinance"),
+  notifYear: integer("notif_year"),
+  sourceSnapshotId: uuid("source_snapshot_id").references(
+    () => medSourceSnapshot.id,
+  ),
+  active: boolean("active").notNull().default(true),
+  dataQuality: text("data_quality").notNull().default("low"),
+});
+
+export const medSyncRun = tier1.table("med_sync_run", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  source: text("source").notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  outcome: text("outcome"), // unchanged|applied|escalated|failed|source_unavailable
+  rowsIn: integer("rows_in"),
+  rowsAdded: integer("rows_added"),
+  rowsChanged: integer("rows_changed"),
+  rowsRemoved: integer("rows_removed"),
+  error: text("error"),
+});
+
+export const medSyncAnomaly = tier1.table("med_sync_anomaly", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  runId: uuid("run_id").references(() => medSyncRun.id),
+  kind: text("kind").notNull(),
+  payload: jsonb("payload").notNull(),
+  resolved: boolean("resolved").notNull().default(false),
+  resolution: jsonb("resolution"),
+  resolvedBy: text("resolved_by"),
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});

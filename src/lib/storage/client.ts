@@ -39,3 +39,7 @@ export const storageAdmin: SupabaseClient = new Proxy({} as SupabaseClient, {
 });
 
 export const FORM_UPLOADS_BUCKET = "form-uploads";
+
+// Raw medicines-source snapshots (XLSX/PDF) — the provenance record required
+// by docs/brief-medicines-db.md §11. Private bucket, created manually.
+export const MED_SNAPSHOTS_BUCKET = "med-snapshots";
