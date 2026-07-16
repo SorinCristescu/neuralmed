@@ -12,6 +12,14 @@ const SOURCE_LABEL: Record<string, string> = {
   cnas: "Subliste CNAS",
 };
 
+const OUTCOME_LABEL: Record<string, string> = {
+  applied: "aplicat",
+  unchanged: "fără schimbări",
+  escalated: "escaladat",
+  failed: "eșuat",
+  source_unavailable: "sursă indisponibilă",
+};
+
 export default async function PlatformDatabasesPage() {
   await requirePlatformCap("databases");
   const [status, anomalies] = await Promise.all([listSourceStatus(), listOpenAnomalies()]);
@@ -50,6 +58,9 @@ export default async function PlatformDatabasesPage() {
                       {s.lastSuccessAt
                         ? `sincronizat ${new Date(s.lastSuccessAt).toLocaleDateString("ro-RO")}`
                         : "nesincronizat"}
+                      {s.lastOutcome && s.lastOutcome !== "applied" && s.lastOutcome !== "unchanged"
+                        ? ` · ultima rulare: ${OUTCOME_LABEL[s.lastOutcome] ?? s.lastOutcome}`
+                        : ""}
                     </span>
                   </li>
                 ))}
