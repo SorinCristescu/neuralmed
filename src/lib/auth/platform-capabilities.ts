@@ -1,7 +1,6 @@
 export type PlatformRole = "marketer" | "sales" | "financial";
 
-// superAdmin identity lives in an env allowlist, never in the DB — same
-// posture as the medicines operator allowlist (isMedicinesOperator). It is
+// superAdmin identity lives in an env allowlist, never in the DB. It is
 // not grantable from inside the app. Pure (env-only) so it stays testable
 // without the Clerk/DB imports platform-context.ts pulls in.
 function superAdminIds(): string[] {

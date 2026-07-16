@@ -1,5 +1,4 @@
 import {
-  isMedicinesOperator,
   listOpenAnomalies,
   listSourceStatus,
 } from "@/features/medicines/server/anomalies";
@@ -9,7 +8,8 @@ import { AnomalyRow } from "@/components/features/medicines/AnomalyQueue";
 // Medicines reference-data admin (brief §5.2/§5.3): per-source sync status
 // (the staleness answer — "nothing happened" vs "nothing ran") + the open
 // anomaly queue. Status is visible to any practice member (§2.6 stale-is-
-// visible); RESOLVING anomalies is platform-operator only.
+// visible); RESOLVING anomalies is platform-operator only (M2a: the
+// /platform/databases plane), never available from this practice-scoped page.
 
 export const metadata = { title: "Medicație — nomenclator" };
 export const dynamic = "force-dynamic";
@@ -29,12 +29,14 @@ const OUTCOME_LABEL: Record<string, string> = {
 };
 
 export default async function Page() {
-  const ctx = await getPracticeContext();
+  await getPracticeContext();
   const [status, anomalies] = await Promise.all([
     listSourceStatus(),
     listOpenAnomalies(),
   ]);
-  const operator = isMedicinesOperator(ctx.clerkUserId);
+  // Resolving anomalies is platform-operator only (see AnomalyQueue) — this
+  // practice-scoped page never offers it.
+  const operator = false;
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 p-8">

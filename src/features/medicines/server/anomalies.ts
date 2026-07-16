@@ -8,19 +8,9 @@ import { medSyncAnomaly, medSyncRun } from "@/lib/db/tier1/schema";
 // Anomaly queue core (brief §5.3): open anomalies + a resolve action
 // (apply / reject), auditable via the resolution jsonb. Platform-operator
 // concern — the queue is GLOBAL (one resolution affects every practice), so
-// access is gated on MEDICINES_ADMIN_CLERK_IDS, not practice admin.
+// access is gated on the platform `databases` capability (superAdmin-only),
+// not practice admin.
 // Follows the tasks pattern: claim-first status change, no deletes.
-
-export function medicinesOperatorIds(): string[] {
-  return (process.env.MEDICINES_ADMIN_CLERK_IDS ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
-
-export function isMedicinesOperator(clerkUserId: string | undefined): boolean {
-  return !!clerkUserId && medicinesOperatorIds().includes(clerkUserId);
-}
 
 export type OpenAnomaly = {
   id: string;
