@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Building2,
+  Database,
   LayoutDashboard,
   type LucideIcon,
   Settings,
@@ -29,12 +30,13 @@ type NavItem = {
 
 // Platform HQ navigation, capability-scoped. Milestone 1 ships Azi / Clienți /
 // Utilizatori / Setări; later-milestone links (Campanii, Facturare, Financiar,
-// Baze de date, Rapoarte, Notificări, Programări) are added here as each
+// Rapoarte, Notificări, Programări) are added here as each
 // milestone lands — no empty pages scaffolded ahead of time.
 const PLATFORM_NAV: NavItem[] = [
   { href: "/today", label: "Azi", icon: LayoutDashboard, show: () => true },
   { href: "/clients", label: "Clienți", icon: Building2, show: (c) => c.clients },
   { href: "/users", label: "Utilizatori", icon: Users, show: (c) => c.users },
+  { href: "/platform/databases", label: "Baze de date", icon: Database, show: (c) => c.databases },
   {
     href: "/platform/settings",
     label: "Setări",
