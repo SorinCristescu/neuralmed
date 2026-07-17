@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   classifyAnmdmr,
-  classifyPrices,
-  classifyReimbursement,
   type Tolerances,
 } from "@/features/medicines/sync/classify";
 
@@ -98,46 +96,5 @@ describe("classifyAnmdmr (§4.3)", () => {
       previousRowsIn: 1000,
     });
     expect(anomalies.map((a) => a.kind)).toContain("row_count_drop");
-  });
-});
-
-describe("classifyPrices (§4.3)", () => {
-  const base = {
-    jumps: [] as { cimCode: string; field: string; from: number; to: number }[],
-    changedTotal: 1,
-    rowsIn: 1000,
-    previousRowsIn: 1000,
-    hadPriorState: true,
-    tolerances: TOL,
-  };
-
-  it("a price change within ±30% is routine", () => {
-    expect(
-      classifyPrices({
-        ...base,
-        jumps: [{ cimCode: "X", field: "priceRetail", from: 10, to: 12 }],
-      }),
-    ).toEqual([]);
-  });
-
-  it("a price change beyond ±30% escalates price_jump", () => {
-    const anomalies = classifyPrices({
-      ...base,
-      jumps: [{ cimCode: "X", field: "priceRetail", from: 10, to: 20 }],
-    });
-    expect(anomalies.map((a) => a.kind)).toContain("price_jump");
-  });
-});
-
-describe("classifyReimbursement (§4.3)", () => {
-  it("a small delta file (C2 modifications) is routine, never mass_change", () => {
-    const anomalies = classifyReimbursement({
-      changedTotal: 8, // 100% of an 8-row modification file
-      rowsIn: 8,
-      previousRowsIn: null,
-      hadPriorState: true,
-      tolerances: TOL,
-    });
-    expect(anomalies).toEqual([]);
   });
 });

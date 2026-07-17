@@ -11,7 +11,7 @@
 // the brief until the first real file is downloaded and inspected. Until
 // then a live sync fails loud with schema_drift — by design.
 
-export const MED_SOURCES = ["anmdmr", "canamed", "cnas"] as const;
+export const MED_SOURCES = ["anmdmr"] as const;
 export type MedSource = (typeof MED_SOURCES)[number];
 
 export type SourceConfig = {
@@ -34,68 +34,56 @@ const TOLERANCES = { priceJumpPct: 30, massChangePct: 25, rowDropPct: 10 };
 export const SOURCE_CONFIGS: Record<MedSource, SourceConfig> = {
   anmdmr: {
     source: "anmdmr",
+    // Public nomenclator export — the direct .xlsx the "Descarcă Varianta
+    // Excel" button targets (verified 2026-07-17: 20 cols, ~32k rows).
+    // headerRow/columns are calibrated to this real file.
     url: "https://nomenclator.anm.ro/files/nomenclator.xlsx",
     headerRow: [
       "cod cim",
       "denumire comerciala",
       "dci",
       "forma farmaceutica",
-      "concentratia",
-      "ambalaj",
+      "concentratie",
+      "firma / tara producatoare app",
+      "firma / tara detinatoare app",
       "cod atc",
-      "detinator app",
-      "numar app",
-      "status",
-      "link rcp",
+      "actiune terapeutica",
+      "prescriptie",
+      "nr / data ambalaj app",
+      "ambalaj",
+      "volum ambalaj",
+      "valabilitate ambalaj",
+      "bulina",
+      "diez",
+      "stea",
+      "triunghi",
+      "dreptunghi",
+      "data actualizare",
     ],
+    // The nomenclator lists only currently-authorised medicines and carries no
+    // status/RCP-link column, so appStatus/rcpUrl stay null from this source.
     columns: {
       cimCode: "cod cim",
       commercialName: "denumire comerciala",
       dci: "dci",
       pharmForm: "forma farmaceutica",
-      concentration: "concentratia",
+      concentration: "concentratie",
       package: "ambalaj",
       atcCode: "cod atc",
-      mah: "detinator app",
-      appNumber: "numar app",
-      appStatus: "status",
-      rcpUrl: "link rcp",
+      mah: "firma / tara detinatoare app",
+      appNumber: "nr / data ambalaj app",
+      producer: "firma / tara producatoare app",
+      therapeuticAction: "actiune terapeutica",
+      prescription: "prescriptie",
+      packageVolume: "volum ambalaj",
+      packageValidity: "valabilitate ambalaj",
+      symBulina: "bulina",
+      symDiez: "diez",
+      symStea: "stea",
+      symTriunghi: "triunghi",
+      symDreptunghi: "dreptunghi",
     },
     tolerances: TOLERANCES,
     staleness: { warnDays: 14, alarmDays: 30 },
-  },
-  canamed: {
-    source: "canamed",
-    url: "https://preturi.ms.ro/download.php",
-    headerRow: [
-      "cod cim",
-      "pret producator",
-      "pret ridicata",
-      "pret amanuntul",
-      "valabil de la",
-    ],
-    columns: {
-      cimCode: "cod cim",
-      priceProducer: "pret producator",
-      priceWholesale: "pret ridicata",
-      priceRetail: "pret amanuntul",
-      validFrom: "valabil de la",
-    },
-    tolerances: TOLERANCES,
-    staleness: { warnDays: 30, alarmDays: 60 }, // correction windows are legitimately long
-  },
-  cnas: {
-    source: "cnas",
-    // Listing page — actual files are discovered per ordinance (§4.5).
-    url: "https://cnas.ro/medicamente/",
-    headerRow: ["cod cim", "sublista", "pret referinta", "procent copl"],
-    columns: {
-      cimCode: "cod cim",
-      sublist: "sublista",
-      referencePrice: "pret referinta",
-      copayPercent: "procent copl",
-    },
-    tolerances: TOLERANCES,
-    staleness: { warnDays: 14, alarmDays: 35 }, // a missed month = rejected billing
   },
 };

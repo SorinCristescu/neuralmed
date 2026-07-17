@@ -13,7 +13,6 @@ import { db1 } from "@/lib/db/tier1/client";
 
 import {
   buildAnmdmrXlsx,
-  buildCanamedXlsx,
   type AnmdmrFixtureRow,
 } from "../helpers/medicines-fixtures";
 
@@ -74,45 +73,6 @@ describe("classification + anomaly queue", () => {
     const result = await runMedicinesSync("anmdmr", deps(await buildAnmdmrXlsx(BASELINE)));
     expect(result.outcome).toBe("applied");
     expect(await activeCims()).toHaveLength(60);
-  });
-
-  it("a routine price change auto-applies (old version closed, new opened)", async () => {
-    const p1 = await runMedicinesSync(
-      "canamed",
-      deps(await buildCanamedXlsx([{ cim: cim("000"), retail: "10,00", validFrom: "01.03.2026" }])),
-    );
-    expect(p1.outcome).toBe("applied");
-    // +15% is within the ±30% tolerance → routine.
-    const p2 = await runMedicinesSync(
-      "canamed",
-      deps(await buildCanamedXlsx([{ cim: cim("000"), retail: "11,50", validFrom: "01.07.2026" }])),
-    );
-    expect(p2.outcome).toBe("applied");
-    expect(p2.counts).toMatchObject({ added: 1, changed: 1 });
-    const versions = await db1.execute(
-      sql`SELECT count(*)::int AS n FROM tier1.medicine_prices WHERE cim_code = ${cim("000")}`,
-    );
-    expect((versions as unknown as { n: number }[])[0].n).toBe(2);
-  });
-
-  it("a price change beyond tolerance escalates price_jump, applies nothing", async () => {
-    // 10.00 → 25.00 is +150%, well beyond ±30%.
-    const result = await runMedicinesSync(
-      "canamed",
-      deps(await buildCanamedXlsx([{ cim: cim("001"), retail: "10,00", validFrom: "01.03.2026" }])),
-    );
-    expect(result.outcome).toBe("applied");
-    const jump = await runMedicinesSync(
-      "canamed",
-      deps(await buildCanamedXlsx([{ cim: cim("001"), retail: "25,00", validFrom: "01.07.2026" }])),
-    );
-    expect(jump.outcome).toBe("escalated");
-    expect(jump.anomalies).toContain("price_jump");
-    // Nothing applied: still exactly one price version.
-    const versions = await db1.execute(
-      sql`SELECT count(*)::int AS n FROM tier1.medicine_prices WHERE cim_code = ${cim("001")}`,
-    );
-    expect((versions as unknown as { n: number }[])[0].n).toBe(1);
   });
 
   it("a synthetic mass-change file escalates mass_change instead of applying", async () => {

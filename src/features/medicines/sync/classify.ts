@@ -76,64 +76,8 @@ export function classifyAnmdmr(input: {
   return anomalies;
 }
 
-export function classifyPrices(input: {
-  jumps: {
-    cimCode: string;
-    field: string;
-    from: number;
-    to: number;
-  }[]; // caller pre-computes; this validates against tolerance
-  changedTotal: number; // opens + closes + corrections
-  rowsIn: number;
-  previousRowsIn: number | null;
-  hadPriorState: boolean;
-  tolerances: Tolerances;
-}): Anomaly[] {
-  const anomalies: Anomaly[] = [];
-  const beyond = input.jumps.filter(
-    (j) =>
-      j.from > 0 &&
-      Math.abs(j.to - j.from) / j.from > input.tolerances.priceJumpPct / 100,
-  );
-  if (beyond.length > 0) {
-    // §4.3 price_jump: usually a parse error, occasionally real.
-    anomalies.push({
-      kind: "price_jump",
-      payload: {
-        source: "canamed",
-        tolerancePct: input.tolerances.priceJumpPct,
-        jumps: beyond.slice(0, 100),
-        count: beyond.length,
-      },
-    });
-  }
-  anomalies.push(
-    ...classifyVolume("canamed", {
-      changedTotal: input.changedTotal,
-      rowsIn: input.rowsIn,
-      previousRowsIn: input.previousRowsIn,
-      hadPriorState: input.hadPriorState,
-      tolerances: input.tolerances,
-    }),
-  );
-  return anomalies;
-}
-
-export function classifyReimbursement(input: {
-  changedTotal: number;
-  rowsIn: number;
-  previousRowsIn: number | null;
-  hadPriorState: boolean;
-  tolerances: Tolerances;
-}): Anomaly[] {
-  // §4.3: sublist/reference-price updates are routine; volume guards only.
-  return classifyVolume("cnas", input);
-}
-
-// mass_change is a parse-corruption detector for BULK files; a small delta
-// file (CNAS C2 modifications are a handful of rows, 100% "changed" by
-// design) can never be a mass change. Below this row count the ±% guard is
-// noise, not signal.
+// mass_change is a parse-corruption detector for BULK files. Below this row
+// count the ±% guard is noise, not signal.
 export const MASS_CHANGE_MIN_ROWS = 50;
 
 function classifyVolume(

@@ -383,6 +383,19 @@ export const medicines = tier1.table("medicines", {
   appNumber: text("app_number"),
   appStatus: text("app_status"),
   rcpUrl: text("rcp_url"), // discovered from the nomenclator, never constructed (§9.2)
+  prospectUrl: text("prospect_url"), // patient leaflet PDF (scraped from Detalii)
+  ambalajUrl: text("ambalaj_url"), // packaging PDF (scraped from Detalii)
+  producer: text("producer"),
+  therapeuticAction: text("therapeutic_action"),
+  prescription: text("prescription"), // PR / OTC / P-RF / …
+  packageVolume: text("package_volume"),
+  packageValidity: text("package_validity"),
+  symBulina: text("sym_bulina"),
+  symDiez: text("sym_diez"),
+  symStea: text("sym_stea"),
+  symTriunghi: text("sym_triunghi"),
+  symDreptunghi: text("sym_dreptunghi"),
+  regType: text("reg_type"), // tip înregistrare (scraped)
   firstSeenAt: timestamp("first_seen_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

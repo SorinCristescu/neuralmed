@@ -8,8 +8,13 @@ import { inngest } from "./client";
 // ANMDMR nomenclator sync (brief §4.4): weekly — identity changes are
 // irregular, weekly is cheap. Thin wrapper: all pipeline logic (hash,
 // fingerprint, stage, diff, apply) lives in the engine so tests drive it
-// with fixture bytes. Dual trigger: cron + manual event, like heartbeat.
+// with fixture bytes. Dual trigger: cron (Monday 04:00) + manual event.
 // Payload carries nothing — medicines data is public reference data anyway.
+//
+// The file is fetched into memory, applied, and NOT persisted (uploadRaw →
+// null): no raw copy is kept, so nothing to clean up and no storage bucket
+// needed. Change-detection still works — the snapshot row records the file's
+// sha256, so an unchanged weekly file is a logged no-op.
 export const syncAnmdmr = inngest.createFunction(
   {
     id: "sync-anmdmr-nomenclator",
@@ -28,7 +33,10 @@ export const syncAnmdmr = inngest.createFunction(
   },
   async ({ step }) => {
     const result = await step.run("sync", () =>
-      runMedicinesSync("anmdmr", { getBytes: () => fetchSource("anmdmr") }),
+      runMedicinesSync("anmdmr", {
+        getBytes: () => fetchSource("anmdmr"),
+        uploadRaw: async () => null, // keep no raw file
+      }),
     );
     await step.run("notify", () => notifyEscalation("anmdmr", result));
     return result;
