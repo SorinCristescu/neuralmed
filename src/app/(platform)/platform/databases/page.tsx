@@ -1,16 +1,13 @@
+import Link from "next/link";
+
 import { requirePlatformCap } from "@/lib/auth/platform-context";
 import { listOpenAnomalies, listSourceStatus } from "@/features/medicines/server/anomalies";
-import { AnomalyRow } from "@/components/features/medicines/AnomalyQueue";
+import { ResyncButton } from "@/components/features/medicines/ResyncButton";
+import { MedicinesTable } from "@/components/features/platform/MedicinesTable";
 import { NMTabs, NMTabsContent, NMTabsList, NMTabsTrigger } from "@/components/nm/tabs";
 
 export const metadata = { title: "Baze de date" };
 export const dynamic = "force-dynamic";
-
-const SOURCE_LABEL: Record<string, string> = {
-  anmdmr: "Nomenclator ANMDMR",
-  canamed: "Prețuri CANAMED",
-  cnas: "Subliste CNAS",
-};
 
 const OUTCOME_LABEL: Record<string, string> = {
   applied: "aplicat",
@@ -23,11 +20,12 @@ const OUTCOME_LABEL: Record<string, string> = {
 export default async function PlatformDatabasesPage() {
   await requirePlatformCap("databases");
   const [status, anomalies] = await Promise.all([listSourceStatus(), listOpenAnomalies()]);
+  const anmdmr = status[0]; // ANMDMR is the only medicines source
 
   return (
-    <main className="flex flex-1 flex-col overflow-y-auto">
-      <div className="flex flex-col gap-4 p-8">
-        <NMTabs defaultValue="medicamente">
+    <main className="flex h-screen flex-col overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 p-8">
+        <NMTabs defaultValue="medicamente" className="min-h-0 flex-1">
           <NMTabsList>
             <NMTabsTrigger value="formulare">Formulare</NMTabsTrigger>
             <NMTabsTrigger value="lab">Lab</NMTabsTrigger>
@@ -45,41 +43,37 @@ export default async function PlatformDatabasesPage() {
             </p>
           </NMTabsContent>
 
-          <NMTabsContent value="medicamente" className="flex flex-col gap-8">
-            <section className="grid gap-3">
-              <h2 className="font-mono text-sm uppercase tracking-[0.04em] text-muted-foreground">
-                Surse
+          <NMTabsContent value="medicamente" className="flex min-h-0 flex-1 flex-col gap-4 pt-4">
+            {/* Nomenclator ANMDMR — status + re-sync + anomaly link, one line */}
+            <section className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 border bg-card px-4 py-3">
+              <h2 className="font-mono text-sm font-medium uppercase tracking-[0.04em]">
+                Nomenclator ANMDMR
               </h2>
-              <ul className="grid gap-2">
-                {status.map((s) => (
-                  <li key={s.source} className="flex flex-wrap items-baseline justify-between gap-2 border bg-card p-3">
-                    <span className="text-sm font-medium">{SOURCE_LABEL[s.source] ?? s.source}</span>
-                    <span className="font-mono text-xs text-muted-foreground">
-                      {s.lastSuccessAt
-                        ? `sincronizat ${new Date(s.lastSuccessAt).toLocaleDateString("ro-RO")}`
-                        : "nesincronizat"}
-                      {s.lastOutcome && s.lastOutcome !== "applied" && s.lastOutcome !== "unchanged"
-                        ? ` · ultima rulare: ${OUTCOME_LABEL[s.lastOutcome] ?? s.lastOutcome}`
-                        : ""}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <span className="font-mono text-xs text-muted-foreground">
+                {anmdmr?.lastSuccessAt
+                  ? `sincronizat ${new Date(anmdmr.lastSuccessAt).toLocaleDateString("ro-RO")}`
+                  : "nesincronizat"}
+                {anmdmr?.lastOutcome &&
+                anmdmr.lastOutcome !== "applied" &&
+                anmdmr.lastOutcome !== "unchanged"
+                  ? ` · ultima rulare: ${OUTCOME_LABEL[anmdmr.lastOutcome] ?? anmdmr.lastOutcome}`
+                  : ""}
+              </span>
+              <ResyncButton />
+              {anomalies.length > 0 && (
+                <Link
+                  href="/platform/databases/anomalies"
+                  className="ml-auto flex items-center gap-2 text-sm text-amber-700 underline underline-offset-2 hover:text-foreground dark:text-amber-500"
+                >
+                  ⚠ {anomalies.length}{" "}
+                  {anomalies.length === 1 ? "anomalie" : "anomalii"} → rezolvă
+                </Link>
+              )}
             </section>
 
-            <section className="grid gap-3">
-              <h2 className="font-mono text-sm uppercase tracking-[0.04em] text-muted-foreground">
-                Anomalii de sincronizare ({anomalies.length})
-              </h2>
-              {anomalies.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Nicio anomalie deschisă.</p>
-              ) : (
-                <ul className="grid gap-3">
-                  {anomalies.map((a) => (
-                    <AnomalyRow key={a.id} anomaly={a} canResolve />
-                  ))}
-                </ul>
-              )}
+            {/* Full nomenclator list — fills remaining height; body scrolls */}
+            <section className="flex min-h-0 flex-1 flex-col gap-3">
+              <MedicinesTable />
             </section>
           </NMTabsContent>
         </NMTabs>

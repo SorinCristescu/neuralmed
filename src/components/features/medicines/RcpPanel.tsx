@@ -10,14 +10,28 @@ import { getCurrentRcp, type RcpView } from "@/features/medicines/server/rcp";
 // that the platform does NOT check interactions between medicines (§8.2/§9.4)
 // — the honest boundary that prevents a false sense of safety.
 
-export function RcpPanel({ cimCode, drug }: { cimCode: string; drug: string }) {
+// `fetchRcp` defaults to the members-only practice action; the platform
+// Databases plane passes its superAdmin-gated variant. Same verbatim data.
+type RcpFetch = (
+  args: { cimCode: string },
+) => Promise<{ ok: true; data: RcpView | null } | { ok: false }>;
+
+export function RcpPanel({
+  cimCode,
+  drug,
+  fetchRcp = getCurrentRcp,
+}: {
+  cimCode: string;
+  drug: string;
+  fetchRcp?: RcpFetch;
+}) {
   const [state, setState] = React.useState<
     { status: "idle" } | { status: "loading" } | { status: "loaded"; rcp: RcpView | null }
   >({ status: "idle" });
 
   const load = () => {
     setState({ status: "loading" });
-    void getCurrentRcp({ cimCode })
+    void fetchRcp({ cimCode })
       .then((r) => setState({ status: "loaded", rcp: r.ok ? r.data : null }))
       .catch(() => setState({ status: "loaded", rcp: null }));
   };
