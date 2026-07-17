@@ -170,6 +170,124 @@ export async function listMedicines(
   };
 }
 
+// ── Lab tests catalogue (Synevo/MedLife, per-source) ──────────────────────
+export type LabTestRow = {
+  id: string;
+  source: string;
+  name: string;
+  category: string | null;
+  subcategory: string | null;
+  priceCents: number | null;
+  sourceUrl: string;
+  description: string | null;
+};
+
+export type LabTestsListParams = {
+  q?: string;
+  source?: string;
+  category?: string;
+  sort?: "name" | "price" | "category";
+  dir?: "asc" | "desc";
+  page?: number;
+};
+
+const LAB_PAGE_SIZE = 25;
+const LAB_SORT_COL: Record<string, string> = {
+  name: "name",
+  price: "price_cents",
+  category: "category",
+};
+
+export async function listLabTests(
+  params: LabTestsListParams,
+): Promise<
+  | {
+      ok: true;
+      data: {
+        rows: LabTestRow[];
+        total: number;
+        page: number;
+        pageSize: number;
+        categories: string[];
+        sources: string[];
+      };
+    }
+  | { ok: false }
+> {
+  if (!(await hasDatabasesCap())) return { ok: false };
+
+  const q = (params.q ?? "").trim();
+  const page = Math.max(1, params.page ?? 1);
+  const col = LAB_SORT_COL[params.sort ?? "name"] ?? "name";
+  const dir = params.dir === "desc" ? sql`DESC` : sql`ASC`;
+
+  const conds: SQL[] = [];
+  if (q.length >= 1) {
+    conds.push(sql`public.f_unaccent(t.name) ILIKE public.f_unaccent(${"%" + q + "%"})`);
+  }
+  if (params.source) conds.push(sql`t.source = ${params.source}`);
+  if (params.category) conds.push(sql`t.category = ${params.category}`);
+  const whereSql = conds.length ? sql`WHERE ${sql.join(conds, sql` AND `)}` : sql``;
+
+  const rows = (await db1.execute(sql`
+    SELECT t.id, t.source, t.name, t.category, t.subcategory, t.price_cents, t.source_url, t.description
+    FROM tier1.lab_tests t
+    ${whereSql}
+    ORDER BY ${sql.raw(`t.${col}`)} ${dir} NULLS LAST, t.name ASC
+    LIMIT ${LAB_PAGE_SIZE} OFFSET ${(page - 1) * LAB_PAGE_SIZE}
+  `)) as unknown as {
+    id: string;
+    source: string;
+    name: string;
+    category: string | null;
+    subcategory: string | null;
+    price_cents: number | null;
+    source_url: string;
+    description: string | null;
+  }[];
+
+  const [{ n }] = (await db1.execute(sql`
+    SELECT count(*)::int AS n FROM tier1.lab_tests t ${whereSql}
+  `)) as unknown as { n: number }[];
+
+  const cats = (await db1.execute(sql`
+    SELECT DISTINCT category FROM tier1.lab_tests WHERE category IS NOT NULL ORDER BY category
+  `)) as unknown as { category: string }[];
+  const srcs = (await db1.execute(sql`
+    SELECT DISTINCT source FROM tier1.lab_tests ORDER BY source
+  `)) as unknown as { source: string }[];
+
+  return {
+    ok: true,
+    data: {
+      rows: rows.map((r) => ({
+        id: r.id,
+        source: r.source,
+        name: r.name,
+        category: r.category,
+        subcategory: r.subcategory,
+        priceCents: r.price_cents,
+        sourceUrl: r.source_url,
+        description: r.description,
+      })),
+      total: n,
+      page,
+      pageSize: LAB_PAGE_SIZE,
+      categories: cats.map((c) => c.category),
+      sources: srcs.map((s) => s.source),
+    },
+  };
+}
+
+export type LabSourceStatus = { source: string; count: number };
+export async function listLabSourceStatus(): Promise<LabSourceStatus[]> {
+  if (!(await hasDatabasesCap())) return [];
+  const rows = (await db1.execute(sql`
+    SELECT source, count(*)::int AS count FROM tier1.lab_tests GROUP BY source ORDER BY source
+  `)) as unknown as LabSourceStatus[];
+  return rows;
+}
+
 // Manual ANMDMR sync: the nomenclator ships a `medicines/sync.anmdmr` event
 // trigger alongside its weekly cron (src/inngest/sync-anmdmr.ts). This enqueues
 // a background run; results land on the source status + anomaly queue once

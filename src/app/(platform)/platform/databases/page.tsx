@@ -2,9 +2,16 @@ import Link from "next/link";
 
 import { requirePlatformCap } from "@/lib/auth/platform-context";
 import { listOpenAnomalies, listSourceStatus } from "@/features/medicines/server/anomalies";
+import { listLabSourceStatus } from "@/features/platform/server/databases";
 import { ResyncButton } from "@/components/features/medicines/ResyncButton";
 import { MedicinesTable } from "@/components/features/platform/MedicinesTable";
+import { LabTestsTable } from "@/components/features/platform/LabTestsTable";
 import { NMTabs, NMTabsContent, NMTabsList, NMTabsTrigger } from "@/components/nm/tabs";
+
+const LAB_SOURCE_LABEL: Record<string, string> = {
+  synevo: "Synevo",
+  medlife: "MedLife",
+};
 
 export const metadata = { title: "Baze de date" };
 export const dynamic = "force-dynamic";
@@ -19,8 +26,13 @@ const OUTCOME_LABEL: Record<string, string> = {
 
 export default async function PlatformDatabasesPage() {
   await requirePlatformCap("databases");
-  const [status, anomalies] = await Promise.all([listSourceStatus(), listOpenAnomalies()]);
+  const [status, anomalies, labStatus] = await Promise.all([
+    listSourceStatus(),
+    listOpenAnomalies(),
+    listLabSourceStatus(),
+  ]);
   const anmdmr = status[0]; // ANMDMR is the only medicines source
+  const labTotal = labStatus.reduce((sum, s) => sum + s.count, 0);
 
   return (
     <main className="flex h-screen flex-col overflow-hidden">
@@ -37,10 +49,24 @@ export default async function PlatformDatabasesPage() {
               Formulare implicite — în curând.
             </p>
           </NMTabsContent>
-          <NMTabsContent value="lab">
-            <p className="p-8 text-center font-mono text-sm uppercase tracking-[0.04em] text-muted-foreground">
-              Catalog analize — în curând.
-            </p>
+          <NMTabsContent value="lab" className="flex min-h-0 flex-1 flex-col gap-4 pt-4">
+            {/* Lab catalogue — per-source status + full table */}
+            <section className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 border bg-card px-4 py-3">
+              <h2 className="font-mono text-sm font-medium uppercase tracking-[0.04em]">
+                Catalog analize
+              </h2>
+              <span className="font-mono text-xs text-muted-foreground">
+                {labTotal === 0
+                  ? "niciun test"
+                  : labStatus
+                      .map((s) => `${LAB_SOURCE_LABEL[s.source] ?? s.source}: ${s.count}`)
+                      .join(" · ")}
+              </span>
+            </section>
+
+            <section className="flex min-h-0 flex-1 flex-col gap-3">
+              <LabTestsTable />
+            </section>
           </NMTabsContent>
 
           <NMTabsContent value="medicamente" className="flex min-h-0 flex-1 flex-col gap-4 pt-4">
