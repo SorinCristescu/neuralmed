@@ -279,13 +279,41 @@ export async function listLabTests(
   };
 }
 
-export type LabSourceStatus = { source: string; count: number };
+export type LabSourceStatus = { source: string; count: number; lastSyncedAt: Date | null };
 export async function listLabSourceStatus(): Promise<LabSourceStatus[]> {
   if (!(await hasDatabasesCap())) return [];
   const rows = (await db1.execute(sql`
-    SELECT source, count(*)::int AS count FROM tier1.lab_tests GROUP BY source ORDER BY source
-  `)) as unknown as LabSourceStatus[];
-  return rows;
+    SELECT source, count(*)::int AS count, max(last_seen_at) AS last_synced_at
+    FROM tier1.lab_tests GROUP BY source ORDER BY source
+  `)) as unknown as { source: string; count: number; last_synced_at: Date | null }[];
+  return rows.map((r) => ({ source: r.source, count: r.count, lastSyncedAt: r.last_synced_at }));
+}
+
+// Manual lab scrape: each source ships a `lab/sync.<source>` event trigger
+// alongside its monthly cron (src/inngest/sync-lab.ts). Enqueues a background
+// scrape; the Lab card updates once Inngest finishes.
+const LAB_SYNC_EVENT: Record<string, string> = {
+  synevo: "lab/sync.synevo",
+  medlife: "lab/sync.medlife",
+};
+
+export async function triggerLabScrape(
+  target: "synevo" | "medlife" | "all",
+): Promise<{ ok: boolean; error?: string }> {
+  if (!(await hasDatabasesCap()))
+    return {
+      ok: false,
+      error: "Doar administratorul platformei poate porni sincronizarea.",
+    };
+  const names =
+    target === "all" ? Object.values(LAB_SYNC_EVENT) : [LAB_SYNC_EVENT[target]];
+  try {
+    await inngest.send(names.map((name) => ({ name })));
+  } catch {
+    return { ok: false, error: "Coada de sincronizare indisponibilă (Inngest)." };
+  }
+  revalidatePath("/platform/databases");
+  return { ok: true };
 }
 
 // Manual ANMDMR sync: the nomenclator ships a `medicines/sync.anmdmr` event

@@ -6,6 +6,7 @@ import { listLabSourceStatus } from "@/features/platform/server/databases";
 import { ResyncButton } from "@/components/features/medicines/ResyncButton";
 import { MedicinesTable } from "@/components/features/platform/MedicinesTable";
 import { LabTestsTable } from "@/components/features/platform/LabTestsTable";
+import { LabResyncButton } from "@/components/features/platform/LabResyncButton";
 import { NMTabs, NMTabsContent, NMTabsList, NMTabsTrigger } from "@/components/nm/tabs";
 
 const LAB_SOURCE_LABEL: Record<string, string> = {
@@ -59,9 +60,16 @@ export default async function PlatformDatabasesPage() {
                 {labTotal === 0
                   ? "niciun test"
                   : labStatus
-                      .map((s) => `${LAB_SOURCE_LABEL[s.source] ?? s.source}: ${s.count}`)
+                      .map(
+                        (s) =>
+                          `${LAB_SOURCE_LABEL[s.source] ?? s.source}: ${s.count}` +
+                          (s.lastSyncedAt
+                            ? ` (${new Date(s.lastSyncedAt).toLocaleDateString("ro-RO")})`
+                            : ""),
+                      )
                       .join(" · ")}
               </span>
+              <LabResyncButton />
             </section>
 
             <section className="flex min-h-0 flex-1 flex-col gap-3">

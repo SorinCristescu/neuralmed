@@ -8,6 +8,7 @@ import { sendReminders } from "@/inngest/send-reminders";
 import { checkMedicinesStaleness } from "@/inngest/check-medicines-staleness";
 import { syncAnmdmr } from "@/inngest/sync-anmdmr";
 import { syncRcp } from "@/inngest/sync-rcp";
+import { syncLabSynevo, syncLabMedlife } from "@/inngest/sync-lab";
 
 // Inngest serve endpoint. Requests are verified with INNGEST_SIGNING_KEY in
 // non-dev environments; every function file under src/inngest registers here.
@@ -20,6 +21,8 @@ export const { GET, POST, PUT } = serve({
     sendReminders,
     syncAnmdmr,
     syncRcp,
+    syncLabSynevo,
+    syncLabMedlife,
     checkMedicinesStaleness,
   ],
 });
