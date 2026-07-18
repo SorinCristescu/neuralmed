@@ -1,6 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 
+import { createIntakeToken } from "@/features/intake/server/tokens";
+import { intakeUrl } from "@/features/intake/url";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import {
@@ -148,13 +150,17 @@ export function bookingConfirmationBody(d: {
   physicianName: string;
   startsAt: Date;
   practiceName: string;
+  intakeUrl?: string;
 }): string {
+  // Real pre-visit intake link when the visit type has a published intake
+  // form (TASK-056); nothing promised otherwise.
+  const intakeLine = d.intakeUrl
+    ? `Completați formularul de pre-consultație înainte de vizită: ${d.intakeUrl} `
+    : "";
   return (
     `Programarea dumneavoastră a fost confirmată: ${d.visitTypeName} cu ${d.physicianName}, ` +
     `${formatAppTime(d.startsAt, "EEEE, d MMMM yyyy, 'ora' HH:mm")}, la ${d.practiceName}. ` +
-    // Intake link placeholder — Phase 4 (TASK-056) replaces this line with
-    // the tokenized pre-visit form link.
-    `Înainte de vizită veți primi aici un scurt formular de pre-consultație. ` +
+    intakeLine +
     `Pentru reprogramare sau anulare, scrieți-ne în acest chat.`
   );
 }
@@ -168,12 +174,18 @@ export async function sendBookingConfirmation(
 ): Promise<boolean> {
   const details = await appointmentDetails(input.practiceId, input.appointmentId);
   if (!details?.whatsappNumber) return false;
+  // Issue the pre-visit intake token now so the confirmation carries the real
+  // link (null when the visit type has no published intake form).
+  const intake = await createIntakeToken(input.appointmentId);
   return sendPracticeWhatsApp(
     {
       practiceId: input.practiceId,
       fromNumber: details.whatsappNumber,
       patientPhone: input.patientPhone,
-      body: bookingConfirmationBody(details),
+      body: bookingConfirmationBody({
+        ...details,
+        intakeUrl: intake ? intakeUrl(intake.token) : undefined,
+      }),
     },
     transport,
   );
@@ -189,11 +201,21 @@ export function reminderBody(
     physicianName: string;
     startsAt: Date;
     practiceName: string;
+    // T-24h only: appended when the pre-visit intake is still unsubmitted —
+    // one gentle nudge, never a blocker (US-012 edge).
+    intakeUrl?: string;
   },
 ): string {
   const when = formatAppTime(d.startsAt, "EEEE, d MMMM, 'ora' HH:mm");
-  return kind === "t24"
-    ? `Vă reamintim programarea de la ${d.practiceName}: ${d.visitTypeName} cu ${d.physicianName}, ${when}. ` +
-        `Dacă nu mai puteți ajunge, răspundeți la acest mesaj și vă reprogramăm sau anulăm.`
-    : `Programarea dumneavoastră la ${d.practiceName} este astăzi: ${d.visitTypeName} cu ${d.physicianName}, ${when}. Vă așteptăm!`;
+  if (kind === "t24") {
+    const nudge = d.intakeUrl
+      ? ` Dacă nu ați completat formularul de pre-consultație, îl găsiți aici: ${d.intakeUrl}`
+      : "";
+    return (
+      `Vă reamintim programarea de la ${d.practiceName}: ${d.visitTypeName} cu ${d.physicianName}, ${when}. ` +
+      `Dacă nu mai puteți ajunge, răspundeți la acest mesaj și vă reprogramăm sau anulăm.` +
+      nudge
+    );
+  }
+  return `Programarea dumneavoastră la ${d.practiceName} este astăzi: ${d.visitTypeName} cu ${d.physicianName}, ${when}. Vă așteptăm!`;
 }

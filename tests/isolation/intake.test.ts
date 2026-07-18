@@ -7,7 +7,7 @@ import {
   createIntakeToken,
   loadIntakeForm,
   submitIntake,
-} from "@/features/intake/server/actions";
+} from "@/features/intake/server/tokens";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";

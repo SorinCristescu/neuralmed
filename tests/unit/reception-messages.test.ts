@@ -74,13 +74,28 @@ describe("sendTwilioWhatsApp", () => {
 });
 
 describe("fixed outbound templates", () => {
-  it("booking confirmation names the appointment and carries the intake placeholder", () => {
-    const body = bookingConfirmationBody(DETAILS);
-    expect(body).toContain("Consultație cardiologie");
-    expect(body).toContain("Dr. Ionescu");
-    expect(body).toContain("Cabinet Test");
-    expect(body).toContain("10:30"); // Bucharest wall time, not UTC
-    expect(body).toContain("formular de pre-consultație");
+  const INTAKE = "https://app.example/intake/tok123";
+
+  it("booking confirmation names the appointment; intake link only when present (TASK-056)", () => {
+    const withIntake = bookingConfirmationBody({ ...DETAILS, intakeUrl: INTAKE });
+    expect(withIntake).toContain("Consultație cardiologie");
+    expect(withIntake).toContain("Dr. Ionescu");
+    expect(withIntake).toContain("Cabinet Test");
+    expect(withIntake).toContain("10:30"); // Bucharest wall time, not UTC
+    expect(withIntake).toContain("pre-consultație");
+    expect(withIntake).toContain(INTAKE);
+
+    // No published intake form → no promise of a form, no link.
+    const noIntake = bookingConfirmationBody(DETAILS);
+    expect(noIntake).not.toContain("pre-consultație");
+    expect(noIntake).not.toContain("http");
+  });
+
+  it("T-24h nudges the intake link only while unsubmitted; T-2h never does (TASK-056)", () => {
+    expect(reminderBody("t24", { ...DETAILS, intakeUrl: INTAKE })).toContain(INTAKE);
+    expect(reminderBody("t24", DETAILS)).not.toContain("http"); // submitted/absent → no nudge
+    // T-2h is the day-of reminder — never carries the intake link.
+    expect(reminderBody("t2", { ...DETAILS, intakeUrl: INTAKE })).not.toContain(INTAKE);
   });
 
   it("reminder templates differ per window and stay XML-safe", () => {
