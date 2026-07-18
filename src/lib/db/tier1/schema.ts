@@ -340,6 +340,30 @@ export const appointments = tier1.table(
   ],
 );
 
+// Single-use pre-visit intake token (0030). Non-PHI: token + appointment
+// binding + expiry/usage. The submitted answers are PHI and live in
+// tier2.intake_responses. One live token per appointment.
+export const intakeTokens = tier1.table(
+  "intake_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    token: text("token").notNull().unique(),
+    appointmentId: uuid("appointment_id")
+      .notNull()
+      .references(() => appointments.id, { onDelete: "cascade" }),
+    templateVersionId: uuid("template_version_id")
+      .notNull()
+      .references(() => formTemplateVersions.id),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    attempts: integer("attempts").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [uniqueIndex("intake_tokens_appointment_idx").on(t.appointmentId)],
+);
+
 // ── Medicines reference database (0020, docs/brief-medicines-db.md) ─────────
 // Public reference data, NO PHI. SQL migration is the source of truth; the
 // trigram/partial indexes live only in 0020 (not expressible or not needed

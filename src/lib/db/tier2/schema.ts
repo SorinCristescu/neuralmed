@@ -362,3 +362,34 @@ export const noteAmendments = tier2.table(
     index("note_amendments_practice_idx").on(t.practiceId),
   ],
 );
+
+// Pre-visit intake responses (0030, TASK-055). PHI: patient-submitted health
+// answers. appointment_ref is an OPAQUE tier1.appointments.id (no cross-schema
+// FK). Written under the audited system context from the public intake page;
+// read by the practice's clinical members via the pre-visit panel. RLS
+// (practice-scoped, member-less) lives in the SQL migration.
+export const intakeResponses = tier2.table(
+  "intake_responses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    practiceId: uuid("practice_id").notNull(),
+    appointmentRef: uuid("appointment_ref").notNull(),
+    templateVersionId: uuid("template_version_id").notNull(),
+    responses: jsonb("responses").notNull(),
+    submittedAt: timestamp("submitted_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    unique("intake_responses_appointment_unique").on(
+      t.practiceId,
+      t.appointmentRef,
+    ),
+  ],
+);
