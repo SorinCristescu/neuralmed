@@ -44,11 +44,13 @@ export function MedicineCombobox({
   React.useEffect(() => {
     const q = query.trim();
     const seq = ++searchSeq.current;
-    if (q.length < 2) {
-      setGroups([]);
-      return;
-    }
+    // The short-query clear rides the same timer (immediate) — a synchronous
+    // setState inside an effect trips the cascading-render lint rule.
     const t = setTimeout(() => {
+      if (q.length < 2) {
+        if (seq === searchSeq.current) setGroups([]);
+        return;
+      }
       void searchMedicines({ q })
         .then((result) => {
           if (seq !== searchSeq.current) return;
@@ -60,7 +62,7 @@ export function MedicineCombobox({
           }
         })
         .catch(() => undefined);
-    }, 250);
+    }, q.length < 2 ? 0 : 250);
     return () => clearTimeout(t);
   }, [query]);
 
