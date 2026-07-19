@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import type { FormSchema } from "@/features/forms/schema";
 import { CaptureView } from "@/components/features/scribe/CaptureView";
 import { ManualNote } from "@/components/features/scribe/ManualNote";
+import { PreVisitPanel } from "@/components/features/scribe/PreVisitPanel";
 import { ReviewView } from "@/components/features/scribe/ReviewView";
 import {
   getDraft,
@@ -102,7 +103,7 @@ export default async function VisitPage({
     }
     throw new Error(result.error.message);
   }
-  const { visit, draft } = result.data;
+  const { visit, draft, intake } = result.data;
   const patientName = visit.patientName;
 
   // Manual escape hatch (FR-015): a visit already documented manually, or an
@@ -188,6 +189,12 @@ export default async function VisitPage({
           )
         ) : (
           <>
+            {/* Pre-visit intake (TASK-057): above the capture view, so the
+                physician reads the answers before starting the recording. */}
+            {visit.status === "in_progress" && intake && (
+              <PreVisitPanel schema={intake.schema} values={intake.values} />
+            )}
+
             {visit.status === "in_progress" && (
               <CaptureView
                 visitId={visit.id}
