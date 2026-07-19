@@ -413,3 +413,27 @@ export const visitSummaries = tier2.table("visit_summaries", {
     .notNull()
     .defaultNow(),
 });
+
+// Physician-triggered follow-ups (0033, TASK-060, FR-022): scheduled at
+// note-confirm time, sent by the send-followups cron, responses classified
+// into stable/needs_attention/urgent. status: scheduled→sent→responded→
+// closed|escalated.
+export const followups = tier2.table("followups", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  visitId: uuid("visit_id").notNull(),
+  patientId: uuid("patient_id").notNull(),
+  physicianId: uuid("physician_id").notNull(),
+  practiceId: uuid("practice_id").notNull(),
+  templateVersionId: uuid("template_version_id").notNull(),
+  scheduledAt: timestamp("scheduled_at", { withTimezone: true }).notNull(),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  response: jsonb("response"),
+  classification: varchar("classification", { length: 20 }),
+  status: varchar("status", { length: 20 }).notNull().default("scheduled"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
