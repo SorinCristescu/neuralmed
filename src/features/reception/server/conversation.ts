@@ -1,5 +1,12 @@
+import { createHash } from "node:crypto";
+
 import { sql } from "drizzle-orm";
 
+import { roPhoneVariants } from "@/features/schedule/server/appointments";
+import {
+  parseQuickReply,
+  type FollowupResponseValue,
+} from "@/features/followup/server/quick-reply";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 
 // Conversation state for the WhatsApp reception channel (TASK-049, FR-016).
@@ -184,4 +191,64 @@ export async function recordInboundWhatsAppMessage(input: {
   return rows.length > 0
     ? { duplicate: false, conversationId: rows[0].id }
     : { duplicate: true };
+}
+
+// Follow-up response routing (TASK-061, FR-022). An inbound reply from a
+// patient who has a LIVE ('sent') follow-up is a follow-up response, not a
+// reception request: it's logged onto the follow-up (structured when it
+// matches a quick-reply button, else free text), the follow-up flips to
+// 'responded', and the reception agent is bypassed entirely. Classification
+// into stable/needs_attention/urgent (and any human task) is TASK-062's job,
+// driven off the `followup.responded` event — this path creates NO task.
+//
+// All under the member-less system context (the webhook acts for a practice,
+// not a member); the patient is resolved by phone hash, matching reception.
+export type FollowupResponseRouted =
+  | { matched: true; followupId: string; structured: boolean }
+  | { matched: false };
+
+export async function bindFollowupResponse(input: {
+  practiceId: string;
+  patientPhone: string; // normalized E.164
+  body: string;
+}): Promise<FollowupResponseRouted> {
+  const hashes = roPhoneVariants(input.patientPhone).map((v) =>
+    createHash("sha256").update(v).digest("hex"),
+  );
+  const choice = parseQuickReply(input.body);
+  const response: FollowupResponseValue = choice
+    ? { choice }
+    : { freeText: input.body };
+
+  const rows = await runWithAuditedSystemContext(
+    input.practiceId,
+    { action: "followup.write", resourceTable: "tier2.followups" },
+    async (tx) =>
+      // Claim the patient's most recent live follow-up in ONE statement:
+      // resolve patient by phone hash, pick the newest 'sent' row, flip it to
+      // 'responded' with the parsed reply. Concurrent replies can't both win
+      // (the second sees no 'sent' row). No cross-schema join — the patient
+      // subquery is tier2, hashes are the lookup key (reception's pattern).
+      (await tx.execute(sql`
+        update tier2.followups f
+        set status = 'responded', response = ${JSON.stringify(response)}::jsonb
+        where f.id = (
+          select f2.id from tier2.followups f2
+          where f2.practice_id = ${input.practiceId}
+            and f2.status = 'sent'
+            and f2.patient_id in (
+              select id from tier2.patients
+              where phone_hash in (${sql.join(
+                hashes.map((h) => sql`${h}`),
+                sql`, `,
+              )})
+            )
+          order by f2.sent_at desc nulls last
+          limit 1
+        )
+        returning f.id
+      `)) as unknown as { id: string }[],
+  );
+  if (rows.length === 0) return { matched: false };
+  return { matched: true, followupId: rows[0].id, structured: choice !== null };
 }

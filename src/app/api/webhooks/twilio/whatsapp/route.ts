@@ -3,7 +3,11 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { runReceptionAgent } from "@/features/reception/server/agent";
-import { recordInboundWhatsAppMessage } from "@/features/reception/server/conversation";
+import {
+  bindFollowupResponse,
+  recordInboundWhatsAppMessage,
+} from "@/features/reception/server/conversation";
+import { inngest } from "@/inngest/client";
 import {
   EMERGENCY_RESPONSE_RO,
   triageMessage,
@@ -155,6 +159,41 @@ export async function POST(request: NextRequest) {
   }
   // Duplicate delivery of a normal message: never run a second agent turn.
   if (recorded.duplicate) return twiml();
+
+  // Follow-up response routing (TASK-061, FR-022): if this patient has a live
+  // follow-up, the reply belongs to it — log it and emit `followup.responded`
+  // for classification (TASK-062), bypassing the reception agent. This path
+  // creates no human task; TASK-062 decides escalation.
+  try {
+    const followup = await bindFollowupResponse({
+      practiceId: practice.id,
+      patientPhone: normalizePhone(From.slice("whatsapp:".length)),
+      body: Body,
+    });
+    if (followup.matched) {
+      await inngest
+        .send({
+          name: "followup.responded",
+          data: { followupId: followup.followupId, practiceId: practice.id },
+        })
+        .catch((err: unknown) =>
+          console.error(
+            `[followups] followup.responded emit failed for ${followup.followupId}:`,
+            err instanceof Error ? err.message : err,
+          ),
+        );
+      return twiml(
+        "Vă mulțumim pentru răspuns. Medicul dumneavoastră a fost informat.",
+      );
+    }
+  } catch (err) {
+    // A follow-up routing failure must not drop the message into a Twilio
+    // retry storm — fall through to the reception agent. No PHI in the log.
+    console.error(
+      `[followups] response routing errored for practice ${practice.id}:`,
+      err instanceof Error ? err.message : err,
+    );
+  }
 
   // Reception agent turn (TASK-051). Synchronous TwiML reply.
   // ponytail: sync-only — a slow turn leans on Twilio's ~15s webhook
