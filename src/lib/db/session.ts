@@ -99,3 +99,99 @@ export async function withPracticeContext<T>(
   const ctx = await getPracticeContext();
   return runWithAuditedPracticeContext(ctx, audit, fn);
 }
+
+// ---------------------------------------------------------------------------
+// PATIENT portal context (TASK-059, FR-025). The third session shape: ONLY
+// app.patient_clerk_id carries identity (+ the Clerk-VERIFIED identifiers,
+// used once at binding). Practice/member variables stay empty, so every
+// practice-scoped policy denies — own-data policies (0032) are the only
+// grants. Identifiers MUST come from Clerk's verified lists, never from
+// user input.
+// ---------------------------------------------------------------------------
+
+export type PatientPortalContext = {
+  clerkUserId: string;
+  phoneHash?: string; // sha256 hex of a verified E.164 phone
+  email?: string; // lowercased verified email
+};
+
+export async function runWithPatientContext<T>(
+  ctx: PatientPortalContext,
+  fn: (tx: Tier2Tx) => Promise<T>,
+  db: Tier2Db = db2,
+): Promise<T> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`
+      SELECT set_config('app.patient_clerk_id', ${ctx.clerkUserId}, true),
+             set_config('app.patient_phone_hash', ${ctx.phoneHash ?? ""}, true),
+             set_config('app.patient_email', ${ctx.email ?? ""}, true)
+    `);
+    return fn(tx);
+  });
+}
+
+export type PortalPatient = {
+  id: string;
+  fullName: string;
+  practiceId: string; // created_by_practice_id — anchors the audit row
+};
+
+// Resolve (and on first sign-in, BIND) the caller's own patient row, then
+// audit and run. Audit ordering note: the resolve step reads ONLY the
+// caller's own row, keyed by their own server-verified Clerk identity —
+// the audit row (which needs the registrar practice id from that row) is
+// written before any further PHI is touched. Returns null when no patient
+// record matches the verified identifiers (fn never runs, nothing logged).
+export async function runWithAuditedPatientContext<T>(
+  ctx: PatientPortalContext,
+  audit: AuditDescriptor,
+  fn: (tx: Tier2Tx, patient: PortalPatient) => Promise<T>,
+  db: Tier2Db = db2,
+): Promise<T | null> {
+  const patient = await runWithPatientContext(
+    ctx,
+    async (tx) => {
+      const select = () =>
+        tx.execute(sql`
+          select id, full_name, created_by_practice_id from tier2.patients
+          where clerk_user_id = ${ctx.clerkUserId}
+        `) as unknown as Promise<
+          { id: string; full_name: string; created_by_practice_id: string }[]
+        >;
+      let rows = await select();
+      if (rows.length === 0 && (ctx.phoneHash || ctx.email)) {
+        // First sign-in: claim the unbound row a verified identifier
+        // matches (RLS policy patients_bind_portal gates this). Two
+        // unbound rows sharing the identifier would violate the
+        // clerk_user_id UNIQUE constraint mid-UPDATE — treated as
+        // no-match rather than binding an arbitrary one.
+        try {
+          await tx.execute(sql`
+            update tier2.patients set clerk_user_id = ${ctx.clerkUserId}
+            where clerk_user_id is null
+          `);
+          rows = await select();
+        } catch {
+          return null;
+        }
+      }
+      return rows[0]
+        ? {
+            id: rows[0].id,
+            fullName: rows[0].full_name,
+            practiceId: rows[0].created_by_practice_id,
+          }
+        : null;
+    },
+    db,
+  );
+  if (!patient) return null;
+
+  await logAccess({
+    actorClerkId: ctx.clerkUserId,
+    practiceId: patient.practiceId,
+    patientId: patient.id,
+    ...audit,
+  });
+  return runWithPatientContext(ctx, (tx) => fn(tx, patient), db);
+}

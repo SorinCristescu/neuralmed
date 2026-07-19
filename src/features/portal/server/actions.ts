@@ -1,0 +1,229 @@
+import "server-only";
+
+import { createHash } from "node:crypto";
+
+import { currentUser } from "@clerk/nextjs/server";
+import { sql } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
+
+import {
+  runWithAuditedPatientContext,
+  type PatientPortalContext,
+} from "@/lib/db/session";
+import { db1 } from "@/lib/db/tier1/client";
+import { members, practices } from "@/lib/db/tier1/schema";
+import { toRoE164 } from "@/features/schedule/server/appointments";
+
+// Patient portal reads (TASK-059, FR-025). Own-data only: the patient
+// context (0032 policies) can see nothing but the caller's own rows, and
+// binding uses ONLY Clerk-VERIFIED identifiers. Everything here is
+// read-only — the portal displays the record, it never edits it.
+
+export type PortalVisit = {
+  visitId: string;
+  date: string; // ISO
+  practiceName: string;
+  physicianName: string;
+  summary: string | null; // plain-language summary (TASK-058), if generated
+};
+
+export type PortalPrescription = {
+  id: string;
+  date: string; // ISO
+  practiceName: string;
+  lines: { drug: string; dose: string | null; frequency: string | null; duration: string | null }[];
+};
+
+export type PortalConsent = {
+  kind: string;
+  grantedAt: string;
+  revokedAt: string | null;
+  practiceName: string;
+};
+
+export type PortalRecord = {
+  patientName: string;
+  visits: PortalVisit[];
+  prescriptions: PortalPrescription[];
+  consents: PortalConsent[];
+};
+
+// Verified identifiers only — Clerk marks each email/phone with a
+// verification status; unverified entries never reach the bind policy.
+export async function portalContextFromClerk(): Promise<PatientPortalContext | null> {
+  const user = await currentUser();
+  if (!user) return null;
+  const verifiedEmail = user.emailAddresses.find(
+    (e) => e.verification?.status === "verified",
+  )?.emailAddress;
+  const verifiedPhone = user.phoneNumbers.find(
+    (p) => p.verification?.status === "verified",
+  )?.phoneNumber;
+  const e164 = verifiedPhone ? toRoE164(verifiedPhone) : null;
+  return {
+    clerkUserId: user.id,
+    email: verifiedEmail?.toLowerCase(),
+    phoneHash: e164
+      ? createHash("sha256").update(e164).digest("hex")
+      : undefined,
+  };
+}
+
+type VisitRow = {
+  id: string;
+  practice_id: string;
+  physician_id: string;
+  visit_at: string | Date;
+  summary: string | null;
+};
+type PrescriptionRow = {
+  id: string;
+  practice_id: string;
+  created_at: string | Date;
+  lines: PortalPrescription["lines"];
+};
+type ConsentRow = {
+  kind: string;
+  practice_id: string;
+  granted_at: string | Date;
+  revoked_at: string | Date | null;
+};
+
+export async function getPortalRecord(): Promise<PortalRecord | null> {
+  const ctx = await portalContextFromClerk();
+  if (!ctx) return null;
+
+  const data = await runWithAuditedPatientContext(
+    ctx,
+    { action: "portal.read", resourceTable: "tier2.visits" },
+    async (tx, patient) => {
+      const visits = (await tx.execute(sql`
+        select v.id, v.practice_id, v.physician_id,
+               coalesce(v.started_at, v.created_at) as visit_at,
+               s.summary
+        from tier2.visits v
+        left join tier2.visit_summaries s on s.visit_id = v.id
+        where v.patient_id = ${patient.id}
+          and v.status in ('confirmed', 'manual')
+        order by visit_at desc
+      `)) as unknown as VisitRow[];
+      const prescriptions = (await tx.execute(sql`
+        select id, practice_id, created_at, lines
+        from tier2.prescriptions
+        where patient_id = ${patient.id}
+        order by created_at desc
+      `)) as unknown as PrescriptionRow[];
+      const consents = (await tx.execute(sql`
+        select kind, practice_id, granted_at, revoked_at
+        from tier2.consents
+        where patient_id = ${patient.id}
+        order by granted_at desc
+      `)) as unknown as ConsentRow[];
+      return { patient, visits, prescriptions, consents };
+    },
+  );
+  if (!data) return null;
+
+  // Display names are tier1 (non-PHI): practice + physician lookups.
+  const practiceIds = [
+    ...new Set([
+      ...data.visits.map((v) => v.practice_id),
+      ...data.prescriptions.map((p) => p.practice_id),
+      ...data.consents.map((c) => c.practice_id),
+    ]),
+  ];
+  const physicianIds = [...new Set(data.visits.map((v) => v.physician_id))];
+  const [practiceRows, memberRows] = await Promise.all([
+    practiceIds.length
+      ? db1
+          .select({ id: practices.id, name: practices.name })
+          .from(practices)
+          .where(inArray(practices.id, practiceIds))
+      : Promise.resolve([]),
+    physicianIds.length
+      ? db1
+          .select({ id: members.id, name: members.displayName })
+          .from(members)
+          .where(inArray(members.id, physicianIds))
+      : Promise.resolve([]),
+  ]);
+  const practiceName = new Map(practiceRows.map((p) => [p.id, p.name]));
+  const physicianName = new Map(memberRows.map((m) => [m.id, m.name]));
+
+  return {
+    patientName: data.patient.fullName,
+    visits: data.visits.map((v) => ({
+      visitId: v.id,
+      date: new Date(v.visit_at).toISOString(),
+      practiceName: practiceName.get(v.practice_id) ?? "Cabinet medical",
+      physicianName: physicianName.get(v.physician_id) ?? "Medic",
+      summary: v.summary,
+    })),
+    prescriptions: data.prescriptions.map((p) => ({
+      id: p.id,
+      date: new Date(p.created_at).toISOString(),
+      practiceName: practiceName.get(p.practice_id) ?? "Cabinet medical",
+      lines: Array.isArray(p.lines) ? p.lines : [],
+    })),
+    consents: data.consents.map((c) => ({
+      kind: c.kind,
+      grantedAt: new Date(c.granted_at).toISOString(),
+      revokedAt: c.revoked_at ? new Date(c.revoked_at).toISOString() : null,
+      practiceName: practiceName.get(c.practice_id) ?? "Cabinet medical",
+    })),
+  };
+}
+
+export type PrescriptionPdfData = {
+  practiceName: string;
+  physicianName: string;
+  patientName: string;
+  date: string; // ISO
+  lines: PortalPrescription["lines"];
+};
+
+// Own-data PDF source: RLS guarantees a foreign id resolves to zero rows —
+// the route 404s, which is exactly the FR-025 verify.
+export async function getPrescriptionForPdf(
+  prescriptionId: string,
+): Promise<PrescriptionPdfData | null> {
+  const ctx = await portalContextFromClerk();
+  if (!ctx) return null;
+
+  const data = await runWithAuditedPatientContext(
+    ctx,
+    {
+      action: "prescription.read",
+      resourceTable: "tier2.prescriptions",
+      resourceId: prescriptionId,
+    },
+    async (tx, patient) => {
+      const rows = (await tx.execute(sql`
+        select id, practice_id, physician_id, created_at, lines
+        from tier2.prescriptions
+        where id = ${prescriptionId} and patient_id = ${patient.id}
+        limit 1
+      `)) as unknown as (PrescriptionRow & { physician_id: string })[];
+      return rows[0] ? { row: rows[0], patient } : null;
+    },
+  );
+  if (!data) return null;
+
+  const [[practice], [physician]] = await Promise.all([
+    db1
+      .select({ name: practices.name })
+      .from(practices)
+      .where(inArray(practices.id, [data.row.practice_id])),
+    db1
+      .select({ name: members.displayName })
+      .from(members)
+      .where(inArray(members.id, [data.row.physician_id])),
+  ]);
+  return {
+    practiceName: practice?.name ?? "Cabinet medical",
+    physicianName: physician?.name ?? "Medic",
+    patientName: data.patient.fullName,
+    date: new Date(data.row.created_at).toISOString(),
+    lines: Array.isArray(data.row.lines) ? data.row.lines : [],
+  };
+}

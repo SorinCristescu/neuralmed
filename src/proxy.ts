@@ -5,8 +5,8 @@ import { NextResponse } from "next/server";
 // Structure: "/(practice)/** requires active org membership"). Route groups
 // don't appear in URLs, so protection is by path; src/app/(practice)/layout.tsx
 // adds a structural auth guard so a new practice page is never accidentally
-// public. (public) routes and the (patient) portal stay open — patient
-// magic-link auth arrives in Phase 4.
+// public. (public) routes stay open; the (patient) portal is session-gated
+// below (TASK-059).
 const isPracticeRoute = createRouteMatcher([
   "/dashboard(.*)",
   "/schedule(.*)",
@@ -37,7 +37,16 @@ const isPlatformRoute = createRouteMatcher([
   "/platform(.*)", // reserved namespace for later-milestone pages
 ]);
 
+// The (patient) portal (TASK-059): signed-in Clerk session (magic-link/email
+// per dashboard config), NO org — the own-data patient RLS context (0032)
+// does the authorization, keyed on the verified Clerk identity.
+const isPortalRoute = createRouteMatcher(["/portal(.*)"]);
+
 export default clerkMiddleware(async (auth, req) => {
+  if (isPortalRoute(req)) {
+    await auth.protect(); // session only; patient binding + RLS live below
+    return;
+  }
   if (isPlatformRoute(req)) {
     await auth.protect(); // signed-in only; staff role check lives in the layout
     return; // skip the practice org-gate entirely
