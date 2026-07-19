@@ -13,6 +13,7 @@ import { bumpFormularyUse } from "@/features/medicines/server/formulary";
 import { resolveMedicineAt } from "@/features/medicines/server/resolve";
 import { recordPrescribedCims } from "@/features/medicines/sync/prescribed-count";
 import { canonicalFieldText, computeEditDistance } from "@/lib/text/edit-distance";
+import { inngest } from "@/inngest/client";
 import {
   failure,
   loadSchema,
@@ -279,7 +280,25 @@ export async function confirmNoteForContext(
   if ("gate" in written && written.gate) {
     return { ok: false, error: written.gate };
   }
-  // Post-commit: bump the anonymous tier1 prescription aggregate (§11) — the
+  // Post-commit: the plain-language summary job (TASK-058, FR-024). IDs
+  // only; best-effort — the note is durably confirmed either way, and notes
+  // are immutable, so a lost event is logged rather than rolled back.
+  await inngest
+    .send({
+      name: "note.confirmed",
+      data: {
+        visitId: params.visitId,
+        practiceId: ctx.practiceId,
+        physicianId: ctx.memberId,
+      },
+    })
+    .catch((err: unknown) =>
+      console.error(
+        `[confirm] note.confirmed event failed for visit ${params.visitId}:`,
+        err instanceof Error ? err.message : err,
+      ),
+    );
+  // Bump the anonymous tier1 prescription aggregate (§11) — the
   // ONLY signal the withdrawn-active-medicine check reads. Best-effort; the
   // note is already durably confirmed, so a counter miss never blocks care.
   if (written.prescribedCims.length > 0) {
