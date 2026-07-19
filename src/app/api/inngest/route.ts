@@ -3,6 +3,7 @@ import { serve } from "inngest/next";
 import { inngest } from "@/inngest/client";
 import { draftFormFromUpload } from "@/inngest/draft-form-from-upload";
 import { generateVisitSummary } from "@/inngest/generate-visit-summary";
+import { classifyFollowupResponseFn } from "@/inngest/classify-followup-response";
 import { heartbeat } from "@/inngest/heartbeat";
 import { processVisitRecording } from "@/inngest/process-visit-recording";
 import { sendReminders } from "@/inngest/send-reminders";
@@ -23,6 +24,7 @@ export const { GET, POST, PUT } = serve({
     processVisitRecording,
     sendReminders,
     sendFollowups,
+    classifyFollowupResponseFn,
     syncAnmdmr,
     syncRcp,
     syncLabSynevo,
