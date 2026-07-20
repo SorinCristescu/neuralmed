@@ -14,6 +14,7 @@ import {
   saveSubscription,
   deleteSubscription,
   pushPublicKey,
+  isAllowedPushEndpoint,
 } from "@/features/notifications/server/push";
 
 // Notification center (TASK-063, reports-and-notifications §3). Aggregates
@@ -144,9 +145,13 @@ export async function getPushPublicKey(): Promise<{ key: string }> {
 }
 
 const subSchema = z.object({
-  endpoint: z.string().url(),
-  p256dh: z.string().min(1),
-  auth: z.string().min(1),
+  // Only the real browser push services — an arbitrary URL here would be an
+  // SSRF sink (the server POSTs to this endpoint when sending push).
+  endpoint: z.string().url().refine(isAllowedPushEndpoint, {
+    message: "endpoint host not allowed",
+  }),
+  p256dh: z.string().min(1).max(255),
+  auth: z.string().min(1).max(255),
 });
 
 export async function subscribeToPush(

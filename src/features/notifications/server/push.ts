@@ -39,10 +39,39 @@ export type PushSubscriptionInput = {
   auth: string;
 };
 
+// SSRF guard: the endpoint is client-supplied and the server later POSTs to
+// it (web-push). Restrict to HTTPS on the known browser push services, so a
+// crafted subscription can't point us at internal hosts / cloud metadata.
+const ALLOWED_PUSH_HOSTS = [
+  "fcm.googleapis.com", // Chrome / Android
+  "android.googleapis.com", // legacy GCM
+  ".push.services.mozilla.com", // Firefox
+  ".notify.windows.com", // Edge / Windows (WNS)
+  ".push.apple.com", // Safari (APNs Web Push)
+];
+
+export function isAllowedPushEndpoint(endpoint: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:") return false;
+  const host = url.hostname.toLowerCase();
+  return ALLOWED_PUSH_HOSTS.some((h) =>
+    h.startsWith(".") ? host.endsWith(h) : host === h,
+  );
+}
+
 export async function saveSubscription(
   memberId: string,
   sub: PushSubscriptionInput,
 ): Promise<void> {
+  // Defense in depth — never persist an endpoint we wouldn't POST to.
+  if (!isAllowedPushEndpoint(sub.endpoint)) {
+    throw new Error("push endpoint host not allowed");
+  }
   // Re-subscribing the same endpoint (e.g. after a browser refresh) re-points
   // it at the current member and refreshes the keys.
   await db1
