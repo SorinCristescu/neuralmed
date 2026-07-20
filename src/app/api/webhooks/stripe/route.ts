@@ -1,0 +1,65 @@
+import { NextResponse, type NextRequest } from "next/server";
+import Stripe from "stripe";
+
+import {
+  applyBillingOutcome,
+  interpretStripeEvent,
+} from "@/features/billing/server/webhook";
+
+// Stripe webhook (TASK-065, PRD §10). Signature-verified with
+// STRIPE_WEBHOOK_SECRET over the RAW body; fail-closed when unset. Lifecycle
+// events map to the practice's billing state (interpretStripeEvent, applied
+// via applyBillingOutcome). Unhandled event types are acknowledged (200) so
+// Stripe stops retrying. No PHI here — this plane is tier1 billing only.
+
+export async function POST(request: NextRequest) {
+  const secret = process.env.STRIPE_WEBHOOK_SECRET;
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (!secret || !key) {
+    console.error("[stripe] webhook secret/key unset — rejecting");
+    return NextResponse.json({ error: "not configured" }, { status: 503 });
+  }
+
+  const signature = request.headers.get("stripe-signature");
+  if (!signature) {
+    return NextResponse.json({ error: "no signature" }, { status: 400 });
+  }
+  const body = await request.text();
+
+  const stripe = new Stripe(key);
+  let event: Stripe.Event;
+  try {
+    event = await stripe.webhooks.constructEventAsync(body, signature, secret);
+  } catch {
+    // Bad signature or malformed payload — never process.
+    return NextResponse.json({ error: "bad signature" }, { status: 400 });
+  }
+
+  try {
+    const outcome = interpretStripeEvent(
+      {
+        type: event.type,
+        data: { object: event.data.object as unknown as Record<string, unknown> },
+      },
+      new Date(),
+    );
+    if (outcome) {
+      const practiceId = await applyBillingOutcome(outcome);
+      if (practiceId && outcome.paymentFailed) {
+        // Admin in-app signal is the grace banner (billing_status drives it);
+        // the Resend admin email lands with TASK-071's notification pass.
+        console.warn(`[stripe] payment failed for practice ${practiceId} — grace started`);
+      }
+    }
+  } catch (err) {
+    // The event was authentic; a processing error should retry (5xx), but
+    // never leak internals. No PHI in billing events.
+    console.error(
+      `[stripe] processing ${event.type} failed:`,
+      err instanceof Error ? err.message : err,
+    );
+    return NextResponse.json({ error: "processing" }, { status: 500 });
+  }
+
+  return NextResponse.json({ received: true });
+}

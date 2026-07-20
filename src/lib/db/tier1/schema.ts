@@ -49,6 +49,11 @@ export const practices = tier1.table("practices", {
     .default("starter"),
   stripeCustomerId: text("stripe_customer_id"),
   stripeSubscriptionId: text("stripe_subscription_id"),
+  // Billing lifecycle (0035): account-health gate layered on subscriptionTier.
+  billingStatus: varchar("billing_status", { length: 20 })
+    .notNull()
+    .default("active"),
+  graceUntil: timestamp("grace_until", { withTimezone: true }),
   settings: jsonb("settings").notNull().default({}),
   onboardingState: varchar("onboarding_state", { length: 30 })
     .notNull()
