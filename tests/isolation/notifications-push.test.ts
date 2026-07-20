@@ -1,0 +1,101 @@
+import { randomUUID } from "node:crypto";
+
+import { eq } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+
+import {
+  saveSubscription,
+  sendPushToMembers,
+} from "@/features/notifications/server/push";
+import { db1 } from "@/lib/db/tier1/client";
+import { members, practices, pushSubscriptions } from "@/lib/db/tier1/schema";
+
+// TASK-063 (CI-blocking, live DB): Web Push subscription storage + the
+// content-minimal send path. The VAPID transport is faked (no network, no
+// real keys); the DB-facing behavior — targeting the right members, pruning
+// dead endpoints — is exercised for real.
+
+async function seedMembers() {
+  const [practice] = await db1
+    .insert(practices)
+    .values({ clerkOrgId: `org_push_${randomUUID().slice(0, 12)}`, name: "Cabinet Push", specialty: "cardiologie" })
+    .returning({ id: practices.id });
+  const mk = async (role: "physician" | "assistant") => {
+    const [m] = await db1
+      .insert(members)
+      .values({
+        practiceId: practice.id,
+        clerkUserId: `user_${randomUUID().slice(0, 12)}`,
+        role,
+        displayName: role === "physician" ? "Dr. Push" : "Asist. Push",
+      })
+      .returning({ id: members.id });
+    return m.id;
+  };
+  return { practiceId: practice.id, physicianId: await mk("physician"), assistantId: await mk("assistant") };
+}
+
+const sub = (endpoint: string) => ({ endpoint, p256dh: "p256key", auth: "authkey" });
+
+describe("web push subscriptions + send (TASK-063)", () => {
+  it("saves a subscription and re-points the endpoint on re-subscribe", async () => {
+    const s = await seedMembers();
+    const endpoint = `https://push.example/${randomUUID()}`;
+    await saveSubscription(s.physicianId, sub(endpoint));
+    let rows = await db1
+      .select({ memberId: pushSubscriptions.memberId, auth: pushSubscriptions.auth })
+      .from(pushSubscriptions)
+      .where(eq(pushSubscriptions.endpoint, endpoint));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].memberId).toBe(s.physicianId);
+
+    // Re-subscribe the same endpoint under the assistant with new keys.
+    await saveSubscription(s.assistantId, { endpoint, p256dh: "p256key", auth: "newauth" });
+    rows = await db1
+      .select({ memberId: pushSubscriptions.memberId, auth: pushSubscriptions.auth })
+      .from(pushSubscriptions)
+      .where(eq(pushSubscriptions.endpoint, endpoint));
+    expect(rows).toHaveLength(1); // unique endpoint → upsert, not duplicate
+    expect(rows[0].memberId).toBe(s.assistantId);
+    expect(rows[0].auth).toBe("newauth");
+  });
+
+  it("sends only to the targeted members' endpoints", async () => {
+    const s = await seedMembers();
+    const docEndpoint = `https://push.example/${randomUUID()}`;
+    const asstEndpoint = `https://push.example/${randomUUID()}`;
+    await saveSubscription(s.physicianId, sub(docEndpoint));
+    await saveSubscription(s.assistantId, sub(asstEndpoint));
+
+    const hit: string[] = [];
+    const fakeSender = async (target: { endpoint: string }) => {
+      hit.push(target.endpoint);
+      return { statusCode: 201 };
+    };
+    const res = await sendPushToMembers([s.physicianId], { title: "T", body: "B", url: "/notifications" }, fakeSender);
+    expect(res.sent).toBe(1);
+    expect(hit).toEqual([docEndpoint]); // never the assistant's endpoint
+  });
+
+  it("prunes endpoints the push service reports gone (410)", async () => {
+    const s = await seedMembers();
+    const endpoint = `https://push.example/${randomUUID()}`;
+    await saveSubscription(s.physicianId, sub(endpoint));
+
+    const goneSender = async () => {
+      throw { statusCode: 410 };
+    };
+    const res = await sendPushToMembers([s.physicianId], { title: "T", body: "B", url: "/x" }, goneSender);
+    expect(res.sent).toBe(0);
+    const rows = await db1
+      .select({ id: pushSubscriptions.id })
+      .from(pushSubscriptions)
+      .where(eq(pushSubscriptions.endpoint, endpoint));
+    expect(rows).toHaveLength(0); // dead subscription removed
+  });
+
+  it("empty member list sends nothing", async () => {
+    const res = await sendPushToMembers([], { title: "T", body: "B", url: "/x" }, async () => ({ statusCode: 201 }));
+    expect(res).toEqual({ sent: 0 });
+  });
+});

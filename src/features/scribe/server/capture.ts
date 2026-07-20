@@ -7,6 +7,10 @@ import { formTemplates, formTemplateVersions, visitTypes } from "@/lib/db/tier1/
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
 import { storageAdmin } from "@/lib/storage/client";
 import { inngest } from "@/inngest/client";
+import {
+  parseFormSchema,
+  type FormSchema,
+} from "@/features/forms/schema";
 
 // Visit lifecycle core (TASK-033, PRD § API — scribe). Context-explicit so
 // the consent gate and version snapshotting are provable in isolation tests
@@ -94,6 +98,28 @@ async function resolveNoteTemplateVersion(
   return { versionId: version.versionId };
 }
 
+// Visit ↔ appointment linkage (TASK-057; deferred from Phase 3): bind the
+// capture to the patient's appointment so the pre-visit intake can surface in
+// the visit view. Nearest booked/confirmed appointment within ±12h — the
+// window absorbs early arrivals and late-running clinics without date-boundary
+// timezone games; walk-ins simply have none.
+async function resolveAppointmentId(
+  practiceId: string,
+  patientId: string,
+): Promise<string | null> {
+  const rows = (await db1.execute(sql`
+    select id from tier1.appointments
+    where practice_id = ${practiceId}
+      and patient_ref = ${patientId}
+      and status in ('booked', 'confirmed')
+      and starts_at between now() - interval '12 hours'
+                        and now() + interval '12 hours'
+    order by abs(extract(epoch from (starts_at - now()))) asc
+    limit 1
+  `)) as unknown as { id: string }[];
+  return rows[0]?.id ?? null;
+}
+
 export async function startCaptureForContext(
   ctx: PracticeContext,
   params: { patientId: string; visitTypeId: string },
@@ -103,6 +129,11 @@ export async function startCaptureForContext(
     params.visitTypeId,
   );
   if ("error" in resolved) return { ok: false, error: resolved.error };
+
+  const appointmentId = await resolveAppointmentId(
+    ctx.practiceId,
+    params.patientId,
+  );
 
   try {
     const result = await runWithAuditedPracticeContext(
@@ -129,9 +160,9 @@ export async function startCaptureForContext(
         const [visit] = (await tx.execute(sql`
           insert into tier2.visits
             (practice_id, physician_id, patient_id, note_template_version_id,
-             status, started_at)
+             appointment_id, status, started_at)
           values (${ctx.practiceId}, ${ctx.memberId}, ${params.patientId},
-                  ${resolved.versionId}, 'in_progress', now())
+                  ${resolved.versionId}, ${appointmentId}, 'in_progress', now())
           returning id
         `)) as unknown as { id: string }[];
 
@@ -379,6 +410,12 @@ export type VisitDraftView = {
     fields: unknown;
     createdAt: string;
   } | null;
+  // TASK-057: the appointment's submitted pre-visit intake, with the schema
+  // version it was answered against — null for walk-ins or unsubmitted forms.
+  intake: {
+    schema: FormSchema;
+    values: Record<string, unknown>;
+  } | null;
 };
 
 export async function getDraftForContext(
@@ -400,10 +437,15 @@ export async function getDraftForContext(
                v.note_template_version_id, v.processing_error,
                v.started_at, v.ended_at,
                d.id as draft_id, d.fields as draft_fields,
-               d.created_at as draft_created_at
+               d.created_at as draft_created_at,
+               ir.responses as intake_responses,
+               ir.template_version_id as intake_version_id
         from tier2.visits v
         join tier2.patients p on p.id = v.patient_id
         left join tier2.note_drafts d on d.visit_id = v.id
+        left join tier2.intake_responses ir
+          on ir.appointment_ref = v.appointment_id
+         and ir.practice_id = v.practice_id
         where v.id = ${params.visitId} and v.physician_id = ${ctx.memberId}
         limit 1
       `)) as unknown as {
@@ -418,12 +460,40 @@ export async function getDraftForContext(
         draft_id: string | null;
         draft_fields: unknown;
         draft_created_at: string | null;
+        intake_responses: Record<string, unknown> | null;
+        intake_version_id: string | null;
       }[],
   );
   if (rows.length === 0) {
     return failure("GONE", "Vizita nu există sau nu vă aparține.");
   }
   const v = rows[0];
+
+  // The intake schema is tier1 (non-PHI) — resolved by the version the token
+  // snapshotted, practice-scoped as defense in depth (a foreign version id
+  // yields no schema, never another practice's form).
+  let intake: VisitDraftView["intake"] = null;
+  if (v.intake_version_id && v.intake_responses) {
+    const [ver] = await db1
+      .select({ schema: formTemplateVersions.schema })
+      .from(formTemplateVersions)
+      .innerJoin(
+        formTemplates,
+        eq(formTemplates.id, formTemplateVersions.templateId),
+      )
+      .where(
+        and(
+          eq(formTemplateVersions.id, v.intake_version_id),
+          eq(formTemplates.practiceId, ctx.practiceId),
+        ),
+      )
+      .limit(1);
+    const parsed = ver ? parseFormSchema(ver.schema) : null;
+    if (parsed?.success) {
+      intake = { schema: parsed.data, values: v.intake_responses };
+    }
+  }
+
   return {
     ok: true,
     data: {
@@ -444,6 +514,7 @@ export async function getDraftForContext(
             createdAt: String(v.draft_created_at),
           }
         : null,
+      intake,
     },
   };
 }

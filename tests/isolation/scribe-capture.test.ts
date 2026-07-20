@@ -12,8 +12,10 @@ import {
 import type { PracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
 import {
+  appointments,
   formTemplates,
   formTemplateVersions,
+  members,
   practices,
   visitTypes,
 } from "@/lib/db/tier1/schema";
@@ -274,6 +276,106 @@ describe("scribe capture (consent gate + version snapshot)", () => {
     expect(foreign.ok).toBe(false);
   });
 
+  it("TASK-057: capture binds the day's appointment and getDraft surfaces its intake", async () => {
+    // The previous test revoked the audio consent — grant a fresh one.
+    await runWithPracticeContext(ctx(), (tx) =>
+      tx.execute(sql`
+        insert into tier2.consents (patient_id, practice_id, kind, granted_at, method)
+        values (${patientId}, ${practiceId}, 'audio_recording', now(), 'in_office')
+      `),
+    );
+    // The appointment needs a real member row (FK), plus an intake template
+    // whose submitted response getDraft must surface in schema order.
+    const [member] = await db1
+      .insert(members)
+      .values({
+        practiceId,
+        clerkUserId: `user_${randomUUID().slice(0, 12)}`,
+        role: "physician",
+        displayName: "Dr. Capture",
+      })
+      .returning({ id: members.id });
+    const [intakeTmpl] = await db1
+      .insert(formTemplates)
+      .values({
+        practiceId,
+        kind: "previsit_intake",
+        name: "Intake capture test",
+        status: "active",
+        currentVersion: 1,
+      })
+      .returning({ id: formTemplates.id });
+    const [intakeVer] = await db1
+      .insert(formTemplateVersions)
+      .values({
+        templateId: intakeTmpl.id,
+        version: 1,
+        schema: {
+          title: "Pre-consultație",
+          locale: "ro",
+          fields: [
+            { key: "fumator", label: "Sunteți fumător?", type: "checkbox", required: false },
+            { key: "simptom", label: "Simptom principal", type: "text", required: true },
+          ],
+        },
+        publishedAt: new Date(),
+      })
+      .returning({ id: formTemplateVersions.id });
+
+    const startsAt = new Date(Date.now() + 3600_000); // 1h ahead — inside ±12h
+    const [appt] = await db1
+      .insert(appointments)
+      .values({
+        practiceId,
+        physicianId: member.id,
+        visitTypeId,
+        patientRef: patientId,
+        startsAt,
+        endsAt: new Date(startsAt.getTime() + 1800_000),
+        status: "booked",
+        channel: "staff",
+      })
+      .returning({ id: appointments.id });
+
+    await runWithPracticeContext(ctx(), (tx) =>
+      tx.execute(sql`
+        insert into tier2.intake_responses
+          (practice_id, appointment_ref, template_version_id, responses)
+        values (${practiceId}, ${appt.id}, ${intakeVer.id},
+                ${JSON.stringify({ fumator: true, simptom: "durere în piept" })}::jsonb)
+      `),
+    );
+
+    const started = await startCaptureForContext(ctx(), { patientId, visitTypeId });
+    expect(started.ok).toBe(true);
+    if (!started.ok) return;
+
+    const vrows = await runWithPracticeContext(ctx(), async (tx) =>
+      (await tx.execute(sql`
+        select appointment_id from tier2.visits where id = ${started.visitId}
+      `)) as unknown as { appointment_id: string | null }[],
+    );
+    expect(vrows[0].appointment_id).toBe(appt.id);
+
+    const draft = await getDraftForContext(ctx(), { visitId: started.visitId });
+    expect(draft.ok).toBe(true);
+    if (draft.ok) {
+      expect(draft.data.intake).not.toBeNull();
+      expect(draft.data.intake?.values).toMatchObject({
+        fumator: true,
+        simptom: "durere în piept",
+      });
+      // Schema order preserved — the panel renders fields in this order.
+      expect(draft.data.intake?.schema.fields.map((f) => f.key)).toEqual([
+        "fumator",
+        "simptom",
+      ]);
+    }
+
+    // Tidy: end it so only firstVisitId stays in_progress for later tests.
+    await endVisitForContext(ctx(), { visitId: started.visitId }, async () => {});
+  });
+
   afterAll(async () => {
     // tier2 first (visits/consents lock the patient), then the tier1
     // practice cascade (templates, versions, visit types).
@@ -295,6 +397,7 @@ describe("scribe capture (consent gate + version snapshot)", () => {
     });
     try {
       await admin`delete from tier2.visits where practice_id = ${practiceId}::uuid`;
+      await admin`delete from tier2.intake_responses where practice_id = ${practiceId}::uuid`;
       await admin`delete from tier2.consents where practice_id = ${practiceId}::uuid`;
       await admin`delete from tier2.patients where id = ${patientId}::uuid`;
       await admin`delete from audit.access_log where practice_id = ${practiceId}::uuid`;

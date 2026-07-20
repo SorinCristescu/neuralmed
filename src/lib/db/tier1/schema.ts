@@ -340,6 +340,30 @@ export const appointments = tier1.table(
   ],
 );
 
+// Single-use pre-visit intake token (0030). Non-PHI: token + appointment
+// binding + expiry/usage. The submitted answers are PHI and live in
+// tier2.intake_responses. One live token per appointment.
+export const intakeTokens = tier1.table(
+  "intake_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    token: text("token").notNull().unique(),
+    appointmentId: uuid("appointment_id")
+      .notNull()
+      .references(() => appointments.id, { onDelete: "cascade" }),
+    templateVersionId: uuid("template_version_id")
+      .notNull()
+      .references(() => formTemplateVersions.id),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    attempts: integer("attempts").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [uniqueIndex("intake_tokens_appointment_idx").on(t.appointmentId)],
+);
+
 // ── Medicines reference database (0020, docs/brief-medicines-db.md) ─────────
 // Public reference data, NO PHI. SQL migration is the source of truth; the
 // trigram/partial indexes live only in 0020 (not expressible or not needed
@@ -557,4 +581,19 @@ export const practiceFormulary = tier1.table("practice_formulary", {
   pinned: boolean("pinned").notNull().default(false),
   useCount: integer("use_count").notNull().default(0),
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+});
+
+// Web Push (VAPID) subscription endpoints (0034, TASK-063) — tier1, non-PHI.
+// One row per (member, device endpoint); payloads are content-minimal.
+export const pushSubscriptions = tier1.table("push_subscriptions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  memberId: uuid("member_id")
+    .notNull()
+    .references(() => members.id, { onDelete: "cascade" }),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
 });

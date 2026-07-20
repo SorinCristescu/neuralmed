@@ -5,6 +5,7 @@ import {
   sendPracticeWhatsApp,
   type OutboundTransport,
 } from "@/features/reception/server/messages";
+import { pendingIntakeUrl } from "@/features/intake/server/tokens";
 import { toRoE164 } from "@/features/schedule/server/appointments";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
@@ -109,6 +110,10 @@ export async function sendDueReminders(
         );
         continue;
       }
+      // T-24h folds in a single pre-visit intake nudge, but only while the
+      // form is still unsubmitted (US-012 edge — never blocks the visit).
+      const intakeUrl =
+        kind === "t24" ? await pendingIntakeUrl(claimed.id) : null;
       try {
         const ok = await sendPracticeWhatsApp(
           {
@@ -120,6 +125,7 @@ export async function sendDueReminders(
               physicianName: claimed.physician_name,
               startsAt: new Date(claimed.starts_at),
               practiceName: claimed.practice_name,
+              intakeUrl: intakeUrl ?? undefined,
             }),
           },
           opts.transport,

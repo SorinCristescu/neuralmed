@@ -225,7 +225,7 @@ describe("send-reminders (TASK-052, time-warped)", () => {
     expect(toMine(sent, appt.phone)).toHaveLength(1);
   });
 
-  it("booking confirmation carries the intake placeholder and mirrors to the thread", async () => {
+  it("booking confirmation mirrors to the thread (no intake link when the visit type has none)", async () => {
     const clinic = await seedClinic();
     const appt = await bookAt(clinic, inDays(2, 11));
     const { sent, transport } = collector();
@@ -242,7 +242,9 @@ describe("send-reminders (TASK-052, time-warped)", () => {
     const mine = toMine(sent, appt.phone);
     expect(mine).toHaveLength(1);
     expect(mine[0].body).toContain("confirmată");
-    expect(mine[0].body).toContain("formular de pre-consultație");
+    // This clinic's visit type has no published intake form → no intake link
+    // (TASK-056). The link path is covered in intake.test.ts + reception-messages.
+    expect(mine[0].body).not.toContain("/intake/");
     expect(mine[0].body).toContain("Control cardiologie");
   });
 });

@@ -9,6 +9,7 @@ export const AI_TASKS = [
   "redact_pass", // PHI redaction pre-pass
   "extract", // transcript → form-schema extraction
   "form_draft", // uploaded document → FormSchema draft
+  "summary", // confirmed note → plain-language patient summary (FR-024)
 ] as const;
 export type AiTask = (typeof AI_TASKS)[number];
 
@@ -24,6 +25,7 @@ export const MODEL_BY_TASK: Record<AiTask, string> = {
   redact_pass: HAIKU,
   extract: SONNET,
   form_draft: SONNET,
+  summary: HAIKU,
 };
 
 // Provenance of the prompt text. tier2 content may ONLY reach an external

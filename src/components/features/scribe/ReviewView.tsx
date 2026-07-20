@@ -8,6 +8,7 @@ import { confirmNote, reviewField } from "@/features/scribe/server/actions";
 import { evaluateReviewGate } from "@/features/scribe/review-gate";
 import type { ReviewFieldEntry } from "@/features/scribe/server/review";
 import { FieldReview } from "@/components/features/scribe/FieldReview";
+import { FollowupDialog } from "@/components/features/scribe/FollowupDialog";
 import { TranscriptPane } from "@/components/features/scribe/TranscriptPane";
 import { NMButton } from "@/components/nm/button";
 import { notify } from "@/lib/toast";
@@ -41,6 +42,9 @@ export function ReviewView({
   const [focusIndex, setFocusIndex] = React.useState(0);
   const [editingKey, setEditingKey] = React.useState<string | null>(null);
   const [confirming, setConfirming] = React.useState(false);
+  // After a successful confirm, offer to schedule a follow-up (TASK-060)
+  // before dropping into the read-only view.
+  const [followupOpen, setFollowupOpen] = React.useState(false);
 
   const reviewable = React.useMemo(
     () => schema.fields.filter((f) => f.type !== "section"),
@@ -226,7 +230,9 @@ export function ReviewView({
           return;
         }
         notify.success("Nota a fost confirmată și semnată.");
-        router.refresh();
+        // Keep `confirming` true (button stays disabled) while the
+        // follow-up dialog is up; closing/scheduling refreshes to read-only.
+        setFollowupOpen(true);
       })
       .catch(() => {
         notify.error("Nota nu a fost confirmată — reîncercați.");
@@ -236,6 +242,14 @@ export function ReviewView({
 
   return (
     <div className="grid gap-4">
+      <FollowupDialog
+        visitId={visitId}
+        open={followupOpen}
+        onDone={() => {
+          setFollowupOpen(false);
+          router.refresh();
+        }}
+      />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
           {resolved}/{reviewable.length} câmpuri revizuite
