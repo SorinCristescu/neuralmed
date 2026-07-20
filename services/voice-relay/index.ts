@@ -1,40 +1,96 @@
 import { WebSocketServer, type WebSocket } from "ws";
 
-import { StreamSession } from "../../src/features/voice/stream-session";
+import { StreamSession, type StreamStart } from "../../src/features/voice/stream-session";
+import { FluxStream } from "../../src/lib/stt/flux";
+import { frameUlaw, synthesizeUlawStream, ttsConfigured } from "../../src/lib/messaging/tts";
+import { echoTurn, type VoiceTurnFn } from "../../src/features/voice/turn";
 
-// Voice-relay WS service (TASK-072, FR-020). The always-on process that
+// Voice-relay WS service (TASK-072/073, FR-020). The always-on process that
 // hosts Twilio Media Streams — Next.js serverless can't hold a long-lived
 // bidirectional WebSocket (architecture note: src/lib/messaging/voice.ts).
-// Run: `npm run voice:relay` (env: PORT, default 8081). Deploy on an
-// always-on host and point VOICE_STREAM_URL (wss://…) at it.
+// Run: `npm run voice:relay` (env: PORT, default 8081); point
+// VOICE_STREAM_URL (wss://…/stream) at it.
 //
-// TASK-072 scope: accept the stream, parse frames, log lifecycle (IDs only,
-// never audio content). TASK-073 plugs the Flux STT ⇄ agent ⇄ ElevenLabs
-// TTS loop into the session hooks.
+// The loop per call:  Twilio audio → Flux STT → (utterance end) → turn fn
+// → ElevenLabs TTS (μ-law 8k, streamed) → Twilio. A new utterance while the
+// reply is still playing sends a `clear` frame first (barge-in). The turn
+// fn is the seam: echoTurn today (TASK-073's verify), the reception voice
+// agent with TASK-074.
 
 const port = Number(process.env.PORT ?? 8081);
+const turnFn: VoiceTurnFn = echoTurn; // TASK-074 swaps in the voice agent
+
 const wss = new WebSocketServer({ port, path: "/stream" });
 
 wss.on("connection", (ws: WebSocket) => {
+  let flux: FluxStream | null = null;
+  let callCtx: StreamStart | null = null;
+  let speaking = false;
+  let turnSeq = 0; // stale replies (superseded by a newer turn) are dropped
+
   const session = new StreamSession({
     onStart: (start) => {
-      // IDs only — the caller's audio never hits a log.
+      callCtx = start;
+      // IDs only — the caller's words/audio never hit a log.
       console.log(
         `[voice-relay] stream ${start.streamSid} start — call ${start.callSid}, practice ${start.practiceId}`,
       );
+      try {
+        flux = new FluxStream({
+          onTurn: (transcript) => void handleTurn(transcript),
+          onError: (err) => console.error("[voice-relay] stt error:", err.message),
+        });
+      } catch (err) {
+        console.error(
+          "[voice-relay] STT unavailable:",
+          err instanceof Error ? err.message : err,
+        );
+      }
     },
-    onAudio: () => {
-      // TASK-073: feed Flux STT here; on utterance end run the voice agent
-      // and stream ElevenLabs TTS back via session.outboundMediaFrame().
-    },
+    onAudio: (chunk) => flux?.send(chunk),
     onStop: () => {
-      console.log(`[voice-relay] stream stopped`);
+      flux?.close();
+      console.log("[voice-relay] stream stopped");
       ws.close();
     },
   });
 
+  async function handleTurn(transcript: string): Promise<void> {
+    if (!callCtx) return;
+    const seq = ++turnSeq;
+    if (speaking) {
+      // Barge-in: the caller spoke over the reply — cut it.
+      const clear = session.clearFrame();
+      if (clear) ws.send(clear);
+    }
+    try {
+      const reply = await turnFn(transcript, {
+        practiceId: callCtx.practiceId,
+        callSid: callCtx.callSid,
+        callerPhone: callCtx.callerPhone,
+      });
+      if (!reply || seq !== turnSeq || !ttsConfigured()) return;
+      speaking = true;
+      await synthesizeUlawStream(reply, (chunk) => {
+        if (seq !== turnSeq) return; // superseded mid-stream — stop sending
+        for (const frame of frameUlaw(chunk)) {
+          const msg = session.outboundMediaFrame(frame);
+          if (msg) ws.send(msg);
+        }
+      });
+    } catch (err) {
+      console.error(
+        "[voice-relay] turn failed:",
+        err instanceof Error ? err.message : err,
+      );
+    } finally {
+      if (seq === turnSeq) speaking = false;
+    }
+  }
+
   ws.on("message", (data) => session.handleMessage(String(data)));
   ws.on("error", (err) => console.error("[voice-relay] ws error:", err.message));
+  ws.on("close", () => flux?.close());
 });
 
 console.log(`[voice-relay] listening on :${port}/stream`);
