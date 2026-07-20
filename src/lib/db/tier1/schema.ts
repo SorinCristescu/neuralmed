@@ -588,6 +588,25 @@ export const practiceFormulary = tier1.table("practice_formulary", {
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
 });
 
+// Invoices (0036, TASK-066) — tier1 business data; patient by opaque ref.
+export const invoices = tier1.table("invoices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  practiceId: uuid("practice_id").notNull(),
+  appointmentId: uuid("appointment_id"),
+  patientRef: uuid("patient_ref").notNull(),
+  seq: integer("seq").notNull(),
+  number: varchar("number", { length: 40 }).notNull(),
+  lines: jsonb("lines").notNull(),
+  totalCents: integer("total_cents").notNull(),
+  currency: varchar("currency", { length: 3 }).notNull().default("RON"),
+  status: varchar("status", { length: 15 }).notNull().default("draft"),
+  siuiStatus: varchar("siui_status", { length: 15 }).notNull().default("na"),
+  siuiExportId: uuid("siui_export_id"),
+  issuedAt: timestamp("issued_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 // Web Push (VAPID) subscription endpoints (0034, TASK-063) — tier1, non-PHI.
 // One row per (member, device endpoint); payloads are content-minimal.
 export const pushSubscriptions = tier1.table("push_subscriptions", {
