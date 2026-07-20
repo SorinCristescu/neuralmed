@@ -37,7 +37,18 @@ export const MODEL_BY_TASK: Record<AiTask, string> = {
 // transparency greeting and sets state.transparencySent BEFORE any model
 // turn, so no message reaches an LLM prior to disclosure. A different
 // provenance than clinical records, which never bypass the gate.
-export type AiSource = "tier1" | "tier2_redacted" | "tier2_raw" | "patient_direct";
+// 'authorizedPhysicianContext' (TASK-101, Phase 9 amendment — decision doc:
+// docs/decisions/assistant-phi-and-persona.md): un-redacted clinical data of
+// the TREATING PHYSICIAN'S OWN patient, produced ONLY by
+// assistantClinicalContext() (treating-physician assertion + per-read audit).
+// The only sanctioned raw-tier2 provenance; 'tier2_raw' still throws for
+// every other path.
+export type AiSource =
+  | "tier1"
+  | "tier2_redacted"
+  | "tier2_raw"
+  | "patient_direct"
+  | "authorizedPhysicianContext";
 
 export type AiUsageRow = {
   practiceId: string;

@@ -28,11 +28,23 @@ export class RedactionGateError extends Error {
   }
 }
 
-// Enforcement hook: callers DECLARE provenance; raw tier2 text is refused
-// unconditionally. The gate that produces 'tier2_redacted' payloads is
-// built in Phase 2 (FR-011) — until then only tier1 content flows.
+// Enforcement hook: callers DECLARE provenance; the gate is an explicit
+// WHITELIST — anything not listed (notably 'tier2_raw', and any future
+// source added without review) throws. 'authorizedPhysicianContext' is the
+// Phase 9 amendment (TASK-101): un-redacted treating-physician-own-patient
+// data produced ONLY by assistantClinicalContext() (treating-physician
+// assertion + per-read audit; decision doc
+// docs/decisions/assistant-phi-and-persona.md). Every other raw-tier2 path
+// still throws — the TASK-022 enforcement is otherwise untouched.
+const ACCEPTED_SOURCES: ReadonlySet<AiSource> = new Set([
+  "tier1",
+  "tier2_redacted",
+  "patient_direct",
+  "authorizedPhysicianContext",
+]);
+
 export function assertRedactionGate(source: AiSource): void {
-  if (source === "tier2_raw") throw new RedactionGateError();
+  if (!ACCEPTED_SOURCES.has(source)) throw new RedactionGateError();
 }
 
 function isRetryable(err: unknown): boolean {
