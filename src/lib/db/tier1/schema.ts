@@ -607,6 +607,21 @@ export const invoices = tier1.table("invoices", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+// Doctor-facing assistant per-member config (0037, TASK-099) — non-PHI.
+export const assistantConfig = tier1.table("assistant_config", {
+  memberId: uuid("member_id").primaryKey(),
+  assistantName: varchar("assistant_name", { length: 40 })
+    .notNull()
+    .default("NeuralMed"),
+  voiceId: varchar("voice_id", { length: 64 }),
+  activationMode: varchar("activation_mode", { length: 20 })
+    .notNull()
+    .default("push_to_talk"),
+  spokenPhi: boolean("spoken_phi").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 // Web Push (VAPID) subscription endpoints (0034, TASK-063) — tier1, non-PHI.
 // One row per (member, device endpoint); payloads are content-minimal.
 export const pushSubscriptions = tier1.table("push_subscriptions", {
