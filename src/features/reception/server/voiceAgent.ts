@@ -1,0 +1,134 @@
+import { eq } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+
+import { runReceptionAgent } from "@/features/reception/server/agent";
+import { recordInboundWhatsAppMessage } from "@/features/reception/server/conversation";
+import {
+  EMERGENCY_RESPONSE_RO,
+  triageMessage,
+} from "@/features/reception/triage";
+import {
+  VOICE_SYSTEM_ADDENDUM,
+  voiceOpeningLine,
+} from "@/lib/ai/prompts/reception-voice";
+import { createSystemTask } from "@/features/tasks/server/tasks";
+import type { runClaude } from "@/lib/ai/client";
+import { runWithAuditedSystemContext } from "@/lib/db/session";
+import { db1 } from "@/lib/db/tier1/client";
+import { practices } from "@/lib/db/tier1/schema";
+
+// Voice agent (TASK-074, FR-020): ONE reception implementation, three
+// channels. Each utterance runs the SAME deterministic triage as WhatsApp
+// (FR-017 — spoken 112 redirect + staff alert, thread frozen), persists into
+// the caller's tier2.conversations thread (channel 'voice', sid = CallSid#seq
+// so Twilio-level replays are idempotent), and then runs the SAME reception
+// agent with a spoken-style system addendum. The relay never touches the DB —
+// it calls these via /api/voice/turn.
+
+export type VoiceCallContext = {
+  practiceId: string;
+  callSid: string;
+  callerPhone: string; // normalized E.164
+};
+
+// Call start: ensure the voice thread exists with the transparency greeting
+// already delivered (state.transparencySent), and return the opening line the
+// relay speaks BEFORE any caller words are processed.
+export async function openVoiceCall(
+  ctx: VoiceCallContext,
+): Promise<{ opening: string } | null> {
+  const [practice] = await db1
+    .select({ name: practices.name })
+    .from(practices)
+    .where(eq(practices.id, ctx.practiceId));
+  if (!practice) return null;
+
+  const opening = voiceOpeningLine(practice.name);
+  const openingMsg = sql`jsonb_build_array(jsonb_build_object(
+    'role', 'agent', 'body', ${opening}::text, 'ts', now()
+  ))`;
+  await runWithAuditedSystemContext(
+    ctx.practiceId,
+    { action: "conversation.write", resourceTable: "tier2.conversations" },
+    (tx) =>
+      tx.execute(sql`
+        insert into tier2.conversations
+          (practice_id, patient_phone, channel, messages, state, last_message_at)
+        values (${ctx.practiceId}, ${ctx.callerPhone}, 'voice',
+                ${openingMsg}, '{"transparencySent": true}'::jsonb, now())
+        on conflict on constraint conversations_thread_unique do update
+          set messages = tier2.conversations.messages || ${openingMsg},
+              state = tier2.conversations.state || '{"transparencySent": true}'::jsonb,
+              last_message_at = now()
+      `),
+  );
+  return { opening };
+}
+
+export type VoiceUtteranceResult = {
+  reply: string | null; // what the relay speaks; null = stay silent
+  urgent: boolean;
+};
+
+export async function handleVoiceUtterance(
+  ctx: VoiceCallContext,
+  input: { transcript: string; seq: number },
+  deps: { runClaudeFn?: typeof runClaude } = {},
+): Promise<VoiceUtteranceResult> {
+  const practice = await db1.query.practices.findFirst({
+    where: eq(practices.id, ctx.practiceId),
+    columns: { id: true, settings: true },
+  });
+  if (!practice) return { reply: null, urgent: false };
+
+  // Deterministic triage on EVERY utterance (FR-017), per-practice keyword
+  // extensions included — identical to the WhatsApp webhook.
+  const settings = practice.settings as { triageKeywords?: unknown } | null;
+  const extraKeywords = Array.isArray(settings?.triageKeywords)
+    ? settings.triageKeywords.filter((k): k is string => typeof k === "string")
+    : [];
+  const triage = triageMessage(input.transcript, extraKeywords);
+
+  const recorded = await recordInboundWhatsAppMessage({
+    practiceId: ctx.practiceId,
+    patientPhone: ctx.callerPhone,
+    body: input.transcript,
+    twilioSid: `${ctx.callSid}#${input.seq}`,
+    channel: "voice",
+    triage: triage.urgent
+      ? { matched: triage.matched, reply: EMERGENCY_RESPONSE_RO }
+      : undefined,
+  });
+
+  if (triage.urgent) {
+    if (!recorded.duplicate) {
+      try {
+        await createSystemTask({
+          practiceId: ctx.practiceId,
+          assigneeRole: "assistant",
+          source: "urgency_triage",
+          detail: {
+            conversationId: recorded.conversationId,
+            matched: triage.matched,
+            patientPhone: ctx.callerPhone,
+            channel: "voice",
+          },
+        });
+      } catch (err) {
+        console.error(
+          "[voice] triage alert task creation failed:",
+          err instanceof Error ? err.message : err,
+        );
+      }
+    }
+    // Spoken 112 redirect — repeated on replays, like WhatsApp.
+    return { reply: EMERGENCY_RESPONSE_RO, urgent: true };
+  }
+  if (recorded.duplicate) return { reply: null, urgent: false };
+
+  const reply = await runReceptionAgent(
+    { practiceId: ctx.practiceId, conversationId: recorded.conversationId },
+    { runClaudeFn: deps.runClaudeFn, systemExtra: VOICE_SYSTEM_ADDENDUM },
+  );
+  return { reply, urgent: false };
+}

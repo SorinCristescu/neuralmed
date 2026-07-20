@@ -1,0 +1,20 @@
+import { receptionGreeting } from "@/lib/ai/prompts/reception";
+
+// Voice-channel prompt additions (TASK-074, FR-020). ONE agent, three
+// channels: the voice path reuses the reception agent's tools and system
+// prompt whole, and appends spoken-style rules — the words go through TTS to
+// a caller who can't see lists, links, or long paragraphs.
+
+export const VOICE_SYSTEM_ADDENDUM = `REGULI PENTRU CANALUL VOCAL (răspunsurile tale sunt rostite prin telefon):
+- Propoziții scurte. Maximum două propoziții pe răspuns, apoi o singură întrebare.
+- Fără liste, numerotări, emoji, linkuri sau formatare — doar vorbire naturală.
+- Datele și orele se rostesc natural: "marți, 14 mai, la ora 10 și 30".
+- Confirmă verbal detaliile înainte de a face o programare ("Să confirm: ...?").
+- Dacă nu ai înțeles, cere politicos să repete — nu ghici.`;
+
+// The mandatory self-identification OPENING line, spoken at call start
+// BEFORE any caller words are processed (FR-016 transparency, voice form).
+// Reuses the WhatsApp greeting — same disclosure, same wording.
+export function voiceOpeningLine(practiceName: string): string {
+  return receptionGreeting(practiceName);
+}

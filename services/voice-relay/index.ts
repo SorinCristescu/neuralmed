@@ -3,7 +3,12 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { StreamSession, type StreamStart } from "../../src/features/voice/stream-session";
 import { FluxStream } from "../../src/lib/stt/flux";
 import { frameUlaw, synthesizeUlawStream, ttsConfigured } from "../../src/lib/messaging/tts";
-import { echoTurn, type VoiceTurnFn } from "../../src/features/voice/turn";
+import {
+  agentTurn,
+  endCall,
+  openingTurn,
+  type VoiceTurnFn,
+} from "../../src/features/voice/turn";
 
 // Voice-relay WS service (TASK-072/073, FR-020). The always-on process that
 // hosts Twilio Media Streams — Next.js serverless can't hold a long-lived
@@ -18,7 +23,9 @@ import { echoTurn, type VoiceTurnFn } from "../../src/features/voice/turn";
 // agent with TASK-074.
 
 const port = Number(process.env.PORT ?? 8081);
-const turnFn: VoiceTurnFn = echoTurn; // TASK-074 swaps in the voice agent
+// agentTurn calls the Next app's /api/voice/turn (TASK-074); without
+// VOICE_TURN_URL/VOICE_RELAY_SECRET it falls back to the echo prototype.
+const turnFn: VoiceTurnFn = agentTurn;
 
 const wss = new WebSocketServer({ port, path: "/stream" });
 
@@ -46,10 +53,37 @@ wss.on("connection", (ws: WebSocket) => {
           err instanceof Error ? err.message : err,
         );
       }
+      // Mandatory self-identification BEFORE any caller words are processed
+      // (FR-016 voice form): speak the opening line at call start.
+      void (async () => {
+        try {
+          const opening = await openingTurn({
+            practiceId: start.practiceId,
+            callSid: start.callSid,
+            callerPhone: start.callerPhone,
+          });
+          if (opening && ttsConfigured()) {
+            speaking = true;
+            await synthesizeUlawStream(opening, (chunk) => {
+              for (const frame of frameUlaw(chunk)) {
+                const msg = session.outboundMediaFrame(frame);
+                if (msg) ws.send(msg);
+              }
+            });
+            speaking = false;
+          }
+        } catch (err) {
+          console.error(
+            "[voice-relay] opening line failed:",
+            err instanceof Error ? err.message : err,
+          );
+        }
+      })();
     },
     onAudio: (chunk) => flux?.send(chunk),
     onStop: () => {
       flux?.close();
+      if (callCtx) endCall(callCtx.callSid);
       console.log("[voice-relay] stream stopped");
       ws.close();
     },

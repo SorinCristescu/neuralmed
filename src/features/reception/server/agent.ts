@@ -161,7 +161,12 @@ const handoffInput = z.object({ reason: z.string().max(500) });
 
 class ToolInputError extends Error {}
 
-type AgentDeps = { runClaudeFn?: typeof runClaude };
+type AgentDeps = {
+  runClaudeFn?: typeof runClaude;
+  // Channel-specific system-prompt addendum (TASK-074): the voice path
+  // appends spoken-style rules; the agent logic/tools stay identical.
+  systemExtra?: string;
+};
 
 // Upcoming appointments for this phone at this practice — the model's
 // reschedule/cancel universe AND the ownership boundary: an appointmentId
@@ -520,13 +525,14 @@ export async function runReceptionAgent(
     upcomingAppointmentsForPhone(input.practiceId, conversation.patientPhone),
   ]);
 
-  const system = buildReceptionSystemPrompt({
+  const base = buildReceptionSystemPrompt({
     practiceName: practice.name,
     nowLocal: formatAppTime(new Date(), "EEEE, d MMMM yyyy, HH:mm"),
     visitTypes: types,
     providers,
     upcomingAppointments: upcoming,
   });
+  const system = deps.systemExtra ? `${base}\n\n${deps.systemExtra}` : base;
   const history = toModelMessages(conversation.messages);
   if (history.length === 0) return null;
 

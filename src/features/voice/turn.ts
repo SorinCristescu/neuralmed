@@ -1,7 +1,8 @@
-// Voice turn seam (TASK-073). The relay calls this with each recognized
-// utterance; the reply text goes to TTS. TASK-073 ships the ECHO prototype
-// (proves the STT → reply → TTS loop end-to-end on a real call); TASK-074
-// replaces the body with the reception agent (same tools, voice prompts).
+// Voice turn seam (TASK-073/074). The relay calls this with each recognized
+// utterance; the reply text goes to TTS. In production the turn runs in the
+// Next app (/api/voice/turn — the relay holds no DB access, only
+// VOICE_TURN_URL + VOICE_RELAY_SECRET); without that config the echo
+// prototype answers, which keeps the audio loop testable end-to-end.
 
 export type VoiceTurnContext = {
   practiceId: string;
@@ -16,3 +17,50 @@ export type VoiceTurnFn = (
 
 export const echoTurn: VoiceTurnFn = async (transcript) =>
   `Ați spus: ${transcript}`;
+
+function turnConfig(): { url: string; secret: string } | null {
+  const base = process.env.VOICE_TURN_URL ?? process.env.APP_URL;
+  const secret = process.env.VOICE_RELAY_SECRET;
+  if (!base || !secret) return null;
+  return { url: `${base.replace(/\/$/, "")}/api/voice/turn`, secret };
+}
+
+async function post(
+  cfg: { url: string; secret: string },
+  body: Record<string, unknown>,
+): Promise<string | null> {
+  const res = await fetch(cfg.url, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${cfg.secret}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`voice turn HTTP ${res.status}`);
+  const data = (await res.json()) as { reply?: string | null };
+  return data.reply ?? null;
+}
+
+// Per-call sequence counters (utterance idempotency keys server-side).
+const seqByCall = new Map<string, number>();
+
+export const agentTurn: VoiceTurnFn = async (transcript, ctx) => {
+  const cfg = turnConfig();
+  if (!cfg) return echoTurn(transcript, ctx);
+  const seq = (seqByCall.get(ctx.callSid) ?? 0) + 1;
+  seqByCall.set(ctx.callSid, seq);
+  return post(cfg, { event: "utterance", ...ctx, transcript, seq });
+};
+
+// Call start → the mandatory self-identification opening line.
+export async function openingTurn(ctx: VoiceTurnContext): Promise<string | null> {
+  const cfg = turnConfig();
+  if (!cfg) return null; // echo mode has no greeting
+  seqByCall.set(ctx.callSid, 0);
+  return post(cfg, { event: "start", ...ctx });
+}
+
+export function endCall(callSid: string): void {
+  seqByCall.delete(callSid);
+}
