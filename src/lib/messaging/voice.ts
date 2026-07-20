@@ -1,0 +1,65 @@
+// Voice-call TwiML + stream plumbing (TASK-072, FR-020).
+//
+// ARCHITECTURE CHOICE (the roadmap asks this to be documented): Twilio Media
+// Streams needs a LONG-LIVED bidirectional WebSocket, which Next.js
+// serverless route handlers cannot host. We use a SEPARATE lightweight WS
+// relay service (services/voice-relay, plain Node `ws`) deployed on an
+// always-on host (Railway/Fly/VM). The Next webhook stays the front door —
+// it authenticates Twilio (signature), resolves the practice, and answers
+// with TwiML that connects the call's audio to the relay:
+//
+//   Twilio call ──POST /api/webhooks/twilio/voice──▶ Next (auth + TwiML)
+//        │                                              │
+//        └───────WSS media stream──▶ voice-relay ◀──────┘ (VOICE_STREAM_URL)
+//                                        │
+//                          Flux STT ⇄ agent ⇄ ElevenLabs TTS  (TASK-073/074)
+//
+// The relay learns WHICH practice/call it serves from <Parameter> values on
+// the <Stream> — Twilio forwards them in the WS "start" frame — so the
+// relay itself holds no routing table. VOICE_STREAM_URL unset → the webhook
+// answers with a polite RO "call back / use WhatsApp" message instead of
+// failing the call.
+
+const escapeXml = (text: string): string =>
+  text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+
+export function voiceStreamUrl(): string | null {
+  return process.env.VOICE_STREAM_URL ?? null;
+}
+
+// TwiML that opens the bidirectional media stream to the relay. The
+// custom parameters ride into the relay's "start" frame.
+export function connectStreamTwiml(input: {
+  streamUrl: string;
+  practiceId: string;
+  callSid: string;
+  callerPhone: string;
+}): string {
+  return (
+    `<?xml version="1.0" encoding="UTF-8"?><Response>` +
+    `<Connect><Stream url="${escapeXml(input.streamUrl)}">` +
+    `<Parameter name="practiceId" value="${escapeXml(input.practiceId)}"/>` +
+    `<Parameter name="callSid" value="${escapeXml(input.callSid)}"/>` +
+    `<Parameter name="callerPhone" value="${escapeXml(input.callerPhone)}"/>` +
+    `</Stream></Connect></Response>`
+  );
+}
+
+// Fallback when the relay is not configured/reachable: a fixed RO message
+// (Twilio's built-in TTS) pointing the caller at WhatsApp — the call is
+// never dropped silently. Alice reads ro-RO.
+export const VOICE_UNAVAILABLE_RO =
+  "Bună ziua. Asistentul vocal nu este disponibil momentan. " +
+  "Vă rugăm să reveniți sau să ne scrieți pe WhatsApp. Mulțumim.";
+
+export function sayUnavailableTwiml(): string {
+  return (
+    `<?xml version="1.0" encoding="UTF-8"?><Response>` +
+    `<Say language="ro-RO">${escapeXml(VOICE_UNAVAILABLE_RO)}</Say>` +
+    `<Hangup/></Response>`
+  );
+}
