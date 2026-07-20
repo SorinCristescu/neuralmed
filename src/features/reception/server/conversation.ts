@@ -152,7 +152,11 @@ export async function recordInboundWhatsAppMessage(input: {
   body: string;
   twilioSid: string;
   triage?: { matched: string; reply: string };
+  // 'voice' threads (TASK-074) reuse this recorder — one thread per
+  // (practice, phone, channel); the sid is CallSid#seq there.
+  channel?: "whatsapp" | "voice";
 }): Promise<RecordInboundResult> {
+  const channel = input.channel ?? "whatsapp";
   const sidProbe = JSON.stringify([{ twilioSid: input.twilioSid }]);
   const patientMsg = sql`jsonb_build_object(
     'role', 'patient', 'body', ${input.body}::text,
@@ -177,7 +181,7 @@ export async function recordInboundWhatsAppMessage(input: {
         insert into tier2.conversations
           (practice_id, patient_phone, channel, messages, state, last_message_at)
         values (
-          ${input.practiceId}, ${input.patientPhone}, 'whatsapp',
+          ${input.practiceId}, ${input.patientPhone}, ${channel},
           ${newMessages}, ${stateDelta}, now()
         )
         on conflict on constraint conversations_thread_unique do update
