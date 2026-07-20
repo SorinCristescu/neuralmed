@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   getInvoiceForPdf,
+  invoiceVisibleTo,
   listInvoices,
 } from "@/features/billing/server/invoiceViews";
 import { db1 } from "@/lib/db/tier1/client";
@@ -84,6 +85,15 @@ describe("invoice views RBAC (TASK-067)", () => {
     await db1.execute(sql`update tier1.invoices set status = 'issued' where id = ${s.invA}`);
     const issued = await listInvoices(s.practiceId, { isAdmin: true, physicianId: s.docA }, { status: "issued" });
     expect(issued.map((i) => i.id)).toEqual([s.invA]);
+  });
+
+  it("write-path visibility: a physician cannot act on a colleague's invoice (anti-IDOR)", async () => {
+    const s = await seed();
+    const docAScope = { isAdmin: false, physicianId: s.docA };
+    expect(await invoiceVisibleTo(s.practiceId, docAScope, s.invA)).toBe(true);
+    expect(await invoiceVisibleTo(s.practiceId, docAScope, s.invB)).toBe(false);
+    expect(await invoiceVisibleTo(s.practiceId, { isAdmin: true, physicianId: s.docA }, s.invB)).toBe(true);
+    expect(await invoiceVisibleTo(s.practiceId, docAScope, randomUUID())).toBe(false);
   });
 
   it("a physician cannot pull another physician's invoice PDF", async () => {

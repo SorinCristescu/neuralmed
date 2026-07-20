@@ -77,6 +77,37 @@ export async function listInvoices(
   }));
 }
 
+// Shared visibility predicate — the WRITE path (issue/void) must apply the
+// same scope as the read paths, or a physician could act on a colleague's
+// invoice by id (IDOR). Admin: any practice invoice; physician: only
+// invoices on their own appointments.
+export async function invoiceVisibleTo(
+  practiceId: string,
+  scope: { isAdmin: boolean; physicianId: string },
+  invoiceId: string,
+): Promise<boolean> {
+  const [row] = await db1
+    .select({ appointmentId: invoices.appointmentId })
+    .from(invoices)
+    .where(and(eq(invoices.id, invoiceId), eq(invoices.practiceId, practiceId)))
+    .limit(1);
+  if (!row) return false;
+  if (scope.isAdmin) return true;
+  if (!row.appointmentId) return false;
+  const [appt] = await db1
+    .select({ id: appointments.id })
+    .from(appointments)
+    .where(
+      and(
+        eq(appointments.id, row.appointmentId),
+        eq(appointments.practiceId, practiceId),
+        eq(appointments.physicianId, scope.physicianId),
+      ),
+    )
+    .limit(1);
+  return Boolean(appt);
+}
+
 export type InvoicePdfData = {
   practiceName: string;
   number: string;

@@ -6,6 +6,7 @@ import { canClinical, canManage, isPhysician } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 import { issueInvoice, voidInvoice } from "@/features/billing/server/invoices";
 import {
+  invoiceVisibleTo,
   listInvoices,
   type InvoiceRow,
 } from "@/features/billing/server/invoiceViews";
@@ -36,14 +37,26 @@ export async function getInvoices(input?: {
 
 const idSchema = z.object({ invoiceId: z.uuid() });
 
+// Issue/void apply the SAME visibility as the reads — a physician can act
+// only on their own-appointment invoices (anti-IDOR; flagged by the commit
+// security review). Admin: any practice invoice.
+async function authorizeInvoiceWrite(
+  invoiceId: string,
+): Promise<{ practiceId: string } | null> {
+  const ctx = await getPracticeContext();
+  if (!canManage(ctx) && !isPhysician(ctx)) return null;
+  const visible = await invoiceVisibleTo(ctx.practiceId, scopeOf(ctx), invoiceId);
+  return visible ? { practiceId: ctx.practiceId } : null;
+}
+
 export async function issueInvoiceAction(
   input: z.infer<typeof idSchema>,
 ): Promise<{ ok: boolean; error?: string }> {
   const parsed = idSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Date invalide." };
-  const ctx = await getPracticeContext();
-  if (!canManage(ctx) && !isPhysician(ctx)) return { ok: false, error: "Acces neautorizat." };
-  return issueInvoice(ctx.practiceId, parsed.data.invoiceId);
+  const authorized = await authorizeInvoiceWrite(parsed.data.invoiceId);
+  if (!authorized) return { ok: false, error: "Acces neautorizat." };
+  return issueInvoice(authorized.practiceId, parsed.data.invoiceId);
 }
 
 export async function voidInvoiceAction(
@@ -51,9 +64,9 @@ export async function voidInvoiceAction(
 ): Promise<{ ok: boolean; error?: string }> {
   const parsed = idSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Date invalide." };
-  const ctx = await getPracticeContext();
-  if (!canManage(ctx) && !isPhysician(ctx)) return { ok: false, error: "Acces neautorizat." };
-  return voidInvoice(ctx.practiceId, parsed.data.invoiceId);
+  const authorized = await authorizeInvoiceWrite(parsed.data.invoiceId);
+  if (!authorized) return { ok: false, error: "Acces neautorizat." };
+  return voidInvoice(authorized.practiceId, parsed.data.invoiceId);
 }
 
 // A convenience predicate the page uses to decide the empty-state copy.
