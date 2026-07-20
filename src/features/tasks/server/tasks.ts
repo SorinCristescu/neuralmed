@@ -7,6 +7,7 @@ import {
   runWithAuditedPracticeContext,
   runWithAuditedSystemContext,
 } from "@/lib/db/session";
+import { pushHighPriorityTask } from "@/features/notifications/server/notify";
 
 // Staff tasks core (TASK-053) — context-explicit, isolation-tested; the
 // Clerk+Zod boundary lives in actions.ts. RLS (0017) shapes visibility by
@@ -55,6 +56,14 @@ export async function createSystemTask(input: {
                 ${input.source}, ${detail}::jsonb)
       `),
   );
+  // Every task source is a HIGH-priority notification (role matrix §3) — send
+  // the assignees a content-minimal Web Push. Best-effort and non-blocking:
+  // the in-app task above is the durable channel (TASK-063).
+  await pushHighPriorityTask({
+    practiceId: input.practiceId,
+    assigneeRole: input.assigneeRole,
+    physicianId: input.physicianId,
+  });
   return { taskId };
 }
 

@@ -48,7 +48,8 @@ describe("readClassification (uncertainty escalates)", () => {
   it("prompt + tool encode the 3-way triage and the escalation default", () => {
     expect(CLASSIFY_SYSTEM).toContain("needs_attention");
     expect(CLASSIFY_SYSTEM).toContain("NICIODATĂ \"stable\"");
-    expect(CLASSIFY_TOOL.input_schema.properties?.classification).toMatchObject({
+    const props = CLASSIFY_TOOL.input_schema.properties as Record<string, unknown>;
+    expect(props.classification).toMatchObject({
       enum: ["stable", "needs_attention", "urgent"],
     });
     const msgs = buildClassifyMessages("Cum vă simțiți?", "Mă doare capul");

@@ -582,3 +582,18 @@ export const practiceFormulary = tier1.table("practice_formulary", {
   useCount: integer("use_count").notNull().default(0),
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
 });
+
+// Web Push (VAPID) subscription endpoints (0034, TASK-063) — tier1, non-PHI.
+// One row per (member, device endpoint); payloads are content-minimal.
+export const pushSubscriptions = tier1.table("push_subscriptions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  memberId: uuid("member_id")
+    .notNull()
+    .references(() => members.id, { onDelete: "cascade" }),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
