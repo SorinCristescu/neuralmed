@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import {
+  isAllowedPushEndpoint,
   saveSubscription,
   sendPushToMembers,
 } from "@/features/notifications/server/push";
@@ -40,7 +41,7 @@ const sub = (endpoint: string) => ({ endpoint, p256dh: "p256key", auth: "authkey
 describe("web push subscriptions + send (TASK-063)", () => {
   it("saves a subscription and re-points the endpoint on re-subscribe", async () => {
     const s = await seedMembers();
-    const endpoint = `https://push.example/${randomUUID()}`;
+    const endpoint = `https://fcm.googleapis.com/fcm/send/${randomUUID()}`;
     await saveSubscription(s.physicianId, sub(endpoint));
     let rows = await db1
       .select({ memberId: pushSubscriptions.memberId, auth: pushSubscriptions.auth })
@@ -62,8 +63,8 @@ describe("web push subscriptions + send (TASK-063)", () => {
 
   it("sends only to the targeted members' endpoints", async () => {
     const s = await seedMembers();
-    const docEndpoint = `https://push.example/${randomUUID()}`;
-    const asstEndpoint = `https://push.example/${randomUUID()}`;
+    const docEndpoint = `https://fcm.googleapis.com/fcm/send/${randomUUID()}`;
+    const asstEndpoint = `https://fcm.googleapis.com/fcm/send/${randomUUID()}`;
     await saveSubscription(s.physicianId, sub(docEndpoint));
     await saveSubscription(s.assistantId, sub(asstEndpoint));
 
@@ -79,7 +80,7 @@ describe("web push subscriptions + send (TASK-063)", () => {
 
   it("prunes endpoints the push service reports gone (410)", async () => {
     const s = await seedMembers();
-    const endpoint = `https://push.example/${randomUUID()}`;
+    const endpoint = `https://fcm.googleapis.com/fcm/send/${randomUUID()}`;
     await saveSubscription(s.physicianId, sub(endpoint));
 
     const goneSender = async () => {
@@ -97,5 +98,24 @@ describe("web push subscriptions + send (TASK-063)", () => {
   it("empty member list sends nothing", async () => {
     const res = await sendPushToMembers([], { title: "T", body: "B", url: "/x" }, async () => ({ statusCode: 201 }));
     expect(res).toEqual({ sent: 0 });
+  });
+
+  it("rejects SSRF-shaped endpoints (only real push hosts over HTTPS)", async () => {
+    // Allowed: the browser push services.
+    expect(isAllowedPushEndpoint("https://fcm.googleapis.com/fcm/send/abc")).toBe(true);
+    expect(isAllowedPushEndpoint("https://a.push.services.mozilla.com/x")).toBe(true);
+    expect(isAllowedPushEndpoint("https://x.notify.windows.com/y")).toBe(true);
+    // Rejected: internal hosts, metadata, http, and lookalike domains.
+    expect(isAllowedPushEndpoint("http://fcm.googleapis.com/x")).toBe(false);
+    expect(isAllowedPushEndpoint("https://169.254.169.254/latest/meta-data")).toBe(false);
+    expect(isAllowedPushEndpoint("https://localhost/x")).toBe(false);
+    expect(isAllowedPushEndpoint("https://fcm.googleapis.com.evil.com/x")).toBe(false);
+    expect(isAllowedPushEndpoint("not a url")).toBe(false);
+
+    // saveSubscription refuses a disallowed endpoint (defense in depth).
+    const s = await seedMembers();
+    await expect(
+      saveSubscription(s.physicianId, sub("https://169.254.169.254/hook")),
+    ).rejects.toThrow(/not allowed/);
   });
 });

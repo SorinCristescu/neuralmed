@@ -49,6 +49,11 @@ export const practices = tier1.table("practices", {
     .default("starter"),
   stripeCustomerId: text("stripe_customer_id"),
   stripeSubscriptionId: text("stripe_subscription_id"),
+  // Billing lifecycle (0035): account-health gate layered on subscriptionTier.
+  billingStatus: varchar("billing_status", { length: 20 })
+    .notNull()
+    .default("active"),
+  graceUntil: timestamp("grace_until", { withTimezone: true }),
   settings: jsonb("settings").notNull().default({}),
   onboardingState: varchar("onboarding_state", { length: 30 })
     .notNull()
@@ -581,6 +586,25 @@ export const practiceFormulary = tier1.table("practice_formulary", {
   pinned: boolean("pinned").notNull().default(false),
   useCount: integer("use_count").notNull().default(0),
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+});
+
+// Invoices (0036, TASK-066) — tier1 business data; patient by opaque ref.
+export const invoices = tier1.table("invoices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  practiceId: uuid("practice_id").notNull(),
+  appointmentId: uuid("appointment_id"),
+  patientRef: uuid("patient_ref").notNull(),
+  seq: integer("seq").notNull(),
+  number: varchar("number", { length: 40 }).notNull(),
+  lines: jsonb("lines").notNull(),
+  totalCents: integer("total_cents").notNull(),
+  currency: varchar("currency", { length: 3 }).notNull().default("RON"),
+  status: varchar("status", { length: 15 }).notNull().default("draft"),
+  siuiStatus: varchar("siui_status", { length: 15 }).notNull().default("na"),
+  siuiExportId: uuid("siui_export_id"),
+  issuedAt: timestamp("issued_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 // Web Push (VAPID) subscription endpoints (0034, TASK-063) — tier1, non-PHI.

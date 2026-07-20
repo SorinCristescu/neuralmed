@@ -5,6 +5,7 @@ import type { PracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
 import { formTemplates, formTemplateVersions, visitTypes } from "@/lib/db/tier1/schema";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
+import { requireTier } from "@/lib/auth/requireTier";
 import { storageAdmin } from "@/lib/storage/client";
 import { inngest } from "@/inngest/client";
 import {
@@ -124,6 +125,22 @@ export async function startCaptureForContext(
   ctx: PracticeContext,
   params: { patientId: string; visitTypeId: string },
 ): Promise<StartCaptureResult> {
+  // The AI scribe is a professional+ feature, and it's off in read-only grace
+  // (TASK-065). Gate before any work — the UI hides it, this is the backstop.
+  const gate = await requireTier(ctx.practiceId, "professional");
+  if (!gate.ok) {
+    return {
+      ok: false,
+      error: {
+        code: "VALIDATION",
+        message:
+          gate.reason === "read_only"
+            ? "Abonamentul este în perioada de grație — funcțiile AI sunt oprite. Actualizați metoda de plată pentru a relua."
+            : "Scribul AI necesită planul Professional sau superior.",
+      },
+    };
+  }
+
   const resolved = await resolveNoteTemplateVersion(
     ctx.practiceId,
     params.visitTypeId,

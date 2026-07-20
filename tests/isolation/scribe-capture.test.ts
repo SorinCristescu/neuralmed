@@ -53,6 +53,8 @@ describe("scribe capture (consent gate + version snapshot)", () => {
         clerkOrgId: `org_test_${randomUUID().slice(0, 12)}`,
         name: "Cabinet Test Scribe",
         specialty: "cardiologie",
+        // The AI scribe requires professional+ (TASK-065 gate).
+        subscriptionTier: "professional",
       })
       .returning({ id: practices.id });
     practiceId = practice.id;
