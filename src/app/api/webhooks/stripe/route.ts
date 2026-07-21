@@ -5,6 +5,7 @@ import {
   applyBillingOutcome,
   interpretStripeEvent,
 } from "@/features/billing/server/webhook";
+import { sendPracticeAdminEmail } from "@/features/notifications/server/email";
 
 // Stripe webhook (TASK-065, PRD §10). Signature-verified with
 // STRIPE_WEBHOOK_SECRET over the RAW body; fail-closed when unset. Lifecycle
@@ -46,9 +47,17 @@ export async function POST(request: NextRequest) {
     if (outcome) {
       const practiceId = await applyBillingOutcome(outcome);
       if (practiceId && outcome.paymentFailed) {
-        // Admin in-app signal is the grace banner (billing_status drives it);
-        // the Resend admin email lands with TASK-071's notification pass.
+        // High-priority admin path (§3.3, TASK-071): the in-app signal is
+        // the grace banner (billing_status drives it); the email is the
+        // off-platform nudge — business content only, best-effort.
         console.warn(`[stripe] payment failed for practice ${practiceId} — grace started`);
+        await sendPracticeAdminEmail(
+          practiceId,
+          "NeuralMed — plata abonamentului a eșuat",
+          "Plata abonamentului NeuralMed nu a putut fi procesată. " +
+            "Actualizați metoda de plată din Setări → Facturare în următoarele 7 zile " +
+            "pentru a evita trecerea în modul doar-citire.\n\nMesaj generat automat.",
+        ).catch(() => undefined);
       }
     }
   } catch (err) {
