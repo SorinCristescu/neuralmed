@@ -8,6 +8,7 @@ import {
   WRITE_TOOL_NAMES,
 } from "@/features/assistant/server/tools.write";
 import { getAssistantConfig } from "@/features/assistant/server/config";
+import { personaAddendum } from "@/lib/ai/prompts/assistant-persona";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runClaude } from "@/lib/ai/client";
 import { formatAppTime } from "@/lib/datetime";
@@ -188,11 +189,15 @@ export async function runAssistantTurn(
 ): Promise<AssistantTurnResult> {
   const runClaudeFn = deps.runClaudeFn ?? runClaude;
   const config = await getAssistantConfig(ctx.memberId);
-  const system = buildAssistantSystemPrompt({
+  const base = buildAssistantSystemPrompt({
     physicianName: input.physicianName,
     assistantName: config.assistantName,
     nowLocal: formatAppTime(new Date(), "EEEE, d MMMM yyyy, HH:mm"),
   });
+  // Persona overlay (TASK-105): opt-in via a custom name; the plain rules
+  // above always precede it, and self-identification is restated inside.
+  const persona = personaAddendum(config);
+  const system = persona ? `${base}\n\n${persona}` : base;
 
   const messages: Anthropic.MessageParam[] = [...input.history];
   const cards: AssistantCard[] = [];
