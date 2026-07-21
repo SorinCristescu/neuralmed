@@ -50,3 +50,9 @@ next-env.d.ts
 # Python service venvs
 services/**/.venv/
 __pycache__/
+
+# Local Claude Code settings (machine-specific)
+.claude/settings.local.json
+
+# LOINC database dump (~1GB reference data, never in git)
+docs/loinc/

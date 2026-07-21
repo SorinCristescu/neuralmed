@@ -823,8 +823,8 @@ export function LandingNav() {
           <Bi ro="Salariul meu" en="My salary" />
         </a>
       </div>
-      <ArrowLink href="#s-hire" className="px-4 py-2">
-        <Bi ro="Angajează-mă" en="Hire me" />
+      <ArrowLink href="/sign-in" className="px-4 py-2">
+        <Bi ro="Autentifica-te" en="Sign in" />
       </ArrowLink>
     </nav>
   );
