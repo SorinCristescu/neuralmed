@@ -24,6 +24,8 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@hookform/resolvers": "^5.4.0",
+    "@picovoice/porcupine-web": "^4.0.1",
+    "@picovoice/web-voice-processor": "^4.0.10",
     "@react-pdf/renderer": "^4.5.1",
     "@sentry/nextjs": "^10.63.0",
     "@supabase/ssr": "^0.12.0",
