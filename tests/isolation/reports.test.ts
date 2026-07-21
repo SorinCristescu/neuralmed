@@ -1,0 +1,292 @@
+import { randomUUID } from "node:crypto";
+
+import { sql } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+
+import {
+  clinicalActivity,
+  extractionQuality,
+} from "@/features/reports/server/reports";
+import { schedulingReport } from "@/features/reports/server/operational";
+import { collectionsReport, revenueReport } from "@/features/reports/server/financial";
+import { accessLogReport, consentsReport } from "@/features/reports/server/compliance";
+import {
+  monthlyEmailBody,
+  monthlyFigures,
+  runMonthlyReport,
+} from "@/inngest/monthly-report";
+import type { PracticeContext } from "@/lib/auth/context";
+import { runWithPracticeContext } from "@/lib/db/session";
+import { db1 } from "@/lib/db/tier1/client";
+import {
+  appointments,
+  formTemplates,
+  formTemplateVersions,
+  members,
+  practices,
+  visitTypes,
+} from "@/lib/db/tier1/schema";
+
+// TASK-069/070/071 (CI-blocking, live DB). THE clinical verify: physician A
+// cannot see physician B's numbers EVEN AS ADMIN — clinical scoping is
+// ctx.memberId, isAdmin is ignored. Plus the operational/financial/
+// compliance role scoping and the monthly job against a fake sender.
+
+async function seed() {
+  const suffix = randomUUID().slice(0, 12);
+  const [practice] = await db1
+    .insert(practices)
+    .values({
+      clerkOrgId: `org_rep_${suffix}`,
+      name: "Cabinet Rapoarte",
+      specialty: "cardiologie",
+      contactEmail: `admin_${suffix}@example.com`,
+    })
+    .returning({ id: practices.id });
+  const mkDoc = async (name: string) => {
+    const [m] = await db1
+      .insert(members)
+      .values({ practiceId: practice.id, clerkUserId: `user_${randomUUID().slice(0, 12)}`, role: "physician", displayName: name })
+      .returning({ id: members.id });
+    return m.id;
+  };
+  const docA = await mkDoc("Dr. RA");
+  const docB = await mkDoc("Dr. RB");
+  const [vt] = await db1
+    .insert(visitTypes)
+    .values({ practiceId: practice.id, name: "Consult raport", specialty: "cardiologie", durationMin: 30, priceCents: 15000 })
+    .returning({ id: visitTypes.id });
+  const [tmpl] = await db1
+    .insert(formTemplates)
+    .values({ practiceId: practice.id, kind: "clinical_note", name: "N", status: "active", currentVersion: 1 })
+    .returning({ id: formTemplates.id });
+  const [ver] = await db1
+    .insert(formTemplateVersions)
+    .values({ templateId: tmpl.id, version: 1, schema: { title: "N", locale: "ro", fields: [] }, publishedAt: new Date() })
+    .returning({ id: formTemplateVersions.id });
+
+  const ctx = (memberId: string, isAdmin = false): PracticeContext => ({
+    practiceId: practice.id,
+    memberId,
+    isAdmin,
+    clinicalRole: "physician",
+  });
+
+  // docA: two visits this month — one confirmed w/ note (+unchanged draft),
+  // one confirmed w/ significantly-edited draft. docB: nothing clinical.
+  const patientId = randomUUID();
+  await runWithPracticeContext(ctx(docA), async (tx) => {
+    await tx.execute(sql`
+      insert into tier2.patients (id, full_name, created_by_practice_id)
+      values (${patientId}, 'Pacient Raport', ${practice.id})
+    `);
+    await tx.execute(sql`
+      insert into tier2.consents (patient_id, practice_id, kind, granted_at, method)
+      values (${patientId}, ${practice.id}, 'audio_recording', now(), 'in_office')
+    `);
+    const mkVisit = async (editDistance: object) => {
+      const [v] = (await tx.execute(sql`
+        insert into tier2.visits (practice_id, physician_id, patient_id, note_template_version_id, status, started_at)
+        values (${practice.id}, ${docA}, ${patientId}, ${ver.id}, 'confirmed', now() - interval '2 hours')
+        returning id
+      `)) as unknown as { id: string }[];
+      await tx.execute(sql`
+        insert into tier2.notes (visit_id, practice_id, physician_id, patient_id, template_version_id, fields, icd10_codes, confirmed_by, confirmed_at)
+        values (${v.id}, ${practice.id}, ${docA}, ${patientId}, ${ver.id}, '{}'::jsonb, '{}', ${docA}, now() - interval '90 minutes')
+      `);
+      await tx.execute(sql`
+        insert into tier2.note_drafts (visit_id, practice_id, physician_id, fields, edit_distance)
+        values (${v.id}, ${practice.id}, ${docA}, '{}'::jsonb, ${JSON.stringify(editDistance)}::jsonb)
+      `);
+    };
+    await mkVisit({ fields: {}, aggregate: { distance: 0, aiLength: 100, finalLength: 100 } });
+    await mkVisit({ fields: {}, aggregate: { distance: 50, aiLength: 100, finalLength: 90 } });
+  });
+
+  // Appointments this month: docA booked+no_show (staff), docB booked
+  // (whatsapp) with an issued invoice; one cancelled.
+  const mkAppt = async (physicianId: string, hoursAhead: number, status: string, channel: string) => {
+    const startsAt = new Date(Date.now() + hoursAhead * 3600_000);
+    const [a] = await db1
+      .insert(appointments)
+      .values({
+        practiceId: practice.id,
+        physicianId,
+        visitTypeId: vt.id,
+        patientRef: randomUUID(),
+        startsAt,
+        endsAt: new Date(startsAt.getTime() + 1800_000),
+        status,
+        channel,
+      })
+      .returning({ id: appointments.id });
+    return a.id;
+  };
+  await mkAppt(docA, 1, "no_show", "staff");
+  await mkAppt(docA, 3, "booked", "staff");
+  const apptB = await mkAppt(docB, 5, "booked", "whatsapp");
+  await mkAppt(docB, 7, "cancelled", "whatsapp");
+
+  await db1.execute(sql`
+    insert into tier1.invoices (practice_id, appointment_id, patient_ref, seq, number, lines, total_cents, currency, status, issued_at)
+    values (${practice.id}, ${apptB}, ${randomUUID()}, 1, '2026-000001',
+            '[{"code":"CONS","description":"Consult raport","qty":1,"unit_cents":15000}]'::jsonb,
+            15000, 'RON', 'issued', now())
+  `);
+
+  return { practiceId: practice.id, docA, docB, ctx };
+}
+
+describe("phase-5 reports (TASK-069/070/071)", () => {
+  it("clinical numbers are the physician's OWN — even an admin colleague sees zero", async () => {
+    const s = await seed();
+    const mine = await clinicalActivity(s.ctx(s.docA), monthPeriod());
+    expect(mine.totalVisits).toBe(2);
+    expect(mine.confirmedVisits).toBe(2);
+    expect(mine.avgDocumentationMin).toBeGreaterThan(0);
+
+    // Dr. B WITH isAdmin=true: clinical scoping ignores the admin flag.
+    const theirs = await clinicalActivity(s.ctx(s.docB, true), monthPeriod());
+    expect(theirs.totalVisits).toBe(0);
+    expect(theirs.confirmedVisits).toBe(0);
+  });
+
+  it("extraction quality classifies unchanged vs significantly edited", async () => {
+    const s = await seed();
+    const q = await extractionQuality(s.ctx(s.docA), monthPeriod());
+    expect(q.drafts).toBe(2);
+    expect(q.unchangedPct).toBe(50);
+    expect(q.significantlyEditedPct).toBe(50); // 50/100 = 0.5 > 0.3
+    expect(q.lightlyEditedPct).toBe(0);
+    expect((await extractionQuality(s.ctx(s.docB, true), monthPeriod())).drafts).toBe(0);
+  });
+
+  it("scheduling report aggregates volume, no-show rate, channel mix", async () => {
+    const s = await seed();
+    const rep = await schedulingReport(s.ctx(s.docA), monthAroundNow());
+    expect(rep.total).toBe(4);
+    expect(rep.noShow).toBe(1);
+    expect(rep.cancelled).toBe(1);
+    expect(rep.noShowRatePct).toBeCloseTo(33.3, 0);
+    const channels = Object.fromEntries(rep.byChannel.map((c) => [c.channel, c.count]));
+    expect(channels.staff).toBe(2);
+    expect(channels.whatsapp).toBe(2);
+  });
+
+  it("financial scope: admin sees the practice, a physician only their own subset", async () => {
+    const s = await seed();
+    const admin = await revenueReport(
+      s.ctx(s.docA, true),
+      { isAdmin: true, physicianId: s.docA },
+      monthAroundNow(),
+    );
+    expect(admin.totalCents).toBe(15000); // docB's invoice, visible to admin
+
+    const own = await revenueReport(
+      s.ctx(s.docA),
+      { isAdmin: false, physicianId: s.docA },
+      monthAroundNow(),
+    );
+    expect(own.totalCents).toBe(0); // the invoice is on docB's appointment
+
+    const c = await collectionsReport(
+      s.ctx(s.docA, true),
+      { isAdmin: true, physicianId: s.docA },
+      monthAroundNow(),
+    );
+    expect(c.issued).toBe(1);
+    expect(c.outstandingCents).toBe(15000);
+  });
+
+  it("access log: a physician sees only their own actor rows; admin sees all; consents list", async () => {
+    const s = await seed();
+    // Seeding uses the UNAUDITED test primitive, so no audit rows exist yet.
+    // One audited read per physician creates each actor's rows.
+    await clinicalActivity(s.ctx(s.docA), monthPeriod());
+    await clinicalActivity(s.ctx(s.docB), monthPeriod());
+
+    const asAdmin = await accessLogReport(
+      s.ctx(s.docA, true),
+      { isAdmin: true, physicianId: s.docA },
+      monthAroundNow(),
+    );
+    const actors = new Set(asAdmin.map((r) => r.actor));
+    expect(actors.has("Dr. RA")).toBe(true);
+    expect(actors.has("Dr. RB")).toBe(true);
+
+    const asDocB = await accessLogReport(
+      s.ctx(s.docB),
+      { isAdmin: false, physicianId: s.docB },
+      monthAroundNow(),
+    );
+    expect(asDocB.length).toBeGreaterThan(0);
+    expect(new Set(asDocB.map((r) => r.actor))).toEqual(new Set(["Dr. RB"]));
+
+    const consents = await consentsReport(s.ctx(s.docA, true));
+    expect(consents.some((c) => c.patientName === "Pacient Raport" && c.kind === "audio_recording")).toBe(true);
+  });
+
+  it("monthly job: previous-month tier1 figures emailed to the practice contact", async () => {
+    const s = await seed();
+    // Place an appointment + invoice in the PREVIOUS month.
+    const prev = new Date();
+    prev.setMonth(prev.getMonth() - 1, 15);
+    const [a] = await db1
+      .insert(appointments)
+      .values({
+        practiceId: s.practiceId,
+        physicianId: s.docA,
+        visitTypeId: (
+          await db1.select({ id: visitTypes.id }).from(visitTypes).where(sql`practice_id = ${s.practiceId}`)
+        )[0].id,
+        patientRef: randomUUID(),
+        startsAt: prev,
+        endsAt: new Date(prev.getTime() + 1800_000),
+        status: "completed",
+        channel: "staff",
+      })
+      .returning({ id: appointments.id });
+    await db1.execute(sql`
+      insert into tier1.invoices (practice_id, appointment_id, patient_ref, seq, number, lines, total_cents, currency, status, issued_at)
+      values (${s.practiceId}, ${a.id}, ${randomUUID()}, 2, '2026-000002',
+              '[{"code":"CONS","description":"Consult raport","qty":1,"unit_cents":15000}]'::jsonb,
+              15000, 'RON', 'paid', ${prev.toISOString()}::timestamptz)
+    `);
+
+    const figures = await monthlyFigures(s.practiceId, new Date(prev.getFullYear(), prev.getMonth(), 1));
+    expect(figures.appointments).toBe(1);
+    expect(figures.invoicesIssued).toBe(1);
+    expect(figures.paidCents).toBe(15000);
+
+    const sent: { to: string; subject: string; text: string }[] = [];
+    const result = await runMonthlyReport(new Date(), {
+      practiceIds: [s.practiceId],
+      sender: async (input) => {
+        sent.push(input);
+        return true;
+      },
+    });
+    expect(result.emailed).toBe(1);
+    expect(sent[0].to).toContain("admin_");
+    expect(sent[0].subject).toContain(figures.month);
+    expect(sent[0].text).toContain("Programări: 1");
+    expect(sent[0].text).toContain("150 RON");
+    expect(monthlyEmailBody("X", figures)).not.toMatch(/pacient/i); // no PHI, ever
+  });
+});
+
+function monthPeriod() {
+  const now = new Date();
+  return {
+    fromIso: new Date(now.getFullYear(), now.getMonth(), 1).toISOString(),
+    toIso: now.toISOString(),
+  };
+}
+
+// Appointments in the seed are a few hours AHEAD of now — widen the window.
+function monthAroundNow() {
+  return {
+    fromIso: new Date(Date.now() - 30 * 86_400_000).toISOString(),
+    toIso: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+  };
+}
