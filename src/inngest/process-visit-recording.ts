@@ -12,6 +12,8 @@ import {
   extractNoteFields,
 } from "@/lib/ai/extraction/extract";
 import { redactionGate } from "@/lib/ai/redaction/gate";
+import { trackServer } from "@/lib/analytics-server";
+import { reportOps } from "@/lib/observability/alerts";
 import { dispatchTranscription } from "@/lib/stt/dispatch";
 import { CHUNK_SECONDS, VISIT_RECORDINGS_BUCKET } from "@/lib/capture/recorder";
 import { storageAdmin } from "@/lib/storage/client";
@@ -105,9 +107,11 @@ export const processVisitRecording = inngest.createFunction(
     retries: RETRIES,
     // Deepgram batch concurrency cap (PRD § Edge Cases / task notes).
     concurrency: [{ limit: 10 }],
-    // A visit is processed once; replayed visit.ended events attach to the
-    // same run instead of racing a duplicate pipeline.
-    idempotency: "event.data.visitId",
+    // A visit is processed once PER DISPATCH: replayed visit.ended events
+    // attach to the same run instead of racing a duplicate pipeline, while a
+    // physician retry (TASK-076) carries a fresh nonce so it is NOT deduped
+    // against the failed original (Inngest idempotency windows last 24h).
+    idempotency: 'event.data.visitId + ":" + event.data.dispatchNonce',
     triggers: [{ event: "visit.ended" }],
     onFailure: async ({ event, error }) => {
       const data = event.data.event.data as {
@@ -121,6 +125,8 @@ export const processVisitRecording = inngest.createFunction(
         `[pipeline] visit ${data.visitId} failed permanently:`,
         error,
       );
+      // Alerting signal (TASK-082): Sentry rule keys on tags.ops.
+      reportOps("scribe_pipeline_failure", { visitId: data.visitId });
       await flagVisit(
         pipelineContext(data),
         data.visitId,
@@ -384,6 +390,14 @@ export const processVisitRecording = inngest.createFunction(
         physicianId: ctx.memberId,
       },
     });
+
+    // Funnel event (TASK-081): queue health — visit-close → draft-ready.
+    await step.run("track-draft-ready", () =>
+      trackServer("draft_ready", {
+        practiceId: ctx.practiceId,
+        degraded: saved.degraded,
+      }),
+    );
 
     return { ok: true as const, visitId, degraded: saved.degraded };
   },

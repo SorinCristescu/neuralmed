@@ -7,14 +7,17 @@ import {
   bindFollowupResponse,
   recordInboundWhatsAppMessage,
 } from "@/features/reception/server/conversation";
+import { flushQueuedOutbound } from "@/features/reception/server/messages";
 import { inngest } from "@/inngest/client";
 import {
   EMERGENCY_RESPONSE_RO,
   triageMessage,
+  triageSettingsFrom,
 } from "@/features/reception/triage";
 import { normalizePhone } from "@/features/schedule/server/appointments";
 import { createSystemTask } from "@/features/tasks/server/tasks";
 import { trackServer } from "@/lib/analytics-server";
+import { reportOps } from "@/lib/observability/alerts";
 import { db1 } from "@/lib/db/tier1/client";
 import { practices } from "@/lib/db/tier1/schema";
 import {
@@ -106,13 +109,14 @@ export async function POST(request: NextRequest) {
   }
 
   // Deterministic triage BEFORE anything else (FR-017) — per-practice
-  // keyword extensions come from practice settings (additions only; the
-  // seeded list is the floor).
-  const settings = practice.settings as { triageKeywords?: unknown } | null;
-  const extraKeywords = Array.isArray(settings?.triageKeywords)
-    ? settings.triageKeywords.filter((k): k is string => typeof k === "string")
-    : [];
-  const triage = triageMessage(Body, extraKeywords);
+  // keyword extensions and (confirmed) seeded removals come from practice
+  // settings (TASK-083).
+  const triageSettings = triageSettingsFrom(practice.settings);
+  const triage = triageMessage(
+    Body,
+    triageSettings.extraKeywords,
+    triageSettings.removedSeeded,
+  );
 
   // Throwing here is fine: Twilio retries on 5xx and the write is
   // SID-idempotent, so a retry can never double-record.
@@ -159,6 +163,22 @@ export async function POST(request: NextRequest) {
   }
   // Duplicate delivery of a normal message: never run a second agent turn.
   if (recorded.duplicate) return twiml();
+
+  // 24h-window queue flush (TASK-077): this inbound message just reopened
+  // the customer-service window — deliver anything queued while it was
+  // closed. Claim-first inside, so a failure here only delays delivery.
+  try {
+    await flushQueuedOutbound({
+      practiceId: practice.id,
+      fromNumber: normalizePhone(To.slice("whatsapp:".length)),
+      patientPhone: normalizePhone(From.slice("whatsapp:".length)),
+    });
+  } catch (err) {
+    console.error(
+      `[reception] queued-outbound flush errored for practice ${practice.id}:`,
+      err instanceof Error ? err.message : err,
+    );
+  }
 
   // Follow-up response routing (TASK-061, FR-022): if this patient has a live
   // follow-up, the reply belongs to it — log it and emit `followup.responded`
@@ -211,6 +231,7 @@ export async function POST(request: NextRequest) {
       `[reception] agent turn errored for conversation ${recorded.conversationId}:`,
       err instanceof Error ? err.message : err,
     );
+    reportOps("webhook_error", { webhook: "twilio_whatsapp" });
     return twiml();
   }
 }

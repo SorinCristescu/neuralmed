@@ -26,19 +26,47 @@ export function normalizeForTriage(text: string): string {
 }
 
 // extraKeywords: per-practice extensions (tier1.practices.settings
-// .triageKeywords — additions only; the seeded list is the safety floor).
+// .triageKeywords). removedSeeded: seeded defaults the practice explicitly
+// disabled (settings.triageKeywordRemovals) — additions are free, but every
+// removal went through the typed-confirmation warning in the settings UI
+// (TASK-083, FR-017: removals reduce safety coverage). Removal matching is
+// by normalized form, so a diacritics variant can't dodge the list.
 export function triageMessage(
   body: string,
   extraKeywords: readonly string[] = [],
+  removedSeeded: readonly string[] = [],
 ): TriageResult {
   const haystack = normalizeForTriage(body);
-  for (const keyword of [...TRIAGE_KEYWORDS_RO, ...extraKeywords]) {
+  const removed = new Set(removedSeeded.map(normalizeForTriage));
+  const seeded = TRIAGE_KEYWORDS_RO.filter(
+    (k) => !removed.has(normalizeForTriage(k)),
+  );
+  for (const keyword of [...seeded, ...extraKeywords]) {
     const needle = normalizeForTriage(keyword);
     if (needle !== "  " && haystack.includes(needle)) {
       return { urgent: true, matched: keyword };
     }
   }
   return { urgent: false };
+}
+
+// Shared settings-shape reader for the webhook + voice agent call sites:
+// practices.settings → the two triage lists, defensively typed.
+export function triageSettingsFrom(settings: unknown): {
+  extraKeywords: string[];
+  removedSeeded: string[];
+} {
+  const s = settings as
+    | { triageKeywords?: unknown; triageKeywordRemovals?: unknown }
+    | null;
+  const strings = (value: unknown): string[] =>
+    Array.isArray(value)
+      ? value.filter((k): k is string => typeof k === "string")
+      : [];
+  return {
+    extraKeywords: strings(s?.triageKeywords),
+    removedSeeded: strings(s?.triageKeywordRemovals),
+  };
 }
 
 // Templated 112 redirect (FR-017 / US-009) — fixed copy, never generated.

@@ -1,8 +1,9 @@
 "use server";
 
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, ne } from "drizzle-orm";
 import { z } from "zod";
 
+import { validateAssignableTemplate } from "@/features/forms/server/archive";
 import { SPECIALTY_VALUES } from "@/features/onboarding/specialties";
 import { canManage, isPhysician, type ClinicalRole } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
@@ -59,6 +60,8 @@ export async function getOperational() {
       where: and(
         eq(formTemplates.practiceId, ctx.practiceId),
         gt(formTemplates.currentVersion, 0),
+        // Archived templates are not assignable (TASK-077).
+        ne(formTemplates.status, "archived"),
       ),
     }),
   ]);
@@ -179,6 +182,22 @@ export async function upsertVisitType(params: z.infer<typeof visitTypeSchema>) {
   }
   const ctx = await requireAdmin();
   if (!ctx) return fail("FORBIDDEN", "Doar administratorul configurează serviciile.");
+
+  // Assigned templates must be the practice's own, of the right kind, and
+  // not archived (TASK-077 — the flip side of "block archive while
+  // assigned": an archived template can't be re-assigned either).
+  const templateChecks = [
+    parsed.data.noteTemplateId
+      ? { templateId: parsed.data.noteTemplateId, kind: "clinical_note" as const }
+      : null,
+    parsed.data.intakeTemplateId
+      ? { templateId: parsed.data.intakeTemplateId, kind: "previsit_intake" as const }
+      : null,
+  ].filter((c) => c !== null);
+  for (const check of templateChecks) {
+    const assignable = await validateAssignableTemplate(ctx.practiceId, check);
+    if (!assignable.ok) return fail("VALIDATION", assignable.message);
+  }
 
   const values = {
     name: parsed.data.name,

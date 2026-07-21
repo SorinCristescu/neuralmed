@@ -41,7 +41,7 @@ export type StartCaptureResult =
   | { ok: true; visitId: string; recordingId: string }
   | { ok: false; error: CaptureFailure };
 
-const failure = (
+export const failure = (
   code: CaptureFailure["code"],
   message: string,
 ): { ok: false; error: CaptureFailure } => ({ ok: false, error: { code, message } });
@@ -379,12 +379,15 @@ export async function endVisitForContext(
         visitId: params.visitId,
         practiceId: ctx.practiceId,
         physicianId: ctx.memberId,
+        // Constant nonce: double "end visit" clicks still dedupe; only the
+        // TASK-076 retry path mints fresh nonces.
+        dispatchNonce: "initial",
       },
     });
   } catch (err) {
-    // Roll the transition back so the physician can retry — until the
-    // TASK-039 stuck-visit sweep exists, a lost event would strand the
-    // visit in 'ended' with no pipeline run.
+    // Roll the transition back so the physician can retry immediately —
+    // the stuck-visit sweep (TASK-076) would otherwise only catch this
+    // stranded 'ended' visit on its next 15-minute pass.
     await runWithAuditedPracticeContext(
       ctx,
       {

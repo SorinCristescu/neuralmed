@@ -3,10 +3,21 @@
 // cannot run. Same contract: event ALLOWLIST, IDs and counts only, never
 // free text — no keyword, no message body, no patient name ever lands here.
 
+// TASK-081 funnel (PRD § analytics): signup → active → first confirmed
+// note. Every event is IDs + enum-ish flags only; edit_distance_bucket is
+// the magic-moment quality signal (unchanged | light | significant).
 const ALLOWED_SERVER_EVENTS = [
   "booking_completed",
   "triage_escalated",
   "handoff_created",
+  "onboarding_step_completed",
+  "form_published",
+  "visit_recorded",
+  "draft_ready",
+  "draft_confirmed",
+  "edit_distance_bucket",
+  "followup_escalated",
+  "subscription_activated",
 ] as const;
 
 export type ServerAnalyticsEvent = (typeof ALLOWED_SERVER_EVENTS)[number];

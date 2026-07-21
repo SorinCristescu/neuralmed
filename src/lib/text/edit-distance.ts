@@ -114,3 +114,16 @@ export function computeEditDistance(
     aggregate: { distance: aggDistance, aiLength: aggAi, finalLength: aggFinal },
   };
 }
+
+// TASK-081: the PostHog magic-moment bucket. Thresholds mirror the
+// extraction-quality report (reports.ts): unchanged = zero aggregate
+// distance; significant = distance > 30% of the AI text length.
+export function editDistanceBucket(
+  aggregate: { distance: number; aiLength: number } | null | undefined,
+): "unchanged" | "light" | "significant" | "unknown" {
+  if (!aggregate || typeof aggregate.distance !== "number") return "unknown";
+  if (aggregate.distance === 0) return "unchanged";
+  const ratio =
+    aggregate.aiLength > 0 ? aggregate.distance / aggregate.aiLength : 1;
+  return ratio > 0.3 ? "significant" : "light";
+}

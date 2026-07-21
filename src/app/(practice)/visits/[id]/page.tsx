@@ -5,6 +5,7 @@ import type { FormSchema } from "@/features/forms/schema";
 import { CaptureView } from "@/components/features/scribe/CaptureView";
 import { ManualNote } from "@/components/features/scribe/ManualNote";
 import { PreVisitPanel } from "@/components/features/scribe/PreVisitPanel";
+import { ProcessingRecovery } from "@/components/features/scribe/ProcessingRecovery";
 import { ReviewView } from "@/components/features/scribe/ReviewView";
 import {
   getDraft,
@@ -214,16 +215,10 @@ export default async function VisitPage({
                   </p>
                   <p className="text-sm text-muted-foreground">
                     Înregistrarea audio este păstrată — nimic nu s-a pierdut.
-                    Reprocesarea automată sosește într-o versiune viitoare;
-                    până atunci,{" "}
-                    <Link
-                      href={`/visits/${visit.id}?manual=1`}
-                      className="underline underline-offset-4"
-                    >
-                      documentați vizita manual
-                    </Link>
-                    .
+                    Reîncercați procesarea, ascultați înregistrarea sau
+                    documentați vizita manual.
                   </p>
+                  <ProcessingRecovery visitId={visit.id} />
                 </section>
               ) : (
                 <StatusPanel title="Se procesează">

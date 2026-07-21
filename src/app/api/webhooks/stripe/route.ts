@@ -1,6 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import Stripe from "stripe";
 
+import { trackServer } from "@/lib/analytics-server";
+import { reportOps } from "@/lib/observability/alerts";
+
 import {
   applyBillingOutcome,
   interpretStripeEvent,
@@ -46,6 +49,13 @@ export async function POST(request: NextRequest) {
     );
     if (outcome) {
       const practiceId = await applyBillingOutcome(outcome);
+      if (practiceId && event.type === "checkout.session.completed") {
+        // Funnel event (TASK-081): the practice became a paying customer.
+        await trackServer("subscription_activated", {
+          practiceId,
+          tier: outcome.patch.subscriptionTier ?? "unknown",
+        });
+      }
       if (practiceId && outcome.paymentFailed) {
         // High-priority admin path (§3.3, TASK-071): the in-app signal is
         // the grace banner (billing_status drives it); the email is the
@@ -67,6 +77,7 @@ export async function POST(request: NextRequest) {
       `[stripe] processing ${event.type} failed:`,
       err instanceof Error ? err.message : err,
     );
+    reportOps("webhook_error", { webhook: "stripe", eventType: event.type });
     return NextResponse.json({ error: "processing" }, { status: 500 });
   }
 
