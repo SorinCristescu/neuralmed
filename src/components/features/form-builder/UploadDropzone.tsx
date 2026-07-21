@@ -104,6 +104,7 @@ export function UploadDropzone({
       <input
         ref={inputRef}
         type="file"
+        aria-label="Încarcă documentul formularului"
         accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         className="sr-only"
         onChange={(e) => {

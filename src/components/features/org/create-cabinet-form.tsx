@@ -109,6 +109,7 @@ export function CreateCabinetForm({ afterCreateUrl = "/onboarding" }: { afterCre
           <input
             ref={fileInputRef}
             type="file"
+            aria-label="Încarcă sigla cabinetului"
             accept="image/png,image/jpeg,image/svg+xml,image/webp"
             className="sr-only"
             onChange={handleLogoChange}

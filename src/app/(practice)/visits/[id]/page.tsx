@@ -1,12 +1,25 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import dynamic from "next/dynamic";
+
 import type { FormSchema } from "@/features/forms/schema";
-import { CaptureView } from "@/components/features/scribe/CaptureView";
-import { ManualNote } from "@/components/features/scribe/ManualNote";
 import { PreVisitPanel } from "@/components/features/scribe/PreVisitPanel";
 import { ProcessingRecovery } from "@/components/features/scribe/ProcessingRecovery";
-import { ReviewView } from "@/components/features/scribe/ReviewView";
+
+// Performance budget (TASK-080): capture, review, and manual are mutually
+// exclusive visit states — dynamic() gives each its own chunk so e.g. the
+// capture surface never downloads the review pane (medicine combobox, ICD
+// search, transcript viewer) it cannot render.
+const CaptureView = dynamic(() =>
+  import("@/components/features/scribe/CaptureView").then((m) => m.CaptureView),
+);
+const ManualNote = dynamic(() =>
+  import("@/components/features/scribe/ManualNote").then((m) => m.ManualNote),
+);
+const ReviewView = dynamic(() =>
+  import("@/components/features/scribe/ReviewView").then((m) => m.ReviewView),
+);
 import {
   getDraft,
   getManualForm,

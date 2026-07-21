@@ -8,6 +8,13 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Nightly regression (TASK-087): the same blocking gates — including the
+  # tests/e2e/*.spec.ts journeys inside the isolation suite — run at 02:00
+  # UTC on the hermetic Postgres, so vendor-independent drift is caught even
+  # on days with no pushes. "Green two consecutive nights" = two green
+  # scheduled runs in the Actions tab.
+  schedule:
+    - cron: "0 2 * * *"
 
 jobs:
   ci:
@@ -82,3 +89,6 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Bundle-size budget (TASK-080)
+        run: node scripts/check-bundle-size.mjs
