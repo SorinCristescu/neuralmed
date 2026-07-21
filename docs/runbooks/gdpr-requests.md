@@ -52,7 +52,10 @@ executor, outcome) in the practice's compliance file. The audit log holds the
 technical trail.
 
 ## Founder sign-off checklist
-- [ ] One-patient export tooling verified on staging (dry run dated here).
+- [x] One-patient export tooling exists: `scripts/export-patient-record.mts`
+      (patient-scoped mirror of the offboarding package incl. audit slice +
+      phone-matched conversation threads; self-auditing `patient.export` row).
+      Dev-DB dry run 2026-07-22. Repeat once on staging and re-date here.
 - [ ] Break-glass erasure procedure rehearsed on staging (dated).
 - [ ] Practice-facing template letters (access/erasure responses, RO)
       prepared with counsel.

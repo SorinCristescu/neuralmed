@@ -56,3 +56,6 @@ __pycache__/
 
 # LOINC database dump (~1GB reference data, never in git)
 docs/loinc/
+
+# GDPR/offboarding export output (PHI — never committed)
+exports/

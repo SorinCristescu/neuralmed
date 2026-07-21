@@ -37,7 +37,10 @@
 - Every step is executed by an admin with the action logged (who/when/what).
 
 ## Founder sign-off checklist
-- [ ] Export script/tooling exists and produces the step-2 package on a
-      staging practice (dry run dated here).
+- [x] Export script/tooling exists: `scripts/export-practice-offboarding.mts`
+      (JSON package + SHA-256 manifest + self-auditing `practice.export` row;
+      audio bucket copy listed as a manifest step). Dev-DB dry run 2026-07-22
+      (20 sections, checksummed). Repeat once on staging when it exists and
+      re-date here.
 - [ ] Grace-window length confirmed in the practice contract (default 90d).
 - [ ] Delivery channel + receipt confirmation template prepared.
