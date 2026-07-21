@@ -1,6 +1,8 @@
 "use client";
 
 import type { AssistantCard } from "@/features/assistant/server/agent";
+import type { ProposeResult } from "@/features/assistant/server/tools.write";
+import { ConfirmCard } from "@/features/assistant/components/ConfirmCard";
 
 // Structured result cards (TASK-102): compact renderers per read tool.
 // Unknown/unhandled tools render nothing — the text answer already covers
@@ -126,6 +128,13 @@ export function ResultCards({ cards }: { cards: AssistantCard[] }) {
                 }))}
               />
             );
+          }
+          case "proposeBooking":
+          case "proposeReschedule":
+          case "proposeCancellation":
+          case "proposeFollowupMessage": {
+            const d = card.data as ProposeResult;
+            return d.ok ? <ConfirmCard key={i} proposal={d.proposal} /> : null;
           }
           default:
             return null; // patient summaries etc. live in the text answer

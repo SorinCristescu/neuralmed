@@ -3,6 +3,10 @@ import "server-only";
 import type Anthropic from "@anthropic-ai/sdk";
 
 import { executeReadTool } from "@/features/assistant/server/tools.read";
+import {
+  executeWriteTool,
+  WRITE_TOOL_NAMES,
+} from "@/features/assistant/server/tools.write";
 import { getAssistantConfig } from "@/features/assistant/server/config";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runClaude } from "@/lib/ai/client";
@@ -88,6 +92,62 @@ export const READ_TOOLS: Anthropic.Tool[] = [
   },
 ];
 
+// Write tools return PROPOSALS only (TASK-103): nothing is booked, mutat sau
+// trimis până când medicul confirmă pe card. The commit path is a separate
+// server action the model cannot call.
+export const WRITE_TOOLS: Anthropic.Tool[] = [
+  {
+    name: "proposeBooking",
+    description:
+      "PROPUNE o programare pentru un pacient de-al meu (nu o creează). Medicul confirmă pe card.",
+    input_schema: {
+      type: "object",
+      properties: {
+        patientName: { type: "string" },
+        visitTypeName: { type: "string", description: "Opțional; implicit primul tip activ." },
+        startsAtIso: { type: "string", description: "Data/ora propusă, ISO 8601." },
+      },
+      required: ["patientName", "startsAtIso"],
+    },
+  },
+  {
+    name: "proposeReschedule",
+    description:
+      "PROPUNE reprogramarea următoarei programări a unui pacient de-al meu. Medicul confirmă pe card.",
+    input_schema: {
+      type: "object",
+      properties: {
+        patientName: { type: "string" },
+        startsAtIso: { type: "string" },
+      },
+      required: ["patientName", "startsAtIso"],
+    },
+  },
+  {
+    name: "proposeCancellation",
+    description:
+      "PROPUNE anularea următoarei programări a unui pacient de-al meu. Medicul confirmă pe card.",
+    input_schema: {
+      type: "object",
+      properties: { patientName: { type: "string" } },
+      required: ["patientName"],
+    },
+  },
+  {
+    name: "proposeFollowupMessage",
+    description:
+      "PROPUNE un mesaj WhatsApp către un pacient de-al meu. Medicul îl vede și îl trimite de pe card; nu se trimite automat.",
+    input_schema: {
+      type: "object",
+      properties: {
+        patientName: { type: "string" },
+        message: { type: "string", description: "Textul mesajului, în română." },
+      },
+      required: ["patientName", "message"],
+    },
+  },
+];
+
 // Plain system prompt (persona lands in TASK-105 on top of this).
 export function buildAssistantSystemPrompt(input: {
   physicianName: string;
@@ -103,6 +163,7 @@ Reguli:
 - Vezi exclusiv datele medicului autentificat — pacienții lui, programul lui, facturile lui.
 - NU oferi diagnostice, interpretări clinice sau recomandări de tratament. Organizezi ce există deja în fișe; decizia medicală aparține medicului.
 - Dacă un nume de pacient e ambiguu (mai mulți candidați), cere clarificare.
+- Acțiunile (programări, reprogramări, anulări, mesaje) sunt DOAR propuneri — instrumentele propose* nu execută nimic; medicul confirmă pe card. Nu promite niciodată că "am făcut" o acțiune, ci "am pregătit propunerea".
 - Ești un asistent automat și o spui deschis dacă ești întrebat.
 - Răspunzi în română, concis, la obiect.`;
 }
@@ -148,7 +209,7 @@ export async function runAssistantTurn(
       practiceId: ctx.practiceId,
       system,
       messages,
-      tools: READ_TOOLS,
+      tools: [...READ_TOOLS, ...WRITE_TOOLS],
       maxTokens: 1536,
     });
 
@@ -168,11 +229,10 @@ export async function runAssistantTurn(
     for (const call of toolUses) {
       toolCalls++;
       try {
-        const data = await executeReadTool(
-          ctx,
-          call.name,
-          (call.input ?? {}) as Record<string, unknown>,
-        );
+        const input = (call.input ?? {}) as Record<string, unknown>;
+        const data = WRITE_TOOL_NAMES.has(call.name)
+          ? await executeWriteTool(ctx, call.name, input) // proposal only
+          : await executeReadTool(ctx, call.name, input);
         cards.push({ tool: call.name, data });
         results.push({
           type: "tool_result",
