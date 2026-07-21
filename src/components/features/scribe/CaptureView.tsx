@@ -20,6 +20,7 @@ import {
   type ChunkMime,
 } from "@/lib/capture/recorder";
 import { storageBrowser } from "@/lib/storage/browser";
+import { dispatchScribeRecording } from "@/features/assistant/wake/coordinator";
 import { NMButton } from "@/components/nm/button";
 import { notify } from "@/lib/toast";
 
@@ -140,6 +141,15 @@ export function CaptureView({
     }, 1000);
     return () => clearInterval(t);
   }, [phase, visitId]);
+
+  // TASK-106: while the Scribe owns the microphone (any non-idle phase),
+  // the assistant's continuous listening must auto-suspend — announce the
+  // ownership window; the unmount cleanup releases it.
+  React.useEffect(() => {
+    const active = phase !== "idle";
+    dispatchScribeRecording(active);
+    return () => dispatchScribeRecording(false);
+  }, [phase]);
 
   // Leaving the page mid-recording (navigation, tab close) must release the
   // microphone; persisted state already covers the resume path.

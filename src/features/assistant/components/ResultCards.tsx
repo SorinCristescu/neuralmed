@@ -1,0 +1,145 @@
+"use client";
+
+import type { AssistantCard } from "@/features/assistant/server/agent";
+import type { ProposeResult } from "@/features/assistant/server/tools.write";
+import { ConfirmCard } from "@/features/assistant/components/ConfirmCard";
+
+// Structured result cards (TASK-102): compact renderers per read tool.
+// Unknown/unhandled tools render nothing — the text answer already covers
+// them.
+
+const timeRo = (iso: string) =>
+  new Date(iso).toLocaleTimeString("ro-RO", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Bucharest",
+  });
+
+const dateRo = (iso: string) =>
+  new Date(iso).toLocaleDateString("ro-RO", {
+    day: "2-digit",
+    month: "short",
+    timeZone: "Europe/Bucharest",
+  });
+
+const money = (cents: number, currency: string) =>
+  `${(cents / 100).toLocaleString("ro-RO")} ${currency}`;
+
+function Card({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="grid gap-2 border border-border-muted bg-surface-card p-3">
+      <span className="font-mono text-[10px] uppercase tracking-[0.04em] text-faint">
+        {title}
+      </span>
+      {children}
+    </div>
+  );
+}
+
+function ScheduleCard({ data }: { data: { items: { appointmentId: string; startsAt: string; visitTypeName: string; patientName: string | null; status: string }[] } }) {
+  if (data.items.length === 0) return null;
+  return (
+    <Card title="Program">
+      <ul className="grid gap-1 text-xs">
+        {data.items.map((i) => (
+          <li key={i.appointmentId} className="flex justify-between gap-2">
+            <span className="tabular-nums text-muted-foreground">
+              {dateRo(i.startsAt)} {timeRo(i.startsAt)}
+            </span>
+            <span className="flex-1 truncate">{i.patientName ?? "—"}</span>
+            <span className="text-faint">{i.visitTypeName}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function BillingCard({ data }: { data: { outstandingCents: number; outstandingCount: number; draftCount: number; currency: string } }) {
+  return (
+    <Card title="Facturi">
+      <p className="text-xs">
+        <span className="font-medium">{money(data.outstandingCents, data.currency)}</span>{" "}
+        neîncasați ({data.outstandingCount} facturi emise) · {data.draftCount} ciorne
+      </p>
+    </Card>
+  );
+}
+
+function ListCard({ title, rows }: { title: string; rows: { key: string; left: string; right: string }[] }) {
+  if (rows.length === 0) return null;
+  return (
+    <Card title={title}>
+      <ul className="grid gap-1 text-xs">
+        {rows.map((r) => (
+          <li key={r.key} className="flex justify-between gap-2">
+            <span className="flex-1 truncate">{r.left}</span>
+            <span className="tabular-nums text-muted-foreground">{r.right}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+export function ResultCards({ cards }: { cards: AssistantCard[] }) {
+  return (
+    <div className="grid gap-2">
+      {cards.map((card, i) => {
+        switch (card.tool) {
+          case "getSchedule":
+            return <ScheduleCard key={i} data={card.data as Parameters<typeof ScheduleCard>[0]["data"]} />;
+          case "getBillingStatus":
+            return <BillingCard key={i} data={card.data as Parameters<typeof BillingCard>[0]["data"]} />;
+          case "getPendingReviews": {
+            const d = card.data as { items: { visitId: string; patientName: string; formName: string }[] };
+            return (
+              <ListCard
+                key={i}
+                title="Note de revizuit"
+                rows={d.items.map((x) => ({ key: x.visitId, left: x.patientName, right: x.formName }))}
+              />
+            );
+          }
+          case "getRecallList": {
+            const d = card.data as { items: { patientName: string; monthsAgo: number; lastVisit: string }[] };
+            return (
+              <ListCard
+                key={i}
+                title="Restanți la control"
+                rows={d.items.map((x) => ({
+                  key: x.patientName + x.lastVisit,
+                  left: x.patientName,
+                  right: `${x.monthsAgo} luni`,
+                }))}
+              />
+            );
+          }
+          case "getFollowupsDue": {
+            const d = card.data as { items: { followupId: string; patientName: string; status: string; scheduledAt: string }[] };
+            return (
+              <ListCard
+                key={i}
+                title="Follow-up-uri"
+                rows={d.items.map((x) => ({
+                  key: x.followupId,
+                  left: x.patientName,
+                  right: `${x.status} · ${dateRo(x.scheduledAt)}`,
+                }))}
+              />
+            );
+          }
+          case "proposeBooking":
+          case "proposeReschedule":
+          case "proposeCancellation":
+          case "proposeFollowupMessage": {
+            const d = card.data as ProposeResult;
+            return d.ok ? <ConfirmCard key={i} proposal={d.proposal} /> : null;
+          }
+          default:
+            return null; // patient summaries etc. live in the text answer
+        }
+      })}
+    </div>
+  );
+}

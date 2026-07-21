@@ -5,8 +5,14 @@ import { BreadcrumbTabProvider } from "@/components/features/nav/breadcrumb-tabs
 import { Sidebar, type NavCaps } from "@/components/features/nav/Sidebar";
 import { Topbar } from "@/components/features/nav/Topbar";
 import { OfflineManualNoteSync } from "@/components/features/scribe/OfflineManualNoteSync";
+import { AssistantLauncher } from "@/features/assistant/components/AssistantLauncher";
 import { SidebarProvider } from "@/components/ui/sidebar";
-import { canClinical, canManage, canSchedule } from "@/lib/auth/capabilities";
+import {
+  canClinical,
+  canManage,
+  canSchedule,
+  isPhysician,
+} from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 
 // Navigation is capability-driven, not role-driven, so a member who is both an
@@ -62,6 +68,9 @@ export default async function PracticeLayout({
       {/* Replays offline manual notes on reconnect, from any page (physicians
           only — the server action forbids non-physicians regardless). */}
       {caps.clinical && <OfflineManualNoteSync />}
+      {/* Ask NeuralMed launcher (TASK-102): physicians only — the server
+          action forbids everyone else regardless. */}
+      {isPhysician(ctx) && <AssistantLauncher />}
     </SidebarProvider>
   );
 }
