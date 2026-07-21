@@ -160,3 +160,33 @@ export function transcriptFromCallback(payload: unknown): string | null {
   )?.results?.channels?.[0]?.alternatives?.[0]?.transcript;
   return typeof text === "string" ? text : null;
 }
+
+// One-shot synchronous transcription (TASK-104, assistant push-to-talk): a
+// short voice query goes to Deepgram's prerecorded endpoint and the JSON
+// comes back in the same request — turn-based, no callback, no WS. Language
+// defaults to Romanian; injectable fetch for tests.
+export async function transcribeOnce(
+  audio: ArrayBuffer | Buffer,
+  mimeType: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<string | null> {
+  const params = new URLSearchParams({
+    model: process.env.DEEPGRAM_PTT_MODEL ?? "nova-3",
+    language: process.env.DEEPGRAM_PTT_LANGUAGE ?? "ro",
+    smart_format: "true",
+  });
+  const base = process.env.DEEPGRAM_API_URL ?? DEFAULT_API_URL;
+  const res = await fetchFn(`${base}/v1/listen?${params}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Token ${apiKey()}`,
+      "Content-Type": mimeType,
+    },
+    body: new Uint8Array(audio instanceof Buffer ? audio : new Uint8Array(audio)),
+  });
+  if (!res.ok) {
+    // Status only — never echo the body.
+    throw new Error(`[stt] transcription failed: HTTP ${res.status}`);
+  }
+  return transcriptFromCallback(await res.json());
+}

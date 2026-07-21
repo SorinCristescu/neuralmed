@@ -5,8 +5,10 @@ import * as React from "react";
 import { askAssistant } from "@/features/assistant/server/chatActions";
 import type { AssistantCard } from "@/features/assistant/server/agent";
 import { ResultCards } from "@/features/assistant/components/ResultCards";
+import { VoiceButton } from "@/features/assistant/components/VoiceButton";
 import { NMButton } from "@/components/nm/button";
 import { NMInput } from "@/components/nm/input";
+import { notify } from "@/lib/toast";
 
 // Assistant chat panel (TASK-102). Session-only conversation (nothing
 // persisted); answers arrive whole with a thinking indicator.
@@ -24,17 +26,46 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
   const [messages, setMessages] = React.useState<ChatMessage[]>([]);
   const [input, setInput] = React.useState("");
   const [thinking, setThinking] = React.useState(false);
+  const [speak, setSpeak] = React.useState(false);
   const scrollRef = React.useRef<HTMLDivElement | null>(null);
+  const audioRef = React.useRef<HTMLAudioElement | null>(null);
 
   React.useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
   }, [messages, thinking]);
 
-  const send = (e: React.FormEvent) => {
-    e.preventDefault();
-    const question = input.trim();
-    if (!question || thinking) return;
-    const next: ChatMessage[] = [...messages, { role: "user", content: question }];
+  // Spoken answer (TASK-104): server-gated on the member's spoken-PHI
+  // opt-in — a 403 flips the toggle back off with an explanation.
+  const playAnswer = async (text: string) => {
+    try {
+      const res = await fetch("/api/assistant/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      if (res.status === 403) {
+        setSpeak(false);
+        notify.error(
+          "Răspunsurile rostite necesită acordul din Setări → Asistent (răspunsuri clinice cu voce tare).",
+        );
+        return;
+      }
+      if (!res.ok) return;
+      const url = URL.createObjectURL(await res.blob());
+      audioRef.current?.pause();
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      audio.onended = () => URL.revokeObjectURL(url);
+      void audio.play();
+    } catch {
+      // Silent — the text answer is always on screen.
+    }
+  };
+
+  const ask = (question: string) => {
+    const trimmed = question.trim();
+    if (!trimmed || thinking) return;
+    const next: ChatMessage[] = [...messages, { role: "user", content: trimmed }];
     setMessages(next);
     setInput("");
     setThinking(true);
@@ -48,6 +79,7 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
             ? { role: "assistant", content: res.text, cards: res.cards }
             : { role: "assistant", content: res.error },
         ]);
+        if (res.ok && speak && res.text) void playAnswer(res.text);
       })
       .catch(() =>
         setMessages((prev) => [
@@ -58,19 +90,34 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
       .finally(() => setThinking(false));
   };
 
+  const send = (e: React.FormEvent) => {
+    e.preventDefault();
+    ask(input);
+  };
+
   return (
     <div className="fixed bottom-20 right-4 z-50 flex h-[32rem] w-96 max-w-[calc(100vw-2rem)] flex-col border border-border bg-background shadow-lg">
       <div className="flex items-center justify-between border-b border-border-muted px-4 py-2">
         <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
           Asistent · automat
         </span>
-        <button
-          onClick={onClose}
-          aria-label="Închide asistentul"
-          className="px-2 text-muted-foreground hover:text-foreground"
-        >
-          ✕
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => setSpeak((s) => !s)}
+            aria-label={speak ? "Oprește răspunsurile vocale" : "Pornește răspunsurile vocale"}
+            title="Răspunsuri rostite (necesită acordul din setări)"
+            className={`px-2 ${speak ? "text-primary" : "text-faint hover:text-foreground"}`}
+          >
+            🔊
+          </button>
+          <button
+            onClick={onClose}
+            aria-label="Închide asistentul"
+            className="px-2 text-muted-foreground hover:text-foreground"
+          >
+            ✕
+          </button>
+        </div>
       </div>
 
       <div ref={scrollRef} className="flex-1 overflow-y-auto p-3">
@@ -106,6 +153,7 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
       </div>
 
       <form onSubmit={send} className="flex gap-2 border-t border-border-muted p-3">
+        <VoiceButton onTranscript={(text) => ask(text)} disabled={thinking} />
         <NMInput
           value={input}
           onChange={(e) => setInput(e.target.value)}

@@ -49,6 +49,32 @@ export async function synthesizeUlawStream(
   }
 }
 
+// Browser-playback synthesis (TASK-104, assistant spoken answers): mp3 for
+// an <audio> element, with a per-member voice override. Same status-only
+// error discipline; injectable fetch.
+export async function synthesizeMp3(
+  text: string,
+  opts: { voiceId?: string | null } = {},
+  fetchFn: FetchLike = fetch,
+): Promise<Buffer> {
+  const apiKey = process.env.ELEVENLABS_API_KEY;
+  const voiceId = opts.voiceId || process.env.ELEVENLABS_VOICE_ID;
+  if (!apiKey || !voiceId) throw new Error("ElevenLabs TTS is not configured");
+  const res = await fetchFn(
+    `${API_BASE}/text-to-speech/${voiceId}?output_format=mp3_44100_128`,
+    {
+      method: "POST",
+      headers: { "xi-api-key": apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        text,
+        model_id: process.env.ELEVENLABS_MODEL ?? "eleven_multilingual_v2",
+      }),
+    },
+  );
+  if (!res.ok) throw new Error(`[tts] synthesis failed: HTTP ${res.status}`);
+  return Buffer.from(await res.arrayBuffer());
+}
+
 // Twilio media frames carry base64 μ-law; 20 ms @ 8kHz = 160 bytes is the
 // canonical frame size. Split arbitrary TTS chunks into wire-sized frames
 // (the last partial frame is flushed as-is).
