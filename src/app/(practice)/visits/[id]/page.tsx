@@ -1,11 +1,25 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import dynamic from "next/dynamic";
+
 import type { FormSchema } from "@/features/forms/schema";
-import { CaptureView } from "@/components/features/scribe/CaptureView";
-import { ManualNote } from "@/components/features/scribe/ManualNote";
 import { PreVisitPanel } from "@/components/features/scribe/PreVisitPanel";
-import { ReviewView } from "@/components/features/scribe/ReviewView";
+import { ProcessingRecovery } from "@/components/features/scribe/ProcessingRecovery";
+
+// Performance budget (TASK-080): capture, review, and manual are mutually
+// exclusive visit states — dynamic() gives each its own chunk so e.g. the
+// capture surface never downloads the review pane (medicine combobox, ICD
+// search, transcript viewer) it cannot render.
+const CaptureView = dynamic(() =>
+  import("@/components/features/scribe/CaptureView").then((m) => m.CaptureView),
+);
+const ManualNote = dynamic(() =>
+  import("@/components/features/scribe/ManualNote").then((m) => m.ManualNote),
+);
+const ReviewView = dynamic(() =>
+  import("@/components/features/scribe/ReviewView").then((m) => m.ReviewView),
+);
 import {
   getDraft,
   getManualForm,
@@ -214,16 +228,10 @@ export default async function VisitPage({
                   </p>
                   <p className="text-sm text-muted-foreground">
                     Înregistrarea audio este păstrată — nimic nu s-a pierdut.
-                    Reprocesarea automată sosește într-o versiune viitoare;
-                    până atunci,{" "}
-                    <Link
-                      href={`/visits/${visit.id}?manual=1`}
-                      className="underline underline-offset-4"
-                    >
-                      documentați vizita manual
-                    </Link>
-                    .
+                    Reîncercați procesarea, ascultați înregistrarea sau
+                    documentați vizita manual.
                   </p>
+                  <ProcessingRecovery visitId={visit.id} />
                 </section>
               ) : (
                 <StatusPanel title="Se procesează">

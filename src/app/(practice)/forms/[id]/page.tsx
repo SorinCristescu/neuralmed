@@ -1,6 +1,14 @@
 import { notFound } from "next/navigation";
 
-import { BuilderShell } from "@/components/features/form-builder/BuilderShell";
+import dynamic from "next/dynamic";
+
+// Performance budget (TASK-080): the builder (dnd-kit, palette, canvas,
+// property panel) is the heaviest client surface — its own chunk.
+const BuilderShell = dynamic(() =>
+  import("@/components/features/form-builder/BuilderShell").then(
+    (m) => m.BuilderShell,
+  ),
+);
 import type { FormSchema } from "@/features/forms/schema";
 import { getVersion } from "@/features/forms/server/actions";
 

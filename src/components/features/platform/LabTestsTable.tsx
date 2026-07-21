@@ -99,11 +99,13 @@ export function LabTestsTable() {
           value={q}
           onChange={(e) => onFilter(() => setQ(e.target.value))}
           placeholder="Caută analiză…"
+          aria-label="Caută analiză"
           className="h-9 w-full max-w-xs rounded-md border border-input bg-transparent px-3 text-sm"
         />
         {data.sources.length > 1 && (
           <select
             value={source}
+            aria-label="Filtrează după sursă"
             onChange={(e) => onFilter(() => setSource(e.target.value))}
             className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
           >
@@ -117,6 +119,7 @@ export function LabTestsTable() {
         )}
         <select
           value={category}
+          aria-label="Filtrează după categorie"
           onChange={(e) => onFilter(() => setCategory(e.target.value))}
           className="h-9 max-w-[16rem] rounded-md border border-input bg-transparent px-2 text-sm"
         >

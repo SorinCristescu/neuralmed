@@ -6,6 +6,7 @@ import { recordInboundWhatsAppMessage } from "@/features/reception/server/conver
 import {
   EMERGENCY_RESPONSE_RO,
   triageMessage,
+  triageSettingsFrom,
 } from "@/features/reception/triage";
 import {
   VOICE_SYSTEM_ADDENDUM,
@@ -82,12 +83,14 @@ export async function handleVoiceUtterance(
   if (!practice) return { reply: null, urgent: false };
 
   // Deterministic triage on EVERY utterance (FR-017), per-practice keyword
-  // extensions included — identical to the WhatsApp webhook.
-  const settings = practice.settings as { triageKeywords?: unknown } | null;
-  const extraKeywords = Array.isArray(settings?.triageKeywords)
-    ? settings.triageKeywords.filter((k): k is string => typeof k === "string")
-    : [];
-  const triage = triageMessage(input.transcript, extraKeywords);
+  // extensions + confirmed removals included — identical to the WhatsApp
+  // webhook (TASK-083).
+  const triageSettings = triageSettingsFrom(practice.settings);
+  const triage = triageMessage(
+    input.transcript,
+    triageSettings.extraKeywords,
+    triageSettings.removedSeeded,
+  );
 
   const recorded = await recordInboundWhatsAppMessage({
     practiceId: ctx.practiceId,

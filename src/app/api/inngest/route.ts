@@ -9,6 +9,7 @@ import { monthlyReport } from "@/inngest/monthly-report";
 import { heartbeat } from "@/inngest/heartbeat";
 import { processVisitRecording } from "@/inngest/process-visit-recording";
 import { sendReminders } from "@/inngest/send-reminders";
+import { sweepStuckVisits } from "@/inngest/sweep-stuck-visits";
 import { sendFollowups } from "@/inngest/send-followups";
 import { checkMedicinesStaleness } from "@/inngest/check-medicines-staleness";
 import { syncAnmdmr } from "@/inngest/sync-anmdmr";
@@ -24,6 +25,7 @@ export const { GET, POST, PUT } = serve({
     draftFormFromUpload,
     generateVisitSummary,
     processVisitRecording,
+    sweepStuckVisits,
     sendReminders,
     sendFollowups,
     classifyFollowupResponseFn,

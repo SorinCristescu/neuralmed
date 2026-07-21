@@ -13,7 +13,9 @@ export default defineConfig({
     },
   },
   test: {
-    include: ["tests/unit/**/*.test.ts"],
+    // a11y tests are .tsx (they render components under jsdom via the
+    // per-file @vitest-environment pragma — TASK-079 axe-core CI check).
+    include: ["tests/unit/**/*.test.ts", "tests/a11y/**/*.test.tsx"],
     // Inert connection strings: the db clients validate these at import
     // time but postgres-js opens no socket until a query runs — unit tests
     // never touch a real database.

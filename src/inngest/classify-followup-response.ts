@@ -17,6 +17,7 @@ import { EMERGENCY_RESPONSE_RO } from "@/features/reception/triage";
 import { createSystemTask } from "@/features/tasks/server/tasks";
 import { toRoE164 } from "@/features/schedule/server/appointments";
 import { parseFormSchema } from "@/features/forms/schema";
+import { trackServer } from "@/lib/analytics-server";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { formTemplateVersions, practices } from "@/lib/db/tier1/schema";
@@ -152,6 +153,12 @@ export async function classifyFollowupResponse(
       priority: classification === "urgent" ? "high" : "normal",
       responseKind: choice ? "structured" : "free_text",
     },
+  });
+
+  // Funnel event (TASK-081): a follow-up needed a human. IDs + class only.
+  await trackServer("followup_escalated", {
+    practiceId,
+    classification,
   });
 
   let emergencySent = false;

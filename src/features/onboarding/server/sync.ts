@@ -1,7 +1,8 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import { db1 } from "@/lib/db/tier1/client";
 import { members, practices } from "@/lib/db/tier1/schema";
+import { runWithAuditedSystemContext } from "@/lib/db/session";
 
 // Clerk → tier1 sync (TASK-008). Clerk is the identity source of truth;
 // tier1.practices/members are the operational mirror every other table
@@ -92,6 +93,30 @@ export async function upsertMember(params: {
     });
 }
 
+// Open clinical work still owned by this member as treating physician:
+// in-flight captures, pipelines, and unconfirmed drafts. Confirmed/manual
+// notes are closed records (immutable, retained per Law 95/2006) — they
+// never block, but OPEN drafts do (PRD § Edge Cases — Billing & platform:
+// "drafts remain owned by the physician identity; reassignment not
+// allowed; deletion blocked until drafts resolved").
+export async function countOpenDrafts(
+  practiceId: string,
+  memberId: string,
+): Promise<number> {
+  const rows = await runWithAuditedSystemContext(
+    practiceId,
+    { action: "visit.read", resourceTable: "tier2.visits" },
+    async (tx) =>
+      (await tx.execute(sql`
+        select count(*)::int as open from tier2.visits
+        where practice_id = ${practiceId}
+          and physician_id = ${memberId}
+          and status in ('in_progress', 'ended', 'processing', 'draft_ready')
+      `)) as unknown as { open: number }[],
+  );
+  return rows[0]?.open ?? 0;
+}
+
 export async function removeMember(params: {
   clerkOrgId: string;
   clerkUserId: string;
@@ -100,12 +125,33 @@ export async function removeMember(params: {
     where: eq(practices.clerkOrgId, params.clerkOrgId),
   });
   if (!practice) return;
-  await db1
-    .delete(members)
-    .where(
-      and(
-        eq(members.practiceId, practice.id),
-        eq(members.clerkUserId, params.clerkUserId),
-      ),
+
+  // Clinical-work guard (TASK-077): the Clerk membership is already gone —
+  // the person can no longer sign in to the org — but the tier1.members row
+  // is the identity tier2 drafts hang off (RLS scoping, display names).
+  // Deleting it would orphan open clinical work, so the row is RETAINED
+  // until the drafts are resolved; the in-app removal action refuses
+  // earlier, with the count, before touching Clerk.
+  const member = await db1.query.members.findFirst({
+    where: and(
+      eq(members.practiceId, practice.id),
+      eq(members.clerkUserId, params.clerkUserId),
+    ),
+  });
+  if (!member) return;
+
+  const open = await countOpenDrafts(practice.id, member.id);
+  if (open > 0) {
+    console.warn(
+      `[sync] member ${member.id} removed from Clerk with ${open} open draft(s) — tier1 row retained`,
     );
+    // Strip business access; the clinical identity stays for the drafts.
+    await db1
+      .update(members)
+      .set({ isAdmin: false })
+      .where(eq(members.id, member.id));
+    return;
+  }
+
+  await db1.delete(members).where(eq(members.id, member.id));
 }

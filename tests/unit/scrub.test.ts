@@ -100,3 +100,54 @@ describe("scrubSentryEvent", () => {
     ).toBe("duplicate key [cnp]");
   });
 });
+
+// TASK-082: PHI-bearing THROWN ERRORS arrive scrubbed — the exact staging
+// verification scenario (an Error whose message embeds CNP/phone reaches
+// beforeSend as exception.values[].value and must leave redacted).
+describe("scrubSentryEvent on exception events", () => {
+  it("scrubs CNP + phone out of exception values and stack frames", () => {
+    const event = {
+      exception: {
+        values: [
+          {
+            type: "Error",
+            value:
+              "update failed for pacient 1960101223344, tel +40 721 234 567",
+            stacktrace: {
+              frames: [
+                {
+                  filename: "app/x.ts",
+                  vars: { cnp: "2841203334455", note: "durere" },
+                },
+              ],
+            },
+          },
+        ],
+      },
+      message: "0721234567 called",
+    };
+    const scrubbed = scrubSentryEvent(event);
+    expect(scrubbed.exception.values[0].value).toBe(
+      "update failed for pacient [cnp], tel [phone]",
+    );
+    expect(
+      scrubbed.exception.values[0].stacktrace.frames[0].vars.cnp,
+    ).toBe("[cnp]");
+    expect(scrubbed.message).toBe("[phone] called");
+  });
+
+  it("drops request payloads even when the exception carries them", () => {
+    const event = {
+      request: {
+        data: { cnp: "1960101223344" },
+        query_string: "phone=0721234567",
+        headers: { "user-agent": "x" },
+      },
+      exception: { values: [{ type: "Error", value: "boom" }] },
+    };
+    const scrubbed = scrubSentryEvent(event) as typeof event;
+    expect(scrubbed.request.data).toBeUndefined();
+    expect(scrubbed.request.query_string).toBeUndefined();
+    expect(scrubbed.request.headers["user-agent"]).toBe("x");
+  });
+});

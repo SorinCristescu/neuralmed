@@ -4,6 +4,7 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { canManageKind, FORM_KINDS, type FormKind } from "@/features/forms/guard";
+import { archiveTemplateForContext } from "@/features/forms/server/archive";
 import {
   draftShapeSchema,
   toFormSchemaIssues,
@@ -12,6 +13,7 @@ import {
 } from "@/features/forms/schema";
 import { STARTERS } from "@/features/forms/starters";
 import { getPracticeContext } from "@/lib/auth/context";
+import { trackServer } from "@/lib/analytics-server";
 import { db1 } from "@/lib/db/tier1/client";
 import { formTemplates, formTemplateVersions } from "@/lib/db/tier1/schema";
 
@@ -330,6 +332,14 @@ export async function publish(params: z.infer<typeof templateIdSchema>) {
         .set({ currentVersion: draftVersion, status: "active" })
         .where(eq(formTemplates.id, template.id));
 
+      // Funnel event (TASK-081): forms are the extraction contract —
+      // publishing one is an activation milestone. Kind + version only.
+      await trackServer("form_published", {
+        practiceId: ctx.practiceId,
+        kind: template.kind,
+        version: draftVersion,
+      });
+
       return { ok: true as const, data: { version: draftVersion } };
     });
   } catch (err) {
@@ -338,6 +348,25 @@ export async function publish(params: z.infer<typeof templateIdSchema>) {
     }
     throw err;
   }
+}
+
+// ---------------------------------------------------------------------------
+// forms.archive({ templateId }) — retire a template (TASK-077, PRD § Edge
+// Cases — Forms: "Template archived while assigned to a visit type → block
+// archive until visit type reassigned"). Archived templates keep every
+// version (historical visits render against their snapshotted schema); they
+// just stop being assignable/current. The visit-type check and the status
+// flip run in one transaction with the template row locked, so a concurrent
+// assignment cannot slip between check and archive.
+
+export async function archiveTemplate(params: z.infer<typeof templateIdSchema>) {
+  const parsed = templateIdSchema.safeParse(params);
+  if (!parsed.success) return fail("VALIDATION", "Parametri invalizi.");
+
+  const ctx = await getPracticeContext();
+  const result = await archiveTemplateForContext(ctx, parsed.data);
+  if (!result.ok) return fail(result.error.code, result.error.message);
+  return { ok: true as const, data: { alreadyArchived: result.alreadyArchived } };
 }
 
 // ---------------------------------------------------------------------------

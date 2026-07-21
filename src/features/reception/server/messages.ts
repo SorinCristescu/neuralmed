@@ -26,7 +26,10 @@ export type OutboundTransport = (input: {
   from: string; // practice sender, E.164 (no whatsapp: prefix)
   to: string; // patient phone, E.164
   body: string;
-}) => Promise<{ sid: string } | { skipped: true }>;
+}) => Promise<{ sid: string } | { skipped: true } | { windowClosed: true }>;
+
+// Twilio's WhatsApp "outside the 24h customer-service window" rejection.
+const TWILIO_WINDOW_CLOSED_CODE = 63016;
 
 export const sendTwilioWhatsApp: OutboundTransport = async (input) => {
   const accountSid = process.env.TWILIO_ACCOUNT_SID;
@@ -51,7 +54,13 @@ export const sendTwilioWhatsApp: OutboundTransport = async (input) => {
     },
   );
   if (!res.ok) {
-    // Status only — response bodies can echo message content (PHI).
+    // Only the numeric error code is read from the body — Twilio error
+    // messages can echo message content (PHI stays out of logs/throws).
+    const code = await res
+      .json()
+      .then((body: { code?: number }) => body.code)
+      .catch(() => undefined);
+    if (code === TWILIO_WINDOW_CLOSED_CODE) return { windowClosed: true };
     throw new Error(`[twilio] send failed: HTTP ${res.status}`);
   }
   const data = (await res.json()) as { sid: string };
@@ -87,7 +96,130 @@ async function appendOutboundToThread(input: {
   );
 }
 
-// Send one fixed-copy message and mirror it into the thread.
+// 24h-window queue (TASK-077, PRD § Edge Cases — Reception: "free-form
+// queued until window reopens"). Twilio rejects business-initiated
+// free-form sends outside the customer-service window; instead of dropping
+// or retry-storming, the message is queued on the conversation's state and
+// flushed the moment the patient writes again (window reopened). Capped —
+// a patient silent for weeks should get the freshest messages, not a flood.
+const OUTBOUND_QUEUE_CAP = 20;
+
+async function queueOutboundMessage(input: {
+  practiceId: string;
+  patientPhone: string;
+  body: string;
+}): Promise<void> {
+  const entry = sql`jsonb_build_object('body', ${input.body}::text, 'ts', now())`;
+  await runWithAuditedSystemContext(
+    input.practiceId,
+    { action: "conversation.write", resourceTable: "tier2.conversations" },
+    (tx) =>
+      tx.execute(sql`
+        insert into tier2.conversations
+          (practice_id, patient_phone, channel, messages, state, last_message_at)
+        values (${input.practiceId}, ${input.patientPhone}, 'whatsapp',
+                '[]'::jsonb, jsonb_build_object('outboundQueue', jsonb_build_array(${entry})),
+                now())
+        on conflict on constraint conversations_thread_unique do update
+          set state = jsonb_set(
+            coalesce(tier2.conversations.state, '{}'::jsonb),
+            '{outboundQueue}',
+            (
+              -- Keep the NEWEST entries when over cap, stored oldest-first.
+              select coalesce(jsonb_agg(e order by e->>'ts' asc), '[]'::jsonb)
+              from (
+                select e from jsonb_array_elements(
+                  coalesce(tier2.conversations.state->'outboundQueue', '[]'::jsonb)
+                  || jsonb_build_array(${entry})
+                ) as q(e)
+                order by q.e->>'ts' desc
+                limit ${OUTBOUND_QUEUE_CAP}
+              ) trimmed(e)
+            )
+          )
+      `),
+  );
+}
+
+// Claim-first flush: ONE statement removes the queue and returns it, so a
+// Twilio retry storm (duplicate inbound webhooks) can never double-send.
+// Called from the inbound webhook — an inbound message is precisely what
+// reopens the 24h window. (RETURNING sees post-update values, so the old
+// queue is captured through a FROM-clause self-join snapshot.)
+export async function flushQueuedOutbound(
+  input: { practiceId: string; fromNumber: string; patientPhone: string },
+  transport: OutboundTransport = sendTwilioWhatsApp,
+): Promise<{ sent: number }> {
+  const claimed = await runWithAuditedSystemContext(
+    input.practiceId,
+    { action: "conversation.write", resourceTable: "tier2.conversations" },
+    async (tx) =>
+      (await tx.execute(sql`
+        update tier2.conversations c
+        set state = c.state - 'outboundQueue'
+        from tier2.conversations prev
+        where prev.id = c.id
+          and c.practice_id = ${input.practiceId}
+          and c.patient_phone = ${input.patientPhone}
+          and c.channel = 'whatsapp'
+          and jsonb_array_length(coalesce(c.state->'outboundQueue', '[]'::jsonb)) > 0
+        returning prev.state->'outboundQueue' as queue
+      `)) as unknown as { queue: { body?: unknown; ts?: unknown }[] }[],
+  );
+  const queue = (claimed[0]?.queue ?? []).filter(
+    (entry): entry is { body: string; ts: string } =>
+      typeof entry.body === "string",
+  );
+  if (queue.length === 0) return { sent: 0 };
+
+  // Oldest first — the thread should read in the order the practice wrote.
+  queue.sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
+
+  let sent = 0;
+  for (let i = 0; i < queue.length; i++) {
+    let delivered = false;
+    try {
+      const result = await transport({
+        from: input.fromNumber,
+        to: input.patientPhone,
+        body: queue[i].body,
+      });
+      if ("sid" in result) {
+        await appendOutboundToThread({
+          practiceId: input.practiceId,
+          patientPhone: input.patientPhone,
+          body: queue[i].body,
+          twilioSid: result.sid,
+        });
+        sent++;
+        delivered = true;
+      }
+    } catch (err) {
+      console.error(
+        `[reception] queued-outbound flush failed for practice ${input.practiceId}:`,
+        err instanceof Error ? err.message : err,
+      );
+    }
+    if (!delivered) {
+      // Transport failure or window somehow still closed: put THIS message
+      // and everything after it back — order preserved for the next flush.
+      for (const remaining of queue.slice(i)) {
+        await queueOutboundMessage({
+          practiceId: input.practiceId,
+          patientPhone: input.patientPhone,
+          body: remaining.body,
+        });
+      }
+      break;
+    }
+  }
+  return { sent };
+}
+
+// Send one fixed-copy message and mirror it into the thread. Returns true
+// when the message reached (or is queued to reach) the patient: a closed
+// 24h window queues the message for the next inbound instead of failing —
+// callers (reminder/follow-up crons) must NOT retry a queued message.
 export async function sendPracticeWhatsApp(
   input: {
     practiceId: string;
@@ -103,6 +235,14 @@ export async function sendPracticeWhatsApp(
     body: input.body,
   });
   if ("skipped" in result) return false;
+  if ("windowClosed" in result) {
+    await queueOutboundMessage({
+      practiceId: input.practiceId,
+      patientPhone: input.patientPhone,
+      body: input.body,
+    });
+    return true;
+  }
   await appendOutboundToThread({
     practiceId: input.practiceId,
     patientPhone: input.patientPhone,

@@ -41,6 +41,7 @@ export function MedicineBrowser() {
         value={q}
         onChange={(e) => setQ(e.target.value)}
         placeholder="Caută medicament sau substanță…"
+        aria-label="Caută medicament sau substanță"
         className="h-9 w-full max-w-md rounded-md border border-input bg-transparent px-3 text-sm"
       />
       <ul className="grid gap-2">

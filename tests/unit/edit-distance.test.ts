@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   canonicalFieldText,
   computeEditDistance,
+  editDistanceBucket,
   levenshtein,
 } from "@/lib/text/edit-distance";
 import type { ExtractedField } from "@/lib/ai/extraction/extract";
@@ -127,5 +128,21 @@ describe("computeEditDistance", () => {
     );
     expect(report.aggregate.distance).toBe(1);
     expect(report.aggregate.aiLength).toBe(5); // "abd"(3) + "xy"(2)
+  });
+});
+
+// TASK-081: the PostHog magic-moment bucket.
+describe("editDistanceBucket", () => {
+  it("buckets unchanged / light / significant on the 30% threshold", () => {
+    expect(editDistanceBucket({ distance: 0, aiLength: 100 })).toBe("unchanged");
+    expect(editDistanceBucket({ distance: 30, aiLength: 100 })).toBe("light");
+    expect(editDistanceBucket({ distance: 31, aiLength: 100 })).toBe("significant");
+  });
+
+  it("degenerate shapes are 'unknown' or 'significant', never a crash", () => {
+    expect(editDistanceBucket(null)).toBe("unknown");
+    expect(editDistanceBucket(undefined)).toBe("unknown");
+    // Edits with zero AI text = everything was typed by hand.
+    expect(editDistanceBucket({ distance: 5, aiLength: 0 })).toBe("significant");
   });
 });

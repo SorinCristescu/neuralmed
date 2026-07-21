@@ -21,8 +21,14 @@ import {
   manualNoteForContext,
 } from "@/features/scribe/server/manual";
 import { getReviewQueueForContext } from "@/features/scribe/server/queue";
+import {
+  getPlaybackForContext,
+  retryProcessingForContext,
+} from "@/features/scribe/server/processing";
 import { isPhysician } from "@/lib/auth/capabilities";
 import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
+import { trackServer } from "@/lib/analytics-server";
+import { editDistanceBucket } from "@/lib/text/edit-distance";
 import { inngest } from "@/inngest/client";
 
 // Scribe visit-lifecycle actions (TASK-033, PRD § API — scribe). Thin
@@ -121,6 +127,9 @@ export async function endVisit(input: z.infer<typeof visitIdSchema>) {
 
   const result = await endVisitForContext(ctx, parsed.data);
   if (!result.ok) return fail(result.error.code, result.error.message);
+
+  // Funnel event (TASK-081): a consultation was recorded — IDs only.
+  await trackServer("visit_recorded", { practiceId: ctx.practiceId });
   return { ok: true as const, data: {} };
 }
 
@@ -221,6 +230,23 @@ export async function confirmNote(input: z.infer<typeof visitIdSchema>) {
   const result = await confirmNoteForContext(ctx, parsed.data);
   if (!result.ok) return fail(result.error.code, result.error.message);
 
+  // Magic-moment funnel pair (TASK-081): the confirm + how much the
+  // physician had to edit. IDs and the bucket enum only — never text.
+  const aggregate = (
+    result.editDistance as {
+      aggregate?: { distance: number; aiLength: number };
+    } | null
+  )?.aggregate;
+  const bucket = editDistanceBucket(aggregate);
+  await trackServer("draft_confirmed", {
+    practiceId: ctx.practiceId,
+    editDistanceBucket: bucket,
+  });
+  await trackServer("edit_distance_bucket", {
+    practiceId: ctx.practiceId,
+    bucket,
+  });
+
   // note.confirmed seam (IDs only, PHI discipline): the summary job and
   // billing draft consume this later. The note is already committed, so a
   // failed emit is non-fatal — the dashboard reads visits.status regardless.
@@ -308,6 +334,33 @@ export async function getReviewQueue() {
     console.error("[scribe] getReviewQueue failed:", err);
     return fail("CONFLICT", "Coada de revizuire nu s-a putut încărca.");
   }
+}
+
+// TASK-076 recovery pair: retry a flagged pipeline / listen to the
+// preserved audio. Both physician-owned (RLS re-checks regardless).
+
+export async function retryProcessing(input: z.infer<typeof visitIdSchema>) {
+  const parsed = visitIdSchema.safeParse(input);
+  if (!parsed.success) return fail("VALIDATION", "Date invalide.");
+  const ctx = await requirePhysician();
+  if (!ctx) return FORBIDDEN;
+
+  const result = await retryProcessingForContext(ctx, parsed.data);
+  if (!result.ok) return fail(result.error.code, result.error.message);
+  return { ok: true as const, data: {} };
+}
+
+export async function getRecordingPlayback(
+  input: z.infer<typeof visitIdSchema>,
+) {
+  const parsed = visitIdSchema.safeParse(input);
+  if (!parsed.success) return fail("VALIDATION", "Date invalide.");
+  const ctx = await requirePhysician();
+  if (!ctx) return FORBIDDEN;
+
+  const result = await getPlaybackForContext(ctx, parsed.data);
+  if (!result.ok) return fail(result.error.code, result.error.message);
+  return { ok: true as const, data: { chunks: result.chunks } };
 }
 
 export async function getDraft(input: z.infer<typeof visitIdSchema>) {

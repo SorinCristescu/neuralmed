@@ -1,17 +1,21 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { getTriageSettings } from "@/features/reception/server/actions";
 import { getVoiceForwardingSettings } from "@/features/voice/server/actions";
 import { ForwardingCard } from "@/components/features/voice/ForwardingCard";
+import { TriageKeywordsCard } from "@/components/features/reception/TriageKeywordsCard";
 
 export const metadata = { title: "Operațional" };
 
-// Operational settings (TASK-075, FR-020). Admin-only. Surfaces the Phone AI
-// Fallback setup — the practice's voice number + carrier forwarding codes —
-// only when Premium; otherwise an upgrade prompt (never an error).
+// Operational settings (TASK-075 + TASK-083). Admin-only. Phone AI Fallback
+// setup (Premium-gated) + the urgency triage keyword list (FR-017).
 export default async function OperationalSettingsPage() {
-  const forwarding = await getVoiceForwardingSettings();
-  if (!forwarding) notFound();
+  const [forwarding, triage] = await Promise.all([
+    getVoiceForwardingSettings(),
+    getTriageSettings(),
+  ]);
+  if (!forwarding || !triage) notFound();
 
   return (
     <main className="flex flex-1 flex-col overflow-y-auto">
@@ -21,13 +25,19 @@ export default async function OperationalSettingsPage() {
             Setări · Operațional
           </p>
           <h1 className="font-sans text-2xl font-bold tracking-tight">
-            Asistent vocal telefonic
+            Setări operaționale
           </h1>
           <p className="text-sm text-muted-foreground">
-            Apelurile la care cabinetul nu răspunde pot fi preluate automat de
-            asistentul vocal NeuralMed, în limba română.
+            Siguranța recepției automate și preluarea telefonică. Apelurile la
+            care cabinetul nu răspunde pot fi preluate de asistentul vocal
+            NeuralMed, în limba română.
           </p>
         </header>
+
+        <TriageKeywordsCard
+          seeded={triage.seeded}
+          extraKeywords={triage.extraKeywords}
+        />
 
         {forwarding.premium ? (
           <ForwardingCard

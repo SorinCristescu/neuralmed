@@ -128,9 +128,11 @@ export function MedicinesTable() {
           value={q}
           onChange={(e) => onFilter(() => setQ(e.target.value))}
           placeholder="Caută denumire sau substanță…"
+          aria-label="Caută denumire sau substanță"
           className="h-9 w-full max-w-xs rounded-md border border-input bg-transparent px-3 text-sm"
         />
         <select
+          aria-label="Filtrează după status de autorizare"
           value={appStatus}
           onChange={(e) => onFilter(() => setAppStatus(e.target.value))}
           className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
@@ -141,6 +143,7 @@ export function MedicinesTable() {
           <option value="withdrawn">Retras</option>
         </select>
         <select
+          aria-label="Filtrează după activitate"
           value={active}
           onChange={(e) => onFilter(() => setActive(e.target.value as Active))}
           className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"

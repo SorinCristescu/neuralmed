@@ -4,6 +4,7 @@ import {
   EMERGENCY_RESPONSE_RO,
   normalizeForTriage,
   triageMessage,
+  triageSettingsFrom,
 } from "@/features/reception/triage";
 
 // TASK-050 verify: phrase fixtures incl. diacritics-less spellings (FR-017).
@@ -93,5 +94,47 @@ describe("EMERGENCY_RESPONSE_RO", () => {
   it("directs to 112 and stays TwiML-safe (no & < >)", () => {
     expect(EMERGENCY_RESPONSE_RO).toContain("112");
     expect(EMERGENCY_RESPONSE_RO).not.toMatch(/[&<>]/);
+  });
+});
+
+// TASK-083: per-practice removals of seeded defaults (typed-confirmation
+// path). Removals disable exactly the named seed — nothing more.
+describe("triageMessage with seeded removals", () => {
+  it("a removed seeded keyword no longer fires", () => {
+    // Baseline: with no removals the seed fires.
+    expect(triageMessage("am o durere in piept")).toEqual(
+      expect.objectContaining({ urgent: true }),
+    );
+    const result = triageMessage("am o durere in piept", [], [
+      "durere in piept",
+      "dureri in piept",
+      "durerea in piept",
+    ]);
+    expect(result.urgent).toBe(false);
+  });
+
+  it("removal matches by NORMALIZED form — diacritics can't dodge it", () => {
+    const result = triageMessage("am o durere în piept", [], ["durere în piept"]);
+    expect(result.urgent).toBe(false);
+  });
+
+  it("other seeds and practice extensions still fire", () => {
+    expect(
+      triageMessage("cred ca fac infarct", [], ["durere in piept"]).urgent,
+    ).toBe(true);
+    expect(
+      triageMessage("reactie alergica severa", ["reactie alergica severa"], [
+        "durere in piept",
+      ]).urgent,
+    ).toBe(true);
+  });
+});
+
+describe("triageSettingsFrom", () => {
+  it("reads both lists defensively from unknown settings shapes", () => {
+    expect(triageSettingsFrom(null)).toEqual({ extraKeywords: [], removedSeeded: [] });
+    expect(
+      triageSettingsFrom({ triageKeywords: ["a", 3], triageKeywordRemovals: "x" }),
+    ).toEqual({ extraKeywords: ["a"], removedSeeded: [] });
   });
 });

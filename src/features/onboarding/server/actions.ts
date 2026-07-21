@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import {
+  removeTeamMemberForContext,
   setMemberAdminForContext,
   setMemberClinicalRoleForContext,
 } from "@/features/onboarding/server/members";
@@ -15,6 +16,7 @@ import {
   type OnboardingState,
 } from "@/features/onboarding/steps";
 import { canManage } from "@/lib/auth/capabilities";
+import { trackServer } from "@/lib/analytics-server";
 import { getPracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
 import { members, practices } from "@/lib/db/tier1/schema";
@@ -257,6 +259,29 @@ export async function setMemberAdmin(params: z.infer<typeof setAdminSchema>) {
   return { ok: true as const };
 }
 
+// onboarding.removeTeamMember — admin-only; deletes the Clerk membership
+// (the webhook syncs the tier1 row away). Refused with the open-drafts
+// count while the member owns unfinished clinical work (TASK-077, PRD §
+// Edge Cases — Billing & platform).
+const removeMemberSchema = z.object({ memberId: z.uuid() });
+
+export async function removeTeamMember(params: z.infer<typeof removeMemberSchema>) {
+  const parsed = removeMemberSchema.safeParse(params);
+  if (!parsed.success) return fail("VALIDATION", "Parametri invalizi.");
+  const { ctx, orgId } = await requireAdmin();
+  if (!ctx) return fail("FORBIDDEN", "Doar administratorul poate elimina membri.");
+
+  const result = await removeTeamMemberForContext(ctx, parsed.data, async (clerkUserId) => {
+    const clerk = await clerkClient();
+    await clerk.organizations.deleteOrganizationMembership({
+      organizationId: orgId,
+      userId: clerkUserId,
+    });
+  });
+  if (!result.ok) return fail(result.error.code as OnboardingErrorCode, result.error.message);
+  return { ok: true as const };
+}
+
 // Advance the wizard exactly one step forward (resumable by construction —
 // the page always renders the stored state).
 const advanceSchema = z.object({ to: z.enum(ONBOARDING_STATES) });
@@ -302,6 +327,14 @@ export async function advanceOnboarding(params: z.infer<typeof advanceSchema>) {
     .update(practices)
     .set({ onboardingState: parsed.data.to })
     .where(eq(practices.id, ctx.practiceId));
+
+  // Funnel event (TASK-081): the signup → active leg. The COMPLETED step is
+  // the one just left; `to` names it implicitly via the transition.
+  await trackServer("onboarding_step_completed", {
+    practiceId: ctx.practiceId,
+    from,
+    to: parsed.data.to,
+  });
 
   return { ok: true as const, data: { state: parsed.data.to } };
 }
