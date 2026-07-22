@@ -246,6 +246,32 @@ export const formTemplateVersions = tier1.table(
   ],
 );
 
+// TASK-097: structured 30/90-day pilot feedback — business data, no PHI.
+export const feedback = tier1.table(
+  "feedback",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    practiceId: uuid("practice_id")
+      .notNull()
+      .references(() => practices.id, { onDelete: "cascade" }),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    milestone: varchar("milestone", { length: 10 }).notNull(),
+    score: smallint("score").notNull(),
+    answers: jsonb("answers").notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    unique().on(t.practiceId, t.memberId, t.milestone),
+    index("feedback_practice_idx").on(t.practiceId, t.milestone),
+    check("feedback_milestone_check", sql`${t.milestone} IN ('day30','day90')`),
+    check("feedback_score_check", sql`${t.score} BETWEEN 1 AND 5`),
+  ],
+);
+
 // Per-practice AI token accounting — task label + counts only, no content.
 export const aiUsage = tier1.table(
   "ai_usage",

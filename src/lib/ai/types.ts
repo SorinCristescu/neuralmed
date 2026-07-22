@@ -10,6 +10,7 @@ export const AI_TASKS = [
   "extract", // transcript → form-schema extraction
   "form_draft", // uploaded document → FormSchema draft
   "summary", // confirmed note → plain-language patient summary (FR-024)
+  "referral", // confirmed note → referral-letter prose draft (TASK-088)
 ] as const;
 export type AiTask = (typeof AI_TASKS)[number];
 
@@ -26,6 +27,8 @@ export const MODEL_BY_TASK: Record<AiTask, string> = {
   extract: SONNET,
   form_draft: SONNET,
   summary: HAIKU,
+  // Referral letters are physician-facing clinical prose — Sonnet quality.
+  referral: SONNET,
 };
 
 // Provenance of the prompt text. tier2 content may ONLY reach an external

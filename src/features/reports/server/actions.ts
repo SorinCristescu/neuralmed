@@ -26,6 +26,10 @@ import {
   type CollectionsReport,
   type RevenueReport,
 } from "@/features/reports/server/financial";
+import {
+  getDashboardTrendsForContext,
+  type DashboardTrends,
+} from "@/features/reports/server/trends";
 
 // Reports overview (TASK-069/070) — one server action assembling exactly the
 // sections the caller's ROLE allows (reports-and-notifications §2 matrix).
@@ -112,4 +116,17 @@ export async function getReportsOverview(): Promise<ReportsOverview | null> {
     canExportAccessLog: admin || physician,
     canExportConsents: admin,
   };
+}
+
+// TASK-091: the trends dashboard — same role shape as the overview:
+// financial scope only for admin/physician (admin practice-wide, physician
+// own subset); scheduling/utilization for any clinical staff or admin.
+export async function getDashboardTrends(): Promise<DashboardTrends | null> {
+  const ctx = await getPracticeContext();
+  const physician = isPhysician(ctx);
+  const admin = canManage(ctx);
+  if (!physician && !admin && !canClinical(ctx)) return null;
+  const scope =
+    admin || physician ? { isAdmin: admin, physicianId: ctx.memberId } : null;
+  return getDashboardTrendsForContext(ctx, scope);
 }

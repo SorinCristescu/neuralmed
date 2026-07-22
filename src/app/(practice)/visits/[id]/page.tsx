@@ -4,6 +4,9 @@ import { notFound } from "next/navigation";
 import dynamic from "next/dynamic";
 
 import type { FormSchema } from "@/features/forms/schema";
+import { BriefPanel } from "@/components/features/scribe/BriefPanel";
+import { ReferralPanel } from "@/components/features/documents/ReferralPanel";
+import { listReferrals } from "@/features/documents/server/actions";
 import { PreVisitPanel } from "@/components/features/scribe/PreVisitPanel";
 import { ProcessingRecovery } from "@/components/features/scribe/ProcessingRecovery";
 
@@ -23,6 +26,7 @@ const ReviewView = dynamic(() =>
 import {
   getDraft,
   getManualForm,
+  getPreVisitBrief,
   getRecordingState,
   getReview,
 } from "@/features/scribe/server/actions";
@@ -139,11 +143,22 @@ export default async function VisitPage({
   // another device uploads.) A failure must surface via error.tsx. Skip it in
   // manual mode — CaptureView never mounts, so the audited read is wasted.
   let uploadedCount = 0;
+  let brief: Awaited<ReturnType<typeof getPreVisitBrief>> | null = null;
   if (visit.status === "in_progress" && !manualMode) {
     const rec = await getRecordingState({ visitId: visit.id });
     if (!rec.ok) throw new Error(rec.error.message);
     uploadedCount = rec.data.uploadedCount;
+    // Best-effort — a brief failure must never block capture.
+    brief = await getPreVisitBrief({ patientId: visit.patientId }).catch(
+      () => null,
+    );
   }
+
+  // Referral letters live on the CONFIRMED visit (TASK-088).
+  const referrals =
+    visit.status === "confirmed" && !manualMode
+      ? await listReferrals({ visitId: visit.id }).catch(() => null)
+      : null;
 
   // Review mode needs the schema + redacted transcript alongside the draft.
   const review =
@@ -203,8 +218,12 @@ export default async function VisitPage({
           )
         ) : (
           <>
-            {/* Pre-visit intake (TASK-057): above the capture view, so the
-                physician reads the answers before starting the recording. */}
+            {/* Pre-visit brief (TASK-089) + intake (TASK-057): above the
+                capture view, so the physician reads history + answers before
+                starting the recording. */}
+            {visit.status === "in_progress" && brief?.ok && (
+              <BriefPanel brief={brief.data} />
+            )}
             {visit.status === "in_progress" && intake && (
               <PreVisitPanel schema={intake.schema} values={intake.values} />
             )}
@@ -269,6 +288,16 @@ export default async function VisitPage({
                       {visit.processingError}
                     </p>
                   </section>
+                )}
+                {visit.status === "confirmed" && referrals?.ok && (
+                  <ReferralPanel
+                    visitId={visit.id}
+                    existing={referrals.data.referrals.map((r) => ({
+                      id: r.id,
+                      recipient: r.recipient,
+                      status: r.status,
+                    }))}
+                  />
                 )}
                 {review?.ok ? (
                   <ReviewView

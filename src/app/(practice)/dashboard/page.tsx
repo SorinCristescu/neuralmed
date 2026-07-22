@@ -2,6 +2,8 @@ import { auth } from "@clerk/nextjs/server";
 
 import { ReviewQueue } from "@/components/features/dashboard/ReviewQueue";
 import { TaskList } from "@/components/features/tasks/TaskList";
+import { FeedbackCard } from "@/components/features/feedback/FeedbackCard";
+import { getPendingFeedbackMilestone } from "@/features/feedback/server/actions";
 import { getReviewQueue } from "@/features/scribe/server/actions";
 import { getOpenTasks } from "@/features/tasks/server/actions";
 
@@ -19,9 +21,11 @@ export default async function DashboardPage() {
     return <OrgOnboarding />;
   }
 
-  const [queue, openTasks] = await Promise.all([
+  const [queue, openTasks, feedbackMilestone] = await Promise.all([
     getReviewQueue(),
     getOpenTasks(),
+    // Best-effort — the prompt must never block the home route.
+    getPendingFeedbackMilestone().catch(() => null),
   ]);
   const now = new Date();
 
@@ -29,6 +33,8 @@ export default async function DashboardPage() {
     <main className="flex flex-1 flex-col overflow-y-auto">
       <div className="grid max-w-5xl gap-8 p-8 lg:grid-cols-[1fr_18rem]">
         <div className="grid content-start gap-4">
+          {/* 30/90-day structured feedback (TASK-097). */}
+          {feedbackMilestone && <FeedbackCard milestone={feedbackMilestone} />}
           {!queue.ok ? (
             <div className="border border-warning bg-warning/10 p-4 text-sm text-foreground">
               {queue.error.message} Reîncărcați pagina pentru a reîncerca.

@@ -206,7 +206,7 @@ export function TriageKeywordsCard({
           <NMDialogHeader>
             <NMDialogTitle>Dezactivați un cuvânt-cheie de siguranță?</NMDialogTitle>
             <NMDialogDescription>
-              Mesajele care conțin „{pendingRemoval}" nu vor mai fi
+              Mesajele care conțin „{pendingRemoval}” nu vor mai fi
               redirecționate automat către 112. Acest pas reduce acoperirea de
               siguranță a recepției automate.
             </NMDialogDescription>

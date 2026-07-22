@@ -25,6 +25,7 @@ import {
   getPlaybackForContext,
   retryProcessingForContext,
 } from "@/features/scribe/server/processing";
+import { getPreVisitBriefForContext } from "@/features/scribe/server/brief";
 import { isPhysician } from "@/lib/auth/capabilities";
 import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
 import { trackServer } from "@/lib/analytics-server";
@@ -361,6 +362,19 @@ export async function getRecordingPlayback(
   const result = await getPlaybackForContext(ctx, parsed.data);
   if (!result.ok) return fail(result.error.code, result.error.message);
   return { ok: true as const, data: { chunks: result.chunks } };
+}
+
+// TASK-089: pre-visit brief — the physician's own confirmed-notes recap.
+const patientIdSchema = z.object({ patientId: z.uuid() });
+
+export async function getPreVisitBrief(input: z.infer<typeof patientIdSchema>) {
+  const parsed = patientIdSchema.safeParse(input);
+  if (!parsed.success) return fail("VALIDATION", "Date invalide.");
+  const ctx = await requirePhysician();
+  if (!ctx) return FORBIDDEN;
+
+  const brief = await getPreVisitBriefForContext(ctx, parsed.data);
+  return { ok: true as const, data: brief };
 }
 
 export async function getDraft(input: z.infer<typeof visitIdSchema>) {

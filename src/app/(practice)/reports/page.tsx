@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { getReportsOverview } from "@/features/reports/server/actions";
@@ -62,6 +63,13 @@ export default async function ReportsPage() {
             Rapoarte · luna curentă
           </p>
           <h1 className="font-sans text-2xl font-bold tracking-tight">Rapoarte</h1>
+          <p className="text-sm text-muted-foreground">
+            Tendințele pe 6 luni sunt în{" "}
+            <Link href="/reports/dashboard" className="underline underline-offset-4">
+              tabloul de bord
+            </Link>
+            .
+          </p>
         </header>
 
         {clinical && (

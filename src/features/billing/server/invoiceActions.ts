@@ -10,6 +10,10 @@ import {
   listInvoices,
   type InvoiceRow,
 } from "@/features/billing/server/invoiceViews";
+import {
+  unbilledConfirmedVisits,
+  type UnbilledVisit,
+} from "@/features/billing/server/optimization";
 
 // Invoicing request-path actions (TASK-067). Visible to admins (all) and
 // physicians (own-appointment subset); issue/void are management actions —
@@ -73,4 +77,15 @@ export async function voidInvoiceAction(
 export async function canSeeInvoices(): Promise<boolean> {
   const ctx = await getPracticeContext();
   return canManage(ctx) || canClinical(ctx);
+}
+
+// TASK-092 (🟡 alert-only): confirmed visits with no invoice — surfaced on
+// the invoicing page; the action never creates anything.
+export async function getUnbilledVisits(): Promise<
+  { ok: true; visits: UnbilledVisit[] } | Fail
+> {
+  const ctx = await getPracticeContext();
+  if (!canManage(ctx) && !isPhysician(ctx)) return FORBIDDEN;
+  const visits = await unbilledConfirmedVisits(ctx, scopeOf(ctx));
+  return { ok: true, visits };
 }
