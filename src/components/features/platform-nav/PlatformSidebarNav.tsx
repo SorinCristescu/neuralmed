@@ -8,6 +8,7 @@ import {
   Database,
   LayoutDashboard,
   LineChart,
+  Megaphone,
   type LucideIcon,
   Settings,
   Users,
@@ -39,6 +40,7 @@ const PLATFORM_NAV: NavItem[] = [
   { href: "/clients", label: "Clienți", icon: Building2, show: (c) => c.clients },
   { href: "/users", label: "Utilizatori", icon: Users, show: (c) => c.users },
   { href: "/platform/databases", label: "Baze de date", icon: Database, show: (c) => c.databases },
+  { href: "/platform/campaigns", label: "Campanii", icon: Megaphone, show: (c) => c.campaigns },
   { href: "/platform/billing", label: "Facturare", icon: CreditCard, show: (c) => c.billing },
   { href: "/platform/financial", label: "Financiar", icon: LineChart, show: (c) => c.billing },
   {
