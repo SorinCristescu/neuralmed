@@ -48,6 +48,7 @@ export async function POST(request: NextRequest) {
       new Date(),
     );
     if (outcome) {
+      outcome.eventType = event.type; // billing_events side-log (TASK-111)
       const practiceId = await applyBillingOutcome(outcome);
       if (practiceId && event.type === "checkout.session.completed") {
         // Funnel event (TASK-081): the practice became a paying customer.

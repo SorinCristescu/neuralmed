@@ -246,6 +246,25 @@ export const formTemplateVersions = tier1.table(
   ],
 );
 
+// W3: append-only billing events (Stripe webhook side-log → financial view).
+export const billingEvents = tier1.table(
+  "billing_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    practiceId: uuid("practice_id")
+      .notNull()
+      .references(() => practices.id, { onDelete: "cascade" }),
+    stripeEventType: varchar("stripe_event_type", { length: 60 }).notNull(),
+    subscriptionTier: varchar("subscription_tier", { length: 20 }),
+    billingStatus: varchar("billing_status", { length: 20 }),
+    graceUntil: timestamp("grace_until", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("billing_events_practice_idx").on(t.practiceId, t.createdAt)],
+);
+
 // W2: platform-default form templates (operator-managed starter library).
 export const platformFormTemplates = tier1.table("platform_form_templates", {
   id: uuid("id").primaryKey().defaultRandom(),

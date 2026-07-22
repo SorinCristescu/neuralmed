@@ -4,8 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Building2,
+  CreditCard,
   Database,
   LayoutDashboard,
+  LineChart,
   type LucideIcon,
   Settings,
   Users,
@@ -37,6 +39,8 @@ const PLATFORM_NAV: NavItem[] = [
   { href: "/clients", label: "Clienți", icon: Building2, show: (c) => c.clients },
   { href: "/users", label: "Utilizatori", icon: Users, show: (c) => c.users },
   { href: "/platform/databases", label: "Baze de date", icon: Database, show: (c) => c.databases },
+  { href: "/platform/billing", label: "Facturare", icon: CreditCard, show: (c) => c.billing },
+  { href: "/platform/financial", label: "Financiar", icon: LineChart, show: (c) => c.billing },
   {
     href: "/platform/settings",
     label: "Setări",

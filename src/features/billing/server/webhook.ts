@@ -3,7 +3,7 @@ import "server-only";
 import { eq } from "drizzle-orm";
 
 import { db1 } from "@/lib/db/tier1/client";
-import { practices } from "@/lib/db/tier1/schema";
+import { billingEvents, practices } from "@/lib/db/tier1/schema";
 import { TIER_CONFIG, TIER_ORDER, type Tier } from "@/features/billing/server/stripe";
 
 // Stripe webhook interpretation (TASK-065, PRD §10 Webhook Handling). The
@@ -26,6 +26,7 @@ export type BillingOutcome = {
   customerId: string | null;
   patch: BillingPatch;
   paymentFailed: boolean; // → admin notification (email is TASK-071)
+  eventType?: string; // TASK-111: recorded in the billing_events side-log
 };
 
 // Reverse-map a Stripe price id to its tier via the configured env ids.
@@ -132,5 +133,23 @@ export async function applyBillingOutcome(
   if (!practiceId) return null;
 
   await db1.update(practices).set(outcome.patch).where(eq(practices.id, practiceId));
+
+  // TASK-111 side-log: the mutable practices row can't reconstruct history;
+  // the financial view (MRR trend, churn) reads this append-only record.
+  // Best-effort — a log failure must never fail the webhook.
+  try {
+    await db1.insert(billingEvents).values({
+      practiceId,
+      stripeEventType: outcome.eventType ?? "unknown",
+      subscriptionTier: outcome.patch.subscriptionTier ?? null,
+      billingStatus: outcome.patch.billingStatus ?? null,
+      graceUntil: outcome.patch.graceUntil ?? null,
+    });
+  } catch (err) {
+    console.error(
+      "[billing] event log failed:",
+      err instanceof Error ? err.message : err,
+    );
+  }
   return practiceId;
 }
