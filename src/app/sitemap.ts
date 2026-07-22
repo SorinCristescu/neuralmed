@@ -12,6 +12,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 1,
     },
     {
+      url: `${base}/demo`,
+      changeFrequency: "monthly",
+      priority: 0.6,
+    },
+    {
       url: `${base}/sign-in`,
       changeFrequency: "monthly",
       priority: 0.3,

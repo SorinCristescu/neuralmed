@@ -3,6 +3,7 @@ import Stripe from "stripe";
 
 import { trackServer } from "@/lib/analytics-server";
 import { reportOps } from "@/lib/observability/alerts";
+import { notifyPlatformStaff } from "@/features/platform/server/staffNotify";
 
 import {
   applyBillingOutcome,
@@ -62,6 +63,12 @@ export async function POST(request: NextRequest) {
         // the grace banner (billing_status drives it); the email is the
         // off-platform nudge — business content only, best-effort.
         console.warn(`[stripe] payment failed for practice ${practiceId} — grace started`);
+        // Staff nudge (W5 — TASK-115), best-effort.
+        notifyPlatformStaff({
+          title: "NeuralMed HQ",
+          body: "Plată eșuată la un client — vezi Facturare.",
+          url: "/platform/billing",
+        }).catch(() => undefined);
         await sendPracticeAdminEmail(
           practiceId,
           "NeuralMed — plata abonamentului a eșuat",

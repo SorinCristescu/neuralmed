@@ -11,6 +11,7 @@ import { processVisitRecording } from "@/inngest/process-visit-recording";
 import { sendReminders } from "@/inngest/send-reminders";
 import { sweepStuckVisits } from "@/inngest/sweep-stuck-visits";
 import { recallInactivePatients } from "@/inngest/recall-inactive-patients";
+import { platformRollup } from "@/inngest/platform-rollup";
 import { sendFollowups } from "@/inngest/send-followups";
 import { checkMedicinesStaleness } from "@/inngest/check-medicines-staleness";
 import { syncAnmdmr } from "@/inngest/sync-anmdmr";
@@ -28,6 +29,7 @@ export const { GET, POST, PUT } = serve({
     processVisitRecording,
     sweepStuckVisits,
     recallInactivePatients,
+    platformRollup,
     sendReminders,
     sendFollowups,
     classifyFollowupResponseFn,

@@ -246,6 +246,79 @@ export const formTemplateVersions = tier1.table(
   ],
 );
 
+// W4: campaign target entities (CUI-keyed; see 0044 for the compliance
+// posture — opt-outs and activities stay raw-SQL in campaigns.ts).
+export const cabinetTargets = tier1.table(
+  "cabinet_targets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    denumire: varchar("denumire", { length: 255 }).notNull(),
+    cui: varchar("cui", { length: 20 }).notNull().unique(),
+    specialitate: varchar("specialitate", { length: 100 }),
+    judet: varchar("judet", { length: 60 }),
+    oras: varchar("oras", { length: 120 }),
+    adresa: varchar("adresa", { length: 255 }),
+    telefonReceptie: varchar("telefon_receptie", { length: 32 }),
+    emailCabinet: varchar("email_cabinet", { length: 255 }),
+    inContractCnas: boolean("in_contract_cnas"),
+    sursa: varchar("sursa", { length: 60 }).notNull(),
+    status: varchar("status", { length: 20 }).notNull().default("identificat"),
+    notes: text("notes"),
+    ...timestamps,
+  },
+  (t) => [index("cabinet_targets_status_idx").on(t.status)],
+);
+
+// W5: platform daily rollup (counts only), staff push, demo bookings.
+export const platformDailyStats = tier1.table(
+  "platform_daily_stats",
+  {
+    day: date("day").notNull(),
+    practiceId: uuid("practice_id")
+      .notNull()
+      .references(() => practices.id, { onDelete: "cascade" }),
+    confirmedNotes: integer("confirmed_notes").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.practiceId] })],
+);
+
+export const platformPushSubscriptions = tier1.table(
+  "platform_push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clerkUserId: text("clerk_user_id").notNull(),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("platform_push_user_idx").on(t.clerkUserId)],
+);
+
+export const demoBookings = tier1.table(
+  "demo_bookings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    cabinetTargetId: uuid("cabinet_target_id"),
+    practiceName: varchar("practice_name", { length: 255 }).notNull(),
+    contactName: varchar("contact_name", { length: 160 }).notNull(),
+    email: varchar("email", { length: 255 }).notNull(),
+    phone: varchar("phone", { length: 32 }),
+    preferredWindow: varchar("preferred_window", { length: 200 }),
+    message: varchar("message", { length: 2000 }),
+    status: varchar("status", { length: 12 }).notNull().default("new"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("demo_bookings_status_idx").on(t.status, t.createdAt)],
+);
+
 // W3: append-only billing events (Stripe webhook side-log → financial view).
 export const billingEvents = tier1.table(
   "billing_events",

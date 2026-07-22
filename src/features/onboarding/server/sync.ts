@@ -22,7 +22,7 @@ export async function upsertPractice(params: {
   clerkOrgId: string;
   name: string;
 }) {
-  await db1
+  const rows = await db1
     .insert(practices)
     .values({
       clerkOrgId: params.clerkOrgId,
@@ -34,7 +34,29 @@ export async function upsertPractice(params: {
     .onConflictDoUpdate({
       target: practices.clerkOrgId,
       set: { name: params.name },
-    });
+    })
+    .returning({ id: practices.id, createdAt: practices.createdAt });
+
+  // Staff nudge on a BRAND-NEW practice (W5 — TASK-115): created within
+  // this call ⇒ created_at is seconds old. Best-effort, never blocks sync.
+  const created = rows[0] && Date.now() - rows[0].createdAt.getTime() < 30_000;
+  if (created) {
+    try {
+      const { notifyPlatformStaff } = await import(
+        "@/features/platform/server/staffNotify"
+      );
+      await notifyPlatformStaff({
+        title: "NeuralMed HQ",
+        body: "Cabinet nou înscris — vezi Clienți.",
+        url: "/clients",
+      });
+    } catch (err) {
+      console.error(
+        "[sync] staff signup notification failed:",
+        err instanceof Error ? err.message : err,
+      );
+    }
+  }
 }
 
 export async function upsertMember(params: {

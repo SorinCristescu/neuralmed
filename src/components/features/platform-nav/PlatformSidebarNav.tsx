@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BarChart3,
   Building2,
   CreditCard,
   Database,
@@ -43,6 +44,7 @@ const PLATFORM_NAV: NavItem[] = [
   { href: "/platform/campaigns", label: "Campanii", icon: Megaphone, show: (c) => c.campaigns },
   { href: "/platform/billing", label: "Facturare", icon: CreditCard, show: (c) => c.billing },
   { href: "/platform/financial", label: "Financiar", icon: LineChart, show: (c) => c.billing },
+  { href: "/platform/reports", label: "Rapoarte", icon: BarChart3, show: () => true },
   {
     href: "/platform/settings",
     label: "Setări",

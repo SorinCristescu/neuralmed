@@ -1,7 +1,9 @@
 import { notFound } from "next/navigation";
 
 import { CampaignBoard } from "@/components/features/platform/CampaignBoard";
+import { DemoBookingsList } from "@/components/features/platform/DemoBookingsList";
 import { getCampaignTargets } from "@/features/platform/server/campaignActions";
+import { getDemoBookings } from "@/features/platform/server/demoActions";
 
 export const metadata = { title: "Campanii" };
 export const dynamic = "force-dynamic";
@@ -11,7 +13,10 @@ export const dynamic = "force-dynamic";
 // outreach exists here — the tool records human outreach and enforces the
 // opt-out registry.
 export default async function PlatformCampaignsPage() {
-  const targets = await getCampaignTargets();
+  const [targets, demos] = await Promise.all([
+    getCampaignTargets(),
+    getDemoBookings(),
+  ]);
   if (!targets) notFound();
 
   return (
@@ -31,6 +36,7 @@ export default async function PlatformCampaignsPage() {
             automată din această unealtă.
           </p>
         </header>
+        {demos && <DemoBookingsList initial={demos} />}
         <CampaignBoard initialTargets={targets} />
       </div>
     </main>
