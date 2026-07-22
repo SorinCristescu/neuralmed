@@ -5,6 +5,11 @@ import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 
 import { db1 } from "@/lib/db/tier1/client";
+import {
+  PIPELINE_STATUSES,
+  type CabinetTarget,
+  type PipelineStatus,
+} from "@/features/platform/campaigns-shared";
 
 // Campaigns/CRM core (W4 — TASK-112, per docs/playbook-prospectare-conforma.md).
 // Plain module (testable); campaignActions.ts wraps with the `campaigns`
@@ -14,17 +19,10 @@ import { db1 } from "@/lib/db/tier1/client";
 //     demo_programat) re-checks the registry and REFUSES on a match;
 //   · the activity log is append-only (DB-level REVOKE UPDATE/DELETE).
 
-export const PIPELINE_STATUSES = [
-  "identificat",
-  "calificat",
-  "contactat",
-  "demo_programat",
-  "pilot",
-  "client",
-  "respins",
-  "inactiv",
-] as const;
-export type PipelineStatus = (typeof PIPELINE_STATUSES)[number];
+// Re-exported for existing server callers (the client imports these straight
+// from campaigns-shared.ts to avoid pulling this server-only module).
+export { PIPELINE_STATUSES };
+export type { CabinetTarget, PipelineStatus };
 
 // Transitions that constitute OUTREACH — gated on the opt-out registry.
 const OUTREACH_STATUSES: PipelineStatus[] = ["contactat", "demo_programat"];
@@ -41,23 +39,6 @@ export function hashOptOutValue(kind: string, value: string): string {
     .update(`${kind}:${normalizeOptOutValue(kind, value)}`)
     .digest("hex");
 }
-
-export type CabinetTarget = {
-  id: string;
-  denumire: string;
-  cui: string;
-  specialitate: string | null;
-  judet: string | null;
-  oras: string | null;
-  adresa: string | null;
-  telefonReceptie: string | null;
-  emailCabinet: string | null;
-  inContractCnas: boolean | null;
-  sursa: string;
-  status: PipelineStatus;
-  notes: string | null;
-  optedOut: boolean;
-};
 
 type TargetRow = {
   id: string;

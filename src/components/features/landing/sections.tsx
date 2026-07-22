@@ -25,7 +25,7 @@ import { NARRATOR, type NarratedSectionId } from "./voice-lines";
 // data-split / data-rv) are consumed by motion.ts.
 
 const H2 =
-  "font-sans text-[clamp(34px,4.4vw,54px)] font-bold leading-[1.06] tracking-[-0.02em] text-black";
+  "font-sans text-[clamp(34px,4.4vw,54px)] font-bold leading-[1.06] tracking-[-0.02em] text-(--lp-ink)";
 const BODY = "font-mono text-[15px] leading-[1.7]";
 
 function CapabilitySection({
@@ -82,7 +82,7 @@ export function HeroSection({ onToggleSound }: { onToggleSound: () => void }) {
           className="absolute h-105 w-105 max-w-[88vw]"
           style={{
             backgroundImage:
-              "radial-gradient(#dedcda 1.2px, transparent 1.2px)",
+              "radial-gradient(var(--lp-hairline) 1.2px, transparent 1.2px)",
             backgroundSize: "9px 9px",
           }}
         />
@@ -91,13 +91,13 @@ export function HeroSection({ onToggleSound }: { onToggleSound: () => void }) {
       </div>
       <h1
         data-split
-        className="mt-7.5 mb-5.5 max-w-245 font-sans text-[clamp(46px,7vw,88px)] font-bold leading-[1.02] tracking-[-0.03em] text-black"
+        className="mt-7.5 mb-5.5 max-w-245 font-sans text-[clamp(46px,7vw,88px)] font-bold leading-[1.02] tracking-[-0.03em] text-(--lp-ink)"
       >
         <Bi
           ro={
             <>
               Bună — eu sunt{" "}
-              <span className="name-cycle inline-block min-w-[3ch] text-left text-[#4a6af6]">
+              <span className="name-cycle inline-block min-w-[3ch] text-left text-(--lp-primary)">
                 Ava
               </span>
               .
@@ -106,7 +106,7 @@ export function HeroSection({ onToggleSound }: { onToggleSound: () => void }) {
           en={
             <>
               Hi — I&rsquo;m{" "}
-              <span className="name-cycle inline-block min-w-[3ch] text-left text-[#4a6af6]">
+              <span className="name-cycle inline-block min-w-[3ch] text-left text-(--lp-primary)">
                 Ava
               </span>
               .
@@ -114,19 +114,23 @@ export function HeroSection({ onToggleSound }: { onToggleSound: () => void }) {
           }
         />
       </h1>
-      <p data-rv className={`${BODY} mb-7.5 max-w-150 text-[#3d3b3b]`}>
+      <p data-rv className={`${BODY} mb-7.5 max-w-150 text-(--lp-soft)`}>
         <Bi
           ro="Sau cum alegi tu să-mi spui, ca să ne fie familiar. Candidez la postul de asistent al cabinetului tău. Vrei să vezi ce știu să fac? Derulează — mă prezint pe scurt."
           en="Or whatever you’d like to call me, so we feel familiar. I’m applying to be your practice’s assistant. Want to see what I can do? Scroll — let me introduce myself."
         />
       </p>
       <div data-rv className="flex flex-col items-center gap-6.5">
-        <button
-          id="sound-btn"
-          type="button"
-          onClick={onToggleSound}
-          className="inline-flex cursor-pointer items-center gap-3 border border-ink bg-white px-4.5 py-3 font-mono text-xs tracking-[0.04em] uppercase text-ink transition-colors duration-150 ease-out hover:bg-[#f2f0ee] focus-visible:outline-1 focus-visible:outline-[#005fcc]"
-        >
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <ArrowLink href="/demo" variant="primary" className="px-4.5 py-3">
+            <Bi ro="Programează demo" en="Book a demo" />
+          </ArrowLink>
+          <button
+            id="sound-btn"
+            type="button"
+            onClick={onToggleSound}
+            className="inline-flex cursor-pointer items-center gap-3 border border-(--lp-line) bg-(--lp-surface) px-4.5 py-3 font-mono text-xs tracking-[0.04em] uppercase text-(--lp-ink) transition-colors duration-150 ease-out hover:bg-(--lp-panel) focus-visible:outline-1 focus-visible:outline-[#005fcc]"
+          >
           <span aria-hidden className="inline-flex h-3.5 items-center gap-0.75">
             <span data-wavebar />
             <span data-wavebar />
@@ -139,7 +143,8 @@ export function HeroSection({ onToggleSound }: { onToggleSound: () => void }) {
             <Bi ro="Sunet pornit — îți vorbesc" en="Sound on — I’m speaking" />
           </span>
         </button>
-        <span className="font-mono text-[10px] tracking-widder uppercase text-[#9e9e9e]">
+        </div>
+        <span className="font-mono text-[10px] tracking-widder uppercase text-(--lp-faint)">
           <Bi
             ro="Asistent automat, nu o persoană — ți-o spun mereu · Pornește sunetul ca să-mi auzi vocea"
             en="Automated assistant, not a person — I’ll always say so · Turn sound on to hear my voice"
@@ -157,7 +162,7 @@ export function ScrollCue() {
   return (
     <div
       aria-hidden
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col items-center gap-1.5 pt-5 pb-6.5 font-mono text-[10px] tracking-[0.06em] uppercase text-[#616060]"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col items-center gap-1.5 pt-5 pb-6.5 font-mono text-[10px] tracking-[0.06em] uppercase text-(--lp-muted)"
     >
       <span>
         <Bi ro="Derulează — mă prezint" en="Scroll — I’ll introduce myself" />
@@ -190,14 +195,14 @@ export function NotSection() {
             en="Before I tell you what I don’t."
           />
         </h2>
-        <div className="border-l border-dashed border-[#c5c2bd] pl-12">
-          <p data-rv className={`${BODY} mb-4 text-ink`}>
+        <div className="border-l border-dashed border-(--lp-hairline) pl-12">
+          <p data-rv className={`${BODY} mb-4 text-(--lp-ink)`}>
             <Bi
               ro="Nu pun diagnostice. Nu recomand tratamente. Nu iau nicio decizie clinică. Schițez nota din ce s-a spus în consultație — tu confirmi, tu decizi, tu semnezi. Ca până acum."
               en="I don’t diagnose. I don’t recommend treatment. I make no clinical decision. I draft the note from what was said — you confirm, you decide, you sign. Same as now."
             />
           </p>
-          <p data-rv className={`${BODY} text-[#616060]`}>
+          <p data-rv className={`${BODY} text-(--lp-muted)`}>
             <Bi
               ro="Nimic nu intră în fișa pacientului fără apobarea ta explicita. Și oricât de fermecător aș fi: sunt un asistent automat, și ți-o spun de fiecare dată."
               en="Nothing enters the patient record without your explicit click. And however charming I get: I’m an automated assistant, and I say so every time."
@@ -230,7 +235,7 @@ export function JourneySection() {
             en="I handle every patient interaction. End to end."
           />
         </h2>
-        <p data-rv className={`${BODY} max-w-130 text-[#3d3b3b]`}>
+        <p data-rv className={`${BODY} max-w-130 text-(--lp-soft)`}>
           <Bi
             ro="Programare, reamintiri, chestionar înainte de vizită, sumar pe înțelesul pacientului după, follow-up, rechemarea pacienților cronici. Niciun pacient nu se pierde pe drum."
             en="Booking, reminders, pre-visit intake, a plain-language summary after, follow-up, chronic-patient recall. No patient falls through."
@@ -266,7 +271,7 @@ export function AlwaysSection() {
             en="I answer, always. Any hour."
           />
         </h2>
-        <p data-rv className={`${BODY} max-w-130 text-[#3d3b3b]`}>
+        <p data-rv className={`${BODY} max-w-130 text-(--lp-soft)`}>
           <Bi
             ro="Partea de recepție a echipei mele nu pleacă niciodată acasă: programări pe WhatsApp, telefon cu preluare automată când nimeni nu poate răspunde, reamintiri trimise la timp. Recepția ta nu mai doarme."
             en="The reception side of my team never goes home: WhatsApp booking, phone with automated pickup when no one can answer, reminders sent on time. Your front desk never sleeps."
@@ -290,13 +295,13 @@ export function ScribeSection() {
             en="I write your documentation, so you don’t finish notes at home."
           />
         </h2>
-        <p data-rv className={`${BODY} mb-3.5 max-w-130 text-[#3d3b3b]`}>
+        <p data-rv className={`${BODY} mb-3.5 max-w-130 text-(--lp-soft)`}>
           <Bi
             ro="Ascult consultația — cu consimțământ afișat — și schițez nota direct pe formularul tău. Ți-o dau la confirmat, câmp cu câmp, între pacienți."
             en="I listen to the visit — consent displayed — and draft the note straight onto your form. I hand it to you to confirm, field by field, between patients."
           />
         </p>
-        <p data-rv className={`${BODY} max-w-130 text-[#616060]`}>
+        <p data-rv className={`${BODY} max-w-130 text-(--lp-muted)`}>
           <Bi
             ro="Eu schițez, tu decizi — nu fac niciodată alegerea medicală. Tu semnezi, întotdeauna."
             en="I draft, you decide — I never make the medical call. You sign, always."
@@ -325,7 +330,7 @@ export function PaperSection() {
         <h2 data-split className={`${H2} mb-5`}>
           <Bi ro="Mă ocup de hârtii." en="I take care of the paperwork." />
         </h2>
-        <p data-rv className={`${BODY} max-w-130 text-[#3d3b3b]`}>
+        <p data-rv className={`${BODY} max-w-130 text-(--lp-soft)`}>
           <Bi
             ro="Raportare CNAS/SIUI, facturare, bilete de trimitere — pregătite de mine, verificate și trimise cu confirmarea ta. Tot ce e în jurul actului medical. Actul medical rămâne doar al tău."
             en="CNAS/SIUI reporting, invoicing, referral letters — prepared by me, reviewed and sent with your confirmation. Everything around the medical act. The medical act itself stays yours."
@@ -349,7 +354,7 @@ export function AskSection() {
             en="Talk to me however you like — text or voice."
           />
         </h2>
-        <p data-rv className={`${BODY} max-w-130 text-[#3d3b3b]`}>
+        <p data-rv className={`${BODY} max-w-130 text-(--lp-soft)`}>
           <Bi
             ro="«Cine e pacientul de la 15:00?» «A confirmat doamna Popescu?» «Cine a depășit termenul de monitorizare?» Răspund pe loc, la orice oră — despre pacienții tăi, agenda ta, activitatea ta."
             en="“Who’s my 3 p.m.?” “Did Mrs. Popescu confirm?” “Who’s overdue for monitoring?” Instant answers, any hour — about your patients, your schedule, your work."
@@ -379,13 +384,13 @@ export function ActSection() {
             en="I act — I don’t just inform."
           />
         </h2>
-        <p data-rv className={`${BODY} mb-3.5 max-w-130 text-[#3d3b3b]`}>
+        <p data-rv className={`${BODY} mb-3.5 max-w-130 text-(--lp-soft)`}>
           <Bi
             ro="Spune-mi să anulez o oră: sun pacientul, îl reprogramez în prima ta fereastră, îți actualizez calendarul. Gata — fără să ridici un deget."
             en="Tell me to cancel a slot: I call the patient, reschedule them into your next opening, update your calendar. Done — without you lifting a finger."
           />
         </p>
-        <p data-rv className={`${BODY} max-w-130 text-[#616060]`}>
+        <p data-rv className={`${BODY} max-w-130 text-(--lp-muted)`}>
           <Bi
             ro="Un singur deget, de fapt: fiecare acțiune se execută doar după confirmarea ta explicită."
             en="One finger, actually: every action runs only after your explicit confirmation."
@@ -410,7 +415,7 @@ export function CostSection() {
             en="All of this — at a fraction of the cost."
           />
         </h2>
-        <p data-rv className={`${BODY} max-w-130 text-[#3d3b3b]`}>
+        <p data-rv className={`${BODY} max-w-130 text-(--lp-soft)`}>
           <Bi
             ro="Tot ce ar face o recepție, un scrib și un coordonator — mereu treaz, fără concedii, fără fluctuație de personal — la o fracțiune din costul acelor angajări."
             en="Everything a front desk, a scribe and a coordinator would do — always awake, no leave, no staff turnover — at a fraction of what those hires cost."
@@ -492,19 +497,19 @@ function PriceCard({
       {featured && (
         <span
           aria-hidden
-          className="absolute -top-px -left-px h-3.5 w-3.5 border-t-2 border-l-2 border-[#4a6af6]"
+          className="absolute -top-px -left-px h-3.5 w-3.5 border-t-2 border-l-2 border-(--lp-primary)"
         />
       )}
-      <div className="mb-4 font-mono text-[11px] tracking-[0.06em] uppercase text-[#9e9e9e]">
+      <div className="mb-4 font-mono text-[11px] tracking-[0.06em] uppercase text-(--lp-faint)">
         {tier}
       </div>
       <div className="font-sans text-5xl font-semibold tracking-[-0.02em] text-white">
         {price}
-        <span className="text-base font-normal text-[#9e9e9e]">
+        <span className="text-base font-normal text-(--lp-faint)">
           <Bi ro=" /lună" en=" /mo" />
         </span>
       </div>
-      <p className="mt-4 mb-6 font-mono text-[13px] leading-relaxed text-[#9e9e9e]">
+      <p className="mt-4 mb-6 font-mono text-[13px] leading-relaxed text-(--lp-faint)">
         <Bi ro={blurbRo} en={blurbEn} />
       </p>
       <ArrowLink href="/sign-up" variant={featured ? "primary" : "light"} block>
@@ -560,7 +565,7 @@ export function PricingSection() {
         </div>
         <p
           data-rv
-          className="mt-4 font-mono text-[11px] tracking-wider uppercase text-[#9e9e9e]"
+          className="mt-4 font-mono text-[11px] tracking-wider uppercase text-(--lp-faint)"
         >
           <Bi
             ro="Pe clinică, lunar. Fiecare medic invitat primește propriul asistent — tarif per loc, la nivelul clinicii."
@@ -613,7 +618,7 @@ export function HireSection({
       data-narr-ro={NARRATOR["s-cta"].ro}
       data-narr-en={NARRATOR["s-cta"].en}
       data-narr-clip="s-cta"
-      className="relative flex min-h-screen flex-col items-center justify-center bg-white px-8 pt-35 pb-30 text-center"
+      className="relative flex min-h-screen flex-col items-center justify-center bg-(--lp-surface) px-8 pt-35 pb-30 text-center"
     >
       <div className="relative mb-2.5 flex items-center justify-center">
         <div
@@ -621,7 +626,7 @@ export function HireSection({
           className="absolute h-90 w-90 max-w-[86vw]"
           style={{
             backgroundImage:
-              "radial-gradient(#dedcda 1.2px, transparent 1.2px)",
+              "radial-gradient(var(--lp-hairline) 1.2px, transparent 1.2px)",
             backgroundSize: "9px 9px",
           }}
         />
@@ -630,14 +635,14 @@ export function HireSection({
       </div>
       <h2
         data-split
-        className="mt-7 mb-5 max-w-205 font-sans text-[clamp(38px,5.4vw,68px)] font-bold leading-[1.04] tracking-[-0.03em] text-black"
+        className="mt-7 mb-5 max-w-205 font-sans text-[clamp(38px,5.4vw,68px)] font-bold leading-[1.04] tracking-[-0.03em] text-(--lp-ink)"
       >
         <Bi
           ro="Mulțumesc că m-ai ascultat."
           en="Thank you for hearing me out."
         />
       </h2>
-      <p data-rv className={`${BODY} mb-3 max-w-155 text-[#3d3b3b]`}>
+      <p data-rv className={`${BODY} mb-3 max-w-155 text-(--lp-soft)`}>
         <Bi
           ro="Dă-mi postul și promit că nu te dezamăgesc: pleci acasă la o oră normală, iar pacienții tăi se simt mai îngrijiți ca oricând."
           en="Give me the job and I promise you won’t be disappointed: you leave at a normal hour, and your patients feel more cared for than ever."
@@ -645,7 +650,7 @@ export function HireSection({
       </p>
       <p
         data-rv
-        className="mb-7.5 font-sans text-[22px] font-semibold tracking-[-0.01em] text-black"
+        className="mb-7.5 font-sans text-[22px] font-semibold tracking-[-0.01em] text-(--lp-ink)"
       >
         <Bi ro="Deci — cum îmi vei spune?" en="So — what will you name me?" />
       </p>
@@ -656,16 +661,19 @@ export function HireSection({
           onChange={(e) => onNameChange(e.target.value)}
           placeholder={lang === "ro" ? "Scrie-mi numele…" : "Type my name…"}
           aria-label={lang === "ro" ? "Numele asistentului" : "Assistant name"}
-          className="box-border h-13 w-60 border border-ink bg-white px-4.5 font-mono text-sm text-ink outline-[#005fcc] placeholder:text-[#9e9e9e]"
+          className="box-border h-13 w-60 border border-(--lp-line) bg-(--lp-surface) px-4.5 font-mono text-sm text-(--lp-ink) outline-[#005fcc] placeholder:text-(--lp-faint)"
         />
         <ArrowLink href="/sign-up" className="h-13 px-6">
           <Bi ro="Angajează-mă" en="Hire me" />
+        </ArrowLink>
+        <ArrowLink href="/demo" variant="ghost" className="ml-3 h-13 px-6">
+          <Bi ro="Programează demo" en="Book a demo" />
         </ArrowLink>
       </div>
       <p
         id="hire-react"
         aria-live="polite"
-        className="mt-5.5 min-h-5 font-mono text-[13px] text-[#4a6af6] transition-all duration-500"
+        className="mt-5.5 min-h-5 font-mono text-[13px] text-(--lp-primary) transition-all duration-500"
         style={{
           opacity: reacted ? 1 : 0,
           transform: reacted ? "translateY(0)" : "translateY(8px)",
@@ -679,13 +687,13 @@ export function HireSection({
             ro={
               <>
                 Ne-am înțeles. De azi, îmi spui{" "}
-                <span className="font-semibold text-ink">{name.trim()}</span>.
+                <span className="font-semibold text-(--lp-ink)">{name.trim()}</span>.
               </>
             }
             en={
               <>
                 It&rsquo;s settled. From today, you call me{" "}
-                <span className="font-semibold text-ink">{name.trim()}</span>.
+                <span className="font-semibold text-(--lp-ink)">{name.trim()}</span>.
               </>
             }
           />
@@ -693,7 +701,7 @@ export function HireSection({
       </p>
       <p
         data-rv
-        className="mt-9 max-w-140 font-mono text-[11px] tracking-wider uppercase text-[#9e9e9e]"
+        className="mt-9 max-w-140 font-mono text-[11px] tracking-wider uppercase text-(--lp-faint)"
       >
         <Bi
           ro="Ai o clinică? Invită fiecare medic — fiecare primește propriul asistent, cu numele lui."
@@ -711,7 +719,7 @@ export function HireSection({
 // square, ink-bordered language.
 export function LanguageToggle({ onDark = false }: { onDark?: boolean }) {
   const lang = useLandingLang();
-  const border = onDark ? "border-[#3d3b3b]" : "border-ink";
+  const border = onDark ? "border-[#3d3b3b]" : "border-(--lp-line)";
   return (
     <div className={`flex border ${border}`}>
       {(["ro", "en"] as const).map((l) => (
@@ -726,11 +734,11 @@ export function LanguageToggle({ onDark = false }: { onDark?: boolean }) {
           } ${
             lang === l
               ? onDark
-                ? "bg-white text-ink"
+                ? "bg-(--lp-surface) text-(--lp-ink)"
                 : "bg-ink text-white"
               : onDark
-                ? "bg-transparent text-[#9e9e9e] hover:bg-[#2c2c2c]"
-                : "bg-transparent text-ink hover:bg-[#f2f0ee]"
+                ? "bg-transparent text-(--lp-faint) hover:bg-[#2c2c2c]"
+                : "bg-transparent text-(--lp-ink) hover:bg-(--lp-panel)"
           }`}
         >
           {l}
@@ -750,15 +758,15 @@ function useMounted() {
   );
 }
 
-// App light/dark switch — sits beside the language toggle in the footer so a
-// visitor can pick their preferred theme before signing in. The landing is
-// fixed-light and doesn't restyle; this writes the app-wide preference
-// (theme-provider) the practice UI reads after sign-in. Mirrors
-// LanguageToggle's square, ink-bordered language with Sun/Moon icons.
+// Light/dark switch — sits beside the language toggle in the footer. It
+// writes the app-wide preference (theme-provider toggles `.dark` on <html>),
+// which now restyles the landing itself via its --lp-* palette AND carries
+// into the practice UI after sign-in. Mirrors LanguageToggle's square,
+// ink-bordered layout with Sun/Moon icons.
 export function ThemeToggle({ onDark = false }: { onDark?: boolean }) {
   const { theme, setTheme } = useTheme();
   const mounted = useMounted();
-  const border = onDark ? "border-[#3d3b3b]" : "border-ink";
+  const border = onDark ? "border-[#3d3b3b]" : "border-(--lp-line)";
   const options = [
     { value: "light" as Theme, label: "Luminos", icon: Sun },
     { value: "dark" as Theme, label: "Întunecat", icon: Moon },
@@ -779,11 +787,11 @@ export function ThemeToggle({ onDark = false }: { onDark?: boolean }) {
             } ${
               active
                 ? onDark
-                  ? "bg-white text-ink"
+                  ? "bg-(--lp-surface) text-(--lp-ink)"
                   : "bg-ink text-white"
                 : onDark
-                  ? "bg-transparent text-[#9e9e9e] hover:bg-[#2c2c2c]"
-                  : "bg-transparent text-ink hover:bg-[#f2f0ee]"
+                  ? "bg-transparent text-(--lp-faint) hover:bg-[#2c2c2c]"
+                  : "bg-transparent text-(--lp-ink) hover:bg-(--lp-panel)"
             }`}
           >
             <Icon className="size-3.5" />
@@ -796,7 +804,7 @@ export function ThemeToggle({ onDark = false }: { onDark?: boolean }) {
 
 export function LandingNav() {
   return (
-    <nav className="fixed top-0 right-0 left-0 z-100 box-border flex h-16 items-center justify-between gap-4 border-b border-[#dedcda] bg-white/72 px-8 backdrop-blur-xl">
+    <nav className="fixed top-0 right-0 left-0 z-100 box-border flex h-16 items-center justify-between gap-4 border-b border-(--lp-hairline) bg-(--lp-nav) px-8 backdrop-blur-xl">
       <a href="#s-intro" className="flex items-center">
         <Image
           src="/assets/logo-wordmark.svg"
@@ -807,25 +815,30 @@ export function LandingNav() {
         />
       </a>
       <div className="hidden items-center gap-7 font-mono text-xs tracking-[0.04em] uppercase md:flex">
-        <a href="#s-not" className="px-0.5 py-1 text-ink hover:bg-[#f2f0ee]">
+        <a href="#s-not" className="px-0.5 py-1 text-(--lp-ink) hover:bg-(--lp-panel)">
           <Bi ro="Ce nu sunt" en="About me" />
         </a>
         <a
           href="#s-journey"
-          className="px-0.5 py-1 text-ink hover:bg-[#f2f0ee]"
+          className="px-0.5 py-1 text-(--lp-ink) hover:bg-(--lp-panel)"
         >
           <Bi ro="Ce știu să fac" en="What I can do" />
         </a>
         <a
           href="#s-pricing"
-          className="px-0.5 py-1 text-ink hover:bg-[#f2f0ee]"
+          className="px-0.5 py-1 text-(--lp-ink) hover:bg-(--lp-panel)"
         >
           <Bi ro="Salariul meu" en="My salary" />
         </a>
       </div>
-      <ArrowLink href="/sign-in" className="px-4 py-2">
-        <Bi ro="Autentifica-te" en="Sign in" />
-      </ArrowLink>
+      <div className="flex items-center gap-2">
+        <ArrowLink href="/demo" variant="ghost" className="px-4 py-2">
+          <Bi ro="Programează demo" en="Book a demo" />
+        </ArrowLink>
+        <ArrowLink href="/sign-in" className="px-4 py-2">
+          <Bi ro="Autentifica-te" en="Sign in" />
+        </ArrowLink>
+      </div>
     </nav>
   );
 }
@@ -843,7 +856,7 @@ export function LandingFooter() {
               height={26}
               className="mb-4"
             />
-            <p className="max-w-85 font-mono text-xs leading-relaxed text-[#9e9e9e]">
+            <p className="max-w-85 font-mono text-xs leading-relaxed text-(--lp-faint)">
               <Bi
                 ro="Mai mult timp cu pacientul."
                 en="More time with the patient."
@@ -852,7 +865,7 @@ export function LandingFooter() {
           </div>
           <div className="flex gap-16 font-mono text-[11px] tracking-wider uppercase">
             <div className="flex flex-col gap-2.5">
-              <span className="text-[#616060]">
+              <span className="text-(--lp-muted)">
                 <Bi ro="Produs" en="Product" />
               </span>
               <a href="#s-scribe" className="text-white hover:underline">
@@ -869,7 +882,7 @@ export function LandingFooter() {
               </a>
             </div>
             <div className="flex flex-col gap-2.5">
-              <span className="text-[#616060]">
+              <span className="text-(--lp-muted)">
                 <Bi ro="Companie" en="Company" />
               </span>
               <a href="#s-hire" className="text-white hover:underline">
@@ -881,7 +894,7 @@ export function LandingFooter() {
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-6 font-mono text-[10px] tracking-wider uppercase text-[#616060]">
+        <div className="flex flex-wrap items-center justify-between gap-4 pt-6 font-mono text-[10px] tracking-wider uppercase text-(--lp-muted)">
           <span className="max-w-125">
             <Bi
               ro="Meddo este un asistent automat. Decizia clinică aparține, întotdeauna, medicului."

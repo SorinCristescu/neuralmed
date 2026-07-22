@@ -26,10 +26,10 @@ import {
 import "./landing.css";
 
 // The Meddo landing (docs/NeuralMed-Landing-Page-&-Application): the
-// assistant applies for a job at your practice. Fixed-light marketing page —
-// deliberately independent of the app theme. Language and sound are DOM
-// attributes on this root; landing.css switches the copy, motion.ts drives
-// the choreography.
+// assistant applies for a job at your practice. Theme-aware via the scoped
+// --lp-* palette in landing.css (light + `.dark` overrides, flipped by the
+// footer Sun/Moon toggle). Language and sound are DOM attributes on this
+// root; landing.css switches the copy, motion.ts drives the choreography.
 
 export function Landing() {
   const rootRef = React.useRef<HTMLDivElement>(null);
@@ -54,7 +54,7 @@ export function Landing() {
       ref={rootRef}
       data-lang={lang}
       data-sound="off"
-      className="bg-white text-black"
+      className="bg-(--lp-bg) text-(--lp-ink)"
       style={{ overflowX: "clip" }}
     >
       <CharacterRig />

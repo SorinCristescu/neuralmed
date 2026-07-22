@@ -17,6 +17,8 @@ export type DemoBookingInput = {
   contactName: string;
   email: string;
   phone: string | null;
+  address: string | null;
+  city: string | null;
   preferredWindow: string | null;
   message: string | null;
 };
@@ -40,6 +42,8 @@ export async function createDemoBooking(
       contactName: input.contactName.trim(),
       email: input.email.trim().toLowerCase(),
       phone: input.phone?.trim() || null,
+      address: input.address?.trim() || null,
+      city: input.city?.trim() || null,
       preferredWindow: input.preferredWindow?.trim() || null,
       message: input.message?.trim() || null,
     })
@@ -76,6 +80,8 @@ export type DemoBookingRow = {
   contactName: string;
   email: string;
   phone: string | null;
+  address: string | null;
+  city: string | null;
   preferredWindow: string | null;
   message: string | null;
   status: string;
@@ -95,6 +101,8 @@ export async function listDemoBookings(): Promise<DemoBookingRow[]> {
     contactName: r.contactName,
     email: r.email,
     phone: r.phone,
+    address: r.address,
+    city: r.city,
     preferredWindow: r.preferredWindow,
     message: r.message,
     status: r.status,

@@ -9,16 +9,16 @@ import {
 
 describe("onboarding state machine (FR-001)", () => {
   it("advances strictly one step forward", () => {
-    expect(nextState("created")).toBe("team");
-    expect(nextState("team")).toBe("forms");
-    expect(nextState("forms")).toBe("operational");
+    expect(nextState("created")).toBe("contact");
+    expect(nextState("contact")).toBe("team");
+    expect(nextState("team")).toBe("operational");
     expect(nextState("operational")).toBe("active");
     expect(nextState("active")).toBeNull();
   });
 
   it("rejects skips and backward moves", () => {
-    expect(canAdvance("created", "team")).toBe(true);
-    expect(canAdvance("created", "forms")).toBe(false); // skip
+    expect(canAdvance("created", "contact")).toBe(true);
+    expect(canAdvance("created", "team")).toBe(false); // skip
     expect(canAdvance("team", "created")).toBe(false); // backward
     expect(canAdvance("operational", "team")).toBe(false);
     expect(canAdvance("active", "active")).toBe(false);

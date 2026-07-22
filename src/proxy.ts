@@ -29,13 +29,9 @@ const isPracticeRoute = createRouteMatcher([
 // row), NOT by an active practice org, so the org-gate below must NOT run for
 // these routes. Membership authorization is a DB round-trip and belongs in
 // src/app/(platform)/layout.tsx (getPlatformContext, fail closed) — the edge
-// only enforces "signed in". Routes never overlap the practice matcher.
-const isPlatformRoute = createRouteMatcher([
-  "/today(.*)",
-  "/clients(.*)",
-  "/users(.*)",
-  "/platform(.*)", // reserved namespace for later-milestone pages
-]);
+// only enforces "signed in". Every platform page lives under /platform/*, so
+// one matcher covers the whole plane and it never overlaps the practice paths.
+const isPlatformRoute = createRouteMatcher(["/platform(.*)"]);
 
 // The (patient) portal (TASK-059): signed-in Clerk session (magic-link/email
 // per dashboard config), NO org — the own-data patient RLS context (0032)

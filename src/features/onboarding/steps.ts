@@ -1,15 +1,16 @@
 // Onboarding wizard state machine (TASK-025, FR-001). The persisted
-// `practices.onboarding_state` names the step the practice is ON:
-//   created → account step, team → team step, forms → forms step,
-//   operational → operational step, active → done.
-// Movement is strictly one step forward at a time (resume = render the
-// stored state); no skipping, no going back via state (the UI can revisit
-// completed steps read-only later if needed).
+// `practices.onboarding_state` names the FURTHEST step the practice has
+// reached (the resume point):
+//   created → cabinet data, contact → address/phone/email, team → team,
+//   operational → schedule & services, active → done.
+// `onboarding_state` only ever moves one step forward at a time (the frontier);
+// the wizard UI lets the admin navigate Back/Next freely among reached steps
+// and commits the whole setup with "Creează cabinetul" on the last step.
 
 export const ONBOARDING_STATES = [
   "created",
+  "contact",
   "team",
-  "forms",
   "operational",
   "active",
 ] as const;
@@ -17,8 +18,8 @@ export type OnboardingState = (typeof ONBOARDING_STATES)[number];
 
 export const STEP_LABELS: Record<OnboardingState, string> = {
   created: "Date cabinet",
+  contact: "Adresă și contact",
   team: "Echipă",
-  forms: "Formulare",
   operational: "Program și servicii",
   active: "Activ",
 };

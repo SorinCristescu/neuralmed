@@ -178,6 +178,8 @@ describe("platform W5", () => {
       contactName: "Dr. Interesat",
       email,
       phone: null,
+      address: null,
+      city: "București",
       preferredWindow: "marți după 14",
       message: null,
     });
@@ -188,8 +190,8 @@ describe("platform W5", () => {
     expect(mine?.status).toBe("new");
 
     // Flood guard: 3 requests/day per email.
-    await createDemoBooking({ practiceName: name, contactName: "X", email, phone: null, preferredWindow: null, message: null });
-    await createDemoBooking({ practiceName: name, contactName: "X", email, phone: null, preferredWindow: null, message: null });
+    await createDemoBooking({ practiceName: name, contactName: "X", email, phone: null, address: null, city: null, preferredWindow: null, message: null });
+    await createDemoBooking({ practiceName: name, contactName: "X", email, phone: null, address: null, city: null, preferredWindow: null, message: null });
     expect(await demoFloodCheck(email)).toBe(false);
     expect(await demoFloodCheck(`altul-${email}`)).toBe(true);
   });

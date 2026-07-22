@@ -331,6 +331,8 @@ export const demoBookings = tier1.table(
     contactName: varchar("contact_name", { length: 160 }).notNull(),
     email: varchar("email", { length: 255 }).notNull(),
     phone: varchar("phone", { length: 32 }),
+    address: varchar("address", { length: 300 }),
+    city: varchar("city", { length: 80 }),
     preferredWindow: varchar("preferred_window", { length: 200 }),
     message: varchar("message", { length: 2000 }),
     status: varchar("status", { length: 12 }).notNull().default("new"),
@@ -771,6 +773,18 @@ export const assistantConfig = tier1.table("assistant_config", {
   spokenPhi: boolean("spoken_phi").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Assistant voice catalog (0049) — platform reference data managed by the
+// superAdmin; assistant_config.voice_id references voice_id here.
+export const voices = tier1.table("voices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  voiceId: varchar("voice_id", { length: 64 }).notNull().unique(),
+  name: varchar("name", { length: 80 }).notNull(),
+  gender: varchar("gender", { length: 10 }).notNull(),
+  description: varchar("description", { length: 255 }).notNull().default(""),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 // Web Push (VAPID) subscription endpoints (0034, TASK-063) — tier1, non-PHI.

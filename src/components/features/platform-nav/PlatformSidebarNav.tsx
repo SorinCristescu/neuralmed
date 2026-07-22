@@ -37,9 +37,9 @@ type NavItem = {
 // Rapoarte, Notificări, Programări) are added here as each
 // milestone lands — no empty pages scaffolded ahead of time.
 const PLATFORM_NAV: NavItem[] = [
-  { href: "/today", label: "Azi", icon: LayoutDashboard, show: () => true },
-  { href: "/clients", label: "Clienți", icon: Building2, show: (c) => c.clients },
-  { href: "/users", label: "Utilizatori", icon: Users, show: (c) => c.users },
+  { href: "/platform/today", label: "Azi", icon: LayoutDashboard, show: () => true },
+  { href: "/platform/clients", label: "Clienți", icon: Building2, show: (c) => c.clients },
+  { href: "/platform/users", label: "Utilizatori", icon: Users, show: (c) => c.users },
   { href: "/platform/databases", label: "Baze de date", icon: Database, show: (c) => c.databases },
   { href: "/platform/campaigns", label: "Campanii", icon: Megaphone, show: (c) => c.campaigns },
   { href: "/platform/billing", label: "Facturare", icon: CreditCard, show: (c) => c.billing },

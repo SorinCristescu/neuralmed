@@ -48,7 +48,7 @@ export async function upsertPractice(params: {
       await notifyPlatformStaff({
         title: "NeuralMed HQ",
         body: "Cabinet nou înscris — vezi Clienți.",
-        url: "/clients",
+        url: "/platform/clients",
       });
     } catch (err) {
       console.error(

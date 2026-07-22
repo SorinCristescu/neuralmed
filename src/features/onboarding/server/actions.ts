@@ -10,6 +10,7 @@ import {
   setMemberClinicalRoleForContext,
 } from "@/features/onboarding/server/members";
 import { SPECIALTY_VALUES } from "@/features/onboarding/specialties";
+import { isValidRoPhone } from "@/features/platform/demoSchema";
 import {
   canAdvance,
   ONBOARDING_STATES,
@@ -62,7 +63,14 @@ export async function getOnboarding() {
     ok: true as const,
     data: {
       state: practice.onboardingState as OnboardingState,
-      practice: { name: practice.name, specialty: practice.specialty },
+      practice: {
+        name: practice.name,
+        specialty: practice.specialty,
+        phone: practice.contactPhone ?? "",
+        email: practice.contactEmail ?? "",
+        city: practice.city ?? "",
+        address: practice.addressLine ?? "",
+      },
       team: team.map((m) => ({
         id: m.id,
         displayName: m.displayName,
@@ -76,7 +84,10 @@ export async function getOnboarding() {
   };
 }
 
-// Account step: practice profile (name + primary specialty), then → team.
+// Step 1 (Date cabinet): practice name + primary specialty. Contact/postal
+// data lives in its own step (saveContactStep). Saves are advance-free — the
+// wizard drives Back/Next and bumps the frontier via advanceOnboarding — so a
+// step can be revisited and re-saved without a state conflict.
 const accountSchema = z.object({
   name: z.string().trim().min(2, "Numele cabinetului este obligatoriu.").max(255),
   specialty: z.enum(SPECIALTY_VALUES),
@@ -112,7 +123,40 @@ export async function saveAccountStep(params: z.infer<typeof accountSchema>) {
     // Cosmetic sync — tier1 already holds the truth for the app.
   }
 
-  return advanceOnboarding({ to: "team" });
+  return { ok: true as const, data: {} };
+}
+
+// Step 2 (Adresă și contact): the practice's own business contact data
+// (non-PHI) → the 0026 contact columns. Advance-free, like saveAccountStep.
+const contactSchema = z.object({
+  phone: z
+    .string()
+    .trim()
+    .refine(isValidRoPhone, "Număr de telefon invalid (ex.: 0722 123 456)."),
+  email: z.email("Adresă de email invalidă.").max(255),
+  city: z.string().trim().min(2, "Orașul este obligatoriu.").max(120),
+  address: z.string().trim().min(3, "Adresa este obligatorie.").max(255),
+});
+
+export async function saveContactStep(params: z.infer<typeof contactSchema>) {
+  const parsed = contactSchema.safeParse(params);
+  if (!parsed.success) {
+    return fail("VALIDATION", parsed.error.issues[0]?.message ?? "Date invalide.");
+  }
+  const { ctx } = await requireAdmin();
+  if (!ctx) return fail("FORBIDDEN", "Doar administratorul configurează cabinetul.");
+
+  await db1
+    .update(practices)
+    .set({
+      contactPhone: parsed.data.phone,
+      contactEmail: parsed.data.email,
+      city: parsed.data.city,
+      addressLine: parsed.data.address,
+    })
+    .where(eq(practices.id, ctx.practiceId));
+
+  return { ok: true as const, data: {} };
 }
 
 // onboarding.inviteMember — Clerk org invitation; physicians carry their
@@ -301,26 +345,6 @@ export async function advanceOnboarding(params: z.infer<typeof advanceSchema>) {
   const from = practice.onboardingState as OnboardingState;
   if (!canAdvance(from, parsed.data.to)) {
     return fail("CONFLICT", "Pașii se parcurg în ordine.");
-  }
-
-  // Forms-step gate (TASK-026, FR-001): the practice can't go operational
-  // without at least one PUBLISHED clinical-note template — the scribe has
-  // no extraction contract otherwise.
-  if (parsed.data.to === "operational") {
-    const published = await db1.query.formTemplates.findFirst({
-      where: (t, { and: all, eq: is, gt }) =>
-        all(
-          is(t.practiceId, ctx.practiceId),
-          is(t.kind, "clinical_note"),
-          gt(t.currentVersion, 0),
-        ),
-    });
-    if (!published) {
-      return fail(
-        "CONFLICT",
-        "Publicați mai întâi cel puțin o notă clinică (din document, șablon sau construită manual).",
-      );
-    }
   }
 
   await db1

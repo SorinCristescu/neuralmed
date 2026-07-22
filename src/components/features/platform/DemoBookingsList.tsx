@@ -56,6 +56,11 @@ export function DemoBookingsList({ initial }: { initial: DemoBookingRow[] }) {
                 {r.preferredWindow ? ` · ${r.preferredWindow}` : ""} ·{" "}
                 {new Date(r.createdAt).toLocaleDateString("ro-RO")}
               </p>
+              {(r.address || r.city) && (
+                <p className="font-mono text-[11px] text-faint">
+                  {[r.address, r.city].filter(Boolean).join(", ")}
+                </p>
+              )}
               {r.message && <p className="text-sm text-muted-foreground">{r.message}</p>}
             </div>
             <div className="flex gap-1">

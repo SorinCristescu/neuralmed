@@ -48,10 +48,10 @@ export function SectionChip({
 }) {
   return (
     <span className="inline-flex h-7 items-stretch font-mono text-xs font-medium uppercase tracking-[0.04em]">
-      <span className="flex items-center bg-[#4a6af6] px-2 text-white">
+      <span className="flex items-center bg-(--lp-primary) px-2 text-white">
         {number}
       </span>
-      <span className="flex items-center bg-[#dedcda] px-3 text-[#202020]">
+      <span className="flex items-center bg-(--lp-surface-deep) px-3 text-(--lp-ink)">
         <Bi ro={labelRo} en={labelEn} />
       </span>
     </span>
@@ -71,12 +71,12 @@ export function Stat({
     <div className="relative border-t border-[#3d3b3b] pt-5">
       <span
         aria-hidden
-        className="absolute -top-px left-0 h-3.5 w-3.5 border-t-2 border-l-2 border-[#4a6af6]"
+        className="absolute -top-px left-0 h-3.5 w-3.5 border-t-2 border-l-2 border-(--lp-primary)"
       />
       <div className="font-sans text-5xl font-bold tracking-[-0.02em] text-white">
         {value}
       </div>
-      <p className="mt-3 max-w-72 font-mono text-xs leading-relaxed tracking-[0.04em] uppercase text-[#9e9e9e]">
+      <p className="mt-3 max-w-72 font-mono text-xs leading-relaxed tracking-[0.04em] uppercase text-(--lp-faint)">
         <Bi ro={labelRo} en={labelEn} />
       </p>
     </div>
@@ -104,11 +104,11 @@ export function ArrowLink({
       className={cn(
         "group inline-flex items-center justify-center gap-0 px-5 py-3 font-mono text-xs font-medium uppercase tracking-[0.04em] transition-colors duration-150 ease-out outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#005fcc]",
         variant === "primary" &&
-          "bg-[#4a6af6] text-white hover:bg-[#3d55d8] active:bg-[#3448b8]",
+          "bg-(--lp-primary) text-white hover:bg-(--lp-primary-hover) active:bg-(--lp-primary-active)",
         variant === "light" &&
-          "bg-white text-[#202020] hover:bg-[#f2f0ee] active:bg-[#dedcda]",
+          "bg-(--lp-surface) text-(--lp-ink) hover:bg-(--lp-panel) active:bg-(--lp-surface-deep)",
         variant === "ghost" &&
-          "border border-[#202020] bg-white text-[#202020] hover:bg-[#f2f0ee]",
+          "border border-(--lp-line) bg-(--lp-surface) text-(--lp-ink) hover:bg-(--lp-panel)",
         block && "flex w-full",
         className,
       )}
@@ -128,10 +128,10 @@ export function ArrowLink({
 // corner-bracket markers, 2px L-strokes at the top-left).
 export function DiagramFrame({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative border border-dashed border-[#c5c2bd] bg-white p-7">
+    <div className="relative border border-dashed border-(--lp-hairline) bg-(--lp-surface) p-7">
       <span
         aria-hidden
-        className="absolute -top-px -left-px h-3.5 w-3.5 border-t-2 border-l-2 border-[#4a6af6]"
+        className="absolute -top-px -left-px h-3.5 w-3.5 border-t-2 border-l-2 border-(--lp-primary)"
       />
       {/* Illustration rendered 25% larger than the plate, centered. Transform
           (not width) so the dashed frame keeps its size and only the artwork

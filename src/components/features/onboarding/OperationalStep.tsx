@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 
 import { NMButton } from "@/components/nm/button";
 import { NMField, NMInput, NMLabel } from "@/components/nm/input";
@@ -196,9 +196,11 @@ function TemplateSelect({
 export function OperationalStep({
   data,
   onDone,
+  onBack,
 }: {
   data: OperationalData;
   onDone: () => void;
+  onBack: () => void;
 }) {
   const router = useRouter();
   const [pending, setPending] = React.useState(false);
@@ -402,9 +404,14 @@ export function OperationalStep({
       </section>
 
       <div className="border-t border-border-muted pt-4">
-        <NMButton type="button" disabled={pending} onClick={handleFinish}>
-          {pending ? "Se finalizează…" : "Finalizează configurarea"}
-        </NMButton>
+        <div className="flex flex-wrap items-center gap-3">
+          <NMButton type="button" variant="ghost" size="sm" onClick={onBack}>
+            <ArrowLeft aria-hidden /> Înapoi
+          </NMButton>
+          <NMButton type="button" disabled={pending} onClick={handleFinish}>
+            {pending ? "Se creează…" : "Creează cabinetul"}
+          </NMButton>
+        </div>
         <p className="mt-2 font-mono text-xs text-faint">
           Necesare: program salvat pentru fiecare medic și cel puțin un tip de
           vizită.

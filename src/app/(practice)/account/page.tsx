@@ -10,6 +10,7 @@ import { useReportBreadcrumbTab } from "@/components/features/nav/breadcrumb-tab
 import { readClerkError } from "@/components/features/org/create-cabinet-form";
 import { DeclarePhysicianDialog } from "@/components/features/org/DeclarePhysicianDialog";
 import { NMButton } from "@/components/nm/button";
+import { NMCombobox } from "@/components/nm/combobox";
 import {
   NMDialog,
   NMDialogContent,
@@ -19,6 +20,7 @@ import {
   NMDialogTrigger,
 } from "@/components/nm/dialog";
 import { NMField, NMInput, NMLabel } from "@/components/nm/input";
+import { NMPhoneInput } from "@/components/nm/phone-input";
 import {
   NMSelect,
   NMSelectContent,
@@ -33,6 +35,11 @@ import {
   NMTabsTrigger,
 } from "@/components/nm/tabs";
 import {
+  getCabinetProfile,
+  updateCabinetProfile,
+  type CabinetProfile,
+} from "@/features/accounts/server/cabinet-profile";
+import {
   getOnboarding,
   inviteTeamMember,
   setMemberAdmin,
@@ -42,6 +49,7 @@ import {
   SPECIALTIES,
   type SpecialtyValue,
 } from "@/features/onboarding/specialties";
+import { CITIES, isValidRoPhone } from "@/features/platform/demoSchema";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -264,6 +272,154 @@ function MemberRow({
       </td>
       {canManage && <td className="py-2.5 text-right" />}
     </tr>
+  );
+}
+
+// Cabinet business profile (specialty + contact/postal address) on
+// tier1.practices. View-only for non-admins; admins edit and save. Loads its
+// own data so the page's Clerk-driven name/logo block stays independent.
+function CabinetProfileForm() {
+  const [profile, setProfile] = React.useState<CabinetProfile | null>(null);
+  const [saving, setSaving] = React.useState(false);
+
+  React.useEffect(() => {
+    getCabinetProfile().then((r) => {
+      if (r.ok) setProfile(r.data);
+    });
+  }, []);
+
+  if (!profile) {
+    return (
+      <p className="font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
+        Se încarcă datele cabinetului…
+      </p>
+    );
+  }
+
+  const editable = profile.canManage;
+  const patch = (p: Partial<CabinetProfile>) =>
+    setProfile((cur) => (cur ? { ...cur, ...p } : cur));
+
+  const canSubmit =
+    isValidRoPhone(profile.phone) &&
+    /^\S+@\S+\.\S+$/.test(profile.email) &&
+    profile.city.trim().length >= 2 &&
+    profile.address.trim().length >= 3;
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    if (!profile || saving || !canSubmit) return;
+    setSaving(true);
+    try {
+      const result = await updateCabinetProfile({
+        specialty: profile.specialty as SpecialtyValue,
+        phone: profile.phone,
+        email: profile.email,
+        city: profile.city,
+        address: profile.address,
+        county: profile.county,
+        postalCode: profile.postalCode,
+      });
+      if (!result.ok) {
+        notify.error(result.message);
+        return;
+      }
+      notify.success("Datele cabinetului au fost salvate.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSave} className="grid gap-4 border-t border-border-muted pt-6">
+      <h2 className="font-sans text-xl font-semibold tracking-tight">
+        Datele cabinetului
+      </h2>
+
+      <div className="grid gap-2">
+        <NMLabel htmlFor="cab-specialty">Specialitatea principală</NMLabel>
+        <NMSelect
+          value={profile.specialty}
+          disabled={!editable}
+          onValueChange={(v) => patch({ specialty: v })}
+        >
+          <NMSelectTrigger id="cab-specialty" aria-label="Specialitate">
+            <NMSelectValue />
+          </NMSelectTrigger>
+          <NMSelectContent>
+            {SPECIALTIES.map((s) => (
+              <NMSelectItem key={s.value} value={s.value}>
+                {s.label}
+              </NMSelectItem>
+            ))}
+          </NMSelectContent>
+        </NMSelect>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <NMField label="Telefon" htmlFor="cab-phone">
+          <NMPhoneInput
+            id="cab-phone"
+            value={profile.phone}
+            disabled={!editable}
+            onChange={(v) => patch({ phone: v })}
+          />
+        </NMField>
+        <NMField label="Email" htmlFor="cab-email">
+          <NMInput
+            id="cab-email"
+            type="email"
+            value={profile.email}
+            disabled={!editable}
+            onChange={(e) => patch({ email: e.target.value })}
+          />
+        </NMField>
+        <NMField label="Oraș" htmlFor="cab-city">
+          <NMCombobox
+            id="cab-city"
+            options={CITIES}
+            value={profile.city}
+            onChange={(v) => patch({ city: v })}
+            disabled={!editable}
+            placeholder="Selectați orașul"
+            searchPlaceholder="Căutați orașul…"
+          />
+        </NMField>
+        <NMField label="Județ (opțional)" htmlFor="cab-county">
+          <NMInput
+            id="cab-county"
+            value={profile.county}
+            disabled={!editable}
+            onChange={(e) => patch({ county: e.target.value })}
+          />
+        </NMField>
+        <NMField label="Adresa cabinetului" htmlFor="cab-address">
+          <NMInput
+            id="cab-address"
+            value={profile.address}
+            disabled={!editable}
+            onChange={(e) => patch({ address: e.target.value })}
+            placeholder="ex.: Str. Exemplu 10"
+          />
+        </NMField>
+        <NMField label="Cod poștal (opțional)" htmlFor="cab-postal">
+          <NMInput
+            id="cab-postal"
+            value={profile.postalCode}
+            disabled={!editable}
+            onChange={(e) => patch({ postalCode: e.target.value })}
+          />
+        </NMField>
+      </div>
+
+      {editable && (
+        <div>
+          <NMButton type="submit" disabled={saving || !canSubmit}>
+            {saving ? "Se salvează…" : "Salvează"}
+          </NMButton>
+        </div>
+      )}
+    </form>
   );
 }
 
@@ -494,6 +650,8 @@ export default function OrganizationPage() {
                 </div>
               )}
             </form>
+
+            <CabinetProfileForm />
           </section>
         </NMTabsContent>
 
@@ -501,7 +659,7 @@ export default function OrganizationPage() {
           value="membri"
           className="flex flex-col gap-6 p-8 pt-6 [&>section:first-of-type]:border-t-0 [&>section:first-of-type]:pt-0"
         >
-          <section className="grid max-w-2xl gap-4">
+          <section className="grid gap-4">
             <div className="flex items-center justify-between gap-4">
               <h2 className="font-sans text-xl font-semibold tracking-tight">
                 Echipa organizației

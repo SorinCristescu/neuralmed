@@ -39,13 +39,13 @@ export function CharacterRig() {
         aria-hidden
         className="pointer-events-none fixed right-16 bottom-42 z-30 max-w-75 text-right opacity-0 transition-opacity duration-400"
       >
-        <div className="inline-block border border-dashed border-[#c5c2bd] bg-white px-3.5 py-2.5 font-mono text-[11px] leading-relaxed tracking-wider uppercase text-[#3d3b3b]">
+        <div className="inline-block border border-dashed border-(--lp-hairline) bg-(--lp-surface) px-3.5 py-2.5 font-mono text-[11px] leading-relaxed tracking-wider uppercase text-(--lp-soft)">
           <span id="narr-ro" data-l="ro" />
           <span id="narr-en" data-l="en" />
         </div>
         <div
           id="dock-line"
-          className="mt-2.5 ml-auto h-px w-0 border-t border-dashed border-[#c5c2bd]"
+          className="mt-2.5 ml-auto h-px w-0 border-t border-dashed border-(--lp-hairline)"
         />
       </div> */}
     </>

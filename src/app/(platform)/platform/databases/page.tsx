@@ -8,7 +8,9 @@ import { MedicinesTable } from "@/components/features/platform/MedicinesTable";
 import { LabTestsTable } from "@/components/features/platform/LabTestsTable";
 import { LabResyncButton } from "@/components/features/platform/LabResyncButton";
 import { DefaultTemplatesTable } from "@/components/features/platform/DefaultTemplatesTable";
+import { VoicesTable } from "@/components/features/platform/VoicesTable";
 import { listPlatformTemplates } from "@/features/platform/server/formTemplates";
+import { listVoicesWithUsage } from "@/features/assistant/server/voiceStore";
 import { getPlatformContext } from "@/lib/auth/platform-context";
 import { NMTabs, NMTabsContent, NMTabsList, NMTabsTrigger } from "@/components/nm/tabs";
 
@@ -30,13 +32,15 @@ const OUTCOME_LABEL: Record<string, string> = {
 
 export default async function PlatformDatabasesPage() {
   await requirePlatformCap("databases");
-  const [status, anomalies, labStatus, templates, platformCtx] = await Promise.all([
-    listSourceStatus(),
-    listOpenAnomalies(),
-    listLabSourceStatus(),
-    listPlatformTemplates(),
-    getPlatformContext(),
-  ]);
+  const [status, anomalies, labStatus, templates, voiceList, platformCtx] =
+    await Promise.all([
+      listSourceStatus(),
+      listOpenAnomalies(),
+      listLabSourceStatus(),
+      listPlatformTemplates(),
+      listVoicesWithUsage(),
+      getPlatformContext(),
+    ]);
   const anmdmr = status[0]; // ANMDMR is the only medicines source
   const labTotal = labStatus.reduce((sum, s) => sum + s.count, 0);
 
@@ -48,6 +52,7 @@ export default async function PlatformDatabasesPage() {
             <NMTabsTrigger value="formulare">Formulare</NMTabsTrigger>
             <NMTabsTrigger value="lab">Lab</NMTabsTrigger>
             <NMTabsTrigger value="medicamente">Medicamente</NMTabsTrigger>
+            <NMTabsTrigger value="voci">Voci</NMTabsTrigger>
           </NMTabsList>
 
           <NMTabsContent value="formulare" className="flex min-h-0 flex-1 flex-col">
@@ -115,6 +120,13 @@ export default async function PlatformDatabasesPage() {
             <section className="flex min-h-0 flex-1 flex-col gap-3">
               <MedicinesTable />
             </section>
+          </NMTabsContent>
+
+          <NMTabsContent value="voci" className="flex min-h-0 flex-1 flex-col pt-4">
+            <VoicesTable
+              voices={voiceList}
+              canEdit={!!platformCtx?.isSuperAdmin}
+            />
           </NMTabsContent>
         </NMTabs>
       </div>

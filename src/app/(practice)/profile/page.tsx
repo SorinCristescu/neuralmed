@@ -27,6 +27,7 @@ import {
   NMTabsList,
   NMTabsTrigger,
 } from "@/components/nm/tabs";
+import { VoicePreference } from "@/features/assistant/components/VoicePreference";
 import { notify } from "@/lib/toast";
 
 const TAB_LABELS: Record<string, string> = {
@@ -251,6 +252,11 @@ export default function ProfilePage() {
               <NMLabel>Limbă</NMLabel>
               <LanguageToggle />
             </div>
+          </section>
+
+          {/* Assistant voice — self-hides for non-physicians. */}
+          <section className="grid max-w-xl gap-4 border-t border-border-muted pt-6 empty:hidden">
+            <VoicePreference />
           </section>
         </NMTabsContent>
       </NMTabs>

@@ -6,19 +6,47 @@
    attributes on #meddo-root so a toggle never re-renders the page. */
 
 #meddo-root {
-  /* The landing is a fixed-light marketing page: it must render identically
-     whether the app theme is light or dark, so it reads from its own
-     palette instead of the theme-flipping app tokens. Values are the DS
-     palette verbatim (docs/design.md § Colors). */
-  --lp-ink: #202020;
-  --lp-ink-deep: #141414;
-  --lp-muted: #616060;
-  --lp-soft: #3d3b3b;
-  --lp-faint: #9e9e9e;
-  --lp-hairline: #c5c2bd;
-  --lp-hairline-soft: #dedcda;
-  --lp-panel: #f2f0ee;
+  /* The landing reads from its own scoped palette (not the app tokens) so
+     its brutalist-editorial character is controlled in one place. Light is
+     the DS warm-paper palette verbatim (docs/design.md § Colors); the dark
+     overrides below are a "night paper" of the same system — warm off-white
+     ink on near-black, indigo kept invariant (CTAs match in both themes).
+     Driven by the app-wide `.dark` class (theme-provider), which the footer
+     Sun/Moon toggle flips. */
+  --lp-bg: #ffffff; /* page background */
+  --lp-surface: #ffffff; /* nav, cards, white plates */
+  --lp-surface-deep: #dedcda; /* pressed / deeper surface */
+  --lp-panel: #f2f0ee; /* warm panel + hover fill */
+  --lp-nav: rgba(255, 255, 255, 0.72); /* translucent sticky nav */
+  --lp-ink: #202020; /* primary text + strong borders */
+  --lp-ink-deep: #141414; /* darkest bands */
+  --lp-soft: #3d3b3b; /* body text */
+  --lp-muted: #616060; /* secondary text */
+  --lp-faint: #9e9e9e; /* captions / hints */
+  --lp-hairline: #c5c2bd; /* hairline borders + dot texture */
+  --lp-line: #202020; /* ink borders */
+  --lp-primary: #4a6af6; /* brand indigo */
+  --lp-primary-hover: #3d55d8;
+  --lp-primary-active: #3448b8;
+}
+
+.dark #meddo-root {
+  --lp-bg: #141414;
+  --lp-surface: #202020;
+  --lp-surface-deep: #2c2c2c;
+  --lp-panel: #262626;
+  --lp-nav: rgba(20, 20, 20, 0.72);
+  --lp-ink: #f2f0ee;
+  --lp-ink-deep: #0d0d0d;
+  --lp-soft: #b8b5b2;
+  --lp-muted: #8c8987;
+  --lp-faint: #6b6b6b;
+  --lp-hairline: #3d3b3b;
+  --lp-line: #3d3b3b;
+  /* Indigo + its states stay put — the DS keeps CTAs identical across themes. */
   --lp-primary: #4a6af6;
+  --lp-primary-hover: #3d55d8;
+  --lp-primary-active: #3448b8;
 }
 
 html:has(#meddo-root) {

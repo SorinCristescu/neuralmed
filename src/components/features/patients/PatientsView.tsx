@@ -64,7 +64,7 @@ function NewPatientDialog() {
   return (
     <NMDialog open={open} onOpenChange={setOpen}>
       <NMDialogTrigger asChild>
-        <NMButton size="sm">
+        <NMButton className="shrink-0 whitespace-nowrap">
           <Plus aria-hidden /> Pacient nou
         </NMButton>
       </NMDialogTrigger>
@@ -153,27 +153,25 @@ export function PatientsView({
   }
 
   return (
-    <div className="grid max-w-3xl gap-6">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="font-sans text-2xl font-bold tracking-tight">
-          Pacienți
-        </h1>
+    <div className="grid gap-6">
+      <h1 className="font-sans text-2xl font-bold tracking-tight">Pacienți</h1>
+
+      <div className="flex items-center gap-3">
+        <form onSubmit={handleSearch} className="relative flex-1">
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint"
+          />
+          <NMInput
+            aria-label="Căutare pacienți"
+            placeholder="Căutați după nume sau telefon…"
+            className="pl-9"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </form>
         <NewPatientDialog />
       </div>
-
-      <form onSubmit={handleSearch} className="relative">
-        <Search
-          aria-hidden
-          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint"
-        />
-        <NMInput
-          aria-label="Căutare pacienți"
-          placeholder="Căutați după nume sau telefon…"
-          className="pl-9"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </form>
 
       {patients.length === 0 && (
         <p className="border border-dashed border-border-muted p-8 text-center font-mono text-xs uppercase tracking-[0.04em] text-faint">

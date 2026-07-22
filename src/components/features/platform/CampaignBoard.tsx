@@ -13,7 +13,7 @@ import {
 import {
   PIPELINE_STATUSES,
   type CabinetTarget,
-} from "@/features/platform/server/campaigns";
+} from "@/features/platform/campaigns-shared";
 import { NMButton } from "@/components/nm/button";
 import {
   NMDialog,

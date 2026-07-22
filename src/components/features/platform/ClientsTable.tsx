@@ -65,7 +65,7 @@ export function ClientsTable({ clients }: { clients: ClientRow[] }) {
             </TableCell>
             <TableCell>
               <Link
-                href={`/clients/${c.id}`}
+                href={`/platform/clients/${c.id}`}
                 aria-label={`Detalii ${c.name}`}
                 className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
               >

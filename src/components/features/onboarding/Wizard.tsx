@@ -3,19 +3,17 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus } from "lucide-react";
+import { ArrowLeft, Plus } from "lucide-react";
 
-import {
-  FormsStep,
-  type OnboardingTemplate,
-} from "@/components/features/onboarding/FormsStep";
 import {
   OperationalStep,
   type OperationalData,
 } from "@/components/features/onboarding/OperationalStep";
 import { Stepper } from "@/components/features/onboarding/Stepper";
 import { NMButton } from "@/components/nm/button";
+import { NMCombobox } from "@/components/nm/combobox";
 import { NMField, NMInput, NMLabel } from "@/components/nm/input";
+import { NMPhoneInput } from "@/components/nm/phone-input";
 import {
   NMSelect,
   NMSelectContent,
@@ -23,19 +21,23 @@ import {
   NMSelectTrigger,
   NMSelectValue,
 } from "@/components/nm/select";
+import { CITIES, isValidRoPhone } from "@/features/platform/demoSchema";
 import { SPECIALTIES, type SpecialtyValue } from "@/features/onboarding/specialties";
 import {
   advanceOnboarding,
   inviteTeamMember,
   saveAccountStep,
+  saveContactStep,
 } from "@/features/onboarding/server/actions";
 import type { OnboardingState } from "@/features/onboarding/steps";
 import { notify } from "@/lib/toast";
 
-// Onboarding wizard (TASK-025, FR-001): one step per screen, resumable —
-// the server-rendered `state` IS the resume point; every advance persists
-// before the UI moves on. Forms (TASK-026) and operational (TASK-027)
-// steps are placeholders until their tasks land.
+// Onboarding wizard (TASK-025, FR-001): four steps —
+//   Date cabinet → Adresă și contact → Echipă → Program și servicii.
+// The server `onboarding_state` tracks the FURTHEST step reached (resume
+// point); the admin navigates Back/Next freely among reached steps, each
+// step persists its own data as it's left, and "Creează cabinetul" on the
+// last step finalizes/activates the cabinet.
 
 type TeamMember = {
   id: string;
@@ -50,6 +52,19 @@ const ROLE_LABELS: Record<string, string> = {
   assistant: "Asistent",
   admin: "Administrator",
 };
+
+// The four navigable steps, in order (excludes the terminal "active").
+const FLOW = ["created", "contact", "team", "operational"] as const;
+type FlowStep = (typeof FLOW)[number];
+
+function BackButton({ onBack }: { onBack?: () => void }) {
+  if (!onBack) return null;
+  return (
+    <NMButton type="button" variant="ghost" size="sm" onClick={onBack}>
+      <ArrowLeft aria-hidden /> Înapoi
+    </NMButton>
+  );
+}
 
 function SpecialtySelect({
   id,
@@ -76,6 +91,8 @@ function SpecialtySelect({
   );
 }
 
+// ── Step 1 · Date cabinet ────────────────────────────────────────────────────
+
 function AccountStep({
   initialName,
   initialSpecialty,
@@ -94,7 +111,7 @@ function AccountStep({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (pending) return;
+    if (pending || !name.trim()) return;
     setPending(true);
     try {
       const result = await saveAccountStep({ name, specialty });
@@ -102,7 +119,6 @@ function AccountStep({
         notify.error(result.error.message);
         return;
       }
-      notify.success("Datele cabinetului au fost salvate.");
       onDone();
     } finally {
       setPending(false);
@@ -127,7 +143,7 @@ function AccountStep({
           ulterior, iar colegii invitați o aleg pe a lor.
         </p>
       </div>
-      <div>
+      <div className="flex flex-wrap items-center gap-3">
         <NMButton type="submit" disabled={pending || !name.trim()}>
           {pending ? "Se salvează…" : "Continuă"}
         </NMButton>
@@ -136,14 +152,105 @@ function AccountStep({
   );
 }
 
+// ── Step 2 · Adresă și contact ───────────────────────────────────────────────
+
+function ContactStep({
+  initialPhone,
+  initialEmail,
+  initialCity,
+  initialAddress,
+  onDone,
+  onBack,
+}: {
+  initialPhone: string;
+  initialEmail: string;
+  initialCity: string;
+  initialAddress: string;
+  onDone: () => void;
+  onBack: () => void;
+}) {
+  const [phone, setPhone] = React.useState(initialPhone);
+  const [email, setEmail] = React.useState(initialEmail);
+  const [city, setCity] = React.useState(initialCity);
+  const [address, setAddress] = React.useState(initialAddress);
+  const [pending, setPending] = React.useState(false);
+
+  const canSubmit =
+    isValidRoPhone(phone) &&
+    /^\S+@\S+\.\S+$/.test(email) &&
+    city.trim().length >= 2 &&
+    address.trim().length >= 3;
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (pending || !canSubmit) return;
+    setPending(true);
+    try {
+      const result = await saveContactStep({ phone, email, city, address });
+      if (!result.ok) {
+        notify.error(result.error.message);
+        return;
+      }
+      onDone();
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="grid max-w-md gap-4">
+      <NMField label="Telefon" htmlFor="ob-phone">
+        <NMPhoneInput id="ob-phone" value={phone} onChange={setPhone} />
+      </NMField>
+      <NMField label="Email" htmlFor="ob-email">
+        <NMInput
+          id="ob-email"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="cabinet@exemplu.ro"
+        />
+      </NMField>
+      <NMField label="Oraș" htmlFor="ob-city">
+        <NMCombobox
+          id="ob-city"
+          options={CITIES}
+          value={city}
+          onChange={setCity}
+          placeholder="Selectați orașul"
+          searchPlaceholder="Căutați orașul…"
+        />
+      </NMField>
+      <NMField label="Adresa cabinetului" htmlFor="ob-address">
+        <NMInput
+          id="ob-address"
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
+          placeholder="ex.: Str. Exemplu 10"
+        />
+      </NMField>
+      <div className="flex flex-wrap items-center gap-3">
+        <BackButton onBack={onBack} />
+        <NMButton type="submit" disabled={pending || !canSubmit}>
+          {pending ? "Se salvează…" : "Continuă"}
+        </NMButton>
+      </div>
+    </form>
+  );
+}
+
+// ── Step 3 · Echipă ──────────────────────────────────────────────────────────
+
 function TeamStep({
   team,
   physicianCount,
   onDone,
+  onBack,
 }: {
   team: TeamMember[];
   physicianCount: number;
   onDone: () => void;
+  onBack: () => void;
 }) {
   const [email, setEmail] = React.useState("");
   const [role, setRole] = React.useState<"physician" | "assistant" | "admin">(
@@ -251,36 +358,29 @@ function TeamStep({
         </div>
       </form>
 
-      <div className="border-t border-border-muted pt-4">
+      <div className="flex flex-wrap items-center gap-3 border-t border-border-muted pt-4">
+        <BackButton onBack={onBack} />
         <NMButton type="button" disabled={pending} onClick={onDone}>
           Continuă
         </NMButton>
-        <p className="mt-2 font-mono text-xs text-faint">
-          Cabinet individual? Continuați fără invitații.
-        </p>
       </div>
+      <p className="-mt-3 font-mono text-xs text-faint">
+        Cabinet individual? Continuați fără invitații.
+      </p>
     </div>
   );
 }
 
-// Placeholder until its task lands (026 forms / 027 operational).
+// Fallback when operational data can't be loaded (keeps the wizard usable).
 function StubStep({ note, onDone }: { note: string; onDone: () => void }) {
-  const [pending, setPending] = React.useState(false);
   return (
     <div className="grid max-w-md gap-4">
       <p className="border border-dashed border-border-muted p-6 font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
         {note}
       </p>
       <div>
-        <NMButton
-          type="button"
-          disabled={pending}
-          onClick={async () => {
-            setPending(true);
-            onDone();
-          }}
-        >
-          Continuă
+        <NMButton type="button" onClick={onDone}>
+          Reîncarcă
         </NMButton>
       </div>
     </div>
@@ -292,81 +392,68 @@ export function Wizard({
   practice,
   team,
   physicianCount,
-  clinicalTemplates,
   operational,
 }: {
   initialState: OnboardingState;
-  practice: { name: string; specialty: string };
+  practice: {
+    name: string;
+    specialty: string;
+    phone: string;
+    email: string;
+    city: string;
+    address: string;
+  };
   team: TeamMember[];
   physicianCount: number;
-  clinicalTemplates: OnboardingTemplate[];
   operational: OperationalData | null;
 }) {
   const router = useRouter();
-  const [state, setState] = React.useState<OnboardingState>(initialState);
+  // Furthest step reached (server truth); the view is where the admin is
+  // looking right now (can be anywhere ≤ frontier).
+  const [maxState, setMaxState] = React.useState<OnboardingState>(initialState);
+  const [view, setView] = React.useState<FlowStep>(
+    initialState === "active" ? "operational" : (initialState as FlowStep),
+  );
+  const [done, setDone] = React.useState(initialState === "active");
 
-  async function advance(to: OnboardingState) {
-    const result = await advanceOnboarding({ to });
-    if (!result.ok) {
-      notify.error(result.error.message);
-      return;
+  const viewIdx = FLOW.indexOf(view);
+
+  function back() {
+    if (viewIdx > 0) setView(FLOW[viewIdx - 1]);
+  }
+
+  // Called after a step's own save succeeds. Advance the server frontier only
+  // when standing at it; otherwise just reveal the next already-reached step.
+  async function forward() {
+    const next = FLOW[viewIdx + 1];
+    if (!next) return;
+    if (view === maxState) {
+      const result = await advanceOnboarding({ to: next });
+      if (!result.ok) {
+        notify.error(result.error.message);
+        return;
+      }
+      setMaxState(next);
     }
-    setState(result.data.state);
+    setView(next);
     router.refresh();
   }
 
-  return (
-    <div className="grid gap-8">
-      <header className="grid gap-4">
-        <h1 className="font-sans text-2xl font-bold tracking-tight">
-          Configurarea cabinetului
-        </h1>
-        <Stepper state={state} />
-      </header>
+  // Last step done → cabinet activated.
+  function finish() {
+    setMaxState("active");
+    setDone(true);
+    router.refresh();
+  }
 
-      {state === "created" && (
-        <AccountStep
-          initialName={practice.name}
-          initialSpecialty={practice.specialty}
-          onDone={() => {
-            setState("team");
-            router.refresh();
-          }}
-        />
-      )}
-
-      {state === "team" && (
-        <TeamStep
-          team={team}
-          physicianCount={physicianCount}
-          onDone={() => void advance("forms")}
-        />
-      )}
-
-      {state === "forms" && (
-        <FormsStep
-          templates={clinicalTemplates}
-          onDone={() => void advance("operational")}
-        />
-      )}
-
-      {state === "operational" &&
-        (operational ? (
-          <OperationalStep
-            data={operational}
-            onDone={() => {
-              setState("active");
-              router.refresh();
-            }}
-          />
-        ) : (
-          <StubStep
-            note="Datele operaționale nu au putut fi încărcate — reîncărcați pagina."
-            onDone={() => router.refresh()}
-          />
-        ))}
-
-      {state === "active" && (
+  if (done) {
+    return (
+      <div className="grid gap-8">
+        <header className="grid gap-4">
+          <h1 className="font-sans text-2xl font-bold tracking-tight">
+            Configurarea cabinetului
+          </h1>
+        </header>
         <div className="grid max-w-md gap-4">
           <p className="border border-border-muted bg-success-soft p-4 font-mono text-sm text-foreground">
             ✓ Cabinetul este activ. Bine ați venit!
@@ -383,7 +470,60 @@ export function Wizard({
             Sau începeți cu formularele →
           </Link>
         </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid gap-8">
+      <header className="grid gap-4">
+        <h1 className="font-sans text-2xl font-bold tracking-tight">
+          Configurarea cabinetului
+        </h1>
+        <Stepper state={view} />
+      </header>
+
+      {view === "created" && (
+        <AccountStep
+          initialName={practice.name}
+          initialSpecialty={practice.specialty}
+          onDone={() => void forward()}
+        />
       )}
+
+      {view === "contact" && (
+        <ContactStep
+          initialPhone={practice.phone}
+          initialEmail={practice.email}
+          initialCity={practice.city}
+          initialAddress={practice.address}
+          onDone={() => void forward()}
+          onBack={back}
+        />
+      )}
+
+      {view === "team" && (
+        <TeamStep
+          team={team}
+          physicianCount={physicianCount}
+          onDone={() => void forward()}
+          onBack={back}
+        />
+      )}
+
+      {view === "operational" &&
+        (operational ? (
+          <OperationalStep
+            data={operational}
+            onDone={finish}
+            onBack={back}
+          />
+        ) : (
+          <StubStep
+            note="Datele operaționale nu au putut fi încărcate — reîncărcați pagina."
+            onDone={() => router.refresh()}
+          />
+        ))}
     </div>
   );
 }

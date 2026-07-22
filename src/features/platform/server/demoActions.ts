@@ -10,19 +10,24 @@ import {
   setDemoBookingStatus,
   type DemoBookingRow,
 } from "@/features/platform/server/demo";
+import { CITIES, isValidRoPhone } from "@/features/platform/demoSchema";
 import { platformCaps } from "@/lib/auth/platform-capabilities";
 import { getPlatformContext } from "@/lib/auth/platform-context";
 
 // Demo-booking actions (W5 — TASK-116). requestDemo is PUBLIC (the /demo
 // page): defense = strict schema, a honeypot field, and the flood guard —
-// no auth by design, no IPs stored.
+// no auth by design, no IPs stored. This schema re-validates the SAME rules
+// the client form enforces (shared primitives in demoSchema) — a browser
+// check is never a trust boundary.
 
 const requestSchema = z.object({
   practiceName: z.string().trim().min(2).max(255),
   contactName: z.string().trim().min(2).max(160),
   email: z.email().max(255),
-  phone: z.string().max(32).optional(),
-  preferredWindow: z.string().max(200).optional(),
+  phone: z.string().max(32).refine(isValidRoPhone, "phone"),
+  address: z.string().trim().min(3).max(300),
+  city: z.enum(CITIES),
+  preferredWindow: z.string().trim().min(1).max(200),
   message: z.string().max(2000).optional(),
   // Honeypot: rendered invisibly on the form; bots fill it, humans don't.
   website: z.string().max(0).optional(),
@@ -47,8 +52,10 @@ export async function requestDemo(input: z.infer<typeof requestSchema>) {
     practiceName: parsed.data.practiceName,
     contactName: parsed.data.contactName,
     email: parsed.data.email,
-    phone: parsed.data.phone ?? null,
-    preferredWindow: parsed.data.preferredWindow ?? null,
+    phone: parsed.data.phone,
+    address: parsed.data.address,
+    city: parsed.data.city,
+    preferredWindow: parsed.data.preferredWindow,
     message: parsed.data.message ?? null,
   });
   return { ok: true as const };
