@@ -13,7 +13,7 @@ export default function VisitError({ reset }: { reset: () => void }) {
       </p>
       <p className="max-w-md text-center text-sm text-muted-foreground">
         Înregistrarea audio și schița sunt în siguranță — nimic nu s-a
-        pierdut. Reîncercați, sau adăugați „?manual=1" la adresă pentru nota
+        pierdut. Reîncercați, sau adăugați „?manual=1” la adresă pentru nota
         manuală.
       </p>
       <NMButton variant="ghost" size="sm" onClick={() => reset()}>

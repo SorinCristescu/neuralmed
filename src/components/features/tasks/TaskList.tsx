@@ -16,6 +16,7 @@ const SOURCE_LABEL: Record<string, string> = {
   urgency_triage: "Alertă urgență — pacient redirecționat la 112",
   followup_urgent: "Răspuns follow-up urgent",
   followup_attention: "Răspuns follow-up de verificat",
+  patient_recall: "Pacient de rechemat — fără vizită recentă",
 };
 
 function taskContext(task: StaffTask): string | null {

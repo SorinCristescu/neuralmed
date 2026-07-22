@@ -17,7 +17,8 @@ export type TaskSource =
   | "reception_handoff"
   | "urgency_triage"
   | "followup_urgent"
-  | "followup_attention";
+  | "followup_attention"
+  | "patient_recall";
 
 export type StaffTask = {
   id: string;

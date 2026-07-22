@@ -62,6 +62,11 @@ const TASK_META: Record<
     priority: "high",
     href: "/dashboard",
   },
+  patient_recall: {
+    title: "Pacient de rechemat — fără vizită recentă",
+    priority: "normal" as NotificationPriority,
+    href: "/dashboard",
+  },
 };
 
 function taskDetail(detail: Record<string, unknown>): string | null {
