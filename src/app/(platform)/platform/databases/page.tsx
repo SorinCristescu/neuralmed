@@ -7,6 +7,9 @@ import { ResyncButton } from "@/components/features/medicines/ResyncButton";
 import { MedicinesTable } from "@/components/features/platform/MedicinesTable";
 import { LabTestsTable } from "@/components/features/platform/LabTestsTable";
 import { LabResyncButton } from "@/components/features/platform/LabResyncButton";
+import { DefaultTemplatesTable } from "@/components/features/platform/DefaultTemplatesTable";
+import { listPlatformTemplates } from "@/features/platform/server/formTemplates";
+import { getPlatformContext } from "@/lib/auth/platform-context";
 import { NMTabs, NMTabsContent, NMTabsList, NMTabsTrigger } from "@/components/nm/tabs";
 
 const LAB_SOURCE_LABEL: Record<string, string> = {
@@ -27,10 +30,12 @@ const OUTCOME_LABEL: Record<string, string> = {
 
 export default async function PlatformDatabasesPage() {
   await requirePlatformCap("databases");
-  const [status, anomalies, labStatus] = await Promise.all([
+  const [status, anomalies, labStatus, templates, platformCtx] = await Promise.all([
     listSourceStatus(),
     listOpenAnomalies(),
     listLabSourceStatus(),
+    listPlatformTemplates(),
+    getPlatformContext(),
   ]);
   const anmdmr = status[0]; // ANMDMR is the only medicines source
   const labTotal = labStatus.reduce((sum, s) => sum + s.count, 0);
@@ -45,10 +50,11 @@ export default async function PlatformDatabasesPage() {
             <NMTabsTrigger value="medicamente">Medicamente</NMTabsTrigger>
           </NMTabsList>
 
-          <NMTabsContent value="formulare">
-            <p className="p-8 text-center font-mono text-sm uppercase tracking-[0.04em] text-muted-foreground">
-              Formulare implicite — în curând.
-            </p>
+          <NMTabsContent value="formulare" className="flex min-h-0 flex-1 flex-col">
+            <DefaultTemplatesTable
+              templates={templates}
+              canEdit={!!platformCtx?.isSuperAdmin}
+            />
           </NMTabsContent>
           <NMTabsContent value="lab" className="flex min-h-0 flex-1 flex-col gap-4 pt-4">
             {/* Lab catalogue — per-source status + full table */}

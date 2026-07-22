@@ -11,7 +11,11 @@ import {
   validateForPublish,
   type FormSchemaIssue,
 } from "@/features/forms/schema";
-import { STARTERS } from "@/features/forms/starters";
+import {
+  listStarterCatalogue,
+  resolveStarter,
+  type StarterOption,
+} from "@/features/platform/server/formTemplates";
 import { getPracticeContext } from "@/lib/auth/context";
 import { trackServer } from "@/lib/analytics-server";
 import { db1 } from "@/lib/db/tier1/client";
@@ -380,11 +384,10 @@ export async function createFromStarter(params: z.infer<typeof starterSchema>) {
   if (!parsed.success) return fail("VALIDATION", "Parametri invalizi.");
 
   const ctx = await getPracticeContext();
-  // Object.hasOwn: a key like "toString" must not resolve via the prototype.
-  if (!Object.hasOwn(STARTERS, parsed.data.starterKey)) {
-    return fail("GONE", "Șablonul cerut nu există.");
-  }
-  const starter = STARTERS[parsed.data.starterKey];
+  // Platform-managed defaults override the code STARTERS by key (W2);
+  // either way the schema is SNAPSHOTTED into the practice below.
+  const starter = await resolveStarter(parsed.data.starterKey);
+  if (!starter) return fail("GONE", "Șablonul cerut nu există.");
   if (!canManageKind(ctx, starter.kind)) return FORBIDDEN;
 
   const templateId = await db1.transaction(async (tx) => {
@@ -436,4 +439,11 @@ export async function createTemplate(params: z.infer<typeof createSchema>) {
     .returning({ id: formTemplates.id });
 
   return { ok: true as const, data: { templateId: template.id } };
+}
+
+// The merged starter catalogue (platform defaults + code fallbacks) for the
+// create dialog. Read-only, any member.
+export async function listStarters(): Promise<StarterOption[]> {
+  await getPracticeContext();
+  return listStarterCatalogue();
 }

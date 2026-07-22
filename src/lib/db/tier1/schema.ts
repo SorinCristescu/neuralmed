@@ -246,6 +246,17 @@ export const formTemplateVersions = tier1.table(
   ],
 );
 
+// W2: platform-default form templates (operator-managed starter library).
+export const platformFormTemplates = tier1.table("platform_form_templates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  key: varchar("key", { length: 64 }).notNull().unique(),
+  kind: varchar("kind", { length: 20 }).notNull(),
+  name: varchar("name", { length: 160 }).notNull(),
+  schema: jsonb("schema").notNull(),
+  active: boolean("active").notNull().default(true),
+  ...timestamps,
+});
+
 // TASK-097: structured 30/90-day pilot feedback — business data, no PHI.
 export const feedback = tier1.table(
   "feedback",

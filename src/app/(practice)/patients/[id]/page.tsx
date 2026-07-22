@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
 
 import { ConsentsCard } from "@/components/features/patients/ConsentDialog";
+import { LabResultsPanel } from "@/components/features/lab/LabResultsPanel";
+import { listPatientLabResults } from "@/features/lab/server/actions";
 import { StartVisitButton } from "@/components/features/scribe/StartVisitButton";
 import {
   getPatient,
@@ -65,6 +67,10 @@ export default async function PatientPage({
   const templates = templatesResult.ok ? templatesResult.data.templates : [];
 
   const isPhysicianView = isPhysician(ctx);
+  // Best-effort — the record page must render even if the lab read fails.
+  const labResults = isPhysicianView
+    ? await listPatientLabResults({ patientId: id }).catch(() => null)
+    : null;
   const [physicianRows, visitTypeRows] = await Promise.all([
     db1
       .select({ id: members.id, name: members.displayName })
@@ -128,6 +134,14 @@ export default async function PatientPage({
           consents={consents}
           templates={templates}
         />
+
+        {/* Lab results (W2 + TASK-094): physician-only clinical content. */}
+        {isPhysicianView && labResults?.ok && (
+          <LabResultsPanel
+            patientId={patient.id}
+            initialResults={labResults.results}
+          />
+        )}
 
         <section className="grid gap-2">
           <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">

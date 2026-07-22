@@ -7,7 +7,6 @@ import { Plus } from "lucide-react";
 
 import type { FormKind } from "@/features/forms/guard";
 import { FORM_KINDS } from "@/features/forms/guard";
-import { STARTERS } from "@/features/forms/starters";
 import {
   createFromStarter,
   createTemplate,
@@ -88,13 +87,15 @@ function StatusChip({ status, version }: { status: string; version: number }) {
   );
 }
 
-function CreateDialog() {
+export type StarterOption = { key: string; kind: string; name: string };
+
+function CreateDialog({ starters }: { starters: StarterOption[] }) {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [mode, setMode] = React.useState<"blank" | "starter" | "upload">("blank");
   const [kind, setKind] = React.useState<FormKind>("clinical_note");
   const [name, setName] = React.useState("");
-  const [starterKey, setStarterKey] = React.useState(Object.keys(STARTERS)[0] ?? "");
+  const [starterKey, setStarterKey] = React.useState(starters[0]?.key ?? "");
   const [pending, setPending] = React.useState(false);
 
   async function handleCreate(e: React.FormEvent) {
@@ -202,8 +203,8 @@ function CreateDialog() {
                   <NMSelectValue />
                 </NMSelectTrigger>
                 <NMSelectContent>
-                  {Object.entries(STARTERS).map(([key, starter]) => (
-                    <NMSelectItem key={key} value={key}>
+                  {starters.map((starter) => (
+                    <NMSelectItem key={starter.key} value={starter.key}>
                       {starter.name}
                     </NMSelectItem>
                   ))}
@@ -238,9 +239,11 @@ function CreateDialog() {
 export function TemplateList({
   templates,
   canManage,
+  starters,
 }: {
   templates: TemplateListRow[];
   canManage: boolean;
+  starters: StarterOption[];
 }) {
   const groups = FORM_KINDS.map((kind) => ({
     kind,
@@ -253,7 +256,7 @@ export function TemplateList({
         <h1 className="font-sans text-2xl font-bold tracking-tight">
           Formulare
         </h1>
-        {canManage && <CreateDialog />}
+        {canManage && <CreateDialog starters={starters} />}
       </div>
 
       {groups.length === 0 && (
