@@ -5,6 +5,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { ConsentsCard } from "@/components/features/patients/ConsentDialog";
 import { LabResultsPanel } from "@/components/features/lab/LabResultsPanel";
 import { listPatientLabResults } from "@/features/lab/server/actions";
+import { getForeignSummaries } from "@/features/portability/server/actions";
 import { StartVisitButton } from "@/components/features/scribe/StartVisitButton";
 import {
   getPatient,
@@ -70,6 +71,10 @@ export default async function PatientPage({
   // Best-effort — the record page must render even if the lab read fails.
   const labResults = isPhysicianView
     ? await listPatientLabResults({ patientId: id }).catch(() => null)
+    : null;
+  // Cross-org summaries (W6) — dark until PORTABILITY_ENABLED.
+  const foreign = isPhysicianView
+    ? await getForeignSummaries({ patientId: id }).catch(() => null)
     : null;
   const [physicianRows, visitTypeRows] = await Promise.all([
     db1
@@ -141,6 +146,31 @@ export default async function PatientPage({
             patientId={patient.id}
             initialResults={labResults.results}
           />
+        )}
+
+        {/* Istoric extern cu consimțământ (W6): foreign summaries under a
+            live patient grant — read-only, summaries only. */}
+        {foreign?.ok && foreign.summaries.length > 0 && (
+          <section className="grid gap-3 border border-border-muted bg-card p-6">
+            <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
+              Istoric extern (cu consimțământul pacientului)
+            </h2>
+            <ul className="grid gap-2">
+              {foreign.summaries.map((s, i) => (
+                <li key={i} className="grid gap-0.5 border border-border-muted p-3">
+                  <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
+                    {s.grantorPracticeName} ·{" "}
+                    {new Date(s.createdAt).toLocaleDateString("ro-RO")}
+                  </p>
+                  <p className="text-sm">{s.summary}</p>
+                </li>
+              ))}
+            </ul>
+            <p className="text-[11px] text-faint">
+              Doar rezumate aprobate de medicul emitent; accesul este acordat
+              și revocabil de pacient, iar fiecare citire este auditată.
+            </p>
+          </section>
         )}
 
         <section className="grid gap-2">

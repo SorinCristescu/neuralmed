@@ -246,6 +246,28 @@ export const formTemplateVersions = tier1.table(
   ],
 );
 
+// W6: portability identity links (account ↔ patient row per practice).
+export const userAccountLinks = tier1.table(
+  "user_account_links",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => userAccounts.id, { onDelete: "cascade" }),
+    practiceId: uuid("practice_id")
+      .notNull()
+      .references(() => practices.id, { onDelete: "cascade" }),
+    patientRef: uuid("patient_ref").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    unique().on(t.accountId, t.practiceId),
+    unique().on(t.practiceId, t.patientRef),
+  ],
+);
+
 // W4: campaign target entities (CUI-keyed; see 0044 for the compliance
 // posture — opt-outs and activities stay raw-SQL in campaigns.ts).
 export const cabinetTargets = tier1.table(

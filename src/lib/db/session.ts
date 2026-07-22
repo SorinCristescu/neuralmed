@@ -155,20 +155,29 @@ export async function runWithAuditedPatientContext<T>(
         tx.execute(sql`
           select id, full_name, created_by_practice_id from tier2.patients
           where clerk_user_id = ${ctx.clerkUserId}
+          order by created_at asc
         `) as unknown as Promise<
           { id: string; full_name: string; created_by_practice_id: string }[]
         >;
       let rows = await select();
       if (rows.length === 0 && (ctx.phoneHash || ctx.email)) {
-        // First sign-in: claim the unbound row a verified identifier
-        // matches (RLS policy patients_bind_portal gates this). Two
-        // unbound rows sharing the identifier would violate the
-        // clerk_user_id UNIQUE constraint mid-UPDATE — treated as
-        // no-match rather than binding an arbitrary one.
+        // First sign-in: claim exactly ONE unbound row a verified
+        // identifier matches (RLS policy patients_bind_portal gates
+        // candidate visibility). Since 0046 an identity may bind one row
+        // PER practice — the automatic first bind takes the OLDEST
+        // candidate only; rows at further practices stay unbound until the
+        // patient completes the CNP-verified linking flow (W6,
+        // docs/decisions/patient-portability.md §3).
         try {
           await tx.execute(sql`
             update tier2.patients set clerk_user_id = ${ctx.clerkUserId}
             where clerk_user_id is null
+              and id = (
+                select id from tier2.patients
+                where clerk_user_id is null
+                order by created_at asc
+                limit 1
+              )
           `);
           rows = await select();
         } catch {

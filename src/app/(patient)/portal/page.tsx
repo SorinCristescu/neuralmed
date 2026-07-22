@@ -1,4 +1,6 @@
 import { getPortalRecord } from "@/features/portal/server/actions";
+import { getPortabilityView } from "@/features/portability/server/actions";
+import { PortabilityCard } from "@/components/features/portability/PortabilityCard";
 
 export const metadata = { title: "Portal pacient" };
 
@@ -45,7 +47,11 @@ const Empty = ({ text }: { text: string }) => (
 );
 
 export default async function PatientPortalPage() {
-  const record = await getPortalRecord();
+  const [record, portability] = await Promise.all([
+    getPortalRecord(),
+    // Dark until the portability gate completes (PORTABILITY_ENABLED).
+    getPortabilityView().catch(() => null),
+  ]);
 
   if (!record) {
     return (
@@ -74,6 +80,8 @@ export default async function PatientPortalPage() {
             {record.patientName}
           </h1>
         </header>
+
+        {portability && <PortabilityCard view={portability} />}
 
         <Section title="Vizitele dumneavoastră">
           {record.visits.length === 0 ? (
