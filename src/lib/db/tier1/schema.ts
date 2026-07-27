@@ -804,7 +804,7 @@ export const cabinetTelephony = tier1.table("cabinet_telephony", {
   carrier: varchar("carrier", { length: 16 }),
   forwardingVerified: boolean("forwarding_verified").notNull().default(false),
   aiReceptionEnabled: boolean("ai_reception_enabled").notNull().default(false),
-  noAnswerSeconds: integer("no_answer_seconds").notNull().default(20),
+  noAnswerSeconds: integer("no_answer_seconds").notNull().default(10),
   agentVoiceId: text("agent_voice_id"),
   greetingName: varchar("greeting_name", { length: 120 }),
   ...timestamps,

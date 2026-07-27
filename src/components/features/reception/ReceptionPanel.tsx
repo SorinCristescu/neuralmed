@@ -14,7 +14,12 @@ import {
 } from "@/components/nm/select";
 import { formatRoPhone } from "@/features/platform/demoSchema";
 import { receptionPhoneDisplay } from "@/features/reception/phone";
-import { CARRIERS, CARRIER_LABELS, type Carrier } from "@/features/reception/carriers";
+import {
+  CARRIERS,
+  CARRIER_LABELS,
+  DEFAULT_NO_ANSWER_SECONDS,
+  type Carrier,
+} from "@/features/reception/carriers";
 import {
   getReceptionSettings,
   getReceptionVoices,
@@ -158,7 +163,7 @@ function CabinetLineCard({
         realPhone: phone,
         carrier: carrier === "" ? null : (carrier as Carrier),
         greetingName: greeting,
-        noAnswerSeconds: Number(seconds) || 20,
+        noAnswerSeconds: Number(seconds) || DEFAULT_NO_ANSWER_SECONDS,
       };
       const result = await saveReceptionSettings(next);
       if (!result.ok) {

@@ -2,6 +2,7 @@ import "server-only";
 
 import { eq } from "drizzle-orm";
 
+import { DEFAULT_NO_ANSWER_SECONDS } from "@/features/reception/carriers";
 import { requireTier } from "@/lib/auth/requireTier";
 import { db1 } from "@/lib/db/tier1/client";
 import { cabinetTelephony } from "@/lib/db/tier1/schema";
@@ -43,7 +44,7 @@ const CARRIER_NOTES: Record<Carrier, string> = {
 export function forwardingCodes(
   twilioNumber: string,
   carrier?: Carrier,
-  seconds = 20,
+  seconds = DEFAULT_NO_ANSWER_SECONDS,
 ): ForwardingCode[] {
   // Digi rejects the +40 form on the supplementary-service code.
   const nr =
@@ -106,7 +107,7 @@ export async function getVoiceForwarding(
       ? forwardingCodes(
           voiceNumber,
           (row?.carrier as Carrier | null) ?? undefined,
-          row?.noAnswerSeconds ?? 20,
+          row?.noAnswerSeconds ?? DEFAULT_NO_ANSWER_SECONDS,
         )
       : [],
   };

@@ -7,7 +7,11 @@ import { listVoices } from "@/features/assistant/server/voiceStore";
 import type { Voice } from "@/features/assistant/voices";
 import { isValidRoPhone } from "@/features/platform/demoSchema";
 import { forwardingCodes, type ForwardingCode } from "@/features/voice/server/forwarding";
-import { CARRIERS, type Carrier } from "@/features/reception/carriers";
+import {
+  CARRIERS,
+  DEFAULT_NO_ANSWER_SECONDS,
+  type Carrier,
+} from "@/features/reception/carriers";
 import { receptionPhoneE164 } from "@/features/reception/phone";
 import { canManage } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
@@ -57,7 +61,7 @@ export async function getReceptionSettings(): Promise<ReceptionSettings | null> 
       carrier: null,
       forwardingVerified: false,
       aiReceptionEnabled: false,
-      noAnswerSeconds: 20,
+      noAnswerSeconds: DEFAULT_NO_ANSWER_SECONDS,
       greetingName: "",
       voiceId: null,
       forwarding: [],

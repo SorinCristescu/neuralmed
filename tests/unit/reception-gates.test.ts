@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { forwardingCodes } from "@/features/voice/server/forwarding";
+import { DEFAULT_NO_ANSWER_SECONDS } from "@/features/reception/carriers";
 import { zrmConfirmed, hashCaller } from "@/features/reception/server/telephony";
 import {
   bookingSummary,
@@ -97,12 +98,20 @@ describe("caller id is never stored in the clear (brief §7)", () => {
 describe("forwarding codes (brief §9.4) — the fallback architecture", () => {
   it("the primary code is forward-on-NO-ANSWER with a ring delay", () => {
     const codes = forwardingCodes("+40311000111", "orange", 20);
+    // 20s passed explicitly here — the DEFAULT is 10 (see the case below).
     const noAnswer = codes.find((c) => c.key === "no_answer");
     // **61* is conditional-on-no-reply. That delay is what preserves human
     // reception's priority — an unconditional forward would make the AI the
     // primary line, violating Invariant #1.
     expect(noAnswer?.code).toBe("**61*+40311000111**20#");
     expect(codes.some((c) => c.code.startsWith("**21*"))).toBe(false);
+  });
+
+  it("defaults to the configured no-answer window", () => {
+    expect(DEFAULT_NO_ANSWER_SECONDS % 5).toBe(0); // GSM timer field constraint
+    expect(forwardingCodes("+40311000111", "orange")[0].code).toBe(
+      `**61*+40311000111**${DEFAULT_NO_ANSWER_SECONDS}#`,
+    );
   });
 
   it("rounds the ring timer to the 5-second steps the GSM field accepts", () => {
