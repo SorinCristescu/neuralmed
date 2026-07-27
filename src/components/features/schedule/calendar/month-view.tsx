@@ -202,7 +202,7 @@ function DayCell({
                       color={STATUS_COLOR[appointment.status]}
                     />
                     <AppointmentBadge
-                      className="hidden lg:flex"
+                      className="max-lg:hidden lg:flex"
                       appointment={appointment}
                       cellDate={startOfDay(date)}
                     />
@@ -223,7 +223,7 @@ function DayCell({
             <span className="sm:hidden">
               +{cellAppointments.length - MAX_VISIBLE}
             </span>
-            <span className="hidden sm:inline">
+            <span className="max-sm:hidden sm:inline">
               încă {cellAppointments.length - MAX_VISIBLE}...
             </span>
           </p>

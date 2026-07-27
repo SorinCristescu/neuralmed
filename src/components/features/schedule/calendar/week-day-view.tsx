@@ -204,7 +204,7 @@ function WeekMultiDayRow({
   if (processed.length === 0) return null;
 
   return (
-    <div className="hidden overflow-hidden sm:flex">
+    <div className="max-sm:hidden overflow-hidden sm:flex">
       <div className="w-18 border-b" />
       <div className="grid flex-1 grid-cols-7 divide-x border-b border-l">
         {weekDays.map((day, dayIndex) => (
@@ -404,7 +404,7 @@ export function CalendarWeekView({
         <p>Folosiți vederea pe zi sau pe lună.</p>
       </div>
 
-      <div className="hidden flex-col sm:flex">
+      <div className="max-sm:hidden flex-col sm:flex">
         <div>
           <WeekMultiDayRow
             selectedDate={selectedDate}
@@ -595,7 +595,7 @@ export function CalendarDayView({
         </div>
       </div>
 
-      <div className="hidden w-64 divide-y border-l md:block">
+      <div className="max-md:hidden w-64 divide-y border-l md:block">
         <MiniCalendar />
 
         <div className="flex-1 space-y-3">

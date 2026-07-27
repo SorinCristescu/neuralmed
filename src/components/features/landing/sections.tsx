@@ -814,7 +814,7 @@ export function LandingNav() {
           preload
         />
       </a>
-      <div className="hidden items-center gap-7 font-mono text-xs tracking-[0.04em] uppercase md:flex">
+      <div className="max-md:hidden items-center gap-7 font-mono text-xs tracking-[0.04em] uppercase md:flex">
         <a href="#s-not" className="px-0.5 py-1 text-(--lp-ink) hover:bg-(--lp-panel)">
           <Bi ro="Ce nu sunt" en="About me" />
         </a>
