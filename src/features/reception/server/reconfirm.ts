@@ -1,5 +1,7 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
+
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
 
 import { roPhoneVariants } from "@/features/schedule/server/appointments";
@@ -70,18 +72,24 @@ export async function reconfirmNextAppointment(params: {
   practiceId: string;
   patientPhone: string;
 }): Promise<string | null> {
-  const variants = roPhoneVariants(params.patientPhone);
-
-  // Patient identity lives in tier2; resolve under the audited system
-  // context, same as everywhere else the reception agent touches patients.
+  // Match on phone_hash, not phone, and NOT on a practice column:
+  // tier2.patients has no practice_id (it is `created_by_practice_id`, and a
+  // patient is deliberately shareable across practices). Practice scoping is
+  // applied on the appointments side below — same shape as
+  // upcomingAppointmentsForPhone in agent.ts.
+  const hashes = roPhoneVariants(params.patientPhone).map((v) =>
+    createHash("sha256").update(v).digest("hex"),
+  );
   const refs = await runWithAuditedSystemContext(
     params.practiceId,
     { action: "patient.read", resourceTable: "tier2.patients" },
     async (tx) =>
       (await tx.execute(sql`
         select id from tier2.patients
-        where practice_id = ${params.practiceId}
-          and phone = any(${variants})
+        where phone_hash in (${sql.join(
+          hashes.map((h) => sql`${h}`),
+          sql`, `,
+        )})
       `)) as unknown as { id: string }[],
   );
   if (refs.length === 0) return null;
