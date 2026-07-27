@@ -25,7 +25,7 @@ import {
 import {
   DEFAULT_GENDER,
   findVoice,
-  VOICE_PREVIEW_TEXT,
+  RECEPTION_VOICE_PREVIEW_TEXT,
   voicesByGender,
   type Voice,
   type VoiceGender,
@@ -340,7 +340,9 @@ function ReceptionVoicePicker({
       const res = await fetch("/api/assistant/voice-preview", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ voiceId }),
+        // The reception sample is patient-facing and admin-gated — see the
+        // route's two variants.
+        body: JSON.stringify({ voiceId, variant: "reception" }),
       });
       if (res.status === 204) {
         notify.error("Previzualizarea vocii nu este configurată.");
@@ -450,7 +452,7 @@ function ReceptionVoicePicker({
           </NMButton>
         </div>
         <p className="font-mono text-xs leading-relaxed text-faint">
-          &ldquo;{VOICE_PREVIEW_TEXT}&rdquo;
+          &ldquo;{RECEPTION_VOICE_PREVIEW_TEXT}&rdquo;
         </p>
         <audio ref={audioRef} className="hidden" />
       </div>

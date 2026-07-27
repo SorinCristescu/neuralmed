@@ -87,8 +87,20 @@ SELECT id, contact_phone, whatsapp_number, name,
 
 -- Practices that never had a provisioned number but did declare their own
 -- line keep it, so onboarding does not have to re-ask.
+--
+-- contact_phone is free-text national format ("0771 155 112"); real_phone is
+-- E.164 everywhere else in the app, so normalise on the way in rather than
+-- leaving a column with two spellings of the same number. Anything that is
+-- not a recognisable RO number is carried over verbatim — better an odd value
+-- a human can see and fix than a silently dropped one.
 INSERT INTO tier1.cabinet_telephony (practice_id, real_phone, greeting_name)
-SELECT p.id, p.contact_phone, p.name
+SELECT p.id,
+       CASE
+         WHEN regexp_replace(p.contact_phone, '\D', '', 'g') ~ '^0[237][0-9]{8}$'
+           THEN '+40' || substring(regexp_replace(p.contact_phone, '\D', '', 'g') FROM 2)
+         ELSE p.contact_phone
+       END,
+       p.name
   FROM tier1.practices p
  WHERE p.contact_phone IS NOT NULL
    AND NOT EXISTS (

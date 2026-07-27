@@ -8,6 +8,11 @@ import {
   rescheduleSummary,
 } from "@/features/reception/server/staging";
 import { receptionPhoneE164 } from "@/features/reception/phone";
+import {
+  previewTextFor,
+  RECEPTION_VOICE_PREVIEW_TEXT,
+  VOICE_PREVIEW_TEXT,
+} from "@/features/assistant/voices";
 import { triageMessage } from "@/features/reception/triage";
 
 // Reception agent acceptance criteria (brief §11). These pin the invariants
@@ -136,5 +141,27 @@ describe("reception number normalisation", () => {
   it("rejects nonsense rather than guessing a country code", () => {
     expect(receptionPhoneE164("12345")).toBeNull();
     expect(receptionPhoneE164("")).toBeNull();
+  });
+});
+
+describe("voice preview samples", () => {
+  it("reception and assistant samples are distinct", () => {
+    expect(previewTextFor("reception")).toBe(RECEPTION_VOICE_PREVIEW_TEXT);
+    expect(previewTextFor("assistant")).toBe(VOICE_PREVIEW_TEXT);
+    expect(RECEPTION_VOICE_PREVIEW_TEXT).not.toBe(VOICE_PREVIEW_TEXT);
+  });
+
+  it("the reception sample self-identifies as automated (Invariant #2)", () => {
+    expect(RECEPTION_VOICE_PREVIEW_TEXT.toLowerCase()).toContain("automat");
+  });
+
+  it("the reception sample names no patient and no condition", () => {
+    // The doctor-facing sample deliberately names a patient and his
+    // diagnosis; playing that as the RECEPTION voice would demo the wrong
+    // register and read aloud clinical detail at a front desk.
+    const t = RECEPTION_VOICE_PREVIEW_TEXT.toLowerCase();
+    for (const leak of ["popescu", "hipertensiune", "hemoleucograma", "glicemia"]) {
+      expect(t, leak).not.toContain(leak);
+    }
   });
 });

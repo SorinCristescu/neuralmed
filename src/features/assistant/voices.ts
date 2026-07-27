@@ -30,3 +30,18 @@ export function findVoice(
 // endpoint always speaks THIS (never user-supplied text).
 export const VOICE_PREVIEW_TEXT =
   "Bună ziua! Sunt asistentul dumneavoastră. Domnul Popescu are programare la cardiologie mâine la ora zece. Nu uitați rețeta pentru hipertensiune și analizele de sânge — hemoleucograma și glicemia.";
+
+// The RECEPTION preview is a different sample on purpose. The line above is
+// spoken TO the doctor and names a patient and his condition — exactly the
+// wrong register for a voice patients hear, and not something to play aloud
+// at a reception desk. This one is what a caller actually gets: the mandatory
+// self-identification (FR-016 / Invariant #2) plus what the agent can do.
+export const RECEPTION_VOICE_PREVIEW_TEXT =
+  "Bună ziua! Sunt asistentul automat al cabinetului. Vă pot ajuta să faceți o programare, să o mutați sau să o anulați. Spuneți-mi, vă rog, cu ce vă pot ajuta.";
+
+/** Which sample a picker previews — they are not interchangeable. */
+export type VoicePreviewVariant = "assistant" | "reception";
+
+export function previewTextFor(variant: VoicePreviewVariant): string {
+  return variant === "reception" ? RECEPTION_VOICE_PREVIEW_TEXT : VOICE_PREVIEW_TEXT;
+}

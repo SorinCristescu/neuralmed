@@ -2,20 +2,33 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { voiceExists } from "@/features/assistant/server/voiceStore";
-import { VOICE_PREVIEW_TEXT } from "@/features/assistant/voices";
-import { isPhysician } from "@/lib/auth/capabilities";
+import { previewTextFor } from "@/features/assistant/voices";
+import { canManage, isPhysician } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 import { synthesizeMp3 } from "@/lib/messaging/tts";
 
-// Voice preview for the assistant voice picker (Profile → Preferințe). Speaks
-// a FIXED Romanian medical line in a chosen CATALOG voice — never free text,
-// never an arbitrary voice id — so it can't be used to synthesize (and bill)
-// on demand. Physician-only. Cached by voice id (the text is fixed → at most
-// one ElevenLabs call per voice per warm instance).
+// Voice preview for both voice pickers. Speaks a FIXED Romanian line in a
+// chosen CATALOG voice — never free text, never an arbitrary voice id — so it
+// can't be used to synthesize (and bill) on demand.
+//
+// TWO variants, with DIFFERENT gates, because they are different surfaces:
+//   * assistant  (Profile → Preferințe) — the doctor's own assistant voice,
+//     so physician-only, and the sample is addressed to the doctor.
+//   * reception  (Organizație → Recepție) — org configuration, so it follows
+//     the same admin capability that guards the Recepție tab. Gating this on
+//     isPhysician would 403 a pure admin, who is exactly the person who
+//     configures reception.
+//
+// Cached by variant+voice (both texts are fixed → at most one ElevenLabs call
+// per combination per warm instance).
 
 export const runtime = "nodejs";
 
-const bodySchema = z.object({ voiceId: z.string().min(1).max(64) });
+const bodySchema = z.object({
+  voiceId: z.string().min(1).max(64),
+  // Defaults to the doctor-facing sample so existing callers are unchanged.
+  variant: z.enum(["assistant", "reception"]).default("assistant"),
+});
 
 // voiceId → mp3 bytes. Bounded; oldest eviction (Map preserves insertion order).
 const cache = new Map<string, Buffer>();
@@ -37,16 +50,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return new NextResponse(null, { status: 204 });
   }
 
-  // The assistant is a physician tool — same gate as its config actions.
-  try {
-    const ctx = await getPracticeContext();
-    if (!isPhysician(ctx)) {
-      return NextResponse.json({ error: "forbidden" }, { status: 403 });
-    }
-  } catch {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
-
   let json: unknown;
   try {
     json = await request.json();
@@ -57,14 +60,27 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!parsed.success || !(await voiceExists(parsed.data.voiceId))) {
     return NextResponse.json({ error: "unknown_voice" }, { status: 400 });
   }
-  const voiceId = parsed.data.voiceId;
+  const { voiceId, variant } = parsed.data;
 
-  const cached = cache.get(voiceId);
+  // Gate AFTER parsing, because which capability applies depends on the
+  // variant being previewed.
+  try {
+    const ctx = await getPracticeContext();
+    const allowed = variant === "reception" ? canManage(ctx) : isPhysician(ctx);
+    if (!allowed) {
+      return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    }
+  } catch {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  const key = `${variant}:${voiceId}`;
+  const cached = cache.get(key);
   if (cached) return audioResponse(cached);
 
   let audio: Buffer;
   try {
-    audio = await synthesizeMp3(VOICE_PREVIEW_TEXT, { voiceId });
+    audio = await synthesizeMp3(previewTextFor(variant), { voiceId });
   } catch {
     return NextResponse.json({ error: "tts_failed" }, { status: 502 });
   }
@@ -73,6 +89,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const oldest = cache.keys().next().value;
     if (oldest !== undefined) cache.delete(oldest);
   }
-  cache.set(voiceId, audio);
+  cache.set(key, audio);
   return audioResponse(audio);
 }
