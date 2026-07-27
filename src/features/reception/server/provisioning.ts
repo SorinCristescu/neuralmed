@@ -36,14 +36,27 @@ function voiceWebhookUrl(): string | null {
 
 export type AvailableNumber = { phoneNumber: string; locality: string | null };
 
-/** Romanian Voice-capable numbers available to buy. */
-export async function listAvailableRoNumbers(
+// Production numbers are Romanian: a patient must not pay international rates
+// to reach their own cabinet, and RO local numbers need a regulatory bundle
+// (local address, no PO box, ~3 business days).
+//
+// TWILIO_NUMBER_COUNTRY exists so that wait cannot block TESTING. A US number
+// needs no bundle and is bought in seconds; you call it yourself, and the
+// whole media-stream → STT → agent → TTS path is identical. Leave it unset in
+// production so RO stays the default and nobody ships a foreign prefix by
+// accident.
+function numberCountry(): string {
+  return (process.env.TWILIO_NUMBER_COUNTRY ?? "RO").toUpperCase();
+}
+
+/** Voice-capable numbers available to buy in the configured country. */
+export async function listAvailableNumbers(
   fetchFn: typeof fetch = fetch,
 ): Promise<AvailableNumber[]> {
   const c = creds();
   if (!c) throw new Error("TWILIO_ACCOUNT_SID/AUTH_TOKEN not set");
 
-  const url = `${TWILIO_API}/Accounts/${c.sid}/AvailablePhoneNumbers/RO/Local.json?VoiceEnabled=true&PageSize=20`;
+  const url = `${TWILIO_API}/Accounts/${c.sid}/AvailablePhoneNumbers/${numberCountry()}/Local.json?VoiceEnabled=true&PageSize=20`;
   const res = await fetchFn(url, { headers: { Authorization: `Basic ${c.auth}` } });
   // Status only — a Twilio error body can carry account details.
   if (!res.ok) throw new Error(`twilio available numbers HTTP ${res.status}`);
@@ -89,12 +102,12 @@ export async function provisionCabinetNumber(
 
   let phoneNumber = opts.phoneNumber;
   if (!phoneNumber) {
-    const available = await listAvailableRoNumbers(fetchFn);
+    const available = await listAvailableNumbers(fetchFn);
     if (available.length === 0) {
       return {
         ok: false,
         error:
-          "Nu există numere RO cu Voice disponibile (verificați bundle-ul de reglementare Twilio pentru România).",
+          `Nu există numere ${numberCountry()} cu Voice disponibile (pentru RO verificați bundle-ul de reglementare Twilio).`,
       };
     }
     phoneNumber = available[0].phoneNumber;
