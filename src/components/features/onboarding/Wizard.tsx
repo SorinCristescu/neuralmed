@@ -50,6 +50,7 @@ type TeamMember = {
 const ROLE_LABELS: Record<string, string> = {
   physician: "Medic",
   assistant: "Asistent",
+  receptionist: "Recepționer",
   admin: "Administrator",
 };
 
@@ -253,7 +254,9 @@ function TeamStep({
   onBack: () => void;
 }) {
   const [email, setEmail] = React.useState("");
-  const [role, setRole] = React.useState<"physician" | "assistant" | "admin">(
+  const [role, setRole] = React.useState<
+    "physician" | "assistant" | "receptionist" | "admin"
+  >(
     "physician",
   );
   const [specialty, setSpecialty] = React.useState<SpecialtyValue>("cardiologie");
@@ -337,6 +340,7 @@ function TeamStep({
             <NMSelectContent>
               <NMSelectItem value="physician">Medic</NMSelectItem>
               <NMSelectItem value="assistant">Asistent</NMSelectItem>
+              <NMSelectItem value="receptionist">Recepționer</NMSelectItem>
               <NMSelectItem value="admin">Administrator</NMSelectItem>
             </NMSelectContent>
           </NMSelect>

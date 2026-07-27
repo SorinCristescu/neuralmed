@@ -1,7 +1,7 @@
 "use server";
 
 import { auth, clerkClient } from "@clerk/nextjs/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import {
@@ -73,6 +73,7 @@ export async function getOnboarding() {
       },
       team: team.map((m) => ({
         id: m.id,
+        clerkUserId: m.clerkUserId,
         displayName: m.displayName,
         clinicalRole: m.role,
         isAdmin: m.isAdmin,
@@ -165,7 +166,7 @@ export async function saveContactStep(params: z.infer<typeof contactSchema>) {
 // when RESEND_API_KEY is configured a branded notification goes out too.
 const inviteSchema = z.object({
   email: z.email("Adresa de email nu este validă."),
-  role: z.enum(["physician", "assistant", "admin"]),
+  role: z.enum(["physician", "assistant", "receptionist", "admin"]),
   specialty: z.enum(SPECIALTY_VALUES).optional(),
 });
 
@@ -187,14 +188,18 @@ export async function inviteTeamMember(params: z.infer<typeof inviteSchema>) {
   const isAdminInvite = parsed.data.role === "admin";
   const clinicalRole = isAdminInvite ? "none" : parsed.data.role;
 
-  const { userId } = await auth();
   try {
     const clerk = await clerkClient();
+    // No `inviterUserId`: authorization is the DB isAdmin gate above
+    // (requireAdmin) — the source of truth. Passing the inviter would make
+    // Clerk ALSO enforce its own org-role permission on that user, which can
+    // diverge from the DB (the Clerk role sync in setMemberAdmin is
+    // best-effort) and wrongly block a legitimately-authorized admin. The
+    // invitation is created under the backend key's authority instead.
     await clerk.organizations.createOrganizationInvitation({
       organizationId: orgId,
       emailAddress: parsed.data.email,
       role: isAdminInvite ? "org:admin" : "org:member",
-      inviterUserId: userId ?? undefined,
       publicMetadata: { clinicalRole, specialty: parsed.data.specialty },
     });
   } catch (err) {
@@ -256,7 +261,7 @@ export async function declareSelfPhysician(params: z.infer<typeof declareSelfSch
 // clinical function. Physicians require a specialty.
 const setClinicalRoleSchema = z.object({
   memberId: z.uuid(),
-  clinicalRole: z.enum(["physician", "assistant", "none"]),
+  clinicalRole: z.enum(["physician", "assistant", "receptionist", "none"]),
   specialty: z.enum(SPECIALTY_VALUES).optional(),
 });
 
@@ -315,8 +320,30 @@ export async function removeTeamMember(params: z.infer<typeof removeMemberSchema
   const { ctx, orgId } = await requireAdmin();
   if (!ctx) return fail("FORBIDDEN", "Doar administratorul poate elimina membri.");
 
+  const clerk = await clerkClient();
+
+  // Owner guard (defense-in-depth; the UI also hides the control): the
+  // organization owner — the creator, Clerk role org:owner — can never be
+  // removed. Match the target's Clerk id against the org owner's.
+  const target = await db1.query.members.findFirst({
+    where: and(
+      eq(members.id, parsed.data.memberId),
+      eq(members.practiceId, ctx.practiceId),
+    ),
+  });
+  if (target) {
+    const memberships =
+      await clerk.organizations.getOrganizationMembershipList({
+        organizationId: orgId,
+        limit: 100,
+      });
+    const owner = memberships.data.find((m) => m.role === "org:owner");
+    if (owner?.publicUserData?.userId === target.clerkUserId) {
+      return fail("FORBIDDEN", "Proprietarul organizației nu poate fi eliminat.");
+    }
+  }
+
   const result = await removeTeamMemberForContext(ctx, parsed.data, async (clerkUserId) => {
-    const clerk = await clerkClient();
     await clerk.organizations.deleteOrganizationMembership({
       organizationId: orgId,
       userId: clerkUserId,

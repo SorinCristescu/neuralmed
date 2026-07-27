@@ -141,7 +141,7 @@ export const members = tier1.table(
   (t) => [
     unique().on(t.practiceId, t.clerkUserId),
     index("members_practice_idx").on(t.practiceId),
-    check("members_role_check", sql`${t.role} IN ('physician','assistant','none')`),
+    check("members_role_check", sql`${t.role} IN ('physician','assistant','receptionist','none')`),
   ],
 );
 

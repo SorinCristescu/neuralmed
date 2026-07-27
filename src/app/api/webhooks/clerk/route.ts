@@ -66,13 +66,17 @@ export async function POST(req: Request) {
       // already set (TASK-025). Absent on plain membership syncs (role
       // changes, re-invites without metadata), so upsertMember must not
       // clobber an existing clinical_role when these are missing.
-      let clinicalRole: "physician" | "assistant" | undefined;
+      let clinicalRole: "physician" | "assistant" | "receptionist" | undefined;
       let specialty: string | null = null;
       try {
         const clerk = await clerkClient();
         const user = await clerk.users.getUser(clerkUserId);
         const roleValue = user.publicMetadata?.clinicalRole;
-        if (roleValue === "physician" || roleValue === "assistant") {
+        if (
+          roleValue === "physician" ||
+          roleValue === "assistant" ||
+          roleValue === "receptionist"
+        ) {
           clinicalRole = roleValue;
         }
         const specialtyValue = user.publicMetadata?.specialty;

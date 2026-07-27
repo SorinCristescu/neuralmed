@@ -3,7 +3,7 @@ import { CalendarProvider } from "@/components/features/schedule/calendar/contex
 import { rangeForView } from "@/components/features/schedule/calendar/helpers";
 import type { TCalendarView } from "@/components/features/schedule/calendar/types";
 import { listCalendarDataForContext } from "@/features/schedule/server/appointments";
-import { canClinical } from "@/lib/auth/capabilities";
+import { canSchedule } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 
 export const metadata = { title: "Programări" };
@@ -32,9 +32,9 @@ export default async function AppointmentsPage({
 
   // The calendar is a clinical surface: physicians and assistants work it,
   // admins have none (mirrors the patients page and the layout's `schedule`
-  // capability = clinical || assistant). Without this a pure admin could load
-  // the page and read every patient's name.
-  if (!canClinical(ctx)) {
+  // Calendar access = physicians, assistants and receptionists (canSchedule);
+  // a pure admin has no clinical function and no reason to see the calendar.
+  if (!canSchedule(ctx)) {
     return (
       <main className="flex flex-1 flex-col items-center justify-center p-8">
         <p className="font-mono text-sm uppercase tracking-[0.04em] text-muted-foreground">

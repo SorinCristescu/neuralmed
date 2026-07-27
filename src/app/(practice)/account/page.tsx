@@ -42,6 +42,7 @@ import {
 import {
   getOnboarding,
   inviteTeamMember,
+  removeTeamMember,
   setMemberAdmin,
   setMemberClinicalRole,
 } from "@/features/onboarding/server/actions";
@@ -60,6 +61,7 @@ import { cn } from "@/lib/utils";
 const ROLE_OPTIONS = [
   { value: "physician", label: "Medic" },
   { value: "assistant", label: "Asistent" },
+  { value: "receptionist", label: "Recepționer" },
   { value: "admin", label: "Administrator" },
 ] as const;
 
@@ -104,6 +106,7 @@ function RoleBadges({ role }: { role: string }) {
 
 type TeamMember = {
   id: string;
+  clerkUserId: string;
   displayName: string;
   clinicalRole: string;
   isAdmin: boolean;
@@ -113,6 +116,7 @@ type TeamMember = {
 const CLINICAL_ROLE_OPTIONS = [
   { value: "physician", label: "Medic" },
   { value: "assistant", label: "Asistent" },
+  { value: "receptionist", label: "Recepționer" },
   { value: "none", label: "Fără" },
 ] as const;
 
@@ -142,13 +146,17 @@ function StatusBadge({ status }: { status: "active" | "pending" }) {
 function MemberRow({
   member,
   isSelf,
+  isOwner,
   canManage,
   onChanged,
+  onRemove,
 }: {
   member: TeamMember;
   isSelf: boolean;
+  isOwner: boolean;
   canManage: boolean;
   onChanged: () => Promise<void>;
+  onRemove: () => void;
 }) {
   const [awaitingSpecialty, setAwaitingSpecialty] = React.useState(false);
   const [pendingSpecialty, setPendingSpecialty] = React.useState<
@@ -157,7 +165,7 @@ function MemberRow({
   const [saving, setSaving] = React.useState(false);
 
   async function changeClinicalRole(
-    clinicalRole: "physician" | "assistant" | "none",
+    clinicalRole: "physician" | "assistant" | "receptionist" | "none",
     specialty?: SpecialtyValue,
   ) {
     setSaving(true);
@@ -209,7 +217,7 @@ function MemberRow({
                 setAwaitingSpecialty(true);
               } else {
                 setAwaitingSpecialty(false);
-                void changeClinicalRole(v as "assistant" | "none");
+                void changeClinicalRole(v as "assistant" | "receptionist" | "none");
               }
             }}
           >
@@ -270,7 +278,22 @@ function MemberRow({
       <td className="py-2.5 pr-3">
         <StatusBadge status="active" />
       </td>
-      {canManage && <td className="py-2.5 text-right" />}
+      {canManage && (
+        <td className="py-2.5 text-right">
+          {/* The owner is never removable; nor is your own account. */}
+          {!isSelf && !isOwner && (
+            <button
+              type="button"
+              aria-label={`Elimină pe ${member.displayName} din organizație`}
+              disabled={saving}
+              onClick={onRemove}
+              className="inline-flex text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-destructive focus-visible:text-destructive disabled:pointer-events-none disabled:opacity-50"
+            >
+              <Trash2 className="size-4" />
+            </button>
+          )}
+        </td>
+      )}
     </tr>
   );
 }
@@ -429,10 +452,17 @@ function CabinetProfileForm() {
 // clinical function (physician/assistant/none) drives calendar/patients
 // access elsewhere in the app.
 export default function OrganizationPage() {
-  const { isLoaded, organization, invitations } = useOrganization({
+  const { isLoaded, organization, invitations, memberships } = useOrganization({
     invitations: { infinite: true },
+    memberships: { infinite: true },
   });
   const router = useRouter();
+
+  // The organization owner (Clerk role org:owner) can never be removed — find
+  // their user id so the members table hides the control on that row.
+  const ownerUserId =
+    memberships?.data?.find((m) => m.role === "org:owner")?.publicUserData
+      ?.userId ?? null;
 
   // DB is the source of truth for authz: no Clerk has()/orgRole gate here —
   // `self.isAdmin` comes from tier1.members via getOnboarding().
@@ -472,6 +502,7 @@ export default function OrganizationPage() {
   const [removeTarget, setRemoveTarget] = React.useState<{
     id: string;
     name: string;
+    kind: "invitation" | "member";
   } | null>(null);
   const [inviteOpen, setInviteOpen] = React.useState(false);
   const logoInputRef = React.useRef<HTMLInputElement>(null);
@@ -532,7 +563,7 @@ export default function OrganizationPage() {
     try {
       const result = await inviteTeamMember({
         email: inviteEmail,
-        role: inviteRole as "physician" | "assistant" | "admin",
+        role: inviteRole as "physician" | "assistant" | "receptionist" | "admin",
         ...(inviteRole === "physician"
           ? { specialty: inviteSpecialty as SpecialtyValue }
           : {}),
@@ -567,9 +598,28 @@ export default function OrganizationPage() {
     }
   }
 
+  async function handleRemoveMember(memberId: string) {
+    if (pending) return;
+    setPending(true);
+    try {
+      const result = await removeTeamMember({ memberId });
+      if (!result.ok) {
+        // Carries the open-drafts / last-admin / owner refusal message.
+        notify.error(result.error.message);
+        return;
+      }
+      notify.warning("Membrul a fost eliminat din organizație.");
+      setRemoveTarget(null);
+      await Promise.all([refreshTeam(), memberships?.revalidate?.()]);
+    } finally {
+      setPending(false);
+    }
+  }
+
   async function handleConfirmRemove() {
     if (!removeTarget) return;
-    await handleRevoke(removeTarget.id);
+    if (removeTarget.kind === "invitation") await handleRevoke(removeTarget.id);
+    else await handleRemoveMember(removeTarget.id);
   }
 
   return (
@@ -788,8 +838,16 @@ export default function OrganizationPage() {
                     key={m.id}
                     member={m}
                     isSelf={m.id === self?.memberId}
+                    isOwner={!!ownerUserId && m.clerkUserId === ownerUserId}
                     canManage={canManage}
                     onChanged={refreshTeam}
+                    onRemove={() =>
+                      setRemoveTarget({
+                        id: m.id,
+                        name: m.displayName,
+                        kind: "member",
+                      })
+                    }
                   />
                 ))}
 
@@ -820,6 +878,7 @@ export default function OrganizationPage() {
                             setRemoveTarget({
                               id: inv.id,
                               name: inv.emailAddress,
+                              kind: "invitation",
                             })
                           }
                           className="inline-flex text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-destructive focus-visible:text-destructive disabled:pointer-events-none disabled:opacity-50"
@@ -835,7 +894,7 @@ export default function OrganizationPage() {
             </div>
           </section>
 
-          {/* Confirm revoking a pending invitation. */}
+          {/* Confirm removing a member or revoking a pending invitation. */}
           <NMDialog
             open={removeTarget !== null}
             onOpenChange={(open) => {
@@ -844,9 +903,15 @@ export default function OrganizationPage() {
           >
             <NMDialogContent>
               <NMDialogHeader>
-                <NMDialogTitle>Eliminați accesul?</NMDialogTitle>
+                <NMDialogTitle>
+                  {removeTarget?.kind === "member"
+                    ? "Eliminați membrul?"
+                    : "Eliminați accesul?"}
+                </NMDialogTitle>
                 <NMDialogDescription>
-                  {`Invitația pentru ${removeTarget?.name} va fi anulată.`}{" "}
+                  {removeTarget?.kind === "member"
+                    ? `${removeTarget.name} își pierde accesul la această organizație.`
+                    : `Invitația pentru ${removeTarget?.name} va fi anulată.`}{" "}
                   Acțiunea nu poate fi anulată.
                 </NMDialogDescription>
               </NMDialogHeader>
@@ -865,7 +930,9 @@ export default function OrganizationPage() {
                   disabled={pending}
                   onClick={handleConfirmRemove}
                 >
-                  Elimină accesul
+                  {removeTarget?.kind === "member"
+                    ? "Elimină membrul"
+                    : "Elimină accesul"}
                 </NMButton>
               </div>
             </NMDialogContent>

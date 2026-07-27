@@ -7,6 +7,7 @@
 All 115/120 roadmap tasks are code-complete and covered by automated tests. What has NOT happened is a human walking through the real flows in a browser. This plan is that walkthrough: one suite per functionality, ordered so earlier suites create the data later suites need. Run it top to bottom once; afterwards, individual suites work as regression checks.
 
 **Conventions used below**
+
 - "Dr. account" = your physician+admin user in Practice A. "Assistant account" = a second user with clinical role `assistant`, not admin. "Patient account" = a Clerk patient-portal identity (magic link) whose email/phone matches a seeded patient.
 - Expected results are marked **✓**. Anything that deviates is a finding — note the TC id.
 - Suites marked **[KEYS]** need live vendor keys you may not have configured; skip and mark N/A rather than fail.
@@ -17,16 +18,19 @@ All 115/120 roadmap tasks are code-complete and covered by automated tests. What
 ## Suite 0 — Environment setup (do once)
 
 **TC-0.1 Boot the stack**
+
 1. `cp .env.example .env.local` and fill: Clerk keys, Supabase URLs + `DATABASE_URL_TIER1/TIER2/AUDIT`, `ANTHROPIC_API_KEY`, `INNGEST_DEV=1`. Set `SUPERADMIN_CLERK_IDS` to your Clerk user id.
 2. `npm install`, then `npm run dev` (app on http://localhost:3000).
 3. In a second terminal: `npx inngest-cli dev` (Inngest dev UI on http://localhost:8288, discovers functions via `/api/inngest`).
-✓ App loads at `/` with no console errors; Inngest dev UI lists the ~16 functions (heartbeat, send-reminders, generate-invoices, platform-rollup, recall-inactive-patients, etc.).
+   ✓ App loads at `/` with no console errors; Inngest dev UI lists the ~16 functions (heartbeat, send-reminders, generate-invoices, platform-rollup, recall-inactive-patients, etc.).
 
 **TC-0.2 Seed data**
+
 1. `npm run seed:mock`.
-✓ Script completes without error. Note the seeded practice/patient names it prints — you'll reference them later.
+   ✓ Script completes without error. Note the seeded practice/patient names it prints — you'll reference them later.
 
 **TC-0.3 Test identities (create as you go, listed here for reference)**
+
 - Dr. account (Practice A): sign up in Suite 2, becomes admin+physician.
 - Assistant account (Practice A): invited in Suite 3.
 - Practice B Dr. account: second org, created in Suite 21 for isolation checks (use a different browser profile).
@@ -271,31 +275,31 @@ Trigger each once and check for a green run + the stated side effect: `heartbeat
 
 Copy this table and mark each: **P** pass / **F** fail (note TC + what you saw) / **N/A** (keys/flag not available).
 
-| Suite | Scope | Result |
-|---|---|---|
-| 0 | Environment & seed | |
-| 1 | Public + auth | |
-| 2 | Onboarding | |
-| 3 | Roles & nav gating | |
-| 4 | Patients | |
-| 5 | Appointments & intake | |
-| 6 | Scribe visit flow | |
-| 7 | Referral letters | |
-| 8 | Medications | |
-| 9 | Lab results | |
-| 10 | Prescriptions & documents | |
-| 11 | Practice billing | |
-| 12 | Reports | |
-| 13 | Tasks/notifications/feedback | |
-| 14 | WhatsApp + comms crons | |
-| 15 | Voice fallback | |
-| 16 | Assistant | |
-| 17 | Patient portal | |
-| 18 | Portability [DARK] | |
-| 19 | Platform HQ | |
-| 20 | Background jobs | |
-| 21 | Security & isolation | |
-| 22 | GDPR exports | |
+| Suite | Scope                        | Result |
+| ----- | ---------------------------- | ------ |
+| 0     | Environment & seed           |        |
+| 1     | Public + auth                |        |
+| 2     | Onboarding                   |        |
+| 3     | Roles & nav gating           |        |
+| 4     | Patients                     |        |
+| 5     | Appointments & intake        |        |
+| 6     | Scribe visit flow            |        |
+| 7     | Referral letters             |        |
+| 8     | Medications                  |        |
+| 9     | Lab results                  |        |
+| 10    | Prescriptions & documents    |        |
+| 11    | Practice billing             |        |
+| 12    | Reports                      |        |
+| 13    | Tasks/notifications/feedback |        |
+| 14    | WhatsApp + comms crons       |        |
+| 15    | Voice fallback               |        |
+| 16    | Assistant                    |        |
+| 17    | Patient portal               |        |
+| 18    | Portability [DARK]           |        |
+| 19    | Platform HQ                  |        |
+| 20    | Background jobs              |        |
+| 21    | Security & isolation         |        |
+| 22    | GDPR exports                 |        |
 
 **Suggested order & effort**: Suites 0–13 in one sitting (~3–4 h, no external keys needed except AI). Suites 14–15 when Twilio/Deepgram keys exist. 16–22 second sitting (~2 h). Total ≈ 6 h for full coverage.
 

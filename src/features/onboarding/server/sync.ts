@@ -68,7 +68,7 @@ export async function upsertMember(params: {
   // (merged into the user on accept), not on the Clerk membership itself.
   // Only present on the invite-accept path; a plain membership webhook
   // (role change, self-heal) must NOT downgrade an existing clinical_role.
-  clinicalRole?: "physician" | "assistant";
+  clinicalRole?: "physician" | "assistant" | "receptionist";
   // Physician specialty — carried on the Clerk invitation's public metadata
   // (merged into the user on accept) and by the onboarding wizard. Never
   // cleared by a sync that doesn't know it (see set below).
