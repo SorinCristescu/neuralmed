@@ -18,9 +18,12 @@ export async function synthesizeUlawStream(
   text: string,
   onChunk: (chunk: Buffer) => void | Promise<void>,
   fetchFn: FetchLike = fetch,
+  // Per-practice reception voice (practices.reception_voice_id). Falls back
+  // to the global env voice when the practice hasn't picked one.
+  voiceOverride?: string | null,
 ): Promise<void> {
   const apiKey = process.env.ELEVENLABS_API_KEY;
-  const voiceId = process.env.ELEVENLABS_VOICE_ID;
+  const voiceId = voiceOverride || process.env.ELEVENLABS_VOICE_ID;
   if (!apiKey || !voiceId) throw new Error("ElevenLabs TTS is not configured");
 
   const res = await fetchFn(

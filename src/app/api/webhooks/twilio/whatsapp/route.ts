@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { runReceptionAgent } from "@/features/reception/server/agent";
@@ -28,7 +28,7 @@ import {
 // Inbound WhatsApp webhook (TASK-049, PRD § API surface). Auth: Twilio
 // request signature over the public URL + form params — validated before
 // anything touches the DB, fail-closed when the auth token is unset. The
-// practice is resolved from the `To` sender (tier1.practices.whatsapp_number
+// practice is resolved from the `To` sender (tier1.practices.reception_phone
 // — per-practice Twilio numbers, PRD Open Question 6); the message is then
 // appended to its tier2 conversation thread, MessageSid-idempotent.
 //
@@ -97,8 +97,13 @@ export async function POST(request: NextRequest) {
   }
   const { MessageSid, From, To, Body } = parsed.data;
 
+  // Only an ACTIVE reception number resolves a practice — see the voice
+  // webhook for the reasoning.
   const practice = await db1.query.practices.findFirst({
-    where: eq(practices.whatsappNumber, normalizePhone(To.slice("whatsapp:".length))),
+    where: and(
+      eq(practices.receptionPhone, normalizePhone(To.slice("whatsapp:".length))),
+      eq(practices.receptionPhoneActive, true),
+    ),
     columns: { id: true, settings: true },
   });
   if (!practice) {

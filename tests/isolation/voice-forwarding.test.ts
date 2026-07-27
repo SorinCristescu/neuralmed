@@ -22,7 +22,8 @@ async function seed(tier: string, voiceNumber: string | null) {
       name: "Cabinet Forward",
       specialty: "cardiologie",
       subscriptionTier: tier,
-      whatsappNumber: voiceNumber,
+      receptionPhone: voiceNumber,
+      receptionPhoneActive: true,
     })
     .returning({ id: practices.id });
   return p.id;

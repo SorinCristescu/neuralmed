@@ -47,7 +47,8 @@ async function seed(response: Record<string, unknown>, phone: string) {
       clerkOrgId: `org_cl_${suffix}`,
       name: "Cabinet Classify",
       specialty: "cardiologie",
-      whatsappNumber: `+4074${suffix.replace(/\D/g, "0").slice(0, 7)}`,
+      receptionPhone: `+4074${suffix.replace(/\D/g, "0").slice(0, 7)}`,
+      receptionPhoneActive: true,
     })
     .returning({ id: practices.id });
   const [tmpl] = await db1

@@ -1,73 +1,69 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { sql } from "drizzle-orm";
-import { z } from "zod";
 
 import { inngest } from "@/inngest/client";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
 import {
-  transcriptFromCallback,
-  verifyCallbackSignature,
-} from "@/lib/stt/deepgram";
+  metadataFromPayload,
+  transcriptFromPayload,
+  verifyWebhookSignature,
+} from "@/lib/stt/scribe-batch";
 
-// Deepgram batch callback (TASK-035). One callback per audio chunk; this
-// route accumulates chunk texts into the visit's single transcripts row
-// (stt_meta.parts) and, when the last part lands, assembles raw_text in
-// chunk order and emits transcript.ready — which the TASK-039 pipeline is
-// waiting on (with a DB fallback check, so a lost event delays a visit by
-// the wait timeout instead of stranding it).
+// ElevenLabs Scribe batch callback (replaces the Deepgram callback route).
+// One callback per audio chunk; this route accumulates chunk texts into the
+// visit's single transcripts row (stt_meta.parts) and, when the last part
+// lands, assembles raw_text in chunk order and emits transcript.ready —
+// which the TASK-039 pipeline is waiting on (with a DB fallback check, so a
+// lost event delays a visit by the wait timeout instead of stranding it).
 //
-// Auth: the callback URL carries an expiring HMAC (keyed with the Deepgram
-// API key) over the job identity — recomputed here before anything touches
-// tier2. The body cannot be pre-signed, so writes are FIRST-WRITER-WINS per
-// chunk and finalize-once: after the legitimate callbacks land, replays and
-// forgeries change nothing.
+// Auth: ElevenLabs signs the REQUEST BODY (HMAC-SHA256 over
+// `<timestamp>.<raw body>`), so unlike the Deepgram arm this replaced, a
+// forged transcript cannot be injected at all — and the job identity travels
+// inside the signed body as webhook_metadata rather than in query params an
+// attacker could edit.
 //
-// Concurrency: the part merge is a single-statement jsonb update (atomic
-// per statement); the finalize UPDATE is guarded by `raw_text = ''`, so
-// exactly one concurrent callback wins the right to emit transcript.ready.
-
-const paramsSchema = z.object({
-  visitId: z.uuid(),
-  practiceId: z.uuid(),
-  physicianId: z.uuid(),
-  chunk: z.coerce.number().int().min(0).max(999),
-  of: z.coerce.number().int().min(1).max(1000),
-  exp: z.coerce.number().int(),
-  sig: z.string().regex(/^[0-9a-f]{64}$/),
-});
+// Idempotency is still first-writer-wins per chunk + finalize-once, because
+// ElevenLabs may legitimately retry a delivery.
+//
+// Concurrency: the part merge is a single-statement jsonb update (atomic per
+// statement); the finalize UPDATE is guarded by `raw_text = ''`, so exactly
+// one concurrent callback wins the right to emit transcript.ready.
 
 export async function POST(request: NextRequest) {
-  const raw = Object.fromEntries(request.nextUrl.searchParams);
-  const parsed = paramsSchema.safeParse(raw);
-  if (!parsed.success) {
-    return NextResponse.json({ error: "invalid params" }, { status: 400 });
-  }
-  const { visitId, practiceId, physicianId, chunk, of, exp, sig } = parsed.data;
-
+  // Raw body first — the signature is computed over the exact bytes.
+  const rawBody = await request.text();
   if (
-    !verifyCallbackSignature(
-      {
-        visitId,
-        practiceId,
-        physicianId,
-        chunkIndex: chunk,
-        totalChunks: of,
-        expiresAt: exp,
-      },
-      sig,
-    )
+    !verifyWebhookSignature(rawBody, request.headers.get("elevenlabs-signature"))
   ) {
     return NextResponse.json({ error: "bad signature" }, { status: 401 });
   }
 
-  const payload = (await request.json().catch(() => null)) as unknown;
-  const text = transcriptFromCallback(payload);
+  let payload: unknown;
+  try {
+    payload = JSON.parse(rawBody) as unknown;
+  } catch {
+    return NextResponse.json({ error: "invalid json" }, { status: 400 });
+  }
+
+  const meta = metadataFromPayload(payload);
+  if (!meta) {
+    return NextResponse.json({ error: "invalid metadata" }, { status: 400 });
+  }
+  const {
+    visitId,
+    practiceId,
+    physicianId,
+    chunkIndex: chunk,
+    totalChunks: of,
+  } = meta;
+
+  const text = transcriptFromPayload(payload);
   if (text === null) {
-    // Deepgram reported an error for this chunk — record it and let the
+    // ElevenLabs reported an error for this chunk — record it and let the
     // pipeline's wait timeout flag the visit (audio stays preserved).
     console.error(
-      `[deepgram] callback without transcript for visit ${visitId} chunk ${chunk}`,
+      `[elevenlabs-stt] callback without transcript for visit ${visitId} chunk ${chunk}`,
     );
     return NextResponse.json({ ok: false }, { status: 202 });
   }
@@ -97,7 +93,7 @@ export async function POST(request: NextRequest) {
           (visit_id, practice_id, physician_id, raw_text, stt_meta)
         values (${visitId}, ${practiceId}, ${physicianId}, '',
                 jsonb_build_object(
-                  'provider', 'deepgram',
+                  'provider', 'elevenlabs',
                   'total', ${of},
                   'parts', jsonb_build_object(${chunkKey}::text, ${text}::text)
                 ))
@@ -157,7 +153,7 @@ export async function POST(request: NextRequest) {
       // The transcript is committed; the pipeline's timeout re-check will
       // find it even though this event is lost. Surface for alerting.
       console.error(
-        `[deepgram] transcript.ready send failed for visit ${visitId}:`,
+        `[elevenlabs-stt] transcript.ready send failed for visit ${visitId}:`,
         err,
       );
       return NextResponse.json({ ok: false }, { status: 500 });

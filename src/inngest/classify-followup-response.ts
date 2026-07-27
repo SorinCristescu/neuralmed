@@ -166,7 +166,7 @@ export async function classifyFollowupResponse(
     // Deterministic 112 template to the patient — never model-generated, no
     // PHI. Best-effort; the physician task is the durable escalation.
     const [practice] = await db1
-      .select({ whatsappNumber: practices.whatsappNumber })
+      .select({ receptionPhone: practices.receptionPhone })
       .from(practices)
       .where(eq(practices.id, practiceId))
       .limit(1);
@@ -181,12 +181,12 @@ export async function classifyFollowupResponse(
         )[0]?.phone ?? null,
     );
     const e164 = phone ? toRoE164(phone) : null;
-    if (practice?.whatsappNumber && e164) {
+    if (practice?.receptionPhone && e164) {
       try {
         emergencySent = await sendPracticeWhatsApp(
           {
             practiceId,
-            fromNumber: practice.whatsappNumber,
+            fromNumber: practice.receptionPhone,
             patientPhone: e164,
             body: EMERGENCY_RESPONSE_RO,
           },

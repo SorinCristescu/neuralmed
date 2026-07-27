@@ -1,7 +1,7 @@
 import { WebSocketServer, type WebSocket } from "ws";
 
 import { StreamSession, type StreamStart } from "../../src/features/voice/stream-session";
-import { FluxStream } from "../../src/lib/stt/flux";
+import { ScribeStream } from "../../src/lib/stt/scribe-realtime";
 import { frameUlaw, synthesizeUlawStream, ttsConfigured } from "../../src/lib/messaging/tts";
 import {
   agentTurn,
@@ -16,11 +16,14 @@ import {
 // Run: `npm run voice:relay` (env: PORT, default 8081); point
 // VOICE_STREAM_URL (wss://…/stream) at it.
 //
-// The loop per call:  Twilio audio → Flux STT → (utterance end) → turn fn
-// → ElevenLabs TTS (μ-law 8k, streamed) → Twilio. A new utterance while the
-// reply is still playing sends a `clear` frame first (barge-in). The turn
-// fn is the seam: echoTurn today (TASK-073's verify), the reception voice
-// agent with TASK-074.
+// The loop per call:  Twilio audio → ElevenLabs Scribe STT → (utterance
+// committed) → turn fn → ElevenLabs TTS (μ-law 8k, streamed) → Twilio. A new
+// utterance while the reply is still playing sends a `clear` frame first
+// (barge-in). The turn fn is the seam: echoTurn without relay config, the
+// reception voice agent with it.
+//
+// The opening turn also carries the practice's reception voice, which is
+// cached for the call — the relay holds no DB access of its own.
 
 const port = Number(process.env.PORT ?? 8081);
 // agentTurn calls the Next app's /api/voice/turn (TASK-074); without
@@ -30,10 +33,11 @@ const turnFn: VoiceTurnFn = agentTurn;
 const wss = new WebSocketServer({ port, path: "/stream" });
 
 wss.on("connection", (ws: WebSocket) => {
-  let flux: FluxStream | null = null;
+  let stt: ScribeStream | null = null;
   let callCtx: StreamStart | null = null;
   let speaking = false;
   let turnSeq = 0; // stale replies (superseded by a newer turn) are dropped
+  let voiceId: string | null = null; // practice reception voice, set on open
 
   const session = new StreamSession({
     onStart: (start) => {
@@ -43,7 +47,7 @@ wss.on("connection", (ws: WebSocket) => {
         `[voice-relay] stream ${start.streamSid} start — call ${start.callSid}, practice ${start.practiceId}`,
       );
       try {
-        flux = new FluxStream({
+        stt = new ScribeStream({
           onTurn: (transcript) => void handleTurn(transcript),
           onError: (err) => console.error("[voice-relay] stt error:", err.message),
         });
@@ -62,14 +66,20 @@ wss.on("connection", (ws: WebSocket) => {
             callSid: start.callSid,
             callerPhone: start.callerPhone,
           });
-          if (opening && ttsConfigured()) {
+          voiceId = opening.voiceId;
+          if (opening.reply && ttsConfigured()) {
             speaking = true;
-            await synthesizeUlawStream(opening, (chunk) => {
-              for (const frame of frameUlaw(chunk)) {
-                const msg = session.outboundMediaFrame(frame);
-                if (msg) ws.send(msg);
-              }
-            });
+            await synthesizeUlawStream(
+              opening.reply,
+              (chunk) => {
+                for (const frame of frameUlaw(chunk)) {
+                  const msg = session.outboundMediaFrame(frame);
+                  if (msg) ws.send(msg);
+                }
+              },
+              fetch,
+              voiceId,
+            );
             speaking = false;
           }
         } catch (err) {
@@ -80,9 +90,9 @@ wss.on("connection", (ws: WebSocket) => {
         }
       })();
     },
-    onAudio: (chunk) => flux?.send(chunk),
+    onAudio: (chunk) => stt?.send(chunk),
     onStop: () => {
-      flux?.close();
+      stt?.close();
       if (callCtx) endCall(callCtx.callSid);
       console.log("[voice-relay] stream stopped");
       ws.close();
@@ -105,13 +115,18 @@ wss.on("connection", (ws: WebSocket) => {
       });
       if (!reply || seq !== turnSeq || !ttsConfigured()) return;
       speaking = true;
-      await synthesizeUlawStream(reply, (chunk) => {
-        if (seq !== turnSeq) return; // superseded mid-stream — stop sending
-        for (const frame of frameUlaw(chunk)) {
-          const msg = session.outboundMediaFrame(frame);
-          if (msg) ws.send(msg);
-        }
-      });
+      await synthesizeUlawStream(
+        reply,
+        (chunk) => {
+          if (seq !== turnSeq) return; // superseded mid-stream — stop sending
+          for (const frame of frameUlaw(chunk)) {
+            const msg = session.outboundMediaFrame(frame);
+            if (msg) ws.send(msg);
+          }
+        },
+        fetch,
+        voiceId,
+      );
     } catch (err) {
       console.error(
         "[voice-relay] turn failed:",
@@ -124,7 +139,7 @@ wss.on("connection", (ws: WebSocket) => {
 
   ws.on("message", (data) => session.handleMessage(String(data)));
   ws.on("error", (err) => console.error("[voice-relay] ws error:", err.message));
-  ws.on("close", () => flux?.close());
+  ws.on("close", () => stt?.close());
 });
 
 console.log(`[voice-relay] listening on :${port}/stream`);

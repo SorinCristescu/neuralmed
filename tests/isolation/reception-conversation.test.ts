@@ -30,7 +30,8 @@ async function seedPractice() {
       clerkOrgId: `org_recep_${suffix}`,
       name: "Cabinet Reception",
       specialty: "cardiologie",
-      whatsappNumber: `+4074${suffix.replace(/\D/g, "0").slice(0, 7)}`,
+      receptionPhone: `+4074${suffix.replace(/\D/g, "0").slice(0, 7)}`,
+      receptionPhoneActive: true,
     })
     .returning({ id: practices.id });
   const [assistant] = await db1

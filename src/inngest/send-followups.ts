@@ -102,16 +102,16 @@ export async function sendDueFollowups(
   const practiceRows = await db1
     .select({
       id: practices.id,
-      whatsappNumber: practices.whatsappNumber,
+      receptionPhone: practices.receptionPhone,
     })
     .from(practices)
     .where(
       opts.practiceIds
         ? and(
-            isNotNull(practices.whatsappNumber),
+            isNotNull(practices.receptionPhone),
             inArray(practices.id, opts.practiceIds),
           )
-        : isNotNull(practices.whatsappNumber),
+        : isNotNull(practices.receptionPhone),
     );
 
   for (const practice of practiceRows) {
@@ -119,7 +119,7 @@ export async function sendDueFollowups(
     for (const f of claimed) {
       const stored = await patientPhone(practice.id, f.patient_id);
       const phone = stored ? toRoE164(stored) : null;
-      if (!phone || !practice.whatsappNumber) {
+      if (!phone || !practice.receptionPhone) {
         console.warn(
           `[followups] ${f.id}: no deliverable phone — left sent (won't retry)`,
         );
@@ -136,7 +136,7 @@ export async function sendDueFollowups(
         const ok = await sendPracticeWhatsApp(
           {
             practiceId: practice.id,
-            fromNumber: practice.whatsappNumber,
+            fromNumber: practice.receptionPhone,
             patientPhone: phone,
             body,
           },

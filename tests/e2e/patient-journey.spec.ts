@@ -112,7 +112,8 @@ describe("🧭 patient journey — intake → visit → summary → follow-up es
         clerkOrgId: `org_journey_${randomUUID().slice(0, 12)}`,
         name: "Cabinet Journey",
         specialty: "general",
-        whatsappNumber: PRACTICE_WA,
+        receptionPhone: PRACTICE_WA,
+        receptionPhoneActive: true,
         subscriptionTier: "professional",
       })
       .returning({ id: practices.id });

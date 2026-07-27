@@ -107,14 +107,15 @@ const assistantMsg = (content: unknown[], stop: "end_turn" | "tool_use") =>
 
 async function seedClinic() {
   const suffix = randomUUID().slice(0, 12);
-  const whatsappNumber = `+4074${suffix.replace(/\D/g, "0").slice(0, 7)}`;
+  const receptionPhone = `+4074${suffix.replace(/\D/g, "0").slice(0, 7)}`;
   const [practice] = await db1
     .insert(practices)
     .values({
       clerkOrgId: `org_e2e_${suffix}`,
       name: "Cabinet E2E",
       specialty: "cardiologie",
-      whatsappNumber,
+      receptionPhone,
+      receptionPhoneActive: true,
     })
     .returning({ id: practices.id });
   const [doc] = await db1
@@ -160,7 +161,7 @@ async function seedClinic() {
     isAdmin: false,
     clinicalRole: "assistant",
   };
-  return { practiceId: practice.id, whatsappNumber, visitTypeId: vt.id, staffCtx };
+  return { practiceId: practice.id, receptionPhone, visitTypeId: vt.id, staffCtx };
 }
 
 function readThread(ctx: PracticeContext, patientPhone: string) {
@@ -194,7 +195,7 @@ function lastToolResult(params: RunClaudeParams): unknown {
 describe("WhatsApp reception e2e (Flow 3, mocked Twilio + mocked model)", () => {
   it("rejects an unsigned/badly-signed webhook", async () => {
     const clinic = await seedClinic();
-    const request = signedPost(inbound(clinic.whatsappNumber, phone(), "salut"));
+    const request = signedPost(inbound(clinic.receptionPhone, phone(), "salut"));
     request.headers.set("x-twilio-signature", "AAAA");
     expect((await POST(request)).status).toBe(401);
   });
@@ -206,7 +207,7 @@ describe("WhatsApp reception e2e (Flow 3, mocked Twilio + mocked model)", () => 
     // First inbound: the deterministic transparency greeting — the model is
     // NEVER consulted before disclosure (phase-3 review).
     const first = await POST(
-      signedPost(inbound(clinic.whatsappNumber, patient, "Bună ziua")),
+      signedPost(inbound(clinic.receptionPhone, patient, "Bună ziua")),
     );
     const firstXml = await first.text();
     expect(firstXml).toContain("asistentul virtual");
@@ -256,7 +257,7 @@ describe("WhatsApp reception e2e (Flow 3, mocked Twilio + mocked model)", () => 
     });
 
     const params = inbound(
-      clinic.whatsappNumber,
+      clinic.receptionPhone,
       patient,
       "Vreau o programare la cardiologie",
     );
@@ -298,7 +299,7 @@ describe("WhatsApp reception e2e (Flow 3, mocked Twilio + mocked model)", () => 
 
     const res = await POST(
       signedPost(
-        inbound(clinic.whatsappNumber, patient, "Am durere în piept, ce fac?"),
+        inbound(clinic.receptionPhone, patient, "Am durere în piept, ce fac?"),
       ),
     );
     expect(await res.text()).toContain("112");
@@ -325,7 +326,7 @@ describe("WhatsApp reception e2e (Flow 3, mocked Twilio + mocked model)", () => 
 
     // Follow-up message on the frozen thread: recorded, but silent + no model.
     const followUp = await POST(
-      signedPost(inbound(clinic.whatsappNumber, patient, "bine, multumesc")),
+      signedPost(inbound(clinic.receptionPhone, patient, "bine, multumesc")),
     );
     expect(await followUp.text()).not.toContain("<Message>");
     expect(runClaudeMock).not.toHaveBeenCalled();
@@ -337,7 +338,7 @@ describe("WhatsApp reception e2e (Flow 3, mocked Twilio + mocked model)", () => 
     const patient = phone();
 
     // Disclosure turn first.
-    await POST(signedPost(inbound(clinic.whatsappNumber, patient, "buna ziua")));
+    await POST(signedPost(inbound(clinic.receptionPhone, patient, "buna ziua")));
     expect(runClaudeMock).not.toHaveBeenCalled();
 
     runClaudeMock.mockResolvedValue(
@@ -355,7 +356,7 @@ describe("WhatsApp reception e2e (Flow 3, mocked Twilio + mocked model)", () => 
     );
 
     const res = await POST(
-      signedPost(inbound(clinic.whatsappNumber, patient, "vreau un om")),
+      signedPost(inbound(clinic.receptionPhone, patient, "vreau un om")),
     );
     expect(await res.text()).toContain("coleg de la recepție");
 

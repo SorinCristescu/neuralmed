@@ -37,9 +37,14 @@ export type VoiceCallContext = {
 // relay speaks BEFORE any caller words are processed.
 export async function openVoiceCall(
   ctx: VoiceCallContext,
-): Promise<{ opening: string } | null> {
+): Promise<{ opening: string; voiceId: string | null } | null> {
   const [practice] = await db1
-    .select({ name: practices.name })
+    .select({
+      name: practices.name,
+      // The relay has no DB access, so the practice's reception voice can
+      // only reach TTS by riding along with the opening line.
+      receptionVoiceId: practices.receptionVoiceId,
+    })
     .from(practices)
     .where(eq(practices.id, ctx.practiceId));
   if (!practice) return null;
@@ -63,7 +68,7 @@ export async function openVoiceCall(
               last_message_at = now()
       `),
   );
-  return { opening };
+  return { opening, voiceId: practice.receptionVoiceId ?? null };
 }
 
 export type VoiceUtteranceResult = {

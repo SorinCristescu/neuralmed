@@ -10,29 +10,31 @@ import type { FormSchema } from "@/features/forms/schema";
 // provider selection.
 
 describe("sttMode", () => {
-  it("prefers Deepgram when the key AND the public callback URL exist", () => {
+  it("prefers ElevenLabs when the key AND the webhook secret exist", () => {
     expect(
       sttMode({
-        DEEPGRAM_API_KEY: "dg_x",
-        APP_URL: "https://app.example.com",
+        ELEVENLABS_API_KEY: "el_x",
+        ELEVENLABS_STT_WEBHOOK_SECRET: "whsec_x",
         STT_STUB: "1",
         NODE_ENV: "development",
       }),
-    ).toBe("deepgram");
+    ).toBe("elevenlabs");
     expect(
       sttMode({
-        DEEPGRAM_API_KEY: "dg_x",
-        APP_URL: "https://app.example.com",
+        ELEVENLABS_API_KEY: "el_x",
+        ELEVENLABS_STT_WEBHOOK_SECRET: "whsec_x",
         NODE_ENV: "production",
       }),
-    ).toBe("deepgram");
+    ).toBe("elevenlabs");
   });
 
-  it("a key without APP_URL cannot receive callbacks — falls through", () => {
+  it("a key without the webhook secret can never finish a transcript — falls through", () => {
+    // The callback is the only way a batch transcript comes back, and an
+    // unverifiable callback is rejected — so this must NOT select elevenlabs.
     expect(
-      sttMode({ DEEPGRAM_API_KEY: "dg_x", STT_STUB: "1", NODE_ENV: "development" }),
+      sttMode({ ELEVENLABS_API_KEY: "el_x", STT_STUB: "1", NODE_ENV: "development" }),
     ).toBe("stub");
-    expect(sttMode({ DEEPGRAM_API_KEY: "dg_x", NODE_ENV: "production" })).toBe(
+    expect(sttMode({ ELEVENLABS_API_KEY: "el_x", NODE_ENV: "production" })).toBe(
       "unconfigured",
     );
   });

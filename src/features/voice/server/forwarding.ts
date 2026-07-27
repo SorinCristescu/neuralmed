@@ -39,11 +39,17 @@ export async function getVoiceForwarding(
   if (!gate.ok) return { premium: false };
 
   const [row] = await db1
-    .select({ whatsappNumber: practices.whatsappNumber })
+    .select({
+      receptionPhone: practices.receptionPhone,
+      receptionPhoneActive: practices.receptionPhoneActive,
+    })
     .from(practices)
     .where(eq(practices.id, practiceId))
     .limit(1);
-  const voiceNumber = row?.whatsappNumber ?? null;
+  // Forwarding codes are only meaningful once the number actually receives
+  // calls — publishing them for a pending number would tell the practice to
+  // forward their line into a dead end.
+  const voiceNumber = row?.receptionPhoneActive ? (row.receptionPhone ?? null) : null;
   return {
     premium: true,
     voiceNumber,

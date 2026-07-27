@@ -254,7 +254,7 @@ export async function sendPracticeWhatsApp(
 
 type AppointmentDetails = {
   practiceName: string;
-  whatsappNumber: string | null;
+  receptionPhone: string | null;
   physicianName: string;
   visitTypeName: string;
   startsAt: Date;
@@ -267,7 +267,7 @@ async function appointmentDetails(
   const [row] = await db1
     .select({
       practiceName: practices.name,
-      whatsappNumber: practices.whatsappNumber,
+      receptionPhone: practices.receptionPhone,
       physicianName: members.displayName,
       visitTypeName: visitTypes.name,
       startsAt: appointments.startsAt,
@@ -313,14 +313,14 @@ export async function sendBookingConfirmation(
   transport: OutboundTransport = sendTwilioWhatsApp,
 ): Promise<boolean> {
   const details = await appointmentDetails(input.practiceId, input.appointmentId);
-  if (!details?.whatsappNumber) return false;
+  if (!details?.receptionPhone) return false;
   // Issue the pre-visit intake token now so the confirmation carries the real
   // link (null when the visit type has no published intake form).
   const intake = await createIntakeToken(input.appointmentId);
   return sendPracticeWhatsApp(
     {
       practiceId: input.practiceId,
-      fromNumber: details.whatsappNumber,
+      fromNumber: details.receptionPhone,
       patientPhone: input.patientPhone,
       body: bookingConfirmationBody({
         ...details,

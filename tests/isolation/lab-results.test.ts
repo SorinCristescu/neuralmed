@@ -44,7 +44,8 @@ describe("lab results", () => {
         clerkOrgId: `org_test_${randomUUID().slice(0, 12)}`,
         name: "Cabinet Test Lab",
         specialty: "general",
-        whatsappNumber: "+40311000444",
+        receptionPhone: "+40311000444",
+        receptionPhoneActive: true,
       })
       .returning({ id: practices.id });
     practiceId = practice.id;

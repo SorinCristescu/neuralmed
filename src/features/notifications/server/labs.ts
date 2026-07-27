@@ -35,10 +35,10 @@ export async function sendLabAvailabilityNotification(
 ): Promise<{ sent: boolean; reason?: string }> {
   const practice = await db1.query.practices.findFirst({
     where: eq(practices.id, ctx.practiceId),
-    columns: { name: true, whatsappNumber: true },
+    columns: { name: true, receptionPhone: true },
   });
-  if (!practice?.whatsappNumber) {
-    return { sent: false, reason: "no_whatsapp_number" };
+  if (!practice?.receptionPhone) {
+    return { sent: false, reason: "no_reception_phone" };
   }
 
   const phoneRows = await runWithAuditedPracticeContext(
@@ -59,7 +59,7 @@ export async function sendLabAvailabilityNotification(
   const delivered = await sendPracticeWhatsApp(
     {
       practiceId: ctx.practiceId,
-      fromNumber: practice.whatsappNumber,
+      fromNumber: practice.receptionPhone,
       patientPhone: phone,
       body: labAvailabilityBody(practice.name),
     },

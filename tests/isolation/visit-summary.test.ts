@@ -60,7 +60,8 @@ async function seed() {
       clerkOrgId: `org_sum_${suffix}`,
       name: "Cabinet Summary",
       specialty: "cardiologie",
-      whatsappNumber: `+4074${suffix.replace(/\D/g, "0").slice(0, 7)}`,
+      receptionPhone: `+4074${suffix.replace(/\D/g, "0").slice(0, 7)}`,
+      receptionPhoneActive: true,
     })
     .returning({ id: practices.id });
   const [tmpl] = await db1

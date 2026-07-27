@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { transcribeOnce } from "@/lib/stt/deepgram";
+import { transcribeOnce } from "@/lib/stt/scribe-batch";
 import { synthesizeMp3 } from "@/lib/messaging/tts";
 
 // TASK-104: the push-to-talk plumbing — one-shot Romanian transcription and
@@ -10,26 +10,24 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe("transcribeOnce", () => {
   it("posts the audio to the prerecorded endpoint (ro) and reads the transcript", async () => {
-    vi.stubEnv("DEEPGRAM_API_KEY", "dg_test");
+    vi.stubEnv("ELEVENLABS_API_KEY", "el_test");
     const fetchFn = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
-      const u = String(url);
-      expect(u).toContain("/v1/listen");
-      expect(u).toContain("language=ro");
-      expect((init?.headers as Record<string, string>).Authorization).toBe("Token dg_test");
-      expect((init?.headers as Record<string, string>)["Content-Type"]).toBe("audio/webm");
-      return new Response(
-        JSON.stringify({
-          results: { channels: [{ alternatives: [{ transcript: "ce program am azi" }] }] },
-        }),
-        { status: 200 },
-      );
+      expect(String(url)).toContain("/v1/speech-to-text");
+      expect((init?.headers as Record<string, string>)["xi-api-key"]).toBe("el_test");
+      // Audio + params ride in multipart form data, not the query string.
+      const form = init?.body as FormData;
+      expect(form.get("language_code")).toBe("ro");
+      expect(form.get("file")).toBeInstanceOf(Blob);
+      return new Response(JSON.stringify({ text: "ce program am azi" }), {
+        status: 200,
+      });
     });
     const text = await transcribeOnce(Buffer.from("audio"), "audio/webm", fetchFn);
     expect(text).toBe("ce program am azi");
   });
 
   it("throws with the HTTP status only on failure", async () => {
-    vi.stubEnv("DEEPGRAM_API_KEY", "dg_test");
+    vi.stubEnv("ELEVENLABS_API_KEY", "el_test");
     const fetchFn = vi.fn(async () => new Response("account details", { status: 401 }));
     await expect(transcribeOnce(Buffer.from("x"), "audio/webm", fetchFn)).rejects.toThrow(
       /HTTP 401/,

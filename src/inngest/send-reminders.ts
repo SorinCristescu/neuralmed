@@ -30,14 +30,14 @@ type ClaimedReminder = {
   patient_ref: string;
   starts_at: string | Date;
   practice_name: string;
-  whatsapp_number: string;
+  reception_phone: string;
   physician_name: string;
   visit_type_name: string;
 };
 
 const CLAIM_RETURNING = sql`
   returning a.id, a.practice_id, a.patient_ref, a.starts_at,
-            p.name as practice_name, p.whatsapp_number,
+            p.name as practice_name, p.reception_phone,
             m.display_name as physician_name, vt.name as visit_type_name
 `;
 
@@ -63,7 +63,8 @@ async function claimWindow(
     where p.id = a.practice_id
       and m.id = a.physician_id
       and vt.id = a.visit_type_id
-      and p.whatsapp_number is not null
+      and p.reception_phone is not null
+      and p.reception_phone_active
       and a.status in ('booked', 'confirmed')
       and a.starts_at > ${nowIso}::timestamptz
       and ${due}
@@ -118,7 +119,7 @@ export async function sendDueReminders(
         const ok = await sendPracticeWhatsApp(
           {
             practiceId: claimed.practice_id,
-            fromNumber: claimed.whatsapp_number,
+            fromNumber: claimed.reception_phone,
             patientPhone: phone,
             body: reminderBody(kind, {
               visitTypeName: claimed.visit_type_name,

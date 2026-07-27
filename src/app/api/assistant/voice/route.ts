@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { isPhysician } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
-import { transcribeOnce } from "@/lib/stt/deepgram";
+import { transcribeOnce } from "@/lib/stt/scribe-batch";
 
 // Push-to-talk transcription (TASK-104). The physician's short voice query
 // arrives as one audio blob; Deepgram's prerecorded endpoint (ro) returns

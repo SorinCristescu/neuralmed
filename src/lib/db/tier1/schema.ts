@@ -40,8 +40,12 @@ export const practices = tier1.table("practices", {
   clerkOrgId: text("clerk_org_id").notNull().unique(),
   name: varchar("name", { length: 255 }).notNull(),
   specialty: varchar("specialty", { length: 100 }).notNull(),
-  whatsappNumber: varchar("whatsapp_number", { length: 32 }),
-  voiceNumber: varchar("voice_number", { length: 32 }),
+  // One number for both channels (0051). Declared in onboarding, provisioned
+  // in Twilio by platform staff; only an ACTIVE number resolves inbound
+  // traffic to this practice.
+  receptionPhone: varchar("reception_phone", { length: 32 }),
+  receptionPhoneActive: boolean("reception_phone_active").notNull().default(false),
+  receptionVoiceId: text("reception_voice_id"),
   cnasContracted: boolean("cnas_contracted").notNull().default(false),
   cnasDetails: jsonb("cnas_details"),
   subscriptionTier: varchar("subscription_tier", { length: 20 })

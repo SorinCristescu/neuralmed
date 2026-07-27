@@ -1,46 +1,68 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fluxUrl, parseSttMessage } from "@/lib/stt/flux";
+import { parseSttMessage, scribeRealtimeUrl } from "@/lib/stt/scribe-realtime";
 import { frameUlaw, synthesizeUlawStream } from "@/lib/messaging/tts";
 
-// TASK-073: the STT message parser (both Deepgram shapes), the μ-law wire
-// framing, and the streaming TTS path against a fake fetch.
+// TASK-073: the STT message parser (ElevenLabs Scribe shapes), the μ-law
+// wire framing, and the streaming TTS path against a fake fetch.
 
 afterEach(() => vi.unstubAllEnvs());
 
 describe("parseSttMessage", () => {
-  it("Flux TurnInfo EndOfTurn → turn; Update → partial", () => {
+  it("committed transcript → turn; partial → partial", () => {
     expect(
-      parseSttMessage(JSON.stringify({ type: "TurnInfo", event: "EndOfTurn", transcript: "bună ziua" })),
+      parseSttMessage(
+        JSON.stringify({ message_type: "committed_transcript", text: "bună ziua" }),
+      ),
     ).toEqual({ kind: "turn", transcript: "bună ziua" });
     expect(
-      parseSttMessage(JSON.stringify({ type: "TurnInfo", event: "Update", transcript: "bună" })),
+      parseSttMessage(
+        JSON.stringify({ message_type: "partial_transcript", text: "bună" }),
+      ),
     ).toEqual({ kind: "partial", transcript: "bună" });
   });
 
-  it("classic Results speech_final → turn; interim → partial", () => {
-    const results = (speechFinal: boolean) =>
-      JSON.stringify({
-        type: "Results",
-        speech_final: speechFinal,
-        channel: { alternatives: [{ transcript: "vreau o programare" }] },
-      });
-    expect(parseSttMessage(results(true))).toEqual({ kind: "turn", transcript: "vreau o programare" });
-    expect(parseSttMessage(results(false))).toEqual({ kind: "partial", transcript: "vreau o programare" });
+  it("final transcript also closes a turn", () => {
+    expect(
+      parseSttMessage(
+        JSON.stringify({ message_type: "final_transcript", text: "vreau o programare" }),
+      ),
+    ).toEqual({ kind: "turn", transcript: "vreau o programare" });
+  });
+
+  it("tolerates PascalCase message names and the WithTimestamps variants", () => {
+    expect(
+      parseSttMessage(JSON.stringify({ type: "CommittedTranscript", text: "da" })),
+    ).toEqual({ kind: "turn", transcript: "da" });
+    expect(
+      parseSttMessage(
+        JSON.stringify({
+          message_type: "committed_transcript_with_timestamps",
+          text: "da",
+          words: [],
+        }),
+      ),
+    ).toEqual({ kind: "turn", transcript: "da" });
   });
 
   it("empty transcripts, unknown types, and garbage are ignored", () => {
-    expect(parseSttMessage(JSON.stringify({ type: "TurnInfo", event: "EndOfTurn", transcript: "  " }))).toEqual({ kind: "ignore" });
-    expect(parseSttMessage(JSON.stringify({ type: "Metadata" }))).toEqual({ kind: "ignore" });
+    expect(
+      parseSttMessage(
+        JSON.stringify({ message_type: "committed_transcript", text: "  " }),
+      ),
+    ).toEqual({ kind: "ignore" });
+    expect(
+      parseSttMessage(JSON.stringify({ message_type: "session_started" })),
+    ).toEqual({ kind: "ignore" });
     expect(parseSttMessage("not json")).toEqual({ kind: "ignore" });
   });
 
-  it("fluxUrl carries mulaw 8k + configurable model/language", () => {
-    vi.stubEnv("DEEPGRAM_FLUX_LANGUAGE", "ro");
-    const url = new URL(fluxUrl());
-    expect(url.searchParams.get("encoding")).toBe("mulaw");
-    expect(url.searchParams.get("sample_rate")).toBe("8000");
-    expect(url.searchParams.get("language")).toBe("ro");
+  it("scribeRealtimeUrl carries ulaw 8k, VAD commits + configurable language", () => {
+    vi.stubEnv("ELEVENLABS_STT_LANGUAGE", "ro");
+    const url = new URL(scribeRealtimeUrl());
+    expect(url.searchParams.get("audio_format")).toBe("ulaw_8000");
+    expect(url.searchParams.get("commit_strategy")).toBe("vad");
+    expect(url.searchParams.get("language_code")).toBe("ro");
   });
 });
 

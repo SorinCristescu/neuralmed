@@ -28,7 +28,7 @@ function turnConfig(): { url: string; secret: string } | null {
 async function post(
   cfg: { url: string; secret: string },
   body: Record<string, unknown>,
-): Promise<string | null> {
+): Promise<{ reply: string | null; voiceId: string | null }> {
   const res = await fetch(cfg.url, {
     method: "POST",
     headers: {
@@ -38,8 +38,11 @@ async function post(
     body: JSON.stringify(body),
   });
   if (!res.ok) throw new Error(`voice turn HTTP ${res.status}`);
-  const data = (await res.json()) as { reply?: string | null };
-  return data.reply ?? null;
+  const data = (await res.json()) as {
+    reply?: string | null;
+    voiceId?: string | null;
+  };
+  return { reply: data.reply ?? null, voiceId: data.voiceId ?? null };
 }
 
 // Per-call sequence counters (utterance idempotency keys server-side).
@@ -50,13 +53,23 @@ export const agentTurn: VoiceTurnFn = async (transcript, ctx) => {
   if (!cfg) return echoTurn(transcript, ctx);
   const seq = (seqByCall.get(ctx.callSid) ?? 0) + 1;
   seqByCall.set(ctx.callSid, seq);
-  return post(cfg, { event: "utterance", ...ctx, transcript, seq });
+  const { reply } = await post(cfg, {
+    event: "utterance",
+    ...ctx,
+    transcript,
+    seq,
+  });
+  return reply;
 };
 
-// Call start → the mandatory self-identification opening line.
-export async function openingTurn(ctx: VoiceTurnContext): Promise<string | null> {
+// Call start → the mandatory self-identification opening line, plus the
+// practice's reception voice so every turn of this call is spoken in it.
+// The relay has no DB access, so the voice can only come from here.
+export async function openingTurn(
+  ctx: VoiceTurnContext,
+): Promise<{ reply: string | null; voiceId: string | null }> {
   const cfg = turnConfig();
-  if (!cfg) return null; // echo mode has no greeting
+  if (!cfg) return { reply: null, voiceId: null }; // echo mode has no greeting
   seqByCall.set(ctx.callSid, 0);
   return post(cfg, { event: "start", ...ctx });
 }

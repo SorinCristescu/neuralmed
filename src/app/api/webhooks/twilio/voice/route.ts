@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { requireTier } from "@/lib/auth/requireTier";
@@ -21,7 +21,7 @@ import { practices } from "@/lib/db/tier1/schema";
 // practice's Twilio number; Twilio POSTs here. Auth is the same Twilio
 // signature check as WhatsApp — validated before anything touches the DB,
 // fail-closed without the auth token. The practice resolves from `To` (its
-// Twilio number = practices.whatsapp_number, one number per practice for
+// Twilio number = practices.reception_phone, one number per practice for
 // both channels). Premium-gated (FR-020 is the premium feature) and
 // grace-read-only-aware via requireTier.
 //
@@ -72,8 +72,14 @@ export async function POST(request: NextRequest) {
   }
   const { CallSid, From, To } = parsed.data;
 
+  // Only an ACTIVE reception number resolves a practice: a number typed in
+  // onboarding but not yet provisioned in Twilio must never capture inbound
+  // traffic, or a typo could shadow another practice's real number.
   const practice = await db1.query.practices.findFirst({
-    where: eq(practices.whatsappNumber, normalizePhone(To)),
+    where: and(
+      eq(practices.receptionPhone, normalizePhone(To)),
+      eq(practices.receptionPhoneActive, true),
+    ),
     columns: { id: true },
   });
   if (!practice) {

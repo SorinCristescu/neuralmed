@@ -114,11 +114,11 @@ export async function commitProposal(input: {
     }
     case "followup_message": {
       const [practice] = await db1
-        .select({ whatsappNumber: practices.whatsappNumber })
+        .select({ receptionPhone: practices.receptionPhone })
         .from(practices)
         .where(eq(practices.id, ctx.practiceId))
         .limit(1);
-      if (!practice?.whatsappNumber) {
+      if (!practice?.receptionPhone) {
         return { ok: false, error: "Cabinetul nu are un număr WhatsApp configurat." };
       }
       // Self-identification rule (assistant spec §5): assistant-drafted
@@ -127,7 +127,7 @@ export async function commitProposal(input: {
       try {
         const sent = await sendPracticeWhatsApp({
           practiceId: ctx.practiceId,
-          fromNumber: practice.whatsappNumber,
+          fromNumber: practice.receptionPhone,
           patientPhone: p.patientPhone,
           body,
         });

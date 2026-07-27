@@ -60,7 +60,11 @@ export async function POST(request: NextRequest) {
   try {
     if (input.event === "start") {
       const opened = await openVoiceCall(ctx);
-      return NextResponse.json({ reply: opened?.opening ?? null });
+      return NextResponse.json({
+        reply: opened?.opening ?? null,
+        // The relay caches this for the whole call — see turn.ts.
+        voiceId: opened?.voiceId ?? null,
+      });
     }
     const result = await handleVoiceUtterance(ctx, {
       transcript: input.transcript,

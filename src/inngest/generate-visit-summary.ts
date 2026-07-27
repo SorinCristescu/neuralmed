@@ -209,12 +209,12 @@ export async function generateAndDeliverSummary(
 
   // Delivery — best-effort; the portal record above is the durable outcome.
   const [practice] = await db1
-    .select({ whatsappNumber: practices.whatsappNumber })
+    .select({ receptionPhone: practices.receptionPhone })
     .from(practices)
     .where(eq(practices.id, practiceId))
     .limit(1);
   const phone = note.phone ? toRoE164(note.phone) : null;
-  if (!practice?.whatsappNumber || !phone) return { ok: true, delivered: false };
+  if (!practice?.receptionPhone || !phone) return { ok: true, delivered: false };
 
   const body =
     `Rezumatul consultației dumneavoastră:\n\n${summary}\n\n` +
@@ -225,7 +225,7 @@ export async function generateAndDeliverSummary(
     delivered = await sendPracticeWhatsApp(
       {
         practiceId,
-        fromNumber: practice.whatsappNumber,
+        fromNumber: practice.receptionPhone,
         patientPhone: phone,
         body,
       },

@@ -48,7 +48,7 @@ export function ClientDetail({ data }: { data: ClientDetailData }) {
         <Field label="Abonament" value={practice.subscriptionTier} />
         <Field label="Email contact" value={practice.contactEmail} />
         <Field label="Telefon contact" value={practice.contactPhone} />
-        <Field label="WhatsApp" value={practice.whatsappNumber} />
+        <Field label="WhatsApp" value={practice.receptionPhone} />
         <Field label="Adresă" value={address} />
       </Card>
 
