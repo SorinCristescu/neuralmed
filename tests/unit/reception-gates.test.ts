@@ -174,3 +174,39 @@ describe("voice preview samples", () => {
     }
   });
 });
+
+describe("ZRM is requested on the wire, not just attested", () => {
+  it("sends enable_logging=false on the realtime STT stream when confirmed", async () => {
+    const { scribeRealtimeUrl } = await import("@/lib/stt/scribe-realtime");
+    vi.stubEnv("ELEVENLABS_ZRM_CONFIRMED", "1");
+    expect(new URL(scribeRealtimeUrl()).searchParams.get("enable_logging")).toBe(
+      "false",
+    );
+  });
+
+  it("leaves logging enabled when ZRM was never attested", async () => {
+    const { scribeRealtimeUrl } = await import("@/lib/stt/scribe-realtime");
+    vi.stubEnv("ELEVENLABS_ZRM_CONFIRMED", "");
+    // The voice webhook refuses to start in this state anyway — but the
+    // parameter must not silently claim zero retention we do not have.
+    expect(new URL(scribeRealtimeUrl()).searchParams.get("enable_logging")).toBe(
+      "true",
+    );
+  });
+
+  it("TTS carries the same flag — replies quote appointment details back", async () => {
+    const { synthesizeUlawStream } = await import("@/lib/messaging/tts");
+    vi.stubEnv("ELEVENLABS_ZRM_CONFIRMED", "1");
+    vi.stubEnv("ELEVENLABS_API_KEY", "k");
+    vi.stubEnv("ELEVENLABS_VOICE_ID", "v");
+    let body: Record<string, unknown> = {};
+    const fetchFn = (async (_u: unknown, init?: RequestInit) => {
+      body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return new Response(new ReadableStream({ start: (c) => c.close() }), {
+        status: 200,
+      });
+    }) as unknown as typeof fetch;
+    await synthesizeUlawStream("salut", () => {}, fetchFn);
+    expect(body.enable_logging).toBe(false);
+  });
+});

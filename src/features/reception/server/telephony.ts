@@ -109,18 +109,13 @@ export async function outboundSenderFor(
 // ZRM gate (Invariant #6)
 // ---------------------------------------------------------------------------
 
-// Patient audio is PHI. ElevenLabs may only process it under Zero Retention
-// Mode, which is an Enterprise-only account setting we cannot verify from
-// code — so it is asserted explicitly by an operator and FAILS CLOSED.
+// Patient audio is PHI. The gate itself lives in @/lib/messaging/zrm, which
+// also emits enable_logging=false on every ElevenLabs call — the attestation
+// and the wire parameter must move together, or the flag would look
+// compliant while requests were still being retained.
 //
-// Deliberately env-level, not per-cabinet: ZRM is a property of the
-// ElevenLabs ACCOUNT, and every cabinet's audio goes through the same one. A
-// per-cabinet flag would imply an isolation that does not exist.
-//
-// Scope: the voice path only. WhatsApp carries no audio to ElevenLabs.
-export function zrmConfirmed(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.ELEVENLABS_ZRM_CONFIRMED === "1";
-}
+// Re-exported here because this is where the reception code reaches for it.
+export { zrmConfirmed } from "@/lib/messaging/zrm";
 
 /** Hash a caller id for the session log — correlatable, never reversible. */
 export function hashCaller(phone: string): string {

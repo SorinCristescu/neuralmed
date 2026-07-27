@@ -2,6 +2,8 @@ import "server-only";
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 
+import { loggingEnabled } from "@/lib/messaging/zrm";
+
 // ElevenLabs Scribe batch STT (replaces the Deepgram batch arm). One async
 // request per audio chunk (chunks are self-contained files by design —
 // TASK-034); ElevenLabs calls back per chunk and the webhook reassembles the
@@ -16,9 +18,10 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 // job identity travels in signed `webhook_metadata` rather than in query
 // params.
 //
-// EU processing + retention remain account-level switches in the ElevenLabs
-// console (disable logging / set zero retention) — they cannot be enforced
-// from code, so they stay on the deploy checklist.
+// Retention: ZRM is requested PER REQUEST via enable_logging=false (see
+// @/lib/messaging/zrm), gated on the operator's ELEVENLABS_ZRM_CONFIRMED
+// attestation. Account eligibility for ZRM is Enterprise-only and cannot be
+// verified from code, so it stays on the deploy checklist.
 
 const DEFAULT_API_URL = "https://api.elevenlabs.io";
 const DEFAULT_MODEL = "scribe_v2";
@@ -124,6 +127,8 @@ export async function requestChunkTranscription(
   form.set("webhook", "true");
   form.set("webhook_metadata", JSON.stringify(metadata));
   form.set("timestamps_granularity", "none");
+  // Consultation audio is PHI — request zero retention explicitly.
+  form.set("enable_logging", String(loggingEnabled()));
   form.set("diarize", "false");
   if (job.keyterms?.length) form.set("keyterms", JSON.stringify(job.keyterms));
 
@@ -199,6 +204,7 @@ export async function transcribeOnce(
   const form = new FormData();
   form.set("model_id", process.env.ELEVENLABS_STT_BATCH_MODEL ?? DEFAULT_MODEL);
   form.set("language_code", process.env.ELEVENLABS_STT_LANGUAGE ?? "ro");
+  form.set("enable_logging", String(loggingEnabled()));
   form.set("file", new Blob([bytes], { type: mimeType }), "audio");
 
   const res = await fetchFn(`${apiBase()}/v1/speech-to-text`, {

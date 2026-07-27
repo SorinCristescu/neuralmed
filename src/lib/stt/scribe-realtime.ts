@@ -1,5 +1,7 @@
 import WebSocket from "ws";
 
+import { loggingEnabled } from "@/lib/messaging/zrm";
+
 // ElevenLabs Scribe v2 Realtime streaming STT for the voice channel
 // (replaces the Deepgram Flux arm). The relay feeds Twilio's μ-law 8kHz
 // audio in; committed transcripts come back as turn events that drive
@@ -72,6 +74,9 @@ export function scribeRealtimeUrl(): string {
     // Let ElevenLabs' VAD decide utterance boundaries — that is what makes
     // a committed transcript equivalent to the old EndOfTurn event.
     commit_strategy: "vad",
+    // Zero Retention Mode is REQUESTED per call, not merely enabled on the
+    // account (Invariant #6). Caller audio is PHI.
+    enable_logging: String(loggingEnabled()),
   });
   return `${base}?${params}`;
 }

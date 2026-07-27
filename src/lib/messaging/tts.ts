@@ -4,6 +4,8 @@
 // tail is still rendering (< 1.5 s/turn budget). Reuses the ELEVENLABS_* env
 // the landing-voice script established; injectable fetch for tests.
 
+import { loggingEnabled } from "@/lib/messaging/zrm";
+
 const API_BASE = "https://api.elevenlabs.io/v1";
 
 export function ttsConfigured(): boolean {
@@ -36,6 +38,9 @@ export async function synthesizeUlawStream(
         model_id: process.env.ELEVENLABS_MODEL ?? "eleven_multilingual_v2",
         // Low-latency knobs: default voice settings, no style exaggeration.
         voice_settings: { stability: 0.5, similarity_boost: 0.75 },
+        // The reply text can name the caller and their appointment, so the
+        // same zero-retention rule applies as to the inbound audio.
+        enable_logging: loggingEnabled(),
       }),
     },
   );
