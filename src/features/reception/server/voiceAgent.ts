@@ -16,7 +16,7 @@ import { createSystemTask } from "@/features/tasks/server/tasks";
 import type { runClaude } from "@/lib/ai/client";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
-import { practices } from "@/lib/db/tier1/schema";
+import { cabinetTelephony, practices } from "@/lib/db/tier1/schema";
 
 // Voice agent (TASK-074, FR-020): ONE reception implementation, three
 // channels. Each utterance runs the SAME deterministic triage as WhatsApp
@@ -41,11 +41,12 @@ export async function openVoiceCall(
   const [practice] = await db1
     .select({
       name: practices.name,
-      // The relay has no DB access, so the practice's reception voice can
+      // The relay has no DB access, so the cabinet's reception voice can
       // only reach TTS by riding along with the opening line.
-      receptionVoiceId: practices.receptionVoiceId,
+      receptionVoiceId: cabinetTelephony.agentVoiceId,
     })
     .from(practices)
+    .leftJoin(cabinetTelephony, eq(cabinetTelephony.practiceId, practices.id))
     .where(eq(practices.id, ctx.practiceId));
   if (!practice) return null;
 

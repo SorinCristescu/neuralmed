@@ -3,7 +3,11 @@ import "server-only";
 import { asc, desc, eq, sql } from "drizzle-orm";
 
 import { db1 } from "@/lib/db/tier1/client";
-import { members, practices } from "@/lib/db/tier1/schema";
+import {
+  cabinetTelephony,
+  members,
+  practices,
+} from "@/lib/db/tier1/schema";
 
 // Platform HQ reads tier1 UNSCOPED — no practiceId filter — because staff see
 // every client. tier1 has no PHI; a tier2 query from this connection would
@@ -42,8 +46,11 @@ export async function listClients(): Promise<ClientRow[]> {
     .orderBy(desc(practices.createdAt));
 }
 
+export type CabinetTelephonyRow = typeof cabinetTelephony.$inferSelect;
+
 export type ClientDetail = {
   practice: typeof practices.$inferSelect;
+  telephony: CabinetTelephonyRow | null;
   members: {
     id: string;
     displayName: string;
@@ -71,5 +78,11 @@ export async function getClient(id: string): Promise<ClientDetail | null> {
     .where(eq(members.practiceId, id))
     .orderBy(asc(members.createdAt));
 
-  return { practice, members: team };
+  const [telephony] = await db1
+    .select()
+    .from(cabinetTelephony)
+    .where(eq(cabinetTelephony.practiceId, id))
+    .limit(1);
+
+  return { practice, telephony: telephony ?? null, members: team };
 }

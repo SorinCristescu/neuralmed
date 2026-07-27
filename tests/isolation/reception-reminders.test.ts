@@ -12,7 +12,12 @@ import { sendDueReminders } from "@/inngest/send-reminders";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
-import { members, practices, visitTypes } from "@/lib/db/tier1/schema";
+import {
+  cabinetTelephony,
+  members,
+  practices,
+  visitTypes,
+} from "@/lib/db/tier1/schema";
 
 // TASK-052 (CI-blocking, live DB): time-warped reminder runs — each window
 // fires EXACTLY once per appointment (claim-first stamps), a late booking
@@ -39,10 +44,15 @@ async function seedClinic() {
       clerkOrgId: `org_rem_${suffix}`,
       name: "Cabinet Reminders",
       specialty: "cardiologie",
-      receptionPhone: `+4074${suffix.replace(/\D/g, "0").slice(0, 7)}`,
-      receptionPhoneActive: true,
     })
     .returning({ id: practices.id });
+  await db1.insert(cabinetTelephony).values({
+    practiceId: practice.id,
+    realPhone: "+40212000000",
+    twilioNumber: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
+    forwardingVerified: true,
+    aiReceptionEnabled: true,
+  });
   const [doc] = await db1
     .insert(members)
     .values({

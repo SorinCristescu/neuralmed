@@ -6,7 +6,11 @@ import { describe, expect, it } from "vitest";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
-import { members, practices } from "@/lib/db/tier1/schema";
+import {
+  cabinetTelephony,
+  members,
+  practices,
+} from "@/lib/db/tier1/schema";
 import { recordInboundWhatsAppMessage } from "@/features/reception/server/conversation";
 
 // TASK-049 (CI-blocking, live DB): the inbound WhatsApp write path — thread
@@ -30,10 +34,15 @@ async function seedPractice() {
       clerkOrgId: `org_recep_${suffix}`,
       name: "Cabinet Reception",
       specialty: "cardiologie",
-      receptionPhone: `+4074${suffix.replace(/\D/g, "0").slice(0, 7)}`,
-      receptionPhoneActive: true,
     })
     .returning({ id: practices.id });
+  await db1.insert(cabinetTelephony).values({
+    practiceId: practice.id,
+    realPhone: "+40212000000",
+    twilioNumber: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
+    forwardingVerified: true,
+    aiReceptionEnabled: true,
+  });
   const [assistant] = await db1
     .insert(members)
     .values({

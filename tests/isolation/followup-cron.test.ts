@@ -9,7 +9,12 @@ import { sendDueFollowups } from "@/inngest/send-followups";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
-import { formTemplates, formTemplateVersions, practices } from "@/lib/db/tier1/schema";
+import {
+  cabinetTelephony,
+  formTemplateVersions,
+  formTemplates,
+  practices,
+} from "@/lib/db/tier1/schema";
 
 // TASK-061 (CI-blocking, live DB): the send cron claims due follow-ups and
 // sends the quick-reply message exactly once; an inbound reply binds to the
@@ -43,10 +48,15 @@ async function seed(phone: string) {
       clerkOrgId: `org_fuc_${suffix}`,
       name: "Cabinet FU Cron",
       specialty: "cardiologie",
-      receptionPhone: `+4074${suffix.replace(/\D/g, "0").slice(0, 7)}`,
-      receptionPhoneActive: true,
     })
     .returning({ id: practices.id });
+  await db1.insert(cabinetTelephony).values({
+    practiceId: practice.id,
+    realPhone: "+40212000000",
+    twilioNumber: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
+    forwardingVerified: true,
+    aiReceptionEnabled: true,
+  });
   const [tmpl] = await db1
     .insert(formTemplates)
     .values({ practiceId: practice.id, kind: "followup", name: "Urmărire", status: "active", currentVersion: 1 })

@@ -58,12 +58,26 @@ export const TRIAGE_KEYWORDS_RO: readonly string[] = [
   "sangerare puternica",
   "sangerare masiva",
   "sangereaza mult",
+  // First-person forms: every other section carries them ("nu pot respira",
+  // "ma sufoc"), and a caller describing their OWN bleeding is the likeliest
+  // phrasing of all. Their absence meant "sangerez foarte tare" reached the
+  // model instead of the 112 redirect.
+  "sangerez",
+  "sanger",
+  "sangerez mult",
+  "sangerez tare",
+  "sangerez abundent",
   "nu se opreste sangele",
+  "nu imi opresc sangerarea",
+  "pierd mult sange",
   "pierde mult sange",
   "varsa sange",
+  "vars sange",
   "vomita sange",
   "vomit sange",
   "tuseste sange",
+  "tusesc sange",
+  "scuip sange",
 
   // Stroke signs
   "avc",

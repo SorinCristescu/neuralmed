@@ -1,5 +1,4 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { requireTier } from "@/lib/auth/requireTier";
@@ -13,8 +12,11 @@ import {
   webhookUrlFromRequest,
 } from "@/lib/messaging/twilio";
 import { normalizePhone } from "@/features/schedule/server/appointments";
-import { db1 } from "@/lib/db/tier1/client";
-import { practices } from "@/lib/db/tier1/schema";
+import { logReceptionSession } from "@/features/reception/server/sessionLog";
+import {
+  resolveCabinetByNumber,
+  zrmConfirmed,
+} from "@/features/reception/server/telephony";
 
 // Inbound voice-call webhook (TASK-072, FR-020, PRD § API surface). The
 // carrier's no-answer forwarding lands unanswered practice calls on the
@@ -72,19 +74,33 @@ export async function POST(request: NextRequest) {
   }
   const { CallSid, From, To } = parsed.data;
 
-  // Only an ACTIVE reception number resolves a practice: a number typed in
-  // onboarding but not yet provisioned in Twilio must never capture inbound
-  // traffic, or a typo could shadow another practice's real number.
-  const practice = await db1.query.practices.findFirst({
-    where: and(
-      eq(practices.receptionPhone, normalizePhone(To)),
-      eq(practices.receptionPhoneActive, true),
-    ),
-    columns: { id: true },
-  });
-  if (!practice) {
+  // `To` is the dialled Twilio number — the only identifier Romanian
+  // carriers deliver reliably on a forwarded call. A cabinet resolves only
+  // while AI reception is switched on, so a provisioned-but-not-launched
+  // number can never capture traffic.
+  const cabinet = await resolveCabinetByNumber(normalizePhone(To));
+  if (!cabinet) {
     console.error("[twilio] inbound call for unknown number");
     return NextResponse.json({ error: "unknown number" }, { status: 404 });
+  }
+  const practice = { id: cabinet.practiceId };
+
+  // ZRM GATE (Invariant #6) — patient audio is PHI and ElevenLabs may only
+  // process it under Zero Retention Mode, which is Enterprise-only and
+  // cannot be verified from code. FAIL CLOSED: without the explicit
+  // operator assertion the caller hears the unavailable message rather than
+  // having their voice sent to a non-ZRM account.
+  if (!zrmConfirmed()) {
+    console.error("[voice] ZRM unconfirmed — refusing to start the voice pipeline");
+    await logReceptionSession({
+      practiceId: cabinet.practiceId,
+      channel: "voice",
+      fromPhone: From,
+      channelRef: CallSid,
+      outcome: "refused_zrm",
+      ended: true,
+    });
+    return twiml(sayUnavailableTwiml());
   }
 
   // Premium gate (FR-020) — also covers read-only grace (AI off).

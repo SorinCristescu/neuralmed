@@ -24,7 +24,7 @@ function Field({ label, value }: { label: string; value: string | null }) {
 }
 
 export function ClientDetail({ data }: { data: ClientDetailData }) {
-  const { practice, members } = data;
+  const { practice, members, telephony } = data;
   const address =
     [practice.addressLine, practice.city, practice.county, practice.postalCode]
       .filter(Boolean)
@@ -53,11 +53,7 @@ export function ClientDetail({ data }: { data: ClientDetailData }) {
       </Card>
 
       <Card className="p-4">
-        <ReceptionActivationToggle
-          practiceId={practice.id}
-          phone={practice.receptionPhone}
-          active={practice.receptionPhoneActive}
-        />
+        <ReceptionActivationToggle practiceId={practice.id} telephony={telephony} />
       </Card>
 
       <div className="flex flex-col gap-2">

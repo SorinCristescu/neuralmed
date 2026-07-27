@@ -10,7 +10,12 @@ import type { OutboundTransport } from "@/features/reception/server/messages";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
-import { formTemplates, formTemplateVersions, practices } from "@/lib/db/tier1/schema";
+import {
+  cabinetTelephony,
+  formTemplateVersions,
+  formTemplates,
+  practices,
+} from "@/lib/db/tier1/schema";
 
 // TASK-062 (CI-blocking, live DB): classification routes a follow-up
 // response into stable / needs_attention / urgent with the correct side
@@ -47,10 +52,15 @@ async function seed(response: Record<string, unknown>, phone: string) {
       clerkOrgId: `org_cl_${suffix}`,
       name: "Cabinet Classify",
       specialty: "cardiologie",
-      receptionPhone: `+4074${suffix.replace(/\D/g, "0").slice(0, 7)}`,
-      receptionPhoneActive: true,
     })
     .returning({ id: practices.id });
+  await db1.insert(cabinetTelephony).values({
+    practiceId: practice.id,
+    realPhone: "+40212000000",
+    twilioNumber: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
+    forwardingVerified: true,
+    aiReceptionEnabled: true,
+  });
   const [tmpl] = await db1
     .insert(formTemplates)
     .values({ practiceId: practice.id, kind: "followup", name: "U", status: "active", currentVersion: 1 })

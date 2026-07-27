@@ -1,7 +1,7 @@
 import { isNotNull } from "drizzle-orm";
 
 import { db1 } from "@/lib/db/tier1/client";
-import { practices } from "@/lib/db/tier1/schema";
+import { cabinetTelephony } from "@/lib/db/tier1/schema";
 import { reportOps } from "@/lib/observability/alerts";
 
 import { inngest } from "./client";
@@ -71,12 +71,12 @@ export async function reconcileReceptionNumbers(
 
   const rows = await db1
     .select({
-      id: practices.id,
-      phone: practices.receptionPhone,
-      active: practices.receptionPhoneActive,
+      id: cabinetTelephony.practiceId,
+      phone: cabinetTelephony.twilioNumber,
+      active: cabinetTelephony.aiReceptionEnabled,
     })
-    .from(practices)
-    .where(isNotNull(practices.receptionPhone));
+    .from(cabinetTelephony)
+    .where(isNotNull(cabinetTelephony.twilioNumber));
 
   const drifted: string[] = [];
   for (const row of rows) {

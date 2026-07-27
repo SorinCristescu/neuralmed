@@ -9,6 +9,7 @@ import {
 } from "@/features/reception/server/messages";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
+import { outboundSenderFor } from "@/features/reception/server/telephony";
 import { db1 } from "@/lib/db/tier1/client";
 import { practices } from "@/lib/db/tier1/schema";
 
@@ -35,10 +36,12 @@ export async function sendLabAvailabilityNotification(
 ): Promise<{ sent: boolean; reason?: string }> {
   const practice = await db1.query.practices.findFirst({
     where: eq(practices.id, ctx.practiceId),
-    columns: { name: true, receptionPhone: true },
+    columns: { name: true },
   });
-  if (!practice?.receptionPhone) {
-    return { sent: false, reason: "no_reception_phone" };
+  if (!practice) return { sent: false, reason: "no_practice" };
+  const sender = await outboundSenderFor(ctx.practiceId);
+  if (!sender) {
+    return { sent: false, reason: "no_reception_number" };
   }
 
   const phoneRows = await runWithAuditedPracticeContext(
@@ -59,7 +62,7 @@ export async function sendLabAvailabilityNotification(
   const delivered = await sendPracticeWhatsApp(
     {
       practiceId: ctx.practiceId,
-      fromNumber: practice.receptionPhone,
+      fromNumber: sender,
       patientPhone: phone,
       body: labAvailabilityBody(practice.name),
     },

@@ -40,12 +40,9 @@ export const practices = tier1.table("practices", {
   clerkOrgId: text("clerk_org_id").notNull().unique(),
   name: varchar("name", { length: 255 }).notNull(),
   specialty: varchar("specialty", { length: 100 }).notNull(),
-  // One number for both channels (0051). Declared in onboarding, provisioned
-  // in Twilio by platform staff; only an ACTIVE number resolves inbound
-  // traffic to this practice.
-  receptionPhone: varchar("reception_phone", { length: 32 }),
-  receptionPhoneActive: boolean("reception_phone_active").notNull().default(false),
-  receptionVoiceId: text("reception_voice_id"),
+  // Telephony lives in tier1.cabinet_telephony (0051) — the cabinet's own
+  // line and the number we provision are different things, and practices
+  // had no way to express that.
   cnasContracted: boolean("cnas_contracted").notNull().default(false),
   cnasDetails: jsonb("cnas_details"),
   subscriptionTier: varchar("subscription_tier", { length: 20 })
@@ -788,6 +785,69 @@ export const voices = tier1.table("voices", {
   gender: varchar("gender", { length: 10 }).notNull(),
   description: varchar("description", { length: 255 }).notNull().default(""),
   sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Cabinet telephony (0051). The cabinet's own line stays at its carrier and
+// forwards on no-answer to twilio_number, which we provision — so the AI is
+// structurally a fallback, never the primary line (brief Invariant #1).
+// `To` is the only identifier Romanian carriers deliver reliably, hence one
+// dedicated number per cabinet.
+export const cabinetTelephony = tier1.table("cabinet_telephony", {
+  practiceId: uuid("practice_id")
+    .primaryKey()
+    .references(() => practices.id, { onDelete: "cascade" }),
+  realPhone: varchar("real_phone", { length: 32 }),
+  twilioNumber: varchar("twilio_number", { length: 32 }).unique(),
+  twilioNumberSid: text("twilio_number_sid"),
+  whatsappSenderId: varchar("whatsapp_sender_id", { length: 64 }).unique(),
+  carrier: varchar("carrier", { length: 16 }),
+  forwardingVerified: boolean("forwarding_verified").notNull().default(false),
+  aiReceptionEnabled: boolean("ai_reception_enabled").notNull().default(false),
+  noAnswerSeconds: integer("no_answer_seconds").notNull().default(20),
+  agentVoiceId: text("agent_voice_id"),
+  greetingName: varchar("greeting_name", { length: 120 }),
+  ...timestamps,
+});
+
+// Reception session log (0051) — tier1/non-PHI by construction: the caller id
+// is hashed and the outcome is a closed enum. Raw transcripts are PHI and do
+// not live here.
+export const receptionSession = tier1.table("reception_session", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  practiceId: uuid("practice_id")
+    .notNull()
+    .references(() => practices.id, { onDelete: "cascade" }),
+  channel: varchar("channel", { length: 10 }).notNull(),
+  fromHash: char("from_hash", { length: 64 }),
+  channelRef: varchar("channel_ref", { length: 64 }),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  endedAt: timestamp("ended_at", { withTimezone: true }),
+  outcome: varchar("outcome", { length: 24 }),
+  actionRef: uuid("action_ref"),
+  transcriptRef: text("transcript_ref"),
+  ...timestamps,
+});
+
+// Staged calendar actions (0051). A write tool stages here and returns a
+// summary; nothing reaches tier1.appointments until commit_action re-reads
+// this row with patient_confirmed. Structural enforcement of Invariant #3 —
+// with one-step write tools a model that skipped the read-back still wrote.
+export const stagedAction = tier1.table("staged_action", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  practiceId: uuid("practice_id")
+    .notNull()
+    .references(() => practices.id, { onDelete: "cascade" }),
+  sessionId: uuid("session_id").references(() => receptionSession.id, {
+    onDelete: "cascade",
+  }),
+  kind: varchar("kind", { length: 16 }).notNull(),
+  payload: jsonb("payload").notNull(),
+  summary: text("summary").notNull(),
+  patientPhoneHash: char("patient_phone_hash", { length: 64 }).notNull(),
+  committedAt: timestamp("committed_at", { withTimezone: true }),
+  appointmentId: uuid("appointment_id"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

@@ -17,7 +17,12 @@ import { parseFormSchema, type FormField } from "@/features/forms/schema";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
-import { formTemplates, formTemplateVersions, practices } from "@/lib/db/tier1/schema";
+import {
+  cabinetTelephony,
+  formTemplateVersions,
+  formTemplates,
+  practices,
+} from "@/lib/db/tier1/schema";
 
 import { inngest } from "./client";
 
@@ -209,9 +214,9 @@ export async function generateAndDeliverSummary(
 
   // Delivery — best-effort; the portal record above is the durable outcome.
   const [practice] = await db1
-    .select({ receptionPhone: practices.receptionPhone })
-    .from(practices)
-    .where(eq(practices.id, practiceId))
+    .select({ receptionPhone: cabinetTelephony.twilioNumber })
+    .from(cabinetTelephony)
+    .where(eq(cabinetTelephony.practiceId, practiceId))
     .limit(1);
   const phone = note.phone ? toRoE164(note.phone) : null;
   if (!practice?.receptionPhone || !phone) return { ok: true, delivered: false };

@@ -10,13 +10,17 @@ import {
   type ConversationMessage,
 } from "@/features/reception/server/conversation";
 import { sendBookingConfirmation } from "@/features/reception/server/messages";
+import {
+  bookingSummary,
+  cancellationSummary,
+  commitStagedAction,
+  rescheduleSummary,
+  stageAction,
+} from "@/features/reception/server/staging";
 import { createSystemTask } from "@/features/tasks/server/tasks";
 import { trackServer } from "@/lib/analytics-server";
 import {
-  bookAppointmentForContext,
-  cancelAppointmentForContext,
   listProviders,
-  rescheduleAppointmentForContext,
   roPhoneVariants,
 } from "@/features/schedule/server/appointments";
 import { listSlots } from "@/features/schedule/server/slots";
@@ -32,6 +36,7 @@ import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import {
   appointments,
+  memberAvailability,
   members,
   practices,
   visitTypes,
@@ -85,9 +90,9 @@ const TOOLS: Anthropic.Tool[] = [
     },
   },
   {
-    name: "book",
+    name: "stage_booking",
     description:
-      "Creează programarea DUPĂ ce pacientul a confirmat explicit intervalul. physicianId și startsAt vin din slotul ales din list_slots.",
+      "PREGĂTEȘTE o programare și returnează rezumatul de citit pacientului. NU creează nimic. După ce citiți rezumatul și pacientul spune explicit „da”, apelați commit_action cu stagedId.",
     input_schema: {
       type: "object",
       properties: {
@@ -100,9 +105,9 @@ const TOOLS: Anthropic.Tool[] = [
     },
   },
   {
-    name: "reschedule",
+    name: "stage_reschedule",
     description:
-      "Mută o programare existentă (appointmentId din lista programărilor pacientului) la o nouă oră confirmată de pacient.",
+      "PREGĂTEȘTE mutarea unei programări existente și returnează rezumatul vechi→nou. NU mută nimic. Confirmarea se face prin commit_action.",
     input_schema: {
       type: "object",
       properties: {
@@ -113,8 +118,9 @@ const TOOLS: Anthropic.Tool[] = [
     },
   },
   {
-    name: "cancel",
-    description: "Anulează o programare existentă, după confirmarea pacientului.",
+    name: "stage_cancellation",
+    description:
+      "PREGĂTEȘTE anularea unei programări și returnează rezumatul. NU anulează nimic. Confirmarea se face prin commit_action.",
     input_schema: {
       type: "object",
       properties: {
@@ -123,6 +129,28 @@ const TOOLS: Anthropic.Tool[] = [
       },
       required: ["appointmentId"],
     },
+  },
+  {
+    name: "commit_action",
+    description:
+      "Execută acțiunea pregătită. Apelați DOAR după ce ați citit rezumatul cu voce tare și pacientul a confirmat explicit. patientConfirmed trebuie să fie true.",
+    input_schema: {
+      type: "object",
+      properties: {
+        stagedId: { type: "string" },
+        patientConfirmed: {
+          type: "boolean",
+          description: "true doar dacă pacientul a spus explicit da/confirm.",
+        },
+      },
+      required: ["stagedId", "patientConfirmed"],
+    },
+  },
+  {
+    name: "get_cabinet_info",
+    description:
+      "Informații despre cabinet: adresă, oraș, telefon, program, medici și specialități. Folosiți pentru întrebări de tip „unde sunteți”, „ce program aveți”.",
+    input_schema: { type: "object", properties: {} },
   },
   {
     name: "handoff",
@@ -143,19 +171,25 @@ const listSlotsInput = z.object({
   from: z.string().optional(),
   days: z.number().int().min(1).max(31).optional(),
 });
-const bookInput = z.object({
+const stageBookingInput = z.object({
   visitTypeId: z.uuid(),
   physicianId: z.uuid(),
   startsAt: z.string(),
   patientName: z.string().min(3).max(255),
 });
-const rescheduleInput = z.object({
+const stageRescheduleInput = z.object({
   appointmentId: z.uuid(),
   startsAt: z.string(),
 });
-const cancelInput = z.object({
+const stageCancellationInput = z.object({
   appointmentId: z.uuid(),
   reason: z.string().max(500).optional(),
+});
+const commitInput = z.object({
+  stagedId: z.uuid(),
+  // No default: the model must state the confirmation, never omit it into
+  // one. A missing field fails validation rather than committing.
+  patientConfirmed: z.boolean(),
 });
 const handoffInput = z.object({ reason: z.string().max(500) });
 
@@ -258,6 +292,7 @@ async function ownsAppointment(
 async function executeTool(
   practiceId: string,
   patientPhone: string,
+  sessionId: string | null,
   name: string,
   rawInput: unknown,
 ): Promise<unknown> {
@@ -285,20 +320,94 @@ async function executeTool(
         totalInWindow: slots.length,
       };
     }
-    case "book": {
-      const input = parseOrThrow(bookInput, rawInput);
-      const booked = await bookAppointmentForContext(ctx, {
-        visitTypeId: input.visitTypeId,
-        physicianId: input.physicianId,
-        startsAt: input.startsAt,
-        // The phone is NEVER model-supplied — it is the channel identity.
-        patient: { name: input.patientName, phone: patientPhone },
-        channel: "whatsapp",
+    case "stage_booking": {
+      const input = parseOrThrow(stageBookingInput, rawInput);
+      // Resolve the human-readable names HERE so the read-back sentence is
+      // built from our data, not from whatever the model chose to call the
+      // doctor — the patient must be agreeing to something true.
+      const [doc] = await db1
+        .select({ name: members.displayName })
+        .from(members)
+        .where(and(eq(members.id, input.physicianId), eq(members.practiceId, practiceId)))
+        .limit(1);
+      const [vt] = await db1
+        .select({ name: visitTypes.name })
+        .from(visitTypes)
+        .where(and(eq(visitTypes.id, input.visitTypeId), eq(visitTypes.practiceId, practiceId)))
+        .limit(1);
+      if (!doc || !vt) return { ok: false, error: "Medic sau tip de consultație inexistent." };
+      return stageAction({
+        practiceId,
+        sessionId,
+        patientPhone,
+        kind: "booking",
+        payload: input,
+        summary: bookingSummary({
+          physicianName: doc.name,
+          visitTypeName: vt.name,
+          startsAt: input.startsAt,
+        }),
       });
-      if ("ok" in booked && booked.ok) {
+    }
+    case "stage_reschedule": {
+      const input = parseOrThrow(stageRescheduleInput, rawInput);
+      if (!(await ownsAppointment(practiceId, patientPhone, input.appointmentId))) {
+        return NOT_YOUR_APPOINTMENT;
+      }
+      const [appt] = await db1
+        .select({ startsAt: appointments.startsAt })
+        .from(appointments)
+        .where(eq(appointments.id, input.appointmentId))
+        .limit(1);
+      if (!appt) return NOT_YOUR_APPOINTMENT;
+      return stageAction({
+        practiceId,
+        sessionId,
+        patientPhone,
+        kind: "reschedule",
+        payload: input,
+        summary: rescheduleSummary({
+          oldStartsAt: appt.startsAt.toISOString(),
+          startsAt: input.startsAt,
+        }),
+      });
+    }
+    case "stage_cancellation": {
+      const input = parseOrThrow(stageCancellationInput, rawInput);
+      if (!(await ownsAppointment(practiceId, patientPhone, input.appointmentId))) {
+        return NOT_YOUR_APPOINTMENT;
+      }
+      const [appt] = await db1
+        .select({ startsAt: appointments.startsAt, physicianName: members.displayName })
+        .from(appointments)
+        .innerJoin(members, eq(members.id, appointments.physicianId))
+        .where(eq(appointments.id, input.appointmentId))
+        .limit(1);
+      if (!appt) return NOT_YOUR_APPOINTMENT;
+      return stageAction({
+        practiceId,
+        sessionId,
+        patientPhone,
+        kind: "cancellation",
+        payload: input,
+        summary: cancellationSummary({
+          physicianName: appt.physicianName,
+          startsAt: appt.startsAt.toISOString(),
+        }),
+      });
+    }
+    case "commit_action": {
+      const input = parseOrThrow(commitInput, rawInput);
+      const result = await commitStagedAction({
+        ctx,
+        patientPhone,
+        stagedId: input.stagedId,
+        patientConfirmed: input.patientConfirmed,
+      });
+      if (result.ok && result.appointmentId) {
         await trackServer("booking_completed", {
           practiceId,
-          appointmentId: booked.appointmentId,
+          appointmentId: result.appointmentId,
           channel: "whatsapp",
         });
         // Deterministic confirmation with the intake placeholder (TASK-052)
@@ -306,36 +415,103 @@ async function executeTool(
         try {
           await sendBookingConfirmation({
             practiceId,
-            appointmentId: booked.appointmentId,
+            appointmentId: result.appointmentId,
             patientPhone,
           });
         } catch (err) {
           console.error(
-            `[reception] booking confirmation failed for ${booked.appointmentId}:`,
+            `[reception] booking confirmation failed for ${result.appointmentId}:`,
             err instanceof Error ? err.message : err,
           );
         }
       }
-      return booked;
+      return result;
     }
-    case "reschedule": {
-      const input = parseOrThrow(rescheduleInput, rawInput);
-      if (!(await ownsAppointment(practiceId, patientPhone, input.appointmentId))) {
-        return NOT_YOUR_APPOINTMENT;
-      }
-      return rescheduleAppointmentForContext(ctx, input);
-    }
-    case "cancel": {
-      const input = parseOrThrow(cancelInput, rawInput);
-      if (!(await ownsAppointment(practiceId, patientPhone, input.appointmentId))) {
-        return NOT_YOUR_APPOINTMENT;
-      }
-      return cancelAppointmentForContext(ctx, input);
+    case "get_cabinet_info": {
+      return getCabinetInfo(practiceId);
     }
     default:
       throw new ToolInputError(`unknown tool: ${name}`);
   }
 }
+
+// Everything the agent may freely speak (brief §4.3) — all tier1, non-PHI:
+// where the cabinet is, when it is open, who works there. No patient data.
+async function getCabinetInfo(practiceId: string): Promise<unknown> {
+  const [practice] = await db1
+    .select({
+      name: practices.name,
+      specialty: practices.specialty,
+      addressLine: practices.addressLine,
+      city: practices.city,
+      county: practices.county,
+      contactPhone: practices.contactPhone,
+      settings: practices.settings,
+    })
+    .from(practices)
+    .where(eq(practices.id, practiceId))
+    .limit(1);
+  if (!practice) return { ok: false, error: "Cabinet inexistent." };
+
+  const staff = await db1
+    .select({
+      id: members.id,
+      name: members.displayName,
+      specialty: members.specialty,
+      weekday: memberAvailability.weekday,
+      startTime: memberAvailability.startTime,
+      endTime: memberAvailability.endTime,
+    })
+    .from(members)
+    .leftJoin(
+      memberAvailability,
+      eq(memberAvailability.memberId, members.id),
+    )
+    .where(and(eq(members.practiceId, practiceId), eq(members.role, "physician")));
+
+  // Collapse the availability rows into one schedule per doctor.
+  const byDoctor = new Map<
+    string,
+    { name: string; specialty: string | null; hours: string[] }
+  >();
+  for (const row of staff) {
+    const entry = byDoctor.get(row.id) ?? {
+      name: row.name,
+      specialty: row.specialty,
+      hours: [],
+    };
+    if (row.weekday !== null && row.startTime && row.endTime) {
+      entry.hours.push(
+        `${WEEKDAYS_RO[row.weekday] ?? row.weekday} ${row.startTime.slice(0, 5)}–${row.endTime.slice(0, 5)}`,
+      );
+    }
+    byDoctor.set(row.id, entry);
+  }
+
+  const prep = (practice.settings as { prepInstructions?: unknown } | null)
+    ?.prepInstructions;
+
+  return {
+    name: practice.name,
+    specialty: practice.specialty,
+    address: [practice.addressLine, practice.city, practice.county]
+      .filter(Boolean)
+      .join(", "),
+    phone: practice.contactPhone,
+    doctors: [...byDoctor.values()],
+    prepInstructions: typeof prep === "string" ? prep : null,
+  };
+}
+
+const WEEKDAYS_RO = [
+  "duminică",
+  "luni",
+  "marți",
+  "miercuri",
+  "joi",
+  "vineri",
+  "sâmbătă",
+];
 
 function parseOrThrow<T>(schema: z.ZodType<T>, input: unknown): T {
   const parsed = schema.safeParse(input);
@@ -369,13 +545,16 @@ type TurnOutcome =
 // tier (phase-3 review: the retry would re-book from the same history).
 type TurnResult = { outcome: TurnOutcome; mutated: boolean };
 
-const MUTATING_TOOLS = new Set(["book", "reschedule", "cancel"]);
+// Only commit_action reaches the calendar; stage_* are side-effect-free by
+// construction, so a retried turn may safely re-stage but never re-commit.
+const MUTATING_TOOLS = new Set(["commit_action"]);
 
 async function runTurn(
   task: "chat" | "chat_escalated",
   input: {
     practiceId: string;
     patientPhone: string;
+    sessionId: string | null;
     system: string;
     history: Anthropic.MessageParam[];
   },
@@ -431,6 +610,7 @@ async function runTurn(
         const result = await executeTool(
           input.practiceId,
           input.patientPhone,
+          input.sessionId ?? null,
           call.name,
           call.input,
         );
@@ -474,7 +654,7 @@ async function runTurn(
 // patient message. Returns the reply to send (already persisted to the
 // thread), or null when the bot must stay silent (frozen/handed-off thread).
 export async function runReceptionAgent(
-  input: { practiceId: string; conversationId: string },
+  input: { practiceId: string; conversationId: string; sessionId?: string | null },
   deps: AgentDeps = {},
 ): Promise<string | null> {
   const runClaudeFn = deps.runClaudeFn ?? runClaude;
@@ -539,6 +719,9 @@ export async function runReceptionAgent(
   const turnInput = {
     practiceId: input.practiceId,
     patientPhone: conversation.patientPhone,
+    // Staged actions hang off the reception session, so the audit trail
+    // links what was read back to what was committed.
+    sessionId: input.sessionId ?? null,
     system,
     history,
   };

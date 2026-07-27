@@ -1,0 +1,234 @@
+import "server-only";
+
+import { and, eq, isNull, sql } from "drizzle-orm";
+
+import {
+  bookAppointmentForContext,
+  cancelAppointmentForContext,
+  rescheduleAppointmentForContext,
+} from "@/features/schedule/server/appointments";
+import { hashCaller } from "@/features/reception/server/telephony";
+import type { PracticeContext } from "@/lib/auth/context";
+import { APP_TIMEZONE } from "@/lib/datetime";
+import { db1 } from "@/lib/db/tier1/client";
+import { stagedAction } from "@/lib/db/tier1/schema";
+
+// Staged calendar writes (brief §4.1, Invariant #3: "reads are free, writes
+// are gated").
+//
+// WHY THIS EXISTS AS A TABLE rather than prompt discipline: with one-step
+// write tools, the only thing standing between a patient and an unwanted
+// booking is the model choosing to read the summary back first. That is a
+// policy, not a guarantee. Here the model CANNOT write in one step — it
+// stages, the staged row holds the exact values, we read the summary back,
+// and only an explicit confirmation commits those same values.
+//
+// Three properties the split buys, none of which prompt text can:
+//   * the committed values are the ones the patient heard — the model cannot
+//     substitute a different slot between read-back and commit;
+//   * a staged action is bound to the caller's phone hash, so it can never be
+//     committed from another conversation;
+//   * `summary` is the audit record of what was actually agreed to.
+
+/** A staged action dies with the conversation — it is not a booking hold. */
+const STAGE_TTL_MINUTES = 30;
+
+export type StageKind = "booking" | "reschedule" | "cancellation";
+
+export type BookingPayload = {
+  visitTypeId: string;
+  physicianId: string;
+  startsAt: string;
+  patientName: string;
+};
+export type ReschedulePayload = { appointmentId: string; startsAt: string };
+export type CancellationPayload = { appointmentId: string; reason?: string };
+
+export type StagedSummary = {
+  stagedId: string;
+  summary: string;
+  /** Always false here — nothing is written by staging, by construction. */
+  committed: false;
+};
+
+const dtf = new Intl.DateTimeFormat("ro-RO", {
+  timeZone: APP_TIMEZONE,
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+export function formatWhen(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : dtf.format(d);
+}
+
+// Fixed read-back phrasings (brief §5.3). Deliberately templated, not
+// model-authored: the sentence the patient agrees to must be predictable and
+// identical every time, and it is what we store as the audit record.
+export function bookingSummary(p: {
+  physicianName: string;
+  visitTypeName: string;
+  startsAt: string;
+}): string {
+  return `Deci: ${p.physicianName}, ${formatWhen(p.startsAt)}, pentru ${p.visitTypeName}. Confirmați?`;
+}
+
+export function rescheduleSummary(p: { oldStartsAt: string; startsAt: string }): string {
+  return `Mut programarea de la ${formatWhen(p.oldStartsAt)} la ${formatWhen(p.startsAt)}. Confirmați?`;
+}
+
+export function cancellationSummary(p: {
+  physicianName: string;
+  startsAt: string;
+}): string {
+  return `Anulez programarea ${p.physicianName}, ${formatWhen(p.startsAt)}. Sunteți sigur?`;
+}
+
+export async function stageAction(params: {
+  practiceId: string;
+  sessionId: string | null;
+  patientPhone: string;
+  kind: StageKind;
+  payload: BookingPayload | ReschedulePayload | CancellationPayload;
+  summary: string;
+}): Promise<StagedSummary> {
+  const [row] = await db1
+    .insert(stagedAction)
+    .values({
+      practiceId: params.practiceId,
+      sessionId: params.sessionId,
+      kind: params.kind,
+      payload: params.payload,
+      summary: params.summary,
+      patientPhoneHash: hashCaller(params.patientPhone),
+      expiresAt: new Date(Date.now() + STAGE_TTL_MINUTES * 60_000),
+    })
+    .returning({ id: stagedAction.id });
+  return { stagedId: row.id, summary: params.summary, committed: false };
+}
+
+export type CommitResult =
+  | { ok: true; appointmentId: string | null; summary: string }
+  | { ok: false; error: string };
+
+/**
+ * Commit a staged action. Refuses unless the caller explicitly passes
+ * patientConfirmed — the model cannot commit by omission — and unless the
+ * staged row still belongs to this caller and has not already been used.
+ */
+export async function commitStagedAction(params: {
+  ctx: PracticeContext;
+  patientPhone: string;
+  stagedId: string;
+  patientConfirmed: boolean;
+}): Promise<CommitResult> {
+  if (!params.patientConfirmed) {
+    return {
+      ok: false,
+      error:
+        "Confirmarea pacientului lipsește — citiți rezumatul și cereți un „da” explicit înainte de a confirma.",
+    };
+  }
+
+  // Claim the row FIRST: a single conditional update makes double-commit
+  // impossible even if the model calls commit twice (or two turns race),
+  // which matters because the side effect is a real appointment.
+  const claimed = (await db1
+    .update(stagedAction)
+    .set({ committedAt: new Date() })
+    .where(
+      and(
+        eq(stagedAction.id, params.stagedId),
+        eq(stagedAction.practiceId, params.ctx.practiceId),
+        eq(stagedAction.patientPhoneHash, hashCaller(params.patientPhone)),
+        isNull(stagedAction.committedAt),
+        sql`${stagedAction.expiresAt} > now()`,
+      ),
+    )
+    .returning({
+      id: stagedAction.id,
+      kind: stagedAction.kind,
+      payload: stagedAction.payload,
+      summary: stagedAction.summary,
+    })) as {
+    id: string;
+    kind: StageKind;
+    payload: Record<string, unknown>;
+    summary: string;
+  }[];
+
+  if (claimed.length === 0) {
+    return {
+      ok: false,
+      error:
+        "Acțiunea nu mai este validă (a expirat sau a fost deja confirmată). Reluați pașii.",
+    };
+  }
+  const row = claimed[0];
+
+  const release = async () => {
+    // The write failed, so the claim must not stand — otherwise a retry
+    // would be refused as "already confirmed" and the patient would be told
+    // something happened that did not.
+    await db1
+      .update(stagedAction)
+      .set({ committedAt: null })
+      .where(eq(stagedAction.id, row.id));
+  };
+
+  try {
+    if (row.kind === "booking") {
+      const p = row.payload as unknown as BookingPayload;
+      const result = await bookAppointmentForContext(params.ctx, {
+        visitTypeId: p.visitTypeId,
+        physicianId: p.physicianId,
+        startsAt: p.startsAt,
+        // The phone is NEVER model-supplied — it is the channel identity.
+        patient: { name: p.patientName, phone: params.patientPhone },
+        channel: "whatsapp",
+      });
+      if (!("ok" in result) || !result.ok) {
+        await release();
+        return { ok: false, error: result.error.message };
+      }
+      await db1
+        .update(stagedAction)
+        .set({ appointmentId: result.appointmentId })
+        .where(eq(stagedAction.id, row.id));
+      return { ok: true, appointmentId: result.appointmentId, summary: row.summary };
+    }
+
+    if (row.kind === "reschedule") {
+      const p = row.payload as unknown as ReschedulePayload;
+      const result = await rescheduleAppointmentForContext(params.ctx, {
+        appointmentId: p.appointmentId,
+        startsAt: p.startsAt,
+      });
+      if (!("ok" in result) || !result.ok) {
+        await release();
+        return { ok: false, error: result.error.message };
+      }
+      await db1
+        .update(stagedAction)
+        .set({ appointmentId: p.appointmentId })
+        .where(eq(stagedAction.id, row.id));
+      return { ok: true, appointmentId: p.appointmentId, summary: row.summary };
+    }
+
+    const p = row.payload as unknown as CancellationPayload;
+    const result = await cancelAppointmentForContext(params.ctx, {
+      appointmentId: p.appointmentId,
+    });
+    if (!("ok" in result) || !result.ok) {
+      await release();
+      return { ok: false, error: result.error.message };
+    }
+    return { ok: true, appointmentId: p.appointmentId, summary: row.summary };
+  } catch (err) {
+    await release();
+    throw err;
+  }
+}

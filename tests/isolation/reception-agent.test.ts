@@ -18,6 +18,7 @@ import {
   bookAppointmentForContext,
 } from "@/features/schedule/server/appointments";
 import {
+  cabinetTelephony,
   memberAvailability,
   members,
   practices,
@@ -88,10 +89,15 @@ async function seedClinic() {
       clerkOrgId: `org_agent_${suffix}`,
       name: "Cabinet Agent",
       specialty: "cardiologie",
-      receptionPhone: `+4074${suffix.replace(/\D/g, "0").slice(0, 7)}`,
-      receptionPhoneActive: true,
     })
     .returning({ id: practices.id });
+  await db1.insert(cabinetTelephony).values({
+    practiceId: practice.id,
+    realPhone: "+40212000000",
+    twilioNumber: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
+    forwardingVerified: true,
+    aiReceptionEnabled: true,
+  });
   const practiceId = practice.id;
 
   // Dr. Devreme works 09–17 every day; Dr. Târziu only 16–17. The earliest

@@ -21,7 +21,7 @@ import { canManage } from "@/lib/auth/capabilities";
 import { trackServer } from "@/lib/analytics-server";
 import { getPracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
-import { members, practices } from "@/lib/db/tier1/schema";
+import { cabinetTelephony, members, practices } from "@/lib/db/tier1/schema";
 
 // Onboarding wizard server actions (TASK-025, FR-001, PRD § API —
 // onboarding.*). Per the API philosophy: Zod-validate → resolve member →
@@ -148,12 +148,12 @@ export async function saveContactStep(params: z.infer<typeof contactSchema>) {
   const { ctx } = await requireAdmin();
   if (!ctx) return fail("FORBIDDEN", "Doar administratorul configurează cabinetul.");
 
-  // The number declared here IS the reception number — one number for both
-  // WhatsApp and voice. It is stored in E.164 because that is what Twilio's
-  // `To` carries; it stays INACTIVE until platform staff provision it in
-  // Twilio, and an inactive number routes nothing (see migration 0051).
-  const receptionPhone = receptionPhoneE164(parsed.data.phone);
-  if (!receptionPhone) {
+  // The number declared here is the cabinet's OWN line — it stays at their
+  // carrier and we never port it (brief Invariant #1). It seeds the
+  // telephony row so the forwarding codes can be generated later; the
+  // NeuralMed number is provisioned separately by platform staff.
+  const realPhone = receptionPhoneE164(parsed.data.phone);
+  if (!realPhone) {
     return fail("VALIDATION", "Număr de telefon invalid (ex.: 0722 123 456).");
   }
 
@@ -164,9 +164,16 @@ export async function saveContactStep(params: z.infer<typeof contactSchema>) {
       contactEmail: parsed.data.email,
       city: parsed.data.city,
       addressLine: parsed.data.address,
-      receptionPhone,
     })
     .where(eq(practices.id, ctx.practiceId));
+
+  await db1
+    .insert(cabinetTelephony)
+    .values({ practiceId: ctx.practiceId, realPhone })
+    .onConflictDoUpdate({
+      target: cabinetTelephony.practiceId,
+      set: { realPhone, updatedAt: new Date() },
+    });
 
   return { ok: true as const, data: {} };
 }

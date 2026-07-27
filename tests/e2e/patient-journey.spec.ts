@@ -22,8 +22,9 @@ import {
 import { db1 } from "@/lib/db/tier1/client";
 import {
   appointments,
-  formTemplates,
+  cabinetTelephony,
   formTemplateVersions,
+  formTemplates,
   members,
   practices,
   visitTypes,
@@ -112,11 +113,16 @@ describe("🧭 patient journey — intake → visit → summary → follow-up es
         clerkOrgId: `org_journey_${randomUUID().slice(0, 12)}`,
         name: "Cabinet Journey",
         specialty: "general",
-        receptionPhone: PRACTICE_WA,
-        receptionPhoneActive: true,
         subscriptionTier: "professional",
       })
       .returning({ id: practices.id });
+  await db1.insert(cabinetTelephony).values({
+    practiceId: practice.id,
+    realPhone: "+40212000000",
+    twilioNumber: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
+    forwardingVerified: true,
+    aiReceptionEnabled: true,
+  });
     practiceId = practice.id;
 
     const [dr] = await db1

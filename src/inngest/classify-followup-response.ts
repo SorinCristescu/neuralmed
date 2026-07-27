@@ -20,7 +20,11 @@ import { parseFormSchema } from "@/features/forms/schema";
 import { trackServer } from "@/lib/analytics-server";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
-import { formTemplateVersions, practices } from "@/lib/db/tier1/schema";
+import {
+  cabinetTelephony,
+  formTemplateVersions,
+  practices,
+} from "@/lib/db/tier1/schema";
 
 import { inngest } from "./client";
 
@@ -166,9 +170,9 @@ export async function classifyFollowupResponse(
     // Deterministic 112 template to the patient — never model-generated, no
     // PHI. Best-effort; the physician task is the durable escalation.
     const [practice] = await db1
-      .select({ receptionPhone: practices.receptionPhone })
-      .from(practices)
-      .where(eq(practices.id, practiceId))
+      .select({ receptionPhone: cabinetTelephony.twilioNumber })
+      .from(cabinetTelephony)
+      .where(eq(cabinetTelephony.practiceId, practiceId))
       .limit(1);
     const phone = await runWithAuditedSystemContext(
       practiceId,

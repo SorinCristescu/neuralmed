@@ -13,7 +13,10 @@ import {
 } from "@/features/notifications/server/labs";
 import type { PracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
-import { practices } from "@/lib/db/tier1/schema";
+import {
+  cabinetTelephony,
+  practices,
+} from "@/lib/db/tier1/schema";
 import { runWithPracticeContext } from "@/lib/db/session";
 import { sql } from "drizzle-orm";
 
@@ -44,10 +47,15 @@ describe("lab results", () => {
         clerkOrgId: `org_test_${randomUUID().slice(0, 12)}`,
         name: "Cabinet Test Lab",
         specialty: "general",
-        receptionPhone: "+40311000444",
-        receptionPhoneActive: true,
       })
       .returning({ id: practices.id });
+  await db1.insert(cabinetTelephony).values({
+    practiceId: practice.id,
+    realPhone: "+40212000000",
+    twilioNumber: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
+    forwardingVerified: true,
+    aiReceptionEnabled: true,
+  });
     practiceId = practice.id;
 
     await runWithPracticeContext(ctx(), (tx) =>

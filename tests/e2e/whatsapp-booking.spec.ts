@@ -11,6 +11,7 @@ import type { PracticeContext } from "@/lib/auth/context";
 import { runWithPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import {
+  cabinetTelephony,
   memberAvailability,
   members,
   practices,
@@ -114,10 +115,15 @@ async function seedClinic() {
       clerkOrgId: `org_e2e_${suffix}`,
       name: "Cabinet E2E",
       specialty: "cardiologie",
-      receptionPhone,
-      receptionPhoneActive: true,
     })
     .returning({ id: practices.id });
+  await db1.insert(cabinetTelephony).values({
+    practiceId: practice.id,
+    realPhone: "+40212000000",
+    twilioNumber: receptionPhone,
+    forwardingVerified: true,
+    aiReceptionEnabled: true,
+  });
   const [doc] = await db1
     .insert(members)
     .values({

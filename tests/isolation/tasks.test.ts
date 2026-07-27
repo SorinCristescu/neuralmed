@@ -13,7 +13,11 @@ import {
 import type { PracticeContext } from "@/lib/auth/context";
 import type { runClaude } from "@/lib/ai/client";
 import { db1 } from "@/lib/db/tier1/client";
-import { members, practices } from "@/lib/db/tier1/schema";
+import {
+  cabinetTelephony,
+  members,
+  practices,
+} from "@/lib/db/tier1/schema";
 
 // TASK-053 (CI-blocking, live DB): bot handoff and triage alert both create
 // tasks visible to the right roles (roadmap verify), and the 0017 RLS shape
@@ -28,10 +32,15 @@ async function seedPractice() {
       clerkOrgId: `org_tasks_${suffix}`,
       name: "Cabinet Tasks",
       specialty: "cardiologie",
-      receptionPhone: `+4074${suffix.replace(/\D/g, "0").slice(0, 7)}`,
-      receptionPhoneActive: true,
     })
     .returning({ id: practices.id });
+  await db1.insert(cabinetTelephony).values({
+    practiceId: practice.id,
+    realPhone: "+40212000000",
+    twilioNumber: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
+    forwardingVerified: true,
+    aiReceptionEnabled: true,
+  });
 
   const member = async (role: string, name: string, isAdmin = false) => {
     const [row] = await db1

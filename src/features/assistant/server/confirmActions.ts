@@ -12,7 +12,11 @@ import { sendPracticeWhatsApp } from "@/features/reception/server/messages";
 import { isPhysician } from "@/lib/auth/capabilities";
 import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
-import { appointments, practices } from "@/lib/db/tier1/schema";
+import {
+  appointments,
+  cabinetTelephony,
+  practices,
+} from "@/lib/db/tier1/schema";
 
 // 🔴 The confirmation commit (TASK-103, spec §4). The agent turn only ever
 // produced a PROPOSAL; this action runs on the physician's explicit click,
@@ -114,9 +118,9 @@ export async function commitProposal(input: {
     }
     case "followup_message": {
       const [practice] = await db1
-        .select({ receptionPhone: practices.receptionPhone })
-        .from(practices)
-        .where(eq(practices.id, ctx.practiceId))
+        .select({ receptionPhone: cabinetTelephony.twilioNumber })
+        .from(cabinetTelephony)
+        .where(eq(cabinetTelephony.practiceId, ctx.practiceId))
         .limit(1);
       if (!practice?.receptionPhone) {
         return { ok: false, error: "Cabinetul nu are un număr WhatsApp configurat." };

@@ -8,7 +8,10 @@ import {
   getVoiceForwarding,
 } from "@/features/voice/server/forwarding";
 import { db1 } from "@/lib/db/tier1/client";
-import { practices } from "@/lib/db/tier1/schema";
+import {
+  cabinetTelephony,
+  practices,
+} from "@/lib/db/tier1/schema";
 
 // TASK-075 (CI-blocking, live DB): the operational forwarding view is
 // premium-gated, and the carrier codes embed the practice's voice number.
@@ -22,10 +25,18 @@ async function seed(tier: string, voiceNumber: string | null) {
       name: "Cabinet Forward",
       specialty: "cardiologie",
       subscriptionTier: tier,
-      receptionPhone: voiceNumber,
-      receptionPhoneActive: true,
     })
     .returning({ id: practices.id });
+  if (voiceNumber) {
+    await db1.insert(cabinetTelephony).values({
+      practiceId: p.id,
+      realPhone: "+40212000000",
+      twilioNumber: voiceNumber,
+      carrier: "orange",
+      forwardingVerified: true,
+      aiReceptionEnabled: true,
+    });
+  }
   return p.id;
 }
 

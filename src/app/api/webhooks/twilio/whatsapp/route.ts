@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { runReceptionAgent } from "@/features/reception/server/agent";
@@ -18,6 +18,11 @@ import { normalizePhone } from "@/features/schedule/server/appointments";
 import { createSystemTask } from "@/features/tasks/server/tasks";
 import { trackServer } from "@/lib/analytics-server";
 import { reportOps } from "@/lib/observability/alerts";
+import {
+  resolveCabinetByNumber,
+  resolveCabinetByWhatsAppSender,
+} from "@/features/reception/server/telephony";
+import { logReceptionSession } from "@/features/reception/server/sessionLog";
 import { db1 } from "@/lib/db/tier1/client";
 import { practices } from "@/lib/db/tier1/schema";
 import {
@@ -97,15 +102,19 @@ export async function POST(request: NextRequest) {
   }
   const { MessageSid, From, To, Body } = parsed.data;
 
-  // Only an ACTIVE reception number resolves a practice — see the voice
-  // webhook for the reasoning.
-  const practice = await db1.query.practices.findFirst({
-    where: and(
-      eq(practices.receptionPhone, normalizePhone(To.slice("whatsapp:".length))),
-      eq(practices.receptionPhoneActive, true),
-    ),
-    columns: { id: true, settings: true },
-  });
+  // The receiving WhatsApp sender id → the cabinet that owns it. Resolves
+  // only while AI reception is switched on (same reasoning as the voice
+  // webhook). No ZRM gate here: WhatsApp carries no audio to ElevenLabs.
+  const sender = normalizePhone(To.slice("whatsapp:".length));
+  const cabinet =
+    (await resolveCabinetByWhatsAppSender(sender)) ??
+    (await resolveCabinetByNumber(sender));
+  const practice = cabinet
+    ? await db1.query.practices.findFirst({
+        where: eq(practices.id, cabinet.practiceId),
+        columns: { id: true, settings: true },
+      })
+    : null;
   if (!practice) {
     // Signed by our account but sent to a number no practice owns — a
     // config error the founder should see in the Twilio debugger.

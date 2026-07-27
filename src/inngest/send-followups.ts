@@ -10,7 +10,11 @@ import { toRoE164 } from "@/features/schedule/server/appointments";
 import { parseFormSchema } from "@/features/forms/schema";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
-import { formTemplateVersions, practices } from "@/lib/db/tier1/schema";
+import {
+  cabinetTelephony,
+  formTemplateVersions,
+  practices,
+} from "@/lib/db/tier1/schema";
 
 import { inngest } from "./client";
 
@@ -102,16 +106,20 @@ export async function sendDueFollowups(
   const practiceRows = await db1
     .select({
       id: practices.id,
-      receptionPhone: practices.receptionPhone,
+      receptionPhone: cabinetTelephony.twilioNumber,
     })
     .from(practices)
+    .innerJoin(
+      cabinetTelephony,
+      eq(cabinetTelephony.practiceId, practices.id),
+    )
     .where(
       opts.practiceIds
         ? and(
-            isNotNull(practices.receptionPhone),
+            isNotNull(cabinetTelephony.twilioNumber),
             inArray(practices.id, opts.practiceIds),
           )
-        : isNotNull(practices.receptionPhone),
+        : isNotNull(cabinetTelephony.twilioNumber),
     );
 
   for (const practice of practiceRows) {

@@ -15,10 +15,12 @@ import {
 import { formatRoPhone } from "@/features/platform/demoSchema";
 import { receptionPhoneDisplay } from "@/features/reception/phone";
 import {
+  CARRIERS,
   getReceptionSettings,
   getReceptionVoices,
-  saveReceptionPhone,
+  saveReceptionSettings,
   saveReceptionVoice,
+  type Carrier,
   type ReceptionSettings,
 } from "@/features/reception/server/receptionActions";
 import {
@@ -31,9 +33,20 @@ import {
 } from "@/features/assistant/voices";
 import { notify } from "@/lib/toast";
 
-// Organizație → Recepție. One number serves WhatsApp and phone; the voice is
-// what the phone agent speaks in. Mirrors the per-doctor picker in Profile →
-// Preferințe, but practice-scoped and admin-gated.
+// Organizație → Recepție.
+//
+// TWO numbers on purpose: the cabinet's own line (which it keeps at its
+// carrier and edits here) and the NeuralMed number (which we provision and it
+// cannot edit). The forwarding codes are what connect them — unanswered calls
+// roll from the first to the second, so the assistant is a fallback and human
+// reception keeps priority.
+
+const CARRIER_LABELS: Record<Carrier, string> = {
+  orange: "Orange",
+  vodafone: "Vodafone",
+  digi: "Digi",
+  telekom: "Telekom",
+};
 
 export function ReceptionPanel() {
   const [settings, setSettings] = React.useState<ReceptionSettings | null | undefined>(
@@ -53,7 +66,9 @@ export function ReceptionPanel() {
 
   return (
     <div className="grid gap-8">
-      <PhoneCard settings={settings} onSaved={setSettings} />
+      <StatusCard settings={settings} />
+      <CabinetLineCard settings={settings} onSaved={setSettings} />
+      {settings.forwarding.length > 0 && <ForwardingCard settings={settings} />}
       {voices.length > 0 && (
         <ReceptionVoicePicker settings={settings} voices={voices} />
       )}
@@ -61,44 +76,86 @@ export function ReceptionPanel() {
   );
 }
 
-function StatusBadge({ active }: { active: boolean }) {
+function Row({ label, value }: { label: string; value: string }) {
   return (
-    <span
-      className={`font-mono text-xs uppercase tracking-[0.04em] ${
-        active ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"
-      }`}
-    >
-      {active ? "● Activ" : "○ În așteptare"}
-    </span>
+    <div className="flex items-center justify-between gap-3">
+      <dt>{label}</dt>
+      <dd className="tabular-nums text-foreground">{value}</dd>
+    </div>
   );
 }
 
-function PhoneCard({
+function StatusCard({ settings }: { settings: ReceptionSettings }) {
+  const live = settings.aiReceptionEnabled && settings.forwardingVerified;
+  return (
+    <div className="grid gap-3 border border-border-muted bg-surface-card p-4">
+      <div className="flex items-center justify-between gap-3">
+        <NMLabel>Starea recepției AI</NMLabel>
+        <span
+          className={`font-mono text-xs uppercase tracking-[0.04em] ${
+            live
+              ? "text-emerald-600 dark:text-emerald-400"
+              : "text-amber-600 dark:text-amber-400"
+          }`}
+        >
+          {live ? "● Activă" : "○ În configurare"}
+        </span>
+      </div>
+      <dl className="grid gap-1 font-mono text-xs text-muted-foreground">
+        <Row label="Număr NeuralMed" value={settings.twilioNumber ?? "nealocat încă"} />
+        <Row
+          label="Redirecționare verificată"
+          value={settings.forwardingVerified ? "da" : "nu"}
+        />
+      </dl>
+      {!live && (
+        <p className="font-mono text-xs leading-relaxed text-faint">
+          Asistentul preia doar apelurile la care recepția umană nu răspunde.
+          Devine activ după ce vă alocăm un număr NeuralMed și confirmăm
+          redirecționarea de la operatorul dumneavoastră.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function CabinetLineCard({
   settings,
   onSaved,
 }: {
   settings: ReceptionSettings;
   onSaved: (s: ReceptionSettings) => void;
 }) {
-  const [value, setValue] = React.useState(receptionPhoneDisplay(settings.phone));
+  const [phone, setPhone] = React.useState(receptionPhoneDisplay(settings.realPhone));
+  const [carrier, setCarrier] = React.useState<Carrier | "">(settings.carrier ?? "");
+  const [greeting, setGreeting] = React.useState(settings.greetingName);
+  const [seconds, setSeconds] = React.useState(String(settings.noAnswerSeconds));
   const [saving, setSaving] = React.useState(false);
   const editable = settings.canManage;
-  const dirty = value !== receptionPhoneDisplay(settings.phone);
+
+  const dirty =
+    phone !== receptionPhoneDisplay(settings.realPhone) ||
+    carrier !== (settings.carrier ?? "") ||
+    greeting !== settings.greetingName ||
+    seconds !== String(settings.noAnswerSeconds);
 
   async function save() {
     if (saving) return;
     setSaving(true);
     try {
-      const result = await saveReceptionPhone({ phone: value });
+      const next = {
+        realPhone: phone,
+        carrier: carrier === "" ? null : (carrier as Carrier),
+        greetingName: greeting,
+        noAnswerSeconds: Number(seconds) || 20,
+      };
+      const result = await saveReceptionSettings(next);
       if (!result.ok) {
         notify.error(result.error);
         return;
       }
-      // Saving a new number always resets it to pending — it cannot already
-      // be provisioned in Twilio.
-      onSaved({ ...settings, phone: result.phone, active: false });
-      setValue(receptionPhoneDisplay(result.phone));
-      notify.success("Numărul de recepție a fost salvat.");
+      onSaved({ ...settings, ...next });
+      notify.success("Setările recepției au fost salvate.");
     } finally {
       setSaving(false);
     }
@@ -107,43 +164,117 @@ function PhoneCard({
   return (
     <div className="grid gap-4">
       <div>
-        <div className="flex items-center justify-between gap-3">
-          <NMLabel htmlFor="reception-phone">Număr de recepție</NMLabel>
-          <StatusBadge active={settings.active} />
-        </div>
+        <NMLabel htmlFor="real-phone">Numărul cabinetului</NMLabel>
         <p className="mt-1 font-mono text-xs text-faint">
-          Numărul pe care pacienții sună și scriu pe WhatsApp. Un singur număr
-          pentru ambele canale.
+          Numărul dumneavoastră actual, care rămâne la operator. Nu îl portăm
+          niciodată — îl folosim doar ca să generăm codurile de redirecționare
+          potrivite.
         </p>
       </div>
 
-      <div className="grid gap-2 sm:max-w-xs">
-        <NMInput
-          id="reception-phone"
-          inputMode="tel"
-          autoComplete="tel"
-          placeholder="0722 123 456"
-          disabled={!editable}
-          value={value}
-          onChange={(e) => setValue(formatRoPhone(e.target.value))}
-        />
-      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-2">
+          <NMLabel htmlFor="real-phone">Telefon</NMLabel>
+          <NMInput
+            id="real-phone"
+            inputMode="tel"
+            autoComplete="tel"
+            placeholder="0722 123 456"
+            disabled={!editable}
+            value={phone}
+            onChange={(e) => setPhone(formatRoPhone(e.target.value))}
+          />
+        </div>
 
-      {!settings.active && settings.phone && (
-        <p className="font-mono text-xs leading-relaxed text-amber-600 dark:text-amber-400">
-          Recepția este inactivă până când numărul este activat de echipa
-          NeuralMed în Twilio. Până atunci apelurile și mesajele nu ajung la
-          asistent.
-        </p>
-      )}
+        <div className="grid gap-2">
+          <NMLabel htmlFor="carrier">Operator</NMLabel>
+          <NMSelect
+            value={carrier}
+            onValueChange={(v) => setCarrier(v as Carrier)}
+            disabled={!editable}
+          >
+            <NMSelectTrigger id="carrier" aria-label="Operator">
+              <NMSelectValue placeholder="Alegeți operatorul" />
+            </NMSelectTrigger>
+            <NMSelectContent>
+              {CARRIERS.map((c) => (
+                <NMSelectItem key={c} value={c}>
+                  {CARRIER_LABELS[c]}
+                </NMSelectItem>
+              ))}
+            </NMSelectContent>
+          </NMSelect>
+        </div>
+
+        <div className="grid gap-2">
+          <NMLabel htmlFor="greeting">Cum se prezintă asistentul</NMLabel>
+          <NMInput
+            id="greeting"
+            placeholder="Cabinetul Dr. Popescu"
+            maxLength={120}
+            disabled={!editable}
+            value={greeting}
+            onChange={(e) => setGreeting(e.target.value)}
+          />
+        </div>
+
+        <div className="grid gap-2">
+          <NMLabel htmlFor="no-answer">Secunde până la redirecționare</NMLabel>
+          <NMInput
+            id="no-answer"
+            inputMode="numeric"
+            disabled={!editable}
+            value={seconds}
+            onChange={(e) => setSeconds(e.target.value.replace(/\D/g, "").slice(0, 3))}
+          />
+        </div>
+      </div>
 
       {editable && (
         <div>
           <NMButton type="button" disabled={!dirty || saving} onClick={save}>
-            {saving ? "Se salvează…" : "Salvează numărul"}
+            {saving ? "Se salvează…" : "Salvează setările"}
           </NMButton>
         </div>
       )}
+    </div>
+  );
+}
+
+function ForwardingCard({ settings }: { settings: ReceptionSettings }) {
+  return (
+    <div className="grid gap-3">
+      <div>
+        <NMLabel>Coduri de redirecționare</NMLabel>
+        <p className="mt-1 font-mono text-xs text-faint">
+          Formați aceste coduri de pe telefonul cabinetului. Primul este cel
+          esențial: trimite spre asistent doar apelurile la care nu răspundeți.
+        </p>
+      </div>
+      <ul className="grid gap-2">
+        {settings.forwarding.map((c) => (
+          <li
+            key={c.key}
+            className="grid gap-1 border border-border-muted bg-surface-card p-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
+                {c.label}
+              </span>
+              <code className="text-sm tabular-nums">{c.code}</code>
+            </div>
+            {c.note && (
+              <p className="font-mono text-[0.7rem] leading-relaxed text-faint">
+                {c.note}
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="font-mono text-xs leading-relaxed text-amber-600 dark:text-amber-400">
+        Atenție: operatorul poate taxa segmentul redirecționat al apelului.
+        Verificați condițiile din abonamentul dumneavoastră.
+      </p>
     </div>
   );
 }

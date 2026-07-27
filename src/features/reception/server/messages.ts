@@ -7,6 +7,7 @@ import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import {
   appointments,
+  cabinetTelephony,
   members,
   practices,
   visitTypes,
@@ -267,13 +268,17 @@ async function appointmentDetails(
   const [row] = await db1
     .select({
       practiceName: practices.name,
-      receptionPhone: practices.receptionPhone,
+      receptionPhone: cabinetTelephony.twilioNumber,
       physicianName: members.displayName,
       visitTypeName: visitTypes.name,
       startsAt: appointments.startsAt,
     })
     .from(appointments)
     .innerJoin(practices, eq(practices.id, appointments.practiceId))
+    .leftJoin(
+      cabinetTelephony,
+      eq(cabinetTelephony.practiceId, appointments.practiceId),
+    )
     .innerJoin(members, eq(members.id, appointments.physicianId))
     .innerJoin(visitTypes, eq(visitTypes.id, appointments.visitTypeId))
     .where(
