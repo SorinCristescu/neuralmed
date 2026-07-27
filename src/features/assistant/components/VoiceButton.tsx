@@ -5,7 +5,7 @@ import * as React from "react";
 import { notify } from "@/lib/toast";
 
 // Push-to-talk (TASK-104): hold the button, speak, release — the clip goes
-// to /api/assistant/voice (Deepgram prerecorded, ro) and the transcript is
+// to /api/assistant/voice (ElevenLabs Scribe, ro) and the transcript is
 // handed to the chat. No always-on audio; capture exists only while held.
 
 export function VoiceButton({

@@ -12,7 +12,7 @@ import { practices } from "@/lib/db/tier1/schema";
 
 import { inngest } from "./client";
 
-// Stuck-visit sweep (TASK-076, PRD § Edge Cases — Scribe: "Deepgram outage /
+// Stuck-visit sweep (TASK-076, PRD § Edge Cases — Scribe: "STT outage /
 // job stuck > 30 min ... flagged by nightly+15-min sweeps; physician
 // notified; manual path offered; retry when vendor recovers").
 //

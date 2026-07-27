@@ -105,7 +105,7 @@ export const processVisitRecording = inngest.createFunction(
   {
     id: "process-visit-recording",
     retries: RETRIES,
-    // Deepgram batch concurrency cap (PRD § Edge Cases / task notes).
+    // Provider batch concurrency cap (PRD § Edge Cases / task notes).
     concurrency: [{ limit: 10 }],
     // A visit is processed once PER DISPATCH: replayed visit.ended events
     // attach to the same run instead of racing a duplicate pipeline, while a
@@ -216,7 +216,7 @@ export const processVisitRecording = inngest.createFunction(
     // re-dispatching or waiting for an event that already fired:
     //   a. transcript already in tier2 → use it;
     //   b. otherwise dispatch STT and re-check (the dev stub — and a very
-    //      fast Deepgram callback — finalize BEFORE waitForEvent would
+    //      fast STT callback — finalize BEFORE waitForEvent would
     //      register, and Inngest only matches events after registration);
     //   c. otherwise wait for transcript.ready (30 min = the stuck sweep);
     //   d. on timeout, one last DB check catches a webhook whose event

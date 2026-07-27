@@ -7,6 +7,7 @@ import { useOrganization } from "@clerk/nextjs";
 import { Plus, Trash2 } from "lucide-react";
 
 import { useReportBreadcrumbTab } from "@/components/features/nav/breadcrumb-tabs";
+import { ReceptionPanel } from "@/components/features/reception/ReceptionPanel";
 import { readClerkError } from "@/components/features/org/create-cabinet-form";
 import { DeclarePhysicianDialog } from "@/components/features/org/DeclarePhysicianDialog";
 import { NMButton } from "@/components/nm/button";
@@ -76,6 +77,7 @@ const ROLE_LABELS: Record<string, string> = {
 const TAB_LABELS: Record<string, string> = {
   "date-organizatie": "Date organizație",
   membri: "Membri",
+  receptie: "Recepție",
 };
 
 // A membership carries a single Clerk role, but the owner is a composite
@@ -635,6 +637,7 @@ export default function OrganizationPage() {
               Date organizație
             </NMTabsTrigger>
             <NMTabsTrigger value="membri">Membri</NMTabsTrigger>
+            <NMTabsTrigger value="receptie">Recepție</NMTabsTrigger>
           </NMTabsList>
         </div>
 
@@ -937,6 +940,18 @@ export default function OrganizationPage() {
               </div>
             </NMDialogContent>
           </NMDialog>
+        </NMTabsContent>
+
+        <NMTabsContent
+          value="receptie"
+          className="flex flex-col gap-6 p-8 pt-6 [&>section:first-of-type]:border-t-0 [&>section:first-of-type]:pt-0"
+        >
+          <section className="grid max-w-2xl gap-4">
+            <h2 className="font-sans text-xl font-semibold tracking-tight">
+              Recepție
+            </h2>
+            <ReceptionPanel />
+          </section>
         </NMTabsContent>
       </NMTabs>
     </main>

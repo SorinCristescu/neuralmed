@@ -9,7 +9,8 @@ import * as Sentry from "@sentry/nextjs";
 export type OpsSignal =
   | "scribe_pipeline_failure" // a visit pipeline exhausted its retries
   | "stuck_visit_flagged" // the 15-min sweep found abandoned visits
-  | "webhook_error"; // a signed webhook failed processing (5xx path)
+  | "webhook_error" // a signed webhook failed processing (5xx path)
+  | "reception_number_drift"; // a number marked active is not owned in Twilio
 
 export function reportOps(
   signal: OpsSignal,

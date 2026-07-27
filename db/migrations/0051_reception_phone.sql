@@ -20,11 +20,35 @@ ALTER TABLE tier1.practices
   ADD COLUMN reception_voice_id     TEXT REFERENCES tier1.voices(voice_id);
 
 -- Backfill: whatsapp_number is the number that actually routed today, so it
--- wins; voice_number is the fallback. Anything that had a whatsapp_number was
--- already live in Twilio, so it carries over as active.
+-- wins; voice_number is the fallback.
 UPDATE tier1.practices
-  SET reception_phone        = COALESCE(whatsapp_number, voice_number),
-      reception_phone_active = (whatsapp_number IS NOT NULL);
+  SET reception_phone = COALESCE(whatsapp_number, voice_number);
+
+-- Activation, and the duplicate problem this migration exposes.
+--
+-- Several numbers are currently shared by more than one practice (seed/demo
+-- leftovers). That was ALREADY broken: the old lookup did findFirst() on the
+-- number, so inbound traffic for a shared number went to an arbitrary
+-- practice. The unique index below makes that state unrepresentable, so the
+-- backfill has to pick a winner rather than fail.
+--
+-- Winner = most recently updated (the one most likely still in use), ties
+-- broken by id so the result is deterministic on re-run. Losers KEEP their
+-- number but stay inactive: no data is destroyed, and platform staff resolve
+-- the collision from Platform → Clienți.
+WITH ranked AS (
+  SELECT id,
+         row_number() OVER (
+           PARTITION BY reception_phone
+           ORDER BY updated_at DESC, created_at DESC, id
+         ) AS rn
+    FROM tier1.practices
+   WHERE whatsapp_number IS NOT NULL
+)
+UPDATE tier1.practices p
+   SET reception_phone_active = true
+  FROM ranked r
+ WHERE r.id = p.id AND r.rn = 1;
 
 ALTER TABLE tier1.practices
   DROP COLUMN whatsapp_number,

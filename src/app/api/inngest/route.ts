@@ -11,6 +11,7 @@ import { processVisitRecording } from "@/inngest/process-visit-recording";
 import { sendReminders } from "@/inngest/send-reminders";
 import { sweepStuckVisits } from "@/inngest/sweep-stuck-visits";
 import { recallInactivePatients } from "@/inngest/recall-inactive-patients";
+import { reconcileReceptionNumbersFn } from "@/inngest/reconcile-reception-numbers";
 import { platformRollup } from "@/inngest/platform-rollup";
 import { sendFollowups } from "@/inngest/send-followups";
 import { checkMedicinesStaleness } from "@/inngest/check-medicines-staleness";
@@ -40,5 +41,6 @@ export const { GET, POST, PUT } = serve({
     syncLabSynevo,
     syncLabMedlife,
     checkMedicinesStaleness,
+    reconcileReceptionNumbersFn,
   ],
 });

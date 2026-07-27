@@ -5,7 +5,7 @@ import { getPracticeContext } from "@/lib/auth/context";
 import { transcribeOnce } from "@/lib/stt/scribe-batch";
 
 // Push-to-talk transcription (TASK-104). The physician's short voice query
-// arrives as one audio blob; Deepgram's prerecorded endpoint (ro) returns
+// arrives as one audio blob; ElevenLabs Scribe (ro) returns
 // the transcript synchronously — turn-based, no WS. The transcript goes back
 // to the client, which sends it through the normal chat action. The audio
 // is never stored.

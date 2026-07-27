@@ -1,9 +1,9 @@
 // STT benchmark on Romanian medical audio (TASK-029, PRD § Open Questions Q1).
 //
 //   npx tsx --env-file=.env.local scripts/stt-benchmark.ts <audio-file> <reference.txt> \
-//     --label "sample 1" [--vocab scripts/stt-vocab-cardiology-ro.txt] [--models nova-3,nova-2]
+//     --label "sample 1" [--vocab scripts/stt-vocab-cardiology-ro.txt] [--models scribe_v2,scribe_v1]
 //
-// Runs the audio through a matrix of Deepgram configurations (each model with
+// Runs the audio through a matrix of ElevenLabs Scribe configurations (each model with
 // and without the custom vocabulary), computes WER against the hand-corrected
 // reference, and appends a metrics block to docs/decisions/stt-benchmark.md.
 //
@@ -46,7 +46,7 @@ const [audioPath, referencePath] = positional;
 const label = flag("label");
 if (!audioPath || !referencePath || !label) {
   console.error(
-    "Usage: npx tsx --env-file=.env.local scripts/stt-benchmark.ts <audio> <reference.txt> --label <name> [--vocab file] [--models nova-3,nova-2]",
+    "Usage: npx tsx --env-file=.env.local scripts/stt-benchmark.ts <audio> <reference.txt> --label <name> [--vocab file] [--models scribe_v2,scribe_v1]",
   );
   if (audioPath && referencePath && !label) {
     console.error(
@@ -56,14 +56,17 @@ if (!audioPath || !referencePath || !label) {
   process.exit(1);
 }
 
-const apiKey = process.env.DEEPGRAM_API_KEY;
-if (!apiKey) {
-  console.error("DEEPGRAM_API_KEY is not set (add it to .env.local).");
+const apiKeyRaw = process.env.ELEVENLABS_API_KEY;
+if (!apiKeyRaw) {
+  console.error("ELEVENLABS_API_KEY is not set (add it to .env.local).");
   process.exit(1);
 }
+// Bound at module scope: control-flow narrowing does not reach into the
+// transcribe() closure below.
+const apiKey: string = apiKeyRaw;
 
 const vocabPath = flag("vocab") ?? "scripts/stt-vocab-cardiology-ro.txt";
-const models = (flag("models") ?? "nova-3,nova-2").split(",").map((m) => m.trim());
+const models = (flag("models") ?? "scribe_v2,scribe_v1").split(",").map((m) => m.trim());
 
 const audio = readFileSync(audioPath);
 const contentType = MIME[extname(audioPath).toLowerCase()] ?? "application/octet-stream";
@@ -73,7 +76,7 @@ const vocab = readFileSync(vocabPath, "utf8")
   .map((l) => l.trim())
   .filter((l) => l && !l.startsWith("#"));
 
-// ---------- Deepgram ----------
+// ---------- ElevenLabs Scribe ----------
 
 type RunResult = {
   config: string;
@@ -87,41 +90,35 @@ type RunResult = {
 };
 
 async function transcribe(model: string, withVocab: boolean): Promise<RunResult> {
-  const config = `${model} / ro${withVocab ? " + vocab" : ""}`;
-  const params = new URLSearchParams({
-    model,
-    language: "ro",
-    smart_format: "true",
-    punctuate: "true",
-  });
+  const config = `${model} / ro${withVocab ? " + keyterms" : ""}`;
+
+  const form = new FormData();
+  form.set("model_id", model);
+  form.set("language_code", "ro");
+  form.set("timestamps_granularity", "none");
+  form.set("diarize", "false");
+  form.set("file", new Blob([new Uint8Array(audio)], { type: contentType }), "audio");
   if (withVocab) {
-    // nova-3 uses keyterm prompting; earlier models use keywords. If the API
-    // rejects the combination the error is recorded in the report — that
-    // rejection is itself a benchmark finding.
-    const param = model.startsWith("nova-3") ? "keyterm" : "keywords";
-    for (const term of vocab) params.append(param, term);
+    // Keyterm prompting replaces Deepgram's keywords/keyterm split. If the
+    // API rejects the combination the error is recorded in the report —
+    // that rejection is itself a benchmark finding.
+    form.set("keyterms", JSON.stringify(vocab));
   }
 
   const started = Date.now();
   try {
-    const res = await fetch(`https://api.deepgram.com/v1/listen?${params}`, {
+    const res = await fetch("https://api.elevenlabs.io/v1/speech-to-text", {
       method: "POST",
-      headers: {
-        Authorization: `Token ${apiKey}`,
-        "Content-Type": contentType,
-      },
-      body: audio,
+      headers: { "xi-api-key": apiKey },
+      body: form,
     });
     const latencyMs = Date.now() - started;
     if (!res.ok) {
       const body = await res.text();
       return { config, ok: false, error: `HTTP ${res.status}: ${body.slice(0, 300)}` };
     }
-    const json = (await res.json()) as {
-      results?: { channels?: { alternatives?: { transcript?: string }[] }[] };
-    };
-    const transcript =
-      json.results?.channels?.[0]?.alternatives?.[0]?.transcript ?? "";
+    const json = (await res.json()) as { text?: string };
+    const transcript = json.text ?? "";
     if (!transcript) return { config, ok: false, error: "empty transcript" };
 
     return {

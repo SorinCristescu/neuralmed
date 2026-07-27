@@ -1,6 +1,6 @@
 # Romanian cardiology vocabulary for STT benchmarking (TASK-029).
 # One term per line; lines starting with # are ignored.
-# Sent to Deepgram as keyterm (nova-3) / keywords (nova-2) parameters.
+# Sent to ElevenLabs Scribe as the `keyterms` parameter.
 
 # --- Diagnoses & conditions ---
 hipertensiune arterială

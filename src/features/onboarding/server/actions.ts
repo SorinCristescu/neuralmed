@@ -11,6 +11,7 @@ import {
 } from "@/features/onboarding/server/members";
 import { SPECIALTY_VALUES } from "@/features/onboarding/specialties";
 import { isValidRoPhone } from "@/features/platform/demoSchema";
+import { receptionPhoneE164 } from "@/features/reception/phone";
 import {
   canAdvance,
   ONBOARDING_STATES,
@@ -147,6 +148,15 @@ export async function saveContactStep(params: z.infer<typeof contactSchema>) {
   const { ctx } = await requireAdmin();
   if (!ctx) return fail("FORBIDDEN", "Doar administratorul configurează cabinetul.");
 
+  // The number declared here IS the reception number — one number for both
+  // WhatsApp and voice. It is stored in E.164 because that is what Twilio's
+  // `To` carries; it stays INACTIVE until platform staff provision it in
+  // Twilio, and an inactive number routes nothing (see migration 0051).
+  const receptionPhone = receptionPhoneE164(parsed.data.phone);
+  if (!receptionPhone) {
+    return fail("VALIDATION", "Număr de telefon invalid (ex.: 0722 123 456).");
+  }
+
   await db1
     .update(practices)
     .set({
@@ -154,6 +164,7 @@ export async function saveContactStep(params: z.infer<typeof contactSchema>) {
       contactEmail: parsed.data.email,
       city: parsed.data.city,
       addressLine: parsed.data.address,
+      receptionPhone,
     })
     .where(eq(practices.id, ctx.practiceId));
 

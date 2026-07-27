@@ -8,6 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ReceptionActivationToggle } from "@/components/features/platform/ReceptionActivationToggle";
 import type { ClientDetail as ClientDetailData } from "@/features/platform/server/clients";
 import { STEP_LABELS, type OnboardingState } from "@/features/onboarding/steps";
 
@@ -48,8 +49,15 @@ export function ClientDetail({ data }: { data: ClientDetailData }) {
         <Field label="Abonament" value={practice.subscriptionTier} />
         <Field label="Email contact" value={practice.contactEmail} />
         <Field label="Telefon contact" value={practice.contactPhone} />
-        <Field label="WhatsApp" value={practice.receptionPhone} />
         <Field label="Adresă" value={address} />
+      </Card>
+
+      <Card className="p-4">
+        <ReceptionActivationToggle
+          practiceId={practice.id}
+          phone={practice.receptionPhone}
+          active={practice.receptionPhoneActive}
+        />
       </Card>
 
       <div className="flex flex-col gap-2">
