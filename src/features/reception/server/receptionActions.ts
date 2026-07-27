@@ -7,6 +7,7 @@ import { listVoices } from "@/features/assistant/server/voiceStore";
 import type { Voice } from "@/features/assistant/voices";
 import { isValidRoPhone } from "@/features/platform/demoSchema";
 import { forwardingCodes, type ForwardingCode } from "@/features/voice/server/forwarding";
+import { CARRIERS, type Carrier } from "@/features/reception/carriers";
 import { receptionPhoneE164 } from "@/features/reception/phone";
 import { canManage } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
@@ -26,9 +27,6 @@ import { cabinetTelephony } from "@/lib/db/tier1/schema";
 //
 // Writes are admin-only; reads are open to any member so staff can see the
 // number patients reach them on.
-
-export const CARRIERS = ["orange", "vodafone", "digi", "telekom"] as const;
-export type Carrier = (typeof CARRIERS)[number];
 
 export type ReceptionSettings = {
   realPhone: string;

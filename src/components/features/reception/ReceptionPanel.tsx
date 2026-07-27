@@ -14,13 +14,12 @@ import {
 } from "@/components/nm/select";
 import { formatRoPhone } from "@/features/platform/demoSchema";
 import { receptionPhoneDisplay } from "@/features/reception/phone";
+import { CARRIERS, CARRIER_LABELS, type Carrier } from "@/features/reception/carriers";
 import {
-  CARRIERS,
   getReceptionSettings,
   getReceptionVoices,
   saveReceptionSettings,
   saveReceptionVoice,
-  type Carrier,
   type ReceptionSettings,
 } from "@/features/reception/server/receptionActions";
 import {
@@ -41,26 +40,38 @@ import { notify } from "@/lib/toast";
 // roll from the first to the second, so the assistant is a fallback and human
 // reception keeps priority.
 
-const CARRIER_LABELS: Record<Carrier, string> = {
-  orange: "Orange",
-  vodafone: "Vodafone",
-  digi: "Digi",
-  telekom: "Telekom",
-};
-
 export function ReceptionPanel() {
   const [settings, setSettings] = React.useState<ReceptionSettings | null | undefined>(
     undefined,
   );
   const [voices, setVoices] = React.useState<Voice[] | null>(null);
+  const [failed, setFailed] = React.useState(false);
 
   React.useEffect(() => {
-    Promise.all([getReceptionSettings(), getReceptionVoices()]).then(([s, vs]) => {
-      setSettings(s);
-      setVoices(vs);
-    });
+    // Load the two halves INDEPENDENTLY: the voice catalog does not depend on
+    // the telephony row, so a cabinet with no telephony configured (or a
+    // pending migration) must still be able to pick a voice rather than
+    // staring at an empty tab.
+    getReceptionSettings()
+      .then(setSettings)
+      .catch((err) => {
+        console.error("[reception] settings load failed:", err);
+        setFailed(true);
+      });
+    getReceptionVoices()
+      .then(setVoices)
+      .catch(() => setVoices([]));
   }, []);
 
+  if (failed) {
+    return (
+      <p className="font-mono text-xs leading-relaxed text-amber-600 dark:text-amber-400">
+        Setările de recepție nu au putut fi încărcate. Dacă tocmai s-a
+        actualizat aplicația, este posibil ca migrarea bazei de date să nu fi
+        fost aplicată încă.
+      </p>
+    );
+  }
   if (settings === undefined || voices === null) return null; // loading
   if (settings === null) return null;
 
