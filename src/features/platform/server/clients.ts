@@ -39,7 +39,14 @@ export async function listClients(): Promise<ClientRow[]> {
       contactPhone: practices.contactPhone,
       city: practices.city,
       county: practices.county,
-      memberCount: sql<number>`(SELECT count(*)::int FROM tier1.members m WHERE m.practice_id = ${practices.id})`,
+      // The outer reference MUST be fully qualified. Interpolating
+      // ${practices.id} renders a bare "id", which Postgres resolves against
+      // the subquery's innermost scope first — and tier1.members also has an
+      // `id`, so it silently became `m.practice_id = m.id` and counted zero
+      // for every practice. No error, just a wrong number.
+      // ${practices} renders "tier1"."practices", so the reference cannot be
+      // captured by the inner scope.
+      memberCount: sql<number>`(SELECT count(*)::int FROM ${members} m WHERE m.practice_id = ${practices}."id")`,
       createdAt: practices.createdAt,
     })
     .from(practices)
