@@ -33,6 +33,16 @@ const POSITIVE = [
   "particip",
   "ramane",
   "ramâne",
+  // Live 2026-07-28: the patient answered the read-back with "Corect." and
+  // fell through to the model. These only ever fire while a staged action is
+  // pending, so the plain-affirmation risk is bounded.
+  "corect",
+  "e corect",
+  "este corect",
+  "exact",
+  "perfect",
+  "asa este",
+  "așa este",
 ];
 
 const NEGATIVE = ["nu", "nu pot", "nu vin", "anulez", "anuleaza", "reprogramez"];

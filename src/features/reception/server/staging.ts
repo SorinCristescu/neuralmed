@@ -70,7 +70,6 @@ export function formatWhen(iso: string): string {
 // identical every time, and it is what we store as the audit record.
 export function bookingSummary(p: {
   patientName: string;
-  physicianName: string;
   visitTypeName: string;
   startsAt: string;
 }): string {
@@ -78,7 +77,12 @@ export function bookingSummary(p: {
   // booked under an invented "John Smith" and the old name-less read-back
   // gave the caller nothing to object to — the wrong name sailed through
   // confirmation unheard.
-  return `Deci: pacient ${p.patientName}, la ${p.physicianName}, ${formatWhen(p.startsAt)}, pentru ${p.visitTypeName}. Confirmați?`;
+  //
+  // Deliberately ONLY name, visit type, date and hour:minutes (product
+  // decision, 2026-07-28): the read-back is the moment of consent, and every
+  // extra fact invites the model to re-explain. The physician is known from
+  // the conversation; it is not re-read here.
+  return `Deci: ${p.patientName}, ${p.visitTypeName}, ${formatWhen(p.startsAt)}. Confirmați?`;
 }
 
 export function rescheduleSummary(p: { oldStartsAt: string; startsAt: string }): string {

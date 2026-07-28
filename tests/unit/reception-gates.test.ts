@@ -56,19 +56,19 @@ describe("deterministic urgency (Invariant #4)", () => {
 describe("read-back templates (brief §5.3)", () => {
   const startsAt = "2026-08-03T09:30:00.000Z";
 
-  it("booking read-back names PATIENT, doctor, time and reason", () => {
+  it("booking read-back is EXACTLY name, type, date+time — nothing else", () => {
     const s = bookingSummary({
       patientName: "Ion Testescu",
-      physicianName: "Dr. Popescu",
       visitTypeName: "consultație cardiologie",
       startsAt,
     });
     // The patient name is part of what is being agreed to: a live call
     // booked an invented "John Smith" and the old name-less read-back gave
-    // the caller nothing to object to.
+    // the caller nothing to object to. And ONLY these fields (product
+    // decision): every extra fact invites the model to re-explain.
     expect(s).toContain("Ion Testescu");
-    expect(s).toContain("Dr. Popescu");
     expect(s).toContain("consultație cardiologie");
+    expect(s).toMatch(/\d{2}:\d{2}/); // hour AND minutes
     expect(s).toMatch(/Confirmați\?$/);
   });
 
@@ -226,6 +226,11 @@ describe("fabricated-success guard", () => {
     ).toBe(true);
     expect(claimsCompletedAction("Am creat programarea pentru mâine.")).toBe(true);
     expect(claimsCompletedAction("Programarea a fost anulată.")).toBe(true);
+    // Second live escape (2026-07-28, 04:30 call): "este" instead of "a fost".
+    expect(
+      claimsCompletedAction("Perfect! Programarea ta este confirmată."),
+    ).toBe(true);
+    expect(claimsCompletedAction("Te-am programat miercuri la 10:00.")).toBe(true);
   });
 
   it("lets ordinary booking conversation through", async () => {
@@ -248,7 +253,7 @@ describe("classifyReconfirmReply — now the deterministic commit trigger", () =
     const { classifyReconfirmReply } = await import(
       "@/features/reception/server/reconfirm"
     );
-    for (const yes of ["da", "Da.", "confirm", "Confirm.", "sigur", "ok"]) {
+    for (const yes of ["da", "Da.", "confirm", "Confirm.", "sigur", "ok", "Corect.", "exact", "Perfect"]) {
       expect(classifyReconfirmReply(yes), yes).toBe("confirm");
     }
     for (const no of ["nu", "Nu pot", "anulez", "nu vin"]) {

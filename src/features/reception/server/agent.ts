@@ -347,7 +347,6 @@ async function executeTool(
         payload: input,
         summary: bookingSummary({
           patientName: input.patientName,
-          physicianName: doc.name,
           visitTypeName: vt.name,
           startsAt: input.startsAt,
         }),
@@ -550,9 +549,13 @@ function toModelMessages(
 export function claimsCompletedAction(text: string): boolean {
   const t = text.toLowerCase();
   return (
-    /programarea?\s+(ta|dumneavoastr[ăa])?\s*a\s+fost\s+(confirmat|creat|efectuat|realizat|finalizat|anulat|mutat)/.test(t) ||
-    /am\s+(creat|confirmat|f[ăa]cut|finalizat|anulat|mutat)\s+programarea/.test(t) ||
-    /programarea\s+este\s+confirmat/.test(t) ||
+    // "programarea (ta/dumneavoastră) a fost / este confirmată|creată|…" —
+    // up to 30 chars of possessives/qualifiers between the noun and verb;
+    // the live 2026-07-28 call slipped through on "programarea TA este
+    // confirmată" when only "a fost" was matched.
+    /programarea[^.!?]{0,30}(a\s+fost|este)\s+(confirmat|creat|efectuat|realizat|finalizat|anulat|mutat|rezervat|gata)/.test(t) ||
+    /(v-am|te-am|ți-am|tiam|team)\s*programat/.test(t) ||
+    /am\s+(creat|confirmat|f[ăa]cut|finalizat|anulat|mutat|rezervat)\s+programarea/.test(t) ||
     t.includes("✅")
   );
 }
