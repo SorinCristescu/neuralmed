@@ -328,11 +328,41 @@ async function resolvePatient(
         sql`select pg_advisory_xact_lock(hashtext(${`${ctx.practiceId}:${phone}`}))`,
       );
       const found = (await tx.execute(sql`
-        select id from tier2.patients
+        select id, full_name, clerk_user_id, cnp, date_of_birth
+        from tier2.patients
         where phone in (${sql.join(variants.map((v) => sql`${v}`), sql`, `)})
         limit 1
-      `)) as unknown as { id: string }[];
-      if (found.length > 0) return { id: found[0].id, created: false };
+      `)) as unknown as {
+        id: string;
+        full_name: string;
+        clerk_user_id: string | null;
+        cnp: string | null;
+        date_of_birth: string | null;
+      }[];
+      if (found.length > 0) {
+        const existing = found[0];
+        // A phone matches a record whose name differs from the one the
+        // patient just CONFIRMED. Two cases, deliberately different:
+        //   * bare unclaimed stub (no account, no CNP, no birth date) — its
+        //     name was itself only an earlier booking artifact, so the
+        //     freshly confirmed name is strictly better evidence. Update.
+        //     (Live 2026-07-28: a week-old stub named "John Smith" swallowed
+        //     every later booking from that phone, silently overriding the
+        //     read-back the patient agreed to.)
+        //   * claimed or clinical record — a registered identity outranks a
+        //     spoken name (a family member calling from a shared phone must
+        //     not rename the record holder). Keep the stored name.
+        const bareStub =
+          !existing.clerk_user_id && !existing.cnp && !existing.date_of_birth;
+        const differs =
+          existing.full_name.trim().toLowerCase() !== name.toLowerCase();
+        if (bareStub && differs) {
+          await tx.execute(sql`
+            update tier2.patients set full_name = ${name} where id = ${existing.id}
+          `);
+        }
+        return { id: existing.id, created: false };
+      }
       // App-generated id, NO RETURNING: with FORCE RLS, INSERT ... RETURNING
       // evaluates the SELECT policy, and patient_visible() cannot see the row
       // being inserted inside the same statement's snapshot — it would refuse.
