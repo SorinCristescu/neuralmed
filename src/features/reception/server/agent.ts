@@ -7,6 +7,7 @@ import { z } from "zod";
 import {
   appendAgentMessage,
   loadConversation,
+  setPendingStaged,
   type ConversationMessage,
 } from "@/features/reception/server/conversation";
 import { sendBookingConfirmation } from "@/features/reception/server/messages";
@@ -17,6 +18,7 @@ import {
   rescheduleSummary,
   stageAction,
 } from "@/features/reception/server/staging";
+import { classifyReconfirmReply } from "@/features/reception/server/reconfirm";
 import { createSystemTask } from "@/features/tasks/server/tasks";
 import { trackServer } from "@/lib/analytics-server";
 import {
@@ -560,7 +562,12 @@ type TurnOutcome =
 // `mutated` — a side-effecting tool (book/reschedule/cancel) SUCCEEDED
 // during the turn. A mutated turn must never be replayed on the Sonnet
 // tier (phase-3 review: the retry would re-book from the same history).
-type TurnResult = { outcome: TurnOutcome; mutated: boolean };
+type TurnResult = {
+  outcome: TurnOutcome;
+  mutated: boolean;
+  /** Last stage_* result of this turn — persisted on the thread afterwards. */
+  staged: { id: string; summary: string } | null;
+};
 
 // Only commit_action reaches the calendar; stage_* are side-effect-free by
 // construction, so a retried turn may safely re-stage but never re-commit.
@@ -580,6 +587,7 @@ async function runTurn(
   const messages: Anthropic.MessageParam[] = [...input.history];
   let invalidInputs = 0;
   let mutated = false;
+  let staged: { id: string; summary: string } | null = null;
 
   for (let step = 0; step < MAX_STEPS; step++) {
     const response = await runClaudeFn({
@@ -611,6 +619,7 @@ async function runTurn(
         return {
           outcome: { kind: "low_confidence", why: "success claim without mutation" },
           mutated,
+          staged,
         };
       }
       return {
@@ -618,6 +627,7 @@ async function runTurn(
           ? { kind: "reply", text }
           : { kind: "low_confidence", why: "empty reply" },
         mutated,
+        staged,
       };
     }
 
@@ -630,6 +640,7 @@ async function runTurn(
           reason: parsed.success ? parsed.data.reason : "nespecificat",
         },
         mutated,
+        staged,
       };
     }
 
@@ -652,6 +663,11 @@ async function runTurn(
           (result as { ok?: boolean } | null)?.ok === true
         ) {
           mutated = true;
+          staged = null; // committed — nothing pending any more
+        }
+        const asStaged = result as { stagedId?: string; summary?: string } | null;
+        if (asStaged?.stagedId && asStaged.summary) {
+          staged = { id: asStaged.stagedId, summary: asStaged.summary };
         }
         results.push({
           type: "tool_result",
@@ -665,6 +681,7 @@ async function runTurn(
           return {
             outcome: { kind: "low_confidence", why: "repeated invalid tool input" },
             mutated,
+            staged,
           };
         }
         results.push({
@@ -680,12 +697,85 @@ async function runTurn(
       { role: "user", content: results },
     );
   }
-  return { outcome: { kind: "low_confidence", why: "tool loop exhausted" }, mutated };
+  return { outcome: { kind: "low_confidence", why: "tool loop exhausted" }, mutated, staged };
 }
 
 // Run one agent turn for a thread whose latest message is an unanswered
 // patient message. Returns the reply to send (already persisted to the
 // thread), or null when the bot must stay silent (frozen/handed-off thread).
+// ---------------------------------------------------------------------------
+// Deterministic confirmation (Invariant #3, the commit half).
+//
+// When a staged action is pending on the thread and the patient's next
+// message is an explicit yes or no, CODE decides — the model is not
+// consulted. This is what makes the read-back → "da" → commit loop
+// mechanical: the exact summary the patient heard is the exact action
+// committed, and a model that mishandles confirmation (live call 2026-07-28:
+// four "da"/"confirm" in a row, four re-stagings) cannot affect it.
+// Ambiguous replies fall through to the model, which gets the pending action
+// injected into its system prompt instead.
+// ---------------------------------------------------------------------------
+export async function handleConfirmationReply(input: {
+  practiceId: string;
+  conversationId: string;
+  patientPhone: string;
+  body: string;
+}): Promise<string | null> {
+  const conversation = await loadConversation(
+    input.practiceId,
+    input.conversationId,
+  );
+  const pending = conversation?.state.pendingStaged;
+  if (!conversation || !pending || conversation.state.botFrozen) return null;
+
+  const intent = classifyReconfirmReply(input.body);
+  if (intent === "unclear") return null; // the model handles rephrasings
+
+  if (intent === "decline") {
+    await setPendingStaged(input.practiceId, input.conversationId, null);
+    return "Am înțeles, nu am făcut nicio modificare. Vă mai pot ajuta cu ceva?";
+  }
+
+  const result = await commitStagedAction({
+    ctx: systemPracticeContext(input.practiceId),
+    patientPhone: input.patientPhone,
+    stagedId: pending.id,
+    patientConfirmed: true,
+  });
+  await setPendingStaged(input.practiceId, input.conversationId, null);
+  if (!result.ok) {
+    // Expired or already used — say so honestly; the next model turn will
+    // re-stage from scratch with the pending context gone.
+    return `Îmi pare rău, ${result.error} Reluăm: ce zi și ce oră vă convin?`;
+  }
+
+  // The WhatsApp confirmation with the intake link is a BOOKING artefact —
+  // sending it after a cancellation would tell the patient the opposite of
+  // what just happened.
+  if (result.appointmentId && result.kind === "booking") {
+    await trackServer("booking_completed", {
+      practiceId: input.practiceId,
+      appointmentId: result.appointmentId,
+      channel: "whatsapp",
+    });
+    try {
+      await sendBookingConfirmation({
+        practiceId: input.practiceId,
+        appointmentId: result.appointmentId,
+        patientPhone: input.patientPhone,
+      });
+    } catch (err) {
+      console.error(
+        `[reception] booking confirmation failed for ${result.appointmentId}:`,
+        err instanceof Error ? err.message : err,
+      );
+    }
+  }
+  // Speak the committed summary back, minus its trailing question.
+  const what = result.summary.replace(/\s*(Confirmați|Sunteți sigur)\?$/u, "").trim();
+  return `Confirmat. ${what}. Veți primi și o confirmare pe WhatsApp. Vă mai pot ajuta cu ceva?`;
+}
+
 export async function runReceptionAgent(
   input: { practiceId: string; conversationId: string; sessionId?: string | null },
   deps: AgentDeps = {},
@@ -745,7 +835,16 @@ export async function runReceptionAgent(
     providers,
     upcomingAppointments: upcoming,
   });
-  const system = deps.systemExtra ? `${base}\n\n${deps.systemExtra}` : base;
+  let system = deps.systemExtra ? `${base}\n\n${deps.systemExtra}` : base;
+  const pending = conversation.state.pendingStaged;
+  if (pending) {
+    // The stage → confirm → commit gate spans turns and tool results do not
+    // survive turn boundaries, so the pending action rides in as context —
+    // otherwise the model cannot know the stagedId when the "da" arrives and
+    // loops on re-staging. A clear yes commits deterministically BEFORE the
+    // model runs (handleConfirmationReply); this covers rephrasings.
+    system += `\n\nACȚIUNE PREGĂTITĂ ÎN AȘTEPTARE (stagedId: ${pending.id}):\n"${pending.summary}"\nDacă pacientul tocmai a confirmat explicit, apelează commit_action cu acest stagedId. Dacă refuză, nu apela nimic și continuă conversația. NU pregăti aceeași acțiune a doua oară.`;
+  }
   const history = toModelMessages(conversation.messages);
   if (history.length === 0) return null;
 
@@ -760,14 +859,21 @@ export async function runReceptionAgent(
   };
 
   let outcome: TurnOutcome;
+  let turnStaged: { id: string; summary: string } | null = null;
+  let turnMutated = false;
   try {
     const first = await runTurn("chat", turnInput, runClaudeFn);
     outcome = first.outcome;
+    turnStaged = first.staged;
+    turnMutated = first.mutated;
     if (outcome.kind === "low_confidence" && !first.mutated) {
       // FR-016: one Sonnet retry before giving up on the turn — but NEVER
       // after a successful mutation (phase-3 review): replaying the turn
       // from the same history would book/cancel a second time.
-      outcome = (await runTurn("chat_escalated", turnInput, runClaudeFn)).outcome;
+      const second = await runTurn("chat_escalated", turnInput, runClaudeFn);
+      outcome = second.outcome;
+      turnStaged = second.staged ?? turnStaged;
+      turnMutated = turnMutated || second.mutated;
     }
   } catch (err) {
     console.error(
@@ -775,6 +881,22 @@ export async function runReceptionAgent(
       err instanceof Error ? err.message : err,
     );
     outcome = { kind: "low_confidence", why: "agent error" };
+  }
+
+  // Thread-persist the staging state: a commit clears it, a new stage
+  // replaces it. Best-effort — a failure here degrades to the model
+  // re-staging next turn, which is the old behaviour, not a new break.
+  try {
+    if (turnMutated) {
+      await setPendingStaged(input.practiceId, input.conversationId, null);
+    } else if (turnStaged) {
+      await setPendingStaged(input.practiceId, input.conversationId, turnStaged);
+    }
+  } catch (err) {
+    console.error(
+      "[reception] pendingStaged persist failed:",
+      err instanceof Error ? err.message : err,
+    );
   }
 
   if (outcome.kind === "reply") {

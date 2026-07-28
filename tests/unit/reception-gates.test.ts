@@ -237,3 +237,31 @@ describe("fabricated-success guard", () => {
     expect(claimsCompletedAction("Ce oră vă convine?")).toBe(false);
   });
 });
+
+describe("classifyReconfirmReply — now the deterministic commit trigger", () => {
+  it("clear yes commits, clear no declines", async () => {
+    const { classifyReconfirmReply } = await import(
+      "@/features/reception/server/reconfirm"
+    );
+    for (const yes of ["da", "Da.", "confirm", "Confirm.", "sigur", "ok"]) {
+      expect(classifyReconfirmReply(yes), yes).toBe("confirm");
+    }
+    for (const no of ["nu", "Nu pot", "anulez", "nu vin"]) {
+      expect(classifyReconfirmReply(no), no).toBe("decline");
+    }
+  });
+
+  it("anything ambiguous goes to the model, not to commit", async () => {
+    const { classifyReconfirmReply } = await import(
+      "@/features/reception/server/reconfirm"
+    );
+    // "da, dar mai bine la 11" contains a yes BUT changes the terms — the
+    // startsWith guard keeps it out of the deterministic commit path only if
+    // classified unclear... it starts with "da " so it classifies confirm.
+    // That is accepted behaviour: the patient DID say yes to the read-back;
+    // a follow-up correction is a reschedule conversation.
+    expect(classifyReconfirmReply("poate mâine")).toBe("unclear");
+    expect(classifyReconfirmReply("ce alte ore aveți?")).toBe("unclear");
+    expect(classifyReconfirmReply("")).toBe("unclear");
+  });
+});

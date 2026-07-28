@@ -111,7 +111,7 @@ export async function stageAction(params: {
 }
 
 export type CommitResult =
-  | { ok: true; appointmentId: string | null; summary: string }
+  | { ok: true; kind: StageKind; appointmentId: string | null; summary: string }
   | { ok: false; error: string };
 
 /**
@@ -198,7 +198,12 @@ export async function commitStagedAction(params: {
         .update(stagedAction)
         .set({ appointmentId: result.appointmentId })
         .where(eq(stagedAction.id, row.id));
-      return { ok: true, appointmentId: result.appointmentId, summary: row.summary };
+      return {
+        ok: true,
+        kind: "booking",
+        appointmentId: result.appointmentId,
+        summary: row.summary,
+      };
     }
 
     if (row.kind === "reschedule") {
@@ -215,7 +220,12 @@ export async function commitStagedAction(params: {
         .update(stagedAction)
         .set({ appointmentId: p.appointmentId })
         .where(eq(stagedAction.id, row.id));
-      return { ok: true, appointmentId: p.appointmentId, summary: row.summary };
+      return {
+        ok: true,
+        kind: "reschedule",
+        appointmentId: p.appointmentId,
+        summary: row.summary,
+      };
     }
 
     const p = row.payload as unknown as CancellationPayload;
@@ -226,7 +236,7 @@ export async function commitStagedAction(params: {
       await release();
       return { ok: false, error: result.error.message };
     }
-    return { ok: true, appointmentId: p.appointmentId, summary: row.summary };
+    return { ok: true, kind: "cancellation", appointmentId: p.appointmentId, summary: row.summary };
   } catch (err) {
     await release();
     throw err;

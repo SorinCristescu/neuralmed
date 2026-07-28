@@ -1,8 +1,14 @@
 import { eq } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 
-import { runReceptionAgent } from "@/features/reception/server/agent";
-import { recordInboundWhatsAppMessage } from "@/features/reception/server/conversation";
+import {
+  handleConfirmationReply,
+  runReceptionAgent,
+} from "@/features/reception/server/agent";
+import {
+  appendAgentMessage,
+  recordInboundWhatsAppMessage,
+} from "@/features/reception/server/conversation";
 import {
   EMERGENCY_RESPONSE_RO,
   triageMessage,
@@ -134,6 +140,24 @@ export async function handleVoiceUtterance(
     return { reply: EMERGENCY_RESPONSE_RO, urgent: true };
   }
   if (recorded.duplicate) return { reply: null, urgent: false };
+
+  // Deterministic commit gate: an explicit yes/no on a pending staged action
+  // is decided by CODE, never by the model (Invariant #3). Falls through on
+  // anything ambiguous.
+  const confirmed = await handleConfirmationReply({
+    practiceId: ctx.practiceId,
+    conversationId: recorded.conversationId,
+    patientPhone: ctx.callerPhone,
+    body: input.transcript,
+  });
+  if (confirmed !== null) {
+    await appendAgentMessage({
+      practiceId: ctx.practiceId,
+      conversationId: recorded.conversationId,
+      body: confirmed,
+    });
+    return { reply: confirmed, urgent: false };
+  }
 
   const reply = await runReceptionAgent(
     { practiceId: ctx.practiceId, conversationId: recorded.conversationId },

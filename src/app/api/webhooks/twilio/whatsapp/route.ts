@@ -2,8 +2,12 @@ import { NextResponse, type NextRequest } from "next/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { runReceptionAgent } from "@/features/reception/server/agent";
 import {
+  handleConfirmationReply,
+  runReceptionAgent,
+} from "@/features/reception/server/agent";
+import {
+  appendAgentMessage,
   bindFollowupResponse,
   recordInboundWhatsAppMessage,
 } from "@/features/reception/server/conversation";
@@ -177,6 +181,23 @@ export async function POST(request: NextRequest) {
   }
   // Duplicate delivery of a normal message: never run a second agent turn.
   if (recorded.duplicate) return twiml();
+
+  // Deterministic commit gate — same rule as the voice channel: an explicit
+  // yes/no on a pending staged action is decided by code, not the model.
+  const confirmed = await handleConfirmationReply({
+    practiceId: practice.id,
+    conversationId: recorded.conversationId,
+    patientPhone: normalizePhone(From.slice("whatsapp:".length)),
+    body: Body,
+  });
+  if (confirmed !== null) {
+    await appendAgentMessage({
+      practiceId: practice.id,
+      conversationId: recorded.conversationId,
+      body: confirmed,
+    });
+    return twiml(confirmed);
+  }
 
   // 24h-window queue flush (TASK-077): this inbound message just reopened
   // the customer-service window — deliver anything queued while it was

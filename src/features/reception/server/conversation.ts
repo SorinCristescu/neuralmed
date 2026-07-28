@@ -55,6 +55,12 @@ export type ConversationState = {
   // FR-016: set when the deterministic transparency greeting was delivered;
   // no model turn runs on a thread without it.
   transparencySent?: boolean;
+  // The staged calendar action awaiting the patient's yes/no. Persisted on
+  // the THREAD because the stage → confirm → commit gate spans turns, and
+  // tool results do not survive turn boundaries — without this the model
+  // cannot know the stagedId when the "da" arrives, so it re-stages and
+  // re-asks forever (live call, 2026-07-28). null summary = none pending.
+  pendingStaged?: { id: string; summary: string; at: string } | null;
 };
 
 export type LoadedConversation = {
@@ -94,6 +100,31 @@ export async function loadConversation(
     messages: rows[0].messages,
     state: rows[0].state,
   };
+}
+
+/**
+ * Record (or clear, with null) the staged action awaiting confirmation.
+ * jsonb_set rather than || so an explicit null OVERWRITES a previous value.
+ */
+export async function setPendingStaged(
+  practiceId: string,
+  conversationId: string,
+  pending: { id: string; summary: string } | null,
+): Promise<void> {
+  const value = pending
+    ? JSON.stringify({ ...pending, at: new Date().toISOString() })
+    : "null";
+  await runWithAuditedSystemContext(
+    practiceId,
+    { action: "conversation.write", resourceTable: "tier2.conversations" },
+    (tx) =>
+      tx.execute(sql`
+        update tier2.conversations
+        set state = jsonb_set(coalesce(state, '{}'::jsonb),
+                              '{pendingStaged}', ${value}::jsonb)
+        where id = ${conversationId} and practice_id = ${practiceId}
+      `),
+  );
 }
 
 // Append the agent's reply and merge state flags (failedTurns, handoff,
