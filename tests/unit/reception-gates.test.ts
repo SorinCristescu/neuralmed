@@ -210,3 +210,30 @@ describe("ZRM is requested on the wire, not just attested", () => {
     expect(body.enable_logging).toBe(false);
   });
 });
+
+describe("fabricated-success guard", () => {
+  it("catches the exact lie from live call CA…f07e", async () => {
+    const { claimsCompletedAction } = await import(
+      "@/features/reception/server/agent"
+    );
+    expect(
+      claimsCompletedAction("Perfect! Programarea ta a fost confirmată. ✅"),
+    ).toBe(true);
+    expect(claimsCompletedAction("Am creat programarea pentru mâine.")).toBe(true);
+    expect(claimsCompletedAction("Programarea a fost anulată.")).toBe(true);
+  });
+
+  it("lets ordinary booking conversation through", async () => {
+    const { claimsCompletedAction } = await import(
+      "@/features/reception/server/agent"
+    );
+    // Forward-looking and interrogative turns are the normal flow.
+    expect(claimsCompletedAction("Vă pot programa mâine la ora 10.")).toBe(false);
+    expect(
+      claimsCompletedAction(
+        "Deci: Dr. Rădulescu, miercuri la 9:00, pentru consultație. Confirmați?",
+      ),
+    ).toBe(false);
+    expect(claimsCompletedAction("Ce oră vă convine?")).toBe(false);
+  });
+});

@@ -81,6 +81,10 @@ export function CalendarDndProvider({ children }: { children: React.ReactNode })
 
   return (
     <DndContext
+      // Stable id: dnd-kit otherwise numbers its aria elements from a module
+      // counter, which drifts between server and client render (dev double
+      // mounting) and produces aria-describedby hydration mismatches.
+      id="calendar-dnd"
       sensors={sensors}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}

@@ -535,6 +535,23 @@ function toModelMessages(
   return firstUser === -1 ? [] : mapped.slice(firstUser);
 }
 
+// A reply may only ANNOUNCE a completed calendar action in the same turn a
+// commit actually happened. Haiku demonstrably fabricates otherwise — in live
+// call CA…f07e it invented slots, staged nothing, and told the patient
+// "programarea ta a fost confirmată ✅" with zero writes. The prompt already
+// forbids this; the guard makes the forbidden reply UNSENDABLE. Matches are
+// completion claims only ("a fost confirmată", "am creat programarea") — not
+// forward-looking talk ("vă pot programa") — so ordinary conversation passes.
+export function claimsCompletedAction(text: string): boolean {
+  const t = text.toLowerCase();
+  return (
+    /programarea?\s+(ta|dumneavoastr[ăa])?\s*a\s+fost\s+(confirmat|creat|efectuat|realizat|finalizat|anulat|mutat)/.test(t) ||
+    /am\s+(creat|confirmat|f[ăa]cut|finalizat|anulat|mutat)\s+programarea/.test(t) ||
+    /programarea\s+este\s+confirmat/.test(t) ||
+    t.includes("✅")
+  );
+}
+
 type TurnOutcome =
   | { kind: "reply"; text: string }
   | { kind: "handoff"; reason: string }
@@ -584,6 +601,18 @@ async function runTurn(
         .map((b) => b.text)
         .join("")
         .trim();
+      if (text && !mutated && claimsCompletedAction(text)) {
+        // The model announced a booking it never made. Refuse the reply —
+        // low_confidence sends the turn to Sonnet once, and a second offense
+        // falls through to the deterministic fallback/handoff.
+        console.error(
+          `[reception] refused fabricated success claim (task=${task}, practice=${input.practiceId})`,
+        );
+        return {
+          outcome: { kind: "low_confidence", why: "success claim without mutation" },
+          mutated,
+        };
+      }
       return {
         outcome: text
           ? { kind: "reply", text }
@@ -604,6 +633,10 @@ async function runTurn(
       };
     }
 
+    // Names only — inputs can carry patient details.
+    console.log(
+      `[reception] turn tools: ${toolUses.map((t) => t.name).join(",")} (practice=${input.practiceId})`,
+    );
     const results: Anthropic.ToolResultBlockParam[] = [];
     for (const call of toolUses) {
       try {
