@@ -37,7 +37,8 @@ type ClaimedReminder = {
 
 const CLAIM_RETURNING = sql`
   returning a.id, a.practice_id, a.patient_ref, a.starts_at,
-            p.name as practice_name, t.twilio_number as reception_phone,
+            p.name as practice_name,
+            coalesce(t.whatsapp_sender_id, t.twilio_number) as reception_phone,
             m.display_name as physician_name, vt.name as visit_type_name
 `;
 
@@ -64,9 +65,10 @@ async function claimWindow(
       and t.practice_id = a.practice_id
       and m.id = a.physician_id
       and vt.id = a.visit_type_id
-      -- Reminders go out from the cabinet's provisioned number, and only
-      -- while AI reception is switched on — same gate as inbound routing.
-      and t.twilio_number is not null
+      -- Reminders go out over WhatsApp, preferring the registered WhatsApp
+      -- sender (sandbox: the shared number), and only while AI reception is
+      -- switched on — same gate as inbound routing.
+      and coalesce(t.whatsapp_sender_id, t.twilio_number) is not null
       and t.ai_reception_enabled
       and a.status in ('booked', 'confirmed')
       and a.starts_at > ${nowIso}::timestamptz

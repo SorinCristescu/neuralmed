@@ -268,7 +268,11 @@ async function appointmentDetails(
   const [row] = await db1
     .select({
       practiceName: practices.name,
-      receptionPhone: cabinetTelephony.twilioNumber,
+      // WhatsApp traffic must come from the cabinet's WHATSAPP sender —
+      // which in the sandbox is the shared sandbox number, not the voice
+      // number. Falls back to the voice number for cabinets where one number
+      // serves both (production WhatsApp senders are the same E.164).
+      receptionPhone: sql<string | null>`coalesce(${cabinetTelephony.whatsappSenderId}, ${cabinetTelephony.twilioNumber})`,
       physicianName: members.displayName,
       visitTypeName: visitTypes.name,
       startsAt: appointments.startsAt,

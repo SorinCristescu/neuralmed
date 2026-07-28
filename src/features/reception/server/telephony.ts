@@ -96,13 +96,16 @@ export async function outboundSenderFor(
 ): Promise<string | null> {
   const [row] = await db1
     .select({
+      // Outbound WhatsApp must use the WhatsApp sender where one is
+      // registered (sandbox: the shared sandbox number).
+      whatsapp: cabinetTelephony.whatsappSenderId,
       number: cabinetTelephony.twilioNumber,
       enabled: cabinetTelephony.aiReceptionEnabled,
     })
     .from(cabinetTelephony)
     .where(eq(cabinetTelephony.practiceId, practiceId))
     .limit(1);
-  return row?.enabled ? (row.number ?? null) : null;
+  return row?.enabled ? (row.whatsapp ?? row.number ?? null) : null;
 }
 
 // ---------------------------------------------------------------------------
