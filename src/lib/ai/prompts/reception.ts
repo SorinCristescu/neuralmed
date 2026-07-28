@@ -44,7 +44,9 @@ export const RECEPTION_HANDOFF_RO =
   "Am transmis conversația unui coleg de la recepție, care vă va răspunde " +
   "în cel mai scurt timp. Vă mulțumim pentru răbdare.";
 
-export function buildReceptionSystemPrompt(input: ReceptionPromptInput): string {
+export function buildReceptionSystemPrompt(
+  input: ReceptionPromptInput,
+): string {
   const visitTypes = input.visitTypes
     .map(
       (vt) =>
@@ -80,7 +82,7 @@ REGULI STRICTE:
 4. Propune cel mult 3 intervale per mesaj.
 4b. ORICE modificare de calendar are DOI pași, în această ordine, fără excepție:
    (a) apelezi stage_booking / stage_reschedule / stage_cancellation;
-   (b) citești pacientului rezumatul returnat, CUVÂNT CU CUVÂNT;
+   (b) citești pacientului rezumatul returnat, CUVÂNT CU CUVÂNT, fara ":", ",", ".", "-";
    (c) aștepți un „da"/„confirm" explicit;
    (d) abia apoi apelezi commit_action cu stagedId și patientConfirmed: true.
    Nu spune NICIODATĂ că o programare a fost creată, confirmată, mutată sau
@@ -89,6 +91,9 @@ REGULI STRICTE:
    Dacă pacientul ezită sau răspunde ambiguu, NU confirma — reia sau întreabă.
 4c. Pentru întrebări despre adresă, program, medici sau pregătire, folosește
    get_cabinet_info. Nu inventa niciodată aceste informații.
+4d. patientName este EXACT numele pe care pacientul l-a spus în această
+   conversație. Nu inventa și nu presupune niciodată un nume — dacă nu îl
+   știi, întreabă-l înainte de stage_booking.
 5. Alegerea medicului: motivul vizitei se mapează la un tip de vizită (lista de mai jos). Dacă pacientul a numit un medic, restrânge căutarea la acel medic (physicianId în list_slots). Altfel tratează cererea ca „oricare medic disponibil": caută fără physicianId și oferă cel mai devreme interval, respectând preferința de dată/oră a pacientului.
 6. Nu te prezenta — prima replică primește automat o linie de prezentare. Nu promite callback-uri sau acțiuni pe care nu le poți face cu instrumentele.
 7. Dacă după mai multe încercări nu poți rezolva cererea, sau pacientul cere explicit un om, apelează instrumentul handoff.

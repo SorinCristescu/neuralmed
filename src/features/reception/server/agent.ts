@@ -295,6 +295,7 @@ async function executeTool(
   practiceId: string,
   patientPhone: string,
   sessionId: string | null,
+  channel: "whatsapp" | "phone_ai",
   name: string,
   rawInput: unknown,
 ): Promise<unknown> {
@@ -345,6 +346,7 @@ async function executeTool(
         kind: "booking",
         payload: input,
         summary: bookingSummary({
+          patientName: input.patientName,
           physicianName: doc.name,
           visitTypeName: vt.name,
           startsAt: input.startsAt,
@@ -405,6 +407,7 @@ async function executeTool(
         patientPhone,
         stagedId: input.stagedId,
         patientConfirmed: input.patientConfirmed,
+        channel,
       });
       if (result.ok && result.appointmentId) {
         await trackServer("booking_completed", {
@@ -579,6 +582,7 @@ async function runTurn(
     practiceId: string;
     patientPhone: string;
     sessionId: string | null;
+    channel: "whatsapp" | "phone_ai";
     system: string;
     history: Anthropic.MessageParam[];
   },
@@ -655,6 +659,7 @@ async function runTurn(
           input.practiceId,
           input.patientPhone,
           input.sessionId ?? null,
+          input.channel,
           call.name,
           call.input,
         );
@@ -741,6 +746,7 @@ export async function handleConfirmationReply(input: {
     patientPhone: input.patientPhone,
     stagedId: pending.id,
     patientConfirmed: true,
+    channel: conversation.channel === "voice" ? "phone_ai" : "whatsapp",
   });
   await setPendingStaged(input.practiceId, input.conversationId, null);
   if (!result.ok) {
@@ -854,6 +860,11 @@ export async function runReceptionAgent(
     // Staged actions hang off the reception session, so the audit trail
     // links what was read back to what was committed.
     sessionId: input.sessionId ?? null,
+    // Channel provenance: a voice conversation books as phone_ai, not
+    // whatsapp — the appointment row records where it really came from.
+    channel: (conversation.channel === "voice" ? "phone_ai" : "whatsapp") as
+      | "whatsapp"
+      | "phone_ai",
     system,
     history,
   };

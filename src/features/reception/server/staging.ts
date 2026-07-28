@@ -69,11 +69,16 @@ export function formatWhen(iso: string): string {
 // model-authored: the sentence the patient agrees to must be predictable and
 // identical every time, and it is what we store as the audit record.
 export function bookingSummary(p: {
+  patientName: string;
   physicianName: string;
   visitTypeName: string;
   startsAt: string;
 }): string {
-  return `Deci: ${p.physicianName}, ${formatWhen(p.startsAt)}, pentru ${p.visitTypeName}. Confirmați?`;
+  // The PATIENT NAME is part of the sentence being agreed to. A live call
+  // booked under an invented "John Smith" and the old name-less read-back
+  // gave the caller nothing to object to — the wrong name sailed through
+  // confirmation unheard.
+  return `Deci: pacient ${p.patientName}, la ${p.physicianName}, ${formatWhen(p.startsAt)}, pentru ${p.visitTypeName}. Confirmați?`;
 }
 
 export function rescheduleSummary(p: { oldStartsAt: string; startsAt: string }): string {
@@ -124,6 +129,8 @@ export async function commitStagedAction(params: {
   patientPhone: string;
   stagedId: string;
   patientConfirmed: boolean;
+  /** Which channel this conversation runs on — recorded on the appointment. */
+  channel?: "whatsapp" | "phone_ai";
 }): Promise<CommitResult> {
   if (!params.patientConfirmed) {
     return {
@@ -188,7 +195,7 @@ export async function commitStagedAction(params: {
         startsAt: p.startsAt,
         // The phone is NEVER model-supplied — it is the channel identity.
         patient: { name: p.patientName, phone: params.patientPhone },
-        channel: "whatsapp",
+        channel: params.channel ?? "whatsapp",
       });
       if (!("ok" in result) || !result.ok) {
         await release();

@@ -100,6 +100,7 @@ describe("staged writes (Invariant #3 — no silent write)", () => {
         patientName: "Ion Testescu",
       },
       summary: bookingSummary({
+        patientName: "Ion Testescu",
         physicianName: "Dr. Stage",
         visitTypeName: "Consultație",
         startsAt,

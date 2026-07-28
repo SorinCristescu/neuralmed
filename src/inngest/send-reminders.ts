@@ -37,7 +37,7 @@ type ClaimedReminder = {
 
 const CLAIM_RETURNING = sql`
   returning a.id, a.practice_id, a.patient_ref, a.starts_at,
-            p.name as practice_name, p.reception_phone,
+            p.name as practice_name, t.twilio_number as reception_phone,
             m.display_name as physician_name, vt.name as visit_type_name
 `;
 
@@ -59,12 +59,15 @@ async function claimWindow(
   return (await db1.execute(sql`
     update tier1.appointments a
     set ${stamp}
-    from tier1.practices p, tier1.members m, tier1.visit_types vt
+    from tier1.practices p, tier1.cabinet_telephony t, tier1.members m, tier1.visit_types vt
     where p.id = a.practice_id
+      and t.practice_id = a.practice_id
       and m.id = a.physician_id
       and vt.id = a.visit_type_id
-      and p.reception_phone is not null
-      and p.reception_phone_active
+      -- Reminders go out from the cabinet's provisioned number, and only
+      -- while AI reception is switched on — same gate as inbound routing.
+      and t.twilio_number is not null
+      and t.ai_reception_enabled
       and a.status in ('booked', 'confirmed')
       and a.starts_at > ${nowIso}::timestamptz
       and ${due}

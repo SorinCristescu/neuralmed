@@ -66,6 +66,7 @@ export type ConversationState = {
 export type LoadedConversation = {
   id: string;
   patientPhone: string;
+  channel: "whatsapp" | "voice";
   messages: ConversationMessage[];
   state: ConversationState;
 };
@@ -84,11 +85,12 @@ export async function loadConversation(
     },
     async (tx) =>
       (await tx.execute(sql`
-        select id, patient_phone, messages, state
+        select id, patient_phone, channel, messages, state
         from tier2.conversations where id = ${conversationId}
       `)) as unknown as {
         id: string;
         patient_phone: string;
+        channel: "whatsapp" | "voice";
         messages: ConversationMessage[];
         state: ConversationState;
       }[],
@@ -97,6 +99,7 @@ export async function loadConversation(
   return {
     id: rows[0].id,
     patientPhone: rows[0].patient_phone,
+    channel: rows[0].channel,
     messages: rows[0].messages,
     state: rows[0].state,
   };

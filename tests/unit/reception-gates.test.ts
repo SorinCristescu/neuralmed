@@ -56,12 +56,17 @@ describe("deterministic urgency (Invariant #4)", () => {
 describe("read-back templates (brief §5.3)", () => {
   const startsAt = "2026-08-03T09:30:00.000Z";
 
-  it("booking read-back names doctor, time and reason, and asks to confirm", () => {
+  it("booking read-back names PATIENT, doctor, time and reason", () => {
     const s = bookingSummary({
+      patientName: "Ion Testescu",
       physicianName: "Dr. Popescu",
       visitTypeName: "consultație cardiologie",
       startsAt,
     });
+    // The patient name is part of what is being agreed to: a live call
+    // booked an invented "John Smith" and the old name-less read-back gave
+    // the caller nothing to object to.
+    expect(s).toContain("Ion Testescu");
     expect(s).toContain("Dr. Popescu");
     expect(s).toContain("consultație cardiologie");
     expect(s).toMatch(/Confirmați\?$/);
