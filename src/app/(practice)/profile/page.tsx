@@ -3,9 +3,10 @@
 import * as React from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useUser } from "@clerk/nextjs";
+import { useClerk, useUser } from "@clerk/nextjs";
+import { Download, LogOut } from "lucide-react";
 
-import { useReportBreadcrumbTab } from "@/components/features/nav/breadcrumb-tabs";
+import { useReportBreadcrumbTrail } from "@/components/features/nav/breadcrumb-tabs";
 import { readClerkError } from "@/components/features/org/create-cabinet-form";
 import {
   LanguageToggle,
@@ -22,33 +23,82 @@ import {
 } from "@/components/nm/dialog";
 import { NMField, NMInput, NMLabel } from "@/components/nm/input";
 import {
+  AssistantSettings,
+  BillingSettings,
+} from "@/components/features/settings/panels";
+import { getMyAssistantConfig } from "@/features/assistant/server/configActions";
+import { getBillingSnapshot } from "@/features/billing/server/actions";
+import {
   NMTabs,
   NMTabsContent,
   NMTabsList,
   NMTabsTrigger,
 } from "@/components/nm/tabs";
-import { VoicePreference } from "@/features/assistant/components/VoicePreference";
+import { formatRoPhone, isValidRoPhone } from "@/features/platform/demoSchema";
 import { notify } from "@/lib/toast";
 
 const TAB_LABELS: Record<string, string> = {
   "date-personale": "Date personale",
   preferinte: "Preferințe",
+  asistent: "Asistent AI",
+  cont: "Contul meu",
 };
+
+type AssistantConfig = NonNullable<
+  Awaited<ReturnType<typeof getMyAssistantConfig>>
+>;
+
+type BillingSnapshot = NonNullable<
+  Awaited<ReturnType<typeof getBillingSnapshot>>
+>;
 
 // Profil personal — flat content sections, custom NM UI, no Clerk sheets.
 export default function ProfilePage() {
   const { isLoaded, user } = useUser();
+  const { signOut } = useClerk();
   const router = useRouter();
 
   const [tab, setTab] = React.useState("date-personale");
   const [firstName, setFirstName] = React.useState<string | null>(null);
   const [lastName, setLastName] = React.useState<string | null>(null);
+  const [phone, setPhone] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState(false);
   const [deleteConfirm, setDeleteConfirm] = React.useState("");
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const avatarInputRef = React.useRef<HTMLInputElement>(null);
 
-  useReportBreadcrumbTab(TAB_LABELS[tab] ?? null);
+  // Abonament moved here from Setări — it is the account holder's plan. This
+  // page is a client component, so the snapshot is fetched through the same
+  // same server action the checkout flow uses; null means "not an admin"
+  // and the tab simply never appears.
+  // Asistent moved here from Setări — the assistant is configured per doctor.
+  const [assistant, setAssistant] = React.useState<AssistantConfig | null>(
+    null,
+  );
+  React.useEffect(() => {
+    let live = true;
+    void getMyAssistantConfig()
+      .then((c) => live && setAssistant(c))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const [billing, setBilling] = React.useState<BillingSnapshot | null>(null);
+  React.useEffect(() => {
+    let live = true;
+    void getBillingSnapshot()
+      .then((snap) => {
+        if (live) setBilling(snap);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  useReportBreadcrumbTrail(TAB_LABELS[tab]);
 
   if (!isLoaded || !user) {
     return (
@@ -62,13 +112,33 @@ export default function ProfilePage() {
 
   const first = firstName ?? user.firstName ?? "";
   const last = lastName ?? user.lastName ?? "";
+  // Contact phone lives in unsafeMetadata: it is display/contact data, not an
+  // auth identifier — Clerk phone-number identifiers require a verification
+  // flow this page deliberately does not host.
+  const storedPhone =
+    typeof user.unsafeMetadata?.contactPhone === "string"
+      ? user.unsafeMetadata.contactPhone
+      : "";
+  const phoneValue = phone ?? storedPhone;
+  const email = user.primaryEmailAddress?.emailAddress ?? "";
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     if (!user || pending) return;
+    if (phoneValue.trim() && !isValidRoPhone(phoneValue)) {
+      notify.error("Număr de telefon invalid (ex.: 0722 123 456).");
+      return;
+    }
     setPending(true);
     try {
-      await user.update({ firstName: first, lastName: last });
+      await user.update({
+        firstName: first,
+        lastName: last,
+        unsafeMetadata: {
+          ...user.unsafeMetadata,
+          contactPhone: phoneValue.trim() ? formatRoPhone(phoneValue) : "",
+        },
+      });
       notify.success("Profilul a fost actualizat.");
       router.refresh();
     } catch (err) {
@@ -116,11 +186,24 @@ export default function ProfilePage() {
         onValueChange={setTab}
         className="flex flex-1 flex-col"
       >
-        <div className="sticky top-0 z-10 bg-background px-8 pt-6">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 bg-background px-8 pt-6">
           <NMTabsList>
             <NMTabsTrigger value="date-personale">Date personale</NMTabsTrigger>
             <NMTabsTrigger value="preferinte">Preferințe</NMTabsTrigger>
+            {assistant && (
+              <NMTabsTrigger value="asistent">Asistent AI</NMTabsTrigger>
+            )}
+            {billing && <NMTabsTrigger value="cont">Contul meu</NMTabsTrigger>}
           </NMTabsList>
+          <NMButton
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => signOut({ redirectUrl: "/" })}
+          >
+            <LogOut aria-hidden />
+            Deconectare
+          </NMButton>
         </div>
 
         <NMTabsContent
@@ -170,72 +253,40 @@ export default function ProfilePage() {
                   onChange={(e) => setLastName(e.target.value)}
                 />
               </NMField>
+              <NMField label="Email" htmlFor="profile-email">
+                <NMInput
+                  id="profile-email"
+                  type="email"
+                  value={email}
+                  disabled
+                  readOnly
+                />
+                <p className="mt-1 font-mono text-xs text-faint">
+                  Emailul este contul de autentificare și nu se schimbă de aici.
+                </p>
+              </NMField>
+              <NMField label="Telefon" htmlFor="profile-phone">
+                <NMInput
+                  id="profile-phone"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  placeholder="0722 123 456"
+                  value={phoneValue}
+                  onChange={(e) => setPhone(formatRoPhone(e.target.value))}
+                />
+              </NMField>
               <div>
-                <NMButton type="submit" disabled={pending}>
+                {/* Matches the Asistent form's save: sm, content-width. */}
+                <NMButton
+                  type="submit"
+                  size="sm"
+                  disabled={pending}
+                  className="w-fit"
+                >
                   Salvează
                 </NMButton>
               </div>
             </form>
-          </section>
-
-          <section className="grid max-w-xl gap-4 border-t border-border-muted pt-6">
-            <div>
-              <NMDialog
-                open={deleteOpen}
-                onOpenChange={(open) => {
-                  setDeleteOpen(open);
-                  if (!open) setDeleteConfirm("");
-                }}
-              >
-                <NMDialogTrigger asChild>
-                  <NMButton type="button" variant="danger">
-                    Șterge cont
-                  </NMButton>
-                </NMDialogTrigger>
-                <NMDialogContent>
-                  <NMDialogHeader>
-                    <NMDialogTitle>Ștergeți contul definitiv?</NMDialogTitle>
-                    <NMDialogDescription>
-                      Contul și accesul la toate cabinetele se pierd definitiv.
-                      Acțiunea nu poate fi anulată.
-                    </NMDialogDescription>
-                  </NMDialogHeader>
-                  <div className="grid gap-4">
-                    <NMField
-                      label='Scrieți "ȘTERGE" pentru a confirma'
-                      htmlFor="delete-confirm"
-                    >
-                      <NMInput
-                        id="delete-confirm"
-                        value={deleteConfirm}
-                        onChange={(e) => setDeleteConfirm(e.target.value)}
-                        placeholder="ȘTERGE"
-                      />
-                    </NMField>
-                    <div className="flex justify-end gap-2">
-                      <NMButton
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={pending}
-                        onClick={() => setDeleteOpen(false)}
-                      >
-                        Anulează
-                      </NMButton>
-                      <NMButton
-                        type="button"
-                        variant="danger"
-                        size="sm"
-                        disabled={pending || deleteConfirm !== "ȘTERGE"}
-                        onClick={handleDelete}
-                      >
-                        Șterge contul definitiv
-                      </NMButton>
-                    </div>
-                  </div>
-                </NMDialogContent>
-              </NMDialog>
-            </div>
           </section>
         </NMTabsContent>
 
@@ -253,12 +304,127 @@ export default function ProfilePage() {
               <LanguageToggle />
             </div>
           </section>
-
-          {/* Assistant voice — self-hides for non-physicians. */}
-          <section className="grid max-w-xl gap-4 border-t border-border-muted pt-6 empty:hidden">
-            <VoicePreference />
-          </section>
         </NMTabsContent>
+
+        {assistant && (
+          <NMTabsContent
+            value="asistent"
+            className="flex flex-col gap-6 p-8 pt-6"
+          >
+            <AssistantSettings config={assistant} />
+          </NMTabsContent>
+        )}
+
+        {billing && (
+          <NMTabsContent value="cont" className="flex flex-col gap-6 p-8 pt-6">
+            <BillingSettings snapshot={billing} />
+            {/* Export before delete: a doctor about to close their account should
+              be able to take the practice's records with them (GDPR art. 20).
+              The button is deliberately inert for now — a disabled control
+              that says why beats one that silently does nothing. */}
+            <section className="grid max-w-xl gap-3 border-t border-border-muted pt-6">
+              <div className="grid gap-1">
+                <NMLabel>Exportă datele organizației</NMLabel>
+                <p className="text-sm text-muted-foreground">
+                  Descarcă un fișier CSV cu datele cabinetului — pacienți,
+                  programări, consultații confirmate și facturi. Exportul
+                  conține date medicale: păstrați-l criptat și nu îl transmiteți
+                  pe canale nesecurizate.
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <NMButton
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="w-fit"
+                  disabled
+                >
+                  <Download aria-hidden />
+                  Descarcă CSV
+                </NMButton>
+                <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
+                  Disponibil în curând
+                </span>
+              </div>
+            </section>
+
+            <section className="grid max-w-xl gap-3 border-t border-border-muted pt-6">
+              <div className="grid gap-1">
+                <NMLabel>Ștergerea contului</NMLabel>
+                <p className="text-sm text-muted-foreground">
+                  Contul dumneavoastră și accesul la toate cabinetele se pierd
+                  definitiv. Acțiunea nu poate fi anulată — exportați mai întâi
+                  datele de care aveți nevoie. Fișele pacienților rămân la
+                  cabinet, ca parte a evidenței medicale.
+                </p>
+              </div>
+              <div>
+                <NMDialog
+                  open={deleteOpen}
+                  onOpenChange={(open) => {
+                    setDeleteOpen(open);
+                    if (!open) setDeleteConfirm("");
+                  }}
+                >
+                  <NMDialogTrigger asChild>
+                    {/* Same dimensions as the Salvează above it. */}
+                    <NMButton
+                      type="button"
+                      variant="danger"
+                      size="sm"
+                      className="w-fit"
+                    >
+                      Șterge cont
+                    </NMButton>
+                  </NMDialogTrigger>
+                  <NMDialogContent>
+                    <NMDialogHeader>
+                      <NMDialogTitle>Ștergeți contul definitiv?</NMDialogTitle>
+                      <NMDialogDescription>
+                        Contul și accesul la toate cabinetele se pierd
+                        definitiv. Acțiunea nu poate fi anulată.
+                      </NMDialogDescription>
+                    </NMDialogHeader>
+                    <div className="grid gap-4">
+                      <NMField
+                        label='Scrieți "ȘTERGE" pentru a confirma'
+                        htmlFor="delete-confirm"
+                      >
+                        <NMInput
+                          id="delete-confirm"
+                          value={deleteConfirm}
+                          onChange={(e) => setDeleteConfirm(e.target.value)}
+                          placeholder="ȘTERGE"
+                        />
+                      </NMField>
+                      <div className="flex justify-end gap-2">
+                        <NMButton
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={pending}
+                          onClick={() => setDeleteOpen(false)}
+                        >
+                          Anulează
+                        </NMButton>
+                        <NMButton
+                          type="button"
+                          variant="danger"
+                          size="sm"
+                          disabled={pending || deleteConfirm !== "ȘTERGE"}
+                          onClick={handleDelete}
+                        >
+                          Șterge contul definitiv
+                        </NMButton>
+                      </div>
+                    </div>
+                  </NMDialogContent>
+                </NMDialog>
+              </div>
+            </section>
+          </NMTabsContent>
+        )}
       </NMTabs>
     </main>
   );
