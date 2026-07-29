@@ -7,12 +7,17 @@ import { runAssistantTurn } from "@/features/assistant/server/agent";
 import {
   findOwnPatient,
   getBillingStatus,
+  getCabinetInfo,
   getFollowupsDue,
+  getFreeSlots,
   getMyActivityStats,
+  getPatientAppointments,
+  getPatientLabs,
   getPatientSummary,
   getPendingReviews,
   getRecallList,
   getSchedule,
+  getVisitTypesInfo,
 } from "@/features/assistant/server/tools.read";
 import type { runClaude } from "@/lib/ai/client";
 import type { PracticeContext } from "@/lib/auth/context";
@@ -40,7 +45,9 @@ async function seed() {
   const mkDoc = async (name: string) => {
     const [m] = await db1
       .insert(members)
-      .values({ practiceId: practice.id, clerkUserId: `user_${randomUUID().slice(0, 12)}`, role: "physician", displayName: name })
+      // specialty matches the visit type: the slots engine only pairs a
+      // physician with visit types of their own specialty.
+      .values({ practiceId: practice.id, clerkUserId: `user_${randomUUID().slice(0, 12)}`, role: "physician", displayName: name, specialty: "cardiologie" })
       .returning({ id: members.id });
     return m.id;
   };
@@ -173,6 +180,76 @@ describe("assistant read tools scoping (TASK-100)", () => {
     const statsB = await getMyActivityStats(b);
     expect(statsB.confirmedThisMonth).toBe(0);
     expect(statsB.pendingReviews).toBe(0);
+  });
+
+  it("organisation + per-patient tools: real data, no identity fields", async () => {
+    const s = await seed();
+    const a = s.ctx(s.docA);
+    const b = s.ctx(s.docB);
+
+    // Cabinet identity + address for getCabinetInfo; availability for slots.
+    await db1.execute(sql`
+      update tier1.practices
+      set address_line = 'Str. Verde 3', city = 'Cluj', contact_phone = '+40371000111'
+      where id = ${s.practiceId}
+    `);
+    await db1.execute(sql`
+      insert into tier1.member_availability (practice_id, member_id, weekday, start_time, end_time)
+      select ${s.practiceId}, ${s.docA}, d, '08:00', '16:00' from generate_series(0, 6) d
+    `);
+
+    const info = (await getCabinetInfo(a)) as {
+      name: string; address: string; phone: string;
+      team: { name: string; role: string }[];
+    };
+    expect(info.name).toBe("Cabinet AT");
+    expect(info.address).toContain("Cluj");
+    expect(info.team.map((t) => t.name).sort()).toEqual(["Dr. A", "Dr. B"]);
+
+    const services = await getVisitTypesInfo(a);
+    expect(services.items).toEqual([
+      { name: "Consult", specialty: "cardiologie", durationMin: 30, price: "100 RON" },
+    ]);
+
+    // Free slots come from the real availability engine, own by default.
+    const slots = await getFreeSlots(a, { days: 7 });
+    expect("slots" in slots && slots.slots.length).toBeGreaterThan(0);
+    if ("slots" in slots) {
+      expect(slots.visitTypeName).toBe("Consult");
+      expect(slots.slots.every((sl) => sl.physicianName === "Dr. A")).toBe(true);
+    }
+    // A named colleague resolves; an unknown one refuses.
+    expect("error" in (await getFreeSlots(a, { physicianName: "Nimeni" }))).toBe(true);
+
+    // Per-patient appointments: A sees Ana's upcoming; B has no such patient.
+    const appts = await getPatientAppointments(a, { name: "Ana Popescu AT" });
+    expect("upcoming" in appts && appts.upcoming).toHaveLength(1);
+    expect((await getPatientAppointments(b, { name: "Ana Popescu AT" })).kind).toBe("not_found");
+
+    // Labs: seeded under A, invisible to B (RLS), clinical fields only.
+    await runWithPracticeContext(a, async (tx) => {
+      await tx.execute(sql`
+        insert into tier2.lab_results
+          (practice_id, patient_id, physician_id, test_name, performed_by_lab,
+           collected_at, value_text, unit, reference_range, status)
+        values (${s.practiceId}, ${s.patientA}, ${s.docA}, 'Hemoglobină', 'Synevo',
+                '2026-07-20', '13.2', 'g/dL', '12-16', 'confirmed')
+      `);
+    });
+    const labs = await getPatientLabs(a, { name: "Ana Popescu AT" });
+    expect("results" in labs && labs.results).toHaveLength(1);
+    if ("results" in labs) {
+      expect(labs.results[0]).toMatchObject({ testName: "Hemoglobină", value: "13.2" });
+    }
+    expect((await getPatientLabs(b, { name: "Ana Popescu AT" })).kind).toBe("not_found");
+
+    // The identity-data rule at the tool boundary: the summary the model sees
+    // carries no phone/birth-date keys, only age.
+    const summary = await getPatientSummary(a, { name: "Ana Popescu AT" });
+    if (summary.kind === "summary") {
+      expect("phone" in summary.context.patient).toBe(false);
+      expect("dateOfBirth" in summary.context.patient).toBe(false);
+    }
   });
 
   it("a scripted agent turn runs the tool loop and returns text + cards", async () => {

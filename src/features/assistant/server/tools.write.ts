@@ -134,13 +134,16 @@ export async function proposeBooking(
   };
 }
 
-// The patient's next upcoming appointment WITH THIS physician — the only
-// universe reschedule/cancel may name.
+// The patient's upcoming appointment WITH THIS physician — the only universe
+// reschedule/cancel may name. Default: the next one. With `onDateIso`, the
+// one on that calendar day (Bucharest), so "mută programarea de vineri" can
+// target a specific appointment when the patient has several.
 async function ownUpcomingAppointment(
   ctx: PracticeContext,
   patientRef: string,
-): Promise<{ id: string; startsAt: Date } | null> {
-  const [row] = await db1
+  onDateIso?: string,
+): Promise<{ id: string; startsAt: Date } | null | { error: string }> {
+  const rows = await db1
     .select({ id: appointments.id, startsAt: appointments.startsAt })
     .from(appointments)
     .where(
@@ -153,13 +156,27 @@ async function ownUpcomingAppointment(
       ),
     )
     .orderBy(appointments.startsAt)
-    .limit(1);
-  return row ?? null;
+    .limit(20);
+  if (rows.length === 0) return null;
+  if (!onDateIso) return rows[0];
+
+  const wanted = new Date(onDateIso);
+  if (Number.isNaN(wanted.getTime())) return { error: "Data indicată este invalidă." };
+  const dayKey = (d: Date) =>
+    d.toLocaleDateString("ro-RO", { timeZone: "Europe/Bucharest" });
+  const match = rows.find((r) => dayKey(new Date(r.startsAt)) === dayKey(wanted));
+  return (
+    match ?? {
+      error: `Pacientul nu are o programare pe ${dayKey(wanted)}. Programări viitoare: ${rows
+        .map((r) => dateRo(new Date(r.startsAt).toISOString()))
+        .join("; ")}.`,
+    }
+  );
 }
 
 export async function proposeReschedule(
   ctx: PracticeContext,
-  input: { patientName: string; startsAtIso: string },
+  input: { patientName: string; startsAtIso: string; currentDateIso?: string },
 ): Promise<ProposeResult> {
   const startsAt = new Date(input.startsAtIso);
   if (Number.isNaN(startsAt.getTime()) || startsAt.getTime() < Date.now()) {
@@ -167,10 +184,11 @@ export async function proposeReschedule(
   }
   const patient = await resolveOnePatient(ctx, input.patientName);
   if ("error" in patient) return { ok: false, reason: patient.error };
-  const appt = await ownUpcomingAppointment(ctx, patient.id);
+  const appt = await ownUpcomingAppointment(ctx, patient.id, input.currentDateIso);
   if (!appt) {
     return { ok: false, reason: "Pacientul nu are o programare viitoare la dumneavoastră." };
   }
+  if ("error" in appt) return { ok: false, reason: appt.error };
   return {
     ok: true,
     proposal: {
@@ -185,14 +203,15 @@ export async function proposeReschedule(
 
 export async function proposeCancellation(
   ctx: PracticeContext,
-  input: { patientName: string },
+  input: { patientName: string; currentDateIso?: string },
 ): Promise<ProposeResult> {
   const patient = await resolveOnePatient(ctx, input.patientName);
   if ("error" in patient) return { ok: false, reason: patient.error };
-  const appt = await ownUpcomingAppointment(ctx, patient.id);
+  const appt = await ownUpcomingAppointment(ctx, patient.id, input.currentDateIso);
   if (!appt) {
     return { ok: false, reason: "Pacientul nu are o programare viitoare la dumneavoastră." };
   }
+  if ("error" in appt) return { ok: false, reason: appt.error };
   return {
     ok: true,
     proposal: {

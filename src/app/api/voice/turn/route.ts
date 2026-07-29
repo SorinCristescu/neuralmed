@@ -7,6 +7,7 @@ import {
   handleVoiceUtterance,
   openVoiceCall,
 } from "@/features/reception/server/voiceAgent";
+import { speakableRo } from "@/lib/voice/speakable";
 
 // Voice turn endpoint (TASK-074). The relay (services/voice-relay) is pure
 // audio plumbing with no DB access — it POSTs each call event here and
@@ -58,10 +59,14 @@ export async function POST(request: NextRequest) {
   };
 
   try {
+    // speakableRo at the TTS boundary ONLY: the relay speaks these strings
+    // verbatim, so times become words („nouă și treizeci") and phone numbers
+    // are dictated digit by digit. The conversation record keeps the original
+    // text — the transform never touches what is stored.
     if (input.event === "start") {
       const opened = await openVoiceCall(ctx);
       return NextResponse.json({
-        reply: opened?.opening ?? null,
+        reply: opened ? speakableRo(opened.opening) : null,
         // The relay caches this for the whole call — see turn.ts.
         voiceId: opened?.voiceId ?? null,
       });
@@ -70,7 +75,10 @@ export async function POST(request: NextRequest) {
       transcript: input.transcript,
       seq: input.seq,
     });
-    return NextResponse.json({ reply: result.reply, urgent: result.urgent });
+    return NextResponse.json({
+      reply: result.reply ? speakableRo(result.reply) : null,
+      urgent: result.urgent,
+    });
   } catch (err) {
     // No transcript content in logs (PHI-adjacent).
     console.error(

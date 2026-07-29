@@ -12,12 +12,7 @@ import {
   NMSelectTrigger,
   NMSelectValue,
 } from "@/components/nm/select";
-import {
-  getAssistantVoices,
-  getMyAssistantConfig,
-  saveMyAssistantConfig,
-} from "@/features/assistant/server/configActions";
-import type { AssistantConfig } from "@/features/assistant/server/config";
+import { getAssistantVoices } from "@/features/assistant/server/configActions";
 import {
   DEFAULT_GENDER,
   findVoice,
@@ -28,58 +23,65 @@ import {
 } from "@/features/assistant/voices";
 import { notify } from "@/lib/toast";
 
-// Per-doctor assistant voice (Profile → Preferințe). Gender → voice list from
-// the platform-managed catalog (tier1.voices), with a live preview of a fixed
-// Romanian medical line. Self-gates: the actions return null/[] for
-// non-physicians and when the catalog is empty.
-export function VoicePreference() {
-  const [config, setConfig] = React.useState<AssistantConfig | null | undefined>(
-    undefined,
-  );
+// Per-doctor assistant voice: gender → voice list from the platform-managed
+// catalog (tier1.voices), with a live preview of a fixed Romanian medical
+// line.
+//
+// This is a CONTROLLED FIELD, not a form: it owns no saved state and has no
+// save button. It lives inside AssistantConfigForm, whose single Salvează
+// persists the voice along with the name, activation mode and spoken-PHI
+// choice — one form, one save, no way to save half the settings.
+//
+// Self-gating: the catalog action returns [] for a caller who may not read it
+// and when no voices are published, and the field renders nothing.
+
+export function AssistantVoiceField({
+  value,
+  onChange,
+}: {
+  value: string | null;
+  onChange: (voiceId: string) => void;
+}) {
   const [voices, setVoices] = React.useState<Voice[] | null>(null);
 
   React.useEffect(() => {
-    Promise.all([getMyAssistantConfig(), getAssistantVoices()]).then(
-      ([c, vs]) => {
-        setConfig(c);
-        setVoices(vs);
-      },
-    );
+    let live = true;
+    void getAssistantVoices()
+      .then((vs) => live && setVoices(vs))
+      .catch(() => live && setVoices([]));
+    return () => {
+      live = false;
+    };
   }, []);
 
-  if (config === undefined || voices === null) return null; // loading
-  if (config === null || voices.length === 0) return null; // not physician / empty
-  return <VoicePicker config={config} voices={voices} />;
+  if (!voices || voices.length === 0) return null;
+  return <VoicePicker voices={voices} value={value} onChange={onChange} />;
 }
 
 function VoicePicker({
-  config,
   voices,
+  value,
+  onChange,
 }: {
-  config: AssistantConfig;
   voices: Voice[];
+  value: string | null;
+  onChange: (voiceId: string) => void;
 }) {
-  const savedVoice =
-    config.voiceId && voices.some((v) => v.voiceId === config.voiceId)
-      ? config.voiceId
-      : null;
-  const savedGender = findVoice(voices, savedVoice)?.gender ?? DEFAULT_GENDER;
-
-  const [gender, setGender] = React.useState<VoiceGender>(savedGender);
-  const [voiceId, setVoiceId] = React.useState<string>(
-    savedVoice ??
-      voicesByGender(voices, savedGender)[0]?.voiceId ??
-      voices[0].voiceId,
+  // The saved voice decides which gender list opens; a value that is not in
+  // the catalog (stale id) falls back rather than showing an empty list.
+  const saved = value && findVoice(voices, value) ? value : null;
+  const [gender, setGender] = React.useState<VoiceGender>(
+    findVoice(voices, saved)?.gender ?? DEFAULT_GENDER,
   );
-  const [saving, setSaving] = React.useState(false);
   const [previewing, setPreviewing] = React.useState(false);
 
   const audioRef = React.useRef<HTMLAudioElement>(null);
   const urlRef = React.useRef<string | null>(null);
 
   const options = voicesByGender(voices, gender);
-  const selected = findVoice(voices, voiceId);
-  const dirty = voiceId !== (savedVoice ?? "");
+  const selected = findVoice(voices, saved);
+  // Nothing chosen yet: the sample still has something to play.
+  const previewId = saved ?? options[0]?.voiceId ?? voices[0].voiceId;
 
   React.useEffect(() => {
     return () => {
@@ -89,9 +91,11 @@ function VoicePicker({
 
   function onGender(g: VoiceGender) {
     setGender(g);
+    // Switching gender only re-picks when the current voice is not in the new
+    // list — otherwise it would silently overwrite a deliberate choice.
     const list = voicesByGender(voices, g);
-    if (!list.some((v) => v.voiceId === voiceId) && list[0]) {
-      setVoiceId(list[0].voiceId);
+    if (saved && !list.some((v) => v.voiceId === saved) && list[0]) {
+      onChange(list[0].voiceId);
     }
   }
 
@@ -102,7 +106,7 @@ function VoicePicker({
       const res = await fetch("/api/assistant/voice-preview", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ voiceId }),
+        body: JSON.stringify({ voiceId: previewId }),
       });
       if (res.status === 204) {
         notify.error("Previzualizarea vocii nu este configurată.");
@@ -126,21 +130,6 @@ function VoicePicker({
     }
   }
 
-  async function save() {
-    if (saving) return;
-    setSaving(true);
-    try {
-      const result = await saveMyAssistantConfig({ ...config, voiceId });
-      if (!result.ok) {
-        notify.error(result.error);
-        return;
-      }
-      notify.success("Vocea asistentului a fost salvată.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
   return (
     <div className="grid gap-4">
       <div>
@@ -154,7 +143,10 @@ function VoicePicker({
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="grid gap-2">
           <NMLabel htmlFor="voice-gender">Gen vocal</NMLabel>
-          <NMSelect value={gender} onValueChange={(v) => onGender(v as VoiceGender)}>
+          <NMSelect
+            value={gender}
+            onValueChange={(v) => onGender(v as VoiceGender)}
+          >
             <NMSelectTrigger id="voice-gender" aria-label="Gen vocal">
               <NMSelectValue />
             </NMSelectTrigger>
@@ -167,9 +159,9 @@ function VoicePicker({
 
         <div className="grid gap-2">
           <NMLabel htmlFor="voice-name">Voce</NMLabel>
-          <NMSelect value={voiceId} onValueChange={setVoiceId}>
+          <NMSelect value={saved ?? ""} onValueChange={onChange}>
             <NMSelectTrigger id="voice-name" aria-label="Voce">
-              <NMSelectValue />
+              <NMSelectValue placeholder="Vocea implicită" />
             </NMSelectTrigger>
             <NMSelectContent>
               {options.map((v) => (
@@ -209,13 +201,7 @@ function VoicePicker({
         <p className="font-mono text-xs leading-relaxed text-faint">
           &ldquo;{VOICE_PREVIEW_TEXT}&rdquo;
         </p>
-        <audio ref={audioRef} className="hidden" />
-      </div>
-
-      <div>
-        <NMButton type="button" disabled={saving || !dirty} onClick={save}>
-          {saving ? "Se salvează…" : "Salvează vocea"}
-        </NMButton>
+        <audio ref={audioRef} className="sr-only" />
       </div>
     </div>
   );

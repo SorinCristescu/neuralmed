@@ -8,6 +8,54 @@ import { notify } from "@/lib/toast";
 // to /api/assistant/voice (ElevenLabs Scribe, ro) and the transcript is
 // handed to the chat. No always-on audio; capture exists only while held.
 
+// Level-meter icon: five bars at rest, breathing while the mic is open. The
+// staggered delays are what make it read as an audio stream instead of a
+// loading spinner — and the mirrored pairs keep it visually centred.
+//
+// It is decorative: the button's own aria-label carries the meaning, and the
+// live state is announced separately, so the SVG stays aria-hidden.
+const BARS = [
+  { height: 6, delay: "0ms" },
+  { height: 11, delay: "140ms" },
+  { height: 16, delay: "70ms" },
+  { height: 11, delay: "210ms" },
+  { height: 6, delay: "40ms" },
+];
+
+function LevelMeter({ active }: { active: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      className="h-5 w-5"
+      fill="currentColor"
+      aria-hidden
+    >
+      {BARS.map((bar, i) => (
+        <rect
+          key={i}
+          x={2 + i * 4}
+          y={(20 - bar.height) / 2}
+          width={2}
+          height={bar.height}
+          rx={1}
+          // fill-box + center origin so scaleY grows the bar about its own
+          // middle; without it SVG scales about the viewBox origin.
+          style={{
+            transformBox: "fill-box",
+            transformOrigin: "center",
+            animationDelay: bar.delay,
+          }}
+          className={
+            active
+              ? "animate-[vu_900ms_ease-in-out_infinite] motion-reduce:animate-none"
+              : undefined
+          }
+        />
+      ))}
+    </svg>
+  );
+}
+
 export function VoiceButton({
   onTranscript,
   disabled,
@@ -15,7 +63,9 @@ export function VoiceButton({
   onTranscript: (text: string) => void;
   disabled?: boolean;
 }) {
-  const [state, setState] = React.useState<"idle" | "recording" | "busy">("idle");
+  const [state, setState] = React.useState<"idle" | "recording" | "busy">(
+    "idle",
+  );
   const recorderRef = React.useRef<MediaRecorder | null>(null);
   const chunksRef = React.useRef<BlobPart[]>([]);
   const supported =
@@ -55,7 +105,10 @@ export function VoiceButton({
       if (blob.size < 1000) return; // accidental tap — nothing worth sending
       const form = new FormData();
       form.append("audio", blob, "query.webm");
-      const res = await fetch("/api/assistant/voice", { method: "POST", body: form });
+      const res = await fetch("/api/assistant/voice", {
+        method: "POST",
+        body: form,
+      });
       if (!res.ok) throw new Error(String(res.status));
       const data = (await res.json()) as { transcript: string | null };
       if (data.transcript) onTranscript(data.transcript);
@@ -78,13 +131,16 @@ export function VoiceButton({
       onPointerLeave={stop}
       aria-label="Țineți apăsat pentru a vorbi"
       title="Țineți apăsat pentru a vorbi"
-      className={`flex h-10 w-10 shrink-0 items-center justify-center border text-sm ${
+      // Announced rather than shown: the icon change is visual only, so a
+      // screen-reader user still learns the mic opened and closed.
+      aria-pressed={state === "recording"}
+      className={`flex h-12 w-12 shrink-0 items-center justify-center border transition-colors ${
         state === "recording"
-          ? "border-destructive bg-destructive text-white"
-          : "border-border bg-background hover:bg-surface-deep"
-      }`}
+          ? "border-primary bg-primary text-white"
+          : "border-border bg-background text-foreground hover:bg-primary hover:text-white hover:border-primary"
+      } ${state === "busy" ? "animate-pulse text-muted-foreground" : ""}`}
     >
-      {state === "busy" ? "…" : "🎤"}
+      <LevelMeter active={state === "recording"} />
     </button>
   );
 }

@@ -11,6 +11,7 @@ import { readClerkError } from "@/components/features/org/create-cabinet-form";
 import {
   LanguageToggle,
   ThemeToggle,
+  TooltipToggle,
 } from "@/components/features/user/preferences";
 import { NMButton } from "@/components/nm/button";
 import {
@@ -26,7 +27,9 @@ import {
   AssistantSettings,
   BillingSettings,
 } from "@/components/features/settings/panels";
+import { NotificationPrefsForm } from "@/components/features/notifications/NotificationPrefsForm";
 import { getMyAssistantConfig } from "@/features/assistant/server/configActions";
+import { getMyNotificationPrefs } from "@/features/notifications/server/prefsActions";
 import { getBillingSnapshot } from "@/features/billing/server/actions";
 import {
   NMTabs,
@@ -34,18 +37,28 @@ import {
   NMTabsList,
   NMTabsTrigger,
 } from "@/components/nm/tabs";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { formatRoPhone, isValidRoPhone } from "@/features/platform/demoSchema";
 import { notify } from "@/lib/toast";
 
 const TAB_LABELS: Record<string, string> = {
   "date-personale": "Date personale",
   preferinte: "Preferințe",
+  notificari: "Notificări",
   asistent: "Asistent AI",
   cont: "Contul meu",
 };
 
 type AssistantConfig = NonNullable<
   Awaited<ReturnType<typeof getMyAssistantConfig>>
+>;
+
+type NotificationPrefsState = Awaited<
+  ReturnType<typeof getMyNotificationPrefs>
 >;
 
 type BillingSnapshot = NonNullable<
@@ -79,6 +92,20 @@ export default function ProfilePage() {
     let live = true;
     void getMyAssistantConfig()
       .then((c) => live && setAssistant(c))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  // Notification routing — every member has it, so unlike the two below there
+  // is nothing to gate the tab on; only the content waits for the fetch.
+  const [notifications, setNotifications] =
+    React.useState<NotificationPrefsState | null>(null);
+  React.useEffect(() => {
+    let live = true;
+    void getMyNotificationPrefs()
+      .then((n) => live && setNotifications(n))
       .catch(() => undefined);
     return () => {
       live = false;
@@ -190,20 +217,32 @@ export default function ProfilePage() {
           <NMTabsList>
             <NMTabsTrigger value="date-personale">Date personale</NMTabsTrigger>
             <NMTabsTrigger value="preferinte">Preferințe</NMTabsTrigger>
+            {/* Unconditional: every member has notification prefs, and a tab
+                that appeared a beat late would be worse than one that waits. */}
+            <NMTabsTrigger value="notificari">Notificări</NMTabsTrigger>
             {assistant && (
               <NMTabsTrigger value="asistent">Asistent AI</NMTabsTrigger>
             )}
             {billing && <NMTabsTrigger value="cont">Contul meu</NMTabsTrigger>}
           </NMTabsList>
-          <NMButton
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => signOut({ redirectUrl: "/" })}
-          >
-            <LogOut aria-hidden />
-            Deconectare
-          </NMButton>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <NMButton
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => signOut({ redirectUrl: "/" })}
+              >
+                <LogOut aria-hidden />
+                Deconectare
+              </NMButton>
+            </TooltipTrigger>
+            {/* The button's own text says WHAT it does, so the hint says what
+                it costs — a tooltip that only repeats its trigger is noise. */}
+            <TooltipContent side="left" sideOffset={8}>
+              Închideți sesiunea pe acest dispozitiv
+            </TooltipContent>
+          </Tooltip>
         </div>
 
         <NMTabsContent
@@ -303,7 +342,30 @@ export default function ProfilePage() {
               <NMLabel>Limbă</NMLabel>
               <LanguageToggle />
             </div>
+            <div className="grid gap-2">
+              <NMLabel>Sfaturi contextuale</NMLabel>
+              <TooltipToggle />
+            </div>
           </section>
+        </NMTabsContent>
+
+        {/* Half width: the channel matrix is a narrow table of switches, and
+            letting it run the full page would strand the columns far from
+            their row labels. */}
+        <NMTabsContent
+          value="notificari"
+          className="flex w-1/2 flex-col gap-6 p-8 pt-6"
+        >
+          {notifications ? (
+            <NotificationPrefsForm
+              initial={notifications.prefs}
+              isPhysician={notifications.isPhysician}
+            />
+          ) : (
+            <p className="font-mono text-sm uppercase tracking-[0.04em] text-muted-foreground">
+              Se încarcă…
+            </p>
+          )}
         </NMTabsContent>
 
         {assistant && (

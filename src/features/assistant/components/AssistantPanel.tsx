@@ -1,13 +1,22 @@
 "use client";
 
 import * as React from "react";
+import { useUser } from "@clerk/nextjs";
+import { Volume2, VolumeX } from "lucide-react";
 
 import { askAssistant } from "@/features/assistant/server/chatActions";
 import type { AssistantCard } from "@/features/assistant/server/agent";
+import type { AssistantConfig } from "@/features/assistant/server/config";
+import { buildGreeting } from "@/features/assistant/greeting";
 import { ResultCards } from "@/features/assistant/components/ResultCards";
 import { VoiceButton } from "@/features/assistant/components/VoiceButton";
 import { NMButton } from "@/components/nm/button";
 import { NMInput } from "@/components/nm/input";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { notify } from "@/lib/toast";
 
 // Assistant chat panel (TASK-102). Session-only conversation (nothing
@@ -20,9 +29,21 @@ type ChatMessage = {
   role: "user" | "assistant";
   content: string;
   cards?: AssistantCard[];
+  // Composed in the browser (the greeting), not part of the conversation the
+  // model sees. It MUST be filtered out of the history: the Messages API
+  // requires the first message to be from the user, so shipping an assistant
+  // greeting as message #1 would fail every request.
+  local?: boolean;
 };
 
-export function AssistantPanel({ onClose }: { onClose: () => void }) {
+export function AssistantPanel({
+  onClose,
+  config,
+}: {
+  onClose: () => void;
+  config: AssistantConfig | null;
+}) {
+  const { user } = useUser();
   const [messages, setMessages] = React.useState<ChatMessage[]>([]);
   const [input, setInput] = React.useState("");
   const [thinking, setThinking] = React.useState(false);
@@ -33,6 +54,32 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
   React.useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
   }, [messages, thinking]);
+
+  // Open on a greeting instead of an empty box. Seeded once, and only into the
+  // FIRST slot — if the doctor has already started talking, a late-arriving
+  // config must not push a "hello" into the middle of the conversation.
+  const greeted = React.useRef(false);
+  React.useEffect(() => {
+    if (greeted.current || !config) return;
+    greeted.current = true;
+    setMessages((prev) =>
+      prev.length > 0
+        ? prev
+        : [
+            {
+              role: "assistant",
+              content: buildGreeting({
+                assistantName: config.assistantName,
+                honorific: config.honorific,
+                // Surname is how a colleague would address them; Clerk may
+                // hold neither, and the greeting drops the name if so.
+                doctorName: user?.lastName ?? user?.firstName ?? null,
+              }),
+              local: true,
+            },
+          ],
+    );
+  }, [config, user?.lastName, user?.firstName]);
 
   // Spoken answer (TASK-104): server-gated on the member's spoken-PHI
   // opt-in — a 403 flips the toggle back off with an explanation.
@@ -45,8 +92,9 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
       });
       if (res.status === 403) {
         setSpeak(false);
+        // Setări no longer exists — the assistant config moved to Profil.
         notify.error(
-          "Răspunsurile rostite necesită acordul din Setări → Asistent (răspunsuri clinice cu voce tare).",
+          "Răspunsurile rostite necesită acordul din Profil → Asistent AI (răspunsuri clinice cu voce tare).",
         );
         return;
       }
@@ -65,13 +113,30 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
   const ask = (question: string) => {
     const trimmed = question.trim();
     if (!trimmed || thinking) return;
-    const next: ChatMessage[] = [...messages, { role: "user", content: trimmed }];
+    const next: ChatMessage[] = [
+      ...messages,
+      { role: "user", content: trimmed },
+    ];
     setMessages(next);
     setInput("");
     setThinking(true);
-    void askAssistant({
-      history: next.map(({ role, content }) => ({ role, content })),
-    })
+    // What the server actually accepts (chatActions historySchema): 1–30
+    // messages, each 1–4000 chars. The on-screen transcript can grow past all
+    // of those in a long session, so the API gets a conforming WINDOW of it,
+    // not the transcript itself:
+    //  - drop the locally-composed greeting (the model never said it, and the
+    //    API requires the history to start with a user message);
+    //  - drop empty messages (a turn whose text came back blank);
+    //  - keep the last 24 — older turns age out instead of poisoning every
+    //    request after the 15th exchange with "Mesaj invalid";
+    //  - clamp each message to the 4000-char cap;
+    //  - after windowing, still start on a user message.
+    const window = next
+      .filter((m) => !m.local && m.content.trim().length > 0)
+      .slice(-24)
+      .map(({ role, content }) => ({ role, content: content.slice(0, 4000) }));
+    while (window[0]?.role === "assistant") window.shift();
+    void askAssistant({ history: window })
       .then((res) => {
         setMessages((prev) => [
           ...prev,
@@ -84,7 +149,10 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
       .catch(() =>
         setMessages((prev) => [
           ...prev,
-          { role: "assistant", content: "Asistentul nu a putut răspunde — reîncercați." },
+          {
+            role: "assistant",
+            content: "Asistentul nu a putut răspunde — reîncercați.",
+          },
         ]),
       )
       .finally(() => setThinking(false));
@@ -95,37 +163,62 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
     ask(input);
   };
 
+  // One string for the tooltip and the accessible name.
+  const speakLabel = speak
+    ? "Oprește citirea răspunsurilor"
+    : "Citește răspunsurile cu voce tare";
+
   return (
-    <div className="fixed bottom-20 right-4 z-50 flex h-[32rem] w-96 max-w-[calc(100vw-2rem)] flex-col border border-border bg-background shadow-lg">
+    <div className="fixed bottom-20 right-4 z-50 flex h-[calc(100vh-10rem)] w-lg max-w-[calc(100vw-2rem)] flex-col border border-border bg-background shadow-lg">
       <div className="flex items-center justify-between border-b border-border-muted px-4 py-2">
-        <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
-          Asistent · automat
-        </span>
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => setSpeak((s) => !s)}
-            aria-label={speak ? "Oprește răspunsurile vocale" : "Pornește răspunsurile vocale"}
-            title="Răspunsuri rostite (necesită acordul din setări)"
-            className={`px-2 ${speak ? "text-primary" : "text-faint hover:text-foreground"}`}
-          >
-            🔊
-          </button>
-          <button
-            onClick={onClose}
-            aria-label="Închide asistentul"
-            className="px-2 text-muted-foreground hover:text-foreground"
-          >
-            ✕
-          </button>
+        {/* Speaker on the left with the title: it is the control used DURING a
+            conversation, kept well away from the ✕ that ends one. */}
+        <div className="flex items-center gap-3">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={() => setSpeak((s) => !s)}
+                aria-label={speakLabel}
+                aria-pressed={speak}
+                // Bare icon — colour alone carries the state, like the bell.
+                className={`flex size-9 shrink-0 items-center justify-center transition-colors ${
+                  speak
+                    ? "text-primary"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {speak ? (
+                  <Volume2 aria-hidden className="size-5" />
+                ) : (
+                  <VolumeX aria-hidden className="size-5" />
+                )}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="left" sideOffset={8}>
+              {speakLabel}
+            </TooltipContent>
+          </Tooltip>
+          <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
+            Asistent · automat
+          </span>
         </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Închide asistentul"
+          className="flex size-7 items-center justify-center text-muted-foreground hover:text-foreground"
+        >
+          ✕
+        </button>
       </div>
 
       <div ref={scrollRef} className="flex-1 overflow-y-auto p-3">
         {messages.length === 0 ? (
-          <p className="p-2 text-sm text-muted-foreground">
-            Întrebați-mă despre programul, pacienții, follow-up-urile sau
-            facturile dumneavoastră. Sunt un asistent automat — văd doar
-            datele dumneavoastră.
+          // Only until the config lands and the greeting takes this slot —
+          // the greeting is now what introduces the assistant.
+          <p className="p-2 font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
+            Se încarcă…
           </p>
         ) : (
           <div className="grid gap-3">
@@ -140,7 +233,9 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
                 >
                   {m.content}
                 </div>
-                {m.cards && m.cards.length > 0 && <ResultCards cards={m.cards} />}
+                {m.cards && m.cards.length > 0 && (
+                  <ResultCards cards={m.cards} />
+                )}
               </div>
             ))}
             {thinking && (
@@ -152,7 +247,10 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
         )}
       </div>
 
-      <form onSubmit={send} className="flex gap-2 border-t border-border-muted p-3">
+      <form
+        onSubmit={send}
+        className="flex gap-2 border-t border-border-muted p-3"
+      >
         <VoiceButton onTranscript={(text) => ask(text)} disabled={thinking} />
         <NMInput
           value={input}

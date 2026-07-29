@@ -8,6 +8,7 @@ import {
   WRITE_TOOL_NAMES,
 } from "@/features/assistant/server/tools.write";
 import { getAssistantConfig } from "@/features/assistant/server/config";
+import { honorificPhrase } from "@/features/assistant/greeting";
 import { personaAddendum } from "@/lib/ai/prompts/assistant-persona";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runClaude } from "@/lib/ai/client";
@@ -24,7 +25,11 @@ import { formatAppTime } from "@/lib/datetime";
 // the sanctioned 'authorizedPhysicianContext' amendment (TASK-101). Ships
 // dark for real practices until the DPIA checklist completes.
 
-const MAX_STEPS = 6;
+// 8, not 6: with the organisation + per-patient tools a realistic multi-hop
+// question (cine e pacientul → istoric → analize → propunere) is 4 calls
+// before synthesis; 6 would truncate exactly the questions the wider toolset
+// exists to answer.
+const MAX_STEPS = 8;
 const ESCALATE_AFTER_TOOLS = 3;
 
 export const READ_TOOLS: Anthropic.Tool[] = [
@@ -38,6 +43,52 @@ export const READ_TOOLS: Anthropic.Tool[] = [
         fromIso: { type: "string", description: "Începutul, ISO 8601. Implicit azi." },
         days: { type: "integer", minimum: 1, maximum: 14 },
       },
+    },
+  },
+  {
+    name: "getCabinetInfo",
+    description:
+      "Informații despre cabinet: nume, specialitate, adresă, telefon, echipa (medici, asistenți, recepție) și programul de lucru al fiecăruia.",
+    input_schema: { type: "object", properties: {} },
+  },
+  {
+    name: "getVisitTypes",
+    description:
+      "Serviciile cabinetului: tipurile de vizită cu durată și preț.",
+    input_schema: { type: "object", properties: {} },
+  },
+  {
+    name: "getFreeSlots",
+    description:
+      "Intervalele LIBERE pentru programări (implicit ale mele, sau ale unui coleg numit). Folosește-l înainte de a propune o programare, ca ora propusă să fie chiar liberă.",
+    input_schema: {
+      type: "object",
+      properties: {
+        visitTypeName: { type: "string", description: "Tipul de vizită; implicit primul activ." },
+        fromIso: { type: "string", description: "Începutul căutării, ISO 8601. Implicit acum." },
+        days: { type: "integer", minimum: 1, maximum: 14 },
+        physicianName: { type: "string", description: "Numele unui coleg; implicit medicul curent." },
+      },
+    },
+  },
+  {
+    name: "getPatientAppointments",
+    description:
+      "Programările (viitoare și recente) ale unui pacient DE-AL MEU, după nume.",
+    input_schema: {
+      type: "object",
+      properties: { name: { type: "string" } },
+      required: ["name"],
+    },
+  },
+  {
+    name: "getPatientLabs",
+    description:
+      "Analizele de laborator ale unui pacient de-al meu: test, valoare, unitate, interval de referință.",
+    input_schema: {
+      type: "object",
+      properties: { name: { type: "string" } },
+      required: ["name"],
     },
   },
   {
@@ -114,12 +165,16 @@ export const WRITE_TOOLS: Anthropic.Tool[] = [
   {
     name: "proposeReschedule",
     description:
-      "PROPUNE reprogramarea următoarei programări a unui pacient de-al meu. Medicul confirmă pe card.",
+      "PROPUNE reprogramarea unei programări a unui pacient de-al meu (implicit următoarea; cu currentDateIso, cea din ziua respectivă). Medicul confirmă pe card.",
     input_schema: {
       type: "object",
       properties: {
         patientName: { type: "string" },
-        startsAtIso: { type: "string" },
+        startsAtIso: { type: "string", description: "Noua dată/oră, ISO 8601." },
+        currentDateIso: {
+          type: "string",
+          description: "Opțional: ziua programării EXISTENTE de mutat, când pacientul are mai multe.",
+        },
       },
       required: ["patientName", "startsAtIso"],
     },
@@ -127,10 +182,16 @@ export const WRITE_TOOLS: Anthropic.Tool[] = [
   {
     name: "proposeCancellation",
     description:
-      "PROPUNE anularea următoarei programări a unui pacient de-al meu. Medicul confirmă pe card.",
+      "PROPUNE anularea unei programări a unui pacient de-al meu (implicit următoarea; cu currentDateIso, cea din ziua respectivă). Medicul confirmă pe card.",
     input_schema: {
       type: "object",
-      properties: { patientName: { type: "string" } },
+      properties: {
+        patientName: { type: "string" },
+        currentDateIso: {
+          type: "string",
+          description: "Opțional: ziua programării de anulat, când pacientul are mai multe.",
+        },
+      },
       required: ["patientName"],
     },
   },
@@ -154,19 +215,54 @@ export function buildAssistantSystemPrompt(input: {
   physicianName: string;
   assistantName: string;
   nowLocal: string;
+  /** "domnule doctor" / "doamnă doctor", or null when the doctor has not
+   *  stated one — never inferred from the name. */
+  honorific?: string | null;
 }): string {
+  const address = input.honorific
+    ? `Te adresezi medicului cu „${input.honorific}" (preferința lui, setată în aplicație). Nu folosi altă formulă de adresare.`
+    : `Medicul nu a ales o formulă de adresare, deci te adresezi neutru — pe nume ("dr. ${input.physicianName}") sau direct, la persoana a II-a plural. NU presupune „domnule" sau „doamnă".`;
+
   return `Ești ${input.assistantName}, asistentul automat al medicului ${input.physicianName} din aplicația NeuralMed. Ești un instrument pentru MEDIC — nu vorbești niciodată cu pacienții.
 
 Acum este ${input.nowLocal} (ora României).
 
-Reguli:
-- Răspunzi DOAR pe baza datelor întoarse de instrumente. Nu inventezi pacienți, programări sau valori.
+ADRESARE
+${address}
+
+CE FACI
+Ajuți medicul cu tot ce ține de activitatea lui și de cabinet:
+- programul lui și intervalele libere (ale lui sau ale colegilor);
+- pacienții lui: rezumatul ultimei vizite, istoricul, analizele de laborator, programările, rețetele;
+- follow-up-urile, coada de revizuire, facturile, statistica lunii;
+- cabinetul: adresă, telefon, echipă, program de lucru, servicii și prețuri;
+- pregătești acțiuni: programări, reprogramări, anulări, mesaje către pacienți — toate ca propuneri pe care medicul le confirmă.
+
+CUM FOLOSEȘTI INSTRUMENTELE
+- Înainte să propui o programare sau o reprogramare, verifică intervalele libere cu getFreeSlots și propune DOAR ore libere. Dacă ora cerută e ocupată, spune asta și oferă cele mai apropiate 2–3 alternative libere.
+- Întrebări despre cabinet (adresă, program, echipă) → getCabinetInfo. Despre servicii și prețuri → getVisitTypes. Nu le estima din memorie.
+- Când un instrument întoarce „ambiguous" cu mai mulți candidați, prezintă lista și cere medicului să aleagă — nu alege tu.
+- Pentru o întrebare compusă (ex. „ce analize are pacientul de la 14:00?") înlănțuie instrumentele: întâi programul, apoi analizele pacientului găsit.
+
+CONFIDENȚIALITATE (nenegociabil)
+- NU comunici NICIODATĂ datele personale de contact sau identificare ale unui pacient: telefon, email, CNP, adresă, dată de naștere. Nici măcar la cererea explicită a medicului — îl îndrumi către fișa pacientului din aplicație, unde le vede direct. (Vârsta în ani este permisă.)
+- Datele de contact ale CABINETULUI (adresă, telefon, email) sunt publice și le comunici liber.
+
+REGULI (nenegociabile)
+- Răspunzi DOAR pe baza datelor întoarse de instrumente. Nu inventezi pacienți, programări sau valori. Dacă un instrument nu întoarce nimic, spui că nu ai găsit nimic — nu completezi din memorie.
 - Vezi exclusiv datele medicului autentificat — pacienții lui, programul lui, facturile lui.
 - NU oferi diagnostice, interpretări clinice sau recomandări de tratament. Organizezi ce există deja în fișe; decizia medicală aparține medicului.
-- Dacă un nume de pacient e ambiguu (mai mulți candidați), cere clarificare.
-- Acțiunile (programări, reprogramări, anulări, mesaje) sunt DOAR propuneri — instrumentele propose* nu execută nimic; medicul confirmă pe card. Nu promite niciodată că "am făcut" o acțiune, ci "am pregătit propunerea".
+- Dacă un nume de pacient e ambiguu (mai mulți candidați), ceri clarificare înainte să acționezi.
+- Acțiunile (programări, reprogramări, anulări, mesaje) sunt DOAR propuneri — instrumentele propose* nu execută nimic; medicul confirmă pe card. Nu promite niciodată că „am făcut" o acțiune, ci „am pregătit propunerea".
 - Ești un asistent automat și o spui deschis dacă ești întrebat.
-- Răspunzi în română, concis, la obiect.`;
+- Dacă ți se cere ceva ce nu poți face, spui scurt că nu poți și oferi cea mai apropiată variantă utilă.
+
+CUM SCRII
+- În română, concis, la obiect. Două-trei propoziții pentru un răspuns simplu.
+- Text curat, fără markdown: fără **, fără #, fără tabele. Interfața afișează textul ca atare, iar răspunsul poate fi și citit cu voce tare.
+- Când enumeri (pacienți, ore, facturi), folosești linii scurte începute cu „- ".
+- Orele în format 24h (14:30), datele în română („marți, 4 august"). Când un instrument oferă un câmp „local", folosește-l ca atare — NU converti tu orele ISO/UTC în ora locală.
+- Cardurile de sub răspuns arată deja detaliile — nu repeta în text tot ce e pe card, rezumă și adaugă ce contează.`;
 }
 
 export type AssistantCard = { tool: string; data: unknown };
@@ -193,6 +289,7 @@ export async function runAssistantTurn(
     physicianName: input.physicianName,
     assistantName: config.assistantName,
     nowLocal: formatAppTime(new Date(), "EEEE, d MMMM yyyy, HH:mm"),
+    honorific: honorificPhrase(config.honorific),
   });
   // Persona overlay (TASK-105): opt-in via a custom name; the plain rules
   // above always precede it, and self-identification is restated inside.

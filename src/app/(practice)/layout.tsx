@@ -7,6 +7,7 @@ import { Topbar } from "@/components/features/nav/Topbar";
 import { OfflineManualNoteSync } from "@/components/features/scribe/OfflineManualNoteSync";
 import { AssistantLauncher } from "@/features/assistant/components/AssistantLauncher";
 import { SidebarProvider } from "@/components/ui/sidebar";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   canClinical,
   canManage,
@@ -54,23 +55,29 @@ export default async function PracticeLayout({
   // sidebar is 100vh; the page column scrolls internally (pages keep their own
   // sticky headers). The trigger lives in the top bar.
   return (
-    <SidebarProvider
-      defaultOpen={defaultOpen}
-      className="h-svh overflow-hidden"
-    >
-      <Sidebar caps={caps} />
-      <BreadcrumbTabProvider>
-        <div className="flex h-svh min-w-0 flex-1 flex-col overflow-hidden">
-          <Topbar />
-          {children}
-        </div>
-      </BreadcrumbTabProvider>
-      {/* Replays offline manual notes on reconnect, from any page (physicians
+    // ONE tooltip provider for the whole shell. Radix needs an ancestor
+    // provider per tooltip, and there were three islands about to grow their
+    // own; a single one also shares the skip-delay, so moving between adjacent
+    // hints does not re-pay the open delay each time.
+    <TooltipProvider delayDuration={300}>
+      <SidebarProvider
+        defaultOpen={defaultOpen}
+        className="h-svh overflow-hidden"
+      >
+        <Sidebar caps={caps} />
+        <BreadcrumbTabProvider>
+          <div className="flex h-svh min-w-0 flex-1 flex-col overflow-hidden">
+            <Topbar />
+            {children}
+          </div>
+        </BreadcrumbTabProvider>
+        {/* Replays offline manual notes on reconnect, from any page (physicians
           only — the server action forbids non-physicians regardless). */}
-      {caps.clinical && <OfflineManualNoteSync />}
-      {/* Ask NeuralMed launcher (TASK-102): physicians only — the server
+        {caps.clinical && <OfflineManualNoteSync />}
+        {/* Ask NeuralMed launcher (TASK-102): physicians only — the server
           action forbids everyone else regardless. */}
-      {isPhysician(ctx) && <AssistantLauncher />}
-    </SidebarProvider>
+        {isPhysician(ctx) && <AssistantLauncher />}
+      </SidebarProvider>
+    </TooltipProvider>
   );
 }

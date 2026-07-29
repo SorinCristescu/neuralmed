@@ -29,7 +29,13 @@ export function CharacterRig() {
           id="dock-plate"
           className="absolute top-0 left-0 h-70 w-70  opacity-0 transition-opacity duration-300"
         />
-        <MorphingLogo size={320} className="relative block overflow-visible" />
+        {/* The landing character is the animation — it runs from the moment
+            the page loads, unlike the launcher which only animates on hover. */}
+        <MorphingLogo
+          size={320}
+          startAnimation
+          className="relative block overflow-visible"
+        />
       </div>
 
       {/* Narrator caption in the dock — motion.ts swaps the text per

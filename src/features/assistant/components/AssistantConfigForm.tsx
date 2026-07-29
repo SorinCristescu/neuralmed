@@ -13,12 +13,16 @@ import {
   NMSelectTrigger,
   NMSelectValue,
 } from "@/components/nm/select";
+import { AssistantVoiceField } from "@/features/assistant/components/VoicePreference";
 import { notify } from "@/lib/toast";
 
 // Assistant setup (TASK-099, 🟣 one-time): name, voice, activation mode,
 // spoken-PHI opt-in. Persona is opt-in — the defaults stay plain. The
 // continuous mode is desktop-only and lands with the wake word (TASK-106);
 // it is selectable here so the preference round-trips.
+//
+// The voice is picked from the published catalog rather than typed as a raw
+// ElevenLabs id, and it saves with everything else: one form, one Salvează.
 
 export function AssistantConfigForm({ initial }: { initial: AssistantConfig }) {
   const [config, setConfig] = React.useState(initial);
@@ -55,17 +59,37 @@ export function AssistantConfigForm({ initial }: { initial: AssistantConfig }) {
       </div>
 
       <div className="grid gap-2">
-        <NMLabel htmlFor="assistant-voice">Voce (ElevenLabs voice id)</NMLabel>
-        <NMInput
-          id="assistant-voice"
-          value={config.voiceId ?? ""}
-          placeholder="implicit"
-          maxLength={64}
-          onChange={(e) =>
-            setConfig((c) => ({ ...c, voiceId: e.target.value || null }))
+        <NMLabel htmlFor="assistant-honorific">Cum vi se adresează</NMLabel>
+        <NMSelect
+          value={config.honorific}
+          onValueChange={(v) =>
+            setConfig((c) => ({
+              ...c,
+              honorific: v as AssistantConfig["honorific"],
+            }))
           }
-        />
+        >
+          <NMSelectTrigger id="assistant-honorific">
+            <NMSelectValue />
+          </NMSelectTrigger>
+          <NMSelectContent>
+            <NMSelectItem value="none">Neutru — pe nume</NMSelectItem>
+            <NMSelectItem value="domn">Domnule doctor</NMSelectItem>
+            <NMSelectItem value="doamna">Doamnă doctor</NMSelectItem>
+          </NMSelectContent>
+        </NMSelect>
+        <p className="text-xs text-muted-foreground">
+          Formula de salut și de adresare din conversație. Alegerea vă
+          aparține — aplicația nu o deduce din nume.
+        </p>
       </div>
+
+      {/* Renders nothing when the voice catalog is empty or unreadable, so
+          the rest of the form still saves. */}
+      <AssistantVoiceField
+        value={config.voiceId}
+        onChange={(voiceId) => setConfig((c) => ({ ...c, voiceId }))}
+      />
 
       <div className="grid gap-2">
         <NMLabel htmlFor="assistant-mode">Mod de activare</NMLabel>

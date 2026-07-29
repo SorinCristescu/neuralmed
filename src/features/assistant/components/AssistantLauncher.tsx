@@ -1,19 +1,47 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 
 import { getMyAssistantConfig } from "@/features/assistant/server/configActions";
 import type { AssistantConfig } from "@/features/assistant/server/config";
 import { AssistantPanel } from "@/features/assistant/components/AssistantPanel";
 import { AssistantWake } from "@/features/assistant/components/AssistantWake";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+
+// One string for both the tooltip and the button's accessible name.
+const LAUNCHER_HINT = "Deschide o conversație cu Meda";
 
 // Persistent assistant launcher (TASK-102): a floating button mounted in the
 // (practice) layout for physicians, so the assistant is reachable from every
 // page. When the member chose continuous mode (TASK-106), the on-device wake
 // engine arms alongside it — a wake opens the panel.
+//
+// The button wears Meddo — the same MorphingLogo that plays the character on
+// the landing page, so the assistant has one face across the product. Here it
+// rests on the mark's first frame and animates only on hover (startAnimation),
+// so no clinical page carries a permanently moving object in its corner.
+//
+// Code-split (performance budget, TASK-080): the mark pulls GSAP +
+// MorphSVGPlugin, and this launcher mounts on EVERY practice page. Loading it
+// statically would put an animation library in the shell bundle of pages that
+// never show it moving. ssr:false because the animation is client-only anyway.
+const MorphingLogo = dynamic(
+  () => import("@/components/brand/morphing-logo").then((m) => m.MorphingLogo),
+  {
+    ssr: false,
+    // Holds the mark's footprint so the button does not resize on load.
+    loading: () => <span className="block h-8 w-8" aria-hidden />,
+  },
+);
 
 export function AssistantLauncher() {
   const [open, setOpen] = React.useState(false);
+  const [hovered, setHovered] = React.useState(false);
   const [config, setConfig] = React.useState<AssistantConfig | null>(null);
 
   React.useEffect(() => {
@@ -34,14 +62,53 @@ export function AssistantLauncher() {
           onWake={() => setOpen(true)}
         />
       )}
-      {open && <AssistantPanel onClose={() => setOpen(false)} />}
-      <button
-        onClick={() => setOpen((o) => !o)}
-        aria-label={open ? "Închide asistentul" : "Deschide asistentul"}
-        className="fixed bottom-4 right-4 z-50 flex h-12 w-12 items-center justify-center border border-primary bg-primary text-white shadow-md hover:bg-primary-strong"
-      >
-        {open ? "✕" : "?"}
-      </button>
+      {/* config feeds the panel's opening greeting (name + honorific); it is
+          already fetched here for the wake engine, so the panel does not pay
+          a second round trip. */}
+      {open && (
+        <AssistantPanel onClose={() => setOpen(false)} config={config} />
+      )}
+      {/* The provider lives in the practice layout, one for the whole shell. */}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            onClick={() => setOpen((o) => !o)}
+            // Hover in React rather than CSS: it drives a prop, not a class.
+            // focus/blur mirror it so a keyboard user sees the same thing.
+            onMouseEnter={() => setHovered(true)}
+            onMouseLeave={() => setHovered(false)}
+            onFocus={() => setHovered(true)}
+            onBlur={() => setHovered(false)}
+            // The label matches the tooltip, so pointer and screen-reader users
+            // are told the same thing rather than two different things.
+            aria-label={open ? "Închide asistentul" : LAUNCHER_HINT}
+            className="fixed bottom-4 right-4 z-50 flex h-12 w-12 items-center justify-center border border-primary bg-primary text-white shadow-md transition-colors hover:bg-primary-strong"
+          >
+            {open ? (
+              "✕"
+            ) : (
+              // One mark, two states: it holds the bare orb (logo-start) at
+              // rest and morphs only under the pointer, so no clinical page
+              // carries a permanently moving object in its corner. White so
+              // it reads on the indigo button.
+              <MorphingLogo
+                size={32}
+                color="#ffffff"
+                startAnimation={hovered}
+                className="block"
+              />
+            )}
+          </button>
+        </TooltipTrigger>
+        {/* Left: the button is pinned to the bottom-right corner, so any
+            other side would open off-screen. Suppressed while the panel is
+            open — the panel itself is the answer to "what is this". */}
+        {!open && (
+          <TooltipContent side="left" sideOffset={8}>
+            {LAUNCHER_HINT}
+          </TooltipContent>
+        )}
+      </Tooltip>
     </>
   );
 }

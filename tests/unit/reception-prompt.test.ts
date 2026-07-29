@@ -32,6 +32,7 @@ const PROMPT_INPUT = {
     {
       appointmentId: "33333333-3333-3333-3333-333333333333",
       startsAt: "2026-07-20T07:00:00.000Z",
+      startsAtLocal: "luni, 20 iulie, 10:00",
       physicianName: "Dr. Ionescu",
       visitTypeName: "Consultație cardiologie",
       status: "booked",
@@ -55,6 +56,13 @@ describe("buildReceptionSystemPrompt", () => {
     expect(prompt).toContain("Dr. Ionescu");
     expect(prompt).toContain("22222222-2222-2222-2222-222222222222");
     expect(prompt).toContain("33333333-3333-3333-3333-333333333333");
+  });
+
+  it("shows appointments in local wall-clock, never raw ISO", () => {
+    // The model reads this line back to the patient — a raw UTC stamp would
+    // invite the 3-hour-off conversion the assistant side already exhibited.
+    expect(prompt).toContain("luni, 20 iulie, 10:00");
+    expect(prompt).not.toContain("2026-07-20T07:00:00.000Z");
   });
 
   it("shows '(niciuna)' when the patient has no upcoming appointments", () => {

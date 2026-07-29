@@ -4,6 +4,11 @@ import * as React from "react";
 import { Moon, Sun } from "lucide-react";
 import { useTheme, type Theme } from "@/components/theme-provider";
 
+import { NMSwitch } from "@/components/nm/switch";
+import {
+  setTooltipsEnabled,
+  useTooltipsEnabled,
+} from "@/lib/tooltip-preference";
 import { cn } from "@/lib/utils";
 
 type SegmentedOption = {
@@ -79,6 +84,31 @@ export function ThemeToggle() {
         { value: "dark", label: "Întunecat", icon: <Moon className="size-4" /> },
       ]}
     />
+  );
+}
+
+// App-wide tooltip opt-out. Takes effect immediately and everywhere — the
+// shared TooltipContent reads the same store, so nothing needs a reload.
+export function TooltipToggle() {
+  const enabled = useTooltipsEnabled();
+
+  return (
+    <div className="flex items-center gap-3">
+      {/* md: matches the height of the Temă and Limbă controls above it. */}
+      <NMSwitch
+        id="tooltips-enabled"
+        size="md"
+        checked={enabled}
+        aria-label="Sfaturi contextuale"
+        onCheckedChange={setTooltipsEnabled}
+      />
+      <label htmlFor="tooltips-enabled" className="text-sm">
+        Afișează sfaturile contextuale
+        <span className="block text-xs text-muted-foreground">
+          Explicațiile scurte care apar când țineți cursorul pe un buton.
+        </span>
+      </label>
+    </div>
   );
 }
 

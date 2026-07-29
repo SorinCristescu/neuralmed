@@ -17,6 +17,12 @@ import { MorphSVGPlugin } from "gsap/MorphSVGPlugin";
 // CSS, mask-free), takes a brand `color`, and drives its tempo from EITHER
 // the declarative `speaking` prop OR a `data-speaking` attribute written on
 // its root (how the landing's scroll pulses reach it without React churn).
+//
+// Animation is OPT-IN via `startAnimation`. At rest the component renders the
+// sequence's first frame — the bare orb, identical to logo-start.svg — which
+// is exactly what the static markup already draws, so a stopped instance runs
+// no timeline at all. That is what lets the assistant launcher sit still on
+// every clinical page and come alive only under the pointer.
 
 // ── The six path frames, verbatim from logo-{1..6}.svg. Each extends the
 //    previous — the "ink" tail growing another step down-right. ─────────────
@@ -86,6 +92,13 @@ export type MorphingLogoProps = {
   color?: string;
   /** Declarative tempo control. Talk cadence when true. */
   speaking?: boolean;
+  /**
+   * Run the morph loop. When false (the default) the mark renders its FIRST
+   * frame and holds it — the bare orb of logo-start.svg — with no timeline,
+   * no stagger and no breathing. Toggle it to start and stop the animation:
+   * the launcher animates only on hover, the landing page runs it always.
+   */
+  startAnimation?: boolean;
   className?: string;
   /** Accessible label; omit for a decorative instance (aria-hidden). */
   title?: string;
@@ -95,6 +108,7 @@ export function MorphingLogo({
   size = 146,
   color = "#4a6af6",
   speaking = false,
+  startAnimation = false,
   className,
   title,
   ...rest
@@ -104,6 +118,13 @@ export function MorphingLogo({
   const barsRef = React.useRef<SVGGElement>(null);
 
   React.useEffect(() => {
+    // Not started: leave the DOM exactly as rendered. The static markup below
+    // already IS the first frame — the ring, the bare ORB, and every bar at
+    // opacity 0 — so holding it takes no code, and GSAP is never touched.
+    // Stopping is just as cheap: the cleanup below reverts the context, which
+    // restores those same original attributes.
+    if (!startAnimation) return;
+
     const svg = svgRef.current;
     const morph = morphRef.current;
     const barsGroup = barsRef.current;
@@ -206,12 +227,14 @@ export function MorphingLogo({
 
     return () => {
       observer?.disconnect();
+      // Reverts every property GSAP touched, which puts the path back to ORB
+      // and the bars back to hidden — i.e. straight back to the first frame.
       ctx.revert();
     };
     // `speaking` is mirrored to the attribute below so the timeline is not
-    // rebuilt on every toggle.
+    // rebuilt on every toggle; `startAnimation` builds and tears it down.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [startAnimation]);
 
   // Declarative tempo changes without tearing down the timeline.
   React.useEffect(() => {

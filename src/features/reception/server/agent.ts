@@ -15,6 +15,7 @@ import {
   bookingSummary,
   cancellationSummary,
   commitStagedAction,
+  formatWhen,
   rescheduleSummary,
   stageAction,
 } from "@/features/reception/server/staging";
@@ -218,6 +219,7 @@ async function upcomingAppointmentsForPhone(
   {
     appointmentId: string;
     startsAt: string;
+    startsAtLocal: string;
     physicianName: string;
     visitTypeName: string;
     status: string;
@@ -264,6 +266,9 @@ async function upcomingAppointmentsForPhone(
   return rows.map((r) => ({
     appointmentId: r.appointmentId,
     startsAt: new Date(r.startsAt).toISOString(),
+    // The human form the model reads back — same formatter as the staged
+    // read-backs, so the patient hears one style of date everywhere.
+    startsAtLocal: formatWhen(new Date(r.startsAt).toISOString()),
     physicianName: r.physicianName,
     visitTypeName: r.visitTypeName,
     status: r.status,
@@ -319,7 +324,13 @@ async function executeTool(
         to,
       });
       return {
-        slots: slots.slice(0, SLOT_LIMIT),
+        // `local` beside each ISO stamp: the ISO goes back INTO tools
+        // (stage_booking), the local form is what the patient hears — the
+        // model must never do the UTC→Bucharest arithmetic itself.
+        slots: slots.slice(0, SLOT_LIMIT).map((s) => ({
+          ...s,
+          local: formatWhen(s.startsAt),
+        })),
         totalInWindow: slots.length,
       };
     }

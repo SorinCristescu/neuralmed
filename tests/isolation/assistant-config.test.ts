@@ -48,6 +48,7 @@ describe("assistant config (TASK-099)", () => {
       voiceId: "elevenlabs-voice-1",
       activationMode: "continuous" as const,
       spokenPhi: true,
+      honorific: "doamna" as const,
     };
     await saveAssistantConfig(memberId, config);
     expect(await getAssistantConfig(memberId)).toEqual(config);
@@ -65,6 +66,7 @@ describe("assistant config (TASK-099)", () => {
       voiceId: null,
       activationMode: "push_to_talk",
       spokenPhi: false,
+      honorific: "none",
     });
     expect((await getAssistantConfig(b)).assistantName).toBe("NeuralMed");
   });
@@ -77,6 +79,7 @@ describe("assistant config (TASK-099)", () => {
         voiceId: null,
         activationMode: "push_to_talk",
         spokenPhi: false,
+        honorific: "none",
       }),
     ).rejects.toThrow();
   });

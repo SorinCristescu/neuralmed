@@ -11,6 +11,7 @@ export const AI_TASKS = [
   "form_draft", // uploaded document → FormSchema draft
   "summary", // confirmed note → plain-language patient summary (FR-024)
   "referral", // confirmed note → referral-letter prose draft (TASK-088)
+  "lab_extract", // uploaded lab report (PDF/photo) → draft lab_results rows
 ] as const;
 export type AiTask = (typeof AI_TASKS)[number];
 
@@ -29,6 +30,8 @@ export const MODEL_BY_TASK: Record<AiTask, string> = {
   summary: HAIKU,
   // Referral letters are physician-facing clinical prose — Sonnet quality.
   referral: SONNET,
+  // Reading printed values off a scan is vision + fidelity work — Sonnet.
+  lab_extract: SONNET,
 };
 
 // Provenance of the prompt text. tier2 content may ONLY reach an external
@@ -42,8 +45,13 @@ export const MODEL_BY_TASK: Record<AiTask, string> = {
 // provenance than clinical records, which never bypass the gate.
 // 'authorizedPhysicianContext' (TASK-101, Phase 9 amendment — decision doc:
 // docs/decisions/assistant-phi-and-persona.md): un-redacted clinical data of
-// the TREATING PHYSICIAN'S OWN patient, produced ONLY by
-// assistantClinicalContext() (treating-physician assertion + per-read audit).
+// the TREATING PHYSICIAN'S OWN patient. Two sanctioned producers, same legal
+// basis (treating-physician assertion + per-read audit, DPIA-gated rollout):
+//   1. assistantClinicalContext() — the doctor-facing assistant's tools;
+//   2. lab-document extraction (0056/0057) — a scan the treating physician
+//      themselves uploaded, read back under their audited context. An image
+//      cannot pass the text redaction gate, which is exactly why it needs
+//      this provenance rather than 'tier2_redacted'.
 // The only sanctioned raw-tier2 provenance; 'tier2_raw' still throws for
 // every other path.
 export type AiSource =

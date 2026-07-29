@@ -3,27 +3,98 @@ import "server-only";
 import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 
-import { assistantClinicalContext } from "@/features/assistant/server/clinicalContext";
+import {
+  assistantClinicalContext,
+  type ClinicalContext,
+} from "@/features/assistant/server/clinicalContext";
 import { listInvoices } from "@/features/billing/server/invoiceViews";
+import { listPatientLabResultsForContext } from "@/features/lab/server/results";
+import { listSlots } from "@/features/schedule/server/slots";
 import { getReviewQueueForContext } from "@/features/scribe/server/queue";
+import { ageYears } from "@/lib/age";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
-import { appointments, visitTypes } from "@/lib/db/tier1/schema";
+import {
+  appointments,
+  memberAvailability,
+  members,
+  practices,
+  visitTypes,
+} from "@/lib/db/tier1/schema";
 
 // Assistant read toolset (TASK-100, spec §3.2). Every tool is
 // context-explicit and physician-scoped STRUCTURALLY: tier1 reads filter on
 // ctx.memberId; tier2 reads run through the audited session layer under the
 // physician's RLS. The agent physically cannot widen this — no prompt
 // reaches the scoping.
+//
+// IDENTITY-DATA RULE (product decision, 2026-07-29): the assistant answers
+// clinical and organisational questions but never discloses a patient's
+// contact/identity data — phone, email, CNP, address, birth date. Enforced
+// structurally at THIS boundary: sanitizeClinicalContext strips those fields
+// before any tool result reaches the model, so the model cannot leak what it
+// never receives. (Age in years survives — clinically useful, not an
+// identifier.) The prompt restates the rule only so the assistant can explain
+// WHERE the data lives (the patient record) instead of appearing broken.
 
 const DAY_MS = 86_400_000;
+
+// Human-readable Bucharest time beside every ISO stamp the model is expected
+// to READ OUT. The ISO forms are UTC and models reliably botch UTC→local
+// conversion (a 09:00 appointment was announced as "06:00"); pre-formatting
+// removes the arithmetic instead of prompting around it. ISO stays for cards
+// and machine use.
+const localRo = (at: string | Date) =>
+  new Date(at).toLocaleString("ro-RO", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Bucharest",
+  });
+
+const localDateRo = (at: string | Date) =>
+  new Date(at).toLocaleDateString("ro-RO", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Europe/Bucharest",
+  });
+
+// Model-facing view of the clinical context: identity fields removed, DOB
+// collapsed to age. Exported for unit tests — the invariant matters more
+// than the plumbing.
+export type SanitizedClinicalContext = {
+  source: ClinicalContext["source"];
+  patient: { id: string; fullName: string; ageYears: number | null };
+  visits: (ClinicalContext["visits"][number] & { local: string })[];
+  prescriptions: ClinicalContext["prescriptions"];
+};
+
+export function sanitizeClinicalContext(
+  context: ClinicalContext,
+): SanitizedClinicalContext {
+  return {
+    source: context.source,
+    patient: {
+      id: context.patient.id,
+      fullName: context.patient.fullName,
+      // Calendar-accurate, shared with the patient page (lib/age).
+      ageYears: ageYears(context.patient.dateOfBirth),
+    },
+    visits: context.visits.map((v) => ({ ...v, local: localDateRo(v.date) })),
+    prescriptions: context.prescriptions,
+  };
+}
 
 // --- getSchedule -----------------------------------------------------------
 
 export type ScheduleItem = {
   appointmentId: string;
   startsAt: string;
+  local: string; // Bucharest wall-clock, pre-formatted — see localRo above
   endsAt: string;
   visitTypeName: string;
   patientName: string | null;
@@ -80,6 +151,7 @@ export async function getSchedule(
     items: rows.map((r) => ({
       appointmentId: r.id,
       startsAt: new Date(r.startsAt).toISOString(),
+      local: localRo(r.startsAt),
       endsAt: new Date(r.endsAt).toISOString(),
       visitTypeName: r.visitTypeName,
       patientName: nameByRef.get(r.patientRef) ?? null,
@@ -96,7 +168,9 @@ export async function getSchedule(
 export async function findOwnPatient(
   ctx: PracticeContext,
   name: string,
-): Promise<{ candidates: { id: string; fullName: string; lastVisit: string }[] }> {
+): Promise<{
+  candidates: { id: string; fullName: string; lastVisit: string; lastVisitLocal: string }[];
+}> {
   const pattern = `%${name.trim()}%`;
   const rows = await runWithAuditedPracticeContext(
     ctx,
@@ -118,6 +192,7 @@ export async function findOwnPatient(
       id: r.id,
       fullName: r.full_name,
       lastVisit: new Date(r.last_visit).toISOString(),
+      lastVisitLocal: localDateRo(r.last_visit),
     })),
   };
 }
@@ -126,7 +201,7 @@ export async function getPatientSummary(
   ctx: PracticeContext,
   input: { name: string },
 ): Promise<
-  | { kind: "summary"; context: NonNullable<Awaited<ReturnType<typeof assistantClinicalContext>>> }
+  | { kind: "summary"; context: SanitizedClinicalContext }
   | { kind: "ambiguous"; candidates: { fullName: string; lastVisit: string }[] }
   | { kind: "not_found" }
 > {
@@ -141,7 +216,9 @@ export async function getPatientSummary(
   const context = await assistantClinicalContext(ctx, candidates[0].id, {
     visitLimit: 1,
   });
-  return context ? { kind: "summary", context } : { kind: "not_found" };
+  return context
+    ? { kind: "summary", context: sanitizeClinicalContext(context) }
+    : { kind: "not_found" };
 }
 
 export async function getPatientHistory(
@@ -159,14 +236,269 @@ export async function getPatientHistory(
   const context = await assistantClinicalContext(ctx, candidates[0].id, {
     visitLimit: Math.min(Math.max(input.limit ?? 5, 1), 20),
   });
-  return context ? { kind: "summary", context } : { kind: "not_found" };
+  return context
+    ? { kind: "summary", context: sanitizeClinicalContext(context) }
+    : { kind: "not_found" };
+}
+
+// --- organisation ----------------------------------------------------------
+
+// Cabinet identity + team + working hours. Non-PHI tier1 business data — the
+// same information the reception agent reads for patients, so nothing here is
+// more sensitive than what the practice already tells strangers on WhatsApp.
+export async function getCabinetInfo(ctx: PracticeContext): Promise<unknown> {
+  const [practice] = await db1
+    .select({
+      name: practices.name,
+      specialty: practices.specialty,
+      addressLine: practices.addressLine,
+      city: practices.city,
+      county: practices.county,
+      contactPhone: practices.contactPhone,
+      contactEmail: practices.contactEmail,
+    })
+    .from(practices)
+    .where(eq(practices.id, ctx.practiceId))
+    .limit(1);
+  if (!practice) return { ok: false };
+
+  const staff = await db1
+    .select({
+      id: members.id,
+      name: members.displayName,
+      role: members.role,
+      specialty: members.specialty,
+      weekday: memberAvailability.weekday,
+      startTime: memberAvailability.startTime,
+      endTime: memberAvailability.endTime,
+    })
+    .from(members)
+    .leftJoin(memberAvailability, eq(memberAvailability.memberId, members.id))
+    .where(eq(members.practiceId, ctx.practiceId));
+
+  const WEEKDAYS_RO = ["luni", "marți", "miercuri", "joi", "vineri", "sâmbătă", "duminică"];
+  const byMember = new Map<
+    string,
+    { name: string; role: string; specialty: string | null; hours: string[] }
+  >();
+  for (const row of staff) {
+    const entry = byMember.get(row.id) ?? {
+      name: row.name,
+      role: row.role,
+      specialty: row.specialty,
+      hours: [],
+    };
+    if (row.weekday !== null && row.startTime && row.endTime) {
+      entry.hours.push(
+        `${WEEKDAYS_RO[row.weekday] ?? row.weekday} ${String(row.startTime).slice(0, 5)}–${String(row.endTime).slice(0, 5)}`,
+      );
+    }
+    byMember.set(row.id, entry);
+  }
+
+  return {
+    name: practice.name,
+    specialty: practice.specialty,
+    address:
+      [practice.addressLine, practice.city, practice.county]
+        .filter(Boolean)
+        .join(", ") || null,
+    phone: practice.contactPhone,
+    email: practice.contactEmail,
+    team: [...byMember.values()],
+  };
+}
+
+// Services offered: name, duration, price. tier1, non-PHI.
+export async function getVisitTypesInfo(ctx: PracticeContext): Promise<{
+  items: { name: string; specialty: string; durationMin: number; price: string }[];
+}> {
+  const rows = await db1
+    .select({
+      name: visitTypes.name,
+      specialty: visitTypes.specialty,
+      durationMin: visitTypes.durationMin,
+      priceCents: visitTypes.priceCents,
+      currency: visitTypes.currency,
+    })
+    .from(visitTypes)
+    .where(and(eq(visitTypes.practiceId, ctx.practiceId), eq(visitTypes.active, true)))
+    .orderBy(visitTypes.name);
+  return {
+    items: rows.map((r) => ({
+      name: r.name,
+      specialty: r.specialty,
+      durationMin: r.durationMin,
+      price: `${(r.priceCents / 100).toFixed(0)} ${r.currency}`,
+    })),
+  };
+}
+
+// Free slots, via the same engine the calendar and reception use — so the
+// assistant can never invent an opening the booking path would then refuse.
+export async function getFreeSlots(
+  ctx: PracticeContext,
+  input: { visitTypeName?: string; fromIso?: string; days?: number; physicianName?: string },
+): Promise<
+  | { slots: { startsAt: string; physicianName: string }[]; visitTypeName: string }
+  | { error: string }
+> {
+  const types = await db1
+    .select({ id: visitTypes.id, name: visitTypes.name })
+    .from(visitTypes)
+    .where(and(eq(visitTypes.practiceId, ctx.practiceId), eq(visitTypes.active, true)));
+  if (types.length === 0) return { error: "Cabinetul nu are tipuri de vizită active." };
+  const wanted = input.visitTypeName?.trim().toLowerCase();
+  const vt = wanted
+    ? types.find((t) => t.name.toLowerCase().includes(wanted))
+    : types[0];
+  if (!vt) {
+    return {
+      error: `Nu am găsit tipul de vizită „${input.visitTypeName}". Tipuri disponibile: ${types.map((t) => t.name).join(", ")}.`,
+    };
+  }
+
+  // Default to the asking physician's own slots; a named colleague widens it
+  // to that colleague (org-level, non-PHI — the shared calendar shows the
+  // same thing).
+  let physicianId: string | undefined = ctx.memberId;
+  if (input.physicianName) {
+    const pattern = `%${input.physicianName.trim()}%`;
+    const docs = await db1
+      .select({ id: members.id, name: members.displayName })
+      .from(members)
+      .where(
+        and(
+          eq(members.practiceId, ctx.practiceId),
+          eq(members.role, "physician"),
+          sql`${members.displayName} ilike ${pattern}`,
+        ),
+      );
+    if (docs.length === 0) return { error: "Nu am găsit medicul căutat." };
+    if (docs.length > 1) {
+      return {
+        error: `Mai mulți medici se potrivesc: ${docs.map((d) => d.name).join(", ")}.`,
+      };
+    }
+    physicianId = docs[0].id;
+  }
+
+  const from = input.fromIso ? new Date(input.fromIso) : new Date();
+  if (Number.isNaN(from.getTime())) return { error: "Data de început este invalidă." };
+  const days = Math.min(Math.max(input.days ?? 7, 1), 14);
+  const slots = await listSlots({
+    practiceId: ctx.practiceId,
+    visitTypeId: vt.id,
+    from,
+    to: new Date(from.getTime() + days * DAY_MS),
+    physicianId,
+  });
+  return {
+    visitTypeName: vt.name,
+    // Cap what reaches the model: fifty slots answer "when am I free" just
+    // as well as five hundred, at a fraction of the tokens.
+    slots: slots.slice(0, 50).map((s) => ({
+      startsAt: s.startsAt,
+      local: localRo(s.startsAt),
+      physicianName: s.physicianName,
+    })),
+  };
+}
+
+// --- per-patient depth ------------------------------------------------------
+
+// Upcoming + recent appointments for ONE own patient. Names and times only —
+// no contact data (identity-data rule above).
+export async function getPatientAppointments(
+  ctx: PracticeContext,
+  input: { name: string },
+): Promise<
+  | { kind: "ok"; patientName: string; upcoming: { startsAt: string; local: string; visitTypeName: string; status: string }[]; past: { startsAt: string; local: string; visitTypeName: string; status: string }[] }
+  | { kind: "ambiguous"; candidates: { fullName: string; lastVisit: string }[] }
+  | { kind: "not_found" }
+> {
+  const { candidates } = await findOwnPatient(ctx, input.name);
+  if (candidates.length === 0) return { kind: "not_found" };
+  if (candidates.length > 1) {
+    return {
+      kind: "ambiguous",
+      candidates: candidates.map((c) => ({ fullName: c.fullName, lastVisit: c.lastVisit })),
+    };
+  }
+
+  const rows = await db1
+    .select({
+      startsAt: appointments.startsAt,
+      status: appointments.status,
+      visitTypeName: visitTypes.name,
+    })
+    .from(appointments)
+    .innerJoin(visitTypes, eq(visitTypes.id, appointments.visitTypeId))
+    .where(
+      and(
+        eq(appointments.practiceId, ctx.practiceId),
+        eq(appointments.physicianId, ctx.memberId),
+        eq(appointments.patientRef, candidates[0].id),
+        inArray(appointments.status, ["booked", "confirmed", "completed", "no_show"]),
+      ),
+    )
+    .orderBy(appointments.startsAt);
+
+  const now = Date.now();
+  const view = rows.map((r) => ({
+    startsAt: new Date(r.startsAt).toISOString(),
+    local: localRo(r.startsAt),
+    visitTypeName: r.visitTypeName,
+    status: r.status,
+  }));
+  return {
+    kind: "ok",
+    patientName: candidates[0].fullName,
+    upcoming: view.filter((r) => new Date(r.startsAt).getTime() >= now),
+    past: view.filter((r) => new Date(r.startsAt).getTime() < now).slice(-10),
+  };
+}
+
+// Lab results for ONE own patient — the same physician-scoped, audited read
+// the Analize tab uses. Clinical values only.
+export async function getPatientLabs(
+  ctx: PracticeContext,
+  input: { name: string },
+): Promise<
+  | { kind: "ok"; patientName: string; results: { testName: string; collectedAt: string; value: string; unit: string | null; referenceRange: string | null; status: string }[] }
+  | { kind: "ambiguous"; candidates: { fullName: string; lastVisit: string }[] }
+  | { kind: "not_found" }
+> {
+  const { candidates } = await findOwnPatient(ctx, input.name);
+  if (candidates.length === 0) return { kind: "not_found" };
+  if (candidates.length > 1) {
+    return {
+      kind: "ambiguous",
+      candidates: candidates.map((c) => ({ fullName: c.fullName, lastVisit: c.lastVisit })),
+    };
+  }
+  const results = await listPatientLabResultsForContext(ctx, {
+    patientId: candidates[0].id,
+  });
+  return {
+    kind: "ok",
+    patientName: candidates[0].fullName,
+    results: results.slice(0, 40).map((r) => ({
+      testName: r.testName,
+      collectedAt: r.collectedAt,
+      value: r.valueText,
+      unit: r.unit,
+      referenceRange: r.referenceRange,
+      status: r.status,
+    })),
+  };
 }
 
 // --- follow-ups + recall ---------------------------------------------------
 
 export async function getFollowupsDue(
   ctx: PracticeContext,
-): Promise<{ items: { followupId: string; patientName: string; status: string; scheduledAt: string }[] }> {
+): Promise<{ items: { followupId: string; patientName: string; status: string; scheduledAt: string; local: string }[] }> {
   const rows = await runWithAuditedPracticeContext(
     ctx,
     { action: "followup.read", resourceTable: "tier2.followups" },
@@ -192,6 +524,7 @@ export async function getFollowupsDue(
       patientName: r.full_name,
       status: r.status,
       scheduledAt: new Date(r.scheduled_at).toISOString(),
+      local: localRo(r.scheduled_at),
     })),
   };
 }
@@ -199,7 +532,7 @@ export async function getFollowupsDue(
 export async function getRecallList(
   ctx: PracticeContext,
   input: { months?: number },
-): Promise<{ items: { patientName: string; lastVisit: string; monthsAgo: number }[] }> {
+): Promise<{ items: { patientName: string; lastVisit: string; local: string; monthsAgo: number }[] }> {
   const months = Math.min(Math.max(input.months ?? 6, 1), 36);
   const rows = await runWithAuditedPracticeContext(
     ctx,
@@ -223,6 +556,7 @@ export async function getRecallList(
       return {
         patientName: r.full_name,
         lastVisit: last.toISOString(),
+        local: localDateRo(last),
         monthsAgo: Math.floor((now - last.getTime()) / (30 * DAY_MS)),
       };
     }),
@@ -300,6 +634,19 @@ export async function executeReadTool(
   switch (name) {
     case "getSchedule":
       return getSchedule(ctx, input as { fromIso?: string; days?: number });
+    case "getCabinetInfo":
+      return getCabinetInfo(ctx);
+    case "getVisitTypes":
+      return getVisitTypesInfo(ctx);
+    case "getFreeSlots":
+      return getFreeSlots(
+        ctx,
+        input as { visitTypeName?: string; fromIso?: string; days?: number; physicianName?: string },
+      );
+    case "getPatientAppointments":
+      return getPatientAppointments(ctx, input as { name: string });
+    case "getPatientLabs":
+      return getPatientLabs(ctx, input as { name: string });
     case "getPatientSummary":
       return getPatientSummary(ctx, input as { name: string });
     case "getPatientHistory":

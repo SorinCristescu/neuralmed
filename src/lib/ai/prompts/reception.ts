@@ -14,7 +14,8 @@ export type ReceptionPromptInput = {
   providers: { physicianId: string; name: string; specialty: string | null }[];
   upcomingAppointments: {
     appointmentId: string;
-    startsAt: string; // ISO
+    startsAt: string; // ISO — machine form, goes into tool inputs
+    startsAtLocal: string; // Bucharest wall-clock, human-readable RO
     physicianName: string;
     visitTypeName: string;
     status: string;
@@ -59,12 +60,16 @@ export function buildReceptionSystemPrompt(
         `- ${p.name}${p.specialty ? ` (${p.specialty})` : ""} — physicianId: ${p.physicianId}`,
     )
     .join("\n");
+  // startsAtLocal, NOT the ISO: this line is what the model reads back when
+  // the patient asks "când am programarea?", and models reliably botch
+  // UTC→local conversion (a 09:00 appointment was announced as 06:00 on the
+  // doctor-side assistant before the same fix).
   const appointments =
     input.upcomingAppointments.length > 0
       ? input.upcomingAppointments
           .map(
             (a) =>
-              `- ${a.visitTypeName} cu ${a.physicianName} la ${a.startsAt} (status: ${a.status}) — appointmentId: ${a.appointmentId}`,
+              `- ${a.visitTypeName} cu ${a.physicianName}, ${a.startsAtLocal} (status: ${a.status}) — appointmentId: ${a.appointmentId}`,
           )
           .join("\n")
       : "(niciuna)";
@@ -102,7 +107,7 @@ FLUXUL DE PROGRAMARE — urmează-l EXACT în această ordine:
   asemenea anunț fără commit este o minciună către pacient și va fi respins.
   Dacă pacientul ezită sau răspunde ambiguu, NU confirma — întreabă.
 
-4. Orele se comunică întotdeauna cu oră și minute (ex: „10 și 30", „9 fix").
+4. Orele se comunică întotdeauna cu oră și minute (ex: „10 și 30", „9 fix"). Instrumentele oferă un câmp „local" cu data și ora deja în ora României — folosește-l ca atare și NU converti tu orele ISO/UTC.
 5. Pentru întrebări despre adresă, program, medici sau pregătire, folosește
    get_cabinet_info. Nu inventa niciodată aceste informații.
 6. Alegerea medicului: tipul vizitei se mapează la lista de mai jos. Dacă pacientul a numit un medic, restrânge căutarea la acel medic (physicianId în list_slots). Altfel caută fără physicianId, respectând preferința de zi/oră a pacientului.

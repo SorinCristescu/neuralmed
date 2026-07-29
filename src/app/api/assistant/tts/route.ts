@@ -5,6 +5,7 @@ import { getAssistantConfig } from "@/features/assistant/server/config";
 import { isPhysician } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 import { synthesizeMp3 } from "@/lib/messaging/tts";
+import { speakableRo } from "@/lib/voice/speakable";
 
 // Spoken answers (TASK-104). Deliberately stricter than the spec's floor:
 // ANY spoken assistant answer requires the member's spoken-PHI opt-in
@@ -31,7 +32,11 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const mp3 = await synthesizeMp3(parsed.data.text, { voiceId: config.voiceId });
+    // Spoken form only: "09:40" → "nouă și patruzeci", phone numbers digit by
+    // digit. The panel keeps displaying the original text.
+    const mp3 = await synthesizeMp3(speakableRo(parsed.data.text), {
+      voiceId: config.voiceId,
+    });
     return new Response(new Uint8Array(mp3), {
       headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, no-store" },
     });

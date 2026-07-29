@@ -3,6 +3,7 @@
 import * as React from "react"
 import { Tooltip as TooltipPrimitive } from "radix-ui"
 
+import { useTooltipsEnabled } from "@/lib/tooltip-preference"
 import { cn } from "@/lib/utils"
 
 function TooltipProvider({
@@ -36,19 +37,46 @@ function TooltipContent({
   children,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Content>) {
+  // The app-wide opt-out (Profil → Preferințe). Enforced HERE, in the one
+  // component every tooltip renders through, so a new tooltip added anywhere
+  // obeys the preference without its author having to know it exists.
+  // Triggers keep working — only the hint is suppressed.
+  const tooltipsEnabled = useTooltipsEnabled()
+  if (!tooltipsEnabled) return null
+
   return (
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Content
         data-slot="tooltip-content"
         sideOffset={sideOffset}
         className={cn(
-          "z-50 inline-flex w-fit max-w-xs origin-(--radix-tooltip-content-transform-origin) items-center gap-1.5 rounded-md bg-foreground px-3 py-1.5 text-xs text-background has-data-[slot=kbd]:pr-1.5 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50 **:data-[slot=kbd]:rounded-sm data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "z-50 inline-flex w-fit max-w-xs origin-(--radix-tooltip-content-transform-origin) items-center gap-1.5 rounded-md border border-border bg-background px-3 py-1.5 text-xs text-foreground shadow-md has-data-[slot=kbd]:pr-1.5 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50 **:data-[slot=kbd]:rounded-sm data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
         )}
         {...props}
       >
         {children}
-        <TooltipPrimitive.Arrow className="z-50 size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-[2px] bg-foreground fill-foreground" />
+        {/* No per-side handling needed: Radix rotates the arrow's WRAPPER span
+            (`rotate(-90deg)` for side=left, and so on), so in the arrow's own
+            frame the panel is always "up" and the point always "down" — for
+            every side. Everything below is therefore written once, in local
+            coordinates.
+              • rotate-45 turns the square into a diamond, whose downward point
+                is formed by its right and bottom edges — hence border-r/b.
+              • translate-y pulls it back UP into the panel so its opaque fill
+                masks the panel's border where they meet, leaving one
+                continuous outline around the point.
+            The distance is a plain -50%, not the primitive's -50%-2px: that
+            extra 2px suffices for an UNBORDERED arrow, where only a background
+            seam has to vanish, but a bordered panel needs its border line to
+            cross the diamond at its widest — i.e. exactly through the centre —
+            or the border stays visible either side of the point. At -50% the
+            diamond straddles the edge: half inside masking the border, half
+            outside forming the point. */}
+        <TooltipPrimitive.Arrow
+          data-slot="tooltip-arrow"
+          className="z-50 size-2.5 -translate-y-1/2 rotate-45 rounded-[2px] border-r border-b border-border bg-background fill-background"
+        />
       </TooltipPrimitive.Content>
     </TooltipPrimitive.Portal>
   )

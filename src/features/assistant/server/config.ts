@@ -15,6 +15,9 @@ export const configSchema = z.object({
   voiceId: z.string().trim().max(64).nullable(),
   activationMode: z.enum(["push_to_talk", "continuous"]),
   spokenPhi: z.boolean(),
+  // Romanian address is gendered and nothing in the schema records gender, so
+  // this is stated by the doctor rather than guessed from their name (0055).
+  honorific: z.enum(["none", "domn", "doamna"]),
 });
 
 export type AssistantConfig = z.infer<typeof configSchema>;
@@ -24,6 +27,7 @@ export const DEFAULT_CONFIG: AssistantConfig = {
   voiceId: null,
   activationMode: "push_to_talk",
   spokenPhi: false,
+  honorific: "none",
 };
 
 export async function getAssistantConfig(
@@ -35,6 +39,7 @@ export async function getAssistantConfig(
       voiceId: assistantConfig.voiceId,
       activationMode: assistantConfig.activationMode,
       spokenPhi: assistantConfig.spokenPhi,
+      honorific: assistantConfig.honorific,
     })
     .from(assistantConfig)
     .where(eq(assistantConfig.memberId, memberId))
