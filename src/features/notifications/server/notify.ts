@@ -4,12 +4,19 @@ import { and, eq, or } from "drizzle-orm";
 
 import { db1 } from "@/lib/db/tier1/client";
 import { members } from "@/lib/db/tier1/schema";
+import { filterMembersWantingPush } from "@/features/notifications/server/prefs";
 import { sendPushToMembers, type PushPayload } from "@/features/notifications/server/push";
+import type { NotificationType } from "@/features/notifications/types";
 
 // High-priority task → content-minimal Web Push (TASK-063, §4). Resolves the
 // task's assignees from tier1 (non-PHI) and sends a generic nudge — the
 // clinical detail stays in-app. Best-effort: this never throws into the task
 // creation path (a push failure must not lose the task).
+//
+// Assignees who turned push off for this type (0054) are dropped before the
+// send. `source` is optional because not every caller is a task: the stuck-
+// visit sweep pushes an ops-level nudge that is not one of the member-routable
+// types, so it has no preference to honour and reaches everyone entitled.
 
 // Every current task source is a HIGH-priority notification (role matrix
 // §3.1/§3.2): follow-up escalations, reception handoffs, urgency triage.
@@ -45,10 +52,16 @@ export async function pushHighPriorityTask(input: {
   practiceId: string;
   assigneeRole: "physician" | "assistant";
   physicianId?: string;
+  source?: NotificationType;
 }): Promise<void> {
   try {
-    const memberIds = await resolveAssignees(input);
-    await sendPushToMembers(memberIds, MINIMAL_PAYLOAD);
+    const entitled = await resolveAssignees(input);
+    // Entitlement first, preference second: the filter can only ever remove
+    // members from an already-authorized list, never add one.
+    const recipients = input.source
+      ? await filterMembersWantingPush(entitled, input.source)
+      : entitled;
+    await sendPushToMembers(recipients, MINIMAL_PAYLOAD);
   } catch (err) {
     console.error(
       "[notifications] high-priority push failed (task unaffected):",

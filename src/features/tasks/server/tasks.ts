@@ -58,12 +58,14 @@ export async function createSystemTask(input: {
       `),
   );
   // Every task source is a HIGH-priority notification (role matrix §3) — send
-  // the assignees a content-minimal Web Push. Best-effort and non-blocking:
-  // the in-app task above is the durable channel (TASK-063).
+  // the assignees a content-minimal Web Push, minus anyone who turned push off
+  // for this source. Best-effort and non-blocking: the in-app task above is
+  // the durable channel (TASK-063), and it is not preference-gated.
   await pushHighPriorityTask({
     practiceId: input.practiceId,
     assigneeRole: input.assigneeRole,
     physicianId: input.physicianId,
+    source: input.source,
   });
   return { taskId };
 }

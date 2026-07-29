@@ -187,3 +187,45 @@
     @apply font-sans tracking-tight;
   }
 }
+/* Push-to-talk level meter (VoiceButton): each bar breathes on its own
+   delay so the group reads as an audio stream rather than a spinner.
+   Plain @keyframes at top level — the component reaches it through an
+   arbitrary `animate-[vu_...]` utility, so no theme token is needed. */
+@keyframes vu {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+/* Header bell (NotificationBell): rings once, then rests. Every degree of
+   motion is packed into the first 15% of a 6s cycle — the long flat tail is
+   what makes it a signal rather than a permanent distraction sitting in the
+   corner of the eye all day. Rotation only, about the bell's crown (the
+   element carries `origin-top`), so nothing reflows. Like `vu`, a plain
+   top-level @keyframes reached through an arbitrary `animate-[bell-swing_...]`
+   utility, so no theme token is needed. */
+@keyframes bell-swing {
+  0% {
+    transform: rotate(0deg);
+  }
+  3% {
+    transform: rotate(14deg);
+  }
+  6% {
+    transform: rotate(-11deg);
+  }
+  9% {
+    transform: rotate(7deg);
+  }
+  12% {
+    transform: rotate(-4deg);
+  }
+  15%,
+  100% {
+    transform: rotate(0deg);
+  }
+}

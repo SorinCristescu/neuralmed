@@ -4,14 +4,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
-  Bell,
   Building2,
   CalendarClock,
   FileText,
   LayoutDashboard,
   type LucideIcon,
   Pill,
-  Settings,
   Users,
 } from "lucide-react";
 
@@ -77,14 +75,14 @@ const NAV: NavItem[] = [
     show: (c) => c.clinical || c.manage,
   },
   { href: "/reports", label: "Rapoarte", icon: BarChart3, show: () => true },
-  { href: "/notifications", label: "Notificări", icon: Bell, show: () => true },
+  // Notificări is deliberately absent: it lives in the top bar as a bell with
+  // a live count, which surfaces waiting work instead of waiting to be found.
   {
     href: "/account",
     label: "Organizație",
     icon: Building2,
     show: (c) => c.clinical || c.manage,
   },
-  { href: "/settings", label: "Setări", icon: Settings, show: () => true },
 ];
 
 export function SidebarNav({ caps }: { caps: NavCaps }) {

@@ -8,8 +8,15 @@ import {
   saveSubscription,
   sendPushToMembers,
 } from "@/features/notifications/server/push";
+import { filterMembersWantingPush } from "@/features/notifications/server/prefs";
+import { mergePrefs } from "@/features/notifications/types";
 import { db1 } from "@/lib/db/tier1/client";
-import { members, practices, pushSubscriptions } from "@/lib/db/tier1/schema";
+import {
+  members,
+  notificationPrefs,
+  practices,
+  pushSubscriptions,
+} from "@/lib/db/tier1/schema";
 
 // TASK-063 (CI-blocking, live DB): Web Push subscription storage + the
 // content-minimal send path. The VAPID transport is faked (no network, no
@@ -98,6 +105,31 @@ describe("web push subscriptions + send (TASK-063)", () => {
   it("empty member list sends nothing", async () => {
     const res = await sendPushToMembers([], { title: "T", body: "B", url: "/x" }, async () => ({ statusCode: 201 }));
     expect(res).toEqual({ sent: 0 });
+  });
+
+  it("drops members who turned push off for that type, keeps the rest", async () => {
+    const s = await seedMembers();
+    // The assistant opted out of push for reception handoffs; the physician
+    // never opened the settings tab at all and so has no prefs row.
+    await db1.insert(notificationPrefs).values({
+      memberId: s.assistantId,
+      prefs: mergePrefs({
+        reception_handoff: { inApp: true, push: false, spoken: false },
+      }),
+    });
+
+    const kept = await filterMembersWantingPush(
+      [s.physicianId, s.assistantId],
+      "reception_handoff",
+    );
+    // No row must mean "still receives" — nobody goes silent by never having
+    // visited the settings tab.
+    expect(kept).toEqual([s.physicianId]);
+
+    // A type the assistant did NOT opt out of still reaches them.
+    expect(
+      await filterMembersWantingPush([s.assistantId], "urgency_triage"),
+    ).toEqual([s.assistantId]);
   });
 
   it("rejects SSRF-shaped endpoints (only real push hosts over HTTPS)", async () => {

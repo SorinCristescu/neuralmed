@@ -4,12 +4,21 @@ import { z } from "zod";
 
 import { getPracticeContext } from "@/lib/auth/context";
 import { isPhysician } from "@/lib/auth/capabilities";
+import { formatAppTime } from "@/lib/datetime";
 import {
   listOpenTasksForContext,
   resolveTaskForContext,
-  type TaskSource,
 } from "@/features/tasks/server/tasks";
 import { getReviewQueueForContext } from "@/features/scribe/server/queue";
+import { listCalendarDataForContext } from "@/features/schedule/server/appointments";
+import { countNotificationsForContext } from "@/features/notifications/server/count";
+import { getNotificationPrefs } from "@/features/notifications/server/prefs";
+import {
+  isUpcoming,
+  NOTIFICATION_META,
+  type NotificationPriority,
+  type SoundPrefs,
+} from "@/features/notifications/types";
 import {
   saveSubscription,
   deleteSubscription,
@@ -22,9 +31,16 @@ import {
 // role shaping is enforced by the tasks RLS + the physician-only review
 // queue, so a notification can only ever reach the right role. High-priority
 // items also fire a content-minimal Web Push at creation time (notify.ts).
+//
+// Each type is routable per member (0054): a type whose `inApp` is off never
+// reaches this list. urgency_triage needs no special case here — mergePrefs
+// guarantees its inApp is true, so it survives the filter by construction on
+// every path, forever.
 
-export type NotificationPriority = "high" | "normal";
-
+// NB: no `export type { NotificationPriority }` here. In a "use server" file
+// the actions transform turns a type-only RE-EXPORT of an imported name into a
+// runtime export binding and then fails to resolve it — tsc sees nothing
+// wrong, the bundler 500s. Consumers import the type from ../types directly.
 export type NotificationItem = {
   id: string;
   priority: NotificationPriority;
@@ -34,39 +50,6 @@ export type NotificationItem = {
   createdAt: string;
   // Task-backed items can be dismissed; derived items (draft-ready) cannot.
   dismissible: boolean;
-};
-
-// Task source → (title, priority). Every task source is a high-priority
-// escalation in the current matrix (§3.1/§3.2).
-const TASK_META: Record<
-  TaskSource,
-  { title: string; priority: NotificationPriority; href: string }
-> = {
-  reception_handoff: {
-    title: "Conversație WhatsApp de preluat",
-    priority: "high",
-    href: "/dashboard",
-  },
-  urgency_triage: {
-    title: "Alertă urgență — pacient redirecționat la 112",
-    priority: "high",
-    href: "/dashboard",
-  },
-  followup_urgent: {
-    title: "Răspuns follow-up urgent",
-    priority: "high",
-    href: "/dashboard",
-  },
-  followup_attention: {
-    title: "Răspuns follow-up de verificat",
-    priority: "high",
-    href: "/dashboard",
-  },
-  patient_recall: {
-    title: "Pacient de rechemat — fără vizită recentă",
-    priority: "normal" as NotificationPriority,
-    href: "/dashboard",
-  },
 };
 
 function taskDetail(detail: Record<string, unknown>): string | null {
@@ -81,37 +64,41 @@ function taskDetail(detail: Record<string, unknown>): string | null {
 
 export async function getNotifications(): Promise<{
   items: NotificationItem[];
-  highCount: number;
 }> {
   const ctx = await getPracticeContext();
+  const prefs = await getNotificationPrefs(ctx.memberId);
 
   const tasks = await listOpenTasksForContext(ctx);
-  const items: NotificationItem[] = tasks.map((t) => {
-    const meta = TASK_META[t.source] ?? {
-      title: t.source,
-      priority: "normal" as const,
-      href: "/dashboard",
-    };
-    return {
-      id: t.id,
-      priority: meta.priority,
-      title: meta.title,
-      detail: taskDetail(t.detail),
-      href: meta.href,
-      createdAt: t.createdAt,
-      dismissible: true,
-    };
-  });
+  const items: NotificationItem[] = tasks
+    // `?.` keeps a future task source visible rather than silently dropping
+    // it: an unlabelled source is a bug to notice, not a notification to lose.
+    .filter((t) => prefs[t.source]?.inApp !== false)
+    .map((t) => {
+      const meta = NOTIFICATION_META[t.source] ?? {
+        title: t.source,
+        priority: "normal" as const,
+        href: "/dashboard",
+      };
+      return {
+        id: t.id,
+        priority: meta.priority,
+        title: meta.title,
+        detail: taskDetail(t.detail),
+        href: meta.href,
+        createdAt: t.createdAt,
+        dismissible: true,
+      };
+    });
 
   // Physicians also get "note draft ready" (Normal, in-app only) from the
   // review queue — one derived, non-dismissible item per waiting draft.
-  if (isPhysician(ctx)) {
+  if (isPhysician(ctx) && prefs.draft_ready.inApp) {
     const queue = await getReviewQueueForContext(ctx);
     for (const q of queue.items) {
       items.push({
         id: `draft:${q.visitId}`,
         priority: "normal",
-        title: "Notă gata de revizuire",
+        title: NOTIFICATION_META.draft_ready.title,
         detail: `${q.patientName} · ${q.formName}`,
         href: `/visits/${q.visitId}`,
         createdAt: q.draftReadyAt,
@@ -120,12 +107,74 @@ export async function getNotifications(): Promise<{
     }
   }
 
+  // "Next patient in N minutes" — derived at read time, never stored: a
+  // time-window notification is only ever true relative to now, so a row for
+  // it would be wrong the moment it was written.
+  if (prefs.appointment_upcoming.inApp) {
+    const lead = prefs.appointment_upcoming.leadMinutes;
+    const now = new Date();
+    // A window, not the day: smaller, and correct across midnight (at 23:55
+    // this still sees an 00:10 appointment, which a day query would miss).
+    const calendar = await listCalendarDataForContext(ctx, {
+      from: now,
+      to: new Date(now.getTime() + lead * 60_000),
+    }).catch(() => null);
+
+    if (calendar?.ok) {
+      for (const a of calendar.appointments) {
+        // The calendar query matches on overlap, so an appointment already
+        // under way comes back too — isUpcoming is what excludes it.
+        if (!isUpcoming(a.startsAt, now, lead)) continue;
+        if (a.status !== "booked" && a.status !== "confirmed") continue;
+        // A physician sees only their own list; assistants and receptionists
+        // keep the whole day, same rule as the Azi dashboard.
+        if (isPhysician(ctx) && a.physician.id !== ctx.memberId) continue;
+
+        const minutes = Math.max(
+          1,
+          Math.round((new Date(a.startsAt).getTime() - now.getTime()) / 60_000),
+        );
+        items.push({
+          id: `appt:${a.id}`,
+          priority: "normal",
+          title: `Următorul pacient peste ${minutes} min`,
+          detail: `${formatAppTime(new Date(a.startsAt), "HH:mm")} · ${a.patientName} · ${a.visitTypeName}`,
+          href: `/patients/${a.patientRef}`,
+          // `now`, not the appointment time: relativeTimeRo clamps future
+          // dates to "chiar acum", so a forward timestamp would render wrong.
+          // The real clock time is in `detail`, and this sorts the warning to
+          // the top of the normal band — where a 10-minute warning belongs.
+          createdAt: now.toISOString(),
+          dismissible: false,
+        });
+      }
+    }
+  }
+
   // High priority first, then newest.
   items.sort((a, b) => {
     if (a.priority !== b.priority) return a.priority === "high" ? -1 : 1;
     return b.createdAt.localeCompare(a.createdAt);
   });
-  return { items, highCount: items.filter((i) => i.priority === "high").length };
+  return { items };
+}
+
+// Badge count for the header bell — the cheap sibling of getNotifications.
+// See count.ts for why it does not simply call the aggregator and measure.
+//
+// The audible-reminder settings ride along: the bell needs them to decide
+// whether to chime, and this call has already paid for the prefs row, so
+// fetching them separately would double the work for one boolean.
+export async function getNotificationCount(): Promise<{
+  count: number;
+  sound: SoundPrefs;
+}> {
+  const ctx = await getPracticeContext();
+  const prefs = await getNotificationPrefs(ctx.memberId);
+  return {
+    count: await countNotificationsForContext(ctx, prefs),
+    sound: prefs.sound,
+  };
 }
 
 const dismissSchema = z.object({ taskId: z.uuid() });
