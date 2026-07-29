@@ -365,7 +365,10 @@ export async function getRecordingPlayback(
 }
 
 // TASK-089: pre-visit brief — the physician's own confirmed-notes recap.
-const patientIdSchema = z.object({ patientId: z.uuid() });
+const patientIdSchema = z.object({
+  patientId: z.uuid(),
+  limit: z.number().int().min(1).max(200).optional(),
+});
 
 export async function getPreVisitBrief(input: z.infer<typeof patientIdSchema>) {
   const parsed = patientIdSchema.safeParse(input);

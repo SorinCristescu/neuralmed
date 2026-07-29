@@ -2,43 +2,58 @@
 
 import * as React from "react";
 
-// Bridges a page's active-tab state into the global top-bar breadcrumb. The
-// Topbar and the page are siblings under the practice layout, so they share
-// this provider: the page reports its current tab label, the Topbar reads it
-// and renders it as the trailing crumb.
-type BreadcrumbTabContextValue = {
-  tab: string | null;
-  setTab: (tab: string | null) => void;
+// Bridges a page's own navigation state into the global top-bar breadcrumb.
+// The Topbar and the page are siblings under the practice layout, so they
+// share this provider: the page reports the crumbs that follow its section
+// label, and the Topbar renders them.
+//
+// A TRAIL rather than a single label, because a record page contributes two
+// crumbs — which record, then which tab of it ("Pacienți › Adrian Marin ›
+// Consimțăminte"). Pages with only tabs report a trail of one.
+type BreadcrumbTrailContextValue = {
+  trail: string[];
+  setTrail: (trail: string[]) => void;
 };
 
-const BreadcrumbTabContext =
-  React.createContext<BreadcrumbTabContextValue | null>(null);
+const BreadcrumbTrailContext =
+  React.createContext<BreadcrumbTrailContextValue | null>(null);
 
 export function BreadcrumbTabProvider({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const [tab, setTab] = React.useState<string | null>(null);
-  const value = React.useMemo(() => ({ tab, setTab }), [tab]);
+  const [trail, setTrail] = React.useState<string[]>([]);
+  const value = React.useMemo(() => ({ trail, setTrail }), [trail]);
   return (
-    <BreadcrumbTabContext.Provider value={value}>
+    <BreadcrumbTrailContext.Provider value={value}>
       {children}
-    </BreadcrumbTabContext.Provider>
+    </BreadcrumbTrailContext.Provider>
   );
 }
 
-// Read the reported tab label (Topbar side).
-export function useBreadcrumbTab() {
-  return React.useContext(BreadcrumbTabContext)?.tab ?? null;
+// Read the reported trail (Topbar side).
+export function useBreadcrumbTrail() {
+  return React.useContext(BreadcrumbTrailContext)?.trail ?? [];
 }
 
-// Report the current tab label to the breadcrumb (page side). Clears on
-// unmount so pages without tabs show no trailing crumb.
-export function useReportBreadcrumbTab(label: string | null) {
-  const setTab = React.useContext(BreadcrumbTabContext)?.setTab;
+// Unit Separator: cannot occur in a label, so join/split round-trips even
+// for a name containing punctuation.
+const SEP = "\u001f";
+
+// Report the crumbs after the section label (page side). Empty/nullish labels
+// are dropped, so a not-yet-loaded record name simply contributes nothing.
+// Clears on unmount, so a page without its own crumbs shows none.
+//
+// The effect keys off the JOINED labels, not the rest array: the array is a
+// fresh identity every render and would otherwise re-fire forever.
+export function useReportBreadcrumbTrail(
+  ...labels: (string | null | undefined)[]
+) {
+  const setTrail = React.useContext(BreadcrumbTrailContext)?.setTrail;
+  const key = labels.filter(Boolean).join(SEP);
   React.useEffect(() => {
-    setTab?.(label);
-    return () => setTab?.(null);
-  }, [label, setTab]);
+    setTrail?.(key ? key.split(SEP) : []);
+    return () => setTrail?.([]);
+  }, [key, setTrail]);
 }

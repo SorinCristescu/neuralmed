@@ -37,6 +37,11 @@ export const patients = tier2.table(
   "patients",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    // Name parts (0053). Nullable because reception stubs carry a single
+    // spoken token; the staff form requires both. full_name is DERIVED from
+    // them by a trigger whenever either is set — never write all three.
+    firstName: varchar("first_name", { length: 120 }),
+    familyName: varchar("family_name", { length: 120 }),
     fullName: varchar("full_name", { length: 255 }).notNull(),
     phone: varchar("phone", { length: 32 }),
     phoneHash: text("phone_hash").generatedAlwaysAs(

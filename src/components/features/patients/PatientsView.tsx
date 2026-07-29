@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 
 import {
   createPatient,
@@ -24,14 +24,25 @@ import { notify } from "@/lib/toast";
 
 // Patients list (TASK-032, PRD § UI/UX — Patients). Server-rendered rows;
 // search round-trips through the URL (?q=) so the RSC page re-queries under
-// RLS. Creation navigates straight into the new record where the consent
-// flow lives.
+// RLS — client-side filtering would silently stop at the 50-row page and
+// claim "no results" for a patient that exists. Creation navigates straight
+// into the new record where the consent flow lives.
+
+const COLUMNS = [
+  "Prenume",
+  "Nume",
+  "Telefon",
+  "Email",
+  "Data nașterii",
+  "CNP",
+] as const;
 
 function NewPatientDialog() {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [pending, setPending] = React.useState(false);
-  const [fullName, setFullName] = React.useState("");
+  const [firstName, setFirstName] = React.useState("");
+  const [familyName, setFamilyName] = React.useState("");
   const [phone, setPhone] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [cnp, setCnp] = React.useState("");
@@ -43,7 +54,8 @@ function NewPatientDialog() {
     setPending(true);
     try {
       const result = await createPatient({
-        fullName,
+        firstName,
+        familyName,
         phone,
         email,
         cnp,
@@ -72,25 +84,40 @@ function NewPatientDialog() {
         <NMDialogHeader>
           <NMDialogTitle>Pacient nou</NMDialogTitle>
           <NMDialogDescription>
-            Datele de contact pot fi completate și mai târziu; consimțămintele
-            se colectează din fișa pacientului.
+            Toate câmpurile sunt obligatorii; consimțămintele se colectează din
+            fișa pacientului.
           </NMDialogDescription>
         </NMDialogHeader>
         <form onSubmit={handleCreate} className="grid gap-3">
-          <NMField label="Nume complet" htmlFor="np-name">
-            <NMInput
-              id="np-name"
-              required
-              minLength={2}
-              placeholder="ex. Maria Ionescu"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-            />
-          </NMField>
+          <div className="grid grid-cols-2 gap-3">
+            <NMField label="Prenume" htmlFor="np-first">
+              <NMInput
+                id="np-first"
+                required
+                minLength={2}
+                maxLength={120}
+                placeholder="ex. Maria"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+              />
+            </NMField>
+            <NMField label="Nume de familie" htmlFor="np-family">
+              <NMInput
+                id="np-family"
+                required
+                minLength={2}
+                maxLength={120}
+                placeholder="ex. Ionescu"
+                value={familyName}
+                onChange={(e) => setFamilyName(e.target.value)}
+              />
+            </NMField>
+          </div>
           <NMField label="Telefon" htmlFor="np-phone">
             <NMInput
               id="np-phone"
               type="tel"
+              required
               placeholder="+40 7xx xxx xxx"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
@@ -100,7 +127,8 @@ function NewPatientDialog() {
             <NMInput
               id="np-email"
               type="email"
-              placeholder="opțional"
+              required
+              placeholder="nume@exemplu.ro"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
@@ -110,8 +138,10 @@ function NewPatientDialog() {
               <NMInput
                 id="np-cnp"
                 inputMode="numeric"
+                required
+                minLength={13}
                 maxLength={13}
-                placeholder="opțional"
+                placeholder="13 cifre"
                 value={cnp}
                 onChange={(e) => setCnp(e.target.value.replace(/\D/g, ""))}
               />
@@ -120,6 +150,7 @@ function NewPatientDialog() {
               <NMInput
                 id="np-dob"
                 type="date"
+                required
                 value={dateOfBirth}
                 onChange={(e) => setDateOfBirth(e.target.value)}
               />
@@ -134,84 +165,170 @@ function NewPatientDialog() {
   );
 }
 
+function patientsHref(q: string, page: number) {
+  const params = new URLSearchParams();
+  if (q) params.set("q", q);
+  if (page > 1) params.set("page", String(page));
+  const qs = params.toString();
+  return qs ? `/patients?${qs}` : "/patients";
+}
+
 export function PatientsView({
   patients,
   q,
-  hasMore,
+  page,
+  pageSize,
+  total,
 }: {
   patients: PatientRow[];
   q: string;
-  hasMore: boolean;
+  page: number;
+  pageSize: number;
+  total: number;
 }) {
   const router = useRouter();
   const [query, setQuery] = React.useState(q);
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
-  function handleSearch(e: React.FormEvent) {
-    e.preventDefault();
+  // Debounced auto-search: the query lives in the URL, so typing re-runs the
+  // RLS-scoped server query rather than filtering the loaded page — filtering
+  // client-side would stop at this page and claim "no results" for a patient
+  // who is simply on page 3. `replace` (not `push`) keeps one history entry
+  // per visit instead of one per keystroke burst, and a new query always
+  // returns to page 1 (page 3 of the previous result set means nothing).
+  React.useEffect(() => {
     const next = query.trim();
-    router.push(next ? `/patients?q=${encodeURIComponent(next)}` : "/patients");
-  }
+    if (next === q) return;
+    const t = setTimeout(() => {
+      router.replace(patientsHref(next, 1));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [query, q, router]);
 
   return (
-    <div className="grid gap-6">
-      <h1 className="font-sans text-2xl font-bold tracking-tight">Pacienți</h1>
+    <div className="flex h-full min-h-0 flex-col gap-6">
+      <div className="shrink-0 space-y-6">
+        <h1 className="font-sans text-2xl font-bold tracking-tight">Pacienți</h1>
 
-      <div className="flex items-center gap-3">
-        <form onSubmit={handleSearch} className="relative flex-1">
-          <Search
-            aria-hidden
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint"
-          />
-          <NMInput
-            aria-label="Căutare pacienți"
-            placeholder="Căutați după nume sau telefon…"
-            className="pl-9"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </form>
-        <NewPatientDialog />
+        <div className="flex items-center gap-3">
+          <form
+            onSubmit={(e) => e.preventDefault()}
+            className="relative flex-1"
+            role="search"
+          >
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint"
+            />
+            <NMInput
+              type="search"
+              aria-label="Căutare pacienți"
+              placeholder="Căutați după nume, telefon, email sau CNP…"
+              className="pl-9"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </form>
+          <NewPatientDialog />
+        </div>
       </div>
 
-      {patients.length === 0 && (
+      {patients.length === 0 ? (
         <p className="border border-dashed border-border-muted p-8 text-center font-mono text-xs uppercase tracking-[0.04em] text-faint">
           {q
             ? "Niciun rezultat pentru căutarea curentă."
             : "Niciun pacient încă — apar la prima programare sau vizită."}
         </p>
+      ) : (
+        <div className="min-h-0 flex-1 overflow-auto border border-border-muted bg-card">
+          <table className="w-full text-left font-mono text-sm">
+            {/* The background sits on the th cells, not the thead: a
+                background painted on thead/tr is not reliably rendered, and
+                the rows scrolling underneath show through the sticky row. */}
+            <thead className="sticky top-0 z-10">
+              <tr>
+                {COLUMNS.map((label) => (
+                  <th
+                    key={label}
+                    scope="col"
+                    className="border-b border-border-muted bg-card px-3 py-2 text-[11px] font-medium uppercase tracking-[0.04em] text-faint"
+                  >
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {patients.map((p) => (
+                <tr
+                  key={p.id}
+                  onClick={() => router.push(`/patients/${p.id}`)}
+                  className="group cursor-pointer border-b border-border-muted transition-colors duration-150 ease-out last:border-0 hover:bg-primary"
+                >
+                  {/* A real link in the first cell keeps the row reachable by
+                      keyboard and open-in-new-tab; the row onClick is only a
+                      convenience on top of it. */}
+                  <td className="px-3 py-2 text-foreground group-hover:text-white">
+                    <Link
+                      href={`/patients/${p.id}`}
+                      onClick={(e) => e.stopPropagation()}
+                      className="hover:underline focus-visible:underline focus-visible:outline-none"
+                    >
+                      {p.firstName ?? p.fullName}
+                    </Link>
+                  </td>
+                  <td className="px-3 py-2 text-foreground group-hover:text-white">
+                    {p.familyName ?? "—"}
+                  </td>
+                  <td className="px-3 py-2 text-muted-foreground group-hover:text-white">
+                    {p.phone ?? "—"}
+                  </td>
+                  <td className="px-3 py-2 text-muted-foreground group-hover:text-white">
+                    {p.email ?? "—"}
+                  </td>
+                  <td className="px-3 py-2 text-muted-foreground group-hover:text-white">
+                    {p.dateOfBirth
+                      ? formatAppTime(p.dateOfBirth, "d MMM yyyy")
+                      : "—"}
+                  </td>
+                  <td className="px-3 py-2 text-xs text-muted-foreground group-hover:text-white">
+                    {p.cnp ?? "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
-      {patients.length > 0 && (
-        <ul className="grid gap-px border border-border-muted bg-border-muted">
-          {patients.map((p) => (
-            <li key={p.id} className="bg-card">
-              <Link
-                href={`/patients/${p.id}`}
-                className="flex items-center justify-between gap-4 p-4 transition-colors duration-150 ease-out hover:bg-surface-card"
-              >
-                <span className="min-w-0">
-                  <span className="block truncate font-mono text-sm text-foreground">
-                    {p.fullName}
-                  </span>
-                  <span className="block font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
-                    {p.phone ?? "fără telefon"}
-                  </span>
-                </span>
-                <span className="shrink-0 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
-                  {p.dateOfBirth
-                    ? formatAppTime(p.dateOfBirth, "d MMM yyyy")
-                    : ""}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {hasMore && (
-        <p className="text-center font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
-          Se afișează primii {patients.length} — rafinați căutarea.
-        </p>
+      {total > 0 && (
+        <div className="flex shrink-0 items-center gap-3 font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
+          <NMButton
+            variant="ghost"
+            size="sm"
+            disabled={page <= 1}
+            onClick={() => router.push(patientsHref(q, page - 1))}
+          >
+            <ChevronLeft aria-hidden /> Înapoi
+          </NMButton>
+          <span className="tabular-nums whitespace-nowrap">
+            Pagina {page} din {totalPages}
+          </span>
+          <NMButton
+            variant="ghost"
+            size="sm"
+            disabled={page >= totalPages}
+            onClick={() => router.push(patientsHref(q, page + 1))}
+          >
+            Înainte <ChevronRight aria-hidden />
+          </NMButton>
+          {/* Kept beside the controls rather than pushed right: the floating
+              help widget sits over the bottom-right corner. */}
+          <span className="whitespace-nowrap">
+            {(page - 1) * pageSize + 1}–{(page - 1) * pageSize + patients.length}{" "}
+            din {total}
+          </span>
+        </div>
       )}
     </div>
   );

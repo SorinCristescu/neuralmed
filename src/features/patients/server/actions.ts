@@ -55,16 +55,29 @@ async function requirePatientAccess(): Promise<PracticeContext | null> {
 // list
 // ---------------------------------------------------------------------------
 
+// Page-based (offset) rather than keyset: the table exposes "page 3 of 7" and
+// a Back control, which a forward-only cursor cannot answer. A practice's
+// patient list is thousands of rows at most, so the offset scan is cheap; the
+// keyset cursor would only start paying off at a scale this table will not
+// reach.
+// Not exported: a "use server" module may only export async functions, and
+// callers get the effective size back on the result anyway.
+const PATIENTS_PAGE_SIZE = 25;
+
 const listSchema = z.object({
   q: z.string().trim().max(80).optional(),
-  cursor: z.object({ fullName: z.string(), id: z.uuid() }).optional(),
-  limit: z.number().int().min(1).max(50).optional(),
+  page: z.number().int().min(1).max(10_000).optional(),
+  pageSize: z.number().int().min(1).max(100).optional(),
 });
 
 export type PatientRow = {
   id: string;
+  firstName: string | null;
+  familyName: string | null;
   fullName: string;
   phone: string | null;
+  email: string | null;
+  cnp: string | null;
   dateOfBirth: string | null;
   createdAt: string;
 };
@@ -75,58 +88,76 @@ export async function listPatients(params: z.infer<typeof listSchema> = {}) {
   const ctx = await requirePatientAccess();
   if (!ctx) return FORBIDDEN;
 
-  const { q, cursor } = parsed.data;
-  const limit = parsed.data.limit ?? 50;
+  const { q } = parsed.data;
+  const pageSize = parsed.data.pageSize ?? PATIENTS_PAGE_SIZE;
+  const page = parsed.data.page ?? 1;
+  const offset = (page - 1) * pageSize;
 
-  const rows = await runWithAuditedPracticeContext(
+  const result = await runWithAuditedPracticeContext(
     ctx,
     { action: "patient.read", resourceTable: "tier2.patients" },
     async (tx) => {
       // Escape LIKE metacharacters — a literal "%" in the query must not
       // become a wildcard (parameterization already rules out injection).
       const escaped = q ? q.replace(/[\\%_]/g, (m) => "\\" + m) : "";
+      // Every column the table shows is searchable — a receptionist reading a
+      // CNP off an ID card or an email off a referral finds the row without
+      // knowing which field it is. full_name covers both name parts (it is
+      // derived from them), so matching it also matches "Ion Popescu" typed
+      // whole. Phone stays a prefix match: substring matching a phone column
+      // makes every 3-digit query return half the practice.
       const filter = q
-        ? sql`and (full_name ilike ${"%" + escaped + "%"} or phone like ${escaped + "%"})`
+        ? sql`and (full_name ilike ${"%" + escaped + "%"}
+                   or email ilike ${"%" + escaped + "%"}
+                   or cnp like ${escaped + "%"}
+                   or phone like ${escaped + "%"})`
         : sql``;
-      const after = cursor
-        ? sql`and (full_name, id) > (${cursor.fullName}, ${cursor.id}::uuid)`
-        : sql``;
-      return (await tx.execute(sql`
-        select id, full_name, phone, date_of_birth::text as date_of_birth,
-               created_at
+      // Count and page in the same transaction so the footer's total can
+      // never disagree with the rows shown beside it.
+      const totals = (await tx.execute(sql`
+        select count(*)::int as total from tier2.patients where true ${filter}
+      `)) as unknown as { total: number }[];
+      const rows = (await tx.execute(sql`
+        select id, first_name, family_name, full_name, phone, email, cnp,
+               date_of_birth::text as date_of_birth, created_at
         from tier2.patients
-        where true ${filter} ${after}
+        where true ${filter}
         order by full_name, id
-        limit ${limit + 1}
+        limit ${pageSize} offset ${offset}
       `)) as unknown as {
         id: string;
+        first_name: string | null;
+        family_name: string | null;
         full_name: string;
         phone: string | null;
+        email: string | null;
+        cnp: string | null;
         date_of_birth: string | null;
         created_at: string;
       }[];
+      return { total: totals[0]?.total ?? 0, rows };
     },
   );
-
-  const page = rows.slice(0, limit);
-  const nextCursor =
-    rows.length > limit
-      ? { fullName: page[page.length - 1].full_name, id: page[page.length - 1].id }
-      : null;
 
   return {
     ok: true as const,
     data: {
-      patients: page.map(
+      total: result.total,
+      page,
+      pageSize,
+      patients: result.rows.map(
         (r): PatientRow => ({
           id: r.id,
+          firstName: r.first_name,
+          familyName: r.family_name,
           fullName: r.full_name,
           phone: r.phone,
+          email: r.email,
+          cnp: r.cnp,
           dateOfBirth: r.date_of_birth,
           createdAt: String(r.created_at),
         }),
       ),
-      nextCursor,
     },
   };
 }
@@ -170,11 +201,13 @@ export async function getPatient(params: { id: string }) {
     },
     async (tx: Tier2Tx) => {
       const patients = (await tx.execute(sql`
-        select id, full_name, phone, email, cnp, date_of_birth::text as date_of_birth,
-               created_at
+        select id, first_name, family_name, full_name, phone, email, cnp,
+               date_of_birth::text as date_of_birth, created_at
         from tier2.patients where id = ${params.id}
       `)) as unknown as {
         id: string;
+        first_name: string | null;
+        family_name: string | null;
         full_name: string;
         phone: string | null;
         email: string | null;
@@ -224,6 +257,8 @@ export async function getPatient(params: { id: string }) {
     data: {
       patient: {
         id: data.patient.id,
+        firstName: data.patient.first_name,
+        familyName: data.patient.family_name,
         fullName: data.patient.full_name,
         phone: data.patient.phone,
         email: data.patient.email,
@@ -259,17 +294,30 @@ export async function getPatient(params: { id: string }) {
 // create
 // ---------------------------------------------------------------------------
 
+// Every field is mandatory here (0053): a record a human types is a complete
+// medical identity — CNP and birth date are what CNAS reporting and the
+// portal binding need, and chasing them later is how half-filled records
+// accumulate. The incomplete-by-nature path (reception stubs, which know only
+// a spoken name and a phone) does NOT come through here; staff completes
+// those from the patient record.
 const createSchema = z.object({
-  fullName: z.string().trim().min(2).max(255),
+  firstName: z
+    .string()
+    .trim()
+    .min(2, "Prenumele este obligatoriu.")
+    .max(120, "Prenume prea lung."),
+  familyName: z
+    .string()
+    .trim()
+    .min(2, "Numele de familie este obligatoriu.")
+    .max(120, "Nume de familie prea lung."),
   phone: z
     .string()
     .trim()
-    .regex(/^\+?[0-9 ]{9,15}$/, "Telefon invalid.")
-    .optional()
-    .or(z.literal("")),
-  email: z.email().optional().or(z.literal("")),
-  cnp: z.string().trim().optional().or(z.literal("")),
-  dateOfBirth: z.iso.date().optional().or(z.literal("")),
+    .regex(/^\+?[0-9 ]{9,15}$/, "Telefon invalid (ex.: 0722 123 456)."),
+  email: z.email("Adresă de email invalidă.").max(255),
+  cnp: z.string().trim().regex(/^\d{13}$/, "CNP-ul are exact 13 cifre."),
+  dateOfBirth: z.iso.date("Data nașterii este obligatorie."),
 });
 
 export async function createPatient(input: z.infer<typeof createSchema>) {
@@ -283,19 +331,14 @@ export async function createPatient(input: z.infer<typeof createSchema>) {
   const ctx = await requirePatientAccess();
   if (!ctx) return FORBIDDEN;
 
-  const { fullName } = parsed.data;
+  const { firstName, familyName, email, cnp, dateOfBirth } = parsed.data;
   // Normalize to E.164 — phone_hash lookups (WhatsApp/voice, Phase 3)
   // assume one canonical form. RO national 07xx… → +407xx…; 00-prefix → +.
-  let phone = parsed.data.phone ? parsed.data.phone.replace(/ /g, "") : null;
-  if (phone) {
-    if (phone.startsWith("00")) phone = "+" + phone.slice(2);
-    else if (/^0\d{9}$/.test(phone)) phone = "+4" + phone;
-  }
-  const email = parsed.data.email || null;
-  const cnp = parsed.data.cnp || null;
-  const dateOfBirth = parsed.data.dateOfBirth || null;
+  let phone = parsed.data.phone.replace(/ /g, "");
+  if (phone.startsWith("00")) phone = "+" + phone.slice(2);
+  else if (/^0\d{9}$/.test(phone)) phone = "+4" + phone;
 
-  if (cnp && !isValidCnp(cnp)) {
+  if (!isValidCnp(cnp)) {
     return fail("VALIDATION", "CNP invalid (suma de control nu corespunde).");
   }
 
@@ -310,12 +353,16 @@ export async function createPatient(input: z.infer<typeof createSchema>) {
       resourceTable: "tier2.patients",
       resourceId: id,
     },
+    // full_name is passed to satisfy its NOT NULL, but the 0053 trigger
+    // recomputes it from the two parts — the parts are the source of truth
+    // and the two representations cannot drift apart.
     (tx) =>
       tx.execute(sql`
         insert into tier2.patients
-          (id, full_name, phone, email, cnp, date_of_birth, created_by_practice_id)
-        values (${id}, ${fullName}, ${phone}, ${email}, ${cnp},
-                ${dateOfBirth}, ${ctx.practiceId})
+          (id, first_name, family_name, full_name, phone, email, cnp,
+           date_of_birth, created_by_practice_id)
+        values (${id}, ${firstName}, ${familyName}, ${`${firstName} ${familyName}`},
+                ${phone}, ${email}, ${cnp}, ${dateOfBirth}, ${ctx.practiceId})
       `),
   );
 

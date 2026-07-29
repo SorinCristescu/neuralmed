@@ -179,8 +179,8 @@ export async function createCheckoutSession(
       },
     ],
     metadata: { practiceId: params.practiceId, tier: params.tier },
-    success_url: `${params.origin}/settings/billing?checkout=success`,
-    cancel_url: `${params.origin}/settings/billing?checkout=cancelled`,
+    success_url: `${params.origin}/profile?checkout=success`,
+    cancel_url: `${params.origin}/profile?checkout=cancelled`,
   });
   return session.url
     ? { ok: true, url: session.url }
@@ -204,7 +204,7 @@ export async function createPortalSession(
   if (!practice?.stripeCustomerId) return { ok: false, reason: "no_customer" };
   const session = await stripe.billingPortal.sessions.create({
     customer: practice.stripeCustomerId,
-    return_url: `${params.origin}/settings/billing`,
+    return_url: `${params.origin}/profile`,
   });
   return { ok: true, url: session.url };
 }

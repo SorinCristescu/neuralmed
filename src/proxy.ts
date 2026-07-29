@@ -17,7 +17,7 @@ const isPracticeRoute = createRouteMatcher([
   "/visits(.*)",
   "/forms(.*)",
   "/reports(.*)",
-  "/settings(.*)",
+  "/invoices(.*)",
   "/account(.*)",
   "/profile(.*)",
   "/organizations(.*)",

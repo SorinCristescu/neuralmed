@@ -1,19 +1,79 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
 // Calendar skeleton (TASK-078, PRD § UI/UX Schedule: "Loading — grid
-// skeleton"): toolbar + a week grid.
+// skeleton"). Mirrors the real calendar's geometry rather than approximating
+// it: the same card frame and header padding as CalendarHeader, the same
+// w-18 gutter + grid-cols-7 day columns as CalendarWeekView, and the same
+// 736px scrollport with 96px hour rows (HOUR_PX) — so the grid does not
+// resize or jump when the appointments land.
+const HOUR_PX = 96;
+// 736 / 96 ≈ 7.7 visible rows; the extra ones are clipped by the scrollport,
+// exactly as the real view clips its later hours.
+const HOUR_ROWS = Array.from({ length: 9 }, (_, i) => i);
+const DAY_COLUMNS = Array.from({ length: 7 }, (_, i) => i);
+
 export default function AppointmentsLoading() {
   return (
     <main className="flex flex-1 flex-col overflow-y-auto">
-      <div className="grid gap-6 p-8">
-        <div className="flex items-center justify-between">
-          <Skeleton className="h-8 w-48" />
-          <Skeleton className="h-9 w-40" />
-        </div>
-        <div className="grid grid-cols-5 gap-px border border-border-muted bg-border-muted">
-          {Array.from({ length: 20 }, (_, i) => (
-            <Skeleton key={i} className="h-24 w-full rounded-none bg-card" />
-          ))}
+      <div className="flex flex-1 flex-col gap-4 p-4 lg:p-6">
+        <div className="overflow-hidden border bg-background">
+          <div className="flex flex-col gap-4 border-b p-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-center gap-3">
+              <Skeleton className="size-14 rounded-none" />
+              <div className="space-y-1.5">
+                <Skeleton className="h-6 w-44" />
+                <Skeleton className="h-5 w-52" />
+              </div>
+            </div>
+
+            <div className="flex flex-col items-center gap-1.5 sm:flex-row sm:justify-between">
+              <div className="flex w-full items-center gap-1.5">
+                {/* the five view-switcher icon buttons, as one strip */}
+                <Skeleton className="h-9 w-45" />
+                <Skeleton className="h-9 w-52" />
+                <Skeleton className="size-9" />
+              </div>
+              <Skeleton className="h-9 w-40" />
+            </div>
+          </div>
+
+          <div className="max-sm:hidden flex border-b">
+            <div className="w-18" />
+            <div className="grid flex-1 grid-cols-7 divide-x border-l">
+              {DAY_COLUMNS.map((d) => (
+                <div key={d} className="flex justify-center py-2">
+                  <Skeleton className="h-4 w-14" />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="h-[736px] overflow-hidden">
+            <div className="flex">
+              <div className="w-18 shrink-0">
+                {HOUR_ROWS.map((h) => (
+                  <div key={h} className="relative" style={{ height: HOUR_PX }}>
+                    <div className="absolute -top-3 right-2 flex h-6 items-center">
+                      <Skeleton className="h-3 w-10" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="grid flex-1 grid-cols-7 divide-x border-l">
+                {DAY_COLUMNS.map((d) => (
+                  <div key={d}>
+                    {HOUR_ROWS.map((h) => (
+                      <div
+                        key={h}
+                        className="border-b border-border-muted"
+                        style={{ height: HOUR_PX }}
+                      />
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </main>

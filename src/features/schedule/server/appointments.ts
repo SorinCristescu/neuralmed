@@ -6,6 +6,7 @@ import { db1 } from "@/lib/db/tier1/client";
 import { appointments, members, visitTypes } from "@/lib/db/tier1/schema";
 import { upsertUserAccountForPatient } from "@/features/accounts/server/user-accounts";
 import { listSlots, type Slot } from "@/features/schedule/server/slots";
+import { splitPatientName } from "@/lib/patient-name";
 
 // Appointment CRUD (TASK-047, PRD § API — schedule.*). Appointments are
 // tier1 (non-PHI) with an OPAQUE patient_ref; the ONLY tier2 touches here are
@@ -357,8 +358,14 @@ async function resolvePatient(
         const differs =
           existing.full_name.trim().toLowerCase() !== name.toLowerCase();
         if (bareStub && differs) {
+          // Set the PARTS, not full_name: the 0053 trigger fires on those and
+          // rewrites full_name, so a rename can't leave the split fields
+          // pointing at the previous booking's name.
+          const renamed = splitPatientName(name);
           await tx.execute(sql`
-            update tier2.patients set full_name = ${name} where id = ${existing.id}
+            update tier2.patients
+            set first_name = ${renamed.firstName}, family_name = ${renamed.familyName}
+            where id = ${existing.id}
           `);
         }
         return { id: existing.id, created: false };
@@ -366,9 +373,15 @@ async function resolvePatient(
       // App-generated id, NO RETURNING: with FORCE RLS, INSERT ... RETURNING
       // evaluates the SELECT policy, and patient_visible() cannot see the row
       // being inserted inside the same statement's snapshot — it would refuse.
+      // A spoken name is often a single token ("Ion") — family_name stays
+      // NULL for those, which is why the 0053 parts are nullable. Staff
+      // completes the stub from the patient record.
+      const parts = splitPatientName(name);
       await tx.execute(sql`
-        insert into tier2.patients (id, full_name, phone, created_by_practice_id)
-        values (${id}, ${name}, ${phone}, ${ctx.practiceId})
+        insert into tier2.patients
+          (id, first_name, family_name, full_name, phone, created_by_practice_id)
+        values (${id}, ${parts.firstName}, ${parts.familyName}, ${name}, ${phone},
+                ${ctx.practiceId})
       `);
       return { id, created: true };
     },

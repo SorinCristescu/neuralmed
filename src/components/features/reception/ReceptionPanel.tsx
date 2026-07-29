@@ -81,14 +81,123 @@ export function ReceptionPanel() {
   if (settings === null) return null;
 
   return (
-    <div className="grid gap-8">
+    <ReceptionForm settings={settings} voices={voices} onSaved={setSettings} />
+  );
+}
+
+type LineDraft = {
+  phone: string;
+  carrier: Carrier | "";
+  greeting: string;
+  seconds: string;
+};
+
+// ONE form for the whole reception setup — line details and voice save
+// together under a single button. They are two server actions because they
+// write different columns, but that is an implementation detail: a user who
+// changed the greeting AND the voice should not have to discover a second
+// button to keep half their work.
+function ReceptionForm({
+  settings,
+  voices,
+  onSaved,
+}: {
+  settings: ReceptionSettings;
+  voices: Voice[];
+  onSaved: (s: ReceptionSettings) => void;
+}) {
+  const savedLine: LineDraft = {
+    phone: receptionPhoneDisplay(settings.realPhone),
+    carrier: settings.carrier ?? "",
+    greeting: settings.greetingName,
+    seconds: String(settings.noAnswerSeconds),
+  };
+  // A stale voice id (no longer in the catalog) counts as "unset" so the
+  // picker opens on a real option instead of an empty select.
+  const savedVoice =
+    settings.voiceId && voices.some((v) => v.voiceId === settings.voiceId)
+      ? settings.voiceId
+      : null;
+
+  const [line, setLine] = React.useState<LineDraft>(savedLine);
+  const [voiceId, setVoiceId] = React.useState<string>(
+    savedVoice ??
+      voicesByGender(voices, DEFAULT_GENDER)[0]?.voiceId ??
+      voices[0]?.voiceId ??
+      "",
+  );
+  const [saving, setSaving] = React.useState(false);
+
+  const lineDirty =
+    line.phone !== savedLine.phone ||
+    line.carrier !== savedLine.carrier ||
+    line.greeting !== savedLine.greeting ||
+    line.seconds !== savedLine.seconds;
+  const voiceDirty = voices.length > 0 && voiceId !== (savedVoice ?? "");
+  const dirty = lineDirty || voiceDirty;
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (saving || !dirty) return;
+    setSaving(true);
+    try {
+      // Only what actually changed is written, so saving a voice cannot
+      // re-submit (and re-validate) an untouched phone number.
+      if (lineDirty) {
+        const next = {
+          realPhone: line.phone,
+          carrier: line.carrier === "" ? null : (line.carrier as Carrier),
+          greetingName: line.greeting,
+          noAnswerSeconds: Number(line.seconds) || DEFAULT_NO_ANSWER_SECONDS,
+        };
+        const result = await saveReceptionSettings(next);
+        if (!result.ok) {
+          notify.error(result.error);
+          return;
+        }
+        onSaved({ ...settings, ...next });
+      }
+      if (voiceDirty) {
+        const result = await saveReceptionVoice({ voiceId });
+        if (!result.ok) {
+          notify.error(result.error);
+          return;
+        }
+        onSaved({ ...settings, voiceId });
+      }
+      notify.success("Setările recepției au fost salvate.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="grid gap-8">
       <StatusCard settings={settings} />
-      <CabinetLineCard settings={settings} onSaved={setSettings} />
+      <CabinetLineFields settings={settings} line={line} onLine={setLine} />
       {settings.forwarding.length > 0 && <ForwardingCard settings={settings} />}
       {voices.length > 0 && (
-        <ReceptionVoicePicker settings={settings} voices={voices} />
+        <ReceptionVoiceFields
+          settings={settings}
+          voices={voices}
+          voiceId={voiceId}
+          onVoiceId={setVoiceId}
+        />
       )}
-    </div>
+      {settings.canManage && (
+        <div>
+          {/* Matches the Asistent form's save: sm, content-width. */}
+          <NMButton
+            type="submit"
+            size="sm"
+            disabled={!dirty || saving}
+            className="w-fit"
+          >
+            {saving ? "Se salvează…" : "Salvează"}
+          </NMButton>
+        </div>
+      )}
+    </form>
   );
 }
 
@@ -135,47 +244,22 @@ function StatusCard({ settings }: { settings: ReceptionSettings }) {
   );
 }
 
-function CabinetLineCard({
+// Controlled fields — the parent form owns the draft and the save.
+function CabinetLineFields({
   settings,
-  onSaved,
+  line,
+  onLine,
 }: {
   settings: ReceptionSettings;
-  onSaved: (s: ReceptionSettings) => void;
+  line: LineDraft;
+  onLine: (next: LineDraft) => void;
 }) {
-  const [phone, setPhone] = React.useState(receptionPhoneDisplay(settings.realPhone));
-  const [carrier, setCarrier] = React.useState<Carrier | "">(settings.carrier ?? "");
-  const [greeting, setGreeting] = React.useState(settings.greetingName);
-  const [seconds, setSeconds] = React.useState(String(settings.noAnswerSeconds));
-  const [saving, setSaving] = React.useState(false);
   const editable = settings.canManage;
-
-  const dirty =
-    phone !== receptionPhoneDisplay(settings.realPhone) ||
-    carrier !== (settings.carrier ?? "") ||
-    greeting !== settings.greetingName ||
-    seconds !== String(settings.noAnswerSeconds);
-
-  async function save() {
-    if (saving) return;
-    setSaving(true);
-    try {
-      const next = {
-        realPhone: phone,
-        carrier: carrier === "" ? null : (carrier as Carrier),
-        greetingName: greeting,
-        noAnswerSeconds: Number(seconds) || DEFAULT_NO_ANSWER_SECONDS,
-      };
-      const result = await saveReceptionSettings(next);
-      if (!result.ok) {
-        notify.error(result.error);
-        return;
-      }
-      onSaved({ ...settings, ...next });
-      notify.success("Setările recepției au fost salvate.");
-    } finally {
-      setSaving(false);
-    }
-  }
+  const { phone, carrier, greeting, seconds } = line;
+  const setPhone = (v: string) => onLine({ ...line, phone: v });
+  const setCarrier = (v: Carrier | "") => onLine({ ...line, carrier: v });
+  const setGreeting = (v: string) => onLine({ ...line, greeting: v });
+  const setSeconds = (v: string) => onLine({ ...line, seconds: v });
 
   return (
     <div className="grid gap-4">
@@ -246,13 +330,6 @@ function CabinetLineCard({
         </div>
       </div>
 
-      {editable && (
-        <div>
-          <NMButton type="button" disabled={!dirty || saving} onClick={save}>
-            {saving ? "Se salvează…" : "Salvează setările"}
-          </NMButton>
-        </div>
-      )}
     </div>
   );
 }
@@ -295,25 +372,21 @@ function ForwardingCard({ settings }: { settings: ReceptionSettings }) {
   );
 }
 
-function ReceptionVoicePicker({
+// Controlled field — the parent form owns the chosen voice and the save.
+function ReceptionVoiceFields({
   settings,
   voices,
+  voiceId,
+  onVoiceId,
 }: {
   settings: ReceptionSettings;
   voices: Voice[];
+  voiceId: string;
+  onVoiceId: (voiceId: string) => void;
 }) {
-  const savedVoice =
-    settings.voiceId && voices.some((v) => v.voiceId === settings.voiceId)
-      ? settings.voiceId
-      : null;
-  const savedGender = findVoice(voices, savedVoice)?.gender ?? DEFAULT_GENDER;
-
-  const [gender, setGender] = React.useState<VoiceGender>(savedGender);
-  const [voiceId, setVoiceId] = React.useState<string>(
-    savedVoice ?? voicesByGender(voices, savedGender)[0]?.voiceId ?? voices[0].voiceId,
+  const [gender, setGender] = React.useState<VoiceGender>(
+    findVoice(voices, voiceId)?.gender ?? DEFAULT_GENDER,
   );
-  const [saved, setSaved] = React.useState<string | null>(savedVoice);
-  const [saving, setSaving] = React.useState(false);
   const [previewing, setPreviewing] = React.useState(false);
 
   const audioRef = React.useRef<HTMLAudioElement>(null);
@@ -322,7 +395,7 @@ function ReceptionVoicePicker({
   const options = voicesByGender(voices, gender);
   const selected = findVoice(voices, voiceId);
   const editable = settings.canManage;
-  const dirty = voiceId !== (saved ?? "");
+  const setVoiceId = onVoiceId;
 
   React.useEffect(() => {
     return () => {
@@ -368,22 +441,6 @@ function ReceptionVoicePicker({
       notify.error("Nu s-a putut reda vocea.");
     } finally {
       setPreviewing(false);
-    }
-  }
-
-  async function save() {
-    if (saving) return;
-    setSaving(true);
-    try {
-      const result = await saveReceptionVoice({ voiceId });
-      if (!result.ok) {
-        notify.error(result.error);
-        return;
-      }
-      setSaved(voiceId);
-      notify.success("Vocea recepției a fost salvată.");
-    } finally {
-      setSaving(false);
     }
   }
 
@@ -459,16 +516,10 @@ function ReceptionVoicePicker({
         <p className="font-mono text-xs leading-relaxed text-faint">
           &ldquo;{RECEPTION_VOICE_PREVIEW_TEXT}&rdquo;
         </p>
-        <audio ref={audioRef} className="hidden" />
+        {/* sr-only, not `hidden`: a translation extension injects an
+            unlayered .hidden that outranks Tailwind's utility. */}
+        <audio ref={audioRef} className="sr-only" />
       </div>
-
-      {editable && (
-        <div>
-          <NMButton type="button" disabled={!dirty || saving} onClick={save}>
-            {saving ? "Se salvează…" : "Salvează vocea"}
-          </NMButton>
-        </div>
-      )}
     </div>
   );
 }

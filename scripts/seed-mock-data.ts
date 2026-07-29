@@ -67,26 +67,49 @@ const LAST_NAMES = [
   "Vasilescu", "Dinu", "Barbu", "Nistor", "Radu", "Enache",
 ];
 
-function patientName(i: number): { name: string; female: boolean } {
+function patientName(i: number): {
+  firstName: string;
+  familyName: string;
+  female: boolean;
+} {
   const female = i % 2 === 0;
   const pool = female ? FIRST_NAMES_F : FIRST_NAMES_M;
-  const first = pool[i % pool.length];
-  const last = LAST_NAMES[(i * 7) % LAST_NAMES.length];
-  return { name: `${first} ${last}`, female };
+  return {
+    firstName: pool[i % pool.length],
+    familyName: LAST_NAMES[(i * 7) % LAST_NAMES.length],
+    female,
+  };
 }
 
-// 13-digit CNP-*shaped* placeholder (not checksum-valid — the schema is a
-// plain CHAR(13), and nothing downstream validates the checksum on seed data).
+// Deterministic mock email on the RFC 2606 reserved domain (never routable,
+// so a stray notification cannot reach a real inbox). NFD + the ASCII-only
+// filter folds diacritics: "Ștefan Nistor" → stefan.nistor7@example.com. The
+// index suffix keeps it unique where the name pools repeat a combination.
+function mockEmail(i: number, firstName: string, familyName: string): string {
+  const fold = (s: string) =>
+    s
+      .normalize("NFD")
+      .replace(/[^a-zA-Z]/g, "")
+      .toLowerCase();
+  return `${fold(firstName)}.${fold(familyName)}${i}@example.com`;
+}
+
+// Checksum-VALID 13-digit CNP: the patient form now rejects a bad control
+// digit (isValidCnp), so seeded rows must survive a round-trip through it —
+// a mock record you cannot re-save is a trap during manual testing.
+const CNP_WEIGHTS = [2, 7, 9, 1, 4, 6, 3, 5, 8, 2, 7, 9];
 function mockCnp(i: number, female: boolean): string {
   const year = 1950 + (i % 60);
-  const century = year < 2000 ? (female ? "2" : "1") : (female ? "6" : "5");
+  const century = year < 2000 ? (female ? "2" : "1") : female ? "6" : "5";
   const yy = String(year % 100).padStart(2, "0");
   const mm = String((i % 12) + 1).padStart(2, "0");
   const dd = String((i % 28) + 1).padStart(2, "0");
   const county = String((i % 46) + 1).padStart(2, "0");
   const seq = String((i % 999) + 1).padStart(3, "0");
-  const check = String(i % 10);
-  return `${century}${yy}${mm}${dd}${county}${seq}${check}`;
+  const first12 = `${century}${yy}${mm}${dd}${county}${seq}`;
+  const sum = CNP_WEIGHTS.reduce((acc, w, k) => acc + w * Number(first12[k]), 0);
+  const control = sum % 11 === 10 ? 1 : sum % 11;
+  return `${first12}${control}`;
 }
 
 function mockPhone(i: number): string {
@@ -347,21 +370,38 @@ async function main() {
     const ids: string[] = [];
     for (let i = 0; i < PATIENT_COUNT; i++) {
       const phone = patientPhones[i];
+      const { firstName, familyName, female } = patientName(i);
+      const email = mockEmail(i, firstName, familyName);
+      const cnp = mockCnp(i, female);
+      const dob = mockDob(i);
       const already = byPhone.get(phone);
       if (already) {
+        // Re-runs top up the columns 0053 added (name parts, email) and the
+        // now checksum-valid CNP — the phone guard alone would leave rows
+        // seeded before this migration permanently half-filled. full_name is
+        // left to the trigger.
+        await tx.execute(sql`
+          update tier2.patients
+          set first_name = ${firstName}, family_name = ${familyName},
+              email = coalesce(email, ${email}), cnp = ${cnp},
+              date_of_birth = coalesce(date_of_birth, ${dob}::date)
+          where id = ${already}
+        `);
         tally("patients", false);
         ids.push(already);
         continue;
       }
-      const { name, female } = patientName(i);
       const id = randomUUID();
       // App-generated id, NO RETURNING (see resolvePatient in
       // features/schedule/server/appointments.ts): under FORCE RLS,
       // INSERT ... RETURNING re-checks the SELECT policy (patient_visible),
       // which cannot see the row inside its own insert statement.
       await tx.execute(sql`
-        insert into tier2.patients (id, full_name, phone, cnp, date_of_birth, created_by_practice_id)
-        values (${id}, ${name}, ${phone}, ${mockCnp(i, female)}, ${mockDob(i)}, ${practiceId})
+        insert into tier2.patients
+          (id, first_name, family_name, full_name, phone, email, cnp,
+           date_of_birth, created_by_practice_id)
+        values (${id}, ${firstName}, ${familyName}, ${`${firstName} ${familyName}`},
+                ${phone}, ${email}, ${cnp}, ${dob}, ${practiceId})
       `);
       tally("patients", true);
       ids.push(id);
@@ -475,6 +515,70 @@ async function main() {
     }
   }
 
+  // ── Step 6b: four extra appointments TODAY for the founder ────────────────
+  // The generated grid gives each physician at most one slot per day, which
+  // leaves the Azi page too thin to work with. These fill the founder's day
+  // at fixed times, guarded on (physicianId, startsAt) so re-runs add none.
+  const TODAY_SLOTS = [
+    { hour: 8, minute: 30, status: "confirmed" as const },
+    { hour: 11, minute: 0, status: "booked" as const },
+    { hour: 13, minute: 30, status: "confirmed" as const },
+    { hour: 16, minute: 30, status: "booked" as const },
+  ];
+  const takenToday = new Set(
+    existingAppts
+      .filter(
+        (a) =>
+          a.physicianId === founderMemberId &&
+          new Date(a.startsAt).toDateString() === todayMidnight.toDateString(),
+      )
+      .map((a) => new Date(a.startsAt).getTime()),
+  );
+
+  for (let i = 0; i < TODAY_SLOTS.length; i++) {
+    const slot = TODAY_SLOTS[i];
+    const startsAt = new Date(todayMidnight);
+    startsAt.setHours(slot.hour, slot.minute, 0, 0);
+    if (takenToday.has(startsAt.getTime())) {
+      tally("today appointments", false);
+      continue;
+    }
+    // Patients from the far end of the pool, so these do not collide with the
+    // (d, p) -> patientIndex mapping the generated grid uses.
+    const patientRef = patientIds[(PATIENT_COUNT - 1 - i + PATIENT_COUNT) % PATIENT_COUNT];
+    const vtIndex = i % visitTypeDefs.length;
+    const endsAt = new Date(
+      startsAt.getTime() + visitTypeDefs[vtIndex].durationMin * 60_000,
+    );
+    try {
+      const [row] = await db1
+        .insert(appointments)
+        .values({
+          practiceId,
+          physicianId: founderMemberId,
+          visitTypeId: visitTypeIds[vtIndex],
+          patientRef,
+          startsAt,
+          endsAt,
+          status: slot.status,
+          channel: CHANNELS[i % CHANNELS.length],
+        })
+        .returning({ id: appointments.id });
+      tally("today appointments", true);
+      allAppts.push({
+        id: row.id,
+        physicianId: founderMemberId,
+        startsAt,
+        status: slot.status,
+        patientRef,
+      });
+    } catch (err) {
+      console.warn(
+        `  ! skipped today slot ${slot.hour}:${slot.minute}: ${(err as Error).message}`,
+      );
+    }
+  }
+
   // ── Step 7: visits + confirmed notes + a prescription, for a subset of the
   // founder's own completed past appointments (RLS-visible to the founder). ─
   const founderCompletedPast = allAppts
@@ -564,6 +668,105 @@ async function main() {
       }
     }
   });
+
+  // ── Step 7b: two draft_ready visits per physician ─────────────────────────
+  // The "schițe în așteptare" the review queue is built around (TASK-043).
+  // Each needs the full pipeline output the review surface reads: a visit in
+  // draft_ready with draft_ready_at stamped (the queue's ordering key), a
+  // transcript carrying the REDACTED text, and a note_drafts row whose fields
+  // use the extraction shape {value, confidence, evidence, status}.
+  //
+  // Idempotent on the visit's appointment_id, exactly like Step 7.
+  const DRAFT_SEEDS = [
+    {
+      motiv: "Pacientul acuză palpitații intermitente de aproximativ două săptămâni.",
+      transcript:
+        "Bună ziua. De vreo două săptămâni am palpitații care vin și trec, mai ales seara. Nu am dureri în piept. Tensiunea măsurată acasă a fost 138 cu 85.",
+      tensiune: "138",
+      diagnostic: ["fibrilație atrială"],
+      tratament: [{ drug: "Bisoprolol", dose: "5mg", frequency: "1x/zi", duration: "30 zile" }],
+    },
+    {
+      motiv: "Control periodic; pacientul raportează oboseală la efort moderat.",
+      transcript:
+        "Am venit la control. Mă obosesc mai repede când urc scările. În rest mă simt bine, îmi iau tratamentul zilnic.",
+      tensiune: "145",
+      diagnostic: ["hipertensiune arterială"],
+      tratament: [{ drug: "Enalapril", dose: "10mg", frequency: "1x/zi", duration: "30 zile" }],
+    },
+  ];
+  const extracted = (value: unknown, evidence: string | null) => ({
+    value,
+    confidence: 0.88,
+    evidence,
+    status: "pending",
+  });
+
+  for (const physicianId of physicianIds) {
+    const physicianCtx: PracticeContext = {
+      ...founderCtx,
+      memberId: physicianId,
+      isAdmin: physicianId === founderMemberId,
+      clerkUserId:
+        physicianId === founderMemberId ? FOUNDER_CLERK_ID : PHYSICIAN2_CLERK_ID,
+    };
+    // Their own past appointments that have no visit yet — Step 7 already
+    // consumed some of the founder's for confirmed notes.
+    const candidates = allAppts
+      .filter((a) => a.physicianId === physicianId && a.startsAt < now)
+      .sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime());
+
+    await runWithPracticeContext(physicianCtx, async (tx) => {
+      let made = 0;
+      for (const appt of candidates) {
+        if (made >= DRAFT_SEEDS.length) break;
+        const taken = await rows<{ id: string }>(
+          tx,
+          sql`select id from tier2.visits where appointment_id = ${appt.id}`,
+        );
+        if (taken.length > 0) continue;
+
+        const seed = DRAFT_SEEDS[made];
+        const readyAt = new Date(appt.startsAt.getTime() + 45 * 60_000);
+        const visitId = randomUUID();
+        await tx.execute(sql`
+          insert into tier2.visits
+            (id, practice_id, physician_id, patient_id, appointment_id,
+             note_template_version_id, status, started_at, ended_at, draft_ready_at)
+          values (${visitId}, ${practiceId}, ${physicianId}, ${appt.patientRef}, ${appt.id},
+                  ${clinicalNoteForm.versionId}, 'draft_ready',
+                  ${appt.startsAt.toISOString()}, ${appt.startsAt.toISOString()},
+                  ${readyAt.toISOString()})
+        `);
+
+        const transcriptId = randomUUID();
+        await tx.execute(sql`
+          insert into tier2.transcripts
+            (id, visit_id, practice_id, physician_id, raw_text, redacted_text, redaction_map)
+          values (${transcriptId}, ${visitId}, ${practiceId}, ${physicianId},
+                  ${seed.transcript}, ${seed.transcript}, '[]'::jsonb)
+        `);
+
+        const fields = {
+          motiv_prezentare: extracted(seed.motiv, seed.transcript.slice(0, 60)),
+          tensiune_arteriala: extracted(seed.tensiune, seed.transcript.slice(-40)),
+          diagnostic: extracted(seed.diagnostic, seed.transcript.slice(0, 50)),
+          tratament: extracted(seed.tratament, null),
+          observatii: extracted(null, null),
+        };
+        await tx.execute(sql`
+          insert into tier2.note_drafts
+            (visit_id, practice_id, physician_id, transcript_id, fields)
+          values (${visitId}, ${practiceId}, ${physicianId}, ${transcriptId},
+                  ${JSON.stringify(fields)}::jsonb)
+          on conflict (visit_id) do nothing
+        `);
+        tally("draft visits", true);
+        made++;
+      }
+      for (let i = made; i < DRAFT_SEEDS.length; i++) tally("draft visits", false);
+    });
+  }
 
   // ── Step 8: WhatsApp conversations (practice-scoped) ──────────────────────
   const CONVO_MESSAGES = [

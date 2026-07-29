@@ -20,7 +20,6 @@ export default function robots(): MetadataRoute.Robots {
           "/appointments",
           "/forms",
           "/reports",
-          "/settings",
           "/onboarding",
           "/notifications",
           "/medications",

@@ -23,10 +23,11 @@ import {
 import { notify } from "@/lib/toast";
 
 // Capture entry point (TASK-034): pick the visit type — its note template
-// version is snapshotted by startCapture — then land on /visits/[id] in
-// capture mode. The audio-consent gate is enforced server-side inside the
-// startCapture transaction (TASK-033); the inline warning here just saves
-// the physician a round-trip when consent is visibly missing.
+// version is snapshotted by startCapture — then land in the patient record's
+// history tab in capture mode. The audio-consent gate is enforced
+// server-side inside the startCapture transaction (TASK-033); the inline
+// warning here just saves the physician a round-trip when consent is
+// visibly missing.
 
 export type VisitTypeOption = {
   id: string;
@@ -60,7 +61,10 @@ export function StartVisitButton({
         notify.error(result.error.message);
         return;
       }
-      router.push(`/visits/${result.data.visitId}`);
+      // Straight into the patient record's history tab — /visits/[id] only
+      // redirects here anyway, and skipping it keeps the patient's identity
+      // header on screen for the whole consultation.
+      router.push(`/patients/${patientId}?visit=${result.data.visitId}`);
     } catch {
       notify.error(
         "Consultația nu a putut fi pornită — verificați conexiunea și reîncercați.",

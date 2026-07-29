@@ -91,8 +91,8 @@ export function TriageKeywordsCard({
   }
 
   return (
-    <section className="grid gap-5 border border-border-muted bg-card p-6">
-      <div className="grid gap-1">
+    <section className="flex h-full min-h-0 flex-col gap-5 border border-border-muted bg-card p-6">
+      <div className="grid shrink-0 gap-1">
         <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
           Cuvinte-cheie de urgență
         </h2>
@@ -103,7 +103,7 @@ export function TriageKeywordsCard({
         </p>
       </div>
 
-      <div className="grid gap-2">
+      <div className="grid shrink-0 gap-2">
         <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
           Adăugate de cabinet ({extras.length})
         </p>
@@ -148,15 +148,18 @@ export function TriageKeywordsCard({
         </form>
       </div>
 
-      <div className="grid gap-2">
-        <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
+      {/* Only the chips scroll — the count and the safety warning above them
+          must stay visible while you disable defaults, since that warning is
+          the whole reason the action has friction. */}
+      <div className="flex min-h-0 flex-1 flex-col gap-2">
+        <p className="shrink-0 font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
           Lista implicită ({seeded.length})
         </p>
-        <p className="text-sm text-warning">
+        <p className="shrink-0 text-sm text-warning">
           Dezactivarea unui cuvânt implicit reduce acoperirea de siguranță —
           mesajele care îl conțin nu vor mai fi tratate ca urgențe.
         </p>
-        <ul className="flex flex-wrap gap-2">
+        <ul className="flex min-h-0 flex-1 flex-wrap content-start gap-2 overflow-y-auto pr-1">
           {seeded.map(({ keyword }) => {
             const isRemoved = removed.has(keyword);
             return (

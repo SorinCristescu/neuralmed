@@ -38,9 +38,12 @@ function headlineFrom(fields: Record<string, unknown>): string | null {
   return null;
 }
 
+// `limit` defaults to the 3-visit capture brief; the patient record's
+// Fișa medicală / Tratamente tabs pass a larger one to show the whole
+// confirmed history from the same query, RLS and audit path.
 export async function getPreVisitBriefForContext(
   ctx: PracticeContext,
-  params: { patientId: string },
+  params: { patientId: string; limit?: number },
 ): Promise<PreVisitBrief> {
   const rows = await runWithAuditedPracticeContext(
     ctx,
@@ -65,7 +68,7 @@ export async function getPreVisitBriefForContext(
           and n.practice_id = ${ctx.practiceId}
           and n.physician_id = ${ctx.memberId}
         order by n.confirmed_at desc
-        limit ${BRIEF_VISITS}
+        limit ${params.limit ?? BRIEF_VISITS}
       `)) as unknown as {
         confirmed_at: string | Date;
         fields: Record<string, unknown>;

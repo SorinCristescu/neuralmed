@@ -11,9 +11,12 @@ export const metadata = { title: "Pacienți" };
 export default async function PatientsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; page?: string }>;
 }) {
-  const [{ q }, ctx] = await Promise.all([searchParams, getPracticeContext()]);
+  const [{ q, page }, ctx] = await Promise.all([
+    searchParams,
+    getPracticeContext(),
+  ]);
 
   if (!canClinical(ctx)) {
     return (
@@ -25,17 +28,27 @@ export default async function PatientsPage({
     );
   }
 
-  const result = await listPatients({ q: q || undefined });
+  // A page number outside 1..∞ (hand-edited URL) falls back to the first page
+  // rather than erroring — the list is a browse surface, not a form.
+  const pageNumber = Math.max(1, Number(page) || 1);
+  const result = await listPatients({ q: q || undefined, page: pageNumber });
   // A failure must not masquerade as the empty state — error.tsx shows the
   // retry banner (PRD § UI/UX Patients states).
   if (!result.ok) throw new Error(result.error.message);
-  const patients = result.data.patients;
-  const hasMore = result.data.nextCursor != null;
 
   return (
-    <main className="flex flex-1 flex-col overflow-y-auto">
-      <div className="p-8">
-        <PatientsView patients={patients} q={q ?? ""} hasMore={hasMore} />
+    // The list owns its own scrolling (sticky toolbar + sticky table header),
+    // so this column must NOT scroll — otherwise the page scrolls the whole
+    // table out from under them.
+    <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col p-8">
+        <PatientsView
+          patients={result.data.patients}
+          q={q ?? ""}
+          page={result.data.page}
+          pageSize={result.data.pageSize}
+          total={result.data.total}
+        />
       </div>
     </main>
   );

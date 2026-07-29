@@ -130,7 +130,7 @@ export function InvoiceTable({ invoices }: { invoices: InvoiceRow[] }) {
                         </NMButton>
                       )}
                       <a
-                        href={`/settings/invoicing/${inv.id}/pdf`}
+                        href={`/invoices/${inv.id}/pdf`}
                         target="_blank"
                         rel="noopener"
                         className="border border-border px-3 py-1.5 text-xs font-medium hover:bg-primary hover:text-white"

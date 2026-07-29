@@ -6,8 +6,16 @@ import { useRouter } from "next/navigation";
 import { useOrganization } from "@clerk/nextjs";
 import { Plus, Trash2 } from "lucide-react";
 
-import { useReportBreadcrumbTab } from "@/components/features/nav/breadcrumb-tabs";
-import { ReceptionPanel } from "@/components/features/reception/ReceptionPanel";
+import { useReportBreadcrumbTrail } from "@/components/features/nav/breadcrumb-tabs";
+import {
+  InvoicingSettings,
+  ReceptionSettings,
+} from "@/components/features/settings/panels";
+import {
+  getInvoices,
+  getUnbilledVisits,
+} from "@/features/billing/server/invoiceActions";
+import { getTriageSettings } from "@/features/reception/server/actions";
 import { readClerkError } from "@/components/features/org/create-cabinet-form";
 import { DeclarePhysicianDialog } from "@/components/features/org/DeclarePhysicianDialog";
 import { NMButton } from "@/components/nm/button";
@@ -78,7 +86,13 @@ const TAB_LABELS: Record<string, string> = {
   "date-organizatie": "Date organizație",
   membri: "Membri",
   receptie: "Recepție",
+  facturi: "Facturi",
 };
+
+type Invoices = Extract<Awaited<ReturnType<typeof getInvoices>>, { ok: true }>;
+type Unbilled = Awaited<ReturnType<typeof getUnbilledVisits>>;
+
+type Triage = NonNullable<Awaited<ReturnType<typeof getTriageSettings>>>;
 
 // A membership carries a single Clerk role, but the owner is a composite
 // (physician + admin); expand it so every effective role shows as its own
@@ -303,7 +317,19 @@ function MemberRow({
 // Cabinet business profile (specialty + contact/postal address) on
 // tier1.practices. View-only for non-admins; admins edit and save. Loads its
 // own data so the page's Clerk-driven name/logo block stays independent.
-function CabinetProfileForm() {
+// `header` and `onSaveHeader` let the page fold the organisation identity
+// (logo + name, which live in Clerk) into THIS form, so the whole tab saves
+// with one button. The header saves first: if renaming fails there is no
+// point writing the cabinet columns.
+function CabinetProfileForm({
+  header,
+  onSaveHeader,
+  headerValid = true,
+}: {
+  header?: React.ReactNode;
+  onSaveHeader?: () => Promise<boolean>;
+  headerValid?: boolean;
+} = {}) {
   const [profile, setProfile] = React.useState<CabinetProfile | null>(null);
   const [saving, setSaving] = React.useState(false);
 
@@ -326,6 +352,7 @@ function CabinetProfileForm() {
     setProfile((cur) => (cur ? { ...cur, ...p } : cur));
 
   const canSubmit =
+    headerValid &&
     isValidRoPhone(profile.phone) &&
     /^\S+@\S+\.\S+$/.test(profile.email) &&
     profile.city.trim().length >= 2 &&
@@ -335,6 +362,10 @@ function CabinetProfileForm() {
     e.preventDefault();
     if (!profile || saving || !canSubmit) return;
     setSaving(true);
+    if (onSaveHeader && !(await onSaveHeader())) {
+      setSaving(false);
+      return;
+    }
     try {
       const result = await updateCabinetProfile({
         specialty: profile.specialty as SpecialtyValue,
@@ -356,10 +387,8 @@ function CabinetProfileForm() {
   }
 
   return (
-    <form onSubmit={handleSave} className="grid gap-4 border-t border-border-muted pt-6">
-      <h2 className="font-sans text-xl font-semibold tracking-tight">
-        Datele cabinetului
-      </h2>
+    <form onSubmit={handleSave} className="grid gap-4">
+      {header}
 
       <div className="grid gap-2">
         <NMLabel htmlFor="cab-specialty">Specialitatea principală</NMLabel>
@@ -439,7 +468,13 @@ function CabinetProfileForm() {
 
       {editable && (
         <div>
-          <NMButton type="submit" disabled={saving || !canSubmit}>
+          {/* Same as the Recepție / Asistent saves: sm, content-width. */}
+          <NMButton
+            type="submit"
+            size="sm"
+            disabled={saving || !canSubmit}
+            className="w-fit"
+          >
             {saving ? "Se salvează…" : "Salvează"}
           </NMButton>
         </div>
@@ -494,6 +529,37 @@ export default function OrganizationPage() {
   }, [refreshTeam]);
 
   const [tab, setTab] = React.useState("date-organizatie");
+  // Recepție lives here (it is how the practice answers). This page is a
+  // client component, so the keyword list comes through the same server
+  // action the settings hub used; null simply drops the keyword column.
+  // Facturi moved here when the Setări surface was removed — practice
+  // invoices are organisation records. Both reads gate themselves, so a
+  // caller without the capability simply never gets the tab.
+  const [invoices, setInvoices] = React.useState<Invoices | null>(null);
+  const [unbilled, setUnbilled] = React.useState<Unbilled>({ ok: false } as Unbilled);
+  React.useEffect(() => {
+    let live = true;
+    void getInvoices()
+      .then((r) => live && r.ok && setInvoices(r))
+      .catch(() => undefined);
+    void getUnbilledVisits()
+      .then((r) => live && setUnbilled(r))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const [triage, setTriage] = React.useState<Triage | null>(null);
+  React.useEffect(() => {
+    let live = true;
+    void getTriageSettings()
+      .then((t) => live && setTriage(t))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
   const [name, setName] = React.useState<string | null>(null);
   const [inviteEmail, setInviteEmail] = React.useState("");
   const [inviteRole, setInviteRole] = React.useState<string>("physician");
@@ -509,7 +575,7 @@ export default function OrganizationPage() {
   const [inviteOpen, setInviteOpen] = React.useState(false);
   const logoInputRef = React.useRef<HTMLInputElement>(null);
 
-  useReportBreadcrumbTab(TAB_LABELS[tab] ?? null);
+  useReportBreadcrumbTrail(TAB_LABELS[tab]);
 
   if (!isLoaded || !organization) {
     return (
@@ -523,18 +589,19 @@ export default function OrganizationPage() {
 
   const displayName = name ?? organization.name;
 
-  async function handleRename(e: React.FormEvent) {
-    e.preventDefault();
-    if (!organization || pending) return;
-    setPending(true);
+  // Called by the cabinet form's single submit. Returns false to abort the
+  // rest of the save. Skips the Clerk round-trip when the name is unchanged,
+  // so saving only cabinet fields does not touch the organisation.
+  async function saveOrganizationName(): Promise<boolean> {
+    if (!organization) return false;
+    if (displayName.trim() === organization.name) return true;
     try {
       await organization.update({ name: displayName });
-      notify.success("Numele organizației a fost actualizat.");
       router.refresh();
+      return true;
     } catch (err) {
       notify.error(readClerkError(err));
-    } finally {
-      setPending(false);
+      return false;
     }
   }
 
@@ -638,6 +705,9 @@ export default function OrganizationPage() {
             </NMTabsTrigger>
             <NMTabsTrigger value="membri">Membri</NMTabsTrigger>
             <NMTabsTrigger value="receptie">Recepție</NMTabsTrigger>
+            {invoices && (
+              <NMTabsTrigger value="facturi">Facturi</NMTabsTrigger>
+            )}
           </NMTabsList>
         </div>
 
@@ -683,28 +753,20 @@ export default function OrganizationPage() {
               />
             </div>
 
-            <form onSubmit={handleRename} className="grid gap-3">
-              <NMField label="Numele organizației" htmlFor="acc-name">
-                <NMInput
-                  id="acc-name"
-                  value={displayName}
-                  disabled={!canManage}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </NMField>
-              {canManage && (
-                <div>
-                  <NMButton
-                    type="submit"
-                    disabled={pending || displayName.trim().length === 0}
-                  >
-                    Salvează
-                  </NMButton>
-                </div>
-              )}
-            </form>
-
-            <CabinetProfileForm />
+            <CabinetProfileForm
+              headerValid={displayName.trim().length > 0}
+              onSaveHeader={saveOrganizationName}
+              header={
+                <NMField label="Numele organizației" htmlFor="acc-name">
+                  <NMInput
+                    id="acc-name"
+                    value={displayName}
+                    disabled={!canManage}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </NMField>
+              }
+            />
           </section>
         </NMTabsContent>
 
@@ -944,15 +1006,19 @@ export default function OrganizationPage() {
 
         <NMTabsContent
           value="receptie"
-          className="flex flex-col gap-6 p-8 pt-6 [&>section:first-of-type]:border-t-0 [&>section:first-of-type]:pt-0"
+          className="flex min-h-0 flex-1 flex-col p-8 pt-6"
         >
-          <section className="grid max-w-2xl gap-4">
-            <h2 className="font-sans text-xl font-semibold tracking-tight">
-              Recepție
-            </h2>
-            <ReceptionPanel />
-          </section>
+          <ReceptionSettings triage={triage} />
         </NMTabsContent>
+
+        {invoices && (
+          <NMTabsContent
+            value="facturi"
+            className="flex flex-col gap-6 p-8 pt-6"
+          >
+            <InvoicingSettings invoices={invoices} unbilled={unbilled} />
+          </NMTabsContent>
+        )}
       </NMTabs>
     </main>
   );

@@ -227,10 +227,8 @@ export function ConsentsCard({
   }
 
   return (
+    // No heading — this renders inside the "Consimțăminte" tab, which names it.
     <section className="grid gap-2">
-      <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
-        Consimțăminte
-      </h2>
       <ul className="grid gap-px border border-border-muted bg-border-muted">
         {CONSENT_KINDS.map((kind) => {
           const current = byKind.get(kind);
