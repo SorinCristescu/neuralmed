@@ -1,12 +1,25 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+
+import { ageYears } from "@/lib/age";
 import { and, asc, eq } from "drizzle-orm";
 
 import { ConsentsCard } from "@/components/features/patients/ConsentDialog";
+import {
+  MedicalRecordPanel,
+  TreatmentsPanel,
+} from "@/components/features/patients/ClinicalPanels";
+import { PatientTabs } from "@/components/features/patients/PatientTabs";
+import { VisitSurface } from "@/components/features/scribe/VisitSurface";
 import { LabResultsPanel } from "@/components/features/lab/LabResultsPanel";
-import { listPatientLabResults } from "@/features/lab/server/actions";
+import {
+  listLabDocuments,
+  listPatientLabResults,
+} from "@/features/lab/server/actions";
 import { getForeignSummaries } from "@/features/portability/server/actions";
 import { StartVisitButton } from "@/components/features/scribe/StartVisitButton";
+import { listCalendarDataForContext } from "@/features/schedule/server/appointments";
+import { getPreVisitBrief } from "@/features/scribe/server/actions";
 import {
   getPatient,
   listPublishedConsentTemplates,
@@ -47,10 +60,16 @@ function Field({ label, value }: { label: string; value: string | null }) {
 
 export default async function PatientPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ visit?: string; manual?: string }>;
 }) {
-  const [{ id }, ctx] = await Promise.all([params, getPracticeContext()]);
+  const [{ id }, { visit: selectedVisitId, manual }, ctx] = await Promise.all([
+    params,
+    searchParams,
+    getPracticeContext(),
+  ]);
   if (!canClinical(ctx)) notFound();
 
   const [result, templatesResult] = await Promise.all([
@@ -72,9 +91,19 @@ export default async function PatientPage({
   const labResults = isPhysicianView
     ? await listPatientLabResults({ patientId: id }).catch(() => null)
     : null;
+  // Uploaded lab documents (0056) — same physician-only scope, best-effort.
+  const labDocuments = isPhysicianView
+    ? await listLabDocuments({ patientId: id }).catch(() => null)
+    : null;
   // Cross-org summaries (W6) — dark until PORTABILITY_ENABLED.
   const foreign = isPhysicianView
     ? await getForeignSummaries({ patientId: id }).catch(() => null)
+    : null;
+  // Confirmed-notes history behind the Fișa medicală / Tratamente tabs. Same
+  // physician-scoped source as the capture brief, just the whole history
+  // rather than the last three. Best-effort: the record must still render.
+  const history = isPhysicianView
+    ? await getPreVisitBrief({ patientId: id, limit: 200 }).catch(() => null)
     : null;
   const [physicianRows, visitTypeRows] = await Promise.all([
     db1
@@ -103,23 +132,185 @@ export default async function PatientPage({
     (c) => c.kind === "audio_recording" && !c.revokedAt,
   );
 
+  // A consultation is offered only when the patient is actually due in today
+  // — a record opened to read history should not invite a recording. A
+  // cancelled or already-closed slot does not count as due.
+  const dayStart = new Date();
+  dayStart.setHours(0, 0, 0, 0);
+  const dayEnd = new Date(dayStart);
+  dayEnd.setDate(dayEnd.getDate() + 1);
+  const today = isPhysicianView
+    ? await listCalendarDataForContext(ctx, {
+        from: dayStart,
+        to: dayEnd,
+      }).catch(() => null)
+    : null;
+  const hasAppointmentToday =
+    today?.ok === true &&
+    today.appointments.some(
+      (a) =>
+        a.patientRef === patient.id &&
+        (a.status === "booked" || a.status === "confirmed"),
+    );
+
+  // Panels are built here (server) and handed to the client tab shell, so the
+  // clinical data never has to travel through a client component that would
+  // not otherwise receive it.
+  const consentsPanel = (
+    <ConsentsCard
+      patientId={patient.id}
+      consents={consents}
+      templates={templates}
+    />
+  );
+
+  // Lab results (W2 + TASK-094): physician-only clinical content. A physician
+  // whose lab read failed still gets the tab, with the panel's own empty
+  // state — only a non-physician loses it entirely.
+  const labsPanel =
+    isPhysicianView && labResults?.ok ? (
+      <LabResultsPanel
+        patientId={patient.id}
+        initialResults={labResults.results}
+        initialDocuments={
+          labDocuments?.ok ? labDocuments.documents : []
+        }
+      />
+    ) : null;
+
+  // Both read confirmed notes, which RLS scopes to the treating physician —
+  // so like Analize they are omitted for everyone else rather than shown empty.
+  const recordPanel = history?.ok ? (
+    <MedicalRecordPanel brief={history.data} />
+  ) : null;
+  const treatmentsPanel = history?.ok ? (
+    <TreatmentsPanel brief={history.data} />
+  ) : null;
+
+  // A consultation opens INSIDE this record (?visit=<id>) instead of on a page
+  // of its own, so the patient's identity header and tabs stay on screen.
+  // Only a visit belonging to this patient AND owned by the viewing physician
+  // can be opened — the same rule that decides whether its row is a link, so a
+  // hand-edited URL cannot reach someone else's consultation.
+  const selectedVisit =
+    selectedVisitId && isPhysicianView
+      ? (visits.find(
+          (v) => v.id === selectedVisitId && v.physicianId === ctx.memberId,
+        ) ?? null)
+      : null;
+  const visitLabel = selectedVisit
+    ? formatAppTime(selectedVisit.startedAt ?? selectedVisit.createdAt)
+    : null;
+
+  // History lists FINISHED consultations only: confirmed (signed off) and
+  // manual (documented without the pipeline). Anything still in flight —
+  // recording, processing, or a draft awaiting review — is work, not record,
+  // and lives in the dashboard review queue until it lands.
+  //
+  // NOTE this filters the DISPLAY list only. `selectedVisit` above still
+  // resolves against every visit, so ?visit=<id> keeps working for the
+  // in-progress capture StartVisitButton navigates straight into.
+  const historyVisits = visits.filter(
+    (v) => v.status === "confirmed" || v.status === "manual",
+  );
+
+  const visitsPanel = selectedVisit ? (
+    <VisitSurface
+      visitId={selectedVisit.id}
+      manual={manual === "1"}
+      backHref={`/patients/${patient.id}`}
+    />
+  ) : (
+    <div className="grid gap-6">
+      {/* Istoric extern cu consimțământ (W6): foreign summaries under a
+          live patient grant — read-only, summaries only. */}
+      {foreign?.ok && foreign.summaries.length > 0 && (
+        <section className="grid gap-3 border border-border-muted bg-card p-6">
+          <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
+            Istoric extern (cu consimțământul pacientului)
+          </h2>
+          <ul className="grid gap-2">
+            {foreign.summaries.map((s, i) => (
+              <li
+                key={i}
+                className="grid gap-0.5 border border-border-muted p-3"
+              >
+                <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
+                  {s.grantorPracticeName} ·{" "}
+                  {new Date(s.createdAt).toLocaleDateString("ro-RO")}
+                </p>
+                <p className="text-sm">{s.summary}</p>
+              </li>
+            ))}
+          </ul>
+          <p className="text-[11px] text-faint">
+            Doar rezumate aprobate de medicul emitent; accesul este acordat și
+            revocabil de pacient, iar fiecare citire este auditată.
+          </p>
+        </section>
+      )}
+
+      {/* No heading here — the tab label already names this panel. */}
+      <section className="grid gap-2">
+        {historyVisits.length === 0 ? (
+          <p className="border border-dashed border-border-muted p-8 text-center font-mono text-xs uppercase tracking-[0.04em] text-faint">
+            Nicio consultație încheiată încă — apar aici după confirmare.
+          </p>
+        ) : (
+          <ul className="grid gap-px border border-border-muted bg-border-muted">
+            {historyVisits.map((v) => {
+              const body = (
+                <>
+                  <span className="min-w-0">
+                    <span className="block truncate font-mono text-sm text-foreground">
+                      {formatAppTime(v.startedAt ?? v.createdAt)}
+                    </span>
+                    <span className="block font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
+                      {physicianName.get(v.physicianId) ?? "Medic"}
+                    </span>
+                  </span>
+                  <span className="inline-block shrink-0 bg-surface-card px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
+                    {VISIT_STATUS_LABELS[v.status] ?? v.status}
+                  </span>
+                </>
+              );
+              // The visit surface is physician-scoped (getDraft checks
+              // physician_id) — only the owning physician gets a link.
+              const linked = isPhysicianView && v.physicianId === ctx.memberId;
+              return (
+                <li key={v.id} className="bg-card">
+                  {linked ? (
+                    <Link
+                      href={`/patients/${patient.id}?visit=${v.id}`}
+                      className="flex items-center justify-between gap-4 p-4 transition-colors duration-150 hover:bg-surface-card"
+                    >
+                      {body}
+                    </Link>
+                  ) : (
+                    <div className="flex items-center justify-between gap-4 p-4">
+                      {body}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+
   return (
     <main className="flex flex-1 flex-col overflow-y-auto">
-      <div className="grid max-w-3xl gap-8 p-8">
-        <header className="grid gap-4">
-          <div className="flex items-start justify-between gap-4">
-            <h1 className="font-sans text-2xl font-bold tracking-tight">
-              {patient.fullName}
-            </h1>
-            {isPhysicianView && (
-              <StartVisitButton
-                patientId={patient.id}
-                visitTypes={visitTypeRows}
-                hasAudioConsent={hasAudioConsent}
-              />
-            )}
-          </div>
-          <dl className="grid grid-cols-2 gap-4 border border-border-muted bg-card p-4 sm:grid-cols-4">
+      <div className="grid gap-6 p-8">
+        {/* Name and demographics share one row, so the identity check a
+            clinician makes before a consultation is a single glance. The
+            visit action lives on the tab row below, not here. */}
+        <header className="flex min-w-0 flex-wrap items-center gap-x-8 gap-y-3">
+          <h1 className="font-sans text-2xl font-bold tracking-tight">
+            {patient.fullName}
+          </h1>
+          <dl className="flex flex-wrap items-center gap-x-8 gap-y-3">
             <Field label="Telefon" value={patient.phone} />
             <Field label="Email" value={patient.email} />
             <Field
@@ -130,98 +321,36 @@ export default async function PatientPage({
                   : null
               }
             />
+            <Field
+              label="Vârsta"
+              value={
+                ageYears(patient.dateOfBirth) !== null
+                  ? `${ageYears(patient.dateOfBirth)} ani`
+                  : null
+              }
+            />
             <Field label="CNP" value={patient.cnp} />
           </dl>
         </header>
 
-        <ConsentsCard
-          patientId={patient.id}
-          consents={consents}
-          templates={templates}
+        <PatientTabs
+          patientName={patient.fullName}
+          visitLabel={visitLabel}
+          action={
+            isPhysicianView && hasAppointmentToday ? (
+              <StartVisitButton
+                patientId={patient.id}
+                visitTypes={visitTypeRows}
+                hasAudioConsent={hasAudioConsent}
+              />
+            ) : null
+          }
+          consents={consentsPanel}
+          record={recordPanel}
+          treatments={treatmentsPanel}
+          labs={labsPanel}
+          visits={visitsPanel}
         />
-
-        {/* Lab results (W2 + TASK-094): physician-only clinical content. */}
-        {isPhysicianView && labResults?.ok && (
-          <LabResultsPanel
-            patientId={patient.id}
-            initialResults={labResults.results}
-          />
-        )}
-
-        {/* Istoric extern cu consimțământ (W6): foreign summaries under a
-            live patient grant — read-only, summaries only. */}
-        {foreign?.ok && foreign.summaries.length > 0 && (
-          <section className="grid gap-3 border border-border-muted bg-card p-6">
-            <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
-              Istoric extern (cu consimțământul pacientului)
-            </h2>
-            <ul className="grid gap-2">
-              {foreign.summaries.map((s, i) => (
-                <li key={i} className="grid gap-0.5 border border-border-muted p-3">
-                  <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
-                    {s.grantorPracticeName} ·{" "}
-                    {new Date(s.createdAt).toLocaleDateString("ro-RO")}
-                  </p>
-                  <p className="text-sm">{s.summary}</p>
-                </li>
-              ))}
-            </ul>
-            <p className="text-[11px] text-faint">
-              Doar rezumate aprobate de medicul emitent; accesul este acordat
-              și revocabil de pacient, iar fiecare citire este auditată.
-            </p>
-          </section>
-        )}
-
-        <section className="grid gap-2">
-          <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
-            Istoric vizite
-          </h2>
-          {visits.length === 0 ? (
-            <p className="border border-dashed border-border-muted p-8 text-center font-mono text-xs uppercase tracking-[0.04em] text-faint">
-              Nicio vizită încă — prima consultație apare aici.
-            </p>
-          ) : (
-            <ul className="grid gap-px border border-border-muted bg-border-muted">
-              {visits.map((v) => {
-                const body = (
-                  <>
-                    <span className="min-w-0">
-                      <span className="block truncate font-mono text-sm text-foreground">
-                        {formatAppTime(v.startedAt ?? v.createdAt)}
-                      </span>
-                      <span className="block font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
-                        {physicianName.get(v.physicianId) ?? "Medic"}
-                      </span>
-                    </span>
-                    <span className="inline-block shrink-0 bg-surface-card px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
-                      {VISIT_STATUS_LABELS[v.status] ?? v.status}
-                    </span>
-                  </>
-                );
-                // The visit surface is physician-scoped (getDraft checks
-                // physician_id) — only the owning physician gets a link.
-                const linked = isPhysicianView && v.physicianId === ctx.memberId;
-                return (
-                  <li key={v.id} className="bg-card">
-                    {linked ? (
-                      <Link
-                        href={`/visits/${v.id}`}
-                        className="flex items-center justify-between gap-4 p-4 transition-colors duration-150 hover:bg-surface-card"
-                      >
-                        {body}
-                      </Link>
-                    ) : (
-                      <div className="flex items-center justify-between gap-4 p-4">
-                        {body}
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
       </div>
     </main>
   );

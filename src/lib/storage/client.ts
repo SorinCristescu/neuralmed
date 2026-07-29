@@ -43,3 +43,23 @@ export const FORM_UPLOADS_BUCKET = "form-uploads";
 // Raw medicines-source snapshots (XLSX/PDF) — the provenance record required
 // by docs/brief-medicines-db.md §11. Private bucket, created manually.
 export const MED_SNAPSHOTS_BUCKET = "med-snapshots";
+
+// Scanned/photographed lab reports (PDF/image) attached to patient records —
+// PHI. Private bucket; paths are {practiceId}/{patientId}/{documentId}.{ext}
+// and every read resolves through the RLS-guarded tier2.lab_documents row
+// (0056). Created lazily by ensureLabDocsBucket() on first upload.
+export const LAB_DOCS_BUCKET = "lab-documents";
+
+let labDocsBucketReady = false;
+
+// Idempotent create-if-missing, so no manual Supabase console step stands
+// between a fresh environment and the first upload. Private by default;
+// "already exists" is success.
+export async function ensureLabDocsBucket(): Promise<void> {
+  if (labDocsBucketReady) return;
+  const { error } = await storageAdmin.storage.createBucket(LAB_DOCS_BUCKET, {
+    public: false,
+  });
+  if (error && !/already exists/i.test(error.message)) throw error;
+  labDocsBucketReady = true;
+}

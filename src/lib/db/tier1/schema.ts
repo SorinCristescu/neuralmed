@@ -772,6 +772,18 @@ export const assistantConfig = tier1.table("assistant_config", {
     .notNull()
     .default("push_to_talk"),
   spokenPhi: boolean("spoken_phi").notNull().default(false),
+  // How the assistant addresses the doctor (0055) — stated, never inferred.
+  honorific: varchar("honorific", { length: 10 }).notNull().default("none"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Per-member notification routing (0054) — non-PHI. One jsonb blob per
+// member: which notification types reach which channels (in-app/push/spoken).
+// Read and written whole; defaults live in code (features/notifications/types).
+export const notificationPrefs = tier1.table("notification_prefs", {
+  memberId: uuid("member_id").primaryKey(),
+  prefs: jsonb("prefs").notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

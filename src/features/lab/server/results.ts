@@ -28,6 +28,14 @@ export type LabResultInput = {
   unit: string | null;
   referenceRange: string | null; // exactly as printed by the issuing lab
   note: string | null;
+  // Set by the extraction job (0057): the uploaded document this value was
+  // read from. Absent for manual entry.
+  sourceDocumentId?: string;
+  // Extraction keeps the bulletin's printed name as test_name even when a
+  // catalogue ref is linked: the fuzzy link is a SUGGESTION, and the doctor
+  // confirming a value must read what the lab printed, not what the matcher
+  // guessed. Manual entry (catalogue picked by a human) still denormalizes.
+  preservePrintedName?: boolean;
 };
 
 export async function addLabResultForContext(
@@ -44,7 +52,7 @@ export async function addLabResultForContext(
     if (rows.length === 0) {
       return failure("VALIDATION", "Analiza aleasă nu există în catalog.");
     }
-    testName = rows[0].name;
+    if (!input.preservePrintedName) testName = rows[0].name;
   }
   if (!testName) return failure("VALIDATION", "Numele analizei este obligatoriu.");
   if (!input.valueText.trim()) {
@@ -62,12 +70,14 @@ export async function addLabResultForContext(
       (await tx.execute(sql`
         insert into tier2.lab_results
           (practice_id, patient_id, physician_id, lab_test_ref, test_name,
-           performed_by_lab, collected_at, value_text, unit, reference_range, note)
+           performed_by_lab, collected_at, value_text, unit, reference_range,
+           note, source_document_id)
         values (${ctx.practiceId}, ${input.patientId}, ${ctx.memberId},
                 ${input.labTestRef}, ${testName},
                 ${input.performedByLab.trim()}, ${input.collectedAt}::date,
                 ${input.valueText.trim()}, ${input.unit?.trim() || null},
-                ${input.referenceRange?.trim() || null}, ${input.note?.trim() || null})
+                ${input.referenceRange?.trim() || null}, ${input.note?.trim() || null},
+                ${input.sourceDocumentId ?? null})
         returning id
       `)) as unknown as { id: string }[],
   );
