@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import type { PracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
 import { formTemplates, formTemplateVersions, visitTypes } from "@/lib/db/tier1/schema";
+import { readNoteFields } from "@/features/scribe/server/note-fields";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
 import { requireTier } from "@/lib/auth/requireTier";
 import { storageAdmin } from "@/lib/storage/client";
@@ -451,12 +452,12 @@ export async function getDraftForContext(
       resourceTable: "tier2.visits",
       resourceId: params.visitId,
     },
-    async (tx) =>
-      (await tx.execute(sql`
+    async (tx) => {
+      const base = (await tx.execute(sql`
         select v.id, v.patient_id, p.full_name, v.status,
                v.note_template_version_id, v.processing_error,
                v.started_at, v.ended_at,
-               d.id as draft_id, d.fields as draft_fields,
+               d.id as draft_id,
                d.created_at as draft_created_at,
                ir.responses as intake_responses,
                ir.template_version_id as intake_version_id
@@ -482,7 +483,14 @@ export async function getDraftForContext(
         draft_created_at: string | null;
         intake_responses: Record<string, unknown> | null;
         intake_version_id: string | null;
-      }[],
+      }[];
+      if (base.length === 0) return [];
+      // W4-c/d: field values come from tier2.visit_note_field.
+      const draft_fields = base[0].draft_id
+        ? await readNoteFields(tx, params.visitId)
+        : null;
+      return [{ ...base[0], draft_fields }];
+    },
   );
   if (rows.length === 0) {
     return failure("GONE", "Vizita nu există sau nu vă aparține.");

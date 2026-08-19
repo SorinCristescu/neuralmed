@@ -4,11 +4,17 @@ import { notFound } from "next/navigation";
 import { ageYears } from "@/lib/age";
 import { and, asc, eq } from "drizzle-orm";
 
+import { AllergyBanner } from "@/components/features/patients/AllergyBanner";
 import { ConsentsCard } from "@/components/features/patients/ConsentDialog";
+import { listAllergiesForPrescribing } from "@/features/patients/server/allergies";
 import {
   MedicalRecordPanel,
   TreatmentsPanel,
 } from "@/components/features/patients/ClinicalPanels";
+import { IssueDocumentDialog } from "@/components/features/documents/IssueDocumentDialog";
+import { NMButton } from "@/components/nm/button";
+import { IssuedDocumentsPanel } from "@/components/features/documents/IssuedDocumentsPanel";
+import { DeclarationReview } from "@/components/features/patients/DeclarationReview";
 import { PatientTabs } from "@/components/features/patients/PatientTabs";
 import { VisitSurface } from "@/components/features/scribe/VisitSurface";
 import { LabResultsPanel } from "@/components/features/lab/LabResultsPanel";
@@ -16,6 +22,12 @@ import {
   listLabDocuments,
   listPatientLabResults,
 } from "@/features/lab/server/actions";
+import { listDocumentOptionsForContext } from "@/features/documents/server/issue-flow";
+import { listIssuedDocumentsForContext } from "@/features/documents/server/issued";
+import {
+  listPendingProposals,
+  listUnconfirmedDeclarations,
+} from "@/features/patients/server/declarations-review";
 import { getForeignSummaries } from "@/features/portability/server/actions";
 import { StartVisitButton } from "@/components/features/scribe/StartVisitButton";
 import { listCalendarDataForContext } from "@/features/schedule/server/appointments";
@@ -178,10 +190,45 @@ export default async function PatientPage({
       />
     ) : null;
 
+  // W10-C2 — what the patient declared that nobody has acted on. Physician
+  // only, and best-effort: an unread proposal is bad, a blank record is worse.
+  const [proposals, unconfirmed] = isPhysicianView
+    ? await Promise.all([
+        listPendingProposals(ctx, patient.id).catch(() => []),
+        listUnconfirmedDeclarations(ctx, patient.id).catch(() => []),
+      ])
+    : [[], []];
+
+  // W7 — documents this practice ISSUED to the patient. Physician-only and
+  // best-effort, like the lab read: the record must still render if it fails.
+  const issuedDocuments = isPhysicianView
+    ? await listIssuedDocumentsForContext(ctx, patient.id).catch(() => null)
+    : null;
+  const documentsPanel =
+    isPhysicianView && issuedDocuments ? (
+      <IssuedDocumentsPanel documents={issuedDocuments} />
+    ) : null;
+
   // Both read confirmed notes, which RLS scopes to the treating physician —
   // so like Analize they are omitted for everyone else rather than shown empty.
   const recordPanel = history?.ok ? (
-    <MedicalRecordPanel brief={history.data} />
+    <div className="grid gap-6">
+      {/* Patient-declared items lead the medical record: they are the only
+          part of it waiting on the physician, and they reach prescribing
+          unconfirmed in the meantime (§10.3). */}
+      {(proposals.length > 0 || unconfirmed.length > 0) && (
+        <section className="grid gap-2">
+          <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
+            De la pacient
+          </h2>
+          <DeclarationReview
+            proposals={proposals}
+            declarations={unconfirmed}
+          />
+        </section>
+      )}
+      <MedicalRecordPanel brief={history.data} />
+    </div>
   ) : null;
   const treatmentsPanel = history?.ok ? (
     <TreatmentsPanel brief={history.data} />
@@ -214,12 +261,47 @@ export default async function PatientPage({
     (v) => v.status === "confirmed" || v.status === "manual",
   );
 
+  // Allergies ride ABOVE the visit surface rather than inside the review pane,
+  // so they are present during capture and during prescribing alike — §7 rule
+  // 7 asks for "every prescribing action", and the medication confirm buttons
+  // live on this same screen. Fetched server-side so the read is audited.
+  const allergies = isPhysicianView
+    ? await listAllergiesForPrescribing(ctx, patient.id)
+    : [];
+
+  // W7 — the catalogue for the issue dialog. Only fetched when a confirmed
+  // visit is open, because that is the only state a document can be issued
+  // from; a draft has no signed note to render.
+  const documentOptions =
+    selectedVisit && selectedVisit.status === "confirmed" && isPhysicianView
+      ? await listDocumentOptionsForContext(ctx).catch(() => null)
+      : null;
+
   const visitsPanel = selectedVisit ? (
-    <VisitSurface
-      visitId={selectedVisit.id}
-      manual={manual === "1"}
-      backHref={`/patients/${patient.id}`}
-    />
+    <div className="grid gap-6">
+      <AllergyBanner allergies={allergies} />
+      {/* Issuing sits ABOVE the visit surface, beside the allergy banner:
+          both are things the physician acts on with the consultation open,
+          and burying the action under a long review pane hides it. */}
+      {documentOptions && (
+        <div className="flex justify-end">
+          <IssueDocumentDialog
+            visitId={selectedVisit.id}
+            options={documentOptions}
+            trigger={
+              <NMButton type="button" variant="ghost" size="sm">
+                Emite document
+              </NMButton>
+            }
+          />
+        </div>
+      )}
+      <VisitSurface
+        visitId={selectedVisit.id}
+        manual={manual === "1"}
+        backHref={`/patients/${patient.id}`}
+      />
+    </div>
   ) : (
     <div className="grid gap-6">
       {/* Istoric extern cu consimțământ (W6): foreign summaries under a
@@ -350,6 +432,7 @@ export default async function PatientPage({
           treatments={treatmentsPanel}
           labs={labsPanel}
           visits={visitsPanel}
+          documents={documentsPanel}
         />
       </div>
     </main>

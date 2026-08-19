@@ -17,7 +17,6 @@ Reguli:
 - safetyType — folosește EXACT când se potrivește:
   - "icd10" pe câmpul de diagnostic (cod ICD / diagnostic principal)
   - "medication" pe câmpuri de tratament/medicație/rețetă
-  - "red_flag" pe câmpuri de semne de alarmă / urgență
 - aiInstructions: adaugă doar unde extragerea din conversație ar fi ambiguă (scurt, în română).
 - NU inventa câmpuri care nu există în document. NU adăuga câmpuri administrative proprii.
 - title: titlul documentului (sau unul concis derivat din conținut).
@@ -73,9 +72,13 @@ export const PROPOSE_FORM_SCHEMA_TOOL: Anthropic.Tool = {
             },
             unit: { type: "string", minLength: 1, maxLength: 20 },
             aiInstructions: { type: "string", maxLength: 500 },
+            // "red_flag" is not offered to the drafting model (audit W0-1):
+            // nothing consumes it, so an AI-drafted form would carry an inert
+            // safety tag the builder then describes to the physician. Re-add
+            // in W7 with the escalation routing.
             safetyType: {
               type: "string",
-              enum: ["icd10", "medication", "red_flag"],
+              enum: ["icd10", "medication"],
             },
           },
         },

@@ -11,6 +11,10 @@ import { db1 } from "@/lib/db/tier1/client";
 export type ResolvedMedicine = {
   cimCode: string;
   commercialName: string;
+  // The active substance. Carried here so a prescription line can snapshot it
+  // at issue time (W5) without a second lookup — a historical prescription
+  // must stay readable after the product is renamed or withdrawn.
+  dci: string | null;
   priceRetail: string | null;
   sublist: string | null;
   referencePrice: string | null;
@@ -23,7 +27,7 @@ export async function resolveMedicineAt(
   date: string, // ISO date (yyyy-mm-dd)
 ): Promise<ResolvedMedicine | null> {
   const rows = await db1.execute(sql`
-    SELECT m.cim_code, m.commercial_name, p.price_retail,
+    SELECT m.cim_code, m.commercial_name, m.dci, p.price_retail,
            r.sublist, r.reference_price, r.copay_percent
     FROM tier1.medicines m
     LEFT JOIN tier1.medicine_prices p
@@ -41,6 +45,7 @@ export async function resolveMedicineAt(
     rows as unknown as {
       cim_code: string;
       commercial_name: string;
+      dci: string | null;
       price_retail: string | null;
       sublist: string | null;
       reference_price: string | null;
@@ -51,6 +56,7 @@ export async function resolveMedicineAt(
   return {
     cimCode: row.cim_code,
     commercialName: row.commercial_name,
+    dci: row.dci,
     priceRetail: row.price_retail,
     sublist: row.sublist,
     referencePrice: row.reference_price,

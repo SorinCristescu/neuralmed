@@ -6,6 +6,7 @@ import { isPhysician } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 import { synthesizeMp3 } from "@/lib/messaging/tts";
 import { speakableRo } from "@/lib/voice/speakable";
+import { recordVoiceUsage } from "@/lib/voice/usage";
 
 // Spoken answers (TASK-104). Deliberately stricter than the spec's floor:
 // ANY spoken assistant answer requires the member's spoken-PHI opt-in
@@ -34,8 +35,14 @@ export async function POST(request: NextRequest) {
   try {
     // Spoken form only: "09:40" → "nouă și patruzeci", phone numbers digit by
     // digit. The panel keeps displaying the original text.
-    const mp3 = await synthesizeMp3(speakableRo(parsed.data.text), {
-      voiceId: config.voiceId,
+    const spoken = speakableRo(parsed.data.text);
+    const mp3 = await synthesizeMp3(spoken, { voiceId: config.voiceId });
+    // Billed on the text actually sent, which speakableRo() has expanded.
+    await recordVoiceUsage({
+      practiceId: ctx.practiceId,
+      kind: "tts",
+      model: process.env.ELEVENLABS_MODEL ?? "eleven_multilingual_v2",
+      characters: spoken.length,
     });
     return new Response(new Uint8Array(mp3), {
       headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, no-store" },

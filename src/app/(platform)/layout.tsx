@@ -6,6 +6,7 @@ import { BreadcrumbTabProvider } from "@/components/features/nav/breadcrumb-tabs
 import { Topbar } from "@/components/features/nav/Topbar";
 import { PlatformSidebar } from "@/components/features/platform-nav/PlatformSidebar";
 import { SidebarProvider } from "@/components/ui/sidebar";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { getPlatformContext } from "@/lib/auth/platform-context";
 import { platformCaps } from "@/lib/auth/platform-capabilities";
 
@@ -35,14 +36,23 @@ export default async function PlatformLayout({
   const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
 
   return (
-    <SidebarProvider defaultOpen={defaultOpen} className="h-svh overflow-hidden">
-      <PlatformSidebar caps={caps} />
-      <BreadcrumbTabProvider>
-        <div className="flex h-svh min-w-0 flex-1 flex-col overflow-hidden">
-          <Topbar />
-          {children}
-        </div>
-      </BreadcrumbTabProvider>
-    </SidebarProvider>
+    // The shared nav components (Topbar → NotificationBell, breadcrumb-tabs)
+    // are the only feature components used on BOTH this surface and the
+    // cabinet, and they work only because both shells provide the same
+    // context contract. That contract is THREE providers, not two — Radix
+    // requires a TooltipProvider ancestor per tooltip, and its absence here
+    // crashed the whole platform surface the moment NotificationBell grew a
+    // tooltip. Keep this list in step with (practice)/layout.tsx.
+    <TooltipProvider delayDuration={300}>
+      <SidebarProvider defaultOpen={defaultOpen} className="h-svh overflow-hidden">
+        <PlatformSidebar caps={caps} />
+        <BreadcrumbTabProvider>
+          <div className="flex h-svh min-w-0 flex-1 flex-col overflow-hidden">
+            <Topbar />
+            {children}
+          </div>
+        </BreadcrumbTabProvider>
+      </SidebarProvider>
+    </TooltipProvider>
   );
 }

@@ -1,0 +1,51 @@
+-- 0065_drop_prescription_lines_jsonb.sql
+--
+-- W5-d, the last step of the prescription storage change.
+-- Spec: docs/patient-record-implementation-en.md §3.4, Phase D gate (:1142).
+--
+-- Drops tier2.prescriptions.lines. Every reader and writer moved to
+-- tier2.prescription_line in W5-c:
+--   · src/features/scribe/server/confirm.ts        (the only writer)
+--   · src/features/scribe/server/brief.ts          (pre-visit brief, record tabs)
+--   · src/features/portal/server/actions.ts        (portal list + PDF)
+--   · src/features/assistant/server/clinicalContext.ts
+--   · src/features/reports/server/reports.ts       (xlsx export)
+--   · scripts/export-patient-record.mts            (GDPR Art. 20)
+--   · scripts/export-practice-offboarding.mts
+-- proven by tests/isolation/prescription-lines.test.ts plus the scribe-confirm,
+-- previsit-brief, patient-portal, reports and assistant-clinical-context suites.
+--
+-- ⚠️ THE TWO EXPORT SCRIPTS ARE THE REASON THIS LIST IS WRITTEN OUT. Both did
+-- `select * from tier2.prescriptions`, so dropping the column would have
+-- silently emptied the medication history from a patient's portability export
+-- while the export still looked complete and still succeeded. Nothing would
+-- have failed. They now select tier2.prescription_line explicitly.
+--
+-- The prescriptions ROW stays. It is the signed document: one per note,
+-- carrying the issuing physician, the kind, the statutory series/number and the
+-- issue date. Only the line DATA moved out.
+--
+-- ── WHY THIS DROPS WHERE W4-d DECLINED TO ──────────────────────────────────
+-- 0063 kept notes.fields and notes.icd10_codes, because their replacement
+-- (tier2.visit_note_field) is necessarily MUTABLE — review is what it exists
+-- for — so moving the signed note into it would have traded a trigger-enforced
+-- legal-integrity guarantee for a convention.
+--
+-- That argument does not apply here, and the difference is the whole point:
+-- tier2.prescription_line is IMMUTABLE too (0064 reuses the same 0013 trigger).
+-- It is a write-once projection of an already-signed document and a strict
+-- superset of the jsonb — every key of the old `lines` payload, including the
+-- point-in-time price snapshot, has a typed column, plus dci, duration_days,
+-- quantity, route, and a NOT NULL confirmed_by/confirmed_at pair the jsonb
+-- only held by convention.
+--
+-- So the division of labour after W4 and W5 is:
+--   tier2.notes             the immutable signed note (jsonb snapshot)
+--   tier2.visit_note_field  the mutable working draft
+--   tier2.visit_diagnosis   a queryable projection of the signed diagnoses
+--   tier2.prescriptions     the immutable signed prescription (header)
+--   tier2.prescription_line the immutable signed lines
+--
+-- Run as `postgres`.
+
+ALTER TABLE tier2.prescriptions DROP COLUMN IF EXISTS lines;

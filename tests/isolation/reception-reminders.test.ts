@@ -50,6 +50,11 @@ async function seedClinic() {
     practiceId: practice.id,
     realPhone: "+40212000000",
     twilioNumber: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
+    // A REGISTERED WhatsApp sender, because this suite asserts WhatsApp
+    // delivery. The fixture used to set only twilioNumber — modelling a
+    // cabinet that has no WhatsApp channel — and the cron sent anyway by
+    // falling back to the voice number, which live Twilio rejects with 63007.
+    whatsappSenderId: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
     forwardingVerified: true,
     aiReceptionEnabled: true,
   });

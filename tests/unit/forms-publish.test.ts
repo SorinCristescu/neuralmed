@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { canManageKind, FORM_KINDS } from "@/features/forms/guard";
 import { draftShapeSchema, validateForPublish } from "@/features/forms/schema";
+import { IMPLEMENTED_SAFETY_TYPES } from "@/features/forms/safety-types";
 import { STARTERS } from "@/features/forms/starters";
 
 const base = {
@@ -110,23 +111,55 @@ describe("starter registry", () => {
     }
   });
 
-  it("ships the TASK-024 library: cardiology, intake, follow-up, 3 consents", () => {
+  it("ships the TASK-024 library plus the W6 specialty set", () => {
+    // A frozen list, on purpose: it catches a starter silently disappearing,
+    // which no other test would notice — a missing starter is an empty
+    // dropdown entry, not an error.
     expect(Object.keys(STARTERS).sort()).toEqual([
+      // TASK-024, the original library.
       "cardiology_clinical_note",
       "cardiology_followup",
       "consent_audio_recording",
       "consent_gdpr_contact",
       "consent_gdpr_health_data",
       "intake_generic",
-    ]);
+      // W6 (spec §8.3): the ten priority specialties + the generic spine.
+      "cardiologie_clinical_note",
+      "dermatovenerologie_clinical_note",
+      "diabet_clinical_note",
+      "endocrinologie_clinical_note",
+      "generic_clinical_note",
+      "medicina_familie_clinical_note",
+      "medicina_interna_clinical_note",
+      "neurologie_clinical_note",
+      "obstetrica_ginecologie_clinical_note",
+      "pediatrie_clinical_note",
+      "psihiatrie_clinical_note",
+    ].sort());
     expect(STARTERS.cardiology_clinical_note.kind).toBe("clinical_note");
-    // The clinical note carries all three safety types.
+    // The clinical note carries the enforced safety types.
     const safety = STARTERS.cardiology_clinical_note.schema.fields.map(
       (f) => f.safetyType,
     );
     expect(safety).toContain("icd10");
     expect(safety).toContain("medication");
-    expect(safety).toContain("red_flag");
+  });
+
+  // Audit W0-1 / W2. A starter ships to every practice that adopts it, so an
+  // unimplemented safety type here is the widest possible way to make a
+  // promise the runtime does not keep — cardiology_clinical_note carried
+  // `red_flag` while no escalation path existed anywhere.
+  it("no starter ships a safety type without a registry policy", () => {
+    const implemented = new Set(IMPLEMENTED_SAFETY_TYPES);
+    for (const [key, starter] of Object.entries(STARTERS)) {
+      for (const field of starter.schema.fields) {
+        if (!field.safetyType) continue;
+        expect(
+          implemented.has(field.safetyType),
+          `${key}.${field.key} is tagged "${field.safetyType}" — no policy in safety-types.ts`,
+        ).toBe(true);
+      }
+    }
   });
 
   it("every consent clause carries the vetted legal-core marker", () => {

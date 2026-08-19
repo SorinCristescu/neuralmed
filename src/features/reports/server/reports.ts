@@ -136,8 +136,19 @@ export async function prescriptionsReport(
     ctx,
     { action: "prescription.read", resourceTable: "tier2.prescriptions" },
     async (tx) =>
+      // W5-c: lines are rows now (tier2.prescription_line). Aggregating in SQL
+      // keeps this a single query for the whole export period, as the jsonb
+      // column it replaces was.
       (await tx.execute(sql`
-        select p.created_at, pt.full_name, p.lines
+        select p.created_at, pt.full_name,
+               coalesce(
+                 (select jsonb_agg(jsonb_build_object(
+                     'drug', pl.commercial_name, 'dose', pl.dose)
+                     order by pl.line_no)
+                  from tier2.prescription_line pl
+                  where pl.prescription_id = p.id),
+                 '[]'::jsonb
+               ) as lines
         from tier2.prescriptions p
         join tier2.patients pt on pt.id = p.patient_id
         where p.physician_id = ${ctx.memberId}

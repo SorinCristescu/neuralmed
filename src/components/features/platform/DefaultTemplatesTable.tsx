@@ -38,6 +38,18 @@ type EditorState = {
   kind: string;
   name: string;
   schemaJson: string;
+  /**
+   * 🔴 W8 / spec §5.5. Ticking this makes the save AUTO-MERGE into every
+   * practice that forked this key — the only thing in the product that
+   * rewrites a practice's active template without asking.
+   *
+   * It is an operator CLAIM about the law, not something a diff can detect,
+   * which is why it is a checkbox and not an inference. It resets on every
+   * save (server side) so a version marked mandated does not leave the
+   * authority set for the next editorial tweak.
+   */
+  mandatedChange: boolean;
+  changeNote: string;
 } | null;
 
 export function DefaultTemplatesTable({
@@ -86,6 +98,8 @@ export function DefaultTemplatesTable({
         kind: editor.kind as never,
         name: editor.name,
         schemaJson: editor.schemaJson,
+        mandatedChange: editor.mandatedChange,
+        changeNote: editor.changeNote || undefined,
       });
       if (!result.ok) return void notify.error(result.message);
       notify.success("Șablonul implicit a fost salvat.");
@@ -121,6 +135,8 @@ export function DefaultTemplatesTable({
                   kind: "clinical_note",
                   name: "",
                   schemaJson: '{\n  "title": "",\n  "locale": "ro",\n  "fields": []\n}',
+                  mandatedChange: false,
+                  changeNote: "",
                 })
               }
             >
@@ -160,6 +176,10 @@ export function DefaultTemplatesTable({
                         kind: row.kind,
                         name: row.name,
                         schemaJson: JSON.stringify(row.schema, null, 2),
+                        // Never pre-ticked from the previous version: each
+                        // save states its own claim.
+                        mandatedChange: false,
+                        changeNote: "",
                       })
                     }
                   >
@@ -235,6 +255,44 @@ export function DefaultTemplatesTable({
                   className="font-mono text-xs"
                 />
               </div>
+              {/* What changed, for the practice to read before choosing. */}
+              <div className="grid gap-2">
+                <NMLabel htmlFor="tpl-note">Ce s-a schimbat</NMLabel>
+                <NMInput
+                  id="tpl-note"
+                  value={editor.changeNote}
+                  onChange={(e) =>
+                    setEditor({ ...editor, changeNote: e.target.value })
+                  }
+                  placeholder="ex. Textul consimțământului actualizat conform Legii …"
+                />
+              </div>
+
+              {/* 🔴 The auto-merge switch. The copy says outright what it does,
+                  because the alternative is an operator discovering it by
+                  rewriting 200 practices' consent forms. */}
+              <label className="flex items-start gap-3 border border-warning bg-warning/10 p-3">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={editor.mandatedChange}
+                  onChange={(e) =>
+                    setEditor({ ...editor, mandatedChange: e.target.checked })
+                  }
+                />
+                <span className="grid gap-1">
+                  <span className="font-mono text-xs font-medium uppercase tracking-[0.04em]">
+                    Actualizare impusă de lege
+                  </span>
+                  <span className="text-xs leading-relaxed">
+                    Se aplică automat în TOATE cabinetele care au preluat acest
+                    șablon, fără să fie întrebate, și se consemnează în jurnalul
+                    lor de modificări. Bifați doar pentru modificări obligatorii
+                    legal.
+                  </span>
+                </span>
+              </label>
+
               <div className="flex justify-end gap-2">
                 <NMButton variant="ghost" type="button" onClick={() => setEditor(null)}>
                   Renunță

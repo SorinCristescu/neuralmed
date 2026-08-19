@@ -32,6 +32,14 @@ export type OutboundTransport = (input: {
 // Twilio's WhatsApp "outside the 24h customer-service window" rejection.
 const TWILIO_WINDOW_CLOSED_CODE = 63016;
 
+// Rejections that will NEVER succeed on a retry: the From is not a WhatsApp
+// sender (63007), or the To is not a valid number (21211). These are
+// configuration faults, not transient ones. They are reported as `skipped`
+// so the reminder cron leaves its claim stamp in place — a permanent error
+// retried every 15 minutes is how one misconfigured practice generates
+// thousands of Twilio alerts and hides the real failures.
+const TWILIO_PERMANENT_CODES = new Set([63007, 21211]);
+
 export const sendTwilioWhatsApp: OutboundTransport = async (input) => {
   const accountSid = process.env.TWILIO_ACCOUNT_SID;
   const authToken = process.env.TWILIO_AUTH_TOKEN;
@@ -62,6 +70,13 @@ export const sendTwilioWhatsApp: OutboundTransport = async (input) => {
       .then((body: { code?: number }) => body.code)
       .catch(() => undefined);
     if (code === TWILIO_WINDOW_CLOSED_CODE) return { windowClosed: true };
+    if (code !== undefined && TWILIO_PERMANENT_CODES.has(code)) {
+      console.error(
+        `[twilio] permanent send failure ${code} from ${input.from} — not retrying. ` +
+          "Check cabinet_telephony.whatsapp_sender_id is a registered WhatsApp sender.",
+      );
+      return { skipped: true };
+    }
     throw new Error(`[twilio] send failed: HTTP ${res.status}`);
   }
   const data = (await res.json()) as { sid: string };
@@ -268,11 +283,11 @@ async function appointmentDetails(
   const [row] = await db1
     .select({
       practiceName: practices.name,
-      // WhatsApp traffic must come from the cabinet's WHATSAPP sender —
-      // which in the sandbox is the shared sandbox number, not the voice
-      // number. Falls back to the voice number for cabinets where one number
-      // serves both (production WhatsApp senders are the same E.164).
-      receptionPhone: sql<string | null>`coalesce(${cabinetTelephony.whatsappSenderId}, ${cabinetTelephony.twilioNumber})`,
+      // WhatsApp traffic must come from the cabinet's REGISTERED WhatsApp
+      // sender — in the sandbox the shared sandbox number, in production the
+      // cabinet's own E.164 once approved. No fallback to the voice number:
+      // an unregistered From is Twilio error 63007, not a delivery.
+      receptionPhone: cabinetTelephony.whatsappSenderId,
       physicianName: members.displayName,
       visitTypeName: visitTypes.name,
       startsAt: appointments.startsAt,

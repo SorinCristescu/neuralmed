@@ -57,9 +57,10 @@ export async function getPreVisitBriefForContext(
         select n.confirmed_at, n.fields, n.icd10_codes,
                coalesce(
                  (select jsonb_agg(jsonb_build_object(
-                     'drug', line->>'drug', 'dose', line->>'dose'))
-                  from tier2.prescriptions rx,
-                       jsonb_array_elements(rx.lines) line
+                     'drug', pl.commercial_name, 'dose', pl.dose)
+                     order by pl.line_no)
+                  from tier2.prescriptions rx
+                  join tier2.prescription_line pl on pl.prescription_id = rx.id
                   where rx.note_id = n.id),
                  '[]'::jsonb
                ) as rx_lines

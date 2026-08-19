@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithPracticeContext } from "@/lib/db/session";
+import { writeNoteFields } from "@/features/scribe/server/note-fields";
 import { db1 } from "@/lib/db/tier1/client";
 import {
   formTemplates,
@@ -159,9 +160,19 @@ async function seedVisit(
     `);
     await tx.execute(sql`
       insert into tier2.note_drafts
-        (visit_id, practice_id, physician_id, fields)
-      values (${visit}, ${practiceId}, ${physicianId}, ${JSON.stringify(fields)}::jsonb)
+        (visit_id, practice_id, physician_id)
+      values (${visit}, ${practiceId}, ${physicianId})
     `);
+    // W4-c: field VALUES live in tier2.visit_note_field, not in
+    // note_drafts.fields. Seeding through the repository is also what the
+    // pipeline does, so the fixture exercises the real write path.
+    await writeNoteFields(tx, {
+      visitId: visit,
+      practiceId,
+      physicianId,
+      schema: SCHEMA as never,
+      fields: fields as never,
+    });
     return visit;
   });
 
@@ -223,11 +234,29 @@ describe("scribe confirm (immutable notes, prescriptions, edit distance)", () =>
       expect("observatii" in note.fields).toBe(false);
       expect("diagnostic_secundar" in note.fields).toBe(false);
 
-      const [rx] = (await tx.execute(sql`
-        select lines from tier2.prescriptions where note_id = ${noteId}
-      `)) as unknown as { lines: { drug: string; confirmedAt: string }[] }[];
-      expect(rx.lines.length).toBe(2); // rejected line excluded
-      expect(rx.lines.every((l) => typeof l.confirmedAt === "string")).toBe(true);
+      // W5-c: the lines are ROWS now (tier2.prescription_line). The property
+      // this asserts is unchanged — every line carries its OWN confirmation,
+      // which is what FR-012 means — but it moved from a per-line `confirmedAt`
+      // key in the jsonb to a NOT NULL confirmed_at column, where the database
+      // enforces it instead of the writer remembering to set it.
+      const rxLines = (await tx.execute(sql`
+        select pl.commercial_name, pl.confirmed, pl.confirmed_by, pl.confirmed_at
+        from tier2.prescriptions p
+        join tier2.prescription_line pl on pl.prescription_id = p.id
+        where p.note_id = ${noteId}
+        order by pl.line_no
+      `)) as unknown as {
+        commercial_name: string;
+        confirmed: boolean;
+        confirmed_by: string;
+        confirmed_at: string | Date;
+      }[];
+      expect(rxLines.length).toBe(2); // rejected line excluded
+      expect(rxLines.every((l) => l.confirmed)).toBe(true);
+      expect(rxLines.every((l) => l.confirmed_by === ctx.memberId)).toBe(true);
+      expect(
+        rxLines.every((l) => !Number.isNaN(new Date(l.confirmed_at).getTime())),
+      ).toBe(true);
 
       const [draft] = (await tx.execute(sql`
         select edit_distance, status from tier2.visits v

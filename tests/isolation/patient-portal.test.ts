@@ -92,11 +92,20 @@ async function seed(): Promise<Seeded> {
       `)) as unknown as { id: string }[];
       const [rx] = (await tx.execute(sql`
         insert into tier2.prescriptions
-          (note_id, practice_id, physician_id, patient_id, lines)
-        values (${note.id}, ${practice.id}, ${physicianId}, ${patientId},
-                '[{"drug":"Bisoprolol","dose":"5mg","frequency":"1/zi","duration":"30 zile"}]'::jsonb)
+          (note_id, practice_id, physician_id, patient_id)
+        values (${note.id}, ${practice.id}, ${physicianId}, ${patientId})
         returning id
       `)) as unknown as { id: string }[];
+      // W5: the lines are rows. The portal reads them through the
+      // prescription_line_select_portal policy (0064).
+      await tx.execute(sql`
+        insert into tier2.prescription_line
+          (prescription_id, practice_id, physician_id, patient_id, line_no,
+           commercial_name, dose, frequency, duration_text, duration_days,
+           confirmed_by, confirmed_at)
+        values (${rx.id}, ${practice.id}, ${physicianId}, ${patientId}, 1,
+                'Bisoprolol', '5mg', '1/zi', '30 zile', 30, ${physicianId}, now())
+      `);
       return { id: patientId, visitId: visit.id, prescriptionId: rx.id };
     });
   };

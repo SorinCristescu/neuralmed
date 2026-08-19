@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithPracticeContext } from "@/lib/db/session";
+import { writeNoteFields } from "@/features/scribe/server/note-fields";
 import { db1 } from "@/lib/db/tier1/client";
 import {
   formTemplates,
@@ -95,23 +96,13 @@ const STUB_TRANSCRIPT =
   "ritm neregulat, sugestiv de fibrilație atrială. Continuăm metoprolol 50 mg " +
   "de două ori pe zi și începem apixaban 5 mg de două ori pe zi.";
 
+// Hand the connection string to postgres() whole — the hand-parse this
+// replaces passed a percent-encoded password through as a literal and failed
+// auth every time. See tests/isolation/tier2-core.test.ts for the full note.
 function adminClient() {
   const url = process.env.DATABASE_URL_ADMIN;
   if (!url) throw new Error("DATABASE_URL_ADMIN is not set");
-  const stripped = url.replace(/^postgres(ql)?:\/\//, "");
-  const at = stripped.lastIndexOf("@");
-  const [user, ...passParts] = stripped.slice(0, at).split(":");
-  const hostPart = stripped.slice(at + 1);
-  const [hostPort, database] = hostPart.split("/");
-  const [host, port] = hostPort.split(":");
-  return postgres({
-    host,
-    port: Number(port ?? 5432),
-    database: database?.split("?")[0] ?? "postgres",
-    username: user,
-    password: passParts.join(":"),
-    prepare: false,
-  });
+  return postgres(url, { prepare: false, max: 1 });
 }
 
 // No afterAll cleanup: notes are immutable via the 0013 trigger (undeletable
@@ -178,9 +169,19 @@ describe("🎯 magic moment — transcript → keyboard review → immutable not
                 ${STUB_TRANSCRIPT}, ${JSON.stringify({ provider: "stub" })}::jsonb)
       `);
       await tx.execute(sql`
-        insert into tier2.note_drafts (visit_id, practice_id, physician_id, fields)
-        values (${visit}, ${practiceId}, ${physicianId}, ${JSON.stringify(RAW_DRAFT)}::jsonb)
+        insert into tier2.note_drafts (visit_id, practice_id, physician_id)
+        values (${visit}, ${practiceId}, ${physicianId})
       `);
+      // W4-c: field VALUES live in tier2.visit_note_field. Seeding through the
+      // repository is what the pipeline does, so the fixture exercises the
+      // real write path rather than a storage shape nothing reads any more.
+      await writeNoteFields(tx, {
+        visitId: visit,
+        practiceId,
+        physicianId,
+        schema: SCHEMA as never,
+        fields: RAW_DRAFT as never,
+      });
       return visit;
     });
 
@@ -250,11 +251,18 @@ describe("🎯 magic moment — transcript → keyboard review → immutable not
       // Two confirmed medication lines; the rejected third is gone.
       expect((note.fields.tratament as unknown[]).length).toBe(2);
 
-      // Per-line prescriptions carry the two confirmed drugs.
-      const [rx] = (await tx.execute(sql`
-        select lines from tier2.prescriptions where note_id = ${noteId}
-      `)) as unknown as { lines: { drug: string }[] }[];
-      expect(rx.lines.map((l) => l.drug)).toEqual(["Metoprolol", "Apixaban"]);
+      // Per-line prescriptions carry the two confirmed drugs (W5: rows).
+      const rxLines = (await tx.execute(sql`
+        select pl.commercial_name
+        from tier2.prescriptions p
+        join tier2.prescription_line pl on pl.prescription_id = p.id
+        where p.note_id = ${noteId}
+        order by pl.line_no
+      `)) as unknown as { commercial_name: string }[];
+      expect(rxLines.map((l) => l.commercial_name)).toEqual([
+        "Metoprolol",
+        "Apixaban",
+      ]);
 
       // FR-014 edit distance is stored, and the visit is confirmed.
       const [state] = (await tx.execute(sql`

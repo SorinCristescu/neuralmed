@@ -1,4 +1,5 @@
 import {
+  boolean,
   char,
   check,
   date,
@@ -7,6 +8,7 @@ import {
   integer,
   jsonb,
   pgSchema,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -49,7 +51,23 @@ export const patients = tier2.table(
     ),
     email: varchar("email", { length: 255 }),
     cnp: char("cnp", { length: 13 }),
+    // Set by the CNP checksum validator. The unique index on cnp is PARTIAL on
+    // this flag: an invalid CNP must not claim the slot, because a mistyped one
+    // silently merging two people is the failure that guards against (0061).
+    cnpValid: boolean("cnp_valid"),
     dateOfBirth: date("date_of_birth"),
+    idDocType: text("id_doc_type"),
+    idDocNumber: text("id_doc_number"),
+    sex: text("sex"),
+    citizenship: text("citizenship"),
+    addressLine: text("address_line"),
+    addressCity: text("address_city"),
+    addressCounty: text("address_county"),
+    addressPostcode: text("address_postcode"),
+    // §7 rule 15: under-18 records carry a guardian; consent flows go through
+    // them, with a defined transition at majority.
+    legalGuardian: jsonb("legal_guardian"),
+    deceasedDate: date("deceased_date"),
     clerkUserId: text("clerk_user_id").unique(),
     // Registering practice — part of the visibility rule and the anti-claim
     // guard; immutable after insert (DB trigger).
@@ -72,6 +90,15 @@ export const consents = tier2.table(
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
     method: varchar("method", { length: 20 }).notNull(),
     formTemplateVersionId: uuid("form_template_version_id"),
+    // Phase A (0061). `channel` from the spec is deliberately NOT added —
+    // `method` above already carries it, and two columns meaning the same
+    // thing is how a record becomes ambiguous about which is authoritative.
+    legalBasis: text("legal_basis"),
+    /** Which consent TEXT was agreed to — without it a later wording change
+     *  makes every prior consent unprovable. */
+    documentVersion: text("document_version"),
+    evidencePath: text("evidence_path"),
+    collectedBy: uuid("collected_by"),
     ...timestamps,
   },
   (t) => [
@@ -183,9 +210,10 @@ export const noteDrafts = tier2.table(
     practiceId: uuid("practice_id").notNull(),
     physicianId: uuid("physician_id").notNull(),
     transcriptId: uuid("transcript_id").references(() => transcripts.id),
-    // Sanitized ExtractionResult keyed by FormSchema field key (TASK-038's
-    // shapes); per-field review confirmations arrive with TASK-040.
-    fields: jsonb("fields").notNull(),
+    // `fields` was dropped in 0063 (W4-d): per-field values live in
+    // tier2.visit_note_field. This row remains the ANCHOR — transcript link,
+    // edit-distance result, and the FOR UPDATE lock that serializes review
+    // against confirmation.
     // Computed once at confirmation (TASK-042): { fields: {key:{distance,
     // aiLength, finalLength}}, aggregate: {...} } — the FR-014 metric.
     editDistance: jsonb("edit_distance"),
@@ -316,9 +344,6 @@ export const prescriptions = tier2.table(
     patientId: uuid("patient_id")
       .notNull()
       .references(() => patients.id),
-    // [{ drug, dose, frequency, duration, confirmedAt }] — each line was
-    // individually confirmed in review (FR-012) before this row could exist.
-    lines: jsonb("lines").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -441,4 +466,170 @@ export const followups = tier2.table("followups", {
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
+});
+
+// ---------------------------------------------------------------------------
+// Cumulative clinical record (0060) — W3 / spec Phase B.
+// What the patient carries between visits, as opposed to what happened at one
+// encounter. Spec: docs/patient-record-implementation-en.md §3.3.
+// ---------------------------------------------------------------------------
+
+// ⚠️ SAFETY-CRITICAL, and the one table in this schema whose visibility rule
+// differs from every other: an allergy is surfaced at prescribing EVEN WHEN
+// UNCONFIRMED (§4.5, §7 rule 7). Elsewhere `confirmedAt IS NULL` means
+// "invisible to the record"; here it means "visible, and visibly marked as a
+// patient declaration". Any query that filters this table on confirmedAt
+// before showing it at prescribing is a defect — the confirmation gate governs
+// what becomes RECORD, never what becomes a SAFETY SIGNAL.
+export const patientAllergy = tier2.table("patient_allergy", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  patientId: uuid("patient_id")
+    .notNull()
+    .references(() => patients.id),
+  practiceId: uuid("practice_id").notNull(),
+  // Identity is the terminology code; cim/atc are bindings snapshotted at
+  // record time so a catalogue revision cannot rewrite history (audit R8).
+  allergenCode: text("allergen_code"),
+  cimCode: text("cim_code"),
+  atcCode: text("atc_code"),
+  /** Always human-readable, even when coded — a row must never read as blank. */
+  allergenText: text("allergen_text").notNull(),
+  allergenType: text("allergen_type").notNull().default("other"),
+  reactionCode: text("reaction_code"),
+  reactionText: text("reaction_text"),
+  /** ⚠️ Recorded by the physician, never computed (§7 rule 11). */
+  severity: text("severity"),
+  onsetDate: date("onset_date"),
+  notes: text("notes"),
+  status: text("status").notNull().default("active"),
+  /** §7 rule 8 — deactivation needs a physician AND a reason; DB-enforced. */
+  deactivatedBy: uuid("deactivated_by"),
+  deactivatedAt: timestamp("deactivated_at", { withTimezone: true }),
+  deactivationReason: text("deactivation_reason"),
+  source: text("source").notNull().default("physician"),
+  recordedBy: uuid("recorded_by"),
+  recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
+  confirmedBy: uuid("confirmed_by"),
+  confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+});
+
+export const patientHistoryItem = tier2.table("patient_history_item", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  patientId: uuid("patient_id")
+    .notNull()
+    .references(() => patients.id),
+  practiceId: uuid("practice_id").notNull(),
+  category: text("category").notNull(),
+  itemCode: text("item_code"),
+  icd10Code: text("icd10_code"),
+  description: text("description").notNull(),
+  onsetDate: date("onset_date"),
+  resolvedDate: date("resolved_date"),
+  status: text("status").notNull().default("active"),
+  source: text("source").notNull().default("physician"),
+  originVisitId: uuid("origin_visit_id"),
+  recordedBy: uuid("recorded_by"),
+  recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
+  // Unlike allergies, conditions and procedures DO wait for confirmation
+  // before entering the cumulative history (§4.5).
+  confirmedBy: uuid("confirmed_by"),
+  confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+});
+
+export const patientMedication = tier2.table("patient_medication", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  patientId: uuid("patient_id")
+    .notNull()
+    .references(() => patients.id),
+  practiceId: uuid("practice_id").notNull(),
+  cimCode: text("cim_code"),
+  freeText: text("free_text"),
+  dci: text("dci"),
+  dose: text("dose"),
+  frequency: text("frequency"),
+  route: text("route"),
+  startedOn: date("started_on"),
+  endedOn: date("ended_on"),
+  prescribedExternally: boolean("prescribed_externally").notNull().default(false),
+  status: text("status").notNull().default("active"),
+  source: text("source").notNull().default("physician"),
+  recordedBy: uuid("recorded_by"),
+  recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
+  confirmedBy: uuid("confirmed_by"),
+  confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+});
+
+// A SEPARATE entity from medication (medicines brief §8). The separation is
+// the safety property: a supplement is structurally incapable of reaching a
+// prescription field, which a shared table with a `kind` column would not
+// guarantee.
+export const patientSupplement = tier2.table("patient_supplement", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  patientId: uuid("patient_id")
+    .notNull()
+    .references(() => patients.id),
+  practiceId: uuid("practice_id").notNull(),
+  supplementId: uuid("supplement_id"),
+  freeText: text("free_text").notNull(),
+  dose: text("dose"),
+  startedOn: date("started_on"),
+  endedOn: date("ended_on"),
+  status: text("status").notNull().default("active"),
+  source: text("source").notNull().default("patient_declared"),
+  recordedBy: uuid("recorded_by"),
+  recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ---------------------------------------------------------------------------
+// Patient core, Phase A (0061). Spec §3.2.
+// ---------------------------------------------------------------------------
+
+// The explicit practice–patient relationship. Materialises what was previously
+// only implicit (a visit or a consent existed) and carries what those cannot:
+// when the practice first took the patient on, their legacy record number from
+// a migrated system, and the referring GP.
+//
+// ⚠️ This table is one of only TWO things that can BOOTSTRAP visibility (the
+// other is being the registrar). The visit and consent branches of
+// tier2.patient_visible() cannot: their INSERT policies carry an anti-claim
+// guard requiring prior visibility, so they preserve access rather than grant
+// it. See tests/isolation/patient-visibility.test.ts.
+export const practicePatient = tier2.table(
+  "practice_patient",
+  {
+    practiceId: uuid("practice_id").notNull(),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patients.id),
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+    familyDoctor: text("family_doctor"),
+    internalCode: text("internal_code"),
+    status: text("status").notNull().default("active"),
+  },
+  (t) => [primaryKey({ columns: [t.practiceId, t.patientId] })],
+);
+
+// Insurance status — drives reimbursement and the service package.
+//
+// ⚠️ `verifiedAt`/`verifiedSource` record WHAT WE WERE TOLD AND WHEN, never a
+// claim of our own. A patient's insurance status at a past date is the one
+// field in the record that is genuinely unrecoverable later, and the
+// authoritative answer is the state's (state-platform-alignment.md §3.3).
+export const patientInsurance = tier2.table("patient_insurance", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  patientId: uuid("patient_id")
+    .notNull()
+    .references(() => patients.id),
+  practiceId: uuid("practice_id").notNull(),
+  insured: boolean("insured").notNull(),
+  houseCode: text("house_code"),
+  category: text("category"),
+  exemptionBasis: text("exemption_basis"),
+  validFrom: date("valid_from"),
+  validTo: date("valid_to"),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }),
+  verifiedSource: text("verified_source"),
+  recordedBy: uuid("recorded_by"),
+  recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
 });

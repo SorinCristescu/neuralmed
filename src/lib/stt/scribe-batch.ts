@@ -35,9 +35,10 @@ export type ScribeChunkJob = {
   /** Short-lived signed URL ElevenLabs fetches the audio from. */
   audioUrl: string;
   /**
-   * Domain terms to bias recognition (cardiology vocabulary etc.). Optional:
-   * the accuracy benchmark decides the Romanian term list before this is
-   * wired into the live pipeline — see scripts/stt-vocab-cardiology-ro.txt.
+   * Domain terms to bias recognition. The live pipeline passes
+   * CARDIOLOGY_KEYTERMS_RO (@/lib/stt/keyterms-ro); optional here so the
+   * benchmark can run the with/without-keyterms comparison through the same
+   * request path. Batch Scribe v2 caps this at 1000 terms x 50 chars.
    */
   keyterms?: string[];
 };

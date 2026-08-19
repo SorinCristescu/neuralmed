@@ -90,22 +90,27 @@ export async function resolveCabinetByWhatsAppSender(
   return row ? rowToContext(row) : null;
 }
 
-/** The outbound sender for a practice — null when reception is not live. */
+/**
+ * The outbound WhatsApp sender for a practice — null when reception is not
+ * live OR when no WhatsApp sender is registered.
+ *
+ * ⚠️ There is deliberately NO fallback to `twilioNumber`. A voice number in
+ * the From field is rejected by Twilio with error 63007 ("no channel for the
+ * From address"), so falling back turns "this cabinet cannot do WhatsApp"
+ * into a failed send with a misleading cause. Same rule as send-reminders.ts.
+ */
 export async function outboundSenderFor(
   practiceId: string,
 ): Promise<string | null> {
   const [row] = await db1
     .select({
-      // Outbound WhatsApp must use the WhatsApp sender where one is
-      // registered (sandbox: the shared sandbox number).
       whatsapp: cabinetTelephony.whatsappSenderId,
-      number: cabinetTelephony.twilioNumber,
       enabled: cabinetTelephony.aiReceptionEnabled,
     })
     .from(cabinetTelephony)
     .where(eq(cabinetTelephony.practiceId, practiceId))
     .limit(1);
-  return row?.enabled ? (row.whatsapp ?? row.number ?? null) : null;
+  return row?.enabled ? (row.whatsapp ?? null) : null;
 }
 
 // ---------------------------------------------------------------------------

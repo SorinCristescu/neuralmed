@@ -4,6 +4,8 @@ import { createHash } from "node:crypto";
 
 import { currentUser } from "@clerk/nextjs/server";
 import { sql } from "drizzle-orm";
+
+import { readPrescriptionLines } from "@/features/scribe/server/prescription-lines";
 import { inArray } from "drizzle-orm";
 
 import {
@@ -80,7 +82,6 @@ type PrescriptionRow = {
   id: string;
   practice_id: string;
   created_at: string | Date;
-  lines: PortalPrescription["lines"];
 };
 type ConsentRow = {
   kind: string;
@@ -108,18 +109,25 @@ export async function getPortalRecord(): Promise<PortalRecord | null> {
         order by visit_at desc
       `)) as unknown as VisitRow[];
       const prescriptions = (await tx.execute(sql`
-        select id, practice_id, created_at, lines
+        select id, practice_id, created_at
         from tier2.prescriptions
         where patient_id = ${patient.id}
         order by created_at desc
       `)) as unknown as PrescriptionRow[];
+      // W5-c: lines are rows now (tier2.prescription_line). One query for the
+      // whole list — the jsonb column it replaces came back with the parent
+      // row, so an N+1 here would be a regression this switchover introduced.
+      const lines = await readPrescriptionLines(
+        tx,
+        prescriptions.map((p) => p.id),
+      );
       const consents = (await tx.execute(sql`
         select kind, practice_id, granted_at, revoked_at
         from tier2.consents
         where patient_id = ${patient.id}
         order by granted_at desc
       `)) as unknown as ConsentRow[];
-      return { patient, visits, prescriptions, consents };
+      return { patient, visits, prescriptions, lines, consents };
     },
   );
   if (!data) return null;
@@ -163,7 +171,7 @@ export async function getPortalRecord(): Promise<PortalRecord | null> {
       id: p.id,
       date: new Date(p.created_at).toISOString(),
       practiceName: practiceName.get(p.practice_id) ?? "Cabinet medical",
-      lines: Array.isArray(p.lines) ? p.lines : [],
+      lines: data.lines.get(p.id) ?? [],
     })),
     consents: data.consents.map((c) => ({
       kind: c.kind,
@@ -199,12 +207,14 @@ export async function getPrescriptionForPdf(
     },
     async (tx, patient) => {
       const rows = (await tx.execute(sql`
-        select id, practice_id, physician_id, created_at, lines
+        select id, practice_id, physician_id, created_at
         from tier2.prescriptions
         where id = ${prescriptionId} and patient_id = ${patient.id}
         limit 1
       `)) as unknown as (PrescriptionRow & { physician_id: string })[];
-      return rows[0] ? { row: rows[0], patient } : null;
+      if (!rows[0]) return null;
+      const lines = await readPrescriptionLines(tx, [rows[0].id]);
+      return { row: rows[0], lines: lines.get(rows[0].id) ?? [], patient };
     },
   );
   if (!data) return null;
@@ -224,6 +234,6 @@ export async function getPrescriptionForPdf(
     physicianName: physician?.name ?? "Medic",
     patientName: data.patient.fullName,
     date: new Date(data.row.created_at).toISOString(),
-    lines: Array.isArray(data.row.lines) ? data.row.lines : [],
+    lines: data.lines,
   };
 }

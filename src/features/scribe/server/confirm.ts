@@ -10,7 +10,6 @@ import type {
   MedicationLine,
 } from "@/lib/ai/extraction/extract";
 import { bumpFormularyUse } from "@/features/medicines/server/formulary";
-import { resolveMedicineAt } from "@/features/medicines/server/resolve";
 import { recordPrescribedCims } from "@/features/medicines/sync/prescribed-count";
 import { canonicalFieldText, computeEditDistance } from "@/lib/text/edit-distance";
 import {
@@ -25,10 +24,15 @@ import {
   type ReviewGate,
 } from "@/features/scribe/review-gate";
 import type { CaptureFailure } from "@/features/scribe/server/capture";
+import { readNoteFields, writeDiagnoses } from "@/features/scribe/server/note-fields";
+import {
+  buildPrescriptionRows,
+  writePrescriptionLines,
+} from "@/features/scribe/server/prescription-lines";
 
 // Note confirmation (TASK-042, PRD § API — scribe.confirmNote). The reviewed
 // draft becomes an IMMUTABLE tier2.notes row (0013 trigger), its confirmed
-// medication lines an immutable tier2.prescriptions row, and the FR-014
+// medication lines immutable tier2.prescription_line rows, and the FR-014
 // edit-distance is computed and stored on the draft. Corrections never mutate
 // the note — they append a tier2.note_amendments row (amendNoteForContext).
 //
@@ -92,6 +96,10 @@ function gateFailure(gate: ReviewGate): CaptureFailure | null {
 type AssembledNote = {
   noteFields: Record<string, unknown>;
   icd10Codes: string[];
+  /** The signed selections WITH their labels — the input to the queryable
+   *  tier2.visit_diagnosis projection (W4-d). The codes array alone cannot
+   *  carry a label, a rank or a certainty. */
+  icd10Selections: { code: string; name: string }[];
   prescriptionLines: (MedicationLine & { confirmedAt: string })[];
   finalTextByKey: Record<string, string>;
   // Keys the physician actually reviewed (confirmed/edited/rejected) — the
@@ -111,6 +119,7 @@ function assembleNote(
 ): AssembledNote {
   const noteFields: Record<string, unknown> = {};
   const icd10: string[] = [];
+  const icd10Selections: { code: string; name: string }[] = [];
   const prescriptionLines: (MedicationLine & { confirmedAt: string })[] = [];
   const finalTextByKey: Record<string, string> = {};
   const scoredKeys: string[] = [];
@@ -137,16 +146,27 @@ function assembleNote(
       // its codes must never land in the signed note or icd10_codes.
       if (e.status !== "rejected" && isIcd10Selections(e.value)) {
         noteFields[f.key] = e.value;
-        for (const s of e.value) icd10.push(s.code);
+        for (const s of e.value) {
+          icd10.push(s.code);
+          icd10Selections.push({ code: s.code, name: s.name });
+        }
       }
     } else if (e.status !== "rejected" && e.value !== null) {
       noteFields[f.key] = e.value;
     }
   }
 
+  // Dedupe by code, keeping the first label seen — a code appearing in two
+  // fields is one diagnosis, and visit_diagnosis is unique on (visit, code).
+  const seenCodes = new Set<string>();
+  const uniqueSelections = icd10Selections.filter((s) =>
+    seenCodes.has(s.code) ? false : (seenCodes.add(s.code), true),
+  );
+
   return {
     noteFields,
     icd10Codes: [...new Set(icd10)],
+    icd10Selections: uniqueSelections,
     prescriptionLines,
     finalTextByKey,
     scoredKeys,
@@ -204,13 +224,16 @@ export async function confirmNoteForContext(
       // FRESH draft under the SAME row lock the review write path takes — a
       // concurrent per-field edit is either already committed (and read here)
       // or blocked until this commits (and then rejected by review.ts).
+      // The lock stays on note_drafts (W4-c): it is what serializes this
+      // against the per-field review writes, exactly as the comment above
+      // describes. Only the field DATA moved to tier2.visit_note_field.
       const drows = (await tx.execute(sql`
-        select fields from tier2.note_drafts
+        select visit_id from tier2.note_drafts
         where visit_id = ${params.visitId}
         for update
-      `)) as unknown as { fields: DraftFields }[];
+      `)) as unknown as { visit_id: string }[];
       if (drows.length === 0) return { gone: true as const };
-      const fields = drows[0].fields;
+      const fields = (await readNoteFields(tx, params.visitId)) as DraftFields;
 
       // Authoritative gate on the fresh fields.
       const gate = gateFailure(evaluateReviewGate(schema, fields));
@@ -236,21 +259,60 @@ export async function confirmNoteForContext(
       `)) as unknown as { id: string }[];
       const noteId = noteRows[0].id;
 
+      // W4-d: the queryable projection of the SIGNED diagnoses. tier2.notes
+      // stays the immutable record (trigger-enforced, Law 95/2006); these rows
+      // are an index over it, written once at confirmation, and they carry the
+      // rank and certainty a text[] cannot.
+      if (assembled.icd10Selections.length > 0) {
+        await writeDiagnoses(tx, {
+          visitId: params.visitId,
+          practiceId: ctx.practiceId,
+          selections: assembled.icd10Selections.map((s) => ({
+            code: s.code,
+            label: s.name,
+          })),
+        });
+      }
+
       if (assembled.prescriptionLines.length > 0) {
         // For nomenclator-bound lines, re-validate existence (backstop, like
         // ICD-10) and embed the point-in-time price/reimbursement snapshot
         // resolved at the visit date (§3). tier1 reads only — no PHI leaves.
-        const lines = await enrichPrescriptionLines(
+        const rows = await buildPrescriptionRows(
           assembled.prescriptionLines,
           visitDate,
         );
-        await tx.execute(sql`
+        // `kind` is left at its 'simple' default DELIBERATELY. Whether a
+        // prescription is issued on the compensated regime is an
+        // administrative decision the physician makes, not something to infer
+        // from the fact that its medicines happen to carry a sublist — a
+        // wrong `kind` misreports to CNAS. The choice arrives with the
+        // prescribing surface in W7.
+        const rxRows = (await tx.execute(sql`
           insert into tier2.prescriptions
-            (note_id, practice_id, physician_id, patient_id, lines)
+            (note_id, visit_id, practice_id, physician_id, patient_id,
+             issued_at, confirmed_by, confirmed_at)
           values
-            (${noteId}, ${ctx.practiceId}, ${ctx.memberId}, ${patientId},
-             ${JSON.stringify(lines)}::jsonb)
-        `);
+            (${noteId}, ${params.visitId}, ${ctx.practiceId}, ${ctx.memberId},
+             ${patientId},
+             ${confirmedAt}::timestamptz, ${ctx.memberId},
+             ${confirmedAt}::timestamptz)
+          returning id
+        `)) as unknown as { id: string }[];
+
+        // W5-c: the row model. Every line here is already individually
+        // confirmed — assembleNote drops rejected lines, and the review gate
+        // above refuses to confirm a note with any line still pending. The
+        // table's NOT NULL + CHECK + immutability trigger are what make that
+        // structural rather than a promise (0064).
+        await writePrescriptionLines(tx, {
+          prescriptionId: rxRows[0].id,
+          practiceId: ctx.practiceId,
+          physicianId: ctx.memberId,
+          patientId,
+          confirmedBy: ctx.memberId,
+          rows,
+        });
       }
 
       await tx.execute(sql`
@@ -294,33 +356,6 @@ export async function confirmNoteForContext(
   return { ok: true, noteId: written.noteId, editDistance: written.editDistance };
 }
 
-// Embed the point-in-time price/reimbursement snapshot (§3) into each
-// nomenclator-bound line. tier1 reads only (resolveMedicineAt) — no PHI
-// leaves tier2. Free-text lines (no cimCode) pass through untouched.
-async function enrichPrescriptionLines(
-  lines: (MedicationLine & { confirmedAt: string })[],
-  visitDate: string,
-): Promise<(MedicationLine & { confirmedAt: string })[]> {
-  return Promise.all(
-    lines.map(async (line) => {
-      if (!line.cimCode) return line;
-      const resolved = await resolveMedicineAt(line.cimCode, visitDate);
-      return {
-        ...line,
-        resolved: resolved
-          ? {
-              priceRetail: resolved.priceRetail,
-              sublist: resolved.sublist,
-              referencePrice: resolved.referencePrice,
-              copayPercent: resolved.copayPercent,
-              asOfDate: resolved.asOfDate,
-            }
-          : null,
-      };
-    }),
-  );
-}
-
 type LoadedDraft = {
   schema: FormSchema;
   fields: DraftFields;
@@ -340,10 +375,10 @@ async function loadDraftForConfirm(
       resourceTable: "tier2.note_drafts",
       resourceId: visitId,
     },
-    async (tx) =>
-      (await tx.execute(sql`
+    async (tx) => {
+      const base = (await tx.execute(sql`
         select v.status, v.patient_id, v.note_template_version_id,
-               d.fields as draft_fields
+               d.visit_id as draft_anchor
         from tier2.visits v
         left join tier2.note_drafts d on d.visit_id = v.id
         where v.id = ${visitId} and v.physician_id = ${ctx.memberId}
@@ -352,8 +387,17 @@ async function loadDraftForConfirm(
         status: string;
         patient_id: string;
         note_template_version_id: string;
-        draft_fields: DraftFields | null;
-      }[],
+        draft_anchor: string | null;
+      }[];
+      if (base.length === 0) return [];
+      // W4-c: field values come from tier2.visit_note_field. `draft_anchor` is
+      // the note_drafts row's existence — still required, since it carries the
+      // lock the transaction below takes.
+      const fields = base[0].draft_anchor
+        ? ((await readNoteFields(tx, visitId)) as DraftFields)
+        : null;
+      return [{ ...base[0], draft_fields: fields }];
+    },
   );
   if (rows.length === 0) {
     return { error: { code: "GONE", message: "Vizita nu există sau nu vă aparține." } };

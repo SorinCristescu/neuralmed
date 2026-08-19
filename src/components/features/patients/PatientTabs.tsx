@@ -27,6 +27,9 @@ const TABS = [
   { value: "analize", label: "Analize" },
   { value: "tratamente", label: "Tratamente" },
   { value: "vizite", label: "Istoric vizite" },
+  // W7 — documents the practice ISSUED to this patient. Physician-scoped like
+  // the clinical tabs, so a null panel drops it for everyone else.
+  { value: "documente", label: "Documente" },
   { value: "consimtaminte", label: "Consimțăminte" },
 ] as const;
 
@@ -39,6 +42,7 @@ export function PatientTabs({
   labs,
   treatments,
   visits,
+  documents = null,
 }: {
   patientName: string;
   // Set (as "28 iulie 2026, 08:02") when a consultation is open inside the
@@ -52,6 +56,7 @@ export function PatientTabs({
   labs: React.ReactNode | null;
   treatments: React.ReactNode | null;
   visits: React.ReactNode;
+  documents?: React.ReactNode | null;
 }) {
   const panels: Record<string, React.ReactNode | null> = {
     consimtaminte: consents,
@@ -59,6 +64,7 @@ export function PatientTabs({
     analize: labs,
     tratamente: treatments,
     vizite: visits,
+    documente: documents,
   };
   const available = TABS.filter((t) => panels[t.value] !== null);
 

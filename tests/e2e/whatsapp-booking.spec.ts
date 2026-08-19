@@ -121,6 +121,10 @@ async function seedClinic() {
     practiceId: practice.id,
     realPhone: "+40212000000",
     twilioNumber: receptionPhone,
+    // Inbound arrives on this number AND the booking confirmation goes back
+    // out over it, so the practice must record it as its WhatsApp sender —
+    // outbound no longer falls back to the voice number (Twilio 63007).
+    whatsappSenderId: receptionPhone,
     forwardingVerified: true,
     aiReceptionEnabled: true,
   });

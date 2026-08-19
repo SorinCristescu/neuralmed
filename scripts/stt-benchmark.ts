@@ -1,7 +1,7 @@
 // STT benchmark on Romanian medical audio (TASK-029, PRD § Open Questions Q1).
 //
 //   npx tsx --env-file=.env.local scripts/stt-benchmark.ts <audio-file> <reference.txt> \
-//     --label "sample 1" [--vocab scripts/stt-vocab-cardiology-ro.txt] [--models scribe_v2,scribe_v1]
+//     --label "sample 1" [--vocab <file>] [--models scribe_v2,scribe_v1]
 //
 // Runs the audio through a matrix of ElevenLabs Scribe configurations (each model with
 // and without the custom vocabulary), computes WER against the hand-corrected
@@ -13,6 +13,8 @@
 
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { extname } from "node:path";
+
+import { CARDIOLOGY_KEYTERMS_RO } from "../src/lib/stt/keyterms-ro";
 
 import { termRecall, tokenize, wer } from "./stt-metrics";
 
@@ -65,16 +67,21 @@ if (!apiKeyRaw) {
 // transcribe() closure below.
 const apiKey: string = apiKeyRaw;
 
-const vocabPath = flag("vocab") ?? "scripts/stt-vocab-cardiology-ro.txt";
+// Defaults to the same list the live pipeline sends, so "with keyterms" here
+// measures production behaviour. --vocab <file> overrides it for experiments
+// (one term per line, # comments ignored).
+const vocabPath = flag("vocab");
 const models = (flag("models") ?? "scribe_v2,scribe_v1").split(",").map((m) => m.trim());
 
 const audio = readFileSync(audioPath);
 const contentType = MIME[extname(audioPath).toLowerCase()] ?? "application/octet-stream";
 const reference = readFileSync(referencePath, "utf8");
-const vocab = readFileSync(vocabPath, "utf8")
-  .split("\n")
-  .map((l) => l.trim())
-  .filter((l) => l && !l.startsWith("#"));
+const vocab = vocabPath
+  ? readFileSync(vocabPath, "utf8")
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith("#"))
+  : CARDIOLOGY_KEYTERMS_RO;
 
 // ---------- ElevenLabs Scribe ----------
 

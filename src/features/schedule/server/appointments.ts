@@ -5,6 +5,7 @@ import { runWithAuditedPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { appointments, members, visitTypes } from "@/lib/db/tier1/schema";
 import { upsertUserAccountForPatient } from "@/features/accounts/server/user-accounts";
+import { assignForAppointment } from "@/features/onboarding/server/assign";
 import { listSlots, type Slot } from "@/features/schedule/server/slots";
 import { splitPatientName } from "@/lib/patient-name";
 
@@ -467,6 +468,38 @@ export async function bookAppointmentForContext(
         channel: params.channel,
       })
       .returning({ id: appointments.id });
+
+    // 🔴 W9 / audit X-4 — THE ASSIGNMENT ENGINE RUNS HERE, IN THE FUNNEL.
+    //
+    // Intake tokens used to be issued on the WhatsApp/voice path alone
+    // (reception/server/messages.ts:328), so a staff- or assistant-booked
+    // appointment silently never received one. Nothing errored; the patient
+    // just never got a form.
+    //
+    // This is the single write funnel all three policy layers call
+    // (schedule/server/actions.ts:57, reception/server/staging.ts:196,
+    // assistant/server/confirmActions.ts:85), so placing the engine here means
+    // a fourth booking channel inherits assignment BY CONSTRUCTION. Calling it
+    // from three call sites instead would be the same bug with more places to
+    // forget.
+    //
+    // ⚠️ Best-effort, and deliberately so. A patient standing at the front
+    // desk has an appointment; whether we managed to compute their paperwork
+    // is not their problem. The appointment row is the source of truth and
+    // assignments are derivable from it, so a failure here is recoverable —
+    // a refused booking is not.
+    await assignForAppointment({
+      practiceId: ctx.practiceId,
+      appointmentId: row.id,
+      patientId: resolved.id,
+      contact: { phone: params.patient.phone },
+    }).catch((err: unknown) => {
+      console.error(
+        `[schedule] form assignment failed for appointment ${row.id}:`,
+        err instanceof Error ? err.message : err,
+      );
+    });
+
     return { ok: true, appointmentId: row.id };
   } catch (err) {
     if (isDoubleBooking(err)) {

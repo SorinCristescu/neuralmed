@@ -17,6 +17,7 @@ import {
   uniqueIndex,
   uuid,
   varchar,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -137,6 +138,9 @@ export const members = tier1.table(
     isAdmin: boolean("is_admin").notNull().default(false),
     displayName: varchar("display_name", { length: 255 }).notNull(),
     specialty: varchar("specialty", { length: 100 }),
+    // Physician stamp code (0072). Required on every issued document
+    // (spec §5.4); NULL for assistants and receptionists, who have none.
+    parafa: varchar("parafa", { length: 32 }),
     ...timestamps,
   },
   (t) => [
@@ -202,6 +206,12 @@ export const formTemplates = tier1.table(
     source: varchar("source", { length: 20 }).notNull().default("builder"),
     // AI drafting failure surfaced in the builder (US-002 edge, 0007).
     draftError: text("draft_error"),
+    // W8 (0068) — the fork's side of the lineage relationship.
+    sourceStarterKey: text("source_starter_key"),
+    sourceVersion: integer("source_version"),
+    // 🔴 The inherited core (spec §5.3): keys a fork may not remove or retype.
+    // Derived at fork time by deriveLockedKeys, never hand-maintained.
+    lockedFieldKeys: text("locked_field_keys").array().notNull().default(sql`'{}'`),
     ...timestamps,
   },
   (t) => [
@@ -370,6 +380,97 @@ export const platformFormTemplates = tier1.table("platform_form_templates", {
   kind: varchar("kind", { length: 20 }).notNull(),
   name: varchar("name", { length: 160 }).notNull(),
   schema: jsonb("schema").notNull(),
+  // W6 (0066). Orders the starter catalogue by the physician's specialty; it
+  // never filters it — §6: specialties drive what is OFFERED, not allowed.
+  specialty: text("specialty").references(() => specialty.code),
+  // W8 (0068). A fork stores the version it copied, so "is this fork stale" is
+  // an integer comparison rather than a schema diff.
+  version: integer("version").notNull().default(1),
+  // 🔴 §5.5's first auto-merge category, recorded per version rather than
+  // inferred: no diff can tell a legally mandated wording change from an
+  // editorial one, so an operator marks it and the merge engine trusts
+  // nothing else.
+  mandatedChange: boolean("mandated_change").notNull().default(false),
+  changeNote: text("change_note"),
+  active: boolean("active").notNull().default(true),
+  ...timestamps,
+});
+
+// W8 (0068) — upstream change tracking for a practice fork. Keyed by the
+// STARTER KEY rather than a uuid: resolveStarter resolves from either a
+// platform row or a code constant, and the key is the identity that spans
+// both. See 0068's header.
+export const templateLineage = tier1.table("template_lineage", {
+  practiceTemplateId: uuid("practice_template_id")
+    .primaryKey()
+    .references(() => formTemplates.id, { onDelete: "cascade" }),
+  sourceStarterKey: text("source_starter_key").notNull(),
+  forkedFromVersion: integer("forked_from_version").notNull(),
+  forkedAt: timestamp("forked_at", { withTimezone: true }).notNull().defaultNow(),
+  // Acknowledged, not merged — a practice that read the change and chose to
+  // stay has answered, and must not be asked again until the NEXT version.
+  upstreamVersionSeen: integer("upstream_version_seen"),
+  divergence: jsonb("divergence"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Every AUTOMATIC merge, recorded because it was automatic. Without this,
+// "we changed your consent form without telling you" and "your consent form
+// was never changed" are the same observable state.
+export const templateMergeLog = tier1.table("template_merge_log", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  practiceTemplateId: uuid("practice_template_id")
+    .notNull()
+    .references(() => formTemplates.id, { onDelete: "cascade" }),
+  practiceId: uuid("practice_id")
+    .notNull()
+    .references(() => practices.id, { onDelete: "cascade" }),
+  sourceStarterKey: text("source_starter_key").notNull(),
+  fromVersion: integer("from_version"),
+  toVersion: integer("to_version").notNull(),
+  reason: text("reason").notNull(),
+  previousSchema: jsonb("previous_schema").notNull(),
+  changeNote: text("change_note"),
+  mergedAt: timestamp("merged_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Document templates — referrals, letters and certificates (0067, W7).
+// tier1 because a template is practice CONFIGURATION, not patient data.
+// practice_id NULL = platform-provided, the same two-level shape
+// platformFormTemplates has for forms.
+export const documentTemplate = tier1.table("document_template", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  practiceId: uuid("practice_id").references(() => practices.id, {
+    onDelete: "cascade",
+  }),
+  kind: text("kind").notNull(),
+  name: text("name").notNull(),
+  // 🔴 A statutory form's layout is prescribed and must not be restyled
+  // (spec §5.4). issueGuard() refuses a practice-authored official form.
+  isOfficialForm: boolean("is_official_form").notNull().default(false),
+  version: integer("version").notNull().default(1),
+  status: text("status").notNull().default("draft"),
+  // The body, carrying {{placeholders}} from spec §8.5.
+  body: text("body").notNull(),
+  // Validated BEFORE rendering, independently of what the body references.
+  requiredFields: text("required_fields").array().notNull().default(sql`'{}'`),
+  statusNote: text("status_note"),
+  ...timestamps,
+});
+
+// Kiosk device registry (0071, W11). tier1 and NOT tier2 deliberately: a
+// device row carries no patient data at all — a label, a token hash, a
+// heartbeat. A compromised registry leaks the existence of tablets, not people.
+export const kioskDevice = tier1.table("kiosk_device", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  practiceId: uuid("practice_id")
+    .notNull()
+    .references(() => practices.id, { onDelete: "cascade" }),
+  label: text("label").notNull(),
+  // ⚠️ Hashed. A device token is a long-lived credential on a tablet in a
+  // waiting room — the one most likely to be physically stolen.
+  deviceTokenHash: text("device_token_hash").notNull().unique(),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
   active: boolean("active").notNull().default(true),
   ...timestamps,
 });
@@ -421,6 +522,33 @@ export const aiUsage = tier1.table(
     check(
       "ai_usage_task_check",
       sql`${t.task} IN ('classify','chat','redact_pass','extract','form_draft')`,
+    ),
+  ],
+);
+
+// Per-practice ElevenLabs accounting (0074). STT bills per hour and TTS per
+// character, so exactly one unit column is meaningful per row; see
+// docs/decisions/elevenlabs-model-and-plan.md.
+export const voiceUsage = tier1.table(
+  "voice_usage",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    practiceId: uuid("practice_id")
+      .notNull()
+      .references(() => practices.id, { onDelete: "cascade" }),
+    kind: varchar("kind", { length: 20 }).notNull(),
+    model: varchar("model", { length: 60 }).notNull(),
+    audioSeconds: integer("audio_seconds").notNull().default(0),
+    characters: integer("characters").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index("voice_usage_practice_idx").on(t.practiceId, t.createdAt),
+    check(
+      "voice_usage_kind_check",
+      sql`${t.kind} IN ('stt_batch','stt_realtime','tts')`,
     ),
   ],
 );
@@ -876,4 +1004,133 @@ export const pushSubscriptions = tier1.table("push_subscriptions", {
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
+});
+
+// ---------------------------------------------------------------------------
+// Controlled terminology and the specialty catalogue (0059) — W1 foundations.
+// Spec: docs/patient-record-implementation-en.md §3.1, §3.7, §4.
+// ---------------------------------------------------------------------------
+
+// The Romanian medical specialty catalogue. ⚠️ The seeded list reflects the
+// established structure, not a legally certified extract, and is amended by
+// ministerial order — verify against the Ministry of Health nomenclature
+// before go-live (spec :1042).
+export const specialty = tier1.table("specialty", {
+  code: text("code").primaryKey(),
+  nameRo: text("name_ro").notNull(),
+  nameEn: text("name_en"),
+  category: text("category").notNull(),
+  parentCode: text("parent_code").references((): AnyPgColumn => specialty.code),
+  isPediatric: boolean("is_pediatric").notNull().default(false),
+  cnasCode: text("cnas_code"),
+  // No FK yet: specialty templates arrive in W6 (see 0059).
+  defaultTemplateId: uuid("default_template_id"),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Complementary competences (*atestate*). They drive which templates are
+// OFFERED to a physician, never which are allowed.
+export const competence = tier1.table("competence", {
+  code: text("code").primaryKey(),
+  nameRo: text("name_ro").notNull(),
+  appliesTo: text("applies_to").array().notNull().default(sql`'{}'`),
+  active: boolean("active").notNull().default(true),
+});
+
+// One row per controlled vocabulary (allergens, conditions, procedures, ...).
+export const terminology = tier1.table("terminology", {
+  code: text("code").primaryKey(),
+  nameRo: text("name_ro").notNull(),
+  nameEn: text("name_en"),
+  codingSystem: text("coding_system"),
+  allowsPracticeExtension: boolean("allows_practice_extension").notNull().default(true),
+  allowsFreeText: boolean("allows_free_text").notNull().default(true),
+  patientFacing: boolean("patient_facing").notNull().default(true),
+});
+
+// The shared vocabulary. TWO LABELS PER ENTRY is the point: the patient sees
+// `labelPatient`, the physician sees `labelClinical`, and the STORED VALUE IS
+// THE CODE — which is what makes a patient declaration and a physician record
+// the same data rather than two strings about the same thing.
+//
+// ⚠️ `code` is IDENTITY: internal, stable, never reused. `icd10Code`,
+// `atcCode` and `cimCode` are BINDINGS. Clinical rows must reference `code` —
+// never an external code string — so that adopting a licensed vocabulary
+// later stays an additive column plus a mapping pass (audit R8).
+export const terminologyItem = tier1.table("terminology_item", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  terminologyCode: text("terminology_code")
+    .notNull()
+    .references(() => terminology.code),
+  code: text("code").notNull(),
+  labelPatient: text("label_patient").notNull(),
+  labelClinical: text("label_clinical").notNull(),
+  labelEn: text("label_en"),
+  synonyms: text("synonyms").array().notNull().default(sql`'{}'`),
+  icd10Code: text("icd10_code"),
+  atcCode: text("atc_code"),
+  cimCode: text("cim_code"),
+  // Allergen class hierarchy: a patient may know only "penicillin" while a
+  // physician records the substance. Class-level recording is legitimate.
+  parentId: uuid("parent_id").references((): AnyPgColumn => terminologyItem.id, {
+    onDelete: "set null",
+  }),
+  category: text("category"),
+  patientSelectable: boolean("patient_selectable").notNull().default(true),
+  physicianSelectable: boolean("physician_selectable").notNull().default(true),
+  active: boolean("active").notNull().default(true),
+  version: integer("version").notNull().default(1),
+  source: text("source"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Practice-added entries — extend a list without forking it. ⚠️ tier1 has no
+// FORCE RLS: every query MUST scope by practiceId in the application layer.
+export const practiceTerminologyItem = tier1.table("practice_terminology_item", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  practiceId: uuid("practice_id")
+    .notNull()
+    .references(() => practices.id, { onDelete: "cascade" }),
+  terminologyCode: text("terminology_code")
+    .notNull()
+    .references(() => terminology.code),
+  baseItemId: uuid("base_item_id").references(() => terminologyItem.id, {
+    onDelete: "set null",
+  }),
+  code: text("code").notNull(),
+  labelPatient: text("label_patient").notNull(),
+  labelClinical: text("label_clinical").notNull(),
+  synonyms: text("synonyms").array().notNull().default(sql`'{}'`),
+  icd10Code: text("icd10_code"),
+  atcCode: text("atc_code"),
+  cimCode: text("cim_code"),
+  active: boolean("active").notNull().default(true),
+  promotionStatus: text("promotion_status").notNull().default("local"),
+  createdBy: uuid("created_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// The "other, specify" escape hatch. A free-text entry is logged here with an
+// occurrence counter — recurrence is the signal to add it to the platform
+// list. Never silently discarded, and NEVER auto-mapped to a close-enough
+// code: a wrong allergen mapping is a safety event, and the lab subsystem
+// already sets the house rule that a miss beats a wrong link.
+export const terminologyUncoded = tier1.table("terminology_uncoded", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  terminologyCode: text("terminology_code")
+    .notNull()
+    .references(() => terminology.code),
+  practiceId: uuid("practice_id").references(() => practices.id, {
+    onDelete: "cascade",
+  }),
+  rawText: text("raw_text").notNull(),
+  normalisedText: text("normalised_text").notNull(),
+  occurrences: integer("occurrences").notNull().default(1),
+  mappedItemId: uuid("mapped_item_id").references(() => terminologyItem.id, {
+    onDelete: "set null",
+  }),
+  status: text("status").notNull().default("unmapped"),
+  firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
 });

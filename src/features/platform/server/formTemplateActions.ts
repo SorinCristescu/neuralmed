@@ -36,6 +36,17 @@ const saveSchema = z.object({
   name: z.string().trim().min(2).max(160),
   // The schema arrives as a JSON string from the operator editor.
   schemaJson: z.string().min(2).max(200_000),
+  // tier1.specialty.code (W6, 0066). Empty string from an unset <select>
+  // means "no specialty", which is the honest value for consents and intakes.
+  // The FK on the column is what rejects a code that does not exist — this
+  // layer deliberately does not re-list the catalogue to check.
+  specialty: z.string().trim().max(64).optional(),
+  // 🔴 W8 / §5.5. An operator CLAIM that this version is legally mandated,
+  // which makes it auto-merge into every practice fork without asking. Not
+  // inferable from a diff — no comparison of two schemas can tell a mandated
+  // wording change from an editorial one — so it is stated, never derived.
+  mandatedChange: z.boolean().optional(),
+  changeNote: z.string().trim().max(2_000).optional(),
 });
 
 export async function saveDefaultTemplate(input: z.infer<typeof saveSchema>) {
@@ -57,6 +68,9 @@ export async function saveDefaultTemplate(input: z.infer<typeof saveSchema>) {
     kind: parsed.data.kind,
     name: parsed.data.name,
     schema,
+    specialty: parsed.data.specialty || null,
+    mandatedChange: parsed.data.mandatedChange ?? false,
+    changeNote: parsed.data.changeNote || null,
   });
   if (!result.ok) {
     return {

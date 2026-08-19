@@ -80,6 +80,12 @@ async function main() {
         select * from tier2.note_amendments where practice_id = ${practiceId}
       `,
       prescriptions: await sql`select * from tier2.prescriptions where practice_id = ${practiceId}`,
+      // W5: the medication lines are ROWS (tier2.prescription_line), not a
+      // jsonb column on the parent — see export-patient-record.mts.
+      prescription_lines: await sql`
+        select * from tier2.prescription_line where practice_id = ${practiceId}
+        order by prescription_id, line_no
+      `,
       intake_responses: await sql`select * from tier2.intake_responses where practice_id = ${practiceId}`,
       visit_summaries: await sql`
         select s.* from tier2.visit_summaries s

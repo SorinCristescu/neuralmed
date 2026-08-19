@@ -55,7 +55,7 @@ export default async function PatientPortalPage() {
 
   if (!record) {
     return (
-      <main className="flex flex-1 items-center justify-center p-8">
+      <div className="flex flex-1 items-center justify-center">
         <div className="grid max-w-md gap-2 border border-border-muted bg-card p-8 text-center">
           <h1 className="font-sans text-lg font-bold">Portal pacient</h1>
           <p className="text-sm text-muted-foreground">
@@ -65,13 +65,12 @@ export default async function PatientPortalPage() {
             contact, contactați cabinetul.
           </p>
         </div>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="flex flex-1 flex-col overflow-y-auto">
-      <div className="grid max-w-3xl gap-8 p-8">
+    <div className="grid gap-8">
         <header className="grid gap-1">
           <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
             Portal pacient
@@ -172,7 +171,6 @@ export default async function PatientPortalPage() {
             </ul>
           )}
         </Section>
-      </div>
-    </main>
+    </div>
   );
 }

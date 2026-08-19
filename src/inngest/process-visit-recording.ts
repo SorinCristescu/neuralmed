@@ -17,6 +17,7 @@ import { reportOps } from "@/lib/observability/alerts";
 import { dispatchTranscription } from "@/lib/stt/dispatch";
 import { CHUNK_SECONDS, VISIT_RECORDINGS_BUCKET } from "@/lib/capture/recorder";
 import { storageAdmin } from "@/lib/storage/client";
+import { writeNoteFields } from "@/features/scribe/server/note-fields";
 
 // visit.ended → assemble chunks → STT (transcript.ready) → redaction gate →
 // extraction → note_drafts row → draft.ready event (TASK-039, PRD § API —
@@ -342,15 +343,29 @@ export const processVisitRecording = inngest.createFunction(
           resourceId: visitId,
         },
         async (tx) => {
+          // The anchor row: id, transcript link, and the lock that serializes
+          // review against confirmation. Field VALUES live in
+          // tier2.visit_note_field (W4-c) — `fields` is written as an empty
+          // object and is dropped in W4-d.
           const inserted = (await tx.execute(sql`
             insert into tier2.note_drafts
-              (visit_id, practice_id, physician_id, transcript_id, fields)
+              (visit_id, practice_id, physician_id, transcript_id)
             values (${visitId}, ${ctx.practiceId}, ${ctx.memberId},
-                    ${transcript.transcriptId}, ${JSON.stringify(fields)}::jsonb)
+                    ${transcript.transcriptId})
             on conflict (visit_id) do update
-              set fields = excluded.fields, transcript_id = excluded.transcript_id
+              set transcript_id = excluded.transcript_id
             returning id
           `)) as unknown as { id: string }[];
+          // ⚠️ Guarded on status='pending' inside writeNoteFields: a pipeline
+          // replay must never overwrite review a physician has already done
+          // (tests/isolation/note-field-rows.test.ts).
+          await writeNoteFields(tx, {
+            visitId,
+            practiceId: ctx.practiceId,
+            physicianId: ctx.memberId!,
+            schema,
+            fields,
+          });
           await tx.execute(sql`
             update tier2.visits
             set status = 'draft_ready',

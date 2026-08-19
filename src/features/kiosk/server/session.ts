@@ -1,0 +1,504 @@
+import "server-only";
+
+import { createHash, randomBytes } from "node:crypto";
+
+import { and, eq, sql } from "drizzle-orm";
+
+import type { PracticeContext } from "@/lib/auth/context";
+import {
+  runWithAuditedPracticeContext,
+  runWithAuditedSystemContext,
+} from "@/lib/db/session";
+import { db1 } from "@/lib/db/tier1/client";
+import { kioskDevice } from "@/lib/db/tier1/schema";
+
+// Kiosk hand-over (W11, spec §6.5, §10.4).
+//
+// §10.4: "Kiosk mode is the same portal, NARROWED." So this module adds no
+// form mechanics and no declaration path. It does one thing: bound what a
+// device may show, to whom, and for how long.
+//
+// ── THE ALLOW-LIST IS A STORED ARRAY, NOT A QUERY ──────────────────────────
+// §3.9 says the session records "exactly which form_assignments are exposed",
+// and the shape matters. The tempting implementation reads the patient's
+// pending assignments live:
+//
+//     select * from form_assignment where patient_id = $1 and status = 'pending'
+//
+// which silently WIDENS mid-session: the engine re-runs before the visit
+// (§6.4 runs it on a schedule), adds an assignment, and a tablet already in a
+// patient's hands starts showing a form the staff member never handed over.
+// The stored array cannot widen. Every read below intersects with it.
+//
+// ── EXPIRY IS CHECKED ON READ, NEVER ASSUMED ───────────────────────────────
+// A cron that closes stale sessions is a good idea and is not a guarantee — it
+// can be late, wedged, or not deployed. Every function here re-derives
+// liveness from expires_at at the moment it runs, so a session is dead the
+// instant it should be, whether or not anything has swept it.
+
+const DEFAULT_SESSION_MINUTES = 30;
+const INACTIVITY_LOCK_MINUTES = 5;
+
+export type KioskFailure = {
+  code: "GONE" | "VALIDATION" | "EXPIRED" | "FORBIDDEN";
+  message: string;
+};
+
+const fail = (code: KioskFailure["code"], message: string) =>
+  ({ ok: false as const, error: { code, message } });
+
+// ---------------------------------------------------------------------------
+// Devices (tier1 — no patient data)
+// ---------------------------------------------------------------------------
+
+/**
+ * Register a tablet. Returns the token ONCE; only its hash is stored.
+ *
+ * ⚠️ A device token is a long-lived credential sitting on a tablet in a
+ * waiting room — the credential in this product most likely to be physically
+ * stolen. Storing it hashed means a leaked registry yields the existence of
+ * tablets, not access to them.
+ */
+export async function registerDevice(
+  ctx: PracticeContext,
+  input: { label: string },
+): Promise<{ ok: true; deviceId: string; token: string } | { ok: false; error: KioskFailure }> {
+  const label = input.label.trim();
+  if (label === "") return fail("VALIDATION", "Numele dispozitivului este obligatoriu.");
+
+  const token = randomBytes(32).toString("base64url");
+  const [row] = await db1
+    .insert(kioskDevice)
+    .values({
+      practiceId: ctx.practiceId,
+      label,
+      deviceTokenHash: createHash("sha256").update(token).digest("hex"),
+    })
+    .returning({ id: kioskDevice.id });
+  return { ok: true, deviceId: row.id, token };
+}
+
+export type KioskDeviceRow = {
+  id: string;
+  label: string;
+  lastSeenAt: string | null;
+  active: boolean;
+  /** A live, unexpired session — the device is currently with a patient. */
+  inUse: boolean;
+};
+
+/**
+ * The practice's tablets.
+ *
+ * ⚠️ WITHOUT THIS THE STOLEN-TABLET STORY HAS NO ENDING. registerDevice
+ * existed; nothing listed or revoked. `lastSeenAt` is the operational half —
+ * a tablet that stopped calling home is the first sign one has walked out of
+ * the waiting room, and nobody can notice what they cannot see.
+ */
+export async function listDevices(
+  ctx: PracticeContext,
+): Promise<KioskDeviceRow[]> {
+  const rows = await db1
+    .select({
+      id: kioskDevice.id,
+      label: kioskDevice.label,
+      lastSeenAt: kioskDevice.lastSeenAt,
+      active: kioskDevice.active,
+    })
+    .from(kioskDevice)
+    .where(eq(kioskDevice.practiceId, ctx.practiceId))
+    .orderBy(kioskDevice.label);
+  if (rows.length === 0) return [];
+
+  // Which of them currently hold a live session — liveness re-derived from
+  // expires_at, never from ended_at alone.
+  const live = await runWithAuditedSystemContext(
+    ctx.practiceId,
+    { action: "kiosk_session.read", resourceTable: "tier2.kiosk_session" },
+    async (tx) =>
+      (await tx.execute(sql`
+        select device_ref from tier2.kiosk_session
+        where practice_id = ${ctx.practiceId}
+          and ended_at is null and expires_at > now()
+      `)) as unknown as { device_ref: string }[],
+  ).catch(() => []);
+  const busy = new Set((live ?? []).map((r) => r.device_ref));
+
+  return rows.map((r) => ({
+    id: r.id,
+    label: r.label,
+    lastSeenAt: r.lastSeenAt ? new Date(r.lastSeenAt).toISOString() : null,
+    active: r.active,
+    inUse: busy.has(r.id),
+  }));
+}
+
+/**
+ * Revoke a device — the answer to "the tablet is gone".
+ *
+ * ⚠️ TWO ACTS, NOT ONE. Deactivating stops deviceForToken resolving the
+ * cookie, so the tablet can never start another session. But a session already
+ * OPEN would keep serving until its hard timeout, so it is closed here too.
+ * Revoking a stolen device and leaving a patient's forms on its screen for
+ * another 25 minutes is not revoking it.
+ */
+export async function revokeDevice(
+  ctx: PracticeContext,
+  deviceId: string,
+): Promise<{ ok: boolean }> {
+  const updated = await db1
+    .update(kioskDevice)
+    .set({ active: false })
+    .where(
+      and(eq(kioskDevice.id, deviceId), eq(kioskDevice.practiceId, ctx.practiceId)),
+    )
+    .returning({ id: kioskDevice.id });
+  if (updated.length === 0) return { ok: false };
+
+  await runWithAuditedSystemContext(
+    ctx.practiceId,
+    {
+      action: "kiosk_session.write",
+      resourceTable: "tier2.kiosk_session",
+      resourceId: deviceId,
+    },
+    (tx) =>
+      tx.execute(sql`
+        update tier2.kiosk_session
+        set ended_at = now(), end_reason = 'staff_closed'
+        where device_ref = ${deviceId} and ended_at is null
+      `),
+  ).catch(() => undefined);
+
+  return { ok: true };
+}
+
+/** Resolve a presented device token to an active device. */
+export async function deviceForToken(
+  token: string,
+): Promise<{ id: string; practiceId: string } | null> {
+  const hash = createHash("sha256").update(token).digest("hex");
+  const [row] = await db1
+    .select({ id: kioskDevice.id, practiceId: kioskDevice.practiceId })
+    .from(kioskDevice)
+    .where(and(eq(kioskDevice.deviceTokenHash, hash), eq(kioskDevice.active, true)))
+    .limit(1);
+  if (!row) return null;
+  await db1
+    .update(kioskDevice)
+    .set({ lastSeenAt: new Date() })
+    .where(eq(kioskDevice.id, row.id));
+  return row;
+}
+
+// ---------------------------------------------------------------------------
+// Sessions
+// ---------------------------------------------------------------------------
+
+export type KioskSessionView = {
+  sessionId: string;
+  patientId: string;
+  expiresAt: string;
+  /** The assignments this session may show. Never widens. */
+  assignmentIds: string[];
+};
+
+/**
+ * Hand the device to a patient (§6.5 step 1).
+ *
+ * The staff member is named (`opened_by` is NOT NULL) because someone has to
+ * be accountable for having identified the person now holding the tablet — a
+ * kiosk session that opened itself would have nobody.
+ *
+ * ⚠️ Closes any live session on the device FIRST. §6.5 step 4 requires the
+ * device to return to a neutral screen between patients; the 0071 partial
+ * unique index would refuse a second live session anyway, but failing the
+ * hand-over would leave the previous patient's forms on screen — which is the
+ * outcome the rule exists to prevent. Closing is the correct resolution.
+ */
+export async function openSession(
+  ctx: PracticeContext,
+  input: { deviceId: string; patientId: string; appointmentId?: string | null },
+): Promise<{ ok: true; session: KioskSessionView } | { ok: false; error: KioskFailure }> {
+  const [device] = await db1
+    .select({ id: kioskDevice.id })
+    .from(kioskDevice)
+    .where(
+      and(
+        eq(kioskDevice.id, input.deviceId),
+        eq(kioskDevice.practiceId, ctx.practiceId),
+        eq(kioskDevice.active, true),
+      ),
+    )
+    .limit(1);
+  if (!device) return fail("GONE", "Dispozitivul nu există în acest cabinet.");
+
+  const result = await runWithAuditedPracticeContext(
+    ctx,
+    {
+      action: "kiosk_session.write",
+      resourceTable: "tier2.kiosk_session",
+      patientId: input.patientId,
+    },
+    async (tx) => {
+      await tx.execute(sql`
+        update tier2.kiosk_session
+        set ended_at = now(), end_reason = 'staff_closed'
+        where device_ref = ${input.deviceId} and ended_at is null
+      `);
+
+      // The allow-list, fixed at hand-over. Only what is genuinely outstanding
+      // for THIS appointment — a completed form is not something to re-show.
+      const pending = (await tx.execute(sql`
+        select id from tier2.form_assignment
+        where patient_id = ${input.patientId}
+          and practice_id = ${ctx.practiceId}
+          and status in ('pending', 'in_progress')
+          ${input.appointmentId
+            ? sql`and appointment_ref = ${input.appointmentId}`
+            : sql``}
+        order by assigned_at
+      `)) as unknown as { id: string }[];
+      if (pending.length === 0) return null;
+
+      const expiresAt = new Date(Date.now() + DEFAULT_SESSION_MINUTES * 60_000);
+      const rows = (await tx.execute(sql`
+        insert into tier2.kiosk_session
+          (device_ref, practice_id, patient_id, appointment_ref, opened_by,
+           expires_at, assignments)
+        values (${input.deviceId}, ${ctx.practiceId}, ${input.patientId},
+                ${input.appointmentId ?? null}, ${ctx.memberId},
+                ${expiresAt.toISOString()}::timestamptz,
+                ${sql.raw(
+                  `ARRAY[${pending.map((p) => `'${p.id}'::uuid`).join(",")}]`,
+                )})
+        returning id, expires_at
+      `)) as unknown as { id: string; expires_at: string | Date }[];
+
+      return {
+        sessionId: rows[0].id,
+        patientId: input.patientId,
+        expiresAt: new Date(rows[0].expires_at).toISOString(),
+        assignmentIds: pending.map((p) => p.id),
+      };
+    },
+  );
+
+  if (!result) {
+    return fail("VALIDATION", "Pacientul nu are formulare de completat.");
+  }
+  return { ok: true, session: result };
+}
+
+export type LiveSession = KioskSessionView & { locked: boolean };
+
+/**
+ * The device's current session, if it is genuinely live.
+ *
+ * ⚠️ Liveness is RE-DERIVED here, never trusted from `ended_at` alone. An
+ * expired session that no sweeper has closed yet must already be dead to
+ * every reader — otherwise the hard timeout is only as reliable as the cron.
+ */
+export async function liveSessionForDevice(
+  deviceId: string,
+  practiceId: string,
+): Promise<LiveSession | null> {
+  const rows = await runWithAuditedSystemContext(
+    practiceId,
+    { action: "kiosk_session.read", resourceTable: "tier2.kiosk_session" },
+    async (tx) =>
+      (await tx.execute(sql`
+        select id, patient_id, expires_at, assignments, last_activity_at
+        from tier2.kiosk_session
+        where device_ref = ${deviceId}
+          and ended_at is null
+          and expires_at > now()
+        limit 1
+      `)) as unknown as {
+        id: string;
+        patient_id: string;
+        expires_at: string | Date;
+        assignments: string[];
+        last_activity_at: string | Date;
+      }[],
+  );
+  const row = rows?.[0];
+  if (!row) return null;
+
+  // §6.5 step 3: "auto-lock on inactivity". Locked ≠ ended — the patient
+  // re-identifies and continues, rather than losing what they have typed.
+  const idleMs = Date.now() - new Date(row.last_activity_at).getTime();
+  return {
+    sessionId: row.id,
+    patientId: row.patient_id,
+    expiresAt: new Date(row.expires_at).toISOString(),
+    assignmentIds: row.assignments,
+    locked: idleMs > INACTIVITY_LOCK_MINUTES * 60_000,
+  };
+}
+
+/**
+ * The assignments this session may show (§6.5 step 2).
+ *
+ * ⚠️ INTERSECTS with the session's stored allow-list. It never asks "what does
+ * this patient owe" — that query would widen mid-session, putting a form on a
+ * tablet the staff member never handed over.
+ */
+export async function assignmentsForSession(
+  practiceId: string,
+  sessionId: string,
+): Promise<{ id: string; formTemplateRef: string; version: number; isConsent: boolean }[]> {
+  const rows = await runWithAuditedSystemContext(
+    practiceId,
+    { action: "form_assignment.read", resourceTable: "tier2.form_assignment" },
+    async (tx) =>
+      (await tx.execute(sql`
+        select a.id, a.form_template_ref, a.form_template_version, a.is_consent
+        from tier2.kiosk_session s
+        join tier2.form_assignment a on a.id = any(s.assignments)
+        where s.id = ${sessionId}
+          and s.ended_at is null
+          and s.expires_at > now()
+          and a.status in ('pending', 'in_progress')
+        order by a.assigned_at
+      `)) as unknown as {
+        id: string;
+        form_template_ref: string;
+        form_template_version: number;
+        is_consent: boolean;
+      }[],
+  );
+  return (rows ?? []).map((r) => ({
+    id: r.id,
+    formTemplateRef: r.form_template_ref,
+    version: r.form_template_version,
+    isConsent: r.is_consent,
+  }));
+}
+
+/** Refresh the inactivity clock. Does not extend the HARD timeout. */
+export async function touchSession(
+  practiceId: string,
+  sessionId: string,
+): Promise<void> {
+  await runWithAuditedSystemContext(
+    practiceId,
+    { action: "kiosk_session.write", resourceTable: "tier2.kiosk_session" },
+    (tx) =>
+      tx.execute(sql`
+        update tier2.kiosk_session set last_activity_at = now()
+        where id = ${sessionId} and ended_at is null
+      `),
+  );
+}
+
+/**
+ * Complete an assignment from the kiosk (§6.5 step 5).
+ *
+ * 🔴 `completedBy: "staff"` ON A CONSENT IS REFUSED. §6.5: "Assisted
+ * completion by staff never applies to consent — the patient acts personally,
+ * or the consent is collected on paper and attached."
+ *
+ * The refusal is checked here AND enforced by 0071's CHECK constraint. Two
+ * layers, because this is the shortcut a busy front desk will actually reach
+ * for: long queue, patient struggling with the tablet, receptionist taps the
+ * box "for" them. That is not consent.
+ */
+export async function completeAssignment(
+  practiceId: string,
+  input: {
+    sessionId: string;
+    assignmentId: string;
+    completedBy: "patient" | "guardian" | "staff";
+  },
+): Promise<{ ok: true } | { ok: false; error: KioskFailure }> {
+  const allowed = await assignmentsForSession(practiceId, input.sessionId);
+  const target = allowed.find((a) => a.id === input.assignmentId);
+  // Not in the session's allow-list, or the session is no longer live.
+  if (!target) {
+    return fail("EXPIRED", "Sesiunea s-a încheiat sau formularul nu face parte din ea.");
+  }
+
+  if (target.isConsent && input.completedBy === "staff") {
+    return fail(
+      "FORBIDDEN",
+      "Consimțământul se semnează personal de pacient. Dacă pacientul nu poate, " +
+        "consimțământul se ia pe hârtie și se atașează la dosar.",
+    );
+  }
+
+  const rows = await runWithAuditedSystemContext(
+    practiceId,
+    {
+      action: "form_assignment.write",
+      resourceTable: "tier2.form_assignment",
+      resourceId: input.assignmentId,
+    },
+    async (tx) =>
+      (await tx.execute(sql`
+        update tier2.form_assignment
+        set status = 'completed',
+            completed_at = now(),
+            completed_by = ${input.completedBy},
+            -- §6.5 step 5: assisted completion "must be recorded, not hidden".
+            -- The channel distinguishes the two cases permanently.
+            channel = ${input.completedBy === "staff" ? "staff_assisted" : "kiosk"}
+        where id = ${input.assignmentId} and status <> 'completed'
+        returning id
+      `)) as unknown as { id: string }[],
+  );
+  return (rows?.length ?? 0) > 0
+    ? { ok: true }
+    : fail("GONE", "Formularul nu mai poate fi completat.");
+}
+
+/**
+ * End the session (§6.5 step 4).
+ *
+ * After this the device has nothing to show: liveSessionForDevice returns
+ * null, so the client renders the neutral screen. No patient data is held on
+ * the device in the first place — every read goes through the session.
+ */
+export async function endSession(
+  practiceId: string,
+  input: { sessionId: string; reason: "completed" | "timeout" | "staff_closed" },
+): Promise<void> {
+  await runWithAuditedSystemContext(
+    practiceId,
+    {
+      action: "kiosk_session.write",
+      resourceTable: "tier2.kiosk_session",
+      resourceId: input.sessionId,
+    },
+    (tx) =>
+      tx.execute(sql`
+        update tier2.kiosk_session
+        set ended_at = now(), end_reason = ${input.reason}
+        where id = ${input.sessionId} and ended_at is null
+      `),
+  );
+}
+
+/**
+ * Sweep sessions past their hard timeout.
+ *
+ * A convenience for tidy data, NOT the enforcement — every reader already
+ * re-derives liveness from expires_at, so a sweeper that never ran would
+ * change nothing about what a device can see.
+ */
+export async function expireStaleSessions(practiceId: string): Promise<number> {
+  const rows = await runWithAuditedSystemContext(
+    practiceId,
+    { action: "kiosk_session.write", resourceTable: "tier2.kiosk_session" },
+    async (tx) =>
+      (await tx.execute(sql`
+        update tier2.kiosk_session
+        set ended_at = now(), end_reason = 'timeout'
+        where practice_id = ${practiceId}
+          and ended_at is null
+          and expires_at <= now()
+        returning id
+      `)) as unknown as { id: string }[],
+  );
+  return rows?.length ?? 0;
+}

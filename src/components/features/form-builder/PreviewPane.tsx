@@ -23,6 +23,10 @@ export function PreviewPane({ schema }: { schema: FormSchema }) {
       // Remount when the structure changes so RHF defaults stay in sync.
       key={schema.fields.map((f) => `${f.key}:${f.type}`).join("|")}
       schema={schema}
+      // The builder is a physician surface. Note this means the preview shows
+      // the CABINET rendering — a form destined for patients may look
+      // different to them; that difference is the safety policy doing its job.
+      surface="cabinet"
       idPrefix="preview"
       submitLabel="Trimite (test)"
       onSubmit={() => {

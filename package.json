@@ -11,6 +11,7 @@
     "test:isolation": "vitest run --config vitest.isolation.config.ts",
     "gen:voice": "node --env-file=.env.local --import tsx scripts/generate-voice.ts",
     "seed:mock": "node --env-file=.env.local --import tsx scripts/seed-mock-data.ts",
+    "q": "node --env-file=.env.local --import tsx scripts/q.ts",
     "backfill:user-accounts": "node --env-file=.env.local --import tsx scripts/backfill-user-accounts.ts",
     "voice:relay": "node --env-file=.env.local --import tsx services/voice-relay/index.ts",
     "db:studio": "node --env-file=.env.local ./node_modules/drizzle-kit/bin.cjs studio"

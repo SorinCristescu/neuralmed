@@ -38,7 +38,23 @@ const isPlatformRoute = createRouteMatcher(["/platform(.*)"]);
 // does the authorization, keyed on the verified Clerk identity.
 const isPortalRoute = createRouteMatcher(["/portal(.*)"]);
 
+// The (kiosk) surface (W11): a waiting-room tablet, signed in as NOBODY. Its
+// credential is an httpOnly device-token cookie resolved in the layout, not a
+// Clerk session — see features/kiosk/server/device.ts.
+//
+// ⚠️ THIS BRANCH IS FUNCTIONALLY A NO-OP TODAY, AND IS HERE ON PURPOSE.
+// `/kiosk` matches none of the three matchers above, so clerkMiddleware
+// already lets it through. The branch exists so that (a) nobody later "fixes"
+// the kiosk by adding /kiosk to isPracticeRoute, which would demand an org
+// the tablet can never have, and (b) the fallthrough stays correct if a
+// blanket auth.protect() is ever added at the end of this callback.
+//
+// `/kiosk(.*)` is disjoint from every existing matcher, so it widens nothing.
+const isKioskRoute = createRouteMatcher(["/kiosk(.*)"]);
+
 export default clerkMiddleware(async (auth, req) => {
+  // First: the kiosk never has a Clerk session, so it must not be protected.
+  if (isKioskRoute(req)) return;
   if (isPortalRoute(req)) {
     await auth.protect(); // session only; patient binding + RLS live below
     return;

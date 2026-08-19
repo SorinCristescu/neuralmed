@@ -16,7 +16,7 @@
    npx tsx --env-file=.env.local scripts/stt-benchmark.ts <audio-file> <reference.txt> --label "sample 1"
    ```
 
-   The script tries `nova-3` and `nova-2` (both `language: ro`), each with and without the ~200-term cardiology vocabulary (`scripts/stt-vocab-cardiology-ro.txt`), and appends a metrics block below. If a model rejects Romanian or the vocab parameter, that error is recorded as a finding.
+   The script tries the models given by `--models` (default `scribe_v2,scribe_v1`, both `language_code: ro`), each with and without the 216-term cardiology keyterm list (`src/lib/stt/keyterms-ro.ts` — the same list the live pipeline sends), and appends a metrics block below. If a model rejects Romanian or the vocab parameter, that error is recorded as a finding.
 
    Known caveat: Deepgram's keyterm prompting (nova-3) has historically been **English-only**, so the "nova-3 + vocab" arm may come back as an API error. If it does, the vocabulary signal comes from the nova-2 `keywords` arm — and "vocab impact is only measurable on nova-2" is itself an input to the verdict.
 

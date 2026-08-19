@@ -2,6 +2,8 @@ import "server-only";
 
 import { sql } from "drizzle-orm";
 
+import { readPrescriptionLines } from "@/features/scribe/server/prescription-lines";
+
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
 
@@ -102,18 +104,20 @@ export async function assistantClinicalContext(
       }[];
 
       const prescriptions = (await tx.execute(sql`
-        select p.created_at, p.lines
+        select p.id, p.created_at
         from tier2.prescriptions p
         where p.patient_id = ${patientRef}
           and p.physician_id = ${ctx.memberId}
         order by p.created_at desc
         limit 10
-      `)) as unknown as {
-        created_at: string | Date;
-        lines: ClinicalContext["prescriptions"][number]["lines"];
-      }[];
+      `)) as unknown as { id: string; created_at: string | Date }[];
+      // W5-c: lines are rows now (tier2.prescription_line).
+      const lines = await readPrescriptionLines(
+        tx,
+        prescriptions.map((p) => p.id),
+      );
 
-      return { patient, visits, prescriptions };
+      return { patient, visits, prescriptions, lines };
     },
   );
   if (!data) return null;
@@ -137,7 +141,7 @@ export async function assistantClinicalContext(
     })),
     prescriptions: data.prescriptions.map((p) => ({
       date: new Date(p.created_at).toISOString(),
-      lines: Array.isArray(p.lines) ? p.lines : [],
+      lines: data.lines.get(p.id) ?? [],
     })),
   };
 }

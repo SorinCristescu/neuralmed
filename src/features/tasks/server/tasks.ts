@@ -18,7 +18,11 @@ export type TaskSource =
   | "urgency_triage"
   | "followup_urgent"
   | "followup_attention"
-  | "patient_recall";
+  | "patient_recall"
+  // W7 (audit I-8): a `red_flag` form field whose answer was marked. Routed
+  // exactly like followup_urgent — clinically scoped to the treating
+  // physician, durable in-app, optional push. See features/forms/red-flags.ts.
+  | "red_flag_response";
 
 export type StaffTask = {
   id: string;

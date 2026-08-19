@@ -5,6 +5,7 @@ import { Lock, Plus, Trash2 } from "lucide-react";
 
 import { suggestKey, uniqueKey } from "@/features/forms/builder";
 import { FIELD_KEY_PATTERN, type FormField } from "@/features/forms/schema";
+import { IMPLEMENTED_SAFETY_TYPES } from "@/features/forms/safety-types";
 import { NMButton } from "@/components/nm/button";
 import { NMField, NMInput, NMLabel, NMTextarea } from "@/components/nm/input";
 import {
@@ -21,11 +22,23 @@ import {
 
 const OPTION_TYPES = new Set<FormField["type"]>(["select", "multiselect", "scale"]);
 
+// Only safety types with a registry policy are offered — the registry is what
+// makes a type mean something at render time (W2). "Semnal de alarmă"
+// (`red_flag`) has no policy and is therefore absent until W7 gives it the
+// escalation routing the builder used to promise (audit W0-1). The value still
+// validates, so any schema already carrying it keeps working.
+const SAFETY_LABELS: Record<string, string> = {
+  icd10: "Diagnostic ICD-10",
+  medication: "Medicație",
+  allergy: "Alergii (listă controlată)",
+};
+
 const SAFETY_OPTIONS = [
   { value: "none", label: "Fără reguli speciale" },
-  { value: "icd10", label: "Diagnostic ICD-10" },
-  { value: "medication", label: "Medicație" },
-  { value: "red_flag", label: "Semnal de alarmă" },
+  ...IMPLEMENTED_SAFETY_TYPES.map((value) => ({
+    value,
+    label: SAFETY_LABELS[value] ?? value,
+  })),
 ] as const;
 
 export function PropertyPanel({

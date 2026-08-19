@@ -56,19 +56,25 @@ describe("deterministic urgency (Invariant #4)", () => {
 describe("read-back templates (brief §5.3)", () => {
   const startsAt = "2026-08-03T09:30:00.000Z";
 
-  it("booking read-back is EXACTLY name, type, date+time — nothing else", () => {
+  it("booking read-back is EXACTLY name, type, doctor, date+time — nothing else", () => {
     const s = bookingSummary({
       patientName: "Ion Testescu",
       visitTypeName: "consultație cardiologie",
+      physicianName: "Dr. Ionescu",
       startsAt,
     });
     // The patient name is part of what is being agreed to: a live call
     // booked an invented "John Smith" and the old name-less read-back gave
-    // the caller nothing to object to. And ONLY these fields (product
-    // decision): every extra fact invites the model to re-explain.
+    // the caller nothing to object to. The doctor joined the sentence on
+    // 2026-08-19, when the flow started asking the patient to CHOOSE one —
+    // a choice they make is a choice they must hear back.
     expect(s).toContain("Ion Testescu");
     expect(s).toContain("consultație cardiologie");
+    expect(s).toContain("Dr. Ionescu");
     expect(s).toMatch(/\d{2}:\d{2}/); // hour AND minutes
+    // Still exactly one question, at the end: the read-back IS the single
+    // confirmation ask.
+    expect(s.match(/\?/g)).toHaveLength(1);
     expect(s).toMatch(/Confirmați\?$/);
   });
 

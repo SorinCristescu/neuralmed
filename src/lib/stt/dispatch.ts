@@ -1,11 +1,15 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
 import { inngest } from "@/inngest/client";
-import { VISIT_RECORDINGS_BUCKET } from "@/lib/capture/recorder";
+import { CHUNK_SECONDS, VISIT_RECORDINGS_BUCKET } from "@/lib/capture/recorder";
+import { db1 } from "@/lib/db/tier1/client";
+import { practices } from "@/lib/db/tier1/schema";
+import { keytermsForSpecialty } from "@/lib/stt/keyterms-ro";
 import { requestChunkTranscription } from "@/lib/stt/scribe-batch";
 import { storageAdmin } from "@/lib/storage/client";
+import { recordVoiceUsage } from "@/lib/voice/usage";
 
 // STT dispatch seam (TASK-039). The pipeline calls this once per visit and
 // then waits for a `transcript.ready` event. The real arm is an ElevenLabs
@@ -57,6 +61,16 @@ export async function dispatchTranscription(
   const mode = sttMode(process.env);
 
   if (mode === "elevenlabs") {
+    // Keyterm biasing is specialty-scoped: the curated list exists for
+    // cardiology only, and sending it to another specialty would bias the
+    // decoder toward terms that will never be said (and bill $0.05/h for it).
+    // Unknown/uncurated specialty → undefined → the parameter is omitted.
+    const practice = await db1.query.practices.findFirst({
+      columns: { specialty: true },
+      where: eq(practices.id, ctx.practiceId),
+    });
+    const keyterms = keytermsForSpecialty(practice?.specialty);
+
     // One async request per self-contained chunk; the signed webhook
     // accumulates callbacks and emits transcript.ready when all parts land.
     // Chunk ordinals (position in the sorted path list) key the reassembly.
@@ -77,9 +91,20 @@ export async function dispatchTranscription(
           chunkIndex: ordinal,
           totalChunks: params.chunkPaths.length,
           audioUrl: data.signedUrl,
+          keyterms,
         });
       }),
     );
+    // Billable minutes, recorded once per visit. Chunks are fixed-length by
+    // construction (CHUNK_SECONDS), so the count is the duration — the same
+    // derivation recordings.duration_sec uses. Best-effort; never blocks.
+    await recordVoiceUsage({
+      practiceId: ctx.practiceId,
+      kind: "stt_batch",
+      model: process.env.ELEVENLABS_STT_BATCH_MODEL ?? "scribe_v2",
+      audioSeconds: params.chunkPaths.length * CHUNK_SECONDS,
+    });
+
     await runWithAuditedPracticeContext(
       ctx,
       {

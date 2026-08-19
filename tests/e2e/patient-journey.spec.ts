@@ -9,6 +9,7 @@ import { sendDueFollowups } from "@/inngest/send-followups";
 import { bindFollowupResponse } from "@/features/reception/server/conversation";
 import type { OutboundTransport } from "@/features/reception/server/messages";
 import { createIntakeToken, submitIntake } from "@/features/intake/server/tokens";
+import { writeNoteFields } from "@/features/scribe/server/note-fields";
 import { scheduleFollowupForContext } from "@/features/followup/server/followups";
 import { getDraftForContext } from "@/features/scribe/server/capture";
 import { reviewFieldForContext } from "@/features/scribe/server/review";
@@ -230,9 +231,19 @@ describe("🧭 patient journey — intake → visit → summary → follow-up es
         returning id
       `)) as unknown as { id: string }[];
       await tx.execute(sql`
-        insert into tier2.note_drafts (visit_id, practice_id, physician_id, fields)
-        values (${rows[0].id}, ${practiceId}, ${physicianId}, ${JSON.stringify(DRAFT)}::jsonb)
+        insert into tier2.note_drafts (visit_id, practice_id, physician_id)
+        values (${rows[0].id}, ${practiceId}, ${physicianId})
       `);
+      // W4-c: field VALUES live in tier2.visit_note_field. Seeding through the
+      // repository is what the pipeline does, so the fixture exercises the
+      // real write path rather than a storage shape nothing reads any more.
+      await writeNoteFields(tx, {
+        visitId: rows[0].id,
+        practiceId,
+        physicianId,
+        schema: NOTE_SCHEMA as never,
+        fields: DRAFT as never,
+      });
       return rows[0].id;
     });
 

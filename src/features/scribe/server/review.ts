@@ -5,6 +5,12 @@ import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedPracticeContext, type Tier2Tx } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { formTemplateVersions, icd10Codes } from "@/lib/db/tier1/schema";
+import { checkFieldAction } from "@/features/scribe/review-gate";
+import {
+  readNoteField,
+  readNoteFields,
+  writeNoteField,
+} from "@/features/scribe/server/note-fields";
 import {
   parseFormSchema,
   type FormField,
@@ -127,11 +133,11 @@ export async function getReviewForContext(
       resourceTable: "tier2.note_drafts",
       resourceId: params.visitId,
     },
-    async (tx) =>
-      (await tx.execute(sql`
+    async (tx) => {
+      const base = (await tx.execute(sql`
         select v.id, v.patient_id, p.full_name, v.status, v.processing_error,
                v.note_template_version_id,
-               d.id as draft_id, d.fields as draft_fields,
+               d.id as draft_id,
                t.redacted_text
         from tier2.visits v
         join tier2.patients p on p.id = v.patient_id
@@ -147,9 +153,14 @@ export async function getReviewForContext(
         processing_error: string | null;
         note_template_version_id: string;
         draft_id: string | null;
-        draft_fields: Record<string, ReviewFieldEntry> | null;
         redacted_text: string | null;
-      }[],
+      }[];
+      if (base.length === 0) return [];
+      // Field values come from tier2.visit_note_field (W4-c); note_drafts is
+      // now only the anchor row (id, edit-distance, and the lock).
+      const fields = await readNoteFields(tx, params.visitId);
+      return [{ ...base[0], draft_fields: fields }];
+    },
   );
   if (rows.length === 0) {
     return failure("GONE", "Vizita nu există sau nu vă aparține.");
@@ -199,10 +210,10 @@ export function validateEditValue(
   if (value === null) return { ok: true, value: null };
 
   // Safety-typed fields have dedicated components with their own actions
-  // (TASK-041); the generic edit path refuses them.
-  if (field.safetyType === "icd10" || field.safetyType === "medication") {
-    return invalid("Acest câmp se editează prin componenta lui dedicată.");
-  }
+  // (TASK-041); the generic edit path refuses them. Same shared predicate the
+  // buttons use, so a field can never be editable in the UI and refused here.
+  const editGuard = checkFieldAction(field, value, "edit");
+  if (editGuard.blocked) return invalid(editGuard.message);
 
   switch (field.type) {
     case "text":
@@ -289,54 +300,35 @@ export async function reviewFieldForContext(
     async (tx) => {
       // Row lock: concurrent per-field actions serialize; last write per
       // field wins (PRD two-device edge, P2).
+      // The lock stays on note_drafts even though the FIELD DATA now lives in
+      // tier2.visit_note_field (W4-c): one anchor row keeps the serialization
+      // documented above, instead of trading it for per-field locks nobody
+      // reasoned about.
       const rows = (await tx.execute(sql`
-        select fields from tier2.note_drafts
+        select visit_id from tier2.note_drafts
         where visit_id = ${params.visitId}
         for update
-      `)) as unknown as { fields: Record<string, ReviewFieldEntry> }[];
+      `)) as unknown as { visit_id: string }[];
       if (rows.length === 0) return null;
       // Once the note is signed the draft is frozen — re-check under the draft
       // lock so an edit can't land after confirmation (the note is immutable).
       if (await visitLeftReview(tx, params.visitId)) {
         return draftFrozen();
       }
-      const entry = rows[0].fields[params.fieldKey];
+      const entry = await readNoteField(tx, params.visitId, params.fieldKey);
       if (!entry) return null;
 
       const next: ReviewFieldEntry = { ...entry };
       if (params.action.kind === "confirm") {
-        // FR-012: medication lines confirm one by one — no bulk action
-        // exists, including the field-level confirm.
-        if (
-          field.safetyType === "medication" &&
-          Array.isArray(entry.value) &&
-          entry.value.length > 0
-        ) {
-          return blocked("Confirmați fiecare medicament individual.");
-        }
-        // FR-013: AI search terms are never a final diagnosis — icd10
-        // confirms only after a nomenclature selection replaced them.
-        if (
-          field.safetyType === "icd10" &&
-          Array.isArray(entry.value) &&
-          entry.value.some((v) => typeof v === "string")
-        ) {
-          return blocked(
-            "Alegeți diagnosticul din nomenclatorul ICD-10 — termenii propuși de AI nu se pot confirma direct.",
-          );
-        }
+        // FR-012 / FR-013, from the single shared predicate (audit R-2). This
+        // remains the AUTHORITATIVE check — the client calls the same function
+        // only to avoid a pointless round-trip and show the same sentence.
+        const guard = checkFieldAction(field, entry.value, "confirm");
+        if (guard.blocked) return blocked(guard.message);
         next.status = "confirmed";
       } else if (params.action.kind === "reject") {
-        // FR-012: no bulk action on medications — a field-level reject would
-        // discard every extracted drug at once while leaving the per-line
-        // statuses untouched (contradictory state). Reject each line instead.
-        if (
-          field.safetyType === "medication" &&
-          Array.isArray(entry.value) &&
-          entry.value.length > 0
-        ) {
-          return blocked("Respingeți fiecare medicament individual.");
-        }
+        const guard = checkFieldAction(field, entry.value, "reject");
+        if (guard.blocked) return blocked(guard.message);
         next.status = "rejected";
       } else {
         // Freeze the AI's original exactly once (FR-014 edit distance).
@@ -345,11 +337,13 @@ export async function reviewFieldForContext(
         next.status = "edited";
       }
 
-      await tx.execute(sql`
-        update tier2.note_drafts
-        set fields = jsonb_set(fields, array[${params.fieldKey}], ${JSON.stringify(next)}::jsonb)
-        where visit_id = ${params.visitId}
-      `);
+      await writeNoteField(tx, {
+        visitId: params.visitId,
+        fieldKey: params.fieldKey,
+        fieldType: field.type,
+        entry: next,
+        confirmedBy: ctx.memberId,
+      });
       return written(next);
     },
   );
@@ -461,14 +455,18 @@ export async function reviewMedicationLineForContext(
       resourceId: params.visitId,
     },
     async (tx) => {
+      // The lock stays on note_drafts even though the FIELD DATA now lives in
+      // tier2.visit_note_field (W4-c): one anchor row keeps the serialization
+      // documented above, instead of trading it for per-field locks nobody
+      // reasoned about.
       const rows = (await tx.execute(sql`
-        select fields from tier2.note_drafts
+        select visit_id from tier2.note_drafts
         where visit_id = ${params.visitId}
         for update
-      `)) as unknown as { fields: Record<string, ReviewFieldEntry> }[];
+      `)) as unknown as { visit_id: string }[];
       if (rows.length === 0) return null;
       if (await visitLeftReview(tx, params.visitId)) return draftFrozen();
-      const entry = rows[0].fields[params.fieldKey];
+      const entry = await readNoteField(tx, params.visitId, params.fieldKey);
       if (!entry) return null;
 
       const lines: MedicationLine[] = Array.isArray(entry.value)
@@ -505,11 +503,13 @@ export async function reviewMedicationLineForContext(
         status: deriveMedicationStatus(statuses),
       };
 
-      await tx.execute(sql`
-        update tier2.note_drafts
-        set fields = jsonb_set(fields, array[${params.fieldKey}], ${JSON.stringify(next)}::jsonb)
-        where visit_id = ${params.visitId}
-      `);
+      await writeNoteField(tx, {
+        visitId: params.visitId,
+        fieldKey: params.fieldKey,
+        fieldType: field.type,
+        entry: next,
+        confirmedBy: ctx.memberId,
+      });
       return written(next);
     },
   );
@@ -567,14 +567,18 @@ export async function reviewIcd10ForContext(
       resourceId: params.visitId,
     },
     async (tx) => {
+      // The lock stays on note_drafts even though the FIELD DATA now lives in
+      // tier2.visit_note_field (W4-c): one anchor row keeps the serialization
+      // documented above, instead of trading it for per-field locks nobody
+      // reasoned about.
       const rows = (await tx.execute(sql`
-        select fields from tier2.note_drafts
+        select visit_id from tier2.note_drafts
         where visit_id = ${params.visitId}
         for update
-      `)) as unknown as { fields: Record<string, ReviewFieldEntry> }[];
+      `)) as unknown as { visit_id: string }[];
       if (rows.length === 0) return null;
       if (await visitLeftReview(tx, params.visitId)) return draftFrozen();
-      const entry = rows[0].fields[params.fieldKey];
+      const entry = await readNoteField(tx, params.visitId, params.fieldKey);
       if (!entry) return null;
 
       const next: ReviewFieldEntry = {
@@ -583,11 +587,13 @@ export async function reviewIcd10ForContext(
         value: selection,
         status: "edited",
       };
-      await tx.execute(sql`
-        update tier2.note_drafts
-        set fields = jsonb_set(fields, array[${params.fieldKey}], ${JSON.stringify(next)}::jsonb)
-        where visit_id = ${params.visitId}
-      `);
+      await writeNoteField(tx, {
+        visitId: params.visitId,
+        fieldKey: params.fieldKey,
+        fieldType: field.type,
+        entry: next,
+        confirmedBy: ctx.memberId,
+      });
       return written(next);
     },
   );

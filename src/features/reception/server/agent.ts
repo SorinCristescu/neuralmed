@@ -39,6 +39,7 @@ import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import {
   appointments,
+  cabinetTelephony,
   memberAvailability,
   members,
   practices,
@@ -61,7 +62,13 @@ import { formatAppTime } from "@/lib/datetime";
 
 const MAX_STEPS = 8; // tool-use round-trips per turn
 const HISTORY_LIMIT = 30; // thread messages sent to the model
-const SLOT_LIMIT = 12; // slots per list_slots result
+// Slots per list_slots result. The patient is never read this list — the
+// flow asks for a preferred hour and offers at most three free times either
+// side of it (prompt P7) — but the model needs the day WHOLE to find those
+// neighbours. A 09:00–17:00 day of 30-minute consultations is 16 slots, so at
+// 12 the afternoon was cut off and "nothing later that day" could be said of a
+// day with free slots. `totalInWindow` still reports the true count.
+const SLOT_LIMIT = 24;
 const DEFAULT_SEARCH_DAYS = 14;
 
 const TOOLS: Anthropic.Tool[] = [
@@ -359,6 +366,7 @@ async function executeTool(
         summary: bookingSummary({
           patientName: input.patientName,
           visitTypeName: vt.name,
+          physicianName: doc.name,
           startsAt: input.startsAt,
         }),
       });
@@ -810,8 +818,13 @@ export async function runReceptionAgent(
   if (conversation.state.botFrozen) return null; // triage/handoff owns it
 
   const [practice] = await db1
-    .select({ name: practices.name })
+    .select({
+      name: practices.name,
+      // The name patients hear/read, when staff set one — see voiceAgent.ts.
+      greetingName: cabinetTelephony.greetingName,
+    })
     .from(practices)
+    .leftJoin(cabinetTelephony, eq(cabinetTelephony.practiceId, practices.id))
     .where(eq(practices.id, input.practiceId));
   if (!practice) return null;
 
@@ -822,7 +835,7 @@ export async function runReceptionAgent(
   // agent-role messages but no disclosure, so the flag, not message roles,
   // is the source of truth.
   if (!conversation.state.transparencySent) {
-    const greeting = receptionGreeting(practice.name);
+    const greeting = receptionGreeting(practice.greetingName ?? practice.name);
     const applied = await appendAgentMessage({
       practiceId: input.practiceId,
       conversationId: input.conversationId,

@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 
 import { FieldInput } from "@/components/features/form-renderer/FieldInput";
 import type { FormSchema } from "@/features/forms/schema";
+import type { FormSurface } from "@/features/forms/safety-types";
 import {
   buildDefaultValues,
   buildFormValuesSchema,
@@ -28,6 +29,18 @@ type Props = {
   // draft restored from IndexedDB). Merged over the schema's blank defaults;
   // only read at mount, so pass the values already resolved.
   initialValues?: Record<string, unknown>;
+  /**
+   * Which trust boundary this form is rendered on. Safety-typed fields resolve
+   * their behaviour from it (src/features/forms/safety-types.ts): a patient may
+   * declare a medication but must never code a diagnosis.
+   *
+   * Defaults to "patient" — the stricter policy — so a consumer that forgets to
+   * declare its surface fails closed rather than granting physician behaviour
+   * to an unauthenticated page.
+   */
+  surface?: FormSurface;
+  /** Scopes practice-local terminology extensions (§5.4). */
+  practiceId?: string;
 };
 
 export function FormRenderer({
@@ -37,6 +50,8 @@ export function FormRenderer({
   disabled,
   idPrefix,
   initialValues,
+  surface = "patient",
+  practiceId,
 }: Props) {
   const resolver = React.useMemo(
     () => zodResolver(buildFormValuesSchema(schema)),
@@ -69,6 +84,8 @@ export function FormRenderer({
           control={form.control}
           idPrefix={idPrefix}
           disabled={disabled || form.formState.isSubmitting}
+          surface={surface}
+          practiceId={practiceId}
         />
       ))}
       <div>

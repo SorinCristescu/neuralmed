@@ -2,6 +2,12 @@
 
 import { z } from "zod";
 
+import type { DocumentKind } from "@/features/documents/catalogue";
+import {
+  issueDocumentForContext,
+  listDocumentOptionsForContext,
+  previewDocumentForContext,
+} from "@/features/documents/server/issue-flow";
 import {
   confirmReferralForContext,
   draftReferralForContext,
@@ -71,4 +77,84 @@ export async function listReferrals(input: z.infer<typeof listSchema>) {
 
   const referrals = await listReferralsForContext(ctx, parsed.data);
   return { ok: true as const, data: { referrals } };
+}
+
+// ---------------------------------------------------------------------------
+// Issued documents (W7 UI, plan phase B)
+// ---------------------------------------------------------------------------
+// Physician-only, like the referral actions above: issuing a document is a
+// clinical act carried out under the physician's own parafa.
+
+/** The catalogue, with the statutory five marked unavailable AND explained. */
+export async function listDocumentOptions() {
+  const ctx = await requirePhysician();
+  if (!ctx) return FORBIDDEN;
+  return {
+    ok: true as const,
+    data: { options: await listDocumentOptionsForContext(ctx) },
+  };
+}
+
+const previewSchema = z.object({
+  visitId: z.uuid(),
+  kind: z.string().min(2).max(60),
+  question: z.string().trim().max(2_000).optional(),
+});
+
+/** Step one — render the template over the visit's confirmed content. */
+export async function previewDocument(input: z.infer<typeof previewSchema>) {
+  const parsed = previewSchema.safeParse(input);
+  if (!parsed.success) return fail("VALIDATION", "Date invalide.");
+  const ctx = await requirePhysician();
+  if (!ctx) return FORBIDDEN;
+
+  const result = await previewDocumentForContext(ctx, {
+    visitId: parsed.data.visitId,
+    kind: parsed.data.kind as DocumentKind,
+    question: parsed.data.question ?? null,
+  });
+  if (!result.ok) {
+    // UNCONFIRMED and STATUTORY are the two refusals a physician most needs
+    // stated plainly rather than flattened into "a apărut o eroare".
+    return fail(
+      result.error.code === "UNCONFIRMED" ? "CONFLICT" : "GONE",
+      result.error.message,
+    );
+  }
+  return { ok: true as const, data: { body: result.body } };
+}
+
+const issueSchema = z.object({
+  visitId: z.uuid(),
+  kind: z.string().min(2).max(60),
+  // The physician's FINAL text. Bounded, but not otherwise constrained — the
+  // whole point of the edit step is that the prose is theirs.
+  body: z.string().trim().min(20).max(40_000),
+});
+
+/**
+ * Step two — freeze the physician's text as an archived PDF.
+ *
+ * ⚠️ The confirmed-content gate re-runs inside issueDocumentForContext. A
+ * successful preview is NOT carried forward as permission: the body parameter
+ * carries the prose, never the authorization.
+ */
+export async function issueDocument(input: z.infer<typeof issueSchema>) {
+  const parsed = issueSchema.safeParse(input);
+  if (!parsed.success) return fail("VALIDATION", "Documentul nu poate fi gol.");
+  const ctx = await requirePhysician();
+  if (!ctx) return FORBIDDEN;
+
+  const result = await issueDocumentForContext(ctx, {
+    visitId: parsed.data.visitId,
+    kind: parsed.data.kind as DocumentKind,
+    body: parsed.data.body,
+  });
+  if (!result.ok) {
+    return fail(
+      result.error.code === "UNCONFIRMED" ? "CONFLICT" : "GONE",
+      result.error.message,
+    );
+  }
+  return { ok: true as const, data: { documentId: result.documentId } };
 }

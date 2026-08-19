@@ -60,12 +60,25 @@ async function seedConfirmedNote(input: {
               now() - make_interval(days => ${input.daysAgo}))
     `);
     if (input.rx) {
-      await tx.execute(sql`
+      const [rx] = (await tx.execute(sql`
         insert into tier2.prescriptions
-          (note_id, practice_id, physician_id, patient_id, lines)
-        values (${noteId}, ${practiceId}, ${input.physician},
-                ${patientId}, ${JSON.stringify(input.rx)}::jsonb)
-      `);
+          (note_id, practice_id, physician_id, patient_id)
+        values (${noteId}, ${practiceId}, ${input.physician}, ${patientId})
+        returning id
+      `)) as unknown as { id: string }[];
+      // W5-c: the brief reads tier2.prescription_line, not the jsonb column.
+      let lineNo = 0;
+      for (const line of input.rx) {
+        lineNo += 1;
+        await tx.execute(sql`
+          insert into tier2.prescription_line
+            (prescription_id, practice_id, physician_id, patient_id, line_no,
+             commercial_name, dose, confirmed_by, confirmed_at)
+          values (${rx.id}, ${practiceId}, ${input.physician}, ${patientId},
+                  ${lineNo}, ${line.drug}, ${line.dose ?? null},
+                  ${input.physician}, now())
+        `);
+      }
     }
   });
 }

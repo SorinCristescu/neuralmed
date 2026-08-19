@@ -48,6 +48,11 @@ export const NOTIFICATION_META: Record<
     priority: "normal",
     href: "/dashboard",
   },
+  red_flag_response: {
+    title: "Răspuns semnalat într-un formular",
+    priority: "high",
+    href: "/dashboard",
+  },
   draft_ready: {
     title: "Notă gata de revizuire",
     priority: "normal",
@@ -74,7 +79,16 @@ export const PHYSICIAN_ONLY_TYPES: NotificationType[] = ["draft_ready"];
 // carries a life-safety escalation. Push stays optional — an OS or a browser
 // can revoke a subscription at any time, so presenting it as guaranteed would
 // be a lie.
-export const NON_DISABLEABLE_IN_APP: NotificationType[] = ["urgency_triage"];
+// W7: `red_flag_response` joins urgency_triage for the same reason. A form
+// author tagged the field BECAUSE a marked answer needs a physician's eyes;
+// letting a member switch off the one durable channel that carries it would
+// re-create the exact gap W0 closed — a promise in the builder with nothing
+// behind it — only worse, because this time the escalation exists and is
+// silently discarded.
+export const NON_DISABLEABLE_IN_APP: NotificationType[] = [
+  "urgency_triage",
+  "red_flag_response",
+];
 
 const channelsSchema = z.object({
   inApp: z.boolean(),
@@ -123,6 +137,7 @@ export const DEFAULT_PREFS: NotificationPrefs = {
   followup_urgent: channels(true, true),
   followup_attention: channels(true, true),
   patient_recall: channels(true, false),
+  red_flag_response: channels(true, true),
   draft_ready: channels(true, false),
   appointment_upcoming: {
     inApp: true,

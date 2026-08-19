@@ -1,0 +1,205 @@
+"use client";
+
+import * as React from "react";
+import { useRouter } from "next/navigation";
+
+import { NMButton } from "@/components/nm/button";
+import { NMInput } from "@/components/nm/input";
+import type {
+  PendingProposal,
+  UnconfirmedDeclaration,
+} from "@/features/patients/server/declarations-review";
+import {
+  confirmDeclaration,
+  reviewProposal,
+} from "@/features/patients/server/review-actions";
+import { notify } from "@/lib/toast";
+
+// Staff review of patient declarations (W10 UI, plan phase C2).
+//
+// 🔴 WHY THIS SURFACE HAS TO EXIST. The portal lets a patient declare an
+// allergy that reaches prescribing IMMEDIATELY, unconfirmed (§10.3's one
+// deliberate exception). Without a place to confirm or dismiss it, that
+// exception becomes permanent: every declaration stays forever "the patient
+// said so", and the physician's banner fills with unresolved claims until it
+// is ignored — which defeats the safety signal it exists to carry.
+
+const KIND_LABEL: Record<string, string> = {
+  allergy: "Alergie",
+  medication: "Medicație",
+  history: "Antecedent",
+};
+
+const TARGET_LABEL: Record<string, string> = {
+  allergy: "Alergie",
+  medication: "Medicație",
+  history: "Antecedente",
+  demographics: "Date personale",
+  supplement: "Supliment",
+};
+
+export function DeclarationReview({
+  proposals,
+  declarations,
+}: {
+  proposals: PendingProposal[];
+  declarations: UnconfirmedDeclaration[];
+}) {
+  const router = useRouter();
+  const [pending, setPending] = React.useState<string | null>(null);
+  const [notes, setNotes] = React.useState<Record<string, string>>({});
+
+  if (proposals.length === 0 && declarations.length === 0) {
+    return (
+      <p className="border border-dashed border-border-muted p-8 text-center font-mono text-xs uppercase tracking-[0.04em] text-faint">
+        Nimic de revizuit din partea pacientului.
+      </p>
+    );
+  }
+
+  async function handleConfirm(d: UnconfirmedDeclaration) {
+    if (pending) return;
+    setPending(d.id);
+    try {
+      const result = await confirmDeclaration({ id: d.id, kind: d.kind });
+      if (!result.ok) {
+        notify.error(result.error.message);
+        return;
+      }
+      notify.success("Declarația a fost confirmată.");
+      router.refresh();
+    } finally {
+      setPending(null);
+    }
+  }
+
+  async function handleProposal(
+    p: PendingProposal,
+    decision: "accepted" | "rejected",
+  ) {
+    if (pending) return;
+    const note = notes[p.id]?.trim() ?? "";
+    // 🔴 Enforced here, in the action, and by the 0070 CHECK. A rejection with
+    // no reason is indistinguishable from being ignored.
+    if (decision === "rejected" && note === "") {
+      notify.error("Motivați respingerea — pacientul primește răspunsul.");
+      return;
+    }
+    setPending(p.id);
+    try {
+      const result = await reviewProposal({
+        proposalId: p.id,
+        decision,
+        note: note || undefined,
+      });
+      if (!result.ok) {
+        notify.error(result.error.message);
+        return;
+      }
+      notify.success(
+        decision === "accepted"
+          ? "Propunerea a fost acceptată — aplicați modificarea în fișă."
+          : "Propunerea a fost respinsă.",
+      );
+      router.refresh();
+    } finally {
+      setPending(null);
+    }
+  }
+
+  return (
+    <div className="grid gap-6">
+      {declarations.length > 0 && (
+        <section className="grid gap-2">
+          <h3 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
+            Declarate de pacient, neconfirmate
+          </h3>
+          <ul className="grid gap-px border border-border-muted bg-border-muted">
+            {declarations.map((d) => (
+              <li
+                key={d.id}
+                className="flex flex-wrap items-center justify-between gap-3 bg-card p-4"
+              >
+                <span className="grid min-w-0 gap-0.5">
+                  <span className="truncate font-mono text-sm">
+                    {d.label}
+                  </span>
+                  <span className="font-mono text-xs uppercase tracking-[0.04em] text-faint">
+                    {/* Glyph + colour, never colour alone. */}
+                    <span aria-hidden>▶</span> {KIND_LABEL[d.kind] ?? d.kind}
+                    {d.detail ? ` · ${d.detail}` : ""}
+                  </span>
+                </span>
+                <NMButton
+                  type="button"
+                  size="sm"
+                  onClick={() => handleConfirm(d)}
+                  disabled={pending !== null}
+                >
+                  {pending === d.id ? "Se confirmă…" : "Confirmă"}
+                </NMButton>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {proposals.length > 0 && (
+        <section className="grid gap-2">
+          <h3 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
+            Propuneri de modificare
+          </h3>
+          <ul className="grid gap-px border border-border-muted bg-border-muted">
+            {proposals.map((p) => (
+              <li key={p.id} className="grid gap-3 bg-card p-4">
+                <span className="grid gap-0.5">
+                  <span className="font-mono text-xs uppercase tracking-[0.04em] text-faint">
+                    {TARGET_LABEL[p.target] ?? p.target}
+                  </span>
+                  <pre className="overflow-x-auto whitespace-pre-wrap font-mono text-xs">
+                    {JSON.stringify(p.payload, null, 2)}
+                  </pre>
+                </span>
+                {/* ⚠️ Accepting records the DECISION; the physician then makes
+                    the edit through the ordinary record path, which validates
+                    a CNP checksum and normalises a phone. Writing the payload
+                    straight in would bypass both. */}
+                <p className="text-xs text-faint">
+                  Acceptarea consemnează decizia — modificarea se face apoi în
+                  fișă, cu validările obișnuite.
+                </p>
+                <NMInput
+                  aria-label="Motivul deciziei"
+                  placeholder="Motiv (obligatoriu la respingere)"
+                  value={notes[p.id] ?? ""}
+                  onChange={(e) =>
+                    setNotes((n) => ({ ...n, [p.id]: e.target.value }))
+                  }
+                />
+                <div className="flex justify-end gap-2">
+                  <NMButton
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleProposal(p, "rejected")}
+                    disabled={pending !== null}
+                  >
+                    Respinge
+                  </NMButton>
+                  <NMButton
+                    type="button"
+                    size="sm"
+                    onClick={() => handleProposal(p, "accepted")}
+                    disabled={pending !== null}
+                  >
+                    Acceptă
+                  </NMButton>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}

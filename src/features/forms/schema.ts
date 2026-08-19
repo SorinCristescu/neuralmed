@@ -21,7 +21,15 @@ export const FIELD_TYPES = [
   "section",
 ] as const;
 
-export const SAFETY_TYPES = ["icd10", "medication", "red_flag"] as const;
+// A field carrying one of these has behaviour attached to the TYPE, resolved
+// per surface by src/features/forms/safety-types.ts. Adding a value here does
+// NOT make it renderable — a type with no policy renders as explicitly refused
+// rather than silently degrading to its base input (audit S-2).
+//
+// `red_flag` is retained so stored schemas that already carry it keep
+// validating, but it has no policy and is no longer offered in the builder:
+// the escalation it promised was never implemented (audit W0-1, restored in W7).
+export const SAFETY_TYPES = ["icd10", "medication", "allergy", "red_flag"] as const;
 
 // Field types whose UI/extraction need an options list.
 const OPTION_TYPES = new Set(["select", "multiselect", "scale"]);
@@ -56,7 +64,12 @@ export const formFieldSchema = z
     legalCore: z.boolean().optional(),
   })
   .superRefine((field, ctx) => {
-    if (OPTION_TYPES.has(field.type) && !field.options) {
+    // A catalogue-bound safety type draws its options from the controlled
+    // terminology at render time, so it neither needs nor accepts a static
+    // list — the whole point is that the practice cannot author the allowed
+    // values for a safety field.
+    const catalogueBound = field.safetyType === "allergy";
+    if (OPTION_TYPES.has(field.type) && !field.options && !catalogueBound) {
       ctx.addIssue({
         code: "custom",
         path: ["options"],

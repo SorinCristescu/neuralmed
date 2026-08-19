@@ -39,9 +39,29 @@ export const PALETTE: PaletteItem[] = [
     safetyType: "medication",
   },
   {
+    id: "safety-allergy",
+    label: "Alergii",
+    hint: "Listă controlată; afișate la prescriere",
+    // The base type is irrelevant to the render — a catalogue safety type is
+    // resolved by the registry before the base-type switch — but it must be a
+    // legal FormField type, and multiselect matches the value shape (string[]).
+    type: "multiselect",
+    safetyType: "allergy",
+  },
+  {
+    // Reinstated in W7 with the escalation routing behind it. It was withdrawn
+    // in W0 (audit W0-1) because its hint — "Orice valoare pozitivă escaladează
+    // către medic" — described a behaviour nothing in the product performed.
+    //
+    // ⚠️ The hint below is deliberately narrower than the old one: it says a
+    // TASK is created for the treating physician, which is exactly what
+    // server/escalate.ts does, and it promises no response time, because the
+    // SLA is still an open decision (audit I-8).
     id: "safety-red-flag",
     label: "Semnal de alarmă",
-    hint: "Orice valoare pozitivă escaladează către medic",
+    hint: "Un răspuns marcat creează o sarcină pentru medicul curant",
+    // Checkbox is the shape the type was designed around — "marked" is its
+    // natural reading. Any base type works: isMarkedAnswer handles them all.
     type: "checkbox",
     safetyType: "red_flag",
   },
@@ -62,7 +82,17 @@ const DEFAULT_LABELS: Record<FormField["type"], string> = {
 const SAFETY_LABELS: Record<NonNullable<FormField["safetyType"]>, string> = {
   icd10: "Diagnostic (ICD-10)",
   medication: "Medicație",
+  allergy: "Alergii cunoscute",
+  // Retained so stored schemas that carry it still render a label; not
+  // offered in the palette (audit W0-1).
   red_flag: "Semnal de alarmă",
+};
+
+const SAFETY_KEY_BASE: Record<NonNullable<FormField["safetyType"]>, string> = {
+  icd10: "diagnostic",
+  medication: "medicatie",
+  allergy: "alergii",
+  red_flag: "semnal_alarma",
 };
 
 // Label → key suggestion (TASK-019): RO diacritics folded, snake_case,
@@ -111,9 +141,7 @@ const KEY_BASE: Record<FormField["type"], string> = {
 // type needs them) so the canvas and preview render it immediately; the
 // property panel (TASK-019) refines it.
 export function newField(item: PaletteItem, existingKeys: ReadonlySet<string>): FormField {
-  const base = item.safetyType
-    ? { icd10: "diagnostic", medication: "medicatie", red_flag: "semnal_alarma" }[item.safetyType]
-    : KEY_BASE[item.type];
+  const base = item.safetyType ? SAFETY_KEY_BASE[item.safetyType] : KEY_BASE[item.type];
 
   const field: FormField = {
     key: uniqueKey(base, existingKeys),

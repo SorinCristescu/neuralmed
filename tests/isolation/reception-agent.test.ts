@@ -29,9 +29,31 @@ import {
 // REAL calendar functions under the member-less system context. The Claude
 // side is a deterministic script (no network) — US-011a's booking semantics
 // ("any cardiologist" → earliest across doctors; named doctor → only theirs)
-// are asserted against real listSlots/book writes. Phase-3 review additions:
+// are asserted against real listSlots/commit writes. Phase-3 review additions:
 // disclosure-before-model, appointment ownership, no-escalation-after-
 // mutation.
+//
+// ---------------------------------------------------------------------------
+// REWRITTEN 2026-07-30 (audit W0-3). The previous version scripted `book` and
+// `cancel` — one-shot write tools that no longer exist. The agent was rebuilt
+// around stage → read-back → explicit confirmation → `commit_action` because
+// the one-shot contract let the model report a booking it had never made
+// (live call 2026-07-28; see the incident comment above handleConfirmationReply
+// in agent.ts). The old file therefore asserted tenant isolation and booking
+// semantics against a contract that had been deliberately removed — coverage
+// that CI counted but that no longer touched the code under test.
+//
+// What changed in the assertions, and why each is now stronger:
+//   * booking is two model steps (stage_booking → commit_action), and the
+//     tests assert the calendar is still EMPTY between them — the staging
+//     half of the invariant, which the old contract could not express;
+//   * the ownership guard moved from commit-time to STAGE-time
+//     (executeTool → ownsAppointment), so a foreign appointmentId is refused
+//     before anything is staged at all;
+//   * `commit_action` refuses unless `patientConfirmed` is explicitly true,
+//     which is the property the rebuild exists to guarantee and which had no
+//     test of any kind before this rewrite.
+// ---------------------------------------------------------------------------
 
 type FakeStep = (params: RunClaudeParams) => Anthropic.Message;
 
@@ -80,6 +102,25 @@ function scriptedClaude(steps: FakeStep[]) {
   }) as typeof runClaude;
   return { fn, calls };
 }
+
+// ---- shapes the tools actually return (agent.ts executeTool) --------------
+
+type SlotsResult = {
+  slots: { physicianId: string; startsAt: string; visitTypeId: string }[];
+};
+/** stage_* success — staging writes NOTHING, by construction (staging.ts). */
+type StagedResult = { stagedId: string; summary: string; committed: false };
+/** stage_* refusal and commit_action failure. `error` is an object for the
+ *  ownership guard (NOT_YOUR_APPOINTMENT) and a string from commitStagedAction. */
+type FailureResult = { ok: false; error: { code?: string; message?: string } | string };
+type CommitResult =
+  | { ok: true; kind: string; appointmentId: string | null; summary: string }
+  | FailureResult;
+
+const errorCode = (e: FailureResult["error"]): string | undefined =>
+  typeof e === "object" && e !== null ? e.code : undefined;
+const errorText = (e: FailureResult["error"]): string =>
+  typeof e === "string" ? e : (e?.message ?? "");
 
 async function seedClinic() {
   const suffix = randomUUID().slice(0, 12);
@@ -203,6 +244,20 @@ function readThread(ctx: PracticeContext, conversationId: string) {
   });
 }
 
+const countAppointments = async (practiceId: string) =>
+  (
+    (await db1.execute(sql`
+      select id from tier1.appointments where practice_id = ${practiceId}
+    `)) as unknown as unknown[]
+  ).length;
+
+const countStagedActions = async (practiceId: string) =>
+  (
+    (await db1.execute(sql`
+      select id from tier1.staged_action where practice_id = ${practiceId}
+    `)) as unknown as unknown[]
+  ).length;
+
 const TOMORROW = (() => {
   const d = new Date(Date.now() + 24 * 3600_000);
   d.setHours(0, 0, 0, 0);
@@ -210,7 +265,7 @@ const TOMORROW = (() => {
 })();
 
 describe("reception agent (TASK-051 + phase-3 review, scripted model over real calendar)", () => {
-  it("'any cardiologist' books the earliest slot across all doctors (US-011a)", async () => {
+  it("'any cardiologist' stages then commits the earliest slot across all doctors (US-011a)", async () => {
     const clinic = await seedClinic();
     const thread = await startDisclosedThread(
       clinic.practiceId,
@@ -225,13 +280,10 @@ describe("reception agent (TASK-051 + phase-3 review, scripted model over real c
           "tool_use",
         ),
       (params) => {
-        const result = lastToolResult(params) as {
-          slots: { physicianId: string; startsAt: string; visitTypeId: string }[];
-        };
-        const earliest = result.slots[0];
+        const earliest = (lastToolResult(params) as SlotsResult).slots[0];
         return assistant(
           [
-            toolUse("book", {
+            toolUse("stage_booking", {
               visitTypeId: earliest.visitTypeId,
               physicianId: earliest.physicianId,
               startsAt: earliest.startsAt,
@@ -242,7 +294,18 @@ describe("reception agent (TASK-051 + phase-3 review, scripted model over real c
         );
       },
       (params) => {
-        const result = lastToolResult(params) as { ok: boolean };
+        // Staging returns the fixed read-back sentence and writes NOTHING.
+        const staged = lastToolResult(params) as StagedResult;
+        expect(staged.committed).toBe(false);
+        expect(staged.summary).toContain("Mihai Popescu");
+        expect(staged.summary).toContain("Confirmați?");
+        return assistant(
+          [toolUse("commit_action", { stagedId: staged.stagedId, patientConfirmed: true })],
+          "tool_use",
+        );
+      },
+      (params) => {
+        const result = lastToolResult(params) as CommitResult;
         expect(result.ok).toBe(true);
         return assistant([text("Programarea a fost creată.")], "end_turn");
       },
@@ -272,12 +335,119 @@ describe("reception agent (TASK-051 + phase-3 review, scripted model over real c
     ]);
     expect(row.state.failedTurns).toBe(0);
     expect(row.state.transparencySent).toBe(true);
+    // A commit clears the pending stage — the thread must not offer to
+    // confirm an action that already happened.
+    expect(row.state.pendingStaged ?? null).toBeNull();
 
     // The system prompt carried the clinic data (providers + visit types).
     expect(script.calls[0].system).toContain("Dr. Devreme");
     expect(script.calls[0].system).toContain(clinic.visitTypeId);
     expect(script.calls[0].task).toBe("chat");
     expect(script.calls[0].source).toBe("patient_direct");
+  });
+
+  it("staging alone writes nothing to the calendar (Invariant #3, the stage half)", async () => {
+    const clinic = await seedClinic();
+    const thread = await startDisclosedThread(
+      clinic.practiceId,
+      "Buna ziua",
+      "as vrea o programare",
+    );
+
+    const script = scriptedClaude([
+      () =>
+        assistant(
+          [toolUse("list_slots", { visitTypeId: clinic.visitTypeId, from: TOMORROW })],
+          "tool_use",
+        ),
+      (params) => {
+        const earliest = (lastToolResult(params) as SlotsResult).slots[0];
+        return assistant(
+          [
+            toolUse("stage_booking", {
+              visitTypeId: earliest.visitTypeId,
+              physicianId: earliest.physicianId,
+              startsAt: earliest.startsAt,
+              patientName: "Andrei Nestagiat",
+            }),
+          ],
+          "tool_use",
+        );
+      },
+      // The model stops after the read-back, as it is instructed to: it waits
+      // for the patient's "da" on the NEXT turn.
+      () => assistant([text("Deci: Andrei Nestagiat. Confirmați?")], "end_turn"),
+    ]);
+
+    await runReceptionAgent(
+      { practiceId: clinic.practiceId, conversationId: thread.conversationId },
+      { runClaudeFn: script.fn },
+    );
+
+    // Staged, read back — and the calendar is still empty.
+    expect(await countStagedActions(clinic.practiceId)).toBe(1);
+    expect(await countAppointments(clinic.practiceId)).toBe(0);
+
+    // The stage is carried on the thread so the next turn can commit it.
+    const row = await readThread(clinic.staffCtx, thread.conversationId);
+    const pending = row.state.pendingStaged as { id: string; summary: string } | undefined;
+    expect(pending?.id).toBeTruthy();
+    expect(pending?.summary).toContain("Confirmați?");
+  });
+
+  it("commit_action refuses without an explicit patient confirmation", async () => {
+    const clinic = await seedClinic();
+    const thread = await startDisclosedThread(
+      clinic.practiceId,
+      "Buna ziua",
+      "programare va rog",
+    );
+
+    const script = scriptedClaude([
+      () =>
+        assistant(
+          [toolUse("list_slots", { visitTypeId: clinic.visitTypeId, from: TOMORROW })],
+          "tool_use",
+        ),
+      (params) => {
+        const earliest = (lastToolResult(params) as SlotsResult).slots[0];
+        return assistant(
+          [
+            toolUse("stage_booking", {
+              visitTypeId: earliest.visitTypeId,
+              physicianId: earliest.physicianId,
+              startsAt: earliest.startsAt,
+              patientName: "Elena Neconfirmat",
+            }),
+          ],
+          "tool_use",
+        );
+      },
+      (params) => {
+        const staged = lastToolResult(params) as StagedResult;
+        // The model tries to commit while the patient has said nothing.
+        return assistant(
+          [toolUse("commit_action", { stagedId: staged.stagedId, patientConfirmed: false })],
+          "tool_use",
+        );
+      },
+      (params) => {
+        const result = lastToolResult(params) as FailureResult;
+        expect(result.ok).toBe(false);
+        expect(errorText(result.error)).toContain("Confirmarea pacientului");
+        return assistant([text("Confirmați programarea?")], "end_turn");
+      },
+    ]);
+
+    await runReceptionAgent(
+      { practiceId: clinic.practiceId, conversationId: thread.conversationId },
+      { runClaudeFn: script.fn },
+    );
+
+    // Nothing was written. This is the property the stage/commit split exists
+    // to guarantee: the model cannot commit by asserting a confirmation it
+    // never received, nor by omitting the field.
+    expect(await countAppointments(clinic.practiceId)).toBe(0);
   });
 
   it("a named doctor restricts slots to that doctor (US-011a)", async () => {
@@ -301,22 +471,27 @@ describe("reception agent (TASK-051 + phase-3 review, scripted model over real c
           "tool_use",
         ),
       (params) => {
-        const result = lastToolResult(params) as {
-          slots: { physicianId: string; startsAt: string; visitTypeId: string }[];
-        };
+        const result = lastToolResult(params) as SlotsResult;
         expect(result.slots.length).toBeGreaterThan(0);
         for (const slot of result.slots) {
           expect(slot.physicianId).toBe(clinic.lateDocId);
         }
         return assistant(
           [
-            toolUse("book", {
+            toolUse("stage_booking", {
               visitTypeId: clinic.visitTypeId,
               physicianId: result.slots[0].physicianId,
               startsAt: result.slots[0].startsAt,
               patientName: "Ioana Georgescu",
             }),
           ],
+          "tool_use",
+        );
+      },
+      (params) => {
+        const staged = lastToolResult(params) as StagedResult;
+        return assistant(
+          [toolUse("commit_action", { stagedId: staged.stagedId, patientConfirmed: true })],
           "tool_use",
         );
       },
@@ -334,7 +509,7 @@ describe("reception agent (TASK-051 + phase-3 review, scripted model over real c
     expect(appt.physician_id).toBe(clinic.lateDocId);
   });
 
-  it("cancel/reschedule refuse an appointmentId that is not the caller's (ownership)", async () => {
+  it("stage_cancellation refuses an appointmentId that is not the caller's (ownership)", async () => {
     const clinic = await seedClinic();
     // Another patient's appointment, booked by staff.
     const victimBooking = await bookAppointmentForContext(clinic.staffCtx, {
@@ -359,16 +534,13 @@ describe("reception agent (TASK-051 + phase-3 review, scripted model over real c
     const script = scriptedClaude([
       () =>
         assistant(
-          [toolUse("cancel", { appointmentId: victimBooking.appointmentId })],
+          [toolUse("stage_cancellation", { appointmentId: victimBooking.appointmentId })],
           "tool_use",
         ),
       (params) => {
-        const result = lastToolResult(params) as {
-          ok: boolean;
-          error?: { code: string };
-        };
+        const result = lastToolResult(params) as FailureResult;
         expect(result.ok).toBe(false);
-        expect(result.error?.code).toBe("GONE");
+        expect(errorCode(result.error)).toBe("GONE");
         return assistant([text("Nu am găsit această programare.")], "end_turn");
       },
     ]);
@@ -378,11 +550,15 @@ describe("reception agent (TASK-051 + phase-3 review, scripted model over real c
       { runClaudeFn: script.fn },
     );
 
-    // The victim's appointment is untouched.
+    // The victim's appointment is untouched...
     const [appt] = (await db1.execute(sql`
       select status from tier1.appointments where id = ${victimBooking.appointmentId}
     `)) as unknown as { status: string }[];
     expect(appt.status).toBe("booked");
+
+    // ...and the guard fired at STAGE time, so nothing was ever staged. A
+    // foreign appointmentId never reaches a committable row.
+    expect(await countStagedActions(clinic.practiceId)).toBe(0);
   });
 
   it("a successful mutation blocks the Sonnet replay (no double booking)", async () => {
@@ -400,24 +576,29 @@ describe("reception agent (TASK-051 + phase-3 review, scripted model over real c
           "tool_use",
         ),
       (params) => {
-        const result = lastToolResult(params) as {
-          slots: { physicianId: string; startsAt: string; visitTypeId: string }[];
-        };
+        const earliest = (lastToolResult(params) as SlotsResult).slots[0];
         return assistant(
           [
-            toolUse("book", {
-              visitTypeId: result.slots[0].visitTypeId,
-              physicianId: result.slots[0].physicianId,
-              startsAt: result.slots[0].startsAt,
+            toolUse("stage_booking", {
+              visitTypeId: earliest.visitTypeId,
+              physicianId: earliest.physicianId,
+              startsAt: earliest.startsAt,
               patientName: "Pacient Escaladare",
             }),
           ],
           "tool_use",
         );
       },
-      // Haiku booked, then returns an EMPTY reply → low confidence. The
-      // escalation must NOT run (the script would throw 'script exhausted'
-      // if a 4th call happened — and the fallback reply proves the path).
+      (params) => {
+        const staged = lastToolResult(params) as StagedResult;
+        return assistant(
+          [toolUse("commit_action", { stagedId: staged.stagedId, patientConfirmed: true })],
+          "tool_use",
+        );
+      },
+      // Haiku committed, then returns an EMPTY reply → low confidence. The
+      // escalation must NOT run: replaying this turn from the same history
+      // would commit a second time. A 5th call would throw 'script exhausted'.
       () => assistant([], "end_turn"),
     ]);
 
@@ -426,12 +607,9 @@ describe("reception agent (TASK-051 + phase-3 review, scripted model over real c
       { runClaudeFn: script.fn },
     );
     expect(reply).toBe(RECEPTION_FALLBACK_RO);
-    expect(script.calls.map((c) => c.task)).toEqual(["chat", "chat", "chat"]);
+    expect(script.calls.map((c) => c.task)).toEqual(["chat", "chat", "chat", "chat"]);
 
-    const appts = (await db1.execute(sql`
-      select id from tier1.appointments where practice_id = ${clinic.practiceId}
-    `)) as unknown as unknown[];
-    expect(appts).toHaveLength(1);
+    expect(await countAppointments(clinic.practiceId)).toBe(1);
   });
 
   it("handoff freezes the thread and later turns stay silent", async () => {

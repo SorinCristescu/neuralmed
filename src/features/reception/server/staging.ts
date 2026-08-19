@@ -71,6 +71,7 @@ export function formatWhen(iso: string): string {
 export function bookingSummary(p: {
   patientName: string;
   visitTypeName: string;
+  physicianName: string;
   startsAt: string;
 }): string {
   // The PATIENT NAME is part of the sentence being agreed to. A live call
@@ -78,11 +79,15 @@ export function bookingSummary(p: {
   // gave the caller nothing to object to — the wrong name sailed through
   // confirmation unheard.
   //
-  // Deliberately ONLY name, visit type, date and hour:minutes (product
-  // decision, 2026-07-28): the read-back is the moment of consent, and every
-  // extra fact invites the model to re-explain. The physician is known from
-  // the conversation; it is not re-read here.
-  return `Deci: ${p.patientName}, ${p.visitTypeName}, ${formatWhen(p.startsAt)}. Confirmați?`;
+  // Name, visit type, PHYSICIAN, date and hour:minutes. The physician was
+  // deliberately excluded (product decision, 2026-07-28) on the grounds that
+  // it was known from the conversation and every extra fact invites the model
+  // to re-explain. Reversed 2026-08-19: the booking flow now asks the patient
+  // to CHOOSE a doctor, so the doctor is part of what they are consenting to —
+  // and a choice the patient makes is a choice they must be able to hear back
+  // and correct. The re-explain risk is handled in the prompt instead (P8:
+  // read once, add no second question).
+  return `Deci: ${p.patientName}, ${p.visitTypeName}, cu ${p.physicianName}, ${formatWhen(p.startsAt)}. Confirmați?`;
 }
 
 export function rescheduleSummary(p: { oldStartsAt: string; startsAt: string }): string {

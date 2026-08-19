@@ -1,0 +1,206 @@
+"use client";
+
+import * as React from "react";
+
+import { NMButton } from "@/components/nm/button";
+import {
+  NMDialog,
+  NMDialogContent,
+  NMDialogDescription,
+  NMDialogHeader,
+  NMDialogTitle,
+  NMDialogTrigger,
+} from "@/components/nm/dialog";
+import { NMField, NMLabel, NMTextarea } from "@/components/nm/input";
+import {
+  NMSelect,
+  NMSelectContent,
+  NMSelectItem,
+  NMSelectTrigger,
+  NMSelectValue,
+} from "@/components/nm/select";
+import type { DocumentOption } from "@/features/documents/server/issue-flow";
+import { issueDocument, previewDocument } from "@/features/documents/server/actions";
+import { notify } from "@/lib/toast";
+
+// Issue a document from a confirmed visit (W7 UI, plan phase B).
+//
+// §5.4: "🔴 Physician reviews and confirms before issuing — the referral is a
+// clinical artefact, not an automatic export." Three steps on screen, matching
+// the server's two-call contract:
+//
+//   choose kind (+ the question being asked) → PREVIEW
+//   edit the rendered prose                  → the physician's own words
+//   confirm                                  → ISSUE, frozen as an archived PDF
+//
+// ⚠️ THE STATUTORY FIVE ARE LISTED, DISABLED, WITH THEIR REASON. A physician
+// who simply cannot find "certificat de concediu medical" concludes the
+// platform is broken; one who reads that the CNAS layout is unpublished knows
+// it is an external constraint. Hiding them would be the worse failure.
+
+type Step = "choose" | "edit";
+
+export function IssueDocumentDialog({
+  visitId,
+  options,
+  trigger,
+  onIssued,
+}: {
+  visitId: string;
+  options: DocumentOption[];
+  trigger: React.ReactNode;
+  onIssued?: () => void;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const [step, setStep] = React.useState<Step>("choose");
+  const [kind, setKind] = React.useState("");
+  const [question, setQuestion] = React.useState("");
+  const [body, setBody] = React.useState("");
+  const [pending, setPending] = React.useState(false);
+
+  const selected = options.find((o) => o.kind === kind);
+
+  function reset() {
+    setStep("choose");
+    setKind("");
+    setQuestion("");
+    setBody("");
+  }
+
+  function onOpenChange(next: boolean) {
+    setOpen(next);
+    if (!next) reset();
+  }
+
+  async function handlePreview() {
+    if (pending || !kind) return;
+    setPending(true);
+    try {
+      const result = await previewDocument({ visitId, kind, question });
+      if (!result.ok) {
+        // The two refusals worth reading in full: an unconfirmed visit, and a
+        // template whose required fields are not all available.
+        notify.error(result.error.message);
+        return;
+      }
+      setBody(result.data.body);
+      setStep("edit");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function handleIssue() {
+    if (pending) return;
+    setPending(true);
+    try {
+      const result = await issueDocument({ visitId, kind, body });
+      if (!result.ok) {
+        notify.error(result.error.message);
+        return;
+      }
+      notify.success("Documentul a fost emis și atașat la dosar.");
+      setOpen(false);
+      reset();
+      onIssued?.();
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <NMDialog open={open} onOpenChange={onOpenChange}>
+      <NMDialogTrigger asChild>{trigger}</NMDialogTrigger>
+      <NMDialogContent>
+        <NMDialogHeader>
+          <NMDialogTitle>Emite document</NMDialogTitle>
+          <NMDialogDescription>
+            {step === "choose"
+              ? "Documentul se generează din nota confirmată a consultației."
+              : "Revizuiți textul înainte de emitere. Textul emis este cel de mai jos."}
+          </NMDialogDescription>
+        </NMDialogHeader>
+
+        {step === "choose" ? (
+          <div className="grid gap-4">
+            <div className="grid gap-2">
+              <NMLabel htmlFor="doc-kind">Tip document</NMLabel>
+              <NMSelect value={kind} onValueChange={setKind}>
+                <NMSelectTrigger id="doc-kind" aria-label="Tip document">
+                  <NMSelectValue placeholder="Alegeți documentul" />
+                </NMSelectTrigger>
+                <NMSelectContent>
+                  {options.map((o) => (
+                    <NMSelectItem
+                      key={o.kind}
+                      value={o.kind}
+                      disabled={o.unavailable}
+                    >
+                      {o.name}
+                    </NMSelectItem>
+                  ))}
+                </NMSelectContent>
+              </NMSelect>
+              {/* The reason, in full, for a kind that cannot be issued. */}
+              {selected?.unavailable && selected.reason ? (
+                <p className="border-l-2 border-warning bg-warning/10 p-3 font-mono text-xs leading-relaxed text-foreground">
+                  {selected.reason}
+                </p>
+              ) : null}
+            </div>
+
+            <NMField
+              label="Întrebarea / recomandarea dumneavoastră"
+              htmlFor="doc-question"
+              hint="Ce anume solicitați colegului sau ce recomandați pacientului."
+            >
+              <NMTextarea
+                id="doc-question"
+                rows={3}
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+              />
+            </NMField>
+
+            <div className="flex justify-end">
+              <NMButton
+                type="button"
+                onClick={handlePreview}
+                disabled={pending || !kind || Boolean(selected?.unavailable)}
+              >
+                {pending ? "Se generează…" : "Generează"}
+              </NMButton>
+            </div>
+          </div>
+        ) : (
+          <div className="grid gap-4">
+            <NMField label="Text document" htmlFor="doc-body">
+              <NMTextarea
+                id="doc-body"
+                rows={16}
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                className="font-mono text-xs leading-relaxed"
+              />
+            </NMField>
+
+            <div className="flex justify-between gap-2">
+              <NMButton
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setStep("choose")}
+                disabled={pending}
+              >
+                Înapoi
+              </NMButton>
+              <NMButton type="button" onClick={handleIssue} disabled={pending}>
+                {pending ? "Se emite…" : "Emite documentul"}
+              </NMButton>
+            </div>
+          </div>
+        )}
+      </NMDialogContent>
+    </NMDialog>
+  );
+}

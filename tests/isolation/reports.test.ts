@@ -95,8 +95,8 @@ async function seed() {
         values (${v.id}, ${practice.id}, ${docA}, ${patientId}, ${ver.id}, '{}'::jsonb, '{}', ${docA}, now() - interval '90 minutes')
       `);
       await tx.execute(sql`
-        insert into tier2.note_drafts (visit_id, practice_id, physician_id, fields, edit_distance)
-        values (${v.id}, ${practice.id}, ${docA}, '{}'::jsonb, ${JSON.stringify(editDistance)}::jsonb)
+        insert into tier2.note_drafts (visit_id, practice_id, physician_id, edit_distance)
+        values (${v.id}, ${practice.id}, ${docA}, ${JSON.stringify(editDistance)}::jsonb)
       `);
     };
     await mkVisit({ fields: {}, aggregate: { distance: 0, aiLength: 100, finalLength: 100 } });

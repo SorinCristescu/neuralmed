@@ -36,25 +36,21 @@ const ctx = (
     ? { practiceId, memberId, isAdmin: true, clinicalRole: "none" }
     : { practiceId, memberId, isAdmin: false, clinicalRole: role };
 
-// DATABASE_URL_ADMIN's password contains a literal '@' — split on the LAST
-// '@' instead of trusting URL parsing.
+// Hand the connection string to postgres() whole, exactly as
+// scripts/apply-migration.ts does — that path is proven against this same
+// database on every migration.
+//
+// This used to hand-parse the URL to work around a literal '@' in the
+// password. The parse handled '@' and ':' but passed the password through
+// STILL PERCENT-ENCODED, which postgres() takes literally when given as an
+// option (it only decodes when parsing a URL itself). Result: "password
+// authentication failed for user postgres" on every test that touched the
+// admin client — six of them, long enough to be filed as a known-broken
+// harness rather than a two-line bug.
 function adminClient() {
   const url = process.env.DATABASE_URL_ADMIN;
   if (!url) throw new Error("DATABASE_URL_ADMIN is not set");
-  const stripped = url.replace(/^postgres(ql)?:\/\//, "");
-  const at = stripped.lastIndexOf("@");
-  const [user, ...passParts] = stripped.slice(0, at).split(":");
-  const hostPart = stripped.slice(at + 1);
-  const [hostPort, database] = hostPart.split("/");
-  const [host, port] = hostPort.split(":");
-  return postgres({
-    host,
-    port: Number(port ?? 5432),
-    database: database?.split("?")[0] ?? "postgres",
-    username: user,
-    password: passParts.join(":"),
-    prepare: false,
-  });
+  return postgres(url, { prepare: false, max: 1 });
 }
 
 const patientWithConsent = randomUUID();

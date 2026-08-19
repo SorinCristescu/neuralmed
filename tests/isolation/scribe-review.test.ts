@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithPracticeContext } from "@/lib/db/session";
+import { writeNoteFields } from "@/features/scribe/server/note-fields";
 import { db1 } from "@/lib/db/tier1/client";
 import {
   formTemplates,
@@ -122,9 +123,19 @@ describe("scribe review (per-field, medication lines, icd10)", () => {
       `);
       await tx.execute(sql`
         insert into tier2.note_drafts
-          (visit_id, practice_id, physician_id, fields)
-        values (${visit}, ${practiceId}, ${physicianId}, ${JSON.stringify(FIELDS)}::jsonb)
+          (visit_id, practice_id, physician_id)
+        values (${visit}, ${practiceId}, ${physicianId})
       `);
+      // W4-c: field VALUES live in tier2.visit_note_field, not in
+      // note_drafts.fields. Seeding through the repository is also what the
+      // pipeline does, so the fixture exercises the real write path.
+      await writeNoteFields(tx, {
+        visitId: visit,
+        practiceId,
+        physicianId,
+        schema: SCHEMA as never,
+        fields: FIELDS as never,
+      });
       return visit;
     });
 

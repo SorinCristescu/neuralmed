@@ -17,7 +17,7 @@ import {
   ONBOARDING_STATES,
   type OnboardingState,
 } from "@/features/onboarding/steps";
-import { canManage } from "@/lib/auth/capabilities";
+import { canManage, isPhysician } from "@/lib/auth/capabilities";
 import { trackServer } from "@/lib/analytics-server";
 import { getPracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
@@ -406,4 +406,40 @@ export async function advanceOnboarding(params: z.infer<typeof advanceSchema>) {
   });
 
   return { ok: true as const, data: { state: parsed.data.to } };
+}
+
+// ---------------------------------------------------------------------------
+// Parafa (0072, W7 UI)
+// ---------------------------------------------------------------------------
+// §5.4: "Every issued document carries: issuing physician name and parafa
+// code." Without it renderDocument refuses every template — correctly, since a
+// blank parafa on a referral reads as absent rather than pending.
+//
+// ⚠️ SELF-SERVICE ONLY. A member sets their OWN parafa and nobody else's: it
+// is the code they sign clinical documents with, and an admin able to set it
+// for someone else could issue referrals under a colleague's professional
+// identity. The `eq(members.id, ctx.memberId)` below is that rule.
+
+const parafaSchema = z.object({
+  // Romanian parafa codes are short alphanumerics. Bounded and trimmed;
+  // deliberately not pattern-matched, because the format is set by the College
+  // of Physicians and a regex guessed here would reject valid codes.
+  parafa: z.string().trim().max(32),
+});
+
+export async function saveParafa(params: z.infer<typeof parafaSchema>) {
+  const parsed = parafaSchema.safeParse(params);
+  if (!parsed.success) return fail("VALIDATION", "Codul de parafă este invalid.");
+
+  const ctx = await getPracticeContext();
+  if (!isPhysician(ctx)) {
+    return fail("FORBIDDEN", "Doar medicii au cod de parafă.");
+  }
+
+  await db1
+    .update(members)
+    .set({ parafa: parsed.data.parafa || null })
+    .where(eq(members.id, ctx.memberId));
+
+  return { ok: true as const };
 }

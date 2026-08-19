@@ -8,6 +8,7 @@ import type { Starter } from "@/features/forms/starters/types";
 export const cardiologyClinicalNote: Starter = {
   kind: "clinical_note",
   name: "Notă consultație cardiologie",
+  specialty: "cardiologie",
   schema: {
     title: "Notă consultație cardiologie",
     locale: "ro",
@@ -86,7 +87,10 @@ export const cardiologyClinicalNote: Starter = {
         label: "Semne de alarmă prezente",
         type: "checkbox",
         required: false,
-        safetyType: "red_flag",
+        // No `safetyType: "red_flag"` (audit W0-1): the tag promised an
+        // escalation to the physician that the runtime never implemented, and
+        // this starter shipped it to every practice adopting the template.
+        // The field itself is a legitimate checkbox and stays; re-tag it in W7.
         aiInstructions:
           "Bifează doar la mențiuni explicite de durere toracică acută, sincopă, dispnee severă.",
       },
@@ -125,6 +129,7 @@ export const cardiologyClinicalNote: Starter = {
 export const cardiologyFollowup: Starter = {
   kind: "followup",
   name: "Follow-up cardiologie (set întrebări)",
+  specialty: "cardiologie",
   schema: {
     title: "Cum vă simțiți după consultație?",
     locale: "ro",

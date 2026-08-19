@@ -1,0 +1,49 @@
+-- 0063_drop_note_draft_jsonb.sql
+--
+-- W4-d, the last step of the encounter storage change.
+-- Spec: docs/patient-record-implementation-en.md §3.4.
+--
+-- Drops tier2.note_drafts.fields. Every reader and writer moved to
+-- tier2.visit_note_field in W4-c, proven by the scribe review/confirm/capture
+-- suites and tests/isolation/note-field-rows.test.ts.
+--
+-- The note_drafts ROW stays. It is not vestigial: it holds the transcript
+-- link, the FR-014 edit-distance result, and — most importantly — the
+-- FOR UPDATE lock that serializes per-field review against confirmation
+-- (review.ts:96-108, confirm.ts). Moving the field DATA out deliberately did
+-- not move the LOCK.
+--
+-- ── WHAT THIS MIGRATION DELIBERATELY DOES *NOT* DROP ───────────────────────
+-- implementation-plan.md §3 listed three columns to drop: note_drafts.fields,
+-- notes.fields and notes.icd10_codes. Only the first is dropped here, and the
+-- reason is a safety property that would be traded away:
+--
+--   tier2.notes is IMMUTABLE — trigger-enforced, citing Law 95/2006 record
+--   integrity (0013_notes_prescriptions.sql:94-105), and pinned by the test
+--   "the confirmed note is immutable — UPDATE and DELETE raise".
+--
+-- tier2.visit_note_field is necessarily MUTABLE: review is what it exists for,
+-- so it carries an UPDATE policy. Storing the signed note in those rows would
+-- replace a trigger-enforced legal-integrity guarantee with a convention that
+-- nothing enforces — weakening a safety invariant to satisfy a schema shape.
+--
+-- The spec's §3.4 model has no separate notes table at all: the visit plus its
+-- confirmed fields IS the note. That is coherent on paper, and it is a worse
+-- fit here than what already exists, because this codebase has something the
+-- spec did not anticipate — a database-level immutability guarantee for the
+-- signed record.
+--
+-- So the division of labour is:
+--   tier2.notes           the immutable signed record (jsonb snapshot)
+--   tier2.visit_note_field the mutable working draft
+--   tier2.visit_diagnosis  a queryable projection of the signed diagnoses,
+--                          written once at confirmation, carrying the rank and
+--                          certainty a text[] could never hold
+--
+-- notes.icd10_codes therefore stays too: it is part of the frozen snapshot,
+-- and visit_diagnosis is an index over it rather than a competing copy — the
+-- same relationship value_num has to value_text in visit_note_field.
+--
+-- Run as `postgres`.
+
+ALTER TABLE tier2.note_drafts DROP COLUMN IF EXISTS fields;

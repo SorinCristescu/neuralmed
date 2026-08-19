@@ -4,6 +4,8 @@ import { ReviewQueue } from "@/components/features/dashboard/ReviewQueue";
 import { TodayAppointments } from "@/components/features/dashboard/TodayAppointments";
 import { FeedbackCard } from "@/components/features/feedback/FeedbackCard";
 import { getPendingFeedbackMilestone } from "@/features/feedback/server/actions";
+import { ReadinessPanel } from "@/components/features/onboarding/ReadinessPanel";
+import { readinessForAppointments } from "@/features/onboarding/server/assign";
 import { listCalendarDataForContext } from "@/features/schedule/server/appointments";
 import { getReviewQueue } from "@/features/scribe/server/actions";
 import { isPhysician as isPhysicianCtx } from "@/lib/auth/capabilities";
@@ -54,6 +56,21 @@ export default async function DashboardPage() {
           .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
       : [];
 
+
+  // W9 readiness — "who is ready, who is not" (spec §6.4's last line). Best
+  // effort and deliberately AFTER the appointment list: the day's schedule
+  // must render even when the paperwork lookup fails. A null map means "we do
+  // not know", which the badge renders as absent rather than as "nothing
+  // outstanding" — the two must never look alike.
+  const readiness =
+    todaysAppointments.length > 0
+      ? await readinessForAppointments(
+          ctx.practiceId,
+          todaysAppointments.map((a) => a.id),
+        )
+          .then((rows) => new Map(rows.map((r) => [r.appointmentRef, r])))
+          .catch(() => undefined)
+      : new Map();
   return (
     <main className="flex flex-1 flex-col overflow-y-auto">
       <div className="grid max-w-6xl gap-8 p-8 lg:grid-cols-2">
@@ -77,9 +94,27 @@ export default async function DashboardPage() {
                 appointments={todaysAppointments}
                 memberId={ctx.memberId}
                 isPhysician={isPhysician}
+                readiness={readiness}
               />
             )}
           </section>
+
+          {/* W9 — the front desk's worklist. Only the appointments with
+              something outstanding, because that is the list a receptionist
+              works through; the full day is the panel above. Hidden from a
+              physician's own view: chasing paperwork is not their job, and
+              their Azi page is already the review queue plus their day. */}
+          {!isPhysician && (
+            <section className="grid gap-2">
+              <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                Formulare de completat
+              </h2>
+              <ReadinessPanel
+                appointments={todaysAppointments}
+                readiness={readiness}
+              />
+            </section>
+          )}
         </div>
 
         {/* Drafts waiting on the physician sit in the rail — work owed after

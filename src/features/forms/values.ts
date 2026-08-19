@@ -26,7 +26,23 @@ function optionValues(field: FormField): [string, ...string[]] | null {
   return values.length > 0 ? (values as [string, ...string[]]) : null;
 }
 
+/**
+ * Catalogue-bound safety types store an ARRAY OF CODES, not the base type's
+ * value. Resolving this here — rather than in each renderer — is what keeps
+ * the validator and the component agreeing about the value shape; the audit
+ * found them disagreeing precisely because safetyType was never consulted
+ * anywhere outside the scribe review pane (finding S-2).
+ */
+const CATALOGUE_SAFETY_TYPES = new Set(["allergy"]);
+
 function fieldValueSchema(field: FormField): z.ZodType | null {
+  if (field.safetyType && CATALOGUE_SAFETY_TYPES.has(field.safetyType)) {
+    // Codes, or a `free:`-prefixed uncoded entry from the §4.4 hatch. Both are
+    // strings; the server tells them apart by prefix and logs the uncoded ones.
+    const list = z.array(z.string().min(1));
+    return field.required ? list.min(1, REQUIRED_MSG) : list;
+  }
+
   switch (field.type) {
     case "section":
       return null;
@@ -88,7 +104,9 @@ export function buildDefaultValues(schema: FormSchema): Record<string, unknown> 
   const defaults: Record<string, unknown> = {};
   for (const field of schema.fields) {
     if (field.type === "section") continue;
-    if (field.type === "checkbox") defaults[field.key] = false;
+    if (field.safetyType && CATALOGUE_SAFETY_TYPES.has(field.safetyType)) {
+      defaults[field.key] = [];
+    } else if (field.type === "checkbox") defaults[field.key] = false;
     else if (field.type === "multiselect") defaults[field.key] = [];
     else defaults[field.key] = "";
   }

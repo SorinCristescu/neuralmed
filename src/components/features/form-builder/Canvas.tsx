@@ -11,6 +11,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, Lock, Trash2 } from "lucide-react";
 
 import type { FormField } from "@/features/forms/schema";
+import { builderExplanationFor } from "@/features/forms/safety-types";
 import { cn } from "@/lib/utils";
 
 // Builder canvas (TASK-018): the draft's field list as a sortable column.
@@ -29,11 +30,13 @@ const TYPE_LABELS: Record<FormField["type"], string> = {
   section: "Secțiune",
 };
 
-const SAFETY_EXPLANATIONS: Record<NonNullable<FormField["safetyType"]>, string> = {
-  icd10: "Doar coduri din nomenclator — AI propune termeni de căutare, niciodată coduri.",
-  medication: "Fiecare linie de medicație se confirmă individual înainte de a intra în notă.",
-  red_flag: "Orice valoare pozitivă creează automat o escaladare către medic.",
-};
+// The explanation shown to the authoring physician comes from the safety-type
+// registry (W2), which is the single source of truth for what each type
+// actually does. It used to be a local constant here, which is how `red_flag`
+// came to promise "orice valoare pozitivă creează automat o escaladare către
+// medic" while no escalation existed anywhere (audit W0-1). A type with no
+// registry policy now yields no explanation, because there is nothing true to
+// say about it.
 
 function CanvasRow({
   field,
@@ -92,10 +95,10 @@ function CanvasRow({
           <span className="text-faint">· {field.key}</span>
           {field.unit && <span className="text-faint">· {field.unit}</span>}
         </p>
-        {field.safetyType && (
+        {field.safetyType && builderExplanationFor(field.safetyType) && (
           <p className="mt-1 flex items-start gap-1.5 font-mono text-[11px] leading-snug text-primary">
             <Lock aria-hidden className="mt-0.5 size-3 shrink-0" />
-            {SAFETY_EXPLANATIONS[field.safetyType]}
+            {builderExplanationFor(field.safetyType)}
           </p>
         )}
         {issues.map((message) => (

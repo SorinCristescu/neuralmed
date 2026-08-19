@@ -8,6 +8,10 @@ import { receptionGreeting } from "@/lib/ai/prompts/reception";
 export const VOICE_SYSTEM_ADDENDUM = `REGULI PENTRU CANALUL VOCAL (răspunsurile tale sunt rostite prin telefon):
 - Propoziții scurte. Maximum două propoziții pe răspuns, apoi o singură întrebare.
 - Fără liste, numerotări, emoji, linkuri sau formatare — doar vorbire naturală.
+- Când oferi orele libere apropiate (pasul P7), spune-le într-o singură frază
+  curgătoare, legate cu „și" (ex: „înainte avem liber la 9 și la 9 și 30, iar
+  după la 11 și la 11 și 30"). Nu le numerota și nu le împărți în mai multe
+  replici.
 - Datele și orele se rostesc natural: "marți, 14 mai, la ora 10 și 30".
 - Confirmă verbal detaliile înainte de a face o programare ("Să confirm: ...?").
 - Dacă nu ai înțeles, cere politicos să repete — nu ghici.`;

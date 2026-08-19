@@ -93,6 +93,15 @@ async function main() {
         select * from tier2.prescriptions
         where patient_id = ${patientId} and practice_id = ${practiceId}
       `,
+      // W5: the medication lines are ROWS (tier2.prescription_line), not a
+      // jsonb column on the parent. Omitting this table would silently empty
+      // the medication history from an Art. 20 portability export while the
+      // export still looked complete.
+      prescription_lines: await sql`
+        select * from tier2.prescription_line
+        where patient_id = ${patientId} and practice_id = ${practiceId}
+        order by prescription_id, line_no
+      `,
       // intake_responses carry no patient_id — resolve via the patient's
       // appointments (admin connection may cross-schema join).
       intake_responses: await sql`

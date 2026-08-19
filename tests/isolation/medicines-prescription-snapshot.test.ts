@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import type { PracticeContext } from "@/lib/auth/context";
 import { confirmNoteForContext } from "@/features/scribe/server/confirm";
 import { runWithPracticeContext } from "@/lib/db/session";
+import { writeNoteFields } from "@/features/scribe/server/note-fields";
 import { db1 } from "@/lib/db/tier1/client";
 import {
   formTemplates,
@@ -119,9 +120,18 @@ async function seedMarchVisit(): Promise<{ ctx: PracticeContext; visitId: string
       values (${visit}, ${practice.id}, ${physicianId}, 'brut', 'redactat')
     `);
     await tx.execute(sql`
-      insert into tier2.note_drafts (visit_id, practice_id, physician_id, fields)
-      values (${visit}, ${practice.id}, ${physicianId}, ${JSON.stringify(fields)}::jsonb)
+      insert into tier2.note_drafts (visit_id, practice_id, physician_id)
+      values (${visit}, ${practice.id}, ${physicianId})
     `);
+    // W4-c/d: field VALUES live in tier2.visit_note_field. Seeding through the
+    // repository is what the pipeline does.
+    await writeNoteFields(tx, {
+      visitId: visit,
+      practiceId: practice.id,
+      physicianId,
+      schema: SCHEMA as never,
+      fields: fields as never,
+    });
     return visit;
   });
   return { ctx, visitId };
@@ -144,34 +154,37 @@ describe("prescription snapshot at visit date", () => {
     const result = await confirmNoteForContext(ctx, { visitId });
     expect(result.ok).toBe(true);
 
+    // W5: the snapshot lives in TYPED COLUMNS on tier2.prescription_line, not
+    // in a `resolved` object inside a jsonb blob. The property under test is
+    // unchanged — March's price, not July's — but it is now a column a report
+    // or a CNAS export can read without walking jsonb.
     const lines = await runWithPracticeContext(ctx, async (tx) => {
-      const rows = (await tx.execute(sql`
-        select lines from tier2.prescriptions
-        where note_id = (select id from tier2.notes where visit_id = ${visitId})
-      `)) as unknown as { lines: unknown[] }[];
-      return rows[0].lines as {
-        drug: string;
-        cimCode: string | null;
-        resolved: {
-          priceRetail: string | null;
-          sublist: string | null;
-          referencePrice: string | null;
-          copayPercent: string | null;
-          asOfDate: string;
-        } | null;
+      return (await tx.execute(sql`
+        select pl.commercial_name, pl.cim_code, pl.retail_price, pl.sublist,
+               pl.reference_price, pl.copay_percent, pl.price_as_of
+        from tier2.prescriptions p
+        join tier2.prescription_line pl on pl.prescription_id = p.id
+        where p.note_id = (select id from tier2.notes where visit_id = ${visitId})
+        order by pl.line_no
+      `)) as unknown as {
+        commercial_name: string;
+        cim_code: string | null;
+        retail_price: string | null;
+        sublist: string | null;
+        reference_price: string | null;
+        copay_percent: string | null;
+        price_as_of: string | Date;
       }[];
     });
 
     expect(lines).toHaveLength(1);
-    expect(lines[0].cimCode).toBe(CIM);
+    expect(lines[0].cim_code).toBe(CIM);
     // Resolved AS OF the March visit date — the March versions, not July's.
-    expect(lines[0].resolved).toMatchObject({
-      priceRetail: "10.5000",
-      sublist: "B",
-      referencePrice: "8.0000",
-      copayPercent: "50.00",
-      asOfDate: MARCH,
-    });
+    expect(lines[0].retail_price).toBe("10.5000");
+    expect(lines[0].sublist).toBe("B");
+    expect(lines[0].reference_price).toBe("8.0000");
+    expect(lines[0].copay_percent).toBe("50.00");
+    expect(String(lines[0].price_as_of).slice(0, 10)).toBe(MARCH);
   });
 
   it("records the prescribed CIM in the anonymous tier1 aggregate (§11)", async () => {

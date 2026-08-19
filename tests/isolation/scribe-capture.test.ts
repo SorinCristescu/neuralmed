@@ -235,10 +235,20 @@ describe("scribe capture (consent gate + version snapshot)", () => {
       },
     );
     expect(result.ok).toBe(true);
+    // `dispatchNonce` is half the Inngest idempotency key
+    // (process-visit-recording.ts:114 — `visitId + ":" + dispatchNonce`), so
+    // it is part of the contract, not incidental payload. The first dispatch
+    // is the literal "initial"; a re-dispatch from processing.ts uses a fresh
+    // UUID, which is what makes a retry a NEW run rather than a deduped no-op.
     expect(sent).toEqual([
       {
         name: "visit.ended",
-        data: { visitId: firstVisitId, practiceId, physicianId: drId },
+        data: {
+          visitId: firstVisitId,
+          practiceId,
+          physicianId: drId,
+          dispatchNonce: "initial",
+        },
       },
     ]);
 
@@ -381,22 +391,13 @@ describe("scribe capture (consent gate + version snapshot)", () => {
   afterAll(async () => {
     // tier2 first (visits/consents lock the patient), then the tier1
     // practice cascade (templates, versions, visit types).
+    // Hand the connection string to postgres() whole — the hand-parse this
+    // replaces passed a percent-encoded password through as a literal and
+    // failed auth every time (see tier2-core.test.ts for the full note).
     const { default: postgres } = await import("postgres");
     const url = process.env.DATABASE_URL_ADMIN;
     if (!url) return;
-    const stripped = url.replace(/^postgres(ql)?:\/\//, "");
-    const at = stripped.lastIndexOf("@");
-    const [user, ...passParts] = stripped.slice(0, at).split(":");
-    const [hostPort, database] = stripped.slice(at + 1).split("/");
-    const [host, port] = hostPort.split(":");
-    const admin = postgres({
-      host,
-      port: Number(port ?? 5432),
-      database: database?.split("?")[0] ?? "postgres",
-      username: user,
-      password: passParts.join(":"),
-      prepare: false,
-    });
+    const admin = postgres(url, { prepare: false, max: 1 });
     try {
       await admin`delete from tier2.visits where practice_id = ${practiceId}::uuid`;
       await admin`delete from tier2.intake_responses where practice_id = ${practiceId}::uuid`;

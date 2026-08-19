@@ -47,6 +47,13 @@ export function AssistantPanel({
   const [messages, setMessages] = React.useState<ChatMessage[]>([]);
   const [input, setInput] = React.useState("");
   const [thinking, setThinking] = React.useState(false);
+  // Starts from the member's saved consent (assistant_config.spoken_phi), not
+  // from false. The profile toggle is the DECISION ("clinical answers may be
+  // spoken aloud"); this button is a per-session mute on top of it. Defaulting
+  // to false made the profile setting look broken: a physician who enabled
+  // spoken answers still got silence on every panel open, with nothing on
+  // screen explaining why. Applied once, when config arrives (below), so a
+  // deliberate mute is never stomped by a late fetch.
   const [speak, setSpeak] = React.useState(false);
   const scrollRef = React.useRef<HTMLDivElement | null>(null);
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
@@ -54,6 +61,15 @@ export function AssistantPanel({
   React.useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
   }, [messages, thinking]);
+
+  // Adopt the saved spoken-answers consent as this session's starting state.
+  // Once only: after that the button owns it for the rest of the session.
+  const speakInit = React.useRef(false);
+  React.useEffect(() => {
+    if (speakInit.current || !config) return;
+    speakInit.current = true;
+    if (config.spokenPhi) setSpeak(true);
+  }, [config]);
 
   // Open on a greeting instead of an empty box. Seeded once, and only into the
   // FIRST slot — if the doctor has already started talking, a late-arriving
@@ -98,15 +114,25 @@ export function AssistantPanel({
         );
         return;
       }
-      if (!res.ok) return;
+      if (!res.ok) {
+        // Was a bare `return`. The answer is on screen either way, but a
+        // physician who turned spoken answers ON and hears nothing needs to
+        // know the synthesis failed rather than assume the feature is broken.
+        notify.error("Răspunsul nu a putut fi rostit — textul este pe ecran.");
+        return;
+      }
       const url = URL.createObjectURL(await res.blob());
       audioRef.current?.pause();
       const audio = new Audio(url);
       audioRef.current = audio;
       audio.onended = () => URL.revokeObjectURL(url);
-      void audio.play();
+      // play() rejects when the browser blocks autoplay — also silent before.
+      await audio.play().catch(() => {
+        notify.error("Browserul a blocat redarea — atingeți ecranul și reîncercați.");
+      });
     } catch {
-      // Silent — the text answer is always on screen.
+      // Network/parse failure: the text answer is always on screen.
+      notify.error("Răspunsul nu a putut fi rostit — textul este pe ecran.");
     }
   };
 

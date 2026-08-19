@@ -3,6 +3,11 @@ import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  CARDIOLOGY_KEYTERMS_RO,
+  CORE_KEYTERMS_RO,
+  keytermsForSpecialty,
+} from "@/lib/stt/keyterms-ro";
+import {
   metadataFromPayload,
   transcriptFromPayload,
   verifyWebhookSignature,
@@ -106,5 +111,53 @@ describe("metadataFromPayload", () => {
       }),
     ).toBeNull();
     expect(metadataFromPayload({})).toBeNull();
+  });
+});
+
+// The keyterm list is sent on every batch chunk. Batch Scribe v2 accepts up
+// to 1000 terms of 50 chars; exceeding either silently degrades the request,
+// so the list guards its own budget rather than trusting review to catch it.
+describe("CARDIOLOGY_KEYTERMS_RO", () => {
+  it("stays inside the batch keyterm budget and carries diacritics", () => {
+    expect(CARDIOLOGY_KEYTERMS_RO.length).toBeGreaterThan(100);
+    expect(CARDIOLOGY_KEYTERMS_RO.length).toBeLessThanOrEqual(1000);
+    expect(CARDIOLOGY_KEYTERMS_RO.every((t) => t.length <= 50)).toBe(true);
+    expect(CARDIOLOGY_KEYTERMS_RO).toContain("fibrilație atrială");
+    // Duplicates waste budget and bias nothing extra.
+    expect(new Set(CARDIOLOGY_KEYTERMS_RO).size).toBe(CARDIOLOGY_KEYTERMS_RO.length);
+  });
+
+  // Biasing an unrelated specialty toward cardiology terms invites
+  // acoustically-near substitutions AND bills $0.05/h for the harm. Only
+  // specialties with a curated list get one; everyone else gets none.
+  it("is sent only to specialties with a curated list", () => {
+    const cardio = keytermsForSpecialty("cardiologie");
+    expect(cardio).toEqual(expect.arrayContaining(CARDIOLOGY_KEYTERMS_RO));
+    expect(cardio).toEqual(expect.arrayContaining(CORE_KEYTERMS_RO));
+    // core terms already live in the curated list — composing must not double them
+    expect(new Set(cardio).size).toBe(cardio!.length);
+    expect(keytermsForSpecialty("cardiologie_pediatrica")).toEqual(cardio);
+    // Real tier1.specialty codes with no curated list — must opt out entirely,
+    // so requestChunkTranscription omits the parameter.
+    for (const code of ["dermatovenerologie", "diabet", "general", "gastroenterologie"]) {
+      expect(keytermsForSpecialty(code)).toBeUndefined();
+    }
+    expect(keytermsForSpecialty(null)).toBeUndefined();
+    expect(keytermsForSpecialty(undefined)).toBeUndefined();
+  });
+
+  // The whole composed payload still has to fit Scribe's batch budget.
+  it("the composed payload stays inside the batch budget", () => {
+    const composed = keytermsForSpecialty("cardiologie")!;
+    expect(composed.length).toBeLessThanOrEqual(1000);
+    expect(composed.every((t) => t.length <= 50)).toBe(true);
+  });
+
+  // The core list is specialty-neutral by construction: nothing in it may be
+  // a cardiology diagnosis or drug, or it stops being safe to send anywhere.
+  it("core carries no specialty-specific terms", () => {
+    for (const term of ["fibrilație atrială", "metoprolol", "coronarografie", "angină pectorală"]) {
+      expect(CORE_KEYTERMS_RO).not.toContain(term);
+    }
   });
 });

@@ -47,6 +47,11 @@ export async function openVoiceCall(
   const [practice] = await db1
     .select({
       name: practices.name,
+      // What the cabinet calls ITSELF to patients on the phone. practices.name
+      // is the internal record name ("Cabinet Dr. House"); greeting_name is the
+      // name staff chose for callers to hear. Patient-facing copy uses the
+      // latter wherever it is set — same rule in agent.ts for WhatsApp.
+      greetingName: cabinetTelephony.greetingName,
       // The relay has no DB access, so the cabinet's reception voice can
       // only reach TTS by riding along with the opening line.
       receptionVoiceId: cabinetTelephony.agentVoiceId,
@@ -56,7 +61,7 @@ export async function openVoiceCall(
     .where(eq(practices.id, ctx.practiceId));
   if (!practice) return null;
 
-  const opening = voiceOpeningLine(practice.name);
+  const opening = voiceOpeningLine(practice.greetingName ?? practice.name);
   const openingMsg = sql`jsonb_build_array(jsonb_build_object(
     'role', 'agent', 'body', ${opening}::text, 'ts', now()
   ))`;

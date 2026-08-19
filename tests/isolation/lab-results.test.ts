@@ -53,6 +53,10 @@ describe("lab results", () => {
     practiceId: practice.id,
     realPhone: "+40212000000",
     twilioNumber: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
+    // This suite asserts a WhatsApp send, so the practice needs a REGISTERED
+    // WhatsApp sender — outboundSenderFor no longer falls back to the voice
+    // number, which live Twilio rejects with 63007.
+    whatsappSenderId: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
     forwardingVerified: true,
     aiReceptionEnabled: true,
   });

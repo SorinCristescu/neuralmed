@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { parseSttMessage, scribeRealtimeUrl } from "@/lib/stt/scribe-realtime";
-import { frameUlaw, synthesizeUlawStream } from "@/lib/messaging/tts";
+import { frameUlaw, synthesizeMp3, synthesizeUlawStream } from "@/lib/messaging/tts";
 
 // TASK-073: the STT message parser (ElevenLabs Scribe shapes), the μ-law
 // wire framing, and the streaming TTS path against a fake fetch.
@@ -107,5 +107,47 @@ describe("synthesizeUlawStream", () => {
   it("refuses to run unconfigured", async () => {
     vi.stubEnv("ELEVENLABS_API_KEY", "");
     await expect(synthesizeUlawStream("x", () => {})).rejects.toThrow(/not configured/);
+  });
+
+  // The phone path is on a < 1.5 s/turn budget: Flash v2.5 (~75ms), NOT the
+  // multilingual model the file-rendering paths use. Regressing this to
+  // ELEVENLABS_MODEL would silently blow the latency budget.
+  it("uses Flash v2.5 by default, overridable per-deployment", async () => {
+    vi.stubEnv("ELEVENLABS_API_KEY", "xi_test");
+    vi.stubEnv("ELEVENLABS_VOICE_ID", "voice_test");
+    // The non-realtime var must NOT leak into this path.
+    vi.stubEnv("ELEVENLABS_MODEL", "eleven_multilingual_v2");
+    const seen: string[] = [];
+    const fetchFn = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      seen.push(JSON.parse(String(init?.body)).model_id);
+      return new Response(new ReadableStream({ start: (c) => c.close() }), { status: 200 });
+    });
+
+    await synthesizeUlawStream("Salut", () => {}, fetchFn);
+    vi.stubEnv("ELEVENLABS_TTS_MODEL_REALTIME", "eleven_flash_v2");
+    await synthesizeUlawStream("Salut", () => {}, fetchFn);
+
+    expect(seen).toEqual(["eleven_flash_v2_5", "eleven_flash_v2"]);
+  });
+});
+
+// Invariant #6: every request carrying patient audio or text asks for zero
+// retention. synthesizeMp3 was the one path that omitted it.
+describe("zero retention on every TTS path", () => {
+  it("sends enable_logging=false under ZRM, true without it", async () => {
+    vi.stubEnv("ELEVENLABS_API_KEY", "xi_test");
+    vi.stubEnv("ELEVENLABS_VOICE_ID", "voice_test");
+    const bodies: Record<string, unknown>[] = [];
+    const fetchFn = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)));
+      return new Response(new Uint8Array([0]), { status: 200 });
+    });
+
+    vi.stubEnv("ELEVENLABS_ZRM_CONFIRMED", "1");
+    await synthesizeMp3("Salut", {}, fetchFn);
+    vi.stubEnv("ELEVENLABS_ZRM_CONFIRMED", "");
+    await synthesizeMp3("Salut", {}, fetchFn);
+
+    expect(bodies.map((b) => b.enable_logging)).toEqual([false, true]);
   });
 });

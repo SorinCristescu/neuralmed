@@ -35,7 +35,13 @@ export async function synthesizeUlawStream(
       headers: { "xi-api-key": apiKey, "Content-Type": "application/json" },
       body: JSON.stringify({
         text,
-        model_id: process.env.ELEVENLABS_MODEL ?? "eleven_multilingual_v2",
+        // Flash v2.5 (~75ms) rather than the multilingual model the other
+        // paths use — this one is on the < 1.5 s/turn phone budget, and Flash
+        // is also half the price per character. Flash skips number
+        // normalization, which costs us nothing: speakableRo() has already
+        // rewritten times and phone numbers as Romanian words upstream.
+        model_id:
+          process.env.ELEVENLABS_TTS_MODEL_REALTIME ?? "eleven_flash_v2_5",
         // Low-latency knobs: default voice settings, no style exaggeration.
         voice_settings: { stability: 0.5, similarity_boost: 0.75 },
         // The reply text can name the caller and their appointment, so the
@@ -76,6 +82,9 @@ export async function synthesizeMp3(
       body: JSON.stringify({
         text,
         model_id: process.env.ELEVENLABS_MODEL ?? "eleven_multilingual_v2",
+        // Spoken assistant answers quote the clinical record — same zero
+        // retention rule as every other path carrying patient text.
+        enable_logging: loggingEnabled(),
       }),
     },
   );

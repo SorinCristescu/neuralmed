@@ -8,6 +8,7 @@ import {
   openVoiceCall,
 } from "@/features/reception/server/voiceAgent";
 import { speakableRo } from "@/lib/voice/speakable";
+import { recordVoiceUsage } from "@/lib/voice/usage";
 
 // Voice turn endpoint (TASK-074). The relay (services/voice-relay) is pure
 // audio plumbing with no DB access — it POSTs each call event here and
@@ -42,6 +43,22 @@ function authorized(request: NextRequest): boolean {
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
+// TTS accounting for the reception stream. Metered HERE rather than at the
+// synthesis call because the relay has no DB access — this endpoint is the
+// last point that knows both the practice and the text about to be spoken.
+// Slight over-count by design: a reply superseded by barge-in is billed here
+// but only partially synthesized. Erring high is the right direction for a
+// budget signal.
+async function meterReply(practiceId: string, reply: string | null) {
+  if (!reply) return;
+  await recordVoiceUsage({
+    practiceId,
+    kind: "tts",
+    model: process.env.ELEVENLABS_TTS_MODEL_REALTIME ?? "eleven_flash_v2_5",
+    characters: reply.length,
+  });
+}
+
 export async function POST(request: NextRequest) {
   if (!authorized(request)) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -65,8 +82,10 @@ export async function POST(request: NextRequest) {
     // text — the transform never touches what is stored.
     if (input.event === "start") {
       const opened = await openVoiceCall(ctx);
+      const reply = opened ? speakableRo(opened.opening) : null;
+      await meterReply(input.practiceId, reply);
       return NextResponse.json({
-        reply: opened ? speakableRo(opened.opening) : null,
+        reply,
         // The relay caches this for the whole call — see turn.ts.
         voiceId: opened?.voiceId ?? null,
       });
@@ -75,10 +94,9 @@ export async function POST(request: NextRequest) {
       transcript: input.transcript,
       seq: input.seq,
     });
-    return NextResponse.json({
-      reply: result.reply ? speakableRo(result.reply) : null,
-      urgent: result.urgent,
-    });
+    const reply = result.reply ? speakableRo(result.reply) : null;
+    await meterReply(input.practiceId, reply);
+    return NextResponse.json({ reply, urgent: result.urgent });
   } catch (err) {
     // No transcript content in logs (PHI-adjacent).
     console.error(

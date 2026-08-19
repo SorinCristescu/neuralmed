@@ -106,7 +106,8 @@ export async function sendDueFollowups(
   const practiceRows = await db1
     .select({
       id: practices.id,
-      receptionPhone: cabinetTelephony.twilioNumber,
+      // The WhatsApp sender, never the voice number — see send-reminders.ts.
+      receptionPhone: cabinetTelephony.whatsappSenderId,
     })
     .from(practices)
     .innerJoin(

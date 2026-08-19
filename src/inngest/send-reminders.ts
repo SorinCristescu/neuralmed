@@ -38,7 +38,7 @@ type ClaimedReminder = {
 const CLAIM_RETURNING = sql`
   returning a.id, a.practice_id, a.patient_ref, a.starts_at,
             p.name as practice_name,
-            coalesce(t.whatsapp_sender_id, t.twilio_number) as reception_phone,
+            t.whatsapp_sender_id as reception_phone,
             m.display_name as physician_name, vt.name as visit_type_name
 `;
 
@@ -65,10 +65,20 @@ async function claimWindow(
       and t.practice_id = a.practice_id
       and m.id = a.physician_id
       and vt.id = a.visit_type_id
-      -- Reminders go out over WhatsApp, preferring the registered WhatsApp
-      -- sender (sandbox: the shared number), and only while AI reception is
-      -- switched on — same gate as inbound routing.
-      and coalesce(t.whatsapp_sender_id, t.twilio_number) is not null
+      -- Reminders go out over WhatsApp, so the practice must have a
+      -- REGISTERED WhatsApp sender — and nothing else will do.
+      --
+      -- ⚠️ This used to coalesce(whatsapp_sender_id, twilio_number), on the
+      -- reasoning that a production cabinet serves both channels from one
+      -- E.164. True — but only AFTER that number is registered as a WhatsApp
+      -- sender, and twilio_number alone cannot tell you whether it was. A
+      -- voice-only number in the From field is rejected by Twilio with error
+      -- 63007 ("no channel for the From address"), which the catch below then
+      -- retried every 15 minutes, forever, for every such practice. The
+      -- inbound side (telephony.ts) already resolves on whatsapp_sender_id
+      -- exactly; that asymmetry WAS the bug. A cabinet whose WhatsApp sender
+      -- is the same E.164 as its voice number records it in this column.
+      and t.whatsapp_sender_id is not null
       and t.ai_reception_enabled
       and a.status in ('booked', 'confirmed')
       and a.starts_at > ${nowIso}::timestamptz

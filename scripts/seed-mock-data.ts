@@ -145,6 +145,21 @@ function textArrayLiteral(values: string[]) {
   )}]::varchar[]`;
 }
 
+// The clinical-note template schema, hoisted out of Step 3 because Step 7b
+// needs it too: note fields live in ROWS since migration 0062/0063, and
+// writeNoteFields walks the pinned schema to know each field's type.
+const CLINICAL_NOTE_SCHEMA = {
+  title: "Notă consultație cardiologie",
+  locale: "ro",
+  fields: [
+    { key: "motiv_prezentare", label: "Motivul prezentării", type: "textarea", required: true },
+    { key: "tensiune_arteriala", label: "Tensiune arterială", type: "number", required: true, unit: "mmHg" },
+    { key: "diagnostic", label: "Diagnostic", type: "text", required: true, safetyType: "icd10" },
+    { key: "tratament", label: "Tratament", type: "textarea", required: false, safetyType: "medication" },
+    { key: "observatii", label: "Observații", type: "textarea", required: false },
+  ],
+} as const;
+
 async function main() {
   // ── Step 0: resolve the target practice + founder (fail loudly) ───────────
   const practice = await db1.query.practices.findFirst({
@@ -290,17 +305,7 @@ async function main() {
   const clinicalNoteForm = await upsertFormTemplate({
     kind: "clinical_note",
     name: "Notă consultație cardiologie",
-    schema: {
-      title: "Notă consultație cardiologie",
-      locale: "ro",
-      fields: [
-        { key: "motiv_prezentare", label: "Motivul prezentării", type: "textarea", required: true },
-        { key: "tensiune_arteriala", label: "Tensiune arterială", type: "number", required: true, unit: "mmHg" },
-        { key: "diagnostic", label: "Diagnostic", type: "text", required: true, safetyType: "icd10" },
-        { key: "tratament", label: "Tratament", type: "textarea", required: false, safetyType: "medication" },
-        { key: "observatii", label: "Observații", type: "textarea", required: false },
-      ],
-    },
+    schema: CLINICAL_NOTE_SCHEMA,
   });
 
   await upsertFormTemplate({
@@ -579,6 +584,82 @@ async function main() {
     }
   }
 
+  // ── Step 6c: the coming week, filled ──────────────────────────────────────
+  // The (d, p) grid above is guarded on (physicianId, patientRef), which is
+  // stable across calendar days BY DESIGN — so a seed run weeks after the
+  // first one finds every key already taken and refreshes NOTHING. The
+  // calendar therefore ages out. This step exists to keep the next week
+  // populated on every run: fixed slots per weekday, guarded on
+  // (physicianId, startsAt), so re-running today adds none and running next
+  // week adds that week. Weekends are skipped — member_availability is
+  // Mon–Fri, so a Sunday appointment is content no real cabinet would show.
+  //
+  // Slot times avoid the grid's 9:00–15:45 band collisions for these days;
+  // if a real appointment already holds a slot the insert is caught below.
+  const WEEK_SLOTS = [
+    { hour: 8, minute: 0 },
+    { hour: 12, minute: 0 },
+    { hour: 16, minute: 30 },
+  ];
+  const takenByPhysicianTime = new Set(
+    existingAppts.map((a) => `${a.physicianId}|${new Date(a.startsAt).getTime()}`),
+  );
+  // Patient windows the (d, p) grid never uses for that physician (p=0 covers
+  // 0–14 and 26–39; p=1 covers 39 and 0–27), so a week appointment can never
+  // shadow a grid key and steal its derived visit.
+  const WEEK_PATIENTS: Record<number, [number, number]> = { 0: [15, 25], 1: [28, 38] };
+
+  for (let d = 1; d <= 7; d++) {
+    const day = new Date(todayMidnight);
+    day.setDate(day.getDate() + d);
+    if (day.getDay() === 0 || day.getDay() === 6) continue; // Sun/Sat
+
+    for (let p = 0; p < physicianIds.length; p++) {
+      const physicianId = physicianIds[p];
+      const [lo, hi] = WEEK_PATIENTS[p];
+      // The founder gets the full day (their calendar is the one under test);
+      // the second physician gets the two edge slots, enough to prove the
+      // per-physician filter on the schedule views.
+      const slots = p === 0 ? WEEK_SLOTS : [WEEK_SLOTS[0], WEEK_SLOTS[2]];
+
+      for (let s = 0; s < slots.length; s++) {
+        const startsAt = new Date(day);
+        startsAt.setHours(slots[s].hour, slots[s].minute, 0, 0);
+        if (takenByPhysicianTime.has(`${physicianId}|${startsAt.getTime()}`)) {
+          tally("week appointments", false);
+          continue;
+        }
+        const patientRef = patientIds[lo + ((d * 3 + s) % (hi - lo + 1))];
+        const vtIndex = (d + s + p) % visitTypeDefs.length;
+        const endsAt = new Date(
+          startsAt.getTime() + visitTypeDefs[vtIndex].durationMin * 60_000,
+        );
+        const status = (["booked", "confirmed", "booked"] as const)[(d + s) % 3];
+        try {
+          const [row] = await db1
+            .insert(appointments)
+            .values({
+              practiceId,
+              physicianId,
+              visitTypeId: visitTypeIds[vtIndex],
+              patientRef,
+              startsAt,
+              endsAt,
+              status,
+              channel: CHANNELS[(d + s + p) % CHANNELS.length],
+            })
+            .returning({ id: appointments.id });
+          tally("week appointments", true);
+          allAppts.push({ id: row.id, physicianId, startsAt, status, patientRef });
+        } catch (err) {
+          console.warn(
+            `  ! skipped week slot d+${d} ${slots[s].hour}:${slots[s].minute}: ${(err as Error).message}`,
+          );
+        }
+      }
+    }
+  }
+
   // ── Step 7: visits + confirmed notes + a prescription, for a subset of the
   // founder's own completed past appointments (RLS-visible to the founder). ─
   const founderCompletedPast = allAppts
@@ -659,10 +740,30 @@ async function main() {
       if (existingRx.length > 0) {
         tally("prescriptions", false);
       } else {
-        const lines = [{ ...DRUGS[i % DRUGS.length], confirmedAt: new Date().toISOString() }];
+        // W5: the lines are rows (tier2.prescription_line), and each one is
+        // NOT NULL on its confirming physician — a seeded prescription cannot
+        // be less confirmed than a real one.
+        const drug = DRUGS[i % DRUGS.length];
+        const [rx] = await rows<{ id: string }>(
+          tx,
+          sql`
+            insert into tier2.prescriptions
+              (note_id, practice_id, physician_id, patient_id, issued_at,
+               confirmed_by, confirmed_at)
+            values (${noteId}, ${practiceId}, ${founderMemberId},
+                    ${appt.patientRef}, now(), ${founderMemberId}, now())
+            returning id
+          `,
+        );
         await tx.execute(sql`
-          insert into tier2.prescriptions (note_id, practice_id, physician_id, patient_id, lines)
-          values (${noteId}, ${practiceId}, ${founderMemberId}, ${appt.patientRef}, ${JSON.stringify(lines)}::jsonb)
+          insert into tier2.prescription_line
+            (prescription_id, practice_id, physician_id, patient_id, line_no,
+             commercial_name, dose, frequency, duration_text,
+             confirmed_by, confirmed_at)
+          values (${rx.id}, ${practiceId}, ${founderMemberId},
+                  ${appt.patientRef}, 1, ${drug.drug}, ${drug.dose ?? null},
+                  ${drug.frequency ?? null}, ${drug.duration ?? null},
+                  ${founderMemberId}, now())
         `);
         tally("prescriptions", true);
       }
@@ -756,11 +857,46 @@ async function main() {
         };
         await tx.execute(sql`
           insert into tier2.note_drafts
-            (visit_id, practice_id, physician_id, transcript_id, fields)
-          values (${visitId}, ${practiceId}, ${physicianId}, ${transcriptId},
-                  ${JSON.stringify(fields)}::jsonb)
+            (visit_id, practice_id, physician_id, transcript_id)
+          values (${visitId}, ${practiceId}, ${physicianId}, ${transcriptId})
           on conflict (visit_id) do nothing
         `);
+        // Migration 0063 dropped note_drafts.fields: a draft's values are rows
+        // in tier2.visit_note_field now. The production writer
+        // (scribe/server/note-fields.ts) carries the `server-only` marker, which
+        // throws in a plain node script — so the INSERT is spelled out here for
+        // the five fields of CLINICAL_NOTE_SCHEMA, with the same column choice
+        // its codec makes: number → value_num, composite → value_json, the
+        // rest → value_text.
+        const FIELD_ROWS: {
+          key: keyof typeof fields;
+          type: string;
+          safety: string | null;
+          col: "text" | "num" | "json";
+        }[] = [
+          { key: "motiv_prezentare", type: "textarea", safety: null, col: "text" },
+          { key: "tensiune_arteriala", type: "number", safety: null, col: "num" },
+          { key: "diagnostic", type: "text", safety: "icd10", col: "json" },
+          { key: "tratament", type: "textarea", safety: "medication", col: "json" },
+          { key: "observatii", type: "textarea", safety: null, col: "text" },
+        ];
+        for (const f of FIELD_ROWS) {
+          const entry = fields[f.key];
+          const v = entry.value;
+          await tx.execute(sql`
+            insert into tier2.visit_note_field
+              (visit_id, practice_id, physician_id, field_key, field_type,
+               safety_type, value_text, value_num, value_json,
+               status, ai_suggested, confidence, evidence)
+            values (${visitId}, ${practiceId}, ${physicianId}, ${f.key}, ${f.type},
+                    ${f.safety},
+                    ${f.col === "text" && v !== null ? String(v) : null},
+                    ${f.col === "num" && v !== null ? Number(v) : null},
+                    ${f.col === "json" && v !== null ? JSON.stringify(v) : null}::jsonb,
+                    ${entry.status}, true, ${entry.confidence}, ${entry.evidence})
+            on conflict (visit_id, field_key) do nothing
+          `);
+        }
         tally("draft visits", true);
         made++;
       }

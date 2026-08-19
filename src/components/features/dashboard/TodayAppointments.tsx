@@ -4,6 +4,8 @@ import type {
   AppointmentStatus,
   CalendarAppointment,
 } from "@/features/schedule/server/appointments";
+import { ReadinessBadge } from "@/components/features/onboarding/OutstandingWork";
+import type { ReadinessRow } from "@/features/onboarding/server/assign";
 import { formatAppTime } from "@/lib/datetime";
 
 // Today's schedule on the Azi page. Each card opens the patient's record —
@@ -22,10 +24,18 @@ export function TodayAppointments({
   appointments,
   memberId,
   isPhysician,
+  readiness,
 }: {
   appointments: CalendarAppointment[];
   memberId: string;
   isPhysician: boolean;
+  /**
+   * Form readiness per appointment id (W9). Optional so the component still
+   * renders if the readiness read fails — the day's schedule must appear even
+   * when the paperwork lookup does not, the same "best-effort panel" rule the
+   * patient record uses for its lab reads.
+   */
+  readiness?: Map<string, ReadinessRow>;
 }) {
   if (appointments.length === 0) {
     return (
@@ -59,6 +69,15 @@ export function TodayAppointments({
                   {!(isPhysician && a.physician.id === memberId) &&
                     ` · ${a.physician.name}`}
                 </span>
+                {/* W9 readiness. Rendered only when the lookup succeeded —
+                    an absent map means "we do not know", which must not read
+                    as "nothing outstanding". */}
+                {readiness && (
+                  <ReadinessBadge
+                    row={readiness.get(a.id)}
+                    className="mt-1 group-hover:text-white/80"
+                  />
+                )}
               </span>
             </span>
 

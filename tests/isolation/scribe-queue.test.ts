@@ -23,10 +23,6 @@ const SCHEMA = {
   fields: [{ key: "motiv", label: "Motiv", type: "text", required: true }],
 };
 
-const EMPTY_FIELDS = {
-  motiv: { value: "x", confidence: 0.9, evidence: null, status: "pending" },
-};
-
 async function seedPractice() {
   const [practice] = await db1
     .insert(practices)
@@ -79,8 +75,8 @@ async function seedVisit(
     const visit = rows[0].id;
     if (status === "draft_ready") {
       await tx.execute(sql`
-        insert into tier2.note_drafts (visit_id, practice_id, physician_id, fields)
-        values (${visit}, ${ctx.practiceId}, ${ctx.memberId}, ${JSON.stringify(EMPTY_FIELDS)}::jsonb)
+        insert into tier2.note_drafts (visit_id, practice_id, physician_id)
+        values (${visit}, ${ctx.practiceId}, ${ctx.memberId})
       `);
     }
     return visit;

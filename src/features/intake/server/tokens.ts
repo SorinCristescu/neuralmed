@@ -10,6 +10,8 @@ import { parseFormSchema, type FormSchema } from "@/features/forms/schema";
 import { buildFormValuesSchema } from "@/features/forms/values";
 import { intakeUrl } from "@/features/intake/url";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
+import { escalateRedFlags } from "@/features/forms/server/escalate";
+import { projectIntakeDeclarations } from "@/features/intake/server/declarations";
 import { db1 } from "@/lib/db/tier1/client";
 import {
   appointments,
@@ -142,7 +144,13 @@ export async function submitIntake(
   if (!parsed.success) return { ok: false, reason: "validation" };
 
   const [appt] = await db1
-    .select({ practiceId: appointments.practiceId })
+    .select({
+      practiceId: appointments.practiceId,
+      patientRef: appointments.patientRef,
+      // The treating physician, so a red-flag task is clinically scoped to
+      // them rather than visible to every physician in the practice.
+      physicianId: appointments.physicianId,
+    })
     .from(appointments)
     .where(eq(appointments.id, claimed.appointmentId))
     .limit(1);
@@ -184,6 +192,53 @@ export async function submitIntake(
     .update(intakeTokens)
     .set({ usedAt: new Date() })
     .where(eq(intakeTokens.token, token));
+
+  // Project the safety-typed answers into the cumulative record (W3), so a
+  // declared allergy is reachable by the prescribing surface rather than
+  // sitting in a jsonb key nothing reads (audit finding X-2).
+  //
+  // Deliberately AFTER the token is consumed and outside the response write:
+  // the submission has already succeeded, and a projection failure must not
+  // tell the patient to fill the form again. The response row stays the
+  // source of truth; this is a derived view that can be rebuilt.
+  try {
+    await projectIntakeDeclarations({
+      practiceId: appt.practiceId,
+      patientId: appt.patientRef,
+      schema,
+      values: parsed.data as Record<string, unknown>,
+    });
+  } catch (err) {
+    console.error(
+      `[intake] declaration projection failed for appointment ${claimed.appointmentId}:`,
+      err instanceof Error ? err.message : err,
+    );
+  }
+
+  // W7 (audit I-8): a marked `red_flag` answer becomes a physician task.
+  // This is the promise the builder made and W0 removed for want of an
+  // implementation — restored here with the routing derived from
+  // followup_urgent (see features/forms/red-flags.ts).
+  //
+  // Same placement rule as the projection above, and for the same reason: the
+  // patient has already submitted successfully, and an escalation failure must
+  // never turn into "please fill the form again". The response row is the
+  // source of truth; the escalation is derivable from it.
+  try {
+    await escalateRedFlags({
+      practiceId: appt.practiceId,
+      patientId: appt.patientRef,
+      physicianId: appt.physicianId ?? undefined,
+      schema,
+      values: parsed.data as Record<string, unknown>,
+      context: { kind: "intake", refId: claimed.appointmentId },
+    });
+  } catch (err) {
+    console.error(
+      `[intake] red-flag escalation failed for appointment ${claimed.appointmentId}:`,
+      err instanceof Error ? err.message : err,
+    );
+  }
 
   return { ok: true };
 }

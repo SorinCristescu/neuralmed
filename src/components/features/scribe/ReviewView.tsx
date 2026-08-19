@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 
 import type { FormField, FormSchema } from "@/features/forms/schema";
 import { confirmNote, reviewField } from "@/features/scribe/server/actions";
-import { evaluateReviewGate } from "@/features/scribe/review-gate";
+import { checkFieldAction, evaluateReviewGate } from "@/features/scribe/review-gate";
 import type { ReviewFieldEntry } from "@/features/scribe/server/review";
 import { FieldReview } from "@/components/features/scribe/FieldReview";
 import { FollowupDialog } from "@/components/features/scribe/FollowupDialog";
@@ -118,55 +118,30 @@ export function ReviewView({
     setFocusIndex((i) => Math.min(i + 1, reviewable.length - 1));
   }, [reviewable.length]);
 
-  const confirmField = (field: FormField) => {
+  // FR-012/FR-013 come from the ONE shared predicate (audit R-2). The server
+  // calls the same function and still refuses regardless of what happens here;
+  // this exists to skip a pointless round-trip and to show the physician the
+  // same sentence whichever button they pressed — the three former copies had
+  // already drifted into two different wordings.
+  const guardedAction = (field: FormField, action: "confirm" | "reject") => {
     if (readOnly) return;
-    const entry = fields[field.key];
-    // Client mirrors of the server safety guards (FR-012/FR-013) — the
-    // server enforces them regardless.
-    if (
-      field.safetyType === "medication" &&
-      Array.isArray(entry?.value) &&
-      entry.value.length > 0
-    ) {
-      notify.warning("Confirmați fiecare medicament individual.");
+    const guard = checkFieldAction(field, fields[field.key]?.value, action);
+    if (guard.blocked) {
+      notify.warning(guard.message);
       return;
     }
-    if (
-      field.safetyType === "icd10" &&
-      Array.isArray(entry?.value) &&
-      entry.value.some((v) => typeof v === "string")
-    ) {
-      notify.warning(
-        "Alegeți diagnosticul din nomenclatorul ICD-10 — termenii AI nu se confirmă direct.",
-      );
-      return;
-    }
-    persist(field, { kind: "confirm" });
+    persist(field, { kind: action });
     advance();
   };
-  const rejectField = (field: FormField) => {
-    if (readOnly) return;
-    const entry = fields[field.key];
-    // FR-012 mirror of the server guard: medications reject per line, never
-    // as a whole field — the server enforces this regardless.
-    if (
-      field.safetyType === "medication" &&
-      Array.isArray(entry?.value) &&
-      entry.value.length > 0
-    ) {
-      notify.warning("Respingeți fiecare medicament individual.");
-      return;
-    }
-    persist(field, { kind: "reject" });
-    advance();
-  };
+
+  const confirmField = (field: FormField) => guardedAction(field, "confirm");
+  const rejectField = (field: FormField) => guardedAction(field, "reject");
+
   const startEdit = (field: FormField) => {
     if (readOnly) return;
     // Safety-typed fields edit through their dedicated components, already
-    // visible while the row is focused.
-    if (field.safetyType === "icd10" || field.safetyType === "medication") {
-      return;
-    }
+    // visible while the row is focused — the predicate says which those are.
+    if (checkFieldAction(field, fields[field.key]?.value, "edit").blocked) return;
     setEditingKey(field.key);
   };
 

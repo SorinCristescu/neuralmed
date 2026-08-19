@@ -76,11 +76,11 @@ function valueSchemaFor(field: FormField): JsonSchema {
 
 function fieldDescription(field: FormField): string {
   const parts = [field.label];
-  if (field.safetyType === "red_flag") {
-    parts.push(
-      "(semnal de alarmă — orice valoare pozitivă declanșează o escaladare către medic)",
-    );
-  }
+  // The `red_flag` branch here told the extraction model that a positive
+  // value "declanșează o escaladare către medic" — a claim about system
+  // behaviour that was not true (audit W0-1). Describing a non-existent
+  // downstream effect to the model is worse than saying nothing: it can shape
+  // extraction around a consequence that never occurs. Restore in W7.
   if (field.aiInstructions) parts.push(`Instrucțiuni: ${field.aiInstructions}`);
   return parts.join(" — ");
 }

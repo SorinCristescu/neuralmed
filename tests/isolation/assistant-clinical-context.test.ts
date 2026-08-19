@@ -60,11 +60,20 @@ async function seedPracticeWithPatient() {
               '{"motiv":"durere toracică","tensiune":"145"}'::jsonb, '{}', ${docA})
       returning id
     `)) as unknown as { id: string }[];
-    await tx.execute(sql`
+    const [rx] = (await tx.execute(sql`
       insert into tier2.prescriptions
-        (note_id, practice_id, physician_id, patient_id, lines)
-      values (${n.id}, ${practice.id}, ${docA}, ${patientId},
-              '[{"drug":"Bisoprolol","dose":"5mg","frequency":"1/zi","duration":"30 zile"}]'::jsonb)
+        (note_id, practice_id, physician_id, patient_id)
+      values (${n.id}, ${practice.id}, ${docA}, ${patientId})
+      returning id
+    `)) as unknown as { id: string }[];
+    // W5-c: the context reads tier2.prescription_line, not the jsonb column.
+    await tx.execute(sql`
+      insert into tier2.prescription_line
+        (prescription_id, practice_id, physician_id, patient_id, line_no,
+         commercial_name, dose, frequency, duration_text, duration_days,
+         confirmed_by, confirmed_at)
+      values (${rx.id}, ${practice.id}, ${docA}, ${patientId}, 1,
+              'Bisoprolol', '5mg', '1/zi', '30 zile', 30, ${docA}, now())
     `);
   });
 

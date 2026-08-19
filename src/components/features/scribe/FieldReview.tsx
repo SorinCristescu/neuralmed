@@ -8,6 +8,7 @@ import type {
   MedicationLine,
 } from "@/lib/ai/extraction/extract";
 import type { ReviewFieldEntry } from "@/features/scribe/server/review";
+import { checkFieldAction } from "@/features/scribe/review-gate";
 import { Icd10Combobox } from "@/components/features/scribe/Icd10Combobox";
 import { MedicationLines } from "@/components/features/scribe/MedicationLines";
 import { NMButton } from "@/components/nm/button";
@@ -241,20 +242,15 @@ export const FieldReview = React.forwardRef<
 ) {
   const isMedication = field.safetyType === "medication";
   const isIcd10 = field.safetyType === "icd10";
-  const editable = !isMedication && !isIcd10;
   const lowConfidence = entry.status === "pending" && entry.confidence < 0.6;
-  // FR-012/FR-013 mirrors of the server guards: no bulk confirm on
-  // medication lines; AI search terms are never confirmable directly.
-  const hasMedicationLines =
-    isMedication && Array.isArray(entry.value) && entry.value.length > 0;
-  const hasRawIcdTerms =
-    isIcd10 &&
-    Array.isArray(entry.value) &&
-    entry.value.some((v) => typeof v === "string");
-  const confirmable = !hasMedicationLines && !hasRawIcdTerms;
-  // FR-012: medications are rejected per line (in MedicationLines), never as
-  // a whole field — so the field-level Reject is hidden when lines exist.
-  const rejectable = !hasMedicationLines;
+
+  // Which buttons exist at all, derived from the ONE shared predicate rather
+  // than re-deriving FR-012/FR-013 here for the fourth time (audit R-2). If a
+  // safety rule changes, the button disappears and the server refuses from the
+  // same source — they cannot drift apart.
+  const editable = !checkFieldAction(field, entry.value, "edit").blocked;
+  const confirmable = !checkFieldAction(field, entry.value, "confirm").blocked;
+  const rejectable = !checkFieldAction(field, entry.value, "reject").blocked;
 
   return (
     <div

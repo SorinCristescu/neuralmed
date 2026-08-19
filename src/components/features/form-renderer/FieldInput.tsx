@@ -5,6 +5,7 @@ import { useController, type Control } from "react-hook-form";
 import { Check } from "lucide-react";
 
 import type { FormField } from "@/features/forms/schema";
+import { safetyRenderingFor, type FormSurface } from "@/features/forms/safety-types";
 import { NMField, NMInput, NMTextarea } from "@/components/nm/input";
 import {
   NMSelect,
@@ -13,20 +14,49 @@ import {
   NMSelectTrigger,
   NMSelectValue,
 } from "@/components/nm/select";
+import { TerminologyPicker } from "@/components/features/form-renderer/TerminologyPicker";
 import { cn } from "@/lib/utils";
 
 // Renders ONE FormField (TASK-017) on the NM primitives, wired into
 // react-hook-form via useController. Shared by the builder preview, the
-// patient intake page, and the manual note editor — the safety behaviors
-// (icd10 nomenclature autocomplete, per-line medication confirm) layer on
-// top in later phases; here they render as their base input type.
+// patient intake page, and the manual note editor.
+//
+// ⚠️ SAFETY TYPES ARE RESOLVED HERE, not ignored (audit W2 / finding S-2).
+// This file used to render `safetyType: "medication"` as a plain textarea and
+// say nothing — so the same field was a hard-gated per-line confirmation flow
+// in the scribe review pane and free text in the patient intake, which is the
+// surface where it matters most. Every safety-typed field now goes through
+// safetyRenderingFor(), which returns a catalogue picker, an explicitly marked
+// declaration, or a refusal. It never silently returns the base input.
 
 type Props = {
   field: FormField;
   control: Control<Record<string, unknown>>;
   idPrefix?: string;
   disabled?: boolean;
+  /**
+   * Which trust boundary this render is on. Safety types behave differently
+   * per surface — a patient may declare a medication but must never code a
+   * diagnosis. Defaults to the stricter surface, so a caller that forgets to
+   * pass it gets the patient policy rather than the physician one.
+   */
+  surface?: FormSurface;
+  practiceId?: string;
 };
+
+/** A safety type with no implementation on this surface. Refused, not degraded. */
+function UnsupportedField({ label, reason }: { label: string; reason: string }) {
+  return (
+    <NMField label={label} error={null}>
+      <p
+        role="note"
+        className="border border-dashed border-border px-3 py-2 font-mono text-[11px] leading-snug text-muted-foreground"
+      >
+        {reason}
+      </p>
+    </NMField>
+  );
+}
 
 const checkboxBox =
   "flex size-5 shrink-0 items-center justify-center border border-border bg-card transition-colors duration-150 ease-out peer-focus-visible:outline peer-focus-visible:outline-1 peer-focus-visible:outline-ring";
@@ -68,7 +98,17 @@ function CheckRow({
   );
 }
 
-export function FieldInput({ field, control, idPrefix = "form", disabled }: Props) {
+export function FieldInput({
+  field,
+  control,
+  idPrefix = "form",
+  disabled,
+  // Default to the STRICTER surface: a caller that forgets to say where it is
+  // rendering gets the patient policy, not the physician one. Failing closed
+  // is the only safe default for a policy about trust boundaries.
+  surface = "patient",
+  practiceId,
+}: Props) {
   const id = `${idPrefix}-${field.key}`;
   const {
     field: rhf,
@@ -86,6 +126,87 @@ export function FieldInput({ field, control, idPrefix = "form", disabled }: Prop
     );
   }
 
+  // ── Safety types resolve BEFORE the base-type switch ─────────────────────
+  // Order matters: falling through to the switch is exactly the silent
+  // downgrade this block exists to prevent.
+  const safety = safetyRenderingFor(field, surface);
+
+  if (safety?.kind === "unsupported") {
+    return <UnsupportedField label={label} reason={safety.reason} />;
+  }
+
+  if (safety?.kind === "catalogue") {
+    const codes = Array.isArray(rhf.value) ? (rhf.value as string[]) : [];
+    return (
+      <NMField label={label} htmlFor={id} error={errorMessage}>
+        <TerminologyPicker
+          id={id}
+          terminology={safety.catalogue}
+          surface={surface}
+          value={codes}
+          onChange={rhf.onChange}
+          onBlur={rhf.onBlur}
+          disabled={disabled}
+          practiceId={practiceId}
+        />
+      </NMField>
+    );
+  }
+
+  // `declared` falls through to the base input — but never silently. The
+  // notice is the whole point: the user is told the value is not catalogue-
+  // bound, where previously the input looked identical to a bound one.
+  const declaredNotice =
+    safety?.kind === "declared" ? (
+      <p className="mt-1 font-mono text-[11px] leading-snug text-muted-foreground">
+        {safety.notice}
+      </p>
+    ) : null;
+
+  if (declaredNotice) {
+    return (
+      <div>
+        <BaseInput
+          field={field}
+          rhf={rhf}
+          id={id}
+          label={label}
+          errorMessage={errorMessage}
+          disabled={disabled}
+        />
+        {declaredNotice}
+      </div>
+    );
+  }
+
+  return (
+    <BaseInput
+      field={field}
+      rhf={rhf}
+      id={id}
+      label={label}
+      errorMessage={errorMessage}
+      disabled={disabled}
+    />
+  );
+}
+
+/** The plain, non-safety rendering: one input per base field type. */
+function BaseInput({
+  field,
+  rhf,
+  id,
+  label,
+  errorMessage,
+  disabled,
+}: {
+  field: FormField;
+  rhf: ReturnType<typeof useController>["field"];
+  id: string;
+  label: string;
+  errorMessage: string | null;
+  disabled?: boolean;
+}) {
   switch (field.type) {
     case "text":
       return (

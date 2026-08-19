@@ -173,7 +173,10 @@ export function ManualNote({
           când reveniți online.
         </div>
       )}
+      {/* Physician-authenticated: safety types resolve under the cabinet
+          policy (safety-types.ts), not the stricter patient one. */}
       <FormRenderer
+        surface="cabinet"
         schema={schema}
         initialValues={initial}
         onSubmit={onSubmit}

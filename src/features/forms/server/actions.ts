@@ -3,10 +3,12 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { deriveLockedKeys, validateFork } from "@/features/forms/fork-rules";
 import { canManageKind, FORM_KINDS, type FormKind } from "@/features/forms/guard";
 import { archiveTemplateForContext } from "@/features/forms/server/archive";
 import {
   draftShapeSchema,
+  parseFormSchema,
   toFormSchemaIssues,
   validateForPublish,
   type FormSchemaIssue,
@@ -19,7 +21,13 @@ import {
 import { getPracticeContext } from "@/lib/auth/context";
 import { trackServer } from "@/lib/analytics-server";
 import { db1 } from "@/lib/db/tier1/client";
-import { formTemplates, formTemplateVersions } from "@/lib/db/tier1/schema";
+import {
+  formTemplates,
+  formTemplateVersions,
+  members,
+  practices,
+  templateLineage,
+} from "@/lib/db/tier1/schema";
 
 // Forms server actions (TASK-016, PRD § API — form builder). Tier1 only;
 // every query filters by the caller's practiceId (tier1 has no RLS — the
@@ -323,6 +331,43 @@ export async function publish(params: z.infer<typeof templateIdSchema>) {
         );
       }
 
+      // 🔴 W8 — the extension rule (spec §5.3): a fork may ADD, never weaken.
+      //
+      // Enforced at PUBLISH rather than at save, deliberately. A half-built
+      // draft legitimately passes through states that violate the rule — a
+      // field is deleted and re-added while reordering, an option list is
+      // emptied before being refilled — and blocking autosave on those would
+      // make the builder unusable while protecting nothing: an unpublished
+      // draft has never been filled by anyone. Publishing is the moment a
+      // schema becomes the extraction contract and starts collecting patient
+      // answers, and that is the moment the inherited core must still be
+      // intact.
+      if (template.lockedFieldKeys.length > 0 && template.sourceStarterKey) {
+        const origin = await resolveStarter(template.sourceStarterKey);
+        const originSchema = origin ? parseFormSchema(origin.schema) : null;
+        if (originSchema?.success) {
+          const fork = validateFork({
+            original: originSchema.data,
+            candidate: validation.schema,
+            // The STORED lock list, never recomputed from the origin. If it
+            // were recomputed, a fork could weaken a field in one save (so it
+            // is no longer safety-typed, hence no longer "core") and remove it
+            // in the next, each step passing on its own.
+            lockedKeys: template.lockedFieldKeys,
+          });
+          if (!fork.ok) {
+            return fail(
+              "VALIDATION",
+              "Formularul nu poate fi publicat — nucleul moștenit din biblioteca platformei nu poate fi slăbit.",
+              fork.violations.map((v) => ({
+                path: `fields.${v.fieldKey}`,
+                message: v.message,
+              })),
+            );
+          }
+        }
+      }
+
       await tx
         .update(formTemplateVersions)
         .set({
@@ -390,6 +435,15 @@ export async function createFromStarter(params: z.infer<typeof starterSchema>) {
   if (!starter) return fail("GONE", "Șablonul cerut nu există.");
   if (!canManageKind(ctx, starter.kind)) return FORBIDDEN;
 
+  // W8: the fork's inherited core. Derived from the starter schema rather than
+  // hand-listed, so a new platform template cannot ship with an empty lock list
+  // by omission — it is exactly the fields §5.3 protects (safety-typed, and
+  // legalCore consent wording).
+  const parsedStarter = parseFormSchema(starter.schema);
+  const lockedFieldKeys = parsedStarter.success
+    ? deriveLockedKeys(parsedStarter.data)
+    : [];
+
   const templateId = await db1.transaction(async (tx) => {
     const [template] = await tx
       .insert(formTemplates)
@@ -398,12 +452,24 @@ export async function createFromStarter(params: z.infer<typeof starterSchema>) {
         kind: starter.kind,
         name: starter.name,
         source: "starter_template",
+        sourceStarterKey: parsed.data.starterKey,
+        sourceVersion: starter.version,
+        lockedFieldKeys,
       })
       .returning({ id: formTemplates.id });
     await tx.insert(formTemplateVersions).values({
       templateId: template.id,
       version: 1,
       schema: starter.schema,
+    });
+    // The lineage row. upstream_version_seen starts AT the forked version: a
+    // practice that just forked is up to date by definition and must not be
+    // told there is an update waiting.
+    await tx.insert(templateLineage).values({
+      practiceTemplateId: template.id,
+      sourceStarterKey: parsed.data.starterKey,
+      forkedFromVersion: starter.version,
+      upstreamVersionSeen: starter.version,
     });
     return template.id;
   });
@@ -443,7 +509,18 @@ export async function createTemplate(params: z.infer<typeof createSchema>) {
 
 // The merged starter catalogue (platform defaults + code fallbacks) for the
 // create dialog. Read-only, any member.
+//
+// W6: ordered by the CALLER's specialty — their own templates first, then
+// everything else. The member's own specialty wins over the practice's,
+// because a multi-specialty cabinet has one practice specialty and several
+// physicians. Ordering only: nothing is hidden (§6).
 export async function listStarters(): Promise<StarterOption[]> {
-  await getPracticeContext();
-  return listStarterCatalogue();
+  const ctx = await getPracticeContext();
+  const [row] = await db1
+    .select({ member: members.specialty, practice: practices.specialty })
+    .from(members)
+    .innerJoin(practices, eq(practices.id, members.practiceId))
+    .where(eq(members.id, ctx.memberId))
+    .limit(1);
+  return listStarterCatalogue(row?.member ?? row?.practice ?? null);
 }

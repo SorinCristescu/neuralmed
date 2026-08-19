@@ -67,18 +67,36 @@ wss.on("connection", (ws: WebSocket) => {
             callerPhone: start.callerPhone,
           });
           voiceId = opening.voiceId;
-          if (opening.reply && ttsConfigured()) {
+          // Counts only, never words: the relay could previously finish a call
+          // having spoken nothing and log exactly the same two lines as a
+          // healthy one, which made "caller heard silence" undiagnosable.
+          if (!opening.reply) {
+            console.warn("[voice-relay] opening: turn returned no reply");
+          } else if (!ttsConfigured()) {
+            console.warn("[voice-relay] opening: TTS not configured — silent call");
+          } else {
             speaking = true;
+            const t0 = Date.now();
+            let frames = 0;
+            let firstFrameMs: number | null = null;
             await synthesizeUlawStream(
               opening.reply,
               (chunk) => {
                 for (const frame of frameUlaw(chunk)) {
                   const msg = session.outboundMediaFrame(frame);
-                  if (msg) ws.send(msg);
+                  if (msg) {
+                    if (ws.readyState !== ws.OPEN) return;
+                    ws.send(msg);
+                    firstFrameMs ??= Date.now() - t0;
+                    frames++;
+                  }
                 }
               },
               fetch,
               voiceId,
+            );
+            console.log(
+              `[voice-relay] opening spoken — ${frames} frames, first at ${firstFrameMs}ms, total ${Date.now() - t0}ms, ws=${ws.readyState}`,
             );
             speaking = false;
           }
