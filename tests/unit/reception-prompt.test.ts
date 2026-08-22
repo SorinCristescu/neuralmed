@@ -28,6 +28,7 @@ const PROMPT_INPUT = {
       specialty: "cardiologie",
     },
   ],
+  caller: { givenName: "Ion", hasEmail: false },
   upcomingAppointments: [
     {
       appointmentId: "33333333-3333-3333-3333-333333333333",
@@ -69,6 +70,39 @@ describe("buildReceptionSystemPrompt", () => {
     expect(
       buildReceptionSystemPrompt({ ...PROMPT_INPUT, upcomingAppointments: [] }),
     ).toContain("(niciuna)");
+  });
+
+  it("states a KNOWN caller by name and does not re-ask for it", () => {
+    expect(prompt).toContain("IDENTITATE: pacient CUNOSCUT — Ion");
+    expect(prompt).toContain("nu are email în fișă");
+    // P8 used to say "Cere acum numele complet" — a returning patient being
+    // asked their name on every call is the behaviour this replaces.
+    expect(prompt).not.toContain("Cere acum numele complet");
+    expect(prompt).toContain("a doua oară");
+  });
+
+  it("states an UNKNOWN caller as unknown rather than staying silent", () => {
+    // Omitting identity would leave the model free to assume, and assuming a
+    // returning patient is how a stranger gets greeted by someone else's name.
+    const unknown = buildReceptionSystemPrompt({ ...PROMPT_INPUT, caller: null });
+    // Anchored on the IDENTITATE line: the I1/I2 instructions name both states
+    // in every prompt, so a bare substring cannot tell them apart.
+    expect(unknown).toContain("IDENTITATE: pacient NECUNOSCUT");
+    expect(unknown).not.toContain("IDENTITATE: pacient CUNOSCUT");
+  });
+
+  it("forbids confirming whether a number or name is in the database", () => {
+    expect(prompt).toContain("Nu spune niciodată pacientului dacă un număr sau un nume");
+  });
+
+  it("makes the reschedule/cancel path pick an id from the injected list", () => {
+    expect(prompt).toContain("REPROGRAMARE SAU ANULARE");
+    expect(prompt).toContain("niciodată un id");
+  });
+
+  it("keeps email optional and non-blocking", () => {
+    expect(prompt).toContain("emailul nu blochează");
+    expect(prompt).toContain("adresa de email");
   });
 });
 

@@ -11,7 +11,7 @@ import {
   bindFollowupResponse,
   recordInboundWhatsAppMessage,
 } from "@/features/reception/server/conversation";
-import { flushQueuedOutbound } from "@/features/reception/server/messages";
+import { flushQueuedOutbound, setOptedOut } from "@/features/reception/server/messages";
 import { inngest } from "@/inngest/client";
 import {
   EMERGENCY_RESPONSE_RO,
@@ -26,7 +26,6 @@ import {
   resolveCabinetByNumber,
   resolveCabinetByWhatsAppSender,
 } from "@/features/reception/server/telephony";
-import { logReceptionSession } from "@/features/reception/server/sessionLog";
 import { db1 } from "@/lib/db/tier1/client";
 import { practices } from "@/lib/db/tier1/schema";
 import {
@@ -181,6 +180,32 @@ export async function POST(request: NextRequest) {
   }
   // Duplicate delivery of a normal message: never run a second agent turn.
   if (recorded.duplicate) return twiml();
+
+  // STOP/OPRIRE opt-out (spec §15.3, Meta policy): deterministic, before the
+  // agent — an unsubscribe is never a conversation. One confirmation, then
+  // silence on this channel until START/RESTART. The patient can still WRITE
+  // to us any time (inbound always answers); only practice-initiated sends
+  // are suppressed (sendPracticeWhatsApp checks the flag).
+  const bodyNormalized = Body.trim().toLowerCase();
+  if (["stop", "oprire", "dezabonare", "unsubscribe"].includes(bodyNormalized)) {
+    await setOptedOut(
+      practice.id,
+      normalizePhone(From.slice("whatsapp:".length)),
+      true,
+    );
+    return twiml(
+      "Ați fost dezabonat de la mesajele cabinetului. Ne puteți scrie oricând " +
+        "aici pentru programări. Pentru a reactiva notificările, răspundeți cu START.",
+    );
+  }
+  if (["start", "restart", "reactivare"].includes(bodyNormalized)) {
+    await setOptedOut(
+      practice.id,
+      normalizePhone(From.slice("whatsapp:".length)),
+      false,
+    );
+    return twiml("Notificările au fost reactivate. Vă mulțumim!");
+  }
 
   // Deterministic commit gate — same rule as the voice channel: an explicit
   // yes/no on a pending staged action is decided by code, not the model.

@@ -281,3 +281,28 @@ describe("classifyReconfirmReply — now the deterministic commit trigger", () =
     expect(classifyReconfirmReply("")).toBe("unclear");
   });
 });
+
+describe("the reception agent's tool surface (invariant)", () => {
+  it("has no tool that creates or edits a patient", async () => {
+    // The agent may only STAGE; every write goes through commit_action and the
+    // booking funnel, which owns the advisory lock and the shared-phone rename
+    // rule. A patient-writing tool would be a model-driven write into the PHI
+    // tier — and would have to reimplement that rule or silently rename a
+    // family member's record from a shared number.
+    const { TOOLS } = await import("@/features/reception/server/agent");
+    const names = TOOLS.map((t) => t.name);
+    expect(names).toEqual([
+      "list_doctors",
+      "check_availability",
+      "stage_booking",
+      "stage_reschedule",
+      "stage_cancellation",
+      "commit_action",
+      "get_clinic_info",
+      "handoff",
+    ]);
+    for (const name of names) {
+      expect(name).not.toMatch(/patient|pacient/i);
+    }
+  });
+});

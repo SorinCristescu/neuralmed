@@ -299,7 +299,7 @@ export function toRoE164(phone: string): string | null {
 // tier2 stub for an unknown number (PRD: booking from an unknown phone).
 async function resolvePatient(
   ctx: PracticeContext,
-  patient: { name: string; phone: string },
+  patient: { name: string; phone: string; verifiedPatientId?: string },
 ): Promise<{ id: string } | ScheduleFailure> {
   const raw = normalizePhone(patient.phone);
   const name = patient.name.trim();
@@ -311,6 +311,34 @@ async function resolvePatient(
   // so a staff-typed "07…" and the WhatsApp "+407…" resolve to one patient.
   const phone = toRoE164(raw) ?? raw;
   const variants = roPhoneVariants(raw);
+
+  // Returning patient verified on a NEW number (reception spec §3.2): the
+  // verification (old number + name + birth year) happened server-side at
+  // stage time — here we only link: point the record at the number the
+  // patient is actually reachable on. phone_hash is generated from phone, so
+  // the lookup hash follows automatically. The stored NAME is never touched:
+  // a verified record outranks a spoken name.
+  if (patient.verifiedPatientId) {
+    const linked = await runWithAuditedPracticeContext(
+      ctx,
+      {
+        action: "patient.write",
+        resourceTable: "tier2.patients",
+        patientId: patient.verifiedPatientId,
+      },
+      async (tx) =>
+        (await tx.execute(sql`
+          update tier2.patients
+          set phone = ${phone}
+          where id = ${patient.verifiedPatientId}
+          returning id
+        `)) as unknown as { id: string }[],
+    );
+    if (linked.length === 0) {
+      return failure("GONE", "Pacientul nu a fost găsit.");
+    }
+    return { id: linked[0].id };
+  }
 
   // Lookup + create-if-missing in ONE audited transaction. phone is a shared
   // contact key (a family shares a number), not an identity, so there is no
@@ -412,7 +440,7 @@ export async function bookAppointmentForContext(
     visitTypeId: string;
     physicianId: string;
     startsAt: Date | string;
-    patient: { name: string; phone: string };
+    patient: { name: string; phone: string; verifiedPatientId?: string };
     channel: AppointmentChannel;
   },
 ): Promise<{ ok: true; appointmentId: string } | ScheduleFailure> {

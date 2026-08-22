@@ -74,6 +74,12 @@ export async function openingTurn(
   return post(cfg, { event: "start", ...ctx });
 }
 
-export function endCall(callSid: string): void {
-  seqByCall.delete(callSid);
+// Call end: drop the seq counter and tell the app so the session row gets
+// closed (ended_at + abandoned-if-no-outcome). Fire-and-forget — the socket
+// is already gone, there is nobody left to speak to.
+export function endCall(ctx: VoiceTurnContext): void {
+  seqByCall.delete(ctx.callSid);
+  const cfg = turnConfig();
+  if (!cfg) return;
+  void post(cfg, { event: "end", ...ctx }).catch(() => undefined);
 }

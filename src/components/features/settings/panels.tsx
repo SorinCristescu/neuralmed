@@ -1,6 +1,10 @@
+import type { FormDispatchSettings } from "@/features/onboarding/dispatch-settings";
 import { AssistantConfigForm } from "@/features/assistant/components/AssistantConfigForm";
 import { BillingPanel } from "@/components/features/billing/BillingPanel";
 import { InvoiceTable } from "@/components/features/billing/InvoiceTable";
+import { KioskDevicesCard } from "@/components/features/kiosk/KioskDevicesCard";
+import { FormDispatchCard } from "@/components/features/reception/FormDispatchCard";
+import { PriceListCard } from "@/components/features/reception/PriceListCard";
 import { TriageKeywordsCard } from "@/components/features/reception/TriageKeywordsCard";
 import { ReceptionPanel } from "@/components/features/reception/ReceptionPanel";
 import type { getMyAssistantConfig } from "@/features/assistant/server/configActions";
@@ -59,7 +63,13 @@ export function AssistantSettings({ config }: { config: AssistantConfig }) {
 // Two columns because the two halves are read differently — the left is a
 // form you fill in once and save; the right is a live list you scan and edit
 // item by item. Stacking them would bury the keywords below a long form.
-export function ReceptionSettings({ triage }: { triage: Triage | null }) {
+export function ReceptionSettings({
+  triage,
+  dispatch,
+}: {
+  triage: Triage | null;
+  dispatch: FormDispatchSettings | null;
+}) {
   return (
     // Both columns are full height; each scrolls independently so a long
     // keyword list never pushes the reception form off screen.
@@ -68,12 +78,24 @@ export function ReceptionSettings({ triage }: { triage: Triage | null }) {
       <div className="min-h-0 overflow-y-auto pr-1">
         <ReceptionPanel />
       </div>
-      {triage && (
-        <TriageKeywordsCard
-          seeded={triage.seeded}
-          extraKeywords={triage.extraKeywords}
-        />
-      )}
+      <div className="grid min-h-0 gap-8 overflow-y-auto pr-1">
+        {triage && (
+          <TriageKeywordsCard
+            seeded={triage.seeded}
+            extraKeywords={triage.extraKeywords}
+          />
+        )}
+        {/* Which forms reach the patient, and when. Sits beside the triage
+            keywords because both answer "what does reception send in our
+            name" — the left column is the cabinet's own phone setup. */}
+        {dispatch && <FormDispatchCard initial={dispatch} />}
+        {/* What the assistant may say about money — self-gating (renders
+            only for admins, like the kiosk card below). */}
+        <PriceListCard />
+        {/* The in-office half of the same story: what the patient could not
+            complete online, they complete on one of these. */}
+        <KioskDevicesCard canManage={dispatch !== null} />
+      </div>
     </div>
   );
 }

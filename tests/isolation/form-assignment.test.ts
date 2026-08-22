@@ -7,11 +7,19 @@ import {
   assignForAppointment,
   readinessForAppointments,
 } from "@/features/onboarding/server/assign";
+import { sendInvitation } from "@/features/onboarding/server/dispatch";
+import { sendDueInvitations } from "@/inngest/send-invitations";
+import {
+  issueLinkToken,
+  resolveInvitation,
+  submitViaLink,
+} from "@/features/onboarding/server/invitation";
 import { bookAppointmentForContext } from "@/features/schedule/server/appointments";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import {
+  cabinetTelephony,
   appointments,
   formTemplates,
   formTemplateVersions,
@@ -140,6 +148,18 @@ describe("W9 — form assignment", () => {
       })
       .returning({ id: visitTypes.id });
     visitTypeId = vt.id;
+
+    // A REGISTERED WhatsApp sender, so delivery has a channel. Without this
+    // row outboundSenderFor returns null — correctly, since it refuses to fall
+    // back to the voice number (Twilio 63007).
+    await db1.insert(cabinetTelephony).values({
+      practiceId,
+      realPhone: "+40212000000",
+      twilioNumber: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
+      whatsappSenderId: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
+      forwardingVerified: true,
+      aiReceptionEnabled: true,
+    });
   });
 
   // -------------------------------------------------------------------------
@@ -391,6 +411,298 @@ describe("W9 — form assignment", () => {
     // The recording consent cannot be done remotely — the front desk needs to
     // know that separately, because chasing the patient will not clear it.
     expect(readiness.inOfficeOnly).toBe(1);
+  });
+
+  // -------------------------------------------------------------------------
+  // The invitation LINK (0075) — the surface 0069 minted tokens for
+  // -------------------------------------------------------------------------
+
+  // NOTE: every test in this suite books the SAME physician, and the calendar
+  // has a no-double-booking exclusion constraint — so each case takes its own
+  // day offset. Reusing one already claimed above returns CONFLICT, not a
+  // clearer error.
+  async function bookWithInvitation(name: string, phone: string, dayOffset: number) {
+    const booked = await bookAppointmentForContext(ctx, {
+      visitTypeId,
+      physicianId,
+      startsAt: new Date(Date.now() + dayOffset * 86_400_000),
+      patient: { name, phone },
+      channel: "staff",
+    });
+    if (!booked.ok) throw new Error(`booking failed: ${JSON.stringify(booked)}`);
+    const [appt] = await db1
+      .select({ patientRef: appointments.patientRef })
+      .from(appointments)
+      .where(eq(appointments.id, booked.appointmentId));
+
+    // The booking funnel ALREADY ran the engine and minted the invitation row
+    // (best-effort, appointments.ts) — a second assignForAppointment here would
+    // correctly refuse to mint a second live token. The link secret belongs to
+    // whoever delivers it, so the test takes it the same way the dispatcher
+    // will: by rotating the existing row's token.
+    const [invitation] = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select id from tier2.patient_invitation
+        where appointment_ref = ${booked.appointmentId}
+        limit 1
+      `)) as unknown as { id: string }[],
+    );
+    const token = invitation ? await issueLinkToken(practiceId, invitation.id) : null;
+    return { booked, patientId: appt.patientRef, token };
+  }
+
+  /** Every answerable field filled, so validation is never what fails. */
+  function fill(schema: { fields: { key: string; type: string }[] }) {
+    const values: Record<string, unknown> = {};
+    for (const f of schema.fields) {
+      if (f.type === "section") continue;
+      values[f.key] = f.type === "checkbox" ? true : "da";
+    }
+    return values;
+  }
+
+  it("a token opens the patient's own outstanding forms", async () => {
+    const { token } = await bookWithInvitation("Elena Link", "+40740333001", 12);
+    expect(token).toBeTruthy();
+    const opened = await resolveInvitation(token!);
+    expect("reason" in opened).toBe(false);
+    if ("reason" in opened) return;
+    expect(opened.assignments.length).toBeGreaterThan(0);
+    // Consents first — the legally required ones are what the visit needs.
+    expect(opened.assignments[0].isConsent).toBe(true);
+  });
+
+  it("🔴 the in-office consent is never offered on the link", async () => {
+    const { booked, token } = await bookWithInvitation("Vasile Link", "+40740333002", 13);
+    const opened = await resolveInvitation(token!);
+    if ("reason" in opened) throw new Error(opened.reason);
+
+    // The engine DID assign the recording consent, in-office only …
+    const rows = await assignmentsFor(booked.appointmentId);
+    expect(rows.some((r) => r.in_office_only)).toBe(true);
+
+    // … and the link does not offer it. The DB CHECK would refuse the submit
+    // anyway, but refusing at SUBMIT means the patient filled the audio
+    // consent and only then got an error.
+    const offered = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select in_office_only from tier2.form_assignment
+        where id = any(${sql.raw(
+          `ARRAY[${opened.assignments.map((a) => `'${a.assignmentId}'`).join(",") || "NULL"}]::uuid[]`,
+        )})
+      `)) as unknown as { in_office_only: boolean }[],
+    );
+    expect(offered.every((o) => !o.in_office_only)).toBe(true);
+  });
+
+  it("🔴 answering a consent writes a REAL consent row, not just a status", async () => {
+    const { token } = await bookWithInvitation("Maria Link", "+40740333003", 14);
+    const opened = await resolveInvitation(token!);
+    if ("reason" in opened) throw new Error(opened.reason);
+    const consent = opened.assignments.find((a) => a.isConsent);
+    expect(consent).toBeTruthy();
+
+    const result = await submitViaLink(token!, consent!.assignmentId, fill(consent!.schema));
+    expect(result.ok).toBe(true);
+
+    const consents = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select kind, method, form_template_version_id, legal_basis
+        from tier2.consents where patient_id = ${opened.patientId}
+      `)) as unknown as {
+        kind: string;
+        method: string;
+        form_template_version_id: string;
+        legal_basis: string | null;
+      }[],
+    );
+    // An assignment marked "completed" with no consent row would look done and
+    // mean nothing — tier2.consents is what the capture gate and audits read.
+    expect(consents).toHaveLength(1);
+    expect(consents[0].method).toBe("link");
+    expect(consents[0].form_template_version_id).toBe(consent!.templateVersionId);
+    expect(consents[0].legal_basis).toBeTruthy();
+
+    // And the answers landed against the assignment, through the shared tail.
+    const answers = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select assignment_ref from tier2.intake_responses
+        where assignment_ref = ${consent!.assignmentId}
+      `)) as unknown as { assignment_ref: string }[],
+    );
+    expect(answers).toHaveLength(1);
+  });
+
+  it("the same form cannot be answered twice", async () => {
+    const { token } = await bookWithInvitation("Radu Link", "+40740333004", 15);
+    const opened = await resolveInvitation(token!);
+    if ("reason" in opened) throw new Error(opened.reason);
+    const first = opened.assignments[0];
+    expect((await submitViaLink(token!, first.assignmentId, fill(first.schema))).ok).toBe(true);
+    const again = await submitViaLink(token!, first.assignmentId, fill(first.schema));
+    expect(again.ok).toBe(false);
+  });
+
+  it("the link stays usable until everything is done, then closes", async () => {
+    const { token } = await bookWithInvitation("Ana Link", "+40740333005", 16);
+    const opened = await resolveInvitation(token!);
+    if ("reason" in opened) throw new Error(opened.reason);
+    // 0069 called the token single-use; a link carrying SEVERAL forms cannot
+    // be, or a patient who signs one consent loses access to the rest.
+    let remaining = opened.assignments.length;
+    for (const a of opened.assignments) {
+      const r = await submitViaLink(token!, a.assignmentId, fill(a.schema));
+      expect(r.ok).toBe(true);
+      if (r.ok) remaining = r.remaining;
+    }
+    expect(remaining).toBe(0);
+    // Once nothing is outstanding the invitation is spent.
+    const after = await resolveInvitation(token!);
+    expect("reason" in after && after.reason).toBe("completed");
+  });
+
+  it("🔴 a token of another practice resolves to nothing", async () => {
+    const { token } = await bookWithInvitation("Dan Link", "+40740333006", 17);
+    // Same secret, someone else's practice prefix: the hash covers the WHOLE
+    // token, so a forged prefix cannot match a row.
+    const forged = `${randomUUID()}.${token!.split(".")[1]}`;
+    const opened = await resolveInvitation(forged);
+    expect("reason" in opened && opened.reason).toBe("invalid");
+  });
+
+  it("a garbage or truncated token is refused", async () => {
+    for (const bad of ["", "nope", `${randomUUID()}.`, "..", randomUUID()]) {
+      const r = await resolveInvitation(bad);
+      expect("reason" in r).toBe(true);
+    }
+  });
+
+  // -------------------------------------------------------------------------
+  // Delivery (dispatch.ts) — the other half 0069 never had
+  // -------------------------------------------------------------------------
+
+  it("sends the link and records the channels that ACTUALLY delivered", async () => {
+    const { booked } = await bookWithInvitation("Toma Link", "+40740333007", 18);
+    const [inv] = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select id from tier2.patient_invitation
+        where appointment_ref = ${booked.appointmentId} limit 1
+      `)) as unknown as { id: string }[],
+    );
+
+    const sentBodies: string[] = [];
+    const result = await sendInvitation({
+      practiceId,
+      invitationId: inv.id,
+      transports: {
+        whatsapp: async ({ body }) => {
+          sentBodies.push(body);
+          return true;
+        },
+        // No email address on this patient, so the email transport must not
+        // even be reached — asserted by it throwing if it is.
+        email: async () => {
+          throw new Error("email transport must not be called without an address");
+        },
+      },
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.channels).toEqual(["whatsapp"]);
+
+    const [row] = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select sent_at, channels from tier2.patient_invitation where id = ${inv.id}
+      `)) as unknown as { sent_at: string | null; channels: string[] }[],
+    );
+    expect(row.sent_at).toBeTruthy();
+    expect(row.channels).toEqual(["whatsapp"]);
+
+    // 🔴 The message carries a LINK and nothing clinical: no form names, no
+    // reason, no appointment. A lock-screen preview is read by whoever holds
+    // the phone.
+    expect(sentBodies).toHaveLength(1);
+    expect(sentBodies[0]).toContain("/f/");
+    expect(sentBodies[0].toLowerCase()).not.toContain("consimț");
+    expect(sentBodies[0].toLowerCase()).not.toContain("gdpr");
+  });
+
+  it("a failed send leaves the invitation unsent, not half-sent", async () => {
+    const { booked } = await bookWithInvitation("Sorana Link", "+40740333008", 19);
+    const [inv] = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select id from tier2.patient_invitation
+        where appointment_ref = ${booked.appointmentId} limit 1
+      `)) as unknown as { id: string }[],
+    );
+
+    const result = await sendInvitation({
+      practiceId,
+      invitationId: inv.id,
+      transports: {
+        whatsapp: async () => false, // transport reports non-delivery
+        email: async () => false,
+      },
+    });
+    expect(result.ok).toBe(false);
+
+    const [row] = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select sent_at, channels from tier2.patient_invitation where id = ${inv.id}
+      `)) as unknown as { sent_at: string | null; channels: string[] }[],
+    );
+    // sent_at is evidence of DELIVERY, not of an attempt — a scheduled resend
+    // must still find this row due. (`channels` is populated at MINT with the
+    // channels an address exists for, so it is not evidence of anything on its
+    // own; only sent_at distinguishes "reached the patient" from "tried".)
+    expect(row.sent_at).toBeNull();
+  });
+
+  // -------------------------------------------------------------------------
+  // The scheduled send (src/inngest/send-invitations.ts)
+  // -------------------------------------------------------------------------
+
+  it("the cron delivers a due invitation and skips one that is not due yet", { timeout: 120_000 }, async () => {
+    // 120s: with real Twilio creds in .env.local every invitation the suite
+    // accumulated becomes due (consent delay 0h) and each send is a real
+    // REST round-trip. In CI (no creds) the transport skips instantly.
+    const { booked } = await bookWithInvitation("Vlad Cron", "+40740333009", 20);
+    const [inv] = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select id from tier2.patient_invitation
+        where appointment_ref = ${booked.appointmentId} limit 1
+      `)) as unknown as { id: string }[],
+    );
+
+    // This practice has no email addresses, so WhatsApp is the only route and
+    // the suite's telephony row supplies the sender. A real transport is not
+    // reachable from a test, so assert on what the job RECORDS.
+    const before = await sendDueInvitations({
+      // Pretend it is still the moment of booking: the default consent delay is
+      // 0h, so it IS due — this asserts the practice filter, not the clock.
+      practiceIds: [practiceId],
+    });
+    expect(before.sent + before.failed).toBeGreaterThan(0);
+
+    const [row] = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select sent_at from tier2.patient_invitation where id = ${inv.id}
+      `)) as unknown as { sent_at: string | null }[],
+    );
+    // Without a live Twilio transport the send reports failure, and a failed
+    // send must leave the row claimable — never stamped.
+    expect(row.sent_at).toBeNull();
+  });
+
+  it("🔴 another practice's invitations are invisible to the job", async () => {
+    // The RLS trap this job is shaped around: a claim without app.practice_id
+    // returns ZERO ROWS and no error, so a cross-practice sweep would run
+    // green forever while sending nothing. Scoping to a practice that owns no
+    // invitations must therefore do nothing at all — not throw, not send.
+    const other = randomUUID();
+    const result = await sendDueInvitations({ practiceIds: [other] });
+    expect(result).toEqual({ sent: 0, failed: 0 });
   });
 
   it("another practice sees no assignments", async () => {

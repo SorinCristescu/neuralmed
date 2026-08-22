@@ -3,7 +3,7 @@ import * as React from "react";
 import { BiT } from "./primitives";
 
 // The seven capability diagrams, ported 1:1 from the design artifact
-// (Meddo Landing.dc.html). Animation hooks: [data-draw] strokes draw on
+// (NeuralMed Landing.dc.html). Animation hooks: [data-draw] strokes draw on
 // (DrawSVG), [data-pop] elements pop in (y+opacity), [data-grow] bars grow
 // from the baseline — choreography in motion.ts follows gsap-spec.md § 3.
 // Mono labels stay uppercase-in-source (SVG text has no text-transform).

@@ -21,7 +21,6 @@ import {
   cabinetTelephony,
   formTemplateVersions,
   formTemplates,
-  practices,
 } from "@/lib/db/tier1/schema";
 
 import { inngest } from "./client";
@@ -214,7 +213,9 @@ export async function generateAndDeliverSummary(
 
   // Delivery — best-effort; the portal record above is the durable outcome.
   const [practice] = await db1
-    .select({ receptionPhone: cabinetTelephony.twilioNumber })
+    // WhatsApp sender, never the voice number — a voice number as From is
+    // Twilio error 63007 on every send (same fix as send-reminders).
+    .select({ receptionPhone: cabinetTelephony.whatsappSenderId })
     .from(cabinetTelephony)
     .where(eq(cabinetTelephony.practiceId, practiceId))
     .limit(1);

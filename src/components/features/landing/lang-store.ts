@@ -1,15 +1,15 @@
 import * as React from "react";
 
 // Landing language (RO primary, EN secondary — DECISIONS.md § Copy),
-// persisted like the artifact's `meddo-lang` key. Display switching is
-// CSS-only (data-lang on #meddo-root, see landing.css); this store exists
+// persisted like the artifact's `nm-lang` key. Display switching is
+// CSS-only (data-lang on #nm-root, see landing.css); this store exists
 // for the pieces CSS can't reach: the toggle's active state and the name
 // input's placeholder. Server snapshot is "ro" so hydration always matches
 // the server-rendered attribute.
 
 export type LandingLang = "ro" | "en";
 
-const LANG_KEY = "meddo-lang";
+const LANG_KEY = "nm-lang";
 const listeners = new Set<() => void>();
 
 // In-memory truth once the user toggles — keeps the switch working even

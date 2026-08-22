@@ -39,14 +39,18 @@ export function OrgSwitcher() {
         className="flex max-w-[16rem] items-center gap-1.5 text-left font-mono text-xs font-medium uppercase tracking-[0.04em] text-foreground outline-none transition-colors duration-150 ease-out hover:text-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring data-[state=open]:text-primary"
         aria-label="Schimbă cabinetul"
       >
-        {organization?.imageUrl && (
+        {/* hasImage, NOT imageUrl: Clerk always returns a URL, serving a
+            generated initials avatar when the cabinet never uploaded a logo.
+            Gating on the URL therefore shows that placeholder to everyone —
+            hasImage is the only flag that distinguishes a real upload. */}
+        {organization?.hasImage && (
           <Image
             src={organization.imageUrl}
             alt=""
             width={18}
             height={18}
             unoptimized
-            className="size-[18px] shrink-0 border border-border object-cover"
+            className="size-[18px] shrink-0 object-contain"
           />
         )}
         <span className="truncate">{organization?.name ?? "Cabinet"}</span>
@@ -68,14 +72,14 @@ export function OrgSwitcher() {
               onSelect={() => handleSelect(m.organization.id)}
               className="flex cursor-pointer items-center gap-2 px-4 py-2.5 font-mono text-xs font-medium uppercase tracking-[0.04em] text-foreground outline-none data-highlighted:bg-surface-card"
             >
-              {m.organization.imageUrl && (
+              {m.organization.hasImage && (
                 <Image
                   src={m.organization.imageUrl}
                   alt=""
                   width={20}
                   height={20}
                   unoptimized
-                  className="size-5 shrink-0 border border-border object-cover"
+                  className="size-5 shrink-0 object-contain"
                 />
               )}
               <span className="truncate">{m.organization.name}</span>

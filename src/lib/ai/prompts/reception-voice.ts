@@ -1,5 +1,3 @@
-import { receptionGreeting } from "@/lib/ai/prompts/reception";
-
 // Voice-channel prompt additions (TASK-074, FR-020). ONE agent, three
 // channels: the voice path reuses the reception agent's tools and system
 // prompt whole, and appends spoken-style rules — the words go through TTS to
@@ -18,7 +16,14 @@ export const VOICE_SYSTEM_ADDENDUM = `REGULI PENTRU CANALUL VOCAL (răspunsurile
 
 // The mandatory self-identification OPENING line, spoken at call start
 // BEFORE any caller words are processed (FR-016 transparency, voice form).
-// Reuses the WhatsApp greeting — same disclosure, same wording.
+// Beyond the shared greeting it adds the GDPR art. 13 processing disclosure:
+// on a call the caller's voice is transcribed and stored, and they must hear
+// that BEFORE their first word is processed. Worded as "procesat automat",
+// not "înregistrat" — we do not retain audio (ZRM), only transcripts.
 export function voiceOpeningLine(practiceName: string): string {
-  return receptionGreeting(practiceName);
+  return (
+    `Bună ziua! Sunt asistentul vocal al cabinetului ${practiceName}. ` +
+    `Acest apel este procesat automat pentru realizarea programărilor. ` +
+    `Vă pot ajuta cu programări, reprogramări sau anulări. Cu ce vă pot ajuta?`
+  );
 }

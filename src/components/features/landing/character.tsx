@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { MorphingLogo } from "@/components/brand/morphing-logo";
 
-// The Meddo character = the animated NeuralMed mark (MorphingLogo), which
+// The NeuralMed character = the animated NeuralMed mark (MorphingLogo), which
 // morphs through the three brand logo phases as it "speaks". The rig here
 // owns only the STAGE: the fixed container motion.ts flies across the page
 // (hero → dock → closing), the white dock plate, and the narrator caption.

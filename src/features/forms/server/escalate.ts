@@ -54,7 +54,7 @@ export async function escalateRedFlags(input: {
   schema: FormSchema;
   values: Record<string, unknown>;
   /** Where the answer came from, for the physician reading the task. */
-  context: { kind: "intake" | "followup" | "portal" | "kiosk"; refId: string };
+  context: { kind: "intake" | "followup" | "portal" | "link" | "kiosk"; refId: string };
 }): Promise<EscalationResult> {
   const hits = detectRedFlags(input.schema, input.values);
   if (hits.length === 0) return { hits, taskCreated: false };

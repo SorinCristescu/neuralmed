@@ -11,6 +11,7 @@ import {
   type ConversationMessage,
 } from "@/features/reception/server/conversation";
 import { sendBookingConfirmation } from "@/features/reception/server/messages";
+import { stampSessionOutcome } from "@/features/reception/server/sessionLog";
 import {
   bookingSummary,
   cancellationSummary,
@@ -62,7 +63,7 @@ import { formatAppTime } from "@/lib/datetime";
 
 const MAX_STEPS = 8; // tool-use round-trips per turn
 const HISTORY_LIMIT = 30; // thread messages sent to the model
-// Slots per list_slots result. The patient is never read this list — the
+// Slots per check_availability result. The patient is never read this list — the
 // flow asks for a preferred hour and offers at most three free times either
 // side of it (prompt P7) — but the model needs the day WHOLE to find those
 // neighbours. A 09:00–17:00 day of 30-minute consultations is 16 slots, so at
@@ -71,9 +72,14 @@ const HISTORY_LIMIT = 30; // thread messages sent to the model
 const SLOT_LIMIT = 24;
 const DEFAULT_SEARCH_DAYS = 14;
 
-const TOOLS: Anthropic.Tool[] = [
+// Exported for the invariant test: the reception agent has NO tool that writes
+// to tier2.patients. Patient rows are created by the booking funnel at commit,
+// behind the stage → read-back → confirm gate. A "register_patient" tool would
+// be a model-driven PHI write and would have to duplicate resolvePatient's
+// advisory lock and shared-phone rename rule.
+export const TOOLS: Anthropic.Tool[] = [
   {
-    name: "list_providers",
+    name: "list_doctors",
     description:
       "Listează medicii cabinetului, opțional filtrați după specialitate (ex: 'cardiologie').",
     input_schema: {
@@ -82,7 +88,7 @@ const TOOLS: Anthropic.Tool[] = [
     },
   },
   {
-    name: "list_slots",
+    name: "check_availability",
     description:
       "Intervalele libere pentru un tip de vizită. Fără physicianId caută la TOȚI medicii eligibili (specialitatea tipului de vizită) și returnează cele mai devreme intervale; cu physicianId caută doar la acel medic.",
     input_schema: {
@@ -110,6 +116,15 @@ const TOOLS: Anthropic.Tool[] = [
         physicianId: { type: "string" },
         startsAt: { type: "string", description: "ISO 8601" },
         patientName: { type: "string", description: "Numele complet al pacientului" },
+        previousPhone: {
+          type: "string",
+          description:
+            "DOAR pentru pacient care spune că a mai fost la cabinet de pe alt număr: numărul vechi. Se trimite împreună cu birthYear.",
+        },
+        birthYear: {
+          type: "integer",
+          description: "Anul nașterii, pentru verificarea identității la previousPhone.",
+        },
       },
       required: ["visitTypeId", "physicianId", "startsAt", "patientName"],
     },
@@ -157,9 +172,9 @@ const TOOLS: Anthropic.Tool[] = [
     },
   },
   {
-    name: "get_cabinet_info",
+    name: "get_clinic_info",
     description:
-      "Informații despre cabinet: adresă, oraș, telefon, program, medici și specialități. Folosiți pentru întrebări de tip „unde sunteți”, „ce program aveți”.",
+      "Informații despre cabinet: adresă, oraș, telefon, program, medici, specialități și — dacă este activată comunicarea lor — prețuri. Folosiți pentru întrebări de tip „unde sunteți”, „ce program aveți”, „cât costă”.",
     input_schema: { type: "object", properties: {} },
   },
   {
@@ -186,6 +201,8 @@ const stageBookingInput = z.object({
   physicianId: z.uuid(),
   startsAt: z.string(),
   patientName: z.string().min(3).max(255),
+  previousPhone: z.string().min(5).max(32).optional(),
+  birthYear: z.number().int().min(1900).max(2100).optional(),
 });
 const stageRescheduleInput = z.object({
   appointmentId: z.uuid(),
@@ -219,19 +236,33 @@ type AgentDeps = {
 // phone spellings (staff-typed national vs channel E.164). Patient
 // resolution runs under the system context, so only patients visible to
 // this practice (registrar / visit / consent) can surface.
-async function upcomingAppointmentsForPhone(
+export type CallerAppointment = {
+  appointmentId: string;
+  startsAt: string;
+  startsAtLocal: string;
+  physicianName: string;
+  visitTypeName: string;
+  status: string;
+};
+
+export type CallerContext = {
+  /** null when no patient of this practice carries this phone. */
+  caller: { givenName: string | null; hasEmail: boolean } | null;
+  appointments: CallerAppointment[];
+};
+
+// Who is calling, and what they already have booked — one query for both.
+//
+// The identity half exists so the agent can greet a returning patient by name
+// instead of asking for it again (§ reception flow I1). It is INJECTED into
+// the prompt rather than exposed as a lookup tool on purpose: a tool that
+// resolves patients from model-supplied details would let the model probe the
+// database with guesses, while this only ever answers about the number the
+// channel itself delivered.
+async function callerContextForPhone(
   practiceId: string,
   phone: string,
-): Promise<
-  {
-    appointmentId: string;
-    startsAt: string;
-    startsAtLocal: string;
-    physicianName: string;
-    visitTypeName: string;
-    status: string;
-  }[]
-> {
+): Promise<CallerContext> {
   const hashes = roPhoneVariants(phone).map((v) =>
     createHash("sha256").update(v).digest("hex"),
   );
@@ -240,11 +271,28 @@ async function upcomingAppointmentsForPhone(
     { action: "patient.read", resourceTable: "tier2.patients" },
     async (tx) =>
       (await tx.execute(sql`
-        select id from tier2.patients
+        select id, first_name, full_name, email from tier2.patients
         where phone_hash in (${sql.join(hashes.map((h) => sql`${h}`), sql`, `)})
-      `)) as unknown as { id: string }[],
+        order by created_at
+      `)) as unknown as {
+        id: string;
+        first_name: string | null;
+        full_name: string;
+        email: string | null;
+      }[],
   );
-  if (patientRows.length === 0) return [];
+  // A phone can carry more than one patient — a family shares a number, which
+  // is exactly why there is no unique constraint on it. The OLDEST row is the
+  // one the agent greets; the appointment list below still spans all of them,
+  // so a mother calling about her child's appointment still finds it.
+  const primary = patientRows[0];
+  const caller = primary
+    ? {
+        givenName: primary.first_name ?? primary.full_name ?? null,
+        hasEmail: Boolean(primary.email),
+      }
+    : null;
+  if (patientRows.length === 0) return { caller: null, appointments: [] };
 
   const rows = await db1
     .select({
@@ -270,7 +318,7 @@ async function upcomingAppointmentsForPhone(
     )
     .orderBy(appointments.startsAt);
 
-  return rows.map((r) => ({
+  const appointments2 = rows.map((r) => ({
     appointmentId: r.appointmentId,
     startsAt: new Date(r.startsAt).toISOString(),
     // The human form the model reads back — same formatter as the staged
@@ -280,6 +328,7 @@ async function upcomingAppointmentsForPhone(
     visitTypeName: r.visitTypeName,
     status: r.status,
   }));
+  return { caller, appointments: appointments2 };
 }
 
 // Ownership boundary for mutations on EXISTING appointments (phase-3
@@ -296,13 +345,105 @@ async function ownsAppointment(
   patientPhone: string,
   appointmentId: string,
 ): Promise<boolean> {
-  const own = await upcomingAppointmentsForPhone(practiceId, patientPhone);
-  return own.some((a) => a.appointmentId === appointmentId);
+  const own = await callerContextForPhone(practiceId, patientPhone);
+  return own.appointments.some((a) => a.appointmentId === appointmentId);
 }
 
 // Execute one tool call. Schedule failures (CONFLICT with alternatives,
 // GONE, VALIDATION) are results the model should see and recover from, not
 // errors; only malformed input throws (an escalation signal).
+// Returning patient calling from a NEW number (spec §3.2). Verification is
+// deliberately server-side and two-factor: the stated OLD number finds the
+// record, and the record must carry a birth date whose year the caller can
+// state. A record WITHOUT a stored birth date cannot be second-factored, so
+// it is NOT linkable — a fresh record is the safe duplicate (staff can merge)
+// while a wrong link hands a stranger someone else's appointment history.
+// One generic failure message for every cause (number unknown, name or year
+// mismatch, no DOB): a distinguishable answer would be a probing oracle.
+const LINK_FAILED =
+  "Nu am putut confirma identitatea pe baza acestor date. Continuați " +
+  "programarea normal, fără numărul anterior — se va crea o fișă nouă. " +
+  "Nu îi spuneți pacientului dacă numărul există sau nu în evidență.";
+
+function normalizeName(name: string): string {
+  return name
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+async function verifyReturningPatient(
+  practiceId: string,
+  input: { name: string; previousPhone: string; birthYear?: number },
+): Promise<{ ok: true; patientId: string } | { ok: false; error: string }> {
+  if (!input.birthYear) return { ok: false, error: LINK_FAILED };
+  const hashes = roPhoneVariants(input.previousPhone).map((v) =>
+    createHash("sha256").update(v).digest("hex"),
+  );
+  const rows = await runWithAuditedSystemContext(
+    practiceId,
+    { action: "patient.read", resourceTable: "tier2.patients" },
+    async (tx) =>
+      (await tx.execute(sql`
+        select id, full_name, date_of_birth from tier2.patients
+        where phone_hash in (${sql.join(hashes.map((h) => sql`${h}`), sql`, `)})
+        order by created_at
+      `)) as unknown as {
+        id: string;
+        full_name: string;
+        date_of_birth: string | null;
+      }[],
+  );
+  const stated = normalizeName(input.name);
+  for (const row of rows) {
+    if (!row.date_of_birth) continue;
+    if (new Date(row.date_of_birth).getFullYear() !== input.birthYear) continue;
+    const stored = normalizeName(row.full_name);
+    const storedWords = stored.split(" ");
+    const statedWords = new Set(stated.split(" "));
+    const nameMatches =
+      stored === stated ||
+      (storedWords.length >= 2 && storedWords.every((w) => statedWords.has(w)));
+    if (nameMatches) return { ok: true, patientId: row.id };
+  }
+  return { ok: false, error: LINK_FAILED };
+}
+
+// Per-cabinet policy: changes closer than this to the appointment are a
+// human decision (no-show fees, squeezing someone in) — the agent refuses
+// server-side; prompt text alone is not an enforcement (spec §5/§6).
+const MIN_HOURS_BEFORE_DEFAULT = 24;
+async function minHoursBeforeFor(practiceId: string): Promise<number> {
+  const row = await db1.query.practices.findFirst({
+    where: eq(practices.id, practiceId),
+    columns: { settings: true },
+  });
+  const raw = (row?.settings as { minHoursBefore?: unknown } | null)
+    ?.minHoursBefore;
+  const n =
+    typeof raw === "number" && Number.isFinite(raw)
+      ? Math.round(raw)
+      : MIN_HOURS_BEFORE_DEFAULT;
+  return Math.min(Math.max(n, 0), 168);
+}
+
+function hoursRo(n: number): string {
+  return `${n} ${n === 1 ? "oră" : n < 20 ? "ore" : "de ore"}`;
+}
+
+function tooCloseError(minHours: number) {
+  return {
+    ok: false as const,
+    error:
+      `Programarea este în mai puțin de ${hoursRo(minHours)}. Modificările atât ` +
+      `de aproape de termen se fac doar cu un coleg de la recepție — anunțați ` +
+      `pacientul și apelați handoff.`,
+  };
+}
+
 async function executeTool(
   practiceId: string,
   patientPhone: string,
@@ -313,11 +454,11 @@ async function executeTool(
 ): Promise<unknown> {
   const ctx = systemPracticeContext(practiceId);
   switch (name) {
-    case "list_providers": {
+    case "list_doctors": {
       const input = parseOrThrow(listProvidersInput, rawInput);
       return listProviders({ practiceId, specialty: input.specialty });
     }
-    case "list_slots": {
+    case "check_availability": {
       const input = parseOrThrow(listSlotsInput, rawInput);
       const from = input.from ? new Date(input.from) : new Date();
       if (Number.isNaN(from.getTime())) throw new ToolInputError("from invalid");
@@ -357,12 +498,30 @@ async function executeTool(
         .where(and(eq(visitTypes.id, input.visitTypeId), eq(visitTypes.practiceId, practiceId)))
         .limit(1);
       if (!doc || !vt) return { ok: false, error: "Medic sau tip de consultație inexistent." };
+      let linkPatientId: string | undefined;
+      if (input.previousPhone) {
+        const verified = await verifyReturningPatient(practiceId, {
+          name: input.patientName,
+          previousPhone: input.previousPhone,
+          birthYear: input.birthYear,
+        });
+        if (!verified.ok) return { ok: false, error: verified.error };
+        linkPatientId = verified.patientId;
+      }
       return stageAction({
         practiceId,
         sessionId,
         patientPhone,
         kind: "booking",
-        payload: input,
+        // Identity-minimized: the OLD number and birth year served their
+        // purpose at verification and must not land in a tier1 payload.
+        payload: {
+          visitTypeId: input.visitTypeId,
+          physicianId: input.physicianId,
+          startsAt: input.startsAt,
+          patientName: input.patientName,
+          ...(linkPatientId ? { linkPatientId } : {}),
+        },
         summary: bookingSummary({
           patientName: input.patientName,
           visitTypeName: vt.name,
@@ -382,6 +541,10 @@ async function executeTool(
         .where(eq(appointments.id, input.appointmentId))
         .limit(1);
       if (!appt) return NOT_YOUR_APPOINTMENT;
+      const minHours = await minHoursBeforeFor(practiceId);
+      if (appt.startsAt.getTime() - Date.now() < minHours * 3_600_000) {
+        return tooCloseError(minHours);
+      }
       return stageAction({
         practiceId,
         sessionId,
@@ -406,6 +569,10 @@ async function executeTool(
         .where(eq(appointments.id, input.appointmentId))
         .limit(1);
       if (!appt) return NOT_YOUR_APPOINTMENT;
+      const minHours = await minHoursBeforeFor(practiceId);
+      if (appt.startsAt.getTime() - Date.now() < minHours * 3_600_000) {
+        return tooCloseError(minHours);
+      }
       return stageAction({
         practiceId,
         sessionId,
@@ -450,7 +617,7 @@ async function executeTool(
       }
       return result;
     }
-    case "get_cabinet_info": {
+    case "get_clinic_info": {
       return getCabinetInfo(practiceId);
     }
     default:
@@ -511,8 +678,29 @@ async function getCabinetInfo(practiceId: string): Promise<unknown> {
     byDoctor.set(row.id, entry);
   }
 
-  const prep = (practice.settings as { prepInstructions?: unknown } | null)
-    ?.prepInstructions;
+  const settings = practice.settings as {
+    prepInstructions?: unknown;
+    priceList?: unknown;
+    voicePriceDisclosure?: unknown;
+  } | null;
+  const prep = settings?.prepInstructions;
+
+  // Prices are spoken ONLY when the practice opted in (voicePriceDisclosure).
+  // With disclosure off — or no list configured — the agent gets an explicit
+  // instruction instead of silence, so it offers a human rather than
+  // improvising a number.
+  const priceList = Array.isArray(settings?.priceList)
+    ? settings.priceList
+        .filter(
+          (p): p is { label: string; amountRON: number } =>
+            typeof p === "object" &&
+            p !== null &&
+            typeof (p as { label?: unknown }).label === "string" &&
+            typeof (p as { amountRON?: unknown }).amountRON === "number",
+        )
+        .map((p) => ({ label: p.label, amountRON: p.amountRON }))
+    : [];
+  const disclosePrices = settings?.voicePriceDisclosure === true;
 
   return {
     name: practice.name,
@@ -523,6 +711,10 @@ async function getCabinetInfo(practiceId: string): Promise<unknown> {
     phone: practice.contactPhone,
     doctors: [...byDoctor.values()],
     prepInstructions: typeof prep === "string" ? prep : null,
+    prices:
+      disclosePrices && priceList.length > 0
+        ? priceList
+        : "Prețurile nu se comunică prin asistent. La întrebări despre prețuri, spuneți că un coleg de la recepție le poate comunica și oferiți handoff.",
   };
 }
 
@@ -804,6 +996,29 @@ export async function handleConfirmationReply(input: {
   return `Confirmat. ${what}. Veți primi și o confirmare pe WhatsApp. Vă mai pot ajuta cu ceva?`;
 }
 
+// Out-of-hours awareness (G11): "open" = some physician has an availability
+// window covering the current Bucharest wall time. member_availability is the
+// only hours model the practice has — good enough for the copy the agent
+// speaks; slots stay the authority on what is bookable.
+async function practiceOpenNow(practiceId: string): Promise<boolean> {
+  const now = new Date();
+  const weekday = Number(formatAppTime(now, "i")) % 7; // ISO 1-7 -> 0=Sunday, matches member_availability
+  const clock = formatAppTime(now, "HH:mm:ss");
+  const [row] = await db1
+    .select({ count: sql<number>`count(*)::int` })
+    .from(memberAvailability)
+    .innerJoin(members, eq(members.id, memberAvailability.memberId))
+    .where(
+      and(
+        eq(members.practiceId, practiceId),
+        eq(memberAvailability.weekday, weekday),
+        sql`${memberAvailability.startTime} <= ${clock}`,
+        sql`${memberAvailability.endTime} > ${clock}`,
+      ),
+    );
+  return (row?.count ?? 0) > 0;
+}
+
 export async function runReceptionAgent(
   input: { practiceId: string; conversationId: string; sessionId?: string | null },
   deps: AgentDeps = {},
@@ -845,7 +1060,7 @@ export async function runReceptionAgent(
     return applied ? greeting : null;
   }
 
-  const [types, providers, upcoming] = await Promise.all([
+  const [types, providers, upcoming, openNow] = await Promise.all([
     db1
       .select({
         id: visitTypes.id,
@@ -858,7 +1073,8 @@ export async function runReceptionAgent(
         and(eq(visitTypes.practiceId, input.practiceId), eq(visitTypes.active, true)),
       ),
     listProviders({ practiceId: input.practiceId }),
-    upcomingAppointmentsForPhone(input.practiceId, conversation.patientPhone),
+    callerContextForPhone(input.practiceId, conversation.patientPhone),
+    practiceOpenNow(input.practiceId).catch(() => true),
   ]);
 
   const base = buildReceptionSystemPrompt({
@@ -866,7 +1082,9 @@ export async function runReceptionAgent(
     nowLocal: formatAppTime(new Date(), "EEEE, d MMMM yyyy, HH:mm"),
     visitTypes: types,
     providers,
-    upcomingAppointments: upcoming,
+    caller: upcoming.caller,
+    upcomingAppointments: upcoming.appointments,
+    openNow,
   });
   let system = deps.systemExtra ? `${base}\n\n${deps.systemExtra}` : base;
   const pending = conversation.state.pendingStaged;
@@ -969,6 +1187,12 @@ export async function runReceptionAgent(
         conversationId: input.conversationId,
         taskId,
       });
+      if (input.sessionId) {
+        await stampSessionOutcome({
+          sessionId: input.sessionId,
+          outcome: "escalated_human",
+        });
+      }
     } catch (err) {
       console.error(
         `[reception] handoff task creation failed for conversation ${input.conversationId}:`,

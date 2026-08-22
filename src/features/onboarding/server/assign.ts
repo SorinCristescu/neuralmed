@@ -12,9 +12,11 @@ import {
   type EngineResult,
 } from "@/features/onboarding/rules";
 import { resolveStarter } from "@/features/platform/server/formTemplates";
+import { dispatchSettingsFrom } from "@/features/onboarding/dispatch-settings";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import {
+  practices,
   appointments,
   formTemplates,
   visitTypes,
@@ -46,7 +48,6 @@ import {
 // recoverable. A refused booking is not.
 
 const DEFAULT_REFRESH_INTERVAL_DAYS = 365;
-const INVITATION_TTL_DAYS = 14;
 
 export type AssignmentOutcome = EngineResult & {
   /** Rows actually written. Lower than `assignments` when some already existed. */
@@ -360,10 +361,23 @@ async function issueInvitation(
   // appointment — two working links to one record is one more than intended.
   if (existing.length > 0) return null;
 
-  const token = randomBytes(32).toString("base64url");
+  // `<practiceId>.<secret>`: tier2 is FORCE-RLS, so the reader needs the
+  // practice BEFORE it can read the row that holds it. The hash covers the
+  // whole string, so a forged prefix never matches (invitation.ts explains it).
+  const token = `${input.practiceId}.${randomBytes(32).toString("base64url")}`;
   const tokenHash = createHash("sha256").update(token).digest("hex");
-  const phone = input.contact?.phone ?? null;
-  const email = input.contact?.email ?? null;
+
+  // Contact falls back to the PATIENT ROW, not just what the caller passed.
+  // The booking funnel only ever passes { phone } (appointments.ts), so before
+  // this the email channel was unreachable by construction: `channels` could
+  // never contain 'email', and the CHECK constraint that guards it never had
+  // anything to guard. A patient who gave their email to the front desk months
+  // ago should still be reachable by it.
+  const stored = (await tx.execute(sql`
+    select phone, email from tier2.patients where id = ${input.patientId}
+  `)) as unknown as { phone: string | null; email: string | null }[];
+  const phone = input.contact?.phone ?? stored[0]?.phone ?? null;
+  const email = input.contact?.email ?? stored[0]?.email ?? null;
 
   // §6.2 sends on BOTH channels — but only those we have an address for. The
   // 0069 CHECK constraints refuse a channel without its address, so this is
@@ -374,7 +388,16 @@ async function issueInvitation(
   ];
   if (channels.length === 0) return null;
 
-  const expires = new Date(Date.now() + INVITATION_TTL_DAYS * 86_400_000);
+  // How long the link stays usable is the practice's call (Recepție →
+  // Trimiterea formularelor). Read per invitation rather than cached: a
+  // cabinet that shortens it should affect the next link, not the next deploy.
+  const [practiceRow] = await db1
+    .select({ settings: practices.settings })
+    .from(practices)
+    .where(eq(practices.id, input.practiceId))
+    .limit(1);
+  const ttlDays = dispatchSettingsFrom(practiceRow?.settings).invitationTtlDays;
+  const expires = new Date(Date.now() + ttlDays * 86_400_000);
   await tx.execute(sql`
     insert into tier2.patient_invitation
       (patient_id, practice_id, appointment_ref, phone, email, token_hash,

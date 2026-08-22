@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 // so colors are the DS palette literals, not the theme-flipping app tokens.
 
 // Renders both languages; landing.css shows the one matching
-// #meddo-root[data-lang]. Keeps toggling CSS-only — no re-render, and GSAP
+// #nm-root[data-lang]. Keeps toggling CSS-only — no re-render, and GSAP
 // splits survive.
 export function Bi({ ro, en }: { ro: React.ReactNode; en: React.ReactNode }) {
   return (

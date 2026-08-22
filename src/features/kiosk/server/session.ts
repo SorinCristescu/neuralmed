@@ -4,6 +4,14 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { and, eq, sql } from "drizzle-orm";
 
+import {
+  loadAssignment,
+  persistAssignmentAnswers,
+} from "@/features/onboarding/server/assignment-submit";
+import {
+  consentKindForTemplate,
+  recordConsent,
+} from "@/features/onboarding/server/consent-record";
 import type { PracticeContext } from "@/lib/auth/context";
 import {
   runWithAuditedPracticeContext,
@@ -347,13 +355,22 @@ export async function liveSessionForDevice(
 export async function assignmentsForSession(
   practiceId: string,
   sessionId: string,
-): Promise<{ id: string; formTemplateRef: string; version: number; isConsent: boolean }[]> {
+): Promise<
+  {
+    id: string;
+    formTemplateRef: string;
+    version: number;
+    isConsent: boolean;
+    patientId: string;
+  }[]
+> {
   const rows = await runWithAuditedSystemContext(
     practiceId,
     { action: "form_assignment.read", resourceTable: "tier2.form_assignment" },
     async (tx) =>
       (await tx.execute(sql`
-        select a.id, a.form_template_ref, a.form_template_version, a.is_consent
+        select a.id, a.form_template_ref, a.form_template_version, a.is_consent,
+               a.patient_id
         from tier2.kiosk_session s
         join tier2.form_assignment a on a.id = any(s.assignments)
         where s.id = ${sessionId}
@@ -366,6 +383,7 @@ export async function assignmentsForSession(
         form_template_ref: string;
         form_template_version: number;
         is_consent: boolean;
+        patient_id: string;
       }[],
   );
   return (rows ?? []).map((r) => ({
@@ -373,6 +391,7 @@ export async function assignmentsForSession(
     formTemplateRef: r.form_template_ref,
     version: r.form_template_version,
     isConsent: r.is_consent,
+    patientId: r.patient_id,
   }));
 }
 
@@ -392,24 +411,14 @@ export async function touchSession(
   );
 }
 
-/**
- * Complete an assignment from the kiosk (§6.5 step 5).
- *
- * 🔴 `completedBy: "staff"` ON A CONSENT IS REFUSED. §6.5: "Assisted
- * completion by staff never applies to consent — the patient acts personally,
- * or the consent is collected on paper and attached."
- *
- * The refusal is checked here AND enforced by 0071's CHECK constraint. Two
- * layers, because this is the shortcut a busy front desk will actually reach
- * for: long queue, patient struggling with the tablet, receptionist taps the
- * box "for" them. That is not consent.
- */
 export async function completeAssignment(
   practiceId: string,
   input: {
     sessionId: string;
     assignmentId: string;
     completedBy: "patient" | "guardian" | "staff";
+    /** The answers. Absent only for the legacy status-only path. */
+    values?: unknown;
   },
 ): Promise<{ ok: true } | { ok: false; error: KioskFailure }> {
   const allowed = await assignmentsForSession(practiceId, input.sessionId);
@@ -419,12 +428,38 @@ export async function completeAssignment(
     return fail("EXPIRED", "Sesiunea s-a încheiat sau formularul nu face parte din ea.");
   }
 
+  // 🔴 BEFORE the write, not after: a consent tapped by staff is not a consent.
+  //
+  // ponytail: `completedBy` is SELF-ASSERTED by the tablet — the device cookie
+  // proves which practice, never which pair of hands. It records a claim,
+  // auditable against the session's opened_by, and the 0071 CHECK is the
+  // backstop. A real attestation would need per-person kiosk sign-in.
   if (target.isConsent && input.completedBy === "staff") {
     return fail(
       "FORBIDDEN",
       "Consimțământul se semnează personal de pacient. Dacă pacientul nu poate, " +
         "consimțământul se ia pe hârtie și se atașează la dosar.",
     );
+  }
+
+  // The ANSWERS, through the same tail the link and the legacy intake use, so
+  // a form filled on the tablet reaches the cumulative record and the red-flag
+  // escalation exactly like one filled at home. Before this, the kiosk stored
+  // no answers at all — it only flipped a status.
+  const resolved = await loadAssignment(practiceId, input.assignmentId, target.patientId);
+  if (!resolved) return fail("GONE", "Formularul nu mai poate fi completat.");
+
+  if (input.values !== undefined) {
+    const persisted = await persistAssignmentAnswers(practiceId, {
+      assignment: resolved,
+      values: input.values,
+      context: "kiosk",
+    });
+    if (!persisted.ok) {
+      return persisted.reason === "duplicate"
+        ? fail("GONE", "Formularul a fost deja completat.")
+        : fail("VALIDATION", "Vă rugăm să verificați câmpurile marcate.");
+    }
   }
 
   const rows = await runWithAuditedSystemContext(
@@ -434,8 +469,8 @@ export async function completeAssignment(
       resourceTable: "tier2.form_assignment",
       resourceId: input.assignmentId,
     },
-    async (tx) =>
-      (await tx.execute(sql`
+    async (tx) => {
+      const updated = (await tx.execute(sql`
         update tier2.form_assignment
         set status = 'completed',
             completed_at = now(),
@@ -445,7 +480,26 @@ export async function completeAssignment(
             channel = ${input.completedBy === "staff" ? "staff_assisted" : "kiosk"}
         where id = ${input.assignmentId} and status <> 'completed'
         returning id
-      `)) as unknown as { id: string }[],
+      `)) as unknown as { id: string }[];
+
+      // The consent RECORD, in the same transaction as the completion — the
+      // two must not be separable. method 'in_office': the patient signed on a
+      // cabinet device, at the desk.
+      if (updated.length > 0 && target.isConsent) {
+        const kind = await consentKindForTemplate(resolved.formTemplateRef);
+        if (kind) {
+          await recordConsent(tx, {
+            patientId: resolved.patientId,
+            practiceId,
+            kind,
+            formTemplateVersionId: resolved.versionId,
+            documentVersion: String(resolved.version),
+            method: "in_office",
+          });
+        }
+      }
+      return updated;
+    },
   );
   return (rows?.length ?? 0) > 0
     ? { ok: true }

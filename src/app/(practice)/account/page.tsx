@@ -15,7 +15,10 @@ import {
   getInvoices,
   getUnbilledVisits,
 } from "@/features/billing/server/invoiceActions";
-import { getTriageSettings } from "@/features/reception/server/actions";
+import {
+  getFormDispatchSettings,
+  getTriageSettings,
+} from "@/features/reception/server/actions";
 import { readClerkError } from "@/components/features/org/create-cabinet-form";
 import { DeclarePhysicianDialog } from "@/components/features/org/DeclarePhysicianDialog";
 import { NMButton } from "@/components/nm/button";
@@ -93,6 +96,7 @@ type Invoices = Extract<Awaited<ReturnType<typeof getInvoices>>, { ok: true }>;
 type Unbilled = Awaited<ReturnType<typeof getUnbilledVisits>>;
 
 type Triage = NonNullable<Awaited<ReturnType<typeof getTriageSettings>>>;
+type Dispatch = NonNullable<Awaited<ReturnType<typeof getFormDispatchSettings>>>;
 
 // A membership carries a single Clerk role, but the owner is a composite
 // (physician + admin); expand it so every effective role shows as its own
@@ -551,10 +555,16 @@ export default function OrganizationPage() {
   }, []);
 
   const [triage, setTriage] = React.useState<Triage | null>(null);
+  const [dispatch, setDispatch] = React.useState<Dispatch | null>(null);
   React.useEffect(() => {
     let live = true;
     void getTriageSettings()
       .then((t) => live && setTriage(t))
+      .catch(() => undefined);
+    // Both actions gate themselves on canManage and return null for everyone
+    // else, so a non-admin simply sees neither card.
+    void getFormDispatchSettings()
+      .then((d) => live && setDispatch(d))
       .catch(() => undefined);
     return () => {
       live = false;
@@ -1008,7 +1018,7 @@ export default function OrganizationPage() {
           value="receptie"
           className="flex min-h-0 flex-1 flex-col p-8 pt-6"
         >
-          <ReceptionSettings triage={triage} />
+          <ReceptionSettings triage={triage} dispatch={dispatch} />
         </NMTabsContent>
 
         {invoices && (

@@ -2,7 +2,9 @@
 
 import { z } from "zod";
 
+import type { FormSchema } from "@/features/forms/schema";
 import { currentDevice, enrolDevice, forgetDevice } from "@/features/kiosk/server/device";
+import { loadAssignment } from "@/features/onboarding/server/assignment-submit";
 import {
   assignmentsForSession,
   completeAssignment,
@@ -67,7 +69,13 @@ export type KioskState =
       state: "live";
       /** Display only — the server decides, always. */
       secondsLeft: number;
-      forms: { id: string; formTemplateRef: string; version: number; isConsent: boolean }[];
+      forms: {
+        id: string;
+        isConsent: boolean;
+        /** The PINNED schema — the tablet renders it, never fetches one. */
+        schema: FormSchema;
+        title: string;
+      }[];
     };
 
 /**
@@ -91,7 +99,20 @@ export async function kioskPoll(): Promise<KioskState> {
   if (!session) return { state: "idle" };
   if (session.locked) return { state: "locked" };
 
-  const forms = await assignmentsForSession(device.practiceId, session.sessionId);
+  const allowed = await assignmentsForSession(device.practiceId, session.sessionId);
+  // Resolve each assignment's pinned schema server-side. The tablet is given
+  // exactly what it may render and nothing that would let it ask for more.
+  const forms = [];
+  for (const a of allowed) {
+    const resolved = await loadAssignment(device.practiceId, a.id, a.patientId);
+    if (!resolved) continue;
+    forms.push({
+      id: a.id,
+      isConsent: a.isConsent,
+      schema: resolved.schema,
+      title: resolved.schema.title,
+    });
+  }
   // Every form done ⇒ nothing left to show. Reported as idle rather than an
   // empty live session, so the tablet returns to the neutral screen by itself.
   if (forms.length === 0) return { state: "idle" };
@@ -129,6 +150,9 @@ export async function keepAlive(): Promise<KioskActionResult> {
 
 const completeSchema = z.object({
   assignmentId: z.uuid(),
+  // The answers. Validated server-side against the PINNED schema, in
+  // forms/server/submit.ts — the shape is not known here.
+  values: z.record(z.string(), z.unknown()),
   // 🔴 "staff" is ACCEPTED here and REFUSED for consents three layers down —
   // in completeAssignment, and again by the 0071 CHECK constraint. The
   // honest caveat: this flag is SELF-ASSERTED by the tablet. It records a
@@ -161,6 +185,7 @@ export async function completeForm(
     sessionId: session.sessionId,
     assignmentId: parsed.data.assignmentId,
     completedBy: parsed.data.completedBy,
+    values: parsed.data.values,
   });
   return result.ok ? { ok: true } : fail(result.error.code, result.error.message);
 }

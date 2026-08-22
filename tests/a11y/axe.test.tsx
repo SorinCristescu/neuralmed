@@ -24,6 +24,14 @@ import { KioskSurface } from "@/components/features/kiosk/KioskSurface";
 import { MergeLog } from "@/components/features/form-builder/MergeLog";
 import { UpstreamUpdates } from "@/components/features/form-builder/UpstreamUpdates";
 import type { FormSchema } from "@/features/forms/schema";
+import {
+  ComparisonTable,
+  FAQ,
+  FeatureGrid,
+  PageHero,
+  ScreenshotPlaceholder,
+  StepFlow,
+} from "@/components/features/marketing/primitives";
 
 // TASK-079 (WCAG 2.1 AA) — the axe-core CI check. Renders representative
 // interactive surfaces under jsdom and fails on any WCAG-A/AA violation.
@@ -329,12 +337,36 @@ describe("axe: W10 declaration review", () => {
 // no patient data to remain between sessions, and the idle and locked screens
 // are where that is visible: neither may name the person who just used it.
 describe("axe: W11 kiosk surface", () => {
+  // The tablet is handed the PINNED schema, not a template id: it renders what
+  // the server resolved and can never ask for a different form.
+  const schema = (title: string) => ({
+    title,
+    locale: "ro" as const,
+    fields: [
+      {
+        key: "acord",
+        label: "Sunt de acord",
+        type: "checkbox" as const,
+        required: true,
+      },
+    ],
+  });
   const live = {
     state: "live" as const,
     secondsLeft: 600,
     forms: [
-      { id: "f1", formTemplateRef: "t1", version: 1, isConsent: true },
-      { id: "f2", formTemplateRef: "t2", version: 1, isConsent: false },
+      {
+        id: "f1",
+        isConsent: true,
+        title: "Consimțământ contact",
+        schema: schema("Consimțământ contact"),
+      },
+      {
+        id: "f2",
+        isConsent: false,
+        title: "Chestionar pre-consultație",
+        schema: schema("Chestionar pre-consultație"),
+      },
     ],
   };
 
@@ -358,7 +390,7 @@ describe("axe: W11 kiosk surface", () => {
     // instruction to hand the tablet over.
     const { container } = render(<KioskSurface initial={{ state: "idle" }} />);
     expect(container.textContent).toContain("Pregătit");
-    for (const leak of ["Consimțământ", "Am completat", "Formularele dumneavoastră"]) {
+    for (const leak of ["Consimțământ", "Completează", "Formularele dumneavoastră"]) {
       expect(container.textContent, leak).not.toContain(leak);
     }
     // And no countdown, which would imply a session is still running.
@@ -376,7 +408,10 @@ describe("axe: W11 kiosk surface", () => {
     // §6.5: "Consent on a kiosk is still consent" — the patient acts, and is
     // told so, because the alternative is staff tapping the box for them.
     const { container } = render(<KioskSurface initial={live} />);
-    expect(container.textContent).toContain("Se semnează personal");
+    // Case-insensitive: the sentence reads mid-chip in the list and opens the
+    // form view, so what matters is that the patient is TOLD — not where the
+    // capital letter falls.
+    expect(container.textContent).toMatch(/se semnează personal/i);
   });
 });
 
@@ -460,5 +495,23 @@ describe("axe: W8 merge log", () => {
     const { container } = render(<MergeLog entries={entries} />);
     expect(container.textContent).toContain("Actualizare impusă de lege");
     expect(container.textContent).toContain("v1 → v2");
+  });
+
+  it("marketing primitives (public site)", async () => {
+    const t = { ro: "Titlu", en: "Title" };
+    const { container } = render(
+      <div id="nm-root" data-lang="ro">
+        <PageHero chip={{ number: "01", ro: "Chip", en: "Chip" }} title={t} lead={t} />
+        <ScreenshotPlaceholder id="x/y" caption={t} />
+        <FeatureGrid items={[{ title: t, body: t, href: "/x" }]} />
+        <StepFlow steps={[{ title: t, body: t }]} />
+        <FAQ items={[{ q: t, a: t }]} />
+        <ComparisonTable
+          tiers={["A", "B"]}
+          groups={[{ title: t, rows: [{ label: t, cells: [true, false] }] }]}
+        />
+      </div>,
+    );
+    await expectNoViolations(container);
   });
 });

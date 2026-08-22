@@ -232,7 +232,7 @@ describe("WhatsApp reception e2e (Flow 3, mocked Twilio + mocked model)", () => 
             {
               type: "tool_use",
               id: "t1",
-              name: "list_slots",
+              name: "check_availability",
               input: { visitTypeId: clinic.visitTypeId, from: TOMORROW },
             },
           ],

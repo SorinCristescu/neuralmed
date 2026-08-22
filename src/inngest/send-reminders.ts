@@ -6,11 +6,30 @@ import {
   type OutboundTransport,
 } from "@/features/reception/server/messages";
 import { pendingIntakeUrl } from "@/features/intake/server/tokens";
+import { pendingInvitationUrl } from "@/features/onboarding/server/dispatch";
 import { toRoE164 } from "@/features/schedule/server/appointments";
+import { formatAppTime } from "@/lib/datetime";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 
 import { inngest } from "./client";
+
+// Status-callback URL for one reminder send. IDs and enum only — the webhook
+// re-derives everything else server-side; no PHI rides in a URL. Twilio signs
+// the full URL (query included), so the params are tamper-evident.
+function reminderStatusCallbackUrl(
+  practiceId: string,
+  appointmentId: string,
+  kind: "t24" | "t2",
+): string | undefined {
+  const base = process.env.APP_URL;
+  if (!base) return undefined;
+  const url = new URL("/api/webhooks/twilio/status", base);
+  url.searchParams.set("kind", `reminder_${kind}`);
+  url.searchParams.set("practiceId", practiceId);
+  url.searchParams.set("appointmentId", appointmentId);
+  return url.toString();
+}
 
 // T-24h / T-2h reminders (TASK-052, FR-019), cron */15 per PRD § Inngest.
 //
@@ -126,11 +145,24 @@ export async function sendDueReminders(
         );
         continue;
       }
-      // T-24h folds in a single pre-visit intake nudge, but only while the
-      // form is still unsubmitted (US-012 edge — never blocks the visit).
+      // T-24h folds in a single pre-visit nudge, but only while something is
+      // still unsubmitted (US-012 edge — never blocks the visit).
+      //
+      // The INVITATION link comes first: it carries every outstanding form
+      // including the consents, where the legacy intake token carries exactly
+      // one questionnaire and knows nothing about consent. The old token
+      // remains the fallback for appointments that predate the assignment
+      // engine and therefore have no invitation.
       const intakeUrl =
-        kind === "t24" ? await pendingIntakeUrl(claimed.id) : null;
+        kind === "t24"
+          ? ((await pendingInvitationUrl(claimed.practice_id, claimed.id)) ??
+            (await pendingIntakeUrl(claimed.id)))
+          : null;
       try {
+        const when = formatAppTime(
+          new Date(claimed.starts_at),
+          "EEEE, d MMMM, 'ora' HH:mm",
+        );
         const ok = await sendPracticeWhatsApp(
           {
             practiceId: claimed.practice_id,
@@ -143,6 +175,24 @@ export async function sendDueReminders(
               practiceName: claimed.practice_name,
               intakeUrl: intakeUrl ?? undefined,
             }),
+            // Approved-template path (spec §15.2/§16): variables 1 practice,
+            // 2 visit type, 3 physician, 4 when. Freeform fallback otherwise.
+            template: {
+              name: kind === "t24" ? "reminder_t24" : "reminder_t2",
+              variables: {
+                "1": claimed.practice_name,
+                "2": claimed.visit_type_name,
+                "3": claimed.physician_name,
+                "4": when,
+              },
+            },
+            // Delivery-status callback (spec §15.1): IDs only in the URL. On
+            // undelivered/failed the status webhook sends the email fallback.
+            statusCallback: reminderStatusCallbackUrl(
+              claimed.practice_id,
+              claimed.id,
+              kind,
+            ),
           },
           opts.transport,
         );

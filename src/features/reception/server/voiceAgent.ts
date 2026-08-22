@@ -19,6 +19,11 @@ import {
   voiceOpeningLine,
 } from "@/lib/ai/prompts/reception-voice";
 import { createSystemTask } from "@/features/tasks/server/tasks";
+import {
+  currentSessionId,
+  endReceptionSession,
+  logReceptionSession,
+} from "@/features/reception/server/sessionLog";
 import type { runClaude } from "@/lib/ai/client";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
@@ -80,7 +85,34 @@ export async function openVoiceCall(
               last_message_at = now()
       `),
   );
+  // Non-PHI session row (tier1.reception_session) — the call becomes ONE
+  // auditable session keyed by CallSid; the outcome is stamped later (commit,
+  // handoff, triage) and closeVoiceCall marks abandonment. Best-effort: a
+  // telemetry failure must never block answering the phone.
+  try {
+    await logReceptionSession({
+      practiceId: ctx.practiceId,
+      channel: "voice",
+      fromPhone: ctx.callerPhone,
+      channelRef: ctx.callSid,
+    });
+  } catch (err) {
+    console.warn(
+      "[voice] session log failed:",
+      err instanceof Error ? err.message : err,
+    );
+  }
   return { opening, voiceId: practice.receptionVoiceId ?? null };
+}
+
+// Call end (Twilio stop): close the session row. A call that reached no
+// outcome is recorded as abandoned; an outcome already stamped is kept.
+export async function closeVoiceCall(ctx: VoiceCallContext): Promise<void> {
+  await endReceptionSession({
+    practiceId: ctx.practiceId,
+    channel: "voice",
+    channelRef: ctx.callSid,
+  });
 }
 
 export type VoiceUtteranceResult = {
@@ -142,6 +174,17 @@ export async function handleVoiceUtterance(
       }
     }
     // Spoken 112 redirect — repeated on replays, like WhatsApp.
+    try {
+      await logReceptionSession({
+        practiceId: ctx.practiceId,
+        channel: "voice",
+        fromPhone: ctx.callerPhone,
+        channelRef: ctx.callSid,
+        outcome: "escalated_urgent",
+      });
+    } catch {
+      // telemetry only
+    }
     return { reply: EMERGENCY_RESPONSE_RO, urgent: true };
   }
   if (recorded.duplicate) return { reply: null, urgent: false };
@@ -164,8 +207,20 @@ export async function handleVoiceUtterance(
     return { reply: confirmed, urgent: false };
   }
 
+  // The open session id rides into the agent so staged actions carry it and
+  // the commit can stamp the session outcome (booked/rescheduled/cancelled).
+  const sessionId = await currentSessionId({
+    practiceId: ctx.practiceId,
+    channel: "voice",
+    channelRef: ctx.callSid,
+  }).catch(() => null);
+
   const reply = await runReceptionAgent(
-    { practiceId: ctx.practiceId, conversationId: recorded.conversationId },
+    {
+      practiceId: ctx.practiceId,
+      conversationId: recorded.conversationId,
+      sessionId,
+    },
     { runClaudeFn: deps.runClaudeFn, systemExtra: VOICE_SYSTEM_ADDENDUM },
   );
   return { reply, urgent: false };

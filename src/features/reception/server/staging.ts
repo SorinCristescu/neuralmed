@@ -8,6 +8,7 @@ import {
   rescheduleAppointmentForContext,
 } from "@/features/schedule/server/appointments";
 import { hashCaller } from "@/features/reception/server/telephony";
+import { stampSessionOutcome } from "@/features/reception/server/sessionLog";
 import type { PracticeContext } from "@/lib/auth/context";
 import { APP_TIMEZONE } from "@/lib/datetime";
 import { db1 } from "@/lib/db/tier1/client";
@@ -40,6 +41,9 @@ export type BookingPayload = {
   physicianId: string;
   startsAt: string;
   patientName: string;
+  /** Set only after server-side returning-patient verification (agent.ts):
+   *  commit books against this existing record instead of a fresh stub. */
+  linkPatientId?: string;
 };
 export type ReschedulePayload = { appointmentId: string; startsAt: string };
 export type CancellationPayload = { appointmentId: string; reason?: string };
@@ -149,6 +153,30 @@ export async function commitStagedAction(params: {
     };
   }
 
+  // G10 write rate limit: more than a few committed calendar writes from one
+  // caller in an hour is not a patient managing their appointments, it is
+  // abuse or a loop — hand the caller to a human instead of executing.
+  // Deterministic and server-side; the prompt never gets a vote.
+  const WRITE_LIMIT_PER_HOUR = 3;
+  const [recent] = (await db1
+    .select({ count: sql<number>`count(*)::int` })
+    .from(stagedAction)
+    .where(
+      and(
+        eq(stagedAction.practiceId, params.ctx.practiceId),
+        eq(stagedAction.patientPhoneHash, hashCaller(params.patientPhone)),
+        sql`${stagedAction.committedAt} > now() - interval '1 hour'`,
+      ),
+    )) as { count: number }[];
+  if ((recent?.count ?? 0) >= WRITE_LIMIT_PER_HOUR) {
+    return {
+      ok: false,
+      error:
+        "Pentru siguranță, alte modificări în această oră se fac doar cu un " +
+        "coleg de la recepție — anunțați pacientul și apelați handoff.",
+    };
+  }
+
   // Claim the row FIRST: a single conditional update makes double-commit
   // impossible even if the model calls commit twice (or two turns race),
   // which matters because the side effect is a real appointment.
@@ -169,11 +197,13 @@ export async function commitStagedAction(params: {
       kind: stagedAction.kind,
       payload: stagedAction.payload,
       summary: stagedAction.summary,
+      sessionId: stagedAction.sessionId,
     })) as {
     id: string;
     kind: StageKind;
     payload: Record<string, unknown>;
     summary: string;
+    sessionId: string | null;
   }[];
 
   if (claimed.length === 0) {
@@ -195,6 +225,23 @@ export async function commitStagedAction(params: {
       .where(eq(stagedAction.id, row.id));
   };
 
+  // Session outcome, best-effort: the appointment is the durable record, the
+  // session row is telemetry — a stamp failure must never unwind a commit.
+  const stampOutcome = async (
+    outcome: "booked" | "rescheduled" | "cancelled",
+    appointmentId: string | null,
+  ) => {
+    if (!row.sessionId) return;
+    try {
+      await stampSessionOutcome({ sessionId: row.sessionId, outcome, appointmentId });
+    } catch (err) {
+      console.warn(
+        "[staging] session outcome stamp failed:",
+        err instanceof Error ? err.message : err,
+      );
+    }
+  };
+
   try {
     if (row.kind === "booking") {
       const p = row.payload as unknown as BookingPayload;
@@ -203,7 +250,11 @@ export async function commitStagedAction(params: {
         physicianId: p.physicianId,
         startsAt: p.startsAt,
         // The phone is NEVER model-supplied — it is the channel identity.
-        patient: { name: p.patientName, phone: params.patientPhone },
+        patient: {
+          name: p.patientName,
+          phone: params.patientPhone,
+          verifiedPatientId: p.linkPatientId,
+        },
         channel: params.channel ?? "whatsapp",
       });
       if (!("ok" in result) || !result.ok) {
@@ -214,6 +265,7 @@ export async function commitStagedAction(params: {
         .update(stagedAction)
         .set({ appointmentId: result.appointmentId })
         .where(eq(stagedAction.id, row.id));
+      await stampOutcome("booked", result.appointmentId);
       return {
         ok: true,
         kind: "booking",
@@ -236,6 +288,7 @@ export async function commitStagedAction(params: {
         .update(stagedAction)
         .set({ appointmentId: p.appointmentId })
         .where(eq(stagedAction.id, row.id));
+      await stampOutcome("rescheduled", p.appointmentId);
       return {
         ok: true,
         kind: "reschedule",
@@ -252,6 +305,7 @@ export async function commitStagedAction(params: {
       await release();
       return { ok: false, error: result.error.message };
     }
+    await stampOutcome("cancelled", p.appointmentId);
     return { ok: true, kind: "cancellation", appointmentId: p.appointmentId, summary: row.summary };
   } catch (err) {
     await release();

@@ -4,6 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
 import {
+  closeVoiceCall,
   handleVoiceUtterance,
   openVoiceCall,
 } from "@/features/reception/server/voiceAgent";
@@ -20,6 +21,12 @@ import { recordVoiceUsage } from "@/lib/voice/usage";
 const bodySchema = z.discriminatedUnion("event", [
   z.object({
     event: z.literal("start"),
+    practiceId: z.uuid(),
+    callSid: z.string().min(10).max(64),
+    callerPhone: z.string().min(5).max(32),
+  }),
+  z.object({
+    event: z.literal("end"),
     practiceId: z.uuid(),
     callSid: z.string().min(10).max(64),
     callerPhone: z.string().min(5).max(32),
@@ -89,6 +96,12 @@ export async function POST(request: NextRequest) {
         // The relay caches this for the whole call — see turn.ts.
         voiceId: opened?.voiceId ?? null,
       });
+    }
+    if (input.event === "end") {
+      // Close the session row: ended_at, and 'abandoned' if no outcome was
+      // ever reached. Nothing is spoken — the caller already hung up.
+      await closeVoiceCall(ctx);
+      return NextResponse.json({ reply: null });
     }
     const result = await handleVoiceUtterance(ctx, {
       transcript: input.transcript,

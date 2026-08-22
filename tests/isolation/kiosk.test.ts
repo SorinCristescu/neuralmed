@@ -256,6 +256,59 @@ describe("W11 — kiosk hand-over", () => {
     expect(allowed.ok).toBe(true);
   });
 
+  it("🔴 completing on the tablet STORES the answers, not just a status", async () => {
+    // Before this the kiosk flipped form_assignment.status and stored nothing:
+    // a form "completed" at the cabinet left no answers, so a declared allergy
+    // filled in the waiting room never reached the prescribing surface.
+    const s = await bookFor("Ana Tabletă", "+40740222777");
+    const opened = await openSession(ctx, {
+      deviceId,
+      patientId: s.patientId,
+      appointmentId: s.appointmentId,
+    });
+    expect(opened.ok).toBe(true);
+    if (!opened.ok) return;
+
+    const exposed = await assignmentsForSession(practiceId, opened.session.sessionId);
+    const consent = exposed.find((a) => a.isConsent);
+    expect(consent).toBeDefined();
+
+    const done = await completeAssignment(practiceId, {
+      sessionId: opened.session.sessionId,
+      assignmentId: consent!.id,
+      completedBy: "patient",
+      values: { camp: "da" }, // matches this suite's SCHEMA fixture
+    });
+    expect(done.ok, JSON.stringify(done)).toBe(true);
+
+    const answers = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select responses from tier2.intake_responses
+        where assignment_ref = ${consent!.id}
+      `)) as unknown as { responses: Record<string, unknown> }[],
+    );
+    expect(answers).toHaveLength(1);
+
+    // And a consent assignment produces the CONSENT RECORD — method
+    // 'in_office', because the patient signed on a cabinet device at the desk.
+    const consents = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select kind, method, collected_by from tier2.consents
+        where patient_id = ${s.patientId}
+      `)) as unknown as {
+        kind: string;
+        method: string;
+        collected_by: string | null;
+      }[],
+    );
+    expect(consents).toHaveLength(1);
+    expect(consents[0].method).toBe("in_office");
+    // collected_by stays NULL: nobody TOOK this consent, the patient gave it.
+    // The session's opened_by already records who was accountable for handing
+    // the tablet over.
+    expect(consents[0].collected_by).toBeNull();
+  });
+
   it("🔴 the DATABASE refuses it too, not just the application", async () => {
     // Two layers, because this is the rule most likely to be routed around by
     // a future code path that does not go through completeAssignment.

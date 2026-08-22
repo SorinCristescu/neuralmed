@@ -15,10 +15,13 @@ import { OrgOnboarding } from "./org-onboarding";
 
 export const metadata = { title: "Azi" };
 
-// Physician home (TASK-043, PRD § Dashboard / Review Queue): main column is
-// the oldest-first draft review queue (the magic-moment list), right rail is
-// today's schedule + tasks. Non-physicians get an empty clinical queue (the
-// action returns no clinical content for them) plus the same rail.
+// Physician home (TASK-043, PRD § Dashboard / Review Queue): the left column
+// is the day's work in the order it happens — today's appointments, then the
+// oldest-first draft review queue (the magic-moment list), then the front
+// desk's outstanding paperwork. The right rail carries what is asked OF the
+// user (the feedback prompt) and collapses when there is nothing to ask.
+// Non-physicians get an empty clinical queue (the action returns no clinical
+// content for them) in place of the review queue.
 export default async function DashboardPage() {
   const { orgId } = await auth();
   if (!orgId) {
@@ -73,11 +76,14 @@ export default async function DashboardPage() {
       : new Map();
   return (
     <main className="flex flex-1 flex-col overflow-y-auto">
-      <div className="grid max-w-6xl gap-8 p-8 lg:grid-cols-2">
+      {/* One column when the rail is empty: a half-width work column beside
+          dead space reads as a page that failed to load. */}
+      <div
+        className={`grid max-w-6xl gap-8 p-8 ${
+          feedbackMilestone ? "lg:grid-cols-2" : "lg:max-w-3xl"
+        }`}
+      >
         <div className="grid content-start gap-4">
-          {/* 30/90-day structured feedback (TASK-097). */}
-          {feedbackMilestone && <FeedbackCard milestone={feedbackMilestone} />}
-
           {/* Today's schedule leads the page: it is what the practice is
               actually doing right now, and every card opens the record the
               consultation starts from. */}
@@ -99,6 +105,27 @@ export default async function DashboardPage() {
             )}
           </section>
 
+          {/* Drafts owed after clinic, directly under the day that produced
+              them — the two halves of "what do I still have to do today"
+              read as one column instead of facing each other. */}
+          {!queue.ok ? (
+            <div className="border border-warning bg-warning/10 p-4 text-sm text-foreground">
+              {queue.error.message} Reîncărcați pagina pentru a reîncerca.
+            </div>
+          ) : queue.data.isPhysician ? (
+            <ReviewQueue items={queue.data.items} now={now} />
+          ) : (
+            // Assistant/admin: no clinical content, no consultation-framed copy.
+            <div className="grid gap-2 border border-border-muted bg-surface-card p-8">
+              <p className="text-sm text-foreground">
+                Panoul de lucru al cabinetului.
+              </p>
+              <p className="text-sm text-muted-foreground">
+                Coada de revizuire a schițelor este vizibilă medicilor.
+              </p>
+            </div>
+          )}
+
           {/* W9 — the front desk's worklist. Only the appointments with
               something outstanding, because that is the list a receptionist
               works through; the full day is the panel above. Hidden from a
@@ -117,26 +144,11 @@ export default async function DashboardPage() {
           )}
         </div>
 
-        {/* Drafts waiting on the physician sit in the rail — work owed after
-            clinic, beside the day that is still running. */}
+        {/* The rail carries what is asked OF the user rather than owed BY
+            them — today only the 30/90-day feedback prompt (TASK-097), so
+            the rail is empty until a milestone comes due. */}
         <aside className="grid content-start gap-4">
-          {!queue.ok ? (
-            <div className="border border-warning bg-warning/10 p-4 text-sm text-foreground">
-              {queue.error.message} Reîncărcați pagina pentru a reîncerca.
-            </div>
-          ) : queue.data.isPhysician ? (
-            <ReviewQueue items={queue.data.items} now={now} />
-          ) : (
-            // Assistant/admin: no clinical content, no consultation-framed copy.
-            <div className="grid gap-2 border border-border-muted bg-surface-card p-8">
-              <p className="text-sm text-foreground">
-                Panoul de lucru al cabinetului.
-              </p>
-              <p className="text-sm text-muted-foreground">
-                Coada de revizuire a schițelor este vizibilă medicilor.
-              </p>
-            </div>
-          )}
+          {feedbackMilestone && <FeedbackCard milestone={feedbackMilestone} />}
         </aside>
       </div>
     </main>

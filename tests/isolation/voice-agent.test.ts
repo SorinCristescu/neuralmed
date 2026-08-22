@@ -76,7 +76,10 @@ describe("voice agent (TASK-074)", () => {
   it("call start speaks the self-identification opening and stamps transparency", async () => {
     const s = await seed();
     const opened = await openVoiceCall(s.ctx);
-    expect(opened?.opening).toContain("asistentul virtual");
+    expect(opened?.opening).toContain("asistentul vocal");
+    // GDPR art. 13: the processing disclosure is spoken before any caller
+    // words are processed (reception-flow audit, spec G8).
+    expect(opened?.opening).toContain("procesat automat");
     expect(opened?.opening).toContain("Cabinet Voce");
 
     const [thread] = await readThread(s.staffCtx, s.phone);

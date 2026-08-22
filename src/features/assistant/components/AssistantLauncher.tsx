@@ -13,15 +13,19 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
-// One string for both the tooltip and the button's accessible name.
-const LAUNCHER_HINT = "Deschide o conversație cu Meda";
+// One string for both the tooltip and the button's accessible name. The
+// member names their own assistant (config.assistantName) — the hint follows
+// that name rather than hard-coding one, so the button and the greeting the
+// panel opens with refer to the same assistant.
+const launcherHint = (assistantName: string) =>
+  `Deschide o conversație cu ${assistantName}`;
 
 // Persistent assistant launcher (TASK-102): a floating button mounted in the
 // (practice) layout for physicians, so the assistant is reachable from every
 // page. When the member chose continuous mode (TASK-106), the on-device wake
 // engine arms alongside it — a wake opens the panel.
 //
-// The button wears Meddo — the same MorphingLogo that plays the character on
+// The button wears the NeuralMed mark — the same MorphingLogo that plays the character on
 // the landing page, so the assistant has one face across the product. Here it
 // rests on the mark's first frame and animates only on hover (startAnimation),
 // so no clinical page carries a permanently moving object in its corner.
@@ -54,6 +58,11 @@ export function AssistantLauncher() {
     };
   }, []);
 
+  // The config arrives a tick after mount and the button works before then,
+  // so the fallback is the generic noun — never a guessed name, which would
+  // flash a different assistant's name and then rename itself.
+  const hint = launcherHint(config?.assistantName ?? "asistentul");
+
   return (
     <>
       {config?.activationMode === "continuous" && (
@@ -81,7 +90,7 @@ export function AssistantLauncher() {
             onBlur={() => setHovered(false)}
             // The label matches the tooltip, so pointer and screen-reader users
             // are told the same thing rather than two different things.
-            aria-label={open ? "Închide asistentul" : LAUNCHER_HINT}
+            aria-label={open ? "Închide asistentul" : hint}
             className="fixed bottom-4 right-4 z-50 flex h-12 w-12 items-center justify-center border border-primary bg-primary text-white shadow-md transition-colors hover:bg-primary-strong"
           >
             {open ? (
@@ -105,7 +114,7 @@ export function AssistantLauncher() {
             open — the panel itself is the answer to "what is this". */}
         {!open && (
           <TooltipContent side="left" sideOffset={8}>
-            {LAUNCHER_HINT}
+            {hint}
           </TooltipContent>
         )}
       </Tooltip>

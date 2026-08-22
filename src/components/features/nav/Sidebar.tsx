@@ -2,7 +2,6 @@
 
 import React from "react";
 import Link from "next/link";
-import Image from "next/image";
 
 import { SidebarNav, type NavCaps } from "@/components/features/nav/SidebarNav";
 import { UserCard } from "@/components/features/user/user-card";
@@ -12,6 +11,7 @@ import {
   SidebarFooter,
   SidebarHeader,
 } from "@/components/ui/sidebar";
+import { BrandLock } from "@/components/brand/brand-lock";
 import { MorphingLogo } from "@/components/brand/morphing-logo";
 
 export type { NavCaps };
@@ -31,31 +31,7 @@ export function Sidebar({ caps }: { caps: NavCaps }) {
         {/* Wordmark expanded (440×91 source; use logo-simple.svg 392×48 at
             160×20 if the borderless variant is preferred); square mark
             (91×91) on the collapsed icon rail. */}
-        <Link
-          href="/"
-          onMouseEnter={() => setHovered(true)}
-          onMouseLeave={() => setHovered(false)}
-          onFocus={() => setHovered(true)}
-          onBlur={() => setHovered(false)}
-          className="flex items-center gap-2 group-data-[collapsible=icon]:hidden"
-        >
-          <div className="flex h-9 w-9 items-center justify-center bg-primary">
-            <MorphingLogo
-              size={24}
-              color="#ffffff"
-              startAnimation={hovered}
-              className="block"
-            />
-          </div>
-
-          <Image
-            src="/assets/logo-wordmark-black.svg"
-            alt="NeuralMed"
-            width={125}
-            height={30}
-            priority
-          />
-        </Link>
+        <BrandLock className="group-data-[collapsible=icon]:hidden" />
 
         <Link
           href="/"

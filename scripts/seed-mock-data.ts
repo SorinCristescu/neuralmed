@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 
+import { STARTERS } from "@/features/forms/starters";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithPracticeContext, type Tier2Tx } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
@@ -248,9 +249,14 @@ async function main() {
 
   // ── Step 3: form templates + published versions ──────────────────────────
   async function upsertFormTemplate(input: {
-    kind: "clinical_note" | "previsit_intake";
+    kind: "clinical_note" | "previsit_intake" | "consent";
     name: string;
     schema: unknown;
+    /** Records which starter this template was forked from. The assignment
+     *  engine resolves consents BY STARTER KEY, and the link surface derives
+     *  the consent kind from it — a consent template without one is invisible
+     *  to both. */
+    starterKey?: string;
   }): Promise<{ templateId: string; versionId: string }> {
     let template = await db1.query.formTemplates.findFirst({
       where: and(
@@ -267,7 +273,8 @@ async function main() {
           name: input.name,
           status: "active",
           currentVersion: 1,
-          source: "builder",
+          source: input.starterKey ? "starter_template" : "builder",
+          sourceStarterKey: input.starterKey,
         })
         .returning();
       template = row;
@@ -332,6 +339,27 @@ async function main() {
       ],
     },
   });
+
+  // The consent + intake forms the ASSIGNMENT ENGINE resolves (0069). Without
+  // published versions of these, every booking mints an invitation with zero
+  // forms behind it — the practice sees "nothing outstanding" for a patient who
+  // has signed nothing. Seeded from the vetted starters so the legal core is
+  // the reviewed wording, not something written here.
+  for (const key of [
+    "consent_gdpr_contact",
+    "consent_gdpr_health_data",
+    "consent_audio_recording",
+    "intake_generic",
+  ] as const) {
+    const starter = STARTERS[key];
+    if (!starter) continue;
+    await upsertFormTemplate({
+      kind: starter.kind as "previsit_intake" | "consent",
+      name: starter.name,
+      schema: starter.schema,
+      starterKey: key,
+    });
+  }
 
   // ── Step 4: visit types ────────────────────────────────────────────────────
   const visitTypeDefs = [

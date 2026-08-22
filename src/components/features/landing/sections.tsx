@@ -1,9 +1,5 @@
 import * as React from "react";
-import Image from "next/image";
-import Link from "next/link";
-import { Moon, Sun } from "lucide-react";
 
-import { useTheme, type Theme } from "@/components/theme-provider";
 import {
   ActDiagram,
   AlwaysDiagram,
@@ -13,13 +9,13 @@ import {
   PaperDiagram,
   ScribeDiagram,
 } from "./diagrams";
-import { setLandingLang, useLandingLang } from "./lang-store";
+import { useLandingLang } from "./lang-store";
 import { ArrowLink, Bi, DiagramFrame, SectionChip, Stat } from "./primitives";
 import { NARRATOR, type NarratedSectionId } from "./voice-lines";
 
 // The landing's 12 screens + chrome, copy verbatim from the design artifact
-// (Meddo Landing.dc.html — RO primary, EN secondary). The page speaks as
-// Meddo applying for a job: hero, what-I'm-not FIRST (brand: honesty before
+// (NeuralMed Landing.dc.html — RO primary, EN secondary). The page speaks as
+// NeuralMed applying for a job: hero, what-I'm-not FIRST (brand: honesty before
 // capability), six capability screens, cost, references, salary (pricing),
 // and the closing "name me" hire moment. Animation hooks (data-reveal /
 // data-split / data-rv) are consumed by motion.ts.
@@ -72,8 +68,8 @@ export function HeroSection({ onToggleSound }: { onToggleSound: () => void }) {
       <div data-rv className="relative z-2 mb-6.5">
         <SectionChip
           number="01"
-          labelRo="Ai nevoie de un asitent?"
-          labelEn="Application"
+          labelRo="Asistent virtual"
+          labelEn="Virtual assistant"
         />
       </div>
       <div className="relative mb-2 flex items-center justify-center">
@@ -122,7 +118,7 @@ export function HeroSection({ onToggleSound }: { onToggleSound: () => void }) {
       </p>
       <div data-rv className="flex flex-col items-center gap-6.5">
         <div className="flex flex-wrap items-center justify-center gap-3">
-          <ArrowLink href="/demo" variant="primary" className="px-4.5 py-3">
+          <ArrowLink href="/contact#demo" variant="primary" className="px-4.5 py-3">
             <Bi ro="Programează demo" en="Book a demo" />
           </ArrowLink>
           <button
@@ -666,7 +662,7 @@ export function HireSection({
         <ArrowLink href="/sign-up" className="h-13 px-6">
           <Bi ro="Angajează-mă" en="Hire me" />
         </ArrowLink>
-        <ArrowLink href="/demo" variant="ghost" className="ml-3 h-13 px-6">
+        <ArrowLink href="/contact#demo" variant="ghost" className="ml-3 h-13 px-6">
           <Bi ro="Programează demo" en="Book a demo" />
         </ArrowLink>
       </div>
@@ -709,205 +705,5 @@ export function HireSection({
         />
       </p>
     </section>
-  );
-}
-
-// ── Chrome ───────────────────────────────────────────────────────────────────
-
-// RO/EN switch — lives in the footer (moved out of the nav per founder
-// request). `onDark` restyles it for the dark footer while keeping the same
-// square, ink-bordered language.
-export function LanguageToggle({ onDark = false }: { onDark?: boolean }) {
-  const lang = useLandingLang();
-  const border = onDark ? "border-[#3d3b3b]" : "border-(--lp-line)";
-  return (
-    <div className={`flex border ${border}`}>
-      {(["ro", "en"] as const).map((l) => (
-        <button
-          key={l}
-          type="button"
-          onClick={() => setLandingLang(l)}
-          aria-pressed={lang === l}
-          aria-label={l === "ro" ? "Română" : "English"}
-          className={`cursor-pointer px-3 py-1.75 font-mono text-[11px] tracking-[0.04em] uppercase transition-colors duration-150 ${
-            l === "en" ? `border-l ${border}` : ""
-          } ${
-            lang === l
-              ? onDark
-                ? "bg-(--lp-surface) text-(--lp-ink)"
-                : "bg-ink text-white"
-              : onDark
-                ? "bg-transparent text-(--lp-faint) hover:bg-[#2c2c2c]"
-                : "bg-transparent text-(--lp-ink) hover:bg-(--lp-panel)"
-          }`}
-        >
-          {l}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-// Theme unknown until hydration — render nothing server-side so the active
-// state never mismatches (repo convention, see user/preferences.tsx).
-function useMounted() {
-  return React.useSyncExternalStore(
-    () => () => {},
-    () => true,
-    () => false,
-  );
-}
-
-// Light/dark switch — sits beside the language toggle in the footer. It
-// writes the app-wide preference (theme-provider toggles `.dark` on <html>),
-// which now restyles the landing itself via its --lp-* palette AND carries
-// into the practice UI after sign-in. Mirrors LanguageToggle's square,
-// ink-bordered layout with Sun/Moon icons.
-export function ThemeToggle({ onDark = false }: { onDark?: boolean }) {
-  const { theme, setTheme } = useTheme();
-  const mounted = useMounted();
-  const border = onDark ? "border-[#3d3b3b]" : "border-(--lp-line)";
-  const options = [
-    { value: "light" as Theme, label: "Luminos", icon: Sun },
-    { value: "dark" as Theme, label: "Întunecat", icon: Moon },
-  ];
-  return (
-    <div className={`flex border ${border}`}>
-      {options.map(({ value, label, icon: Icon }, i) => {
-        const active = mounted && theme === value;
-        return (
-          <button
-            key={value}
-            type="button"
-            onClick={() => setTheme(value)}
-            aria-pressed={active}
-            aria-label={label}
-            className={`flex cursor-pointer items-center px-3 py-2 transition-colors duration-150 ${
-              i === 1 ? `border-l ${border}` : ""
-            } ${
-              active
-                ? onDark
-                  ? "bg-(--lp-surface) text-(--lp-ink)"
-                  : "bg-ink text-white"
-                : onDark
-                  ? "bg-transparent text-(--lp-faint) hover:bg-[#2c2c2c]"
-                  : "bg-transparent text-(--lp-ink) hover:bg-(--lp-panel)"
-            }`}
-          >
-            <Icon className="size-3.5" />
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-export function LandingNav() {
-  return (
-    <nav className="fixed top-0 right-0 left-0 z-100 box-border flex h-16 items-center justify-between gap-4 border-b border-(--lp-hairline) bg-(--lp-nav) px-8 backdrop-blur-xl">
-      <a href="#s-intro" className="flex items-center">
-        <Image
-          src="/assets/logo-wordmark.svg"
-          alt="NeuralMed"
-          width={140}
-          height={26}
-          preload
-        />
-      </a>
-      <div className="max-md:hidden items-center gap-7 font-mono text-xs tracking-[0.04em] uppercase md:flex">
-        <a href="#s-not" className="px-0.5 py-1 text-(--lp-ink) hover:bg-(--lp-panel)">
-          <Bi ro="Ce nu sunt" en="About me" />
-        </a>
-        <a
-          href="#s-journey"
-          className="px-0.5 py-1 text-(--lp-ink) hover:bg-(--lp-panel)"
-        >
-          <Bi ro="Ce știu să fac" en="What I can do" />
-        </a>
-        <a
-          href="#s-pricing"
-          className="px-0.5 py-1 text-(--lp-ink) hover:bg-(--lp-panel)"
-        >
-          <Bi ro="Salariul meu" en="My salary" />
-        </a>
-      </div>
-      <div className="flex items-center gap-2">
-        <ArrowLink href="/demo" variant="ghost" className="px-4 py-2">
-          <Bi ro="Programează demo" en="Book a demo" />
-        </ArrowLink>
-        <ArrowLink href="/sign-in" className="px-4 py-2">
-          <Bi ro="Autentifica-te" en="Sign in" />
-        </ArrowLink>
-      </div>
-    </nav>
-  );
-}
-
-export function LandingFooter() {
-  return (
-    <footer className="bg-ink px-8 pt-16 pb-10">
-      <div className="mx-auto max-w-300">
-        <div className="flex flex-wrap items-start justify-between gap-8 border-b border-[#3d3b3b] pb-10">
-          <div>
-            <Image
-              src="/assets/logo-wordmark.svg"
-              alt="NeuralMed"
-              width={140}
-              height={26}
-              className="mb-4"
-            />
-            <p className="max-w-85 font-mono text-xs leading-relaxed text-(--lp-faint)">
-              <Bi
-                ro="Mai mult timp cu pacientul."
-                en="More time with the patient."
-              />
-            </p>
-          </div>
-          <div className="flex gap-16 font-mono text-[11px] tracking-wider uppercase">
-            <div className="flex flex-col gap-2.5">
-              <span className="text-(--lp-muted)">
-                <Bi ro="Produs" en="Product" />
-              </span>
-              <a href="#s-scribe" className="text-white hover:underline">
-                Scrib AI
-              </a>
-              <a href="#s-always" className="text-white hover:underline">
-                <Bi ro="Recepție" en="Reception" />
-              </a>
-              <a href="#s-journey" className="text-white hover:underline">
-                Recall
-              </a>
-              <a href="#s-paper" className="text-white hover:underline">
-                <Bi ro="Raportare" en="Billing" />
-              </a>
-            </div>
-            <div className="flex flex-col gap-2.5">
-              <span className="text-(--lp-muted)">
-                <Bi ro="Companie" en="Company" />
-              </span>
-              <a href="#s-hire" className="text-white hover:underline">
-                Contact
-              </a>
-              <Link href="/sign-in" className="text-white hover:underline">
-                <Bi ro="Autentificare" en="Sign in" />
-              </Link>
-            </div>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-6 font-mono text-[10px] tracking-wider uppercase text-(--lp-muted)">
-          <span className="max-w-125">
-            <Bi
-              ro="Meddo este un asistent automat. Decizia clinică aparține, întotdeauna, medicului."
-              en="Meddo is an automated assistant. The clinical decision always belongs to the physician."
-            />
-          </span>
-          <div className="flex items-center gap-4">
-            <ThemeToggle onDark />
-            <LanguageToggle onDark />
-            <span>© 2026 NEURALMED</span>
-          </div>
-        </div>
-      </div>
-    </footer>
   );
 }

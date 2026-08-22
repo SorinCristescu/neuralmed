@@ -4,6 +4,7 @@ import { DrawSVGPlugin } from "gsap/DrawSVGPlugin";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 
+import { applyReveals, EASE } from "@/components/features/marketing/motion";
 import { createLandingAudio, type LandingAudio } from "./audio";
 
 // The landing's scroll choreography, per docs/…/gsap-spec.md: SplitText
@@ -19,8 +20,7 @@ import { createLandingAudio, type LandingAudio } from "./audio";
 // recipe would leave the character glued to the viewport while the hero
 // text scrolls. Same easing, same curve, same thresholds as the artifact.
 
-const NAMES = ["Meddo", "Ava", "Ioana", "Alex"];
-const EASE = "power3.out";
+const NAMES = ["NeuralMed", "Ava", "Ioana", "Alex"];
 
 type MotionControls = {
   // Pulse the voice bars for `ms` (no-op while sound is on — Ava's real audio
@@ -105,81 +105,9 @@ export function useLandingMotion(
     });
 
     const ctx = gsap.context(() => {
-      // ── Copy reveals (spec § 2) ─────────────────────────────────────────
-      if (!reduced) {
-        root.querySelectorAll<HTMLElement>("[data-split]").forEach((el) => {
-          // Split each language span separately; words survive RO
-          // diacritics (never chars mid-word). The .name-cycle span is
-          // preserved whole as its own word unit — the cycle animates its
-          // inner chars independently.
-          const targets = el.querySelectorAll(":scope > [data-l]");
-          const split = new SplitText(
-            targets.length ? targets : el,
-            { type: "words" },
-          );
-          splits.push(split);
-          gsap.from(split.words, {
-            y: 20,
-            opacity: 0,
-            duration: 0.65,
-            ease: EASE,
-            stagger: 0.04,
-            scrollTrigger: { trigger: el, start: "top 84%", once: true },
-          });
-        });
-
-        root.querySelectorAll<HTMLElement>("[data-reveal]").forEach((sec) => {
-          const rvs = sec.querySelectorAll("[data-rv]");
-          if (rvs.length) {
-            gsap.from(rvs, {
-              y: 20,
-              opacity: 0,
-              duration: 0.65,
-              ease: EASE,
-              stagger: 0.04,
-              scrollTrigger: { trigger: sec, start: "top 84%", once: true },
-            });
-          }
-
-          // ── Diagram choreography (spec § 3): pops in DOM order, bars
-          //    grow from the baseline, strokes draw sequentially. ─────────
-          const pops = sec.querySelectorAll("[data-pop]");
-          const grows = sec.querySelectorAll("[data-grow]");
-          const draws = sec.querySelectorAll("[data-draw]");
-          if (pops.length || grows.length || draws.length) {
-            const st = { trigger: sec, start: "top 80%", once: true } as const;
-            if (pops.length) {
-              gsap.from(pops, {
-                y: 20,
-                opacity: 0,
-                duration: 0.65,
-                ease: EASE,
-                stagger: 0.04,
-                scrollTrigger: st,
-              });
-            }
-            if (grows.length) {
-              gsap.from(grows, {
-                scaleY: 0,
-                transformOrigin: "50% 100%",
-                duration: 0.65,
-                ease: EASE,
-                stagger: 0.12,
-                scrollTrigger: st,
-              });
-            }
-            draws.forEach((d, i) => {
-              gsap.from(d, {
-                drawSVG: "0%",
-                duration: 1.15,
-                ease: "power1.out",
-                delay: 0.25 + i * 0.2,
-                scrollTrigger: st,
-              });
-            });
-          }
-        });
-      }
+      // ── Copy reveals + diagram choreography (spec § 2–3): shared with
+      //    every marketing page (marketing/motion.ts). ───────────────────
+      if (!reduced) applyReveals(root, splits);
 
       // ── Narrator dock (spec § 4) ────────────────────────────────────────
       const narrRo = root.querySelector("#narr-ro");

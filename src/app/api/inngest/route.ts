@@ -14,6 +14,7 @@ import { recallInactivePatients } from "@/inngest/recall-inactive-patients";
 import { reconcileReceptionNumbersFn } from "@/inngest/reconcile-reception-numbers";
 import { platformRollup } from "@/inngest/platform-rollup";
 import { sendFollowups } from "@/inngest/send-followups";
+import { sendInvitations } from "@/inngest/send-invitations";
 import { checkMedicinesStaleness } from "@/inngest/check-medicines-staleness";
 import { syncAnmdmr } from "@/inngest/sync-anmdmr";
 import { syncRcp } from "@/inngest/sync-rcp";
@@ -34,6 +35,7 @@ export const { GET, POST, PUT } = serve({
     platformRollup,
     sendReminders,
     sendFollowups,
+    sendInvitations,
     classifyFollowupResponseFn,
     generateInvoices,
     monthlyReport,

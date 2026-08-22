@@ -12,6 +12,7 @@
     "gen:voice": "node --env-file=.env.local --import tsx scripts/generate-voice.ts",
     "seed:mock": "node --env-file=.env.local --import tsx scripts/seed-mock-data.ts",
     "q": "node --env-file=.env.local --import tsx scripts/q.ts",
+    "twilio:sync": "node --env-file=.env.local --import tsx scripts/twilio-sync.ts",
     "backfill:user-accounts": "node --env-file=.env.local --import tsx scripts/backfill-user-accounts.ts",
     "voice:relay": "node --env-file=.env.local --import tsx services/voice-relay/index.ts",
     "db:studio": "node --env-file=.env.local ./node_modules/drizzle-kit/bin.cjs studio"
@@ -50,6 +51,7 @@
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "react-hook-form": "^7.81.0",
+    "recharts": "^3.10.1",
     "server-only": "^0.0.1",
     "shadcn": "^4.13.0",
     "sonner": "^2.0.7",

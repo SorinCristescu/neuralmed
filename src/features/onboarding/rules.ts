@@ -84,7 +84,10 @@ export type EngineResult = {
 };
 
 /** The consent kinds tier2.consents recognises, and their starter keys. */
-const CONSENT_TEMPLATES: Record<string, string> = {
+// Exported: the LINK surface has to write tier2.consents with the same kind the
+// engine used to decide the assignment. Deriving it from the form's fields
+// instead would break the moment a practice edits or renames one.
+export const CONSENT_TEMPLATES: Record<string, string> = {
   gdpr_contact: "consent_gdpr_contact",
   gdpr_health_data: "consent_gdpr_health_data",
   audio_recording: "consent_audio_recording",

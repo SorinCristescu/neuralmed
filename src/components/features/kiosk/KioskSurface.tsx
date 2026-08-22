@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { FormRenderer } from "@/components/features/form-renderer/FormRenderer";
 import { NMButton } from "@/components/nm/button";
 import { NMField, NMInput } from "@/components/nm/input";
 import {
@@ -32,6 +33,7 @@ export function KioskSurface({ initial }: { initial: KioskState }) {
   const [state, setState] = React.useState<KioskState>(initial);
   const [token, setToken] = React.useState("");
   const [pending, setPending] = React.useState(false);
+  const [active, setActive] = React.useState<string | null>(null);
   const lastBeat = React.useRef(0);
 
   // ── The poll. Reads only; never touches the session. ──────────────────────
@@ -75,12 +77,17 @@ export function KioskSurface({ initial }: { initial: KioskState }) {
     }
   }
 
-  async function handleComplete(assignmentId: string, isConsent: boolean) {
+  async function handleComplete(
+    assignmentId: string,
+    isConsent: boolean,
+    values: Record<string, unknown>,
+  ) {
     if (pending) return;
     setPending(true);
     try {
       const result = await completeForm({
         assignmentId,
+        values,
         // 🔴 Always "patient" from this button. §6.5: assisted completion never
         // applies to consent, and the tablet has no way to prove who is
         // holding it — so it never claims staff assistance on its own.
@@ -93,6 +100,7 @@ export function KioskSurface({ initial }: { initial: KioskState }) {
       notify.success(
         isConsent ? "Consimțământul a fost înregistrat." : "Formular completat.",
       );
+      setActive(null);
       const next = await kioskPoll().catch(() => null);
       if (next) setState(next);
     } finally {
@@ -164,6 +172,47 @@ export function KioskSurface({ initial }: { initial: KioskState }) {
 
   // ── Live ──────────────────────────────────────────────────────────────────
   const minutes = Math.ceil(state.secondsLeft / 60);
+  const openForm = state.forms.find((f) => f.id === active) ?? null;
+
+  // One form at a time. A consent is something you read and agree to, and
+  // stacking several onto one scrolling page is how people tap through without
+  // reading — the same reason the invitation link works this way.
+  if (openForm) {
+    return (
+      <div className="grid gap-6" onPointerDown={beat} onKeyDown={beat}>
+        <header className="grid gap-1">
+          <h1 className="font-sans text-xl font-bold tracking-tight">
+            {openForm.title}
+          </h1>
+          {openForm.isConsent && (
+            // §6.5: "Consent on a kiosk is still consent" — the patient acts
+            // personally, and is told so.
+            <p className="font-mono text-xs text-faint">
+              Se semnează personal de dumneavoastră. Citiți textul înainte de a fi
+              de acord.
+            </p>
+          )}
+        </header>
+
+        <FormRenderer
+          schema={openForm.schema}
+          onSubmit={(values) => handleComplete(openForm.id, openForm.isConsent, values)}
+          submitLabel={openForm.isConsent ? "Sunt de acord" : "Trimite"}
+          disabled={pending}
+          idPrefix={openForm.id}
+        />
+
+        <button
+          type="button"
+          onClick={() => setActive(null)}
+          className="justify-self-start font-mono text-xs text-faint underline"
+        >
+          Înapoi la listă
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div
       className="grid gap-6"
@@ -187,24 +236,20 @@ export function KioskSurface({ initial }: { initial: KioskState }) {
             className="flex flex-wrap items-center justify-between gap-4 bg-card p-4"
           >
             <span className="grid min-w-0 gap-0.5">
-              <span className="truncate font-mono text-sm">
-                {f.isConsent ? "Consimțământ" : "Formular"}
+              <span className="truncate font-mono text-sm">{f.title}</span>
+              <span className="font-mono text-xs text-faint">
+                {f.isConsent
+                  ? "Consimțământ · se semnează personal de dumneavoastră"
+                  : "Formular"}
               </span>
-              {f.isConsent ? (
-                // §6.5: "Consent on a kiosk is still consent" — the patient
-                // acts personally, and is told so.
-                <span className="font-mono text-xs text-faint">
-                  Se semnează personal de dumneavoastră.
-                </span>
-              ) : null}
             </span>
             <NMButton
               type="button"
               size="sm"
-              onClick={() => handleComplete(f.id, f.isConsent)}
+              onClick={() => setActive(f.id)}
               disabled={pending}
             >
-              {pending ? "Se salvează…" : "Am completat"}
+              Completează
             </NMButton>
           </li>
         ))}

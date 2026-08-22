@@ -115,12 +115,15 @@ export async function sendDueFollowups(
       eq(cabinetTelephony.practiceId, practices.id),
     )
     .where(
+      // Filter on the WhatsApp sender — the column we actually send from.
+      // Filtering on twilio_number (the voice line) claimed rows for
+      // voice-only practices and then dropped them unsent, permanently.
       opts.practiceIds
         ? and(
-            isNotNull(cabinetTelephony.twilioNumber),
+            isNotNull(cabinetTelephony.whatsappSenderId),
             inArray(practices.id, opts.practiceIds),
           )
-        : isNotNull(cabinetTelephony.twilioNumber),
+        : isNotNull(cabinetTelephony.whatsappSenderId),
     );
 
   for (const practice of practiceRows) {

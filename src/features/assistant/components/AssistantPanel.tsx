@@ -47,29 +47,50 @@ export function AssistantPanel({
   const [messages, setMessages] = React.useState<ChatMessage[]>([]);
   const [input, setInput] = React.useState("");
   const [thinking, setThinking] = React.useState(false);
-  // Starts from the member's saved consent (assistant_config.spoken_phi), not
-  // from false. The profile toggle is the DECISION ("clinical answers may be
-  // spoken aloud"); this button is a per-session mute on top of it. Defaulting
-  // to false made the profile setting look broken: a physician who enabled
-  // spoken answers still got silence on every panel open, with nothing on
-  // screen explaining why. Applied once, when config arrives (below), so a
-  // deliberate mute is never stomped by a late fetch.
+  // Spoken answers start OFF on every open, regardless of the saved consent.
+  // The assistant is used at a desk with a patient sitting across it, so the
+  // voice must be an act the doctor performs in that room, not a preference
+  // that follows them into it. assistant_config.spoken_phi stays the SERVER
+  // gate (the TTS route 403s without it); this button is the control for the
+  // session actually in front of them.
   const [speak, setSpeak] = React.useState(false);
   const scrollRef = React.useRef<HTMLDivElement | null>(null);
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
+  const audioUrlRef = React.useRef<string | null>(null);
+  const ttsAbortRef = React.useRef<AbortController | null>(null);
+  // Read AFTER the awaits in playAnswer: synthesis takes a second or two, and
+  // by the time the audio is ready the doctor may have muted or closed.
+  const speakRef = React.useRef(false);
+
+  // Silence, everywhere, immediately: cancels a synthesis still in flight AND
+  // stops audio already playing. Both halves matter — muting only the element
+  // leaves a pending request that starts talking a second later.
+  const stopSpeaking = React.useCallback(() => {
+    ttsAbortRef.current?.abort();
+    ttsAbortRef.current = null;
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+      audioRef.current = null;
+    }
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = null;
+    }
+  }, []);
+
+  React.useEffect(() => {
+    speakRef.current = speak;
+    if (!speak) stopSpeaking();
+  }, [speak, stopSpeaking]);
+
+  // The launcher renders this panel conditionally, so closing unmounts it. A
+  // voice that keeps talking to a closed panel is the loudest possible bug.
+  React.useEffect(() => stopSpeaking, [stopSpeaking]);
 
   React.useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
   }, [messages, thinking]);
-
-  // Adopt the saved spoken-answers consent as this session's starting state.
-  // Once only: after that the button owns it for the rest of the session.
-  const speakInit = React.useRef(false);
-  React.useEffect(() => {
-    if (speakInit.current || !config) return;
-    speakInit.current = true;
-    if (config.spokenPhi) setSpeak(true);
-  }, [config]);
 
   // Open on a greeting instead of an empty box. Seeded once, and only into the
   // FIRST slot — if the doctor has already started talking, a late-arriving
@@ -99,12 +120,16 @@ export function AssistantPanel({
 
   // Spoken answer (TASK-104): server-gated on the member's spoken-PHI
   // opt-in — a 403 flips the toggle back off with an explanation.
-  const playAnswer = async (text: string) => {
+  const playAnswer = React.useCallback(async (text: string) => {
+    stopSpeaking(); // one voice at a time — a new answer supersedes the old
+    const controller = new AbortController();
+    ttsAbortRef.current = controller;
     try {
       const res = await fetch("/api/assistant/tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text }),
+        signal: controller.signal,
       });
       if (res.status === 403) {
         setSpeak(false);
@@ -121,20 +146,55 @@ export function AssistantPanel({
         notify.error("Răspunsul nu a putut fi rostit — textul este pe ecran.");
         return;
       }
-      const url = URL.createObjectURL(await res.blob());
-      audioRef.current?.pause();
+      const blob = await res.blob();
+      // Muted or closed while the audio was being synthesized: the request
+      // came back, but nobody is listening any more.
+      if (!speakRef.current || controller.signal.aborted) return;
+      const url = URL.createObjectURL(blob);
+      audioUrlRef.current = url;
       const audio = new Audio(url);
       audioRef.current = audio;
-      audio.onended = () => URL.revokeObjectURL(url);
+      audio.onended = () => {
+        URL.revokeObjectURL(url);
+        if (audioUrlRef.current === url) audioUrlRef.current = null;
+      };
       // play() rejects when the browser blocks autoplay — also silent before.
       await audio.play().catch(() => {
         notify.error("Browserul a blocat redarea — atingeți ecranul și reîncercați.");
       });
-    } catch {
+    } catch (err) {
+      // A deliberate stop (mute / close / superseded) is not a failure.
+      if (err instanceof DOMException && err.name === "AbortError") return;
       // Network/parse failure: the text answer is always on screen.
       notify.error("Răspunsul nu a putut fi rostit — textul este pe ecran.");
     }
-  };
+  }, [stopSpeaking]);
+
+  // Speak the greeting when the doctor turns the voice ON. The panel itself
+  // opens silent, so this fires on the toggle, not on mount — "activate the
+  // voice" is the moment the assistant should say hello out loud.
+  //
+  // Keyed on `messages` rather than fired inside the seeding effect: the
+  // greeting is only seeded while the panel is empty, and a setMessages
+  // updater does not run synchronously, so this is the only place that knows
+  // the greeting actually landed. Autoplay is satisfied because the toggle is
+  // a click; playAnswer surfaces a toast if the browser blocks it anyway.
+  const greetingSpoken = React.useRef(false);
+  React.useEffect(() => {
+    if (greetingSpoken.current || !speak) return;
+    // ONLY while the greeting is still the whole conversation. messages[0] is
+    // the greeting forever, so without the length check, switching the voice
+    // on after a few exchanges would make the assistant say hello again.
+    if (messages.length !== 1) return;
+    const first = messages[0];
+    if (!first?.local || first.role !== "assistant" || !first.content) return;
+    greetingSpoken.current = true;
+    // playAnswer only touches state after an await (its 403 branch), so it
+    // cannot cascade a render out of this effect body; the ref guard means it
+    // can never fire twice regardless.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void playAnswer(first.content);
+  }, [messages, speak, playAnswer]);
 
   const ask = (question: string) => {
     const trimmed = question.trim();

@@ -1,0 +1,151 @@
+"use client";
+
+import * as React from "react";
+
+import { FormRenderer } from "@/components/features/form-renderer/FormRenderer";
+import { NMButton } from "@/components/nm/button";
+import type { FormSchema } from "@/features/forms/schema";
+import { submitInvitationForm } from "@/features/onboarding/server/invitationActions";
+
+// The patient's own list of outstanding forms, opened from a link in a message.
+//
+// One form at a time, on purpose: a consent is a thing you read and agree to,
+// and stacking three of them into one scrolling page is how people tap through
+// without reading. The list is the map; the form is the task.
+//
+// FormRenderer runs on its default surface="patient", which is the strict
+// policy — a patient may declare a medication but never code a diagnosis.
+
+export type InvitationForm = {
+  assignmentId: string;
+  templateName: string;
+  isConsent: boolean;
+  required: boolean;
+  schema: FormSchema;
+};
+
+export function InvitationForms({
+  token,
+  practiceName,
+  forms,
+}: {
+  token: string;
+  practiceName: string;
+  forms: InvitationForm[];
+}) {
+  const [done, setDone] = React.useState<string[]>([]);
+  const [active, setActive] = React.useState<InvitationForm | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+  const [saving, setSaving] = React.useState(false);
+
+  const remaining = forms.filter((f) => !done.includes(f.assignmentId));
+
+  if (remaining.length === 0) {
+    return (
+      <div className="grid gap-2">
+        <h1 className="font-mono text-sm font-medium uppercase tracking-[0.04em]">
+          Mulțumim
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Ați completat tot ce era necesar înainte de consultație. Nu mai trebuie
+          să faceți nimic.
+        </p>
+      </div>
+    );
+  }
+
+  if (active) {
+    const onSubmit = async (values: Record<string, unknown>) => {
+      setError(null);
+      setSaving(true);
+      const result = await submitInvitationForm({
+        token,
+        assignmentId: active.assignmentId,
+        values,
+      });
+      setSaving(false);
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      setDone((prev) => [...prev, active.assignmentId]);
+      setActive(null);
+    };
+
+    return (
+      <div className="grid gap-5">
+        <div className="grid gap-1">
+          <h1 className="font-mono text-sm font-medium uppercase tracking-[0.04em]">
+            {active.templateName}
+          </h1>
+          {active.isConsent && (
+            <p className="text-xs text-muted-foreground">
+              Citiți textul înainte de a fi de acord. Vă puteți retrage acordul
+              oricând, contactând cabinetul.
+            </p>
+          )}
+        </div>
+        {error && <p className="text-sm text-warning">{error}</p>}
+        <FormRenderer
+          schema={active.schema}
+          onSubmit={onSubmit}
+          submitLabel={active.isConsent ? "Sunt de acord" : "Trimite"}
+          disabled={saving}
+          idPrefix={active.assignmentId}
+        />
+        <button
+          type="button"
+          onClick={() => {
+            setActive(null);
+            setError(null);
+          }}
+          className="justify-self-start text-xs text-muted-foreground underline"
+        >
+          Înapoi la listă
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid gap-5">
+      <div className="grid gap-1">
+        <h1 className="font-mono text-sm font-medium uppercase tracking-[0.04em]">
+          {practiceName}
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Înainte de consultație, vă rugăm să completați{" "}
+          {remaining.length === 1 ? "formularul de mai jos" : "formularele de mai jos"}.
+        </p>
+      </div>
+
+      <ul className="grid gap-3">
+        {remaining.map((f) => (
+          <li
+            key={f.assignmentId}
+            className="flex items-center justify-between gap-4 border border-border-muted bg-card p-4"
+          >
+            <div className="grid gap-1">
+              <span className="text-sm">{f.templateName}</span>
+              <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
+                {f.isConsent ? "Consimțământ" : "Formular"}
+                {f.required ? " · obligatoriu" : ""}
+              </span>
+            </div>
+            <NMButton size="sm" onClick={() => setActive(f)}>
+              Completează
+            </NMButton>
+          </li>
+        ))}
+      </ul>
+
+      {done.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {done.length === 1
+            ? "Un formular a fost trimis."
+            : `${done.length} formulare au fost trimise.`}
+        </p>
+      )}
+    </div>
+  );
+}

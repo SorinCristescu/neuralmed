@@ -130,3 +130,92 @@ export async function getDashboardTrends(): Promise<DashboardTrends | null> {
     admin || physician ? { isAdmin: admin, physicianId: ctx.memberId } : null;
   return getDashboardTrendsForContext(ctx, scope);
 }
+
+// ── Interactive dashboard series (/reports tabs) ───────────────────────────
+import {
+  aiSeries,
+  byPhysician,
+  bySpecialty,
+  physiciansList,
+  receptionSeries,
+  revenueSeries,
+  schedulingSeries,
+  type AiPoint,
+  type Breakdown,
+  type ReceptionPoint,
+  type RevenuePoint,
+  type SchedulingPoint,
+} from "@/features/reports/server/series";
+
+export type SeriesRequest = {
+  fromIso: string;
+  toIso: string;
+  physicianId?: string | null;
+  specialty?: string | null;
+};
+
+export type ReportsSeries = {
+  bucket: "day" | "week" | "month";
+  physicians: { id: string; name: string; specialty: string | null }[];
+  scheduling: SchedulingPoint[];
+  byPhysician: Breakdown;
+  bySpecialty: Breakdown;
+  reception: ReceptionPoint[] | null; // admin / assistant
+  ai: AiPoint[];
+  revenue: RevenuePoint[] | null; // admin / physician
+  canExportTeamActivity: boolean;
+  canExportAccessLog: boolean;
+  canExportConsents: boolean;
+};
+
+const DAY = 86_400_000;
+
+export async function getReportsSeries(
+  req: SeriesRequest,
+): Promise<ReportsSeries | null> {
+  const ctx = await getPracticeContext();
+  const physician = isPhysician(ctx);
+  const admin = canManage(ctx);
+  if (!physician && !admin && !canClinical(ctx)) return null;
+
+  const from = new Date(req.fromIso);
+  const to = new Date(req.toIso);
+  if (Number.isNaN(+from) || Number.isNaN(+to) || to <= from) return null;
+  // Cap at two years, bucket by range so a chart never has >200 points.
+  const span = Math.min(to.getTime() - from.getTime(), 730 * DAY);
+  const bucket = span <= 100 * DAY ? "day" : span <= 400 * DAY ? "week" : "month";
+  const f = {
+    fromIso: new Date(to.getTime() - span).toISOString(),
+    toIso: to.toISOString(),
+    bucket: bucket as "day" | "week" | "month",
+    // A physician without admin sees only their own series.
+    physicianId: admin ? (req.physicianId || null) : physician ? ctx.memberId : null,
+    specialty: admin ? (req.specialty || null) : null,
+  };
+  const scope = admin || physician ? { isAdmin: admin, physicianId: ctx.memberId } : null;
+
+  const [physicians, scheduling, perPhysician, perSpecialty, reception, ai, revenue] =
+    await Promise.all([
+      physiciansList(ctx),
+      schedulingSeries(ctx, f),
+      byPhysician(ctx, f),
+      bySpecialty(ctx, f),
+      admin || ctx.clinicalRole === "assistant" ? receptionSeries(ctx, f) : null,
+      aiSeries(ctx, f),
+      scope ? revenueSeries(ctx, f, scope) : null,
+    ]);
+
+  return {
+    bucket: f.bucket,
+    physicians,
+    scheduling,
+    byPhysician: perPhysician,
+    bySpecialty: perSpecialty,
+    reception,
+    ai,
+    revenue,
+    canExportTeamActivity: admin,
+    canExportAccessLog: admin || physician,
+    canExportConsents: admin,
+  };
+}

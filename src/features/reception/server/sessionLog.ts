@@ -88,3 +88,50 @@ export async function currentSessionId(params: {
     .limit(1);
   return row?.id ?? null;
 }
+
+/**
+ * Stamp the outcome of a session by id — used at commit time, where the
+ * staged row already carries the session it belongs to. `action_ref` keeps
+ * its first value; the outcome is overwritten deliberately (a booking after
+ * an info question is a booking).
+ */
+export async function stampSessionOutcome(params: {
+  sessionId: string;
+  outcome: ReceptionOutcome;
+  appointmentId?: string | null;
+}): Promise<void> {
+  await db1
+    .update(receptionSession)
+    .set({
+      outcome: params.outcome,
+      actionRef: sql`coalesce(${params.appointmentId ?? null}, ${receptionSession.actionRef})`,
+      updatedAt: new Date(),
+    })
+    .where(eq(receptionSession.id, params.sessionId));
+}
+
+/**
+ * Close a session at call end. A session that never reached any outcome is
+ * an abandonment — but an outcome already recorded is never downgraded
+ * (coalesce keeps 'booked' when the caller simply hangs up after).
+ */
+export async function endReceptionSession(params: {
+  practiceId: string;
+  channel: "voice" | "whatsapp";
+  channelRef: string;
+}): Promise<void> {
+  await db1
+    .update(receptionSession)
+    .set({
+      outcome: sql`coalesce(${receptionSession.outcome}, 'abandoned')`,
+      endedAt: sql`coalesce(${receptionSession.endedAt}, now())`,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(receptionSession.practiceId, params.practiceId),
+        eq(receptionSession.channel, params.channel),
+        eq(receptionSession.channelRef, params.channelRef),
+      ),
+    );
+}

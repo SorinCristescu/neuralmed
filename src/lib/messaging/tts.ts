@@ -8,8 +8,11 @@ import { loggingEnabled } from "@/lib/messaging/zrm";
 
 const API_BASE = "https://api.elevenlabs.io/v1";
 
+// A per-practice voice arrives per call (voiceOverride), so only the API key
+// is a hard requirement here; synthesizeUlawStream still throws when NEITHER
+// voice source is present.
 export function ttsConfigured(): boolean {
-  return Boolean(process.env.ELEVENLABS_API_KEY && process.env.ELEVENLABS_VOICE_ID);
+  return Boolean(process.env.ELEVENLABS_API_KEY);
 }
 
 export type FetchLike = typeof fetch;
@@ -29,7 +32,7 @@ export async function synthesizeUlawStream(
   if (!apiKey || !voiceId) throw new Error("ElevenLabs TTS is not configured");
 
   const res = await fetchFn(
-    `${API_BASE}/text-to-speech/${voiceId}/stream?output_format=ulaw_8000`,
+    `${API_BASE}/text-to-speech/${voiceId}/stream?output_format=ulaw_8000&optimize_streaming_latency=3`,
     {
       method: "POST",
       headers: { "xi-api-key": apiKey, "Content-Type": "application/json" },
@@ -42,6 +45,9 @@ export async function synthesizeUlawStream(
         // rewritten times and phone numbers as Romanian words upstream.
         model_id:
           process.env.ELEVENLABS_TTS_MODEL_REALTIME ?? "eleven_flash_v2_5",
+        // Explicit — short Romanian utterances misdetect under autodetect,
+        // and a mislabeled language mangles ă/â/î/ș/ț.
+        language_code: "ro",
         // Low-latency knobs: default voice settings, no style exaggeration.
         voice_settings: { stability: 0.5, similarity_boost: 0.75 },
         // The reply text can name the caller and their appointment, so the

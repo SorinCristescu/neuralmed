@@ -8,10 +8,8 @@ import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
 
 import { parseFormSchema, type FormSchema } from "@/features/forms/schema";
 import { buildFormValuesSchema } from "@/features/forms/values";
+import { persistSubmission } from "@/features/forms/server/submit";
 import { intakeUrl } from "@/features/intake/url";
-import { runWithAuditedSystemContext } from "@/lib/db/session";
-import { escalateRedFlags } from "@/features/forms/server/escalate";
-import { projectIntakeDeclarations } from "@/features/intake/server/declarations";
 import { db1 } from "@/lib/db/tier1/client";
 import {
   appointments,
@@ -156,89 +154,37 @@ export async function submitIntake(
     .limit(1);
   if (!appt) return { ok: false, reason: "invalid" };
 
-  // Write the PHI response through the audited system context (member-less,
-  // practice resolved from the token). The unique (practice, appointment)
-  // constraint is the final guard against a duplicate submission.
-  try {
-    await runWithAuditedSystemContext(
-      appt.practiceId,
-      {
-        action: "intake_response.write",
-        resourceTable: "tier2.intake_responses",
-        resourceId: claimed.appointmentId,
-      },
-      (tx) =>
-        tx.execute(sql`
-          INSERT INTO tier2.intake_responses
-            (practice_id, appointment_ref, template_version_id, responses)
-          VALUES (
-            ${appt.practiceId}::uuid,
-            ${claimed.appointmentId}::uuid,
-            ${claimed.templateVersionId}::uuid,
-            ${JSON.stringify(parsed.data)}::jsonb
-          )
-        `),
-    );
-  } catch {
-    // Already submitted (unique violation) — treat as consumed.
-    await db1
-      .update(intakeTokens)
-      .set({ usedAt: new Date() })
-      .where(eq(intakeTokens.token, token));
-    return { ok: false, reason: "used" };
+  // The write and everything that must follow it live in one shared place
+  // (features/forms/server/submit.ts) so the link and kiosk surfaces cannot
+  // acquire a copy that silently skips the declaration projection or the
+  // red-flag escalation.
+  const persisted = await persistSubmission({
+    practiceId: appt.practiceId,
+    patientId: appt.patientRef,
+    physicianId: appt.physicianId,
+    appointmentRef: claimed.appointmentId,
+    templateVersionId: claimed.templateVersionId,
+    schema,
+    values: parsed.data,
+    context: { kind: "intake", refId: claimed.appointmentId },
+  });
+
+  if (!persisted.ok) {
+    // Already submitted (unique violation) — treat the token as consumed.
+    if (persisted.reason === "duplicate") {
+      await db1
+        .update(intakeTokens)
+        .set({ usedAt: new Date() })
+        .where(eq(intakeTokens.token, token));
+      return { ok: false, reason: "used" };
+    }
+    return { ok: false, reason: "validation" };
   }
 
   await db1
     .update(intakeTokens)
     .set({ usedAt: new Date() })
     .where(eq(intakeTokens.token, token));
-
-  // Project the safety-typed answers into the cumulative record (W3), so a
-  // declared allergy is reachable by the prescribing surface rather than
-  // sitting in a jsonb key nothing reads (audit finding X-2).
-  //
-  // Deliberately AFTER the token is consumed and outside the response write:
-  // the submission has already succeeded, and a projection failure must not
-  // tell the patient to fill the form again. The response row stays the
-  // source of truth; this is a derived view that can be rebuilt.
-  try {
-    await projectIntakeDeclarations({
-      practiceId: appt.practiceId,
-      patientId: appt.patientRef,
-      schema,
-      values: parsed.data as Record<string, unknown>,
-    });
-  } catch (err) {
-    console.error(
-      `[intake] declaration projection failed for appointment ${claimed.appointmentId}:`,
-      err instanceof Error ? err.message : err,
-    );
-  }
-
-  // W7 (audit I-8): a marked `red_flag` answer becomes a physician task.
-  // This is the promise the builder made and W0 removed for want of an
-  // implementation — restored here with the routing derived from
-  // followup_urgent (see features/forms/red-flags.ts).
-  //
-  // Same placement rule as the projection above, and for the same reason: the
-  // patient has already submitted successfully, and an escalation failure must
-  // never turn into "please fill the form again". The response row is the
-  // source of truth; the escalation is derivable from it.
-  try {
-    await escalateRedFlags({
-      practiceId: appt.practiceId,
-      patientId: appt.patientRef,
-      physicianId: appt.physicianId ?? undefined,
-      schema,
-      values: parsed.data as Record<string, unknown>,
-      context: { kind: "intake", refId: claimed.appointmentId },
-    });
-  } catch (err) {
-    console.error(
-      `[intake] red-flag escalation failed for appointment ${claimed.appointmentId}:`,
-      err instanceof Error ? err.message : err,
-    );
-  }
 
   return { ok: true };
 }

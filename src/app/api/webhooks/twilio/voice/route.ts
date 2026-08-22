@@ -11,7 +11,12 @@ import {
   validateTwilioSignature,
   webhookUrlFromRequest,
 } from "@/lib/messaging/twilio";
+import { and, eq, sql } from "drizzle-orm";
+
 import { normalizePhone } from "@/features/schedule/server/appointments";
+import { hashCaller } from "@/features/reception/server/telephony";
+import { db1 } from "@/lib/db/tier1/client";
+import { receptionSession } from "@/lib/db/tier1/schema";
 import { logReceptionSession } from "@/features/reception/server/sessionLog";
 import {
   resolveCabinetByNumber,
@@ -100,6 +105,27 @@ export async function POST(request: NextRequest) {
       outcome: "refused_zrm",
       ended: true,
     });
+    return twiml(sayUnavailableTwiml());
+  }
+
+  // G10 call rate limit: the same number opening a sixth call within an
+  // hour is a stuck redial loop or abuse — answer with the unavailable
+  // message instead of burning STT/TTS/LLM budget on it. Counted from the
+  // non-PHI session log (from_hash), so no number is stored here.
+  const RATE_CALLS_PER_HOUR = 5;
+  const [rate] = await db1
+    .select({ count: sql<number>`count(*)::int` })
+    .from(receptionSession)
+    .where(
+      and(
+        eq(receptionSession.practiceId, practice.id),
+        eq(receptionSession.channel, "voice"),
+        eq(receptionSession.fromHash, hashCaller(From)),
+        sql`${receptionSession.startedAt} > now() - interval '1 hour'`,
+      ),
+    );
+  if ((rate?.count ?? 0) >= RATE_CALLS_PER_HOUR) {
+    console.warn("[voice] call rate limit hit — refusing call");
     return twiml(sayUnavailableTwiml());
   }
 

@@ -27,7 +27,29 @@ export type OutboundTransport = (input: {
   from: string; // practice sender, E.164 (no whatsapp: prefix)
   to: string; // patient phone, E.164
   body: string;
+  /** Twilio-approved content template. When present the send goes out as
+   *  ContentSid + variables (deliverable OUTSIDE the 24h window); `body`
+   *  stays the human-readable equivalent, mirrored into the thread. */
+  template?: { contentSid: string; variables: Record<string, string> };
+  /** Delivery-status webhook URL (IDs-only query params, never PHI). */
+  statusCallback?: string;
 }) => Promise<{ sid: string } | { skipped: true } | { windowClosed: true }>;
+
+// Approved WhatsApp content templates, mapped from env so registering one
+// with Meta/Twilio is a config change, not a deploy:
+//   WHATSAPP_TEMPLATE_APPT_CREATED=HX…, WHATSAPP_TEMPLATE_REMINDER_T24=HX…,
+//   WHATSAPP_TEMPLATE_REMINDER_T2=HX…, WHATSAPP_TEMPLATE_FORM_INVITATION=HX…
+// Unset → the send falls back to a freeform Body (works in the sandbox and
+// inside the 24h window; rejected with 63016 outside it, where it queues).
+export type TemplateName =
+  | "appt_created"
+  | "reminder_t24"
+  | "reminder_t2"
+  | "form_invitation";
+
+export function contentTemplateSid(name: TemplateName): string | null {
+  return process.env[`WHATSAPP_TEMPLATE_${name.toUpperCase()}`] || null;
+}
 
 // Twilio's WhatsApp "outside the 24h customer-service window" rejection.
 const TWILIO_WINDOW_CLOSED_CODE = 63016;
@@ -58,7 +80,13 @@ export const sendTwilioWhatsApp: OutboundTransport = async (input) => {
       body: new URLSearchParams({
         From: `whatsapp:${input.from}`,
         To: `whatsapp:${input.to}`,
-        Body: input.body,
+        ...(input.template
+          ? {
+              ContentSid: input.template.contentSid,
+              ContentVariables: JSON.stringify(input.template.variables),
+            }
+          : { Body: input.body }),
+        ...(input.statusCallback ? { StatusCallback: input.statusCallback } : {}),
       }),
     },
   );
@@ -232,6 +260,49 @@ export async function flushQueuedOutbound(
   return { sent };
 }
 
+/** Has this patient opted out of WhatsApp messages from this practice? */
+export async function isOptedOut(
+  practiceId: string,
+  patientPhone: string,
+): Promise<boolean> {
+  const rows = await runWithAuditedSystemContext(
+    practiceId,
+    { action: "conversation.read", resourceTable: "tier2.conversations" },
+    async (tx) =>
+      (await tx.execute(sql`
+        select coalesce((state->>'optedOut')::boolean, false) as opted_out
+        from tier2.conversations
+        where practice_id = ${practiceId}
+          and patient_phone = ${patientPhone}
+          and channel = 'whatsapp'
+        limit 1
+      `)) as unknown as { opted_out: boolean }[],
+  );
+  return rows[0]?.opted_out === true;
+}
+
+/** Flip the opt-out flag on the patient's WhatsApp thread. */
+export async function setOptedOut(
+  practiceId: string,
+  patientPhone: string,
+  optedOut: boolean,
+): Promise<void> {
+  await runWithAuditedSystemContext(
+    practiceId,
+    { action: "conversation.write", resourceTable: "tier2.conversations" },
+    (tx) =>
+      tx.execute(sql`
+        insert into tier2.conversations
+          (practice_id, patient_phone, channel, messages, state, last_message_at)
+        values (${practiceId}, ${patientPhone}, 'whatsapp', '[]'::jsonb,
+                jsonb_build_object('optedOut', ${optedOut}::boolean), now())
+        on conflict on constraint conversations_thread_unique do update
+          set state = tier2.conversations.state ||
+                jsonb_build_object('optedOut', ${optedOut}::boolean)
+      `),
+  );
+}
+
 // Send one fixed-copy message and mirror it into the thread. Returns true
 // when the message reached (or is queued to reach) the patient: a closed
 // 24h window queues the message for the next inbound instead of failing —
@@ -242,13 +313,29 @@ export async function sendPracticeWhatsApp(
     fromNumber: string;
     patientPhone: string;
     body: string;
+    template?: { name: TemplateName; variables: Record<string, string> };
+    statusCallback?: string;
   },
   transport: OutboundTransport = sendTwilioWhatsApp,
 ): Promise<boolean> {
+  // STOP/OPRIRE opt-out (spec §15.3): a patient who unsubscribed gets
+  // NOTHING further on this channel — not even a queued message. The flag
+  // lives on the conversation thread (set by the inbound webhook).
+  // ponytail: flag-on-thread, not a consents row — extending the consents
+  // kind CHECK is a migration; do it when a compliance report needs to read
+  // channel opt-ins from tier2.consents.
+  if (await isOptedOut(input.practiceId, input.patientPhone)) return false;
+
+  const sid = input.template ? contentTemplateSid(input.template.name) : null;
   const result = await transport({
     from: input.fromNumber,
     to: input.patientPhone,
     body: input.body,
+    template:
+      sid && input.template
+        ? { contentSid: sid, variables: input.template.variables }
+        : undefined,
+    statusCallback: input.statusCallback,
   });
   if ("skipped" in result) return false;
   if ("windowClosed" in result) {
@@ -276,7 +363,7 @@ type AppointmentDetails = {
   startsAt: Date;
 };
 
-async function appointmentDetails(
+export async function appointmentDetails(
   practiceId: string,
   appointmentId: string,
 ): Promise<AppointmentDetails | null> {
@@ -350,6 +437,18 @@ export async function sendBookingConfirmation(
         ...details,
         intakeUrl: intake ? intakeUrl(intake.token) : undefined,
       }),
+      // Approved-template path (spec §15.2). Variable order is the contract
+      // with the registered template: 1 visit type, 2 physician, 3 when,
+      // 4 practice name. Falls back to the freeform body when unregistered.
+      template: {
+        name: "appt_created",
+        variables: {
+          "1": details.visitTypeName,
+          "2": details.physicianName,
+          "3": formatAppTime(details.startsAt, "EEEE, d MMMM yyyy, 'ora' HH:mm"),
+          "4": details.practiceName,
+        },
+      },
     },
     transport,
   );

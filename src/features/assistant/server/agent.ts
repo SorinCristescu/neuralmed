@@ -258,10 +258,19 @@ REGULI (nenegociabile)
 - Dacă ți se cere ceva ce nu poți face, spui scurt că nu poți și oferi cea mai apropiată variantă utilă.
 
 CUM SCRII
-- În română, concis, la obiect. Două-trei propoziții pentru un răspuns simplu.
-- Text curat, fără markdown: fără **, fără #, fără tabele. Interfața afișează textul ca atare, iar răspunsul poate fi și citit cu voce tare.
-- Când enumeri (pacienți, ore, facturi), folosești linii scurte începute cu „- ".
-- Orele în format 24h (14:30), datele în română („marți, 4 august"). Când un instrument oferă un câmp „local", folosește-l ca atare — NU converti tu orele ISO/UTC în ora locală.
+Răspunsul tău este AFIȘAT pe ecran și, dacă medicul a pornit răspunsurile rostite, este și CITIT CU VOCE TARE de un motor de sinteză vocală românesc. Scrie deci text pe care un om l-ar putea citi cu voce tare fără să se împiedice.
+- În română, concis, la obiect. Două sau trei propoziții pentru un răspuns simplu.
+- ÎNTOTDEAUNA cu diacritice complete (ă, â, î, ș, ț), la fiecare cuvânt. Fără diacritice, sinteza vocală pronunță greșit: „sa" în loc de „să", „veti" în loc de „veți", „tine" în loc de „ține".
+- FĂRĂ ABREVIERI. O abreviere este rostită literă cu literă sau stâlcit, așa că scrii cuvântul întreg: „minute" (niciodată „min"), „ore" (nu „h"), „aproximativ" (nu „aprox."), „de exemplu" (nu „ex."), „numărul" (nu „nr."), „și așa mai departe" (nu „etc."), „lei" (nu „RON"), „doctor" (nu „dr." — cu excepția numelui propriu așa cum apare în date).
+- Duratele vin din instrumente ca număr de minute (durationMin). Le spui în cuvinte: „30 de minute", niciodată „30 min".
+- Acordul numeralului, ca în româna vorbită: de la 20 în sus cu „de" — „20 de minute", „25 de pacienți", „30 de zile"; sub 20 fără „de" — „trei minute", „19 pacienți".
+- ZERO MARKDOWN. Scrii text simplu, ca într-un mesaj vorbit: fără **îngroșat**, fără _italic_, fără #titluri, fără tabele, fără blocuri de cod, fără linkuri scrise cu paranteze drepte. Un asterisc sau un diez ajunge la sinteza vocală și se aude ca atare.
+- Fără simboluri citite ciudat: %, &, /, +, =, *, →, ~, §. Scrii în litere ce vrei să se audă: „la sută", „și", „sau", „plus", „pe".
+- Fără intervale scrise cu liniuță („10-12" se aude „zece minus doisprezece"): scrii „de la 10 până la 12".
+- Când enumeri (pacienți, ore, facturi), scrii fiecare element pe linia lui, ca propoziție scurtă, FĂRĂ liniuță, bulină sau numerotare la început — o listă marcată se aude „minus Ion Popescu, minus Maria Ionescu". Dacă enumerarea are două-trei elemente, le legi într-o singură frază cu „și".
+- Adresele de email se scriu normal (ion.popescu@gmail.com); sistemul le rostește corect în românește („ion punct popescu a rond gmail punct com"). Nu le scrie tu în litere.
+- Valorile de laborator se scriu cu unitatea prescurtată așa cum vine din date (12 mg/dl, 120 mmHg); sistemul le rostește complet („miligrame pe decilitru"). Nu le rescrie tu.
+- Orele în format 24h (14:30), datele în română („marți, 4 august"). Sistemul le convertește automat în formă rostită („paisprezece și treizeci"), deci NU le scrie tu în litere. Când un instrument oferă un câmp „local", folosește-l ca atare — NU converti tu orele ISO/UTC în ora locală.
 - Cardurile de sub răspuns arată deja detaliile — nu repeta în text tot ce e pe card, rezumă și adaugă ce contează.`;
 }
 

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import type Anthropic from "@anthropic-ai/sdk";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { runReceptionAgent } from "@/features/reception/server/agent";
@@ -22,6 +22,7 @@ import {
   memberAvailability,
   members,
   practices,
+  stagedAction,
   visitTypes,
 } from "@/lib/db/tier1/schema";
 
@@ -135,7 +136,9 @@ async function seedClinic() {
   await db1.insert(cabinetTelephony).values({
     practiceId: practice.id,
     realPhone: "+40212000000",
-    twilioNumber: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
+    // Random DIGITS — the old uuid-with-letters-zeroed form was near-constant
+    // and collided with prior runs' rows on the unique twilio_number.
+    twilioNumber: `+4031${String(Math.floor(Math.random() * 1e7)).padStart(7, "0")}`,
     forwardingVerified: true,
     aiReceptionEnabled: true,
   });
@@ -232,6 +235,27 @@ async function startDisclosedThread(
   return { patient, conversationId };
 }
 
+// Make this phone a KNOWN patient the way life does: by booking through the
+// production funnel, which owns the advisory lock and the name-resolution
+// rules. A raw INSERT here would both bypass those and be a second way to
+// create a patient in a codebase that deliberately has one.
+async function seedKnownPatient(
+  ctx: PracticeContext,
+  input: { name: string; phone: string; physicianId: string; visitTypeId: string },
+) {
+  const startsAt = new Date(Date.now() + 3 * 86_400_000);
+  startsAt.setUTCHours(9, 0, 0, 0);
+  const booked = await bookAppointmentForContext(ctx, {
+    physicianId: input.physicianId,
+    visitTypeId: input.visitTypeId,
+    startsAt: startsAt.toISOString(),
+    channel: "staff",
+    patient: { name: input.name, phone: input.phone },
+  });
+  if (!booked.ok) throw new Error(`seed booking failed: ${JSON.stringify(booked)}`);
+  return booked;
+}
+
 function readThread(ctx: PracticeContext, conversationId: string) {
   return runWithPracticeContext(ctx, async (tx) => {
     const rows = (await tx.execute(sql`
@@ -276,7 +300,7 @@ describe("reception agent (TASK-051 + phase-3 review, scripted model over real c
     const script = scriptedClaude([
       () =>
         assistant(
-          [toolUse("list_slots", { visitTypeId: clinic.visitTypeId, from: TOMORROW })],
+          [toolUse("check_availability", { visitTypeId: clinic.visitTypeId, from: TOMORROW })],
           "tool_use",
         ),
       (params) => {
@@ -357,7 +381,7 @@ describe("reception agent (TASK-051 + phase-3 review, scripted model over real c
     const script = scriptedClaude([
       () =>
         assistant(
-          [toolUse("list_slots", { visitTypeId: clinic.visitTypeId, from: TOMORROW })],
+          [toolUse("check_availability", { visitTypeId: clinic.visitTypeId, from: TOMORROW })],
           "tool_use",
         ),
       (params) => {
@@ -406,7 +430,7 @@ describe("reception agent (TASK-051 + phase-3 review, scripted model over real c
     const script = scriptedClaude([
       () =>
         assistant(
-          [toolUse("list_slots", { visitTypeId: clinic.visitTypeId, from: TOMORROW })],
+          [toolUse("check_availability", { visitTypeId: clinic.visitTypeId, from: TOMORROW })],
           "tool_use",
         ),
       (params) => {
@@ -462,7 +486,7 @@ describe("reception agent (TASK-051 + phase-3 review, scripted model over real c
       () =>
         assistant(
           [
-            toolUse("list_slots", {
+            toolUse("check_availability", {
               visitTypeId: clinic.visitTypeId,
               physicianId: clinic.lateDocId,
               from: TOMORROW,
@@ -572,7 +596,7 @@ describe("reception agent (TASK-051 + phase-3 review, scripted model over real c
     const script = scriptedClaude([
       () =>
         assistant(
-          [toolUse("list_slots", { visitTypeId: clinic.visitTypeId, from: TOMORROW })],
+          [toolUse("check_availability", { visitTypeId: clinic.visitTypeId, from: TOMORROW })],
           "tool_use",
         ),
       (params) => {
@@ -700,5 +724,290 @@ describe("reception agent (TASK-051 + phase-3 review, scripted model over real c
     expect(reply2).toBe(RECEPTION_HANDOFF_RO);
     row = await readThread(clinic.staffCtx, thread.conversationId);
     expect(row.state.botFrozen).toBe(true);
+  });
+
+  it("tells the model a returning caller's name instead of asking again", async () => {
+    const clinic = await seedClinic();
+    const caller = phone();
+    await seedKnownPatient(clinic.staffCtx, {
+      name: "Ecaterina Teodorescu",
+      phone: caller,
+      physicianId: clinic.earlyDocId,
+      visitTypeId: clinic.visitTypeId,
+    });
+
+    const conversationId = await say(clinic.practiceId, caller, "Bună ziua");
+    const silent = scriptedClaude([]);
+    await runReceptionAgent(
+      { practiceId: clinic.practiceId, conversationId },
+      { runClaudeFn: silent.fn },
+    );
+    await say(clinic.practiceId, caller, "Aș vrea o programare");
+
+    const script = scriptedClaude([
+      () => assistant([text("Bună ziua, doamna Teodorescu?")], "end_turn"),
+    ]);
+    await runReceptionAgent(
+      { practiceId: clinic.practiceId, conversationId },
+      { runClaudeFn: script.fn },
+    );
+
+    // The identity is STATED to the model; it never resolves one itself.
+    expect(script.calls[0].system).toContain("IDENTITATE: pacient CUNOSCUT — Ecaterina");
+    // Booked by staff with no email, so the agent knows to offer to take one.
+    expect(script.calls[0].system).toContain("nu are email în fișă");
+  });
+
+  it("marks an unrecognised number as unknown rather than staying silent", async () => {
+    const clinic = await seedClinic();
+    const thread = await startDisclosedThread(
+      clinic.practiceId,
+      "Bună ziua",
+      "Aș vrea o programare",
+    );
+    const script = scriptedClaude([
+      () => assistant([text("Cum vă numiți, vă rog?")], "end_turn"),
+    ]);
+    await runReceptionAgent(
+      { practiceId: clinic.practiceId, conversationId: thread.conversationId },
+      { runClaudeFn: script.fn },
+    );
+    // Omitting the line would leave the model free to assume a returning
+    // patient — which is how a stranger gets greeted by someone else's name.
+    expect(script.calls[0].system).toContain("IDENTITATE: pacient NECUNOSCUT");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Reception-flow audit additions (2026-08-21): the deterministic policy
+// gates from spec §3.1/§3.2/§5/§8. Everything here asserts SERVER refusals —
+// the scripted model plays the attacker/confused-model role and the test
+// proves the code, not the prompt, held the line.
+// ---------------------------------------------------------------------------
+describe("reception agent — policy gates (reception-flow audit)", () => {
+  it("prompts the model to withhold the stored name until the caller states theirs (spec §3.1)", async () => {
+    const clinic = await seedClinic();
+    const caller = phone();
+    await seedKnownPatient(clinic.staffCtx, {
+      name: "Ecaterina Teodorescu",
+      phone: caller,
+      physicianId: clinic.earlyDocId,
+      visitTypeId: clinic.visitTypeId,
+    });
+    const conversationId = await say(clinic.practiceId, caller, "Bună ziua");
+    const silent = scriptedClaude([]);
+    await runReceptionAgent(
+      { practiceId: clinic.practiceId, conversationId },
+      { runClaudeFn: silent.fn },
+    );
+    await say(clinic.practiceId, caller, "Aș vrea o programare");
+    const script = scriptedClaude([
+      () => assistant([text("Îmi puteți spune numele dumneavoastră?")], "end_turn"),
+    ]);
+    await runReceptionAgent(
+      { practiceId: clinic.practiceId, conversationId },
+      { runClaudeFn: script.fn },
+    );
+    // The phone may be in a family member's hands: the stored name must not
+    // be spoken first. The identity still reaches the model (for comparing),
+    // with the explicit instruction not to voice it unprompted.
+    expect(script.calls[0].system).toContain("NU rosti numele din fișă");
+  });
+
+  it("refuses stage_cancellation inside the minHoursBefore window, server-side (spec §5/§6)", async () => {
+    const clinic = await seedClinic();
+    // Policy window wider than the seeded appointment's +3 days: EVERY
+    // change is now "too close" and must be refused regardless of the model.
+    await db1
+      .update(practices)
+      .set({ settings: { minHoursBefore: 168 } })
+      .where(eq(practices.id, clinic.practiceId));
+    const caller = phone();
+    await seedKnownPatient(clinic.staffCtx, {
+      name: "Radu Enescu",
+      phone: caller,
+      physicianId: clinic.earlyDocId,
+      visitTypeId: clinic.visitTypeId,
+    });
+    const conversationId = await say(clinic.practiceId, caller, "Bună ziua");
+    const silent = scriptedClaude([]);
+    await runReceptionAgent(
+      { practiceId: clinic.practiceId, conversationId },
+      { runClaudeFn: silent.fn },
+    );
+    await say(clinic.practiceId, caller, "Anulați programarea mea, vă rog");
+
+    const script = scriptedClaude([
+      (params) => {
+        const appt = /appointmentId: ([0-9a-f-]{36})/.exec(String(params.system));
+        if (!appt) throw new Error("no appointment in prompt");
+        return assistant(
+          [toolUse("stage_cancellation", { appointmentId: appt[1] })],
+          "tool_use",
+        );
+      },
+      (params) => {
+        const result = lastToolResult(params) as FailureResult;
+        expect(result.ok).toBe(false);
+        expect(errorText(result.error)).toContain("recepție");
+        return assistant(
+          [text("Modificările atât de aproape se fac cu recepția.")],
+          "end_turn",
+        );
+      },
+    ]);
+    await runReceptionAgent(
+      { practiceId: clinic.practiceId, conversationId },
+      { runClaudeFn: script.fn },
+    );
+    // Nothing was staged — the refusal happened before any write.
+    expect(await countStagedActions(clinic.practiceId)).toBe(0);
+  });
+
+  it("refuses a 4th committed write from the same caller within an hour (G10)", async () => {
+    const clinic = await seedClinic();
+    const thread = await startDisclosedThread(
+      clinic.practiceId,
+      "Bună ziua",
+      "Aș vrea o programare",
+    );
+    // Three writes already committed this hour by this caller.
+    const { hashCaller } = await import("@/features/reception/server/telephony");
+    for (let i = 0; i < 3; i++) {
+      await db1.insert(stagedAction).values({
+        practiceId: clinic.practiceId,
+        kind: "booking",
+        payload: {},
+        summary: "test",
+        patientPhoneHash: hashCaller(thread.patient),
+        expiresAt: new Date(Date.now() + 30 * 60_000),
+        committedAt: new Date(),
+      });
+    }
+    const script = scriptedClaude([
+      () =>
+        assistant(
+          [
+            toolUse("stage_booking", {
+              visitTypeId: clinic.visitTypeId,
+              physicianId: clinic.earlyDocId,
+              startsAt: new Date(Date.now() + 5 * 86_400_000).toISOString(),
+              patientName: "Ion Grăbitul",
+            }),
+          ],
+          "tool_use",
+        ),
+      (params) => {
+        const staged = lastToolResult(params) as StagedResult;
+        return assistant(
+          [toolUse("commit_action", { stagedId: staged.stagedId, patientConfirmed: true })],
+          "tool_use",
+        );
+      },
+      (params) => {
+        const result = lastToolResult(params) as FailureResult;
+        expect(result.ok).toBe(false);
+        expect(errorText(result.error)).toContain("siguranță");
+        return assistant([text("Vă rog să continuați cu recepția.")], "end_turn");
+      },
+    ]);
+    await runReceptionAgent(
+      { practiceId: clinic.practiceId, conversationId: thread.conversationId },
+      { runClaudeFn: script.fn },
+    );
+    expect(await countAppointments(clinic.practiceId)).toBe(0);
+  });
+
+  it("links a returning patient on a new number only with matching name AND birth year (spec §3.2)", async () => {
+    const clinic = await seedClinic();
+    const oldPhone = phone();
+    const booked = await seedKnownPatient(clinic.staffCtx, {
+      name: "Maria Ionescu",
+      phone: oldPhone,
+      physicianId: clinic.earlyDocId,
+      visitTypeId: clinic.visitTypeId,
+    });
+    void booked;
+    // The record must carry a DOB — a record without one is NOT linkable.
+    await runWithPracticeContext(clinic.staffCtx, (tx) =>
+      tx.execute(sql`
+        update tier2.patients set date_of_birth = '1980-05-05'
+        where created_by_practice_id = ${clinic.practiceId}
+      `),
+    );
+
+    const thread = await startDisclosedThread(
+      clinic.practiceId,
+      "Bună ziua",
+      "Am mai fost la dumneavoastră, dar mi-am schimbat numărul",
+    );
+    const startsAt = (() => {
+      const d = new Date(Date.now() + 5 * 86_400_000);
+      d.setUTCHours(8, 0, 0, 0); // 11:00 Bucharest — inside 09–17
+      return d.toISOString();
+    })();
+
+    const script = scriptedClaude([
+      // Wrong birth year → ONE generic refusal (no oracle about the number).
+      () =>
+        assistant(
+          [
+            toolUse("stage_booking", {
+              visitTypeId: clinic.visitTypeId,
+              physicianId: clinic.earlyDocId,
+              startsAt,
+              patientName: "Maria Ionescu",
+              previousPhone: oldPhone,
+              birthYear: 1979,
+            }),
+          ],
+          "tool_use",
+        ),
+      (params) => {
+        const refused = lastToolResult(params) as FailureResult;
+        expect(refused.ok).toBe(false);
+        expect(errorText(refused.error)).toContain("Nu am putut confirma");
+        // Correct data → verification passes and the booking stages.
+        return assistant(
+          [
+            toolUse("stage_booking", {
+              visitTypeId: clinic.visitTypeId,
+              physicianId: clinic.earlyDocId,
+              startsAt,
+              patientName: "Maria Ionescu",
+              previousPhone: oldPhone,
+              birthYear: 1980,
+            }),
+          ],
+          "tool_use",
+        );
+      },
+      (params) => {
+        const staged = lastToolResult(params) as StagedResult;
+        return assistant(
+          [toolUse("commit_action", { stagedId: staged.stagedId, patientConfirmed: true })],
+          "tool_use",
+        );
+      },
+      (params) => {
+        const committed = lastToolResult(params) as CommitResult;
+        expect("ok" in committed && committed.ok).toBe(true);
+        return assistant([text("Mulțumim pentru programare, la revedere!")], "end_turn");
+      },
+    ]);
+    await runReceptionAgent(
+      { practiceId: clinic.practiceId, conversationId: thread.conversationId },
+      { runClaudeFn: script.fn },
+    );
+
+    // ONE patient record — linked, not duplicated — now carrying the NEW
+    // number as its contact.
+    const rows = await runWithPracticeContext(clinic.staffCtx, async (tx) =>
+      (await tx.execute(sql`
+        select phone from tier2.patients where created_by_practice_id = ${clinic.practiceId}
+      `)) as unknown as { phone: string }[],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].phone).toBe(thread.patient);
   });
 });

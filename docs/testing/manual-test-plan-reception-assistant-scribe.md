@@ -22,7 +22,7 @@ physician and one assistant exist as mock members.
 | Availability | Mon–Fri 09:00–17:00 for both physicians → reception/Meda can offer slots. |
 | Patients | 40 mock, phones `+40766000000`–`+40766000039`, valid CNPs, emails `@example.com`. |
 | Drafts to review | 7 visits in `draft_ready` (4 freshly seeded with transcript + field rows). |
-| Reception telephony | `ai_reception_enabled = true`, forwarding verified, voice `qjGjxc5szbbTGfofS1qy`, greeting name **“Cabinet Dr. Popescu Liviu”**, Twilio voice number `+1 585 316 0592`, WhatsApp sender `+1 415 523 8886` (Twilio sandbox). Unique — no other practice shares these numbers. |
+| Reception telephony | `ai_reception_enabled = true`, forwarding verified, voice `qjGjxc5szbbTGfofS1qy`, greeting name **“Cabinet Dr. Popescu Liviu”**, Twilio voice number `+40 373 819 444` (RO, voice-only), WhatsApp sender `+1 415 523 8886` (Twilio sandbox). Unique — no other practice shares these numbers. |
 | Stale data worth knowing | 11 visits stuck in `in_progress`, 2 in `processing` from earlier sessions (S-11 uses them). Seeded tasks are all `done` — reception will create the first open ones. |
 
 Re-seed any time with `npm run seed:mock` (idempotent). Note: the seeder's
@@ -66,7 +66,7 @@ against the **exact public URL**, so a stale value fails closed and silently.
 
 1. Set `APP_URL` and `NEXT_PUBLIC_APP_URL` to the new app tunnel, `VOICE_STREAM_URL`
    to `wss://<relay-tunnel>/stream`. Restart `npm run dev`.
-2. Twilio console → the `+15853160592` number → Voice webhook
+2. Twilio console → the `+40373819444` number → Voice webhook
    `POST https://<app-tunnel>/api/webhooks/twilio/voice`.
 3. Twilio console → WhatsApp sandbox → "When a message comes in"
    `POST https://<app-tunnel>/api/webhooks/twilio/whatsapp`.
@@ -171,7 +171,7 @@ npm run q -- "select status from tier1.appointments where id = '<id>'"
 ```
 ✓ `confirmed`. Re-trigger the job: ✓ no second message (idempotency).
 
-**R-11 Voice path** — Call `+1 585 316 0592` directly (skip the forwarding leg;
+**R-11 Voice path** — Call `+40 373 819 444` directly (skip the forwarding leg;
 that half is already verified in the DB).
 ✓ The relay speaks the self-identification line on the `start` frame, before your
 first word; ✓ Romanian TTS with the configured voice; ✓ the same gate as R-5 —
