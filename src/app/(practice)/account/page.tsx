@@ -329,17 +329,25 @@ function CabinetProfileForm({
   header,
   onSaveHeader,
   headerValid = true,
+  headerDirty = false,
 }: {
   header?: React.ReactNode;
   onSaveHeader?: () => Promise<boolean>;
   headerValid?: boolean;
+  /** The header input (organisation name) differs from what was loaded. */
+  headerDirty?: boolean;
 } = {}) {
   const [profile, setProfile] = React.useState<CabinetProfile | null>(null);
+  // What the server last gave us, to tell "edited" from "untouched".
+  const [saved, setSaved] = React.useState<CabinetProfile | null>(null);
   const [saving, setSaving] = React.useState(false);
 
   React.useEffect(() => {
     getCabinetProfile().then((r) => {
-      if (r.ok) setProfile(r.data);
+      if (r.ok) {
+        setProfile(r.data);
+        setSaved(r.data);
+      }
     });
   }, []);
 
@@ -355,16 +363,46 @@ function CabinetProfileForm({
   const patch = (p: Partial<CabinetProfile>) =>
     setProfile((cur) => (cur ? { ...cur, ...p } : cur));
 
-  const canSubmit =
-    headerValid &&
-    isValidRoPhone(profile.phone) &&
-    /^\S+@\S+\.\S+$/.test(profile.email) &&
-    profile.city.trim().length >= 2 &&
-    profile.address.trim().length >= 3;
+  // What is still missing, by the label on the control. A cabinet created
+  // moments ago has every one of these empty, and the Save button used to be
+  // disabled with nothing said — indistinguishable from a broken page. The
+  // button now stays clickable and the form says what it wants.
+  const missing = [
+    // The seeded placeholder is not a selectable specialty, so a cabinet that
+    // has never been configured fails here rather than silently submitting a
+    // value the server's enum refuses.
+    SPECIALTIES.some((s) => s.value === profile.specialty)
+      ? null
+      : "Specialitatea principală",
+    isValidRoPhone(profile.phone) ? null : "Telefon",
+    /^\S+@\S+\.\S+$/.test(profile.email) ? null : "Email",
+    profile.city.trim().length >= 2 ? null : "Oraș",
+    profile.address.trim().length >= 3 ? null : "Adresa cabinetului",
+  ].filter((f): f is string => f !== null);
+  const canSubmit = headerValid && missing.length === 0;
+
+  // Nothing typed, nothing to save: the button is disabled and that reads as
+  // "already saved", not as a broken form. The moment ANY field differs it
+  // becomes clickable again — including when the form is still incomplete, so
+  // it can say what is missing instead of going silently dead.
+  const dirty =
+    headerDirty ||
+    (saved !== null &&
+      (["specialty", "phone", "email", "city", "address", "county", "postalCode"] as const).some(
+        (k) => profile[k] !== saved[k],
+      ));
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    if (!profile || saving || !canSubmit) return;
+    if (!profile || saving) return;
+    if (!canSubmit) {
+      notify.error(
+        missing.length > 0
+          ? `Completați: ${missing.join(", ")}.`
+          : "Verificați datele introduse.",
+      );
+      return;
+    }
     setSaving(true);
     if (onSaveHeader && !(await onSaveHeader())) {
       setSaving(false);
@@ -385,6 +423,7 @@ function CabinetProfileForm({
         return;
       }
       notify.success("Datele cabinetului au fost salvate.");
+      setSaved(profile); // clean again — the button goes quiet until the next edit
     } finally {
       setSaving(false);
     }
@@ -476,11 +515,16 @@ function CabinetProfileForm({
           <NMButton
             type="submit"
             size="sm"
-            disabled={saving || !canSubmit}
+            disabled={saving || !dirty}
             className="w-fit"
           >
             {saving ? "Se salvează…" : "Salvează"}
           </NMButton>
+          {dirty && missing.length > 0 && (
+            <p className="mt-2 text-sm text-muted-foreground">
+              De completat înainte de salvare: {missing.join(", ")}.
+            </p>
+          )}
         </div>
       )}
     </form>
@@ -765,6 +809,7 @@ export default function OrganizationPage() {
 
             <CabinetProfileForm
               headerValid={displayName.trim().length > 0}
+              headerDirty={displayName.trim() !== organization.name}
               onSaveHeader={saveOrganizationName}
               header={
                 <NMField label="Numele organizației" htmlFor="acc-name">

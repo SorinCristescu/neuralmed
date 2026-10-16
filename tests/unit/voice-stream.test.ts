@@ -1,13 +1,46 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import {
+  authorizeStreamRequest,
   connectStreamTwiml,
   sayUnavailableTwiml,
+  voiceStreamUrl,
   VOICE_UNAVAILABLE_RO,
 } from "@/lib/messaging/voice";
 import { StreamSession, type StreamStart } from "@/features/voice/stream-session";
 
 // TASK-072: TwiML answers and the Media Streams frame protocol.
+
+// The relay sits on a public hostname, so the stream URL carries the only
+// credential Twilio can transport. These guard both ends of that contract.
+describe("stream secret", () => {
+  const env = { ...process.env };
+  afterEach(() => {
+    process.env = { ...env };
+  });
+
+  it("appends the secret to the stream URL, escaped", () => {
+    process.env.VOICE_STREAM_URL = "wss://relay.example/stream";
+    process.env.VOICE_STREAM_SECRET = "s3cret/value";
+    expect(voiceStreamUrl()).toBe("wss://relay.example/stream?k=s3cret%2Fvalue");
+    process.env.VOICE_STREAM_URL = "wss://relay.example/stream?x=1";
+    expect(voiceStreamUrl()).toContain("?x=1&k=");
+  });
+
+  it("accepts only the exact secret", () => {
+    process.env.VOICE_STREAM_SECRET = "abcdef";
+    expect(authorizeStreamRequest("/stream?k=abcdef")).toBe(true);
+    expect(authorizeStreamRequest("/stream?k=abcde")).toBe(false);
+    expect(authorizeStreamRequest("/stream?k=abcdeg")).toBe(false);
+    expect(authorizeStreamRequest("/stream")).toBe(false);
+    expect(authorizeStreamRequest(undefined)).toBe(false);
+  });
+
+  it("fails closed when no secret is configured", () => {
+    delete process.env.VOICE_STREAM_SECRET;
+    expect(authorizeStreamRequest("/stream?k=anything")).toBe(false);
+  });
+});
 
 describe("voice TwiML", () => {
   it("connects the stream with practice/call parameters, XML-escaped", () => {

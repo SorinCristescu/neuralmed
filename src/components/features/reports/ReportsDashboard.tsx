@@ -105,17 +105,29 @@ export function ReportsDashboard({
       : undefined;
 
   return (
-    <div className="grid gap-6">
-      <FilterBar value={filters} onChange={apply} physicians={data.physicians} specialties={specialties} busy={pending} />
+    // Filter bar + tab strip stay put; only the charts below scroll. The
+    // column owns the height (min-h-0 lets the scroller shrink inside flex).
+    <div className="flex min-h-0 flex-1 flex-col gap-6">
+      <div className="shrink-0">
+        <FilterBar value={filters} onChange={apply} physicians={data.physicians} specialties={specialties} busy={pending} />
+      </div>
 
-      <NMTabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
-        <NMTabsList>
+      <NMTabs
+        value={tab}
+        onValueChange={(v) => setTab(v as Tab)}
+        className="min-h-0 flex-1"
+      >
+        <NMTabsList className="shrink-0">
           {TABS.map((t) => (
             <NMTabsTrigger key={t} value={t}>{TAB_LABELS[t]}</NMTabsTrigger>
           ))}
         </NMTabsList>
 
-        <div className={pending ? "opacity-60 transition-opacity" : "transition-opacity"}>
+        <div
+          className={`min-h-0 flex-1 overflow-y-auto pb-8 transition-opacity ${
+            pending ? "opacity-60" : ""
+          }`}
+        >
           {/* ── Operațional ─────────────────────────────────────────── */}
           <NMTabsContent value="operational" className="grid gap-6 pt-6">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

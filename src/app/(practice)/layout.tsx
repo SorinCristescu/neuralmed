@@ -66,7 +66,17 @@ export default async function PracticeLayout({
       >
         <Sidebar caps={caps} />
         <BreadcrumbTabProvider>
-          <div className="flex h-svh min-w-0 flex-1 flex-col overflow-hidden">
+          {/* Keyed on the practice: switching the cabinet (OrgSwitcher →
+              setActive + router.refresh) re-runs the server tree, but React
+              keeps client state for components that stay mounted — every
+              `useState(initialX)` and mount-only effect under here would
+              keep showing the previous cabinet. A new key remounts the whole
+              page column, so each island restarts from the new server props.
+              See docs/audit-org-switch-staleness.md. */}
+          <div
+            key={ctx.practiceId}
+            className="flex h-svh min-w-0 flex-1 flex-col overflow-hidden"
+          >
             <Topbar />
             {children}
           </div>
@@ -76,7 +86,9 @@ export default async function PracticeLayout({
         {caps.clinical && <OfflineManualNoteSync />}
         {/* Ask NeuralMed launcher (TASK-102): physicians only — the server
           action forbids everyone else regardless. */}
-        {isPhysician(ctx) && <AssistantLauncher />}
+        {/* Same key: the launcher fetches its config once on mount and the
+            panel holds the conversation — both belong to ONE cabinet. */}
+        {isPhysician(ctx) && <AssistantLauncher key={ctx.practiceId} />}
       </SidebarProvider>
     </TooltipProvider>
   );

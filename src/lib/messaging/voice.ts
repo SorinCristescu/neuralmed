@@ -1,3 +1,5 @@
+import { timingSafeEqual } from "node:crypto";
+
 // Voice-call TwiML + stream plumbing (TASK-072, FR-020).
 //
 // ARCHITECTURE CHOICE (the roadmap asks this to be documented): Twilio Media
@@ -27,8 +29,39 @@ const escapeXml = (text: string): string =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 
+// The relay's WS endpoint is a PUBLIC hostname (a tunnel in dev, a host in
+// prod) and Twilio cannot set headers on a Media Stream, so the only place a
+// credential fits is the URL. VOICE_STREAM_SECRET is appended here and
+// checked by the relay on upgrade (authorizeStreamRequest) — one env var,
+// one source of truth, so the URL can never be published without it.
 export function voiceStreamUrl(): string | null {
-  return process.env.VOICE_STREAM_URL ?? null;
+  const base = process.env.VOICE_STREAM_URL;
+  if (!base) return null;
+  const secret = process.env.VOICE_STREAM_SECRET;
+  if (!secret) return base;
+  return `${base}${base.includes("?") ? "&" : "?"}k=${encodeURIComponent(secret)}`;
+}
+
+// Relay side of the same contract: does this upgrade request carry the
+// secret? FAILS CLOSED — an unset secret refuses every connection rather
+// than leaving the relay open to anyone who finds the hostname (the same
+// rule /api/voice/turn applies to VOICE_RELAY_SECRET).
+export function authorizeStreamRequest(requestUrl: string | undefined): boolean {
+  const secret = process.env.VOICE_STREAM_SECRET;
+  if (!secret) return false;
+  if (!requestUrl) return false;
+  // `ws` gives a path-only URL; the base is irrelevant, only the query is read.
+  let provided: string | null = null;
+  try {
+    provided = new URL(requestUrl, "http://relay.invalid").searchParams.get("k");
+  } catch {
+    return false;
+  }
+  if (!provided) return false;
+  const a = Buffer.from(provided);
+  const b = Buffer.from(secret);
+  // timingSafeEqual throws on length mismatch; compare lengths first.
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 // TwiML that opens the bidirectional media stream to the relay. The

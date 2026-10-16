@@ -16,9 +16,11 @@ export default async function ReportsPage() {
   if (!initial) notFound();
 
   return (
-    <main className="flex flex-1 flex-col overflow-y-auto">
-      <div className="grid max-w-6xl gap-6 p-8">
-        <header className="grid gap-1">
+    // The page itself does not scroll: the header, filter bar and tab strip
+    // are pinned and the tab content scrolls inside the dashboard.
+    <main className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex w-full max-w-6xl flex-1 flex-col gap-6 overflow-hidden p-8 pb-0">
+        <header className="grid shrink-0 gap-1">
           <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">Rapoarte</p>
           <h1 className="font-sans text-2xl font-bold tracking-tight">Activitatea cabinetului</h1>
           <p className="text-sm text-muted-foreground">

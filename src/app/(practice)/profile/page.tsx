@@ -148,6 +148,13 @@ export default function ProfilePage() {
       : "";
   const phoneValue = phone ?? storedPhone;
   const email = user.primaryEmailAddress?.emailAddress ?? "";
+  // Compared against what Clerk holds, not against the local state, which
+  // starts null and falls back to the stored value — so an untouched form is
+  // clean, and after a save Clerk's own values move and it goes clean again.
+  const dirty =
+    first !== (user.firstName ?? "") ||
+    last !== (user.lastName ?? "") ||
+    phoneValue !== storedPhone;
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -319,7 +326,7 @@ export default function ProfilePage() {
                 <NMButton
                   type="submit"
                   size="sm"
-                  disabled={pending}
+                  disabled={pending || !dirty}
                   className="w-fit"
                 >
                   Salvează

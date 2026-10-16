@@ -90,7 +90,7 @@ All 115/120 roadmap tasks are code-complete and covered by automated tests. What
 
 ## Suite 5 — Appointments & intake
 
-**TC-5.1 Book appointment** — `/appointments` → create an appointment for your patient tomorrow 10:00 with the physician. ✓ Shows on the calendar; overlapping second booking at the same slot is refused or warned.
+**TC-5.1 Appointments** — **Retired.** The staff calendar (schedule / cancel / reschedule) now has its own 23-case suite in [`manual-test-plan-appointments.md`](./manual-test-plan-appointments.md); this case's "refused **or** warned" expectation is replaced by the precise A-8. Run that doc instead.
 
 **TC-5.2 Intake link** — From the appointment (or patient), generate the intake form link. Open `/intake/[token]` in an incognito window (no login). ✓ Form renders; submit answers. ✓ Responses visible on the appointment/visit in the practice app. Reuse the same token again — ✓ refused or read-only (single-use semantics).
 

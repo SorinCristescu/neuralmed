@@ -28,8 +28,11 @@ export async function upsertPractice(params: {
       clerkOrgId: params.clerkOrgId,
       name: params.name,
       // Real specialty is set during onboarding (FR-001); NOT NULL in the
-      // schema, so seed with the generic placeholder.
-      specialty: "general",
+      // schema, so seed with a placeholder. It MUST be one of SPECIALTIES:
+      // the profile form validates with z.enum(SPECIALTY_VALUES), so the old
+      // "general" — which is not in that list — made a brand-new cabinet
+      // unable to save its own profile until the specialty was changed.
+      specialty: "alta",
     })
     .onConflictDoUpdate({
       target: practices.clerkOrgId,

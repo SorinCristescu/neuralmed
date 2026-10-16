@@ -191,7 +191,11 @@ export function NotificationPrefsForm({
   isPhysician: boolean;
 }) {
   const [prefs, setPrefs] = React.useState(initial);
+  // See AssistantConfigForm: `initial` is a prop and never moves, so the
+  // baseline for "changed" has to be state that a save can advance.
+  const [saved, setSaved] = React.useState(initial);
   const [saving, setSaving] = React.useState(false);
+  const dirty = JSON.stringify(prefs) !== JSON.stringify(saved);
 
   const types = NOTIFICATION_TYPES.filter(
     (t) => isPhysician || !PHYSICIAN_ONLY_TYPES.includes(t),
@@ -213,6 +217,10 @@ export function NotificationPrefsForm({
       // always shows what is actually stored, never what was merely sent.
       .then((res) => {
         setPrefs(res.prefs);
+        // Baseline follows the SANITIZED prefs the server returned, so the
+        // form is clean against what is actually stored — not against what
+        // was sent, which may differ.
+        setSaved(res.prefs);
         notify.success("Preferințele de notificare au fost salvate.");
       })
       .catch(() => notify.error("Preferințele nu au putut fi salvate."))
@@ -394,7 +402,12 @@ export function NotificationPrefsForm({
           </div>
         </section>
 
-        <NMButton type="submit" size="sm" disabled={saving} className="w-fit">
+        <NMButton
+          type="submit"
+          size="sm"
+          disabled={saving || !dirty}
+          className="w-fit"
+        >
           {saving ? "Se salvează…" : "Salvează"}
         </NMButton>
       </form>

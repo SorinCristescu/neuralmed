@@ -1,0 +1,47 @@
+# Named Cloudflare tunnel for local development — one stable hostname pair
+# instead of a fresh `--url` quick tunnel every session.
+#
+# WHY: Twilio validates its webhook signature against the EXACT public URL, so
+# a hostname that changes on every restart means re-pointing the console each
+# session (and silent 403s when you forget). A rotating origin also looks like
+# anomalous API traffic to Twilio's risk system.
+#
+# ── One-time setup ─────────────────────────────────────────────────────────
+#   brew install cloudflared                    # if not installed
+#   cloudflared tunnel login                    # pick the zone you own (e.g. neuralmed.ro)
+#   cloudflared tunnel create neuralmed-dev     # prints the tunnel UUID + creds file path
+#   cloudflared tunnel route dns neuralmed-dev dev.neuralmed.ro
+#   cloudflared tunnel route dns neuralmed-dev relay-dev.neuralmed.ro
+#   cp config/cloudflared.example.yml config/cloudflared.yml
+#   # then fill in <TUNNEL-UUID> below (the creds path is printed by `create`)
+#
+# ── Every session ──────────────────────────────────────────────────────────
+#   npm run tunnel        # both hostnames, one process
+#
+# ── Wire-up (do once, then never again) ────────────────────────────────────
+#   .env.local:  APP_URL=https://dev.neuralmed.ro
+#                NEXT_PUBLIC_APP_URL=https://dev.neuralmed.ro
+#                VOICE_STREAM_URL=wss://relay-dev.neuralmed.ro/stream
+#   Twilio voice webhook:     https://dev.neuralmed.ro/api/webhooks/twilio/voice
+#   Twilio WhatsApp inbound:  https://dev.neuralmed.ro/api/webhooks/twilio/whatsapp
+#   Twilio status callback:   https://dev.neuralmed.ro/api/webhooks/twilio/status
+#   ElevenLabs STT webhook:   https://dev.neuralmed.ro/api/webhooks/elevenlabs/stt
+#
+# No Cloudflare-managed domain? Use an ngrok reserved domain instead — the
+# point is a hostname that survives a restart, not this particular tool.
+
+tunnel: <TUNNEL-UUID>
+credentials-file: ~/.cloudflared/<TUNNEL-UUID>.json
+
+ingress:
+  # The Next app: webhooks, the marketing site, the practice UI.
+  - hostname: dev.neuralmed.ro
+    service: http://localhost:3000
+
+  # The voice relay's WebSocket (npm run voice:relay). noTLSVerify is not
+  # needed — the hop to localhost is plain http and cloudflared terminates TLS.
+  - hostname: relay-dev.neuralmed.ro
+    service: http://localhost:8081
+
+  # Required catch-all.
+  - service: http_status:404

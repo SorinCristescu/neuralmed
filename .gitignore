@@ -59,3 +59,6 @@ docs/loinc/
 
 # GDPR/offboarding export output (PHI — never committed)
 exports/
+
+# per-machine tunnel config (holds the tunnel UUID + creds path)
+config/cloudflared.yml

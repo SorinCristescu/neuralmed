@@ -3,7 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useOrganization, useOrganizationList } from "@clerk/nextjs";
 import { DropdownMenu } from "radix-ui";
 
@@ -16,16 +16,27 @@ export function OrgSwitcher() {
     userMemberships: { infinite: true },
   });
   const router = useRouter();
+  const pathname = usePathname();
+  const [switching, startTransition] = React.useTransition();
 
   const others =
     userMemberships?.data?.filter(
       (m) => m.organization.id !== organization?.id,
     ) ?? [];
 
+  // setActive rotates the Clerk session to the new org; the refresh then
+  // re-runs the server tree under it and the (practice) layout's
+  // key={practiceId} remounts the page column (client state would otherwise
+  // survive the refresh — docs/audit-org-switch-staleness.md). Record URLs
+  // (/patients/<id>) belong to the old cabinet, so land on the section root.
   async function handleSelect(organizationId: string) {
     if (!isLoaded) return;
     await setActive({ organization: organizationId });
-    router.refresh();
+    const section = `/${pathname.split("/")[1] ?? "dashboard"}`;
+    startTransition(() => {
+      if (pathname !== section) router.push(section);
+      router.refresh();
+    });
   }
 
   // Newly created cabinets must show up without a full reload.
@@ -38,6 +49,8 @@ export function OrgSwitcher() {
       <DropdownMenu.Trigger
         className="flex max-w-[16rem] items-center gap-1.5 text-left font-mono text-xs font-medium uppercase tracking-[0.04em] text-foreground outline-none transition-colors duration-150 ease-out hover:text-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring data-[state=open]:text-primary"
         aria-label="Schimbă cabinetul"
+        aria-busy={switching || undefined}
+        data-switching={switching || undefined}
       >
         {/* hasImage, NOT imageUrl: Clerk always returns a URL, serving a
             generated initials avatar when the cabinet never uploaded a logo.
@@ -53,7 +66,9 @@ export function OrgSwitcher() {
             className="size-[18px] shrink-0 object-contain"
           />
         )}
-        <span className="truncate">{organization?.name ?? "Cabinet"}</span>
+        <span className={switching ? "truncate opacity-60" : "truncate"}>
+          {organization?.name ?? "Cabinet"}
+        </span>
         <span aria-hidden className="text-faint">
           ▾
         </span>

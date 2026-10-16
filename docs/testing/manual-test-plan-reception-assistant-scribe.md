@@ -48,14 +48,27 @@ what RLS shows that physician. Writes are refused.
 
 ```bash
 npm run dev                                                       # :3000
-npm run voice:relay                                               # :8081 (reception voice only)
+npm run voice:relay                                               # :8081 — reception voice ONLY, not needed for scribe
 npx inngest-cli@latest dev -u http://localhost:3000/api/inngest    # :8288
 cloudflared tunnel --url http://localhost:3000                    # app tunnel
 cloudflared tunnel --url http://localhost:8081                    # relay tunnel
 ```
 
-✓ Inngest dev UI lists the functions (heartbeat, send-reminders, send-followups,
-generate-visit-summary, sweep-stuck-visits, …).
+**The redaction sidecar is required for the whole of Suite 3** and was missing from
+this list. The redaction gate fails **closed**: with no sidecar, every visit dies in
+`redact-extract-save`, retries three times and lands in `onFailure` — the audio is
+preserved and the manual path offered, which reads exactly like a transcription bug.
+
+```bash
+cd services/redaction && REDACTION_TOKEN=dev-token .venv/bin/uvicorn main:app --port 8080
+curl -s localhost:8080/healthz          # note /healthz, not /health
+```
+
+The venv is already built (spaCy + `ro_core_news_lg` present), so there is no ~600 MB
+download left to do. `REDACTION_SERVICE_URL` / `_TOKEN` must match what you pass here.
+
+✓ Inngest dev UI lists the ~20 functions (heartbeat, send-reminders, send-followups,
+generate-visit-summary, sweep-stuck-visits, process-visit-recording, …).
 
 **TC-0.2 Re-point the tunnels — the #1 cause of "nothing happens"**
 

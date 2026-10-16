@@ -26,7 +26,11 @@ import { notify } from "@/lib/toast";
 
 export function AssistantConfigForm({ initial }: { initial: AssistantConfig }) {
   const [config, setConfig] = React.useState(initial);
+  // Last persisted value: `initial` is a prop and does not move after a save,
+  // so comparing against it would leave the form permanently "edited".
+  const [saved, setSaved] = React.useState(initial);
   const [saving, setSaving] = React.useState(false);
+  const dirty = JSON.stringify(config) !== JSON.stringify(saved);
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,7 +38,10 @@ export function AssistantConfigForm({ initial }: { initial: AssistantConfig }) {
     setSaving(true);
     void saveMyAssistantConfig(config)
       .then((res) => {
-        if (res.ok) notify.success("Setările asistentului au fost salvate.");
+        if (res.ok) {
+          notify.success("Setările asistentului au fost salvate.");
+          setSaved(config);
+        }
         else notify.error(res.error);
       })
       .catch(() => notify.error("Setările nu au putut fi salvate."))
@@ -134,7 +141,12 @@ export function AssistantConfigForm({ initial }: { initial: AssistantConfig }) {
         </span>
       </label>
 
-      <NMButton type="submit" size="sm" disabled={saving} className="w-fit">
+      <NMButton
+        type="submit"
+        size="sm"
+        disabled={saving || !dirty}
+        className="w-fit"
+      >
         {saving ? "Se salvează…" : "Salvează"}
       </NMButton>
     </form>

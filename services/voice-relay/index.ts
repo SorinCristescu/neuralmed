@@ -11,6 +11,7 @@ import {
 } from "@/lib/voice/filler-ro";
 import { ScribeStream } from "../../src/lib/stt/scribe-realtime";
 import { frameUlaw, synthesizeUlawStream, ttsConfigured } from "../../src/lib/messaging/tts";
+import { authorizeStreamRequest } from "../../src/lib/messaging/voice";
 import {
   agentTurn,
   endCall,
@@ -49,7 +50,26 @@ const httpServer = createServer((req, res) => {
   res.writeHead(404);
   res.end();
 });
-const wss = new WebSocketServer({ server: httpServer, path: "/stream" });
+// The relay is reachable from the public internet (Twilio must reach it), so
+// the upgrade is gated on the shared secret the app puts in the stream URL —
+// otherwise anyone who finds the hostname can open a stream and spend the
+// practice's STT/TTS/model budget. Fails closed when VOICE_STREAM_SECRET is
+// unset: refusing calls is recoverable, an open relay is not.
+const wss = new WebSocketServer({
+  server: httpServer,
+  path: "/stream",
+  verifyClient: ({ req }, done) => {
+    if (authorizeStreamRequest(req.url)) return done(true);
+    console.warn("[voice-relay] refused stream upgrade: bad or missing secret");
+    done(false, 401, "Unauthorized");
+  },
+});
+if (!process.env.VOICE_STREAM_SECRET) {
+  console.error(
+    "[voice-relay] VOICE_STREAM_SECRET is not set — every stream will be refused. " +
+      "Set the same value in the app env so it can sign the stream URL.",
+  );
+}
 httpServer.listen(port);
 
 // Graceful drain (spec §20): a deploy must not cut live calls mid-sentence.

@@ -718,14 +718,18 @@ async function getCabinetInfo(practiceId: string): Promise<unknown> {
   };
 }
 
+// member_availability.weekday is MONDAY-BASED: slots.ts builds it as
+// `extract(isodow) - 1`, so 0=luni … 6=duminică. This list was Sunday-first,
+// which shifted every doctor's schedule by a day when the agent read it out —
+// a cabinet open luni–vineri was announced as duminică–joi.
 const WEEKDAYS_RO = [
-  "duminică",
   "luni",
   "marți",
   "miercuri",
   "joi",
   "vineri",
   "sâmbătă",
+  "duminică",
 ];
 
 function parseOrThrow<T>(schema: z.ZodType<T>, input: unknown): T {
@@ -1002,7 +1006,10 @@ export async function handleConfirmationReply(input: {
 // speaks; slots stay the authority on what is bookable.
 async function practiceOpenNow(practiceId: string): Promise<boolean> {
   const now = new Date();
-  const weekday = Number(formatAppTime(now, "i")) % 7; // ISO 1-7 -> 0=Sunday, matches member_availability
+  // ISO 1(Mon)..7(Sun) minus 1 = the table's 0(Mon)..6(Sun), the same
+  // expression slots.ts uses. A `% 7` here would call Sunday "open" and
+  // Friday "closed".
+  const weekday = Number(formatAppTime(now, "i")) - 1;
   const clock = formatAppTime(now, "HH:mm:ss");
   const [row] = await db1
     .select({ count: sql<number>`count(*)::int` })

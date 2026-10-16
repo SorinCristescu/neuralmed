@@ -63,14 +63,36 @@ const profileSchema = z.object({
   postalCode: z.string().trim().max(20),
 });
 
+// Field labels as they read on the form, so a validation message names the
+// control the admin is looking at rather than the schema key.
+const FIELD_LABEL: Record<string, string> = {
+  specialty: "Specialitatea principală",
+  phone: "Telefon",
+  email: "Email",
+  city: "Oraș",
+  address: "Adresa cabinetului",
+  county: "Județ",
+  postalCode: "Cod poștal",
+};
+
 export async function updateCabinetProfile(
   input: z.infer<typeof profileSchema>,
 ) {
   const parsed = profileSchema.safeParse(input);
   if (!parsed.success) {
+    // EVERY failing field, not just the first. The form submits the whole
+    // profile, so a cabinet with several blanks used to be told about one of
+    // them at a time — and the one named was often not the field the admin
+    // had just edited, which reads as "saving is broken".
+    const problems = parsed.error.issues.map((issue) => {
+      const key = String(issue.path[0] ?? "");
+      const label = FIELD_LABEL[key];
+      return label ? `${label}: ${issue.message}` : issue.message;
+    });
     return {
       ok: false as const,
-      message: parsed.error.issues[0]?.message ?? "Date invalide.",
+      message: problems.join(" "),
+      fields: parsed.error.issues.map((i) => String(i.path[0] ?? "")),
     };
   }
   const ctx = await getPracticeContext();
