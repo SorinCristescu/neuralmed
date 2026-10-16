@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { useSignIn } from "@clerk/nextjs";
+import { useAuth, useSignIn } from "@clerk/nextjs";
 import Link from "next/link";
 
 import { BrandLock } from "@/components/brand/brand-lock";
@@ -30,6 +30,14 @@ export default function SignInPage() {
   const [code, setCode] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState(false);
+
+  // Already signed in (including a pending session whose cabinet isn't
+  // chosen yet): signIn.create would only fail with "already signed in", so
+  // go where the session can continue.
+  const { isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
+  React.useEffect(() => {
+    if (isSignedIn) router.replace("/dashboard");
+  }, [isSignedIn, router]);
 
   async function handleGoogle() {
     if (!signIn || pending) return;
@@ -151,7 +159,9 @@ export default function SignInPage() {
               disabled={pending || code.length < 6}
               onClick={() => handleCode(code)}
             >
-              Continuă
+              {/* The OTP input submits on its 6th digit, so this is usually
+                  already verifying by the time it is noticed — say so. */}
+              {pending ? "Se verifică…" : "Continuă"}
             </NMButton>
           </NMCardFooter>
         </NMCard>

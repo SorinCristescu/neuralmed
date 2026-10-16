@@ -29,7 +29,10 @@ export default async function PracticeLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const { isAuthenticated, redirectToSignIn, orgId } = await auth();
+  // Pending sessions (org not chosen yet) are signed in — see src/proxy.ts.
+  const { isAuthenticated, redirectToSignIn, orgId } = await auth({
+    treatPendingAsSignedOut: false,
+  });
   if (!isAuthenticated) {
     return redirectToSignIn();
   }

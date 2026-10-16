@@ -3,7 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, Moon, Sun, X } from "lucide-react";
+import { useAuth, useClerk } from "@clerk/nextjs";
+import { LogOut, Menu, Moon, Sun, X } from "lucide-react";
 
 import { BrandLock } from "@/components/brand/brand-lock";
 import { useTheme, type Theme } from "@/components/theme-provider";
@@ -23,6 +24,9 @@ export const NAV_LINKS = [
   { href: "/pricing", ro: "Prețuri", en: "Pricing" },
   { href: "/contact", ro: "Contact", en: "Contact" },
 ] as const;
+
+// Appended last to the nav only for signed-in visitors.
+const DASHBOARD_LINK = { href: "/dashboard", ro: "Dashboard", en: "Dashboard" } as const;
 
 // RO/EN switch — lives in the footer (moved out of the nav per founder
 // request). `onDark` restyles it for the dark footer while keeping the same
@@ -144,11 +148,16 @@ function NavLink({
 export function LandingNav() {
   const [open, setOpen] = React.useState(false);
   const close = () => setOpen(false);
+  // A pending session (org not chosen yet) is still a signed-in visitor:
+  // /dashboard is where they finish choosing the cabinet.
+  const { isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
+  const { signOut } = useClerk();
+  const links = isSignedIn ? [...NAV_LINKS, DASHBOARD_LINK] : NAV_LINKS;
   return (
     <nav className="fixed top-0 right-0 left-0 z-100 box-border flex h-16 items-center justify-between gap-4 border-b border-(--lp-hairline) bg-(--lp-nav) px-5 backdrop-blur-xl md:px-8">
       <BrandLock href="/" />
       <div className="max-lg:hidden items-center gap-6 font-mono text-xs tracking-[0.04em] uppercase lg:flex">
-        {NAV_LINKS.filter((l) => l.href !== "/").map((l) => (
+        {links.filter((l) => l.href !== "/").map((l) => (
           <NavLink key={l.href} {...l} />
         ))}
       </div>
@@ -156,9 +165,22 @@ export function LandingNav() {
         <ArrowLink href="/contact#demo" variant="ghost" className="max-sm:hidden px-4 py-2">
           <Bi ro="Programează demo" en="Book a demo" />
         </ArrowLink>
-        <ArrowLink href="/sign-in" className="px-4 py-2">
-          <Bi ro="Autentificare" en="Sign in" />
-        </ArrowLink>
+        {isSignedIn ? (
+          // Same action as the Profile page's Deconectare, in the nav's
+          // primary-button styling.
+          <button
+            type="button"
+            onClick={() => signOut({ redirectUrl: "/" })}
+            className="inline-flex cursor-pointer items-center justify-center gap-2 bg-(--lp-primary) px-4 py-2 font-mono text-xs font-medium tracking-[0.04em] text-white uppercase transition-colors duration-150 ease-out outline-none hover:bg-(--lp-primary-hover) focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#005fcc] active:bg-(--lp-primary-active)"
+          >
+            <LogOut aria-hidden className="size-3.5" />
+            <Bi ro="Deconectare" en="Sign out" />
+          </button>
+        ) : (
+          <ArrowLink href="/sign-in" className="px-4 py-2">
+            <Bi ro="Autentificare" en="Sign in" />
+          </ArrowLink>
+        )}
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
@@ -175,7 +197,7 @@ export function LandingNav() {
           id="nm-mobile-nav"
           className="absolute inset-x-0 top-16 flex flex-col gap-1 border-b border-(--lp-hairline) bg-(--lp-bg) px-5 py-4 font-mono text-sm tracking-[0.04em] uppercase lg:hidden"
         >
-          {NAV_LINKS.map((l) => (
+          {links.map((l) => (
             <NavLink key={l.href} {...l} onClick={close} className="py-2.5" />
           ))}
           <ArrowLink href="/contact#demo" variant="ghost" className="mt-2 sm:hidden">

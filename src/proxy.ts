@@ -64,7 +64,14 @@ export default clerkMiddleware(async (auth, req) => {
     return; // skip the practice org-gate entirely
   }
   if (isPracticeRoute(req)) {
-    const { orgId } = await auth.protect();
+    // Pending sessions (signed in, Clerk "choose organization" task not done —
+    // e.g. after the browser restarts) count as signed in here. With Clerk's
+    // default they read as signed OUT, so /dashboard bounced to /sign-in,
+    // which then refused with "already signed in": a loop with no way out.
+    const { isAuthenticated, orgId, redirectToSignIn } = await auth({
+      treatPendingAsSignedOut: false,
+    });
+    if (!isAuthenticated) return redirectToSignIn();
     // Signed in but no active practice: only /dashboard is reachable —
     // it hosts the organization selection/creation flow.
     if (!orgId && req.nextUrl.pathname !== "/dashboard") {

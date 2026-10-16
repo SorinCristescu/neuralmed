@@ -152,7 +152,9 @@ export default function SignUpPage() {
               disabled={pending || code.length < 6}
               onClick={() => handleVerify(code)}
             >
-              Continuă
+              {/* The OTP input submits on its 6th digit, so this is usually
+                  already verifying by the time it is noticed — say so. */}
+              {pending ? "Se verifică…" : "Continuă"}
             </NMButton>
           </NMCardFooter>
         </NMCard>
