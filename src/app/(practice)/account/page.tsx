@@ -27,6 +27,7 @@ import {
   NMDialog,
   NMDialogContent,
   NMDialogDescription,
+  NMDialogFooter,
   NMDialogHeader,
   NMDialogTitle,
   NMDialogTrigger,
@@ -909,17 +910,18 @@ export default function OrganizationPage() {
                           </NMSelect>
                         </div>
                       )}
-                      <NMButton
-                        type="submit"
-                        size="bar"
-                        disabled={
-                          pending ||
-                          !inviteEmail ||
-                          (inviteRole === "physician" && !inviteSpecialty)
-                        }
-                      >
-                        Trimite invitația
-                      </NMButton>
+                      <NMDialogFooter>
+                        <NMButton
+                          type="submit"
+                          disabled={
+                            pending ||
+                            !inviteEmail ||
+                            (inviteRole === "physician" && !inviteSpecialty)
+                          }
+                        >
+                          Trimite invitația
+                        </NMButton>
+                      </NMDialogFooter>
                     </form>
                   </NMDialogContent>
                 </NMDialog>
@@ -1035,7 +1037,7 @@ export default function OrganizationPage() {
                   Acțiunea nu poate fi anulată.
                 </NMDialogDescription>
               </NMDialogHeader>
-              <div className="flex justify-end gap-2">
+              <NMDialogFooter>
                 <NMButton
                   variant="ghost"
                   size="sm"
@@ -1054,7 +1056,7 @@ export default function OrganizationPage() {
                     ? "Elimină membrul"
                     : "Elimină accesul"}
                 </NMButton>
-              </div>
+              </NMDialogFooter>
             </NMDialogContent>
           </NMDialog>
         </NMTabsContent>

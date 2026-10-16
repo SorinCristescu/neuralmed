@@ -93,6 +93,7 @@ export async function assistantClinicalContext(
         left join tier2.visit_summaries s on s.visit_id = v.id
         where v.patient_id = ${patientRef}
           and v.physician_id = ${ctx.memberId}
+          and v.status <> 'aborted'
         order by at desc
         limit ${limit}
       `)) as unknown as {

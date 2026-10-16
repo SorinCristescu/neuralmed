@@ -8,6 +8,7 @@ import {
   NMDialog,
   NMDialogContent,
   NMDialogDescription,
+  NMDialogFooter,
   NMDialogHeader,
   NMDialogTitle,
 } from "@/components/nm/dialog";
@@ -224,7 +225,7 @@ export function TriageKeywordsCard({
               autoComplete="off"
             />
           </div>
-          <div className="flex justify-end gap-2">
+          <NMDialogFooter>
             <NMButton variant="ghost" onClick={() => setPendingRemoval(null)}>
               Renunță
             </NMButton>
@@ -235,7 +236,7 @@ export function TriageKeywordsCard({
             >
               Dezactivează
             </NMButton>
-          </div>
+          </NMDialogFooter>
         </NMDialogContent>
       </NMDialog>
     </section>

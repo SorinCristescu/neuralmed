@@ -17,6 +17,7 @@ import {
   NMDialog,
   NMDialogContent,
   NMDialogDescription,
+  NMDialogFooter,
   NMDialogHeader,
   NMDialogTitle,
 } from "@/components/nm/dialog";
@@ -207,7 +208,7 @@ function LabDocuments({
                 analize deja extrase sau confirmate rămân în fișă.
               </NMDialogDescription>
             </NMDialogHeader>
-            <div className="flex justify-end gap-2">
+            <NMDialogFooter>
               <NMButton
                 type="button"
                 variant="ghost"
@@ -226,7 +227,7 @@ function LabDocuments({
               >
                 {deleteBusy ? "Se șterge…" : "Șterge documentul"}
               </NMButton>
-            </div>
+            </NMDialogFooter>
           </NMDialogContent>
         )}
       </NMDialog>
@@ -241,7 +242,7 @@ function LabDocuments({
         }}
       >
         {viewing && (
-          <NMDialogContent className="h-[88vh] grid-rows-[auto_1fr] sm:max-w-[min(64rem,92vw)]">
+          <NMDialogContent className="h-[88vh] grid-rows-[auto_1fr] sm:w-full sm:max-w-[min(64rem,92vw)]">
             <NMDialogHeader>
               <NMDialogTitle className="truncate pr-8">
                 {viewing.fileName}

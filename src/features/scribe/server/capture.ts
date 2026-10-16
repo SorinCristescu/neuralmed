@@ -410,6 +410,70 @@ export async function endVisitForContext(
 }
 
 // ---------------------------------------------------------------------------
+// abortVisit — discard a capture entirely (0077). The visit closes as
+// 'aborted' (never 'ended', so visit.ended — and with it transcription — is
+// never emitted), the recording row goes, and every uploaded chunk is deleted
+// from storage. The visit row itself stays: no DELETE policy on visits, and
+// an abandoned capture is still part of the audit trail.
+//
+// Order matters: the status flips FIRST, inside the transaction, because
+// createChunkUploadUrlForContext only signs uploads for 'in_progress' visits —
+// once aborted, no new chunk can be authorised. The client also stops the
+// recorder and drains its in-flight uploads before calling, so the storage
+// sweep afterwards sees everything that was going to land.
+// ---------------------------------------------------------------------------
+
+export async function abortVisitForContext(
+  ctx: PracticeContext,
+  params: { visitId: string },
+): Promise<{ ok: true; deletedChunks: number } | { ok: false; error: CaptureFailure }> {
+  const aborted = await runWithAuditedPracticeContext(
+    ctx,
+    {
+      action: "visit.write",
+      resourceTable: "tier2.visits",
+      resourceId: params.visitId,
+    },
+    async (tx) => {
+      const rows = (await tx.execute(sql`
+        update tier2.visits
+        set status = 'aborted', ended_at = now(), updated_at = now()
+        where id = ${params.visitId}
+          and physician_id = ${ctx.memberId}
+          and status = 'in_progress'
+        returning id
+      `)) as unknown as { id: string }[];
+      if (rows.length === 0) return false;
+      await tx.execute(sql`
+        delete from tier2.recordings where visit_id = ${params.visitId}
+      `);
+      return true;
+    },
+  );
+  if (!aborted) {
+    return failure(
+      "GONE",
+      "Consultația nu mai este în desfășurare — nu mai poate fi anulată.",
+    );
+  }
+
+  await ensureBucket();
+  const prefix = `${ctx.practiceId}/${params.visitId}`;
+  const { data, error } = await storageAdmin.storage
+    .from(VISIT_RECORDINGS_BUCKET)
+    .list(prefix, { limit: 1000 });
+  if (error) return failure("CONFLICT", error.message);
+  const paths = (data ?? []).map((f) => `${prefix}/${f.name}`);
+  if (paths.length > 0) {
+    const { error: removeError } = await storageAdmin.storage
+      .from(VISIT_RECORDINGS_BUCKET)
+      .remove(paths);
+    if (removeError) return failure("CONFLICT", removeError.message);
+  }
+  return { ok: true, deletedChunks: paths.length };
+}
+
+// ---------------------------------------------------------------------------
 // getDraft — the review-surface read (physician-scoped via RLS). Returns the
 // pipeline's note_drafts row once it exists (TASK-039); TASK-040's review UI
 // renders draft.fields against the visit's schema version.

@@ -12,6 +12,7 @@ import {
   NMDialog,
   NMDialogContent,
   NMDialogDescription,
+  NMDialogFooter,
   NMDialogHeader,
   NMDialogTitle,
 } from "@/components/nm/dialog";
@@ -105,9 +106,11 @@ export function FollowupDialog({
               Niciun formular de follow-up configurat. Adăugați unul din
               secțiunea Formulare pentru a programa urmăriri.
             </p>
-            <NMButton variant="ghost" size="sm" onClick={onDone}>
-              Închide
-            </NMButton>
+            <NMDialogFooter>
+              <NMButton variant="ghost" size="sm" onClick={onDone}>
+                Închide
+              </NMButton>
+            </NMDialogFooter>
           </div>
         ) : (
           <div className="grid gap-4">
@@ -146,14 +149,14 @@ export function FollowupDialog({
               </NMSelect>
             </div>
 
-            <div className="flex justify-end gap-2">
+            <NMDialogFooter>
               <NMButton variant="ghost" size="sm" onClick={onDone}>
                 Sări peste
               </NMButton>
               <NMButton size="sm" disabled={saving || !templateId} onClick={schedule}>
                 {saving ? "Se programează…" : "Programează follow-up"}
               </NMButton>
-            </div>
+            </NMDialogFooter>
           </div>
         )}
       </NMDialogContent>

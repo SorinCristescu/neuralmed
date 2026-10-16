@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 
 import {
+  abortVisit,
   createVisitChunkUploadUrl,
   endVisit,
   getRecordingState,
@@ -22,11 +23,19 @@ import {
 import { storageBrowser } from "@/lib/storage/browser";
 import { dispatchScribeRecording } from "@/features/assistant/wake/coordinator";
 import { NMButton } from "@/components/nm/button";
+import {
+  NMDialog,
+  NMDialogContent,
+  NMDialogDescription,
+  NMDialogFooter,
+  NMDialogHeader,
+  NMDialogTitle,
+} from "@/components/nm/dialog";
 import { notify } from "@/lib/toast";
 
 // Capture surface (TASK-034, FR-006, PRD § UI/UX Visit — Capture & Review,
-// capture mode): minimal — recording indicator + elapsed, pause/end, consent
-// notice, manual-note escape hatch. Chunks upload directly to private
+// capture mode): minimal — recording indicator + elapsed, pause/resume, end,
+// abort (with confirmation), consent notice, manual-note escape hatch. Chunks upload directly to private
 // storage as they close; the recorder engine lives in lib/capture/recorder.
 //
 // Interruption recovery: chunk index + elapsed clock persist per visit, so a
@@ -41,7 +50,7 @@ type ChunkUpload = {
   status: "uploading" | "ok" | "failed";
 };
 
-type Phase = "idle" | "starting" | "recording" | "paused" | "finishing";
+type Phase = "idle" | "starting" | "recording" | "paused" | "finishing" | "aborting";
 
 // Thrown when retrying cannot help (visit no longer in progress) — must
 // escape the retry loop's own catch.
@@ -101,11 +110,14 @@ export function CaptureView({
   visitId,
   patientName,
   uploadedCount,
+  backHref,
 }: {
   visitId: string;
   patientName: string;
   /** Chunks actually in storage at page load — the server's ledger. */
   uploadedCount: number;
+  /** The patient record — where an aborted capture returns to. */
+  backHref: string;
 }) {
   const router = useRouter();
   const [phase, setPhase] = React.useState<Phase>("idle");
@@ -113,6 +125,8 @@ export function CaptureView({
   const [interrupted, setInterrupted] = React.useState<string | null>(null);
   const [endFailed, setEndFailed] = React.useState(false);
   const [finishBlocked, setFinishBlocked] = React.useState(false);
+  const [confirmAbort, setConfirmAbort] = React.useState(false);
+  const [confirmFinish, setConfirmFinish] = React.useState(false);
   // localStorage is the source of truth for the elapsed clock and the chunk
   // count, so a killed tab picks both up on remount. SSR snapshot: 0.
   const resumeChunks = React.useSyncExternalStore(
@@ -133,6 +147,9 @@ export function CaptureView({
     new Map<number, { blob: Blob; mime: ChunkMime }>(),
   );
   const inflightRef = React.useRef(new Set<Promise<void>>());
+  // Set when the physician confirms an abort: the recorder's final segment
+  // (stop() always flushes one) must be dropped, not uploaded.
+  const discardRef = React.useRef(false);
 
   React.useEffect(() => {
     if (phase !== "recording") return;
@@ -186,6 +203,7 @@ export function CaptureView({
 
   const handleChunk = React.useCallback(
     (blob: Blob, index: number, mime: ChunkMime) => {
+      if (discardRef.current) return;
       setUploads((prev) => [
         ...prev,
         { index, bytes: blob.size, status: "uploading" },
@@ -347,6 +365,52 @@ export function CaptureView({
     }
   };
 
+  // Abort (0077): everything recorded is deleted and nothing is transcribed.
+  // Drop the mic and any pending segment first, let in-flight uploads settle
+  // so the server's storage sweep sees every chunk that was going to land,
+  // then close the visit as aborted and return to the patient record, where
+  // "Începe consultația" starts a fresh one.
+  const abort = async () => {
+    if (phase === "aborting" || phase === "finishing") return;
+    setPhase("aborting");
+    discardRef.current = true;
+    try {
+      await recorderRef.current?.stop();
+      recorderRef.current = null;
+      while (inflightRef.current.size > 0) {
+        await Promise.allSettled([...inflightRef.current]);
+      }
+      const result = await abortVisit({ visitId });
+      if (!result.ok) {
+        discardRef.current = false;
+        if (result.error.code === "GONE") {
+          clearCaptureState(visitId);
+          handleVisitGone(result.error.message);
+          return;
+        }
+        setPhase("idle");
+        setConfirmAbort(false);
+        notify.error(result.error.message);
+        return;
+      }
+      failedBlobsRef.current.clear();
+      clearCaptureState(visitId);
+      setConfirmAbort(false);
+      notify.success("Consultația a fost anulată — înregistrarea a fost ștearsă.");
+      // replace() alone: a refresh() right after it re-fetches the CURRENT
+      // (?visit=) URL and cancels the navigation back to the record.
+      router.replace(backHref);
+    } catch (err) {
+      discardRef.current = false;
+      recorderRef.current = null;
+      setPhase("idle");
+      setConfirmAbort(false);
+      notify.error(
+        `Anularea a eșuat: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  };
+
   const failedCount = uploads.filter((c) => c.status === "failed").length;
   const okCount = uploads.filter((c) => c.status === "ok").length;
   const recording = phase === "recording";
@@ -430,6 +494,7 @@ export function CaptureView({
             {phase === "paused" && "Pauză"}
             {phase === "starting" && "Se pornește microfonul…"}
             {phase === "finishing" && "Se încarcă ultimele segmente…"}
+            {phase === "aborting" && "Se anulează…"}
             {phase === "idle" &&
               (endFailed
                 ? "Neîncheiată"
@@ -456,18 +521,34 @@ export function CaptureView({
             </NMButton>
           )}
           {phase === "paused" && (
-            <NMButton onClick={resume}>Continuă</NMButton>
+            <NMButton onClick={resume}>Continuă înregistrarea</NMButton>
           )}
           {(recording ||
             phase === "paused" ||
             (phase === "idle" && (hasCapture || endFailed || finishBlocked))) && (
-            <NMButton variant="danger" onClick={finish}>
+            <NMButton variant="danger" onClick={() => setConfirmFinish(true)}>
               Încheie consultația
             </NMButton>
           )}
           {phase === "finishing" && (
             <NMButton variant="danger" disabled>
               Se finalizează…
+            </NMButton>
+          )}
+          {/* Abort sits apart from the forward actions: it is the one button
+              here that loses data, so it never lands where "Încheie" was. */}
+          {(phase === "idle" || recording || phase === "paused") && (
+            <NMButton
+              variant="ghost"
+              className="ml-auto text-destructive"
+              onClick={() => setConfirmAbort(true)}
+            >
+              Anulează înregistrarea
+            </NMButton>
+          )}
+          {phase === "aborting" && (
+            <NMButton variant="ghost" className="ml-auto text-destructive" disabled>
+              Se anulează…
             </NMButton>
           )}
         </div>
@@ -504,6 +585,70 @@ export function CaptureView({
           </div>
         )}
       </section>
+
+      {/* Ending is one-way: the audio goes to transcription and the visit
+          can take no more recording. Recording keeps running while the
+          physician decides — finish() stops it. */}
+      <NMDialog open={confirmFinish} onOpenChange={setConfirmFinish}>
+        <NMDialogContent>
+          <NMDialogHeader>
+            <NMDialogTitle>Încheiați consultația?</NMDialogTitle>
+            <NMDialogDescription>
+              {elapsed > 0
+                ? `Înregistrarea (${mmss(elapsed)}) se trimite pentru transcriere, iar schița notei apare în câteva minute în coada de revizuire.`
+                : "Consultația se trimite pentru procesare, iar schița notei apare în câteva minute în coada de revizuire."}{" "}
+              După încheiere nu mai puteți adăuga înregistrare la această
+              consultație.
+            </NMDialogDescription>
+          </NMDialogHeader>
+          <NMDialogFooter>
+            <NMButton variant="ghost" onClick={() => setConfirmFinish(false)}>
+              Înapoi la consultație
+            </NMButton>
+            <NMButton
+              variant="danger"
+              onClick={() => {
+                setConfirmFinish(false);
+                void finish();
+              }}
+            >
+              Da, încheie consultația
+            </NMButton>
+          </NMDialogFooter>
+        </NMDialogContent>
+      </NMDialog>
+
+      <NMDialog
+        open={confirmAbort}
+        onOpenChange={(open) => {
+          if (phase !== "aborting") setConfirmAbort(open);
+        }}
+      >
+        <NMDialogContent>
+          <NMDialogHeader>
+            <NMDialogTitle>Anulați înregistrarea?</NMDialogTitle>
+            <NMDialogDescription>
+              {elapsed > 0
+                ? `Întreaga înregistrare (${mmss(elapsed)}) va fi ștearsă definitiv și nu se trimite nimic pentru transcriere.`
+                : "Consultația va fi închisă fără să se trimită nimic pentru transcriere."}{" "}
+              Pentru a documenta vizita va trebui să porniți consultația de la
+              început.
+            </NMDialogDescription>
+          </NMDialogHeader>
+          <NMDialogFooter>
+            <NMButton
+              variant="ghost"
+              disabled={phase === "aborting"}
+              onClick={() => setConfirmAbort(false)}
+            >
+              Înapoi la consultație
+            </NMButton>
+            <NMButton variant="danger" disabled={phase === "aborting"} onClick={abort}>
+              {phase === "aborting" ? "Se șterge…" : "Da, șterge și anulează"}
+            </NMButton>
+          </NMDialogFooter>
+        </NMDialogContent>
+      </NMDialog>
 
       {/* Escape hatch (FR-006/FR-015): always visible. The manual form itself
           lands with TASK-044 — until then the button says so honestly. */}

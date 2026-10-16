@@ -3,19 +3,16 @@ import { createHash, randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 
 import type { PracticeContext } from "@/lib/auth/context";
+import { isValidCnp } from "@/lib/cnp";
 import { runWithPracticeContext, type Tier2Tx } from "@/lib/db/session";
+
+import { EXTRAS } from "./patient-record-extras";
+import { PROFILES } from "./patient-record-profiles";
 
 // Fills ONE patient's clinical record so every tab of /patients/[id] has real
 // content: fișa medicală, analize, tratamente, istoric vizite, documente,
-// consimțăminte.
-//
-// The story is one patient followed for 14 months, not four unrelated visits:
-// a 42-year-old smoker with a family history of infarction presents with
-// headaches and stage-2 hypertension, gets started on an ACE inhibitor, has
-// dyslipidaemia found on the first lipid panel, a statin added, and blood
-// pressure and LDL that come down visit by visit. The lab values, the doses
-// and the diagnoses all move together — a record where the numbers contradict
-// each other is worse for a demo than an empty one.
+// consimțăminte. The clinical story comes from patient-record-profiles.ts,
+// keyed by the patient's full name — add a profile there to seed someone new.
 //
 // PHYSICIAN-SCOPED BY DESIGN: notes, prescriptions, lab results and documents
 // are visible only to the physician whose member id is on the row (RLS, not a
@@ -28,6 +25,7 @@ import { runWithPracticeContext, type Tier2Tx } from "@/lib/db/session";
 //
 // Run: node --env-file=.env.local --import tsx scripts/seed-patient-record.ts
 //      [--patient "Alexandru Ciobanu"] [--doctor "Sorin Cristescu"]
+//      [--practice "Cabinet Dr. House"]
 
 const PATIENT_NAME = argOf("patient") ?? "Alexandru Ciobanu";
 const DOCTOR_NAME = argOf("doctor") ?? "Sorin Cristescu";
@@ -49,174 +47,17 @@ async function rows<T>(tx: Tier2Tx, q: ReturnType<typeof sql>): Promise<T[]> {
 
 const at = (iso: string) => new Date(iso).toISOString();
 
-// --- the clinical story ----------------------------------------------------
-// Each visit carries the note the physician confirmed, the vitals measured
-// that day, the diagnoses coded, and the prescription written.
-const VISITS = [
-  {
-    date: "2025-06-12T09:30:00+03:00",
-    reason: "Cefalee occipitală recurentă, valori tensionale crescute la domiciliu",
-    fields: {
-      motiv_prezentare:
-        "Pacient de 41 de ani, se prezintă pentru cefalee occipitală matinală, recurentă de aproximativ două luni. Automăsurători la domiciliu 160-170/95-100 mmHg. Fumător, aproximativ 15 țigări pe zi. Tatăl a suferit infarct miocardic la 58 de ani.",
-      tensiune_arteriala: 168,
-      diagnostic: "Hipertensiune arterială esențială, grad 2, risc adițional înalt",
-      tratament:
-        "Ramipril 5 mg, 1 comprimat dimineața. Regim hiposodat. Sevraj tabagic — recomandare fermă. Automăsurare TA de două ori pe zi, carnet de valori.",
-      observatii:
-        "Zgomote cardiace ritmice, fără sufluri. Fără edeme periferice. Se recomandă bilanț biologic complet și EKG. Reevaluare la 4 luni.",
-    },
-    icd10: ["I10", "Z72.0"],
-    vitals: { sys: 168, dia: 98, hr: 84, weight: 94.5, height: 178, spo2: 97, temp: 36.6 },
-    diagnoses: [
-      { code: "I10", rank: "principal", certainty: "confirmed" },
-      { code: "Z72.0", rank: "secondary", certainty: "confirmed" },
-    ],
-    rx: [
-      { name: "Ramipril Sandoz 5 mg", dci: "Ramiprilum", dose: "5 mg", freq: "1 comprimat dimineața", days: 120 },
-    ],
-  },
-  {
-    date: "2025-10-09T11:00:00+03:00",
-    reason: "Control la 4 luni — reevaluare tensiune arterială și profil lipidic",
-    fields: {
-      motiv_prezentare:
-        "Control programat la 4 luni. Cefaleea a diminuat semnificativ. Aderență bună la tratament. Automăsurători 145-150/88-92 mmHg. A redus fumatul la 8 țigări pe zi.",
-      tensiune_arteriala: 148,
-      diagnostic: "Hipertensiune arterială esențială, grad 1 sub tratament; hiperlipidemie mixtă",
-      tratament:
-        "Ramipril 10 mg, 1 comprimat dimineața (doză crescută). Atorvastatină 20 mg, 1 comprimat seara. Continuă regimul hiposodat, se adaugă recomandări dietetice pentru dislipidemie.",
-      observatii:
-        "Profil lipidic din 05.10.2025: colesterol total 218 mg/dl, LDL 142 mg/dl, trigliceride 180 mg/dl. Funcție renală normală. Se inițiază statină. Reevaluare la 4 luni cu repetarea profilului lipidic.",
-    },
-    icd10: ["I10", "E78.5"],
-    vitals: { sys: 148, dia: 90, hr: 78, weight: 92.8, height: 178, spo2: 98, temp: 36.5 },
-    diagnoses: [
-      { code: "I10", rank: "principal", certainty: "confirmed" },
-      { code: "E78.5", rank: "secondary", certainty: "confirmed" },
-    ],
-    rx: [
-      { name: "Tritace 10 mg", dci: "Ramiprilum", dose: "10 mg", freq: "1 comprimat dimineața", days: 120 },
-      { name: "Sortis 20 mg", dci: "Atorvastatinum", dose: "20 mg", freq: "1 comprimat seara", days: 120 },
-    ],
-  },
-  {
-    date: "2026-02-19T10:15:00+02:00",
-    reason: "Control periodic; episoade de palpitații",
-    fields: {
-      motiv_prezentare:
-        "Control la 4 luni. Relatează două episoade de palpitații cu durată de câteva minute, autolimitate, fără sincopă sau durere toracică. Tensiune la domiciliu 135-140/85 mmHg. A oprit fumatul de 6 săptămâni.",
-      tensiune_arteriala: 138,
-      diagnostic: "Hipertensiune arterială esențială controlată; hiperlipidemie în ameliorare; palpitații",
-      tratament:
-        "Se continuă Tritace 10 mg dimineața și Sortis 20 mg seara. Aspenter 75 mg, 1 comprimat pe zi, după masa de prânz.",
-      observatii:
-        "EKG în ritm sinusal, 72 bătăi pe minut, fără modificări ischemice. S-a recomandat monitorizare Holter 24 de ore pentru documentarea palpitațiilor. LDL în scădere la 108 mg/dl. Felicitări pentru sevrajul tabagic.",
-    },
-    icd10: ["I10", "E78.5", "R00.2"],
-    vitals: { sys: 138, dia: 86, hr: 72, weight: 91.0, height: 178, spo2: 98, temp: 36.7 },
-    diagnoses: [
-      { code: "I10", rank: "principal", certainty: "confirmed" },
-      { code: "E78.5", rank: "secondary", certainty: "confirmed" },
-      { code: "R00.2", rank: "secondary", certainty: "suspected" },
-    ],
-    rx: [
-      { name: "Tritace 10 mg", dci: "Ramiprilum", dose: "10 mg", freq: "1 comprimat dimineața", days: 120 },
-      { name: "Sortis 20 mg", dci: "Atorvastatinum", dose: "20 mg", freq: "1 comprimat seara", days: 120 },
-      { name: "Aspenter 75 mg", dci: "Acidum acetylsalicylicum", dose: "75 mg", freq: "1 comprimat pe zi", days: 120 },
-    ],
-  },
-  {
-    date: "2026-07-08T09:00:00+03:00",
-    reason: "Control semestrial — tensiune arterială controlată",
-    fields: {
-      motiv_prezentare:
-        "Control programat. Asimptomatic. Automăsurători 125-130/80-82 mmHg, constant în ultimele trei luni. Nefumător de 6 luni. A slăbit 5 kilograme față de prima consultație.",
-      tensiune_arteriala: 128,
-      diagnostic: "Hipertensiune arterială esențială bine controlată sub tratament; dislipidemie controlată",
-      tratament:
-        "Se menține schema: Tritace 10 mg dimineața, Sortis 20 mg seara, Aspenter 75 mg pe zi. Fără modificări.",
-      observatii:
-        "Holter 24 de ore: ritm sinusal, fără aritmii semnificative, câteva extrasistole supraventriculare izolate. Profil lipidic din 04.07.2026: LDL 92 mg/dl — țintă atinsă. Obiectiv următor: menținerea greutății. Reevaluare la 6 luni.",
-    },
-    icd10: ["I10", "E78.5"],
-    vitals: { sys: 128, dia: 82, hr: 68, weight: 89.4, height: 178, spo2: 99, temp: 36.5 },
-    diagnoses: [
-      { code: "I10", rank: "principal", certainty: "confirmed" },
-      { code: "E78.5", rank: "secondary", certainty: "confirmed" },
-    ],
-    rx: [
-      { name: "Tritace 10 mg", dci: "Ramiprilum", dose: "10 mg", freq: "1 comprimat dimineața", days: 180 },
-      { name: "Sortis 20 mg", dci: "Atorvastatinum", dose: "20 mg", freq: "1 comprimat seara", days: 180 },
-      { name: "Aspenter 75 mg", dci: "Acidum acetylsalicylicum", dose: "75 mg", freq: "1 comprimat pe zi", days: 180 },
-    ],
-  },
-] as const;
-
-// Lab panels, one per collection date. Values track the story: the first panel
-// is what triggers the statin, the last is the target being met.
-const LAB_PANELS = [
-  {
-    collected: "2025-06-14",
-    lab: "Synevo România",
-    doc: "Buletin analize Synevo 14.06.2025.pdf",
-    results: [
-      ["Colesterol total", "268", "mg/dL", "< 190"],
-      ["LDL colesterol", "182", "mg/dL", "< 115"],
-      ["HDL colesterol", "38", "mg/dL", "> 40"],
-      ["Trigliceride", "220", "mg/dL", "< 150"],
-      ["Glicemie à jeun", "102", "mg/dL", "70 - 99"],
-      ["Creatinină serică", "0,95", "mg/dL", "0,70 - 1,20"],
-      ["TGP (ALT)", "34", "U/L", "< 41"],
-      ["TGO (AST)", "28", "U/L", "< 40"],
-      ["Potasiu seric", "4,2", "mmol/L", "3,5 - 5,1"],
-      ["Sodiu seric", "141", "mmol/L", "136 - 145"],
-      ["Hemoglobină", "15,2", "g/dL", "13,0 - 17,0"],
-      ["TSH", "2,1", "mUI/L", "0,27 - 4,20"],
-    ],
-  },
-  {
-    collected: "2025-10-05",
-    lab: "Synevo România",
-    doc: "Buletin analize Synevo 05.10.2025.pdf",
-    results: [
-      ["Colesterol total", "218", "mg/dL", "< 190"],
-      ["LDL colesterol", "142", "mg/dL", "< 115"],
-      ["HDL colesterol", "41", "mg/dL", "> 40"],
-      ["Trigliceride", "180", "mg/dL", "< 150"],
-      ["Glicemie à jeun", "98", "mg/dL", "70 - 99"],
-      ["Creatinină serică", "0,92", "mg/dL", "0,70 - 1,20"],
-    ],
-  },
-  {
-    collected: "2026-02-15",
-    lab: "MedLife",
-    doc: "Buletin analize MedLife 15.02.2026.pdf",
-    results: [
-      ["Colesterol total", "186", "mg/dL", "< 190"],
-      ["LDL colesterol", "108", "mg/dL", "< 115"],
-      ["HDL colesterol", "44", "mg/dL", "> 40"],
-      ["Trigliceride", "150", "mg/dL", "< 150"],
-      ["TGP (ALT)", "31", "U/L", "< 41"],
-      ["Creatinină serică", "0,98", "mg/dL", "0,70 - 1,20"],
-      ["Potasiu seric", "4,3", "mmol/L", "3,5 - 5,1"],
-    ],
-  },
-  {
-    collected: "2026-07-04",
-    lab: "MedLife",
-    doc: "Buletin analize MedLife 04.07.2026.pdf",
-    results: [
-      ["Colesterol total", "168", "mg/dL", "< 190"],
-      ["LDL colesterol", "92", "mg/dL", "< 115"],
-      ["HDL colesterol", "47", "mg/dL", "> 40"],
-      ["Trigliceride", "128", "mg/dL", "< 150"],
-      ["Glicemie à jeun", "94", "mg/dL", "70 - 99"],
-      ["Hemoglobină glicozilată (HbA1c)", "5,4", "%", "< 5,7"],
-      ["Creatinină serică", "0,96", "mg/dL", "0,70 - 1,20"],
-    ],
-  },
-] as const;
+const P = PROFILES[PATIENT_NAME];
+if (!P) {
+  throw new Error(
+    `no profile for "${PATIENT_NAME}" — known: ${Object.keys(PROFILES).join(", ")}`,
+  );
+}
+const VISITS = P.visits;
+// When the patient first sat in the cabinet: insurance check, anamnesis,
+// consents and the like are all recorded around the first visit.
+const firstSeen = new Date(VISITS[0].date).getTime();
+const atFirst = (minutes: number) => new Date(firstSeen + minutes * 60_000).toISOString();
 
 async function main() {
   // --- resolve patient + practice + physician ------------------------------
@@ -302,18 +143,33 @@ async function main() {
 
   await runWithPracticeContext(ctx, async (tx) => {
     // --- demographics: make the identity look like a real chart ------------
+    const demo = P.demographics;
     await tx.execute(sql`
       update tier2.patients set
-        sex = coalesce(sex, 'M'),
+        sex = coalesce(sex, ${demo.sex}),
+        date_of_birth = coalesce(date_of_birth, ${demo.dob ?? null}::date),
+        cnp = coalesce(cnp, ${demo.cnp ?? null}),
         citizenship = coalesce(citizenship, 'română'),
         id_doc_type = coalesce(id_doc_type, 'CI'),
-        id_doc_number = coalesce(id_doc_number, 'RX 482915'),
-        address_line = coalesce(address_line, 'Str. Aviator Popișteanu nr. 14, bl. 3, ap. 27'),
-        address_city = coalesce(address_city, 'București'),
-        address_county = coalesce(address_county, 'București'),
-        address_postcode = coalesce(address_postcode, '012095')
+        id_doc_number = coalesce(id_doc_number, ${demo.idDoc}),
+        address_line = coalesce(address_line, ${demo.address}),
+        address_city = coalesce(address_city, ${demo.city}),
+        address_county = coalesce(address_county, ${demo.county}),
+        address_postcode = coalesce(address_postcode, ${demo.postcode})
       where id = ${patient.id}
     `);
+    // cnp_valid gates the partial unique index on cnp (0061) — set it from the
+    // same checksum the app uses, never assumed.
+    const [{ cnp } = { cnp: null }] = await rows<{ cnp: string | null }>(
+      tx,
+      sql`select cnp from tier2.patients where id = ${patient.id}`,
+    );
+    if (cnp) {
+      await tx.execute(sql`
+        update tier2.patients set cnp_valid = coalesce(cnp_valid, ${isValidCnp(cnp)})
+        where id = ${patient.id}
+      `);
+    }
     count("demographics enriched");
 
     // --- practice link ------------------------------------------------------
@@ -321,7 +177,7 @@ async function main() {
       insert into tier2.practice_patient
         (practice_id, patient_id, first_seen_at, last_seen_at, family_doctor, internal_code, status)
       values (${practiceId}, ${patient.id}, ${at(VISITS[0].date)},
-              ${at(VISITS[VISITS.length - 1].date)}, 'Dr. Mihaela Georgescu', 'CDH-00341', 'active')
+              ${at(VISITS[VISITS.length - 1].date)}, ${P.familyDoctor}, ${P.internalCode}, 'active')
       on conflict (practice_id, patient_id) do update
         set last_seen_at = excluded.last_seen_at, status = 'active'
     `);
@@ -337,37 +193,15 @@ async function main() {
         insert into tier2.patient_insurance
           (id, patient_id, practice_id, insured, house_code, category, valid_from,
            verified_at, verified_source, recorded_by, recorded_at)
-        values (${randomUUID()}, ${patient.id}, ${practiceId}, true, 'CASMB', 'salariat',
-                '2025-01-01', ${at("2025-06-12T09:20:00+03:00")}, 'CNAS PIAS',
-                ${doctor.id}, ${at("2025-06-12T09:20:00+03:00")})
+        values (${randomUUID()}, ${patient.id}, ${practiceId}, true, ${P.insurance.house},
+                ${P.insurance.category}, ${P.insurance.validFrom}::date, ${atFirst(-10)},
+                'CNAS PIAS', ${doctor.id}, ${atFirst(-10)})
       `);
       count("insurance");
     }
 
     // --- allergies ----------------------------------------------------------
-    const allergies = [
-      {
-        text: "Penicilină",
-        type: "medication",
-        reaction: "Erupție cutanată maculo-papulară generalizată",
-        severity: "moderate",
-        onset: "2009-04-01",
-        source: "physician",
-        confirmed: true,
-        notes: "Episod la administrarea de Ospen în 2009. Se evită beta-lactaminele.",
-      },
-      {
-        text: "Polen de graminee",
-        type: "environmental",
-        reaction: "Rinoconjunctivită sezonieră",
-        severity: "mild",
-        onset: null,
-        source: "patient_declared",
-        confirmed: false,
-        notes: "Declarat de pacient la chestionarul pre-consultație.",
-      },
-    ] as const;
-    for (const a of allergies) {
+    for (const a of P.allergies) {
       const have = await rows<{ id: string }>(
         tx,
         sql`select id from tier2.patient_allergy
@@ -382,52 +216,14 @@ async function main() {
            confirmed_by, confirmed_at)
         values (${randomUUID()}, ${patient.id}, ${practiceId}, ${a.text}, ${a.type},
                 ${a.reaction}, ${a.severity}, ${a.onset}::date, ${a.notes}, 'active',
-                ${a.source}, ${doctor.id}, ${at("2025-06-12T09:35:00+03:00")},
-                ${a.confirmed ? doctor.id : null}, ${a.confirmed ? at("2025-06-12T09:35:00+03:00") : null})
+                ${a.source}, ${doctor.id}, ${atFirst(5)},
+                ${a.confirmed ? doctor.id : null}, ${a.confirmed ? atFirst(5) : null})
       `);
       count("allergies");
     }
 
     // --- history items ------------------------------------------------------
-    const history = [
-      {
-        category: "family",
-        description: "Tatăl — infarct miocardic acut la 58 de ani; mama — hipertensiune arterială",
-        icd10: null,
-        onset: null,
-      },
-      {
-        category: "personal_pathological",
-        description: "Hipertensiune arterială esențială, diagnosticată în iunie 2025",
-        icd10: "I10",
-        onset: "2025-06-12",
-      },
-      {
-        category: "personal_pathological",
-        description: "Hiperlipidemie mixtă, diagnosticată în octombrie 2025",
-        icd10: "E78.5",
-        onset: "2025-10-09",
-      },
-      {
-        category: "surgical",
-        description: "Apendicectomie clasică (2004)",
-        icd10: null,
-        onset: "2004-08-01",
-      },
-      {
-        category: "risk_factor",
-        description: "Tabagism 15 țigări pe zi din 2006; sevraj complet din ianuarie 2026",
-        icd10: "Z72.0",
-        onset: "2006-01-01",
-      },
-      {
-        category: "immunisation",
-        description: "Vaccinare antigripală sezonieră (octombrie 2025)",
-        icd10: null,
-        onset: "2025-10-20",
-      },
-    ] as const;
-    for (const h of history) {
+    for (const h of P.history) {
       const have = await rows<{ id: string }>(
         tx,
         sql`select id from tier2.patient_history_item
@@ -441,24 +237,21 @@ async function main() {
            status, source, recorded_by, recorded_at, confirmed_by, confirmed_at)
         values (${randomUUID()}, ${patient.id}, ${practiceId}, ${h.category}, ${h.icd10},
                 ${h.description}, ${h.onset}::date, 'active', 'physician',
-                ${doctor.id}, ${at("2025-06-12T09:40:00+03:00")},
-                ${doctor.id}, ${at("2025-06-12T09:40:00+03:00")})
+                ${doctor.id}, ${atFirst(10)},
+                ${doctor.id}, ${atFirst(10)})
       `);
       count("history items");
     }
 
     // --- current medication list (cumulative, distinct from prescriptions) --
-    const meds = [
-      { name: "Tritace 10 mg", dci: "Ramiprilum", dose: "10 mg", freq: "1 dată pe zi, dimineața", from: "2025-10-09" },
-      { name: "Sortis 20 mg", dci: "Atorvastatinum", dose: "20 mg", freq: "1 dată pe zi, seara", from: "2025-10-09" },
-      { name: "Aspenter 75 mg", dci: "Acidum acetylsalicylicum", dose: "75 mg", freq: "1 dată pe zi", from: "2026-02-19" },
-    ] as const;
-    for (const m of meds) {
+    for (const m of P.meds) {
       const have = await rows<{ id: string }>(
         tx,
+        // Any status: the extras pass may have STOPPED this row (a dose that
+        // changed), and re-inserting it active would resurrect it on every run.
         sql`select id from tier2.patient_medication
             where patient_id = ${patient.id} and practice_id = ${practiceId}
-              and free_text = ${m.name} and status = 'active' limit 1`,
+              and free_text = ${m.name} limit 1`,
       );
       if (have.length > 0) continue;
       await tx.execute(sql`
@@ -476,25 +269,28 @@ async function main() {
 
     // A supplement the patient declared themselves — shows the "De la pacient"
     // provenance next to physician-recorded rows.
-    const supp = await rows<{ id: string }>(
-      tx,
-      sql`select id from tier2.patient_supplement where patient_id = ${patient.id}
-          and practice_id = ${practiceId} and free_text = 'Omega 3 (ulei de pește) 1000 mg' limit 1`,
-    );
-    if (supp.length === 0) {
+    const sp = P.supplement;
+    const supp = sp
+      ? await rows<{ id: string }>(
+          tx,
+          sql`select id from tier2.patient_supplement where patient_id = ${patient.id}
+              and practice_id = ${practiceId} and free_text = ${sp.text} limit 1`,
+        )
+      : [];
+    if (sp && supp.length === 0) {
       await tx.execute(sql`
         insert into tier2.patient_supplement
           (id, patient_id, practice_id, free_text, dose, started_on, status, source,
            recorded_by, recorded_at)
-        values (${randomUUID()}, ${patient.id}, ${practiceId},
-                'Omega 3 (ulei de pește) 1000 mg', '1 capsulă pe zi', '2025-11-01'::date,
-                'active', 'patient_declared', null, ${at("2026-02-19T10:05:00+02:00")})
+        values (${randomUUID()}, ${patient.id}, ${practiceId}, ${sp.text}, ${sp.dose},
+                ${sp.from}::date, 'active', 'patient_declared', null, ${at(sp.recordedAt)})
       `);
       count("supplements");
     }
 
     // --- visits + notes + prescriptions -------------------------------------
     const noteIdByVisit: string[] = [];
+    const visitIdByIndex: string[] = [];
     for (const v of VISITS) {
       const startedAt = at(v.date);
       const endedAt = at(new Date(new Date(v.date).getTime() + 30 * 60_000).toISOString());
@@ -568,6 +364,7 @@ async function main() {
         count("notes");
       }
       noteIdByVisit.push(noteId);
+      visitIdByIndex.push(visitId);
 
       // Structured field rows, mirroring the note — this is what the visit
       // surface renders field by field.
@@ -622,8 +419,8 @@ async function main() {
     }
 
     // --- lab documents + results --------------------------------------------
-    for (let p = 0; p < LAB_PANELS.length; p++) {
-      const panel = LAB_PANELS[p];
+    for (let p = 0; p < P.labs.length; p++) {
+      const panel = P.labs[p];
       const createdAt = at(`${panel.collected}T16:30:00+03:00`);
       const haveDoc = await rows<{ id: string }>(
         tx,
@@ -672,34 +469,10 @@ async function main() {
     }
 
     // --- issued documents (Documente tab) -----------------------------------
-    const issued = [
-      {
-        name: "Scrisoare medicală — cardiologie 08.07.2026.pdf",
-        at: "2026-07-08T09:45:00+03:00",
-        visit: 3,
-      },
-      {
-        name: "Trimitere ecocardiografie 19.02.2026.pdf",
-        at: "2026-02-19T10:50:00+02:00",
-        visit: 2,
-      },
-      {
-        name: "Recomandare monitorizare Holter 24h 19.02.2026.pdf",
-        at: "2026-02-19T10:52:00+02:00",
-        visit: 2,
-      },
-      {
-        name: "Adeverință medicală pentru angajator 09.10.2025.pdf",
-        at: "2025-10-09T11:40:00+03:00",
-        visit: 1,
-      },
-    ] as const;
-    const visitIds = await rows<{ id: string; started_at: string }>(
-      tx,
-      sql`select id, started_at from tier2.visits where patient_id = ${patient.id}
-          and practice_id = ${practiceId} order by started_at`,
-    );
-    for (const d of issued) {
+    // The profile's own visits, by profile index — a visit the patient already
+    // had (a booking from the calendar seed, say) must not shift d.visit.
+    const visitIds = visitIdByIndex.map((id) => ({ id }));
+    for (const d of P.issued) {
       const have = await rows<{ id: string }>(
         tx,
         sql`select id from tier2.lab_documents where patient_id = ${patient.id}
@@ -722,68 +495,261 @@ async function main() {
     }
 
     // --- a referral letter behind one of those documents --------------------
+    const ref = P.referral;
     const haveRef = await rows<{ id: string }>(
       tx,
       sql`select id from tier2.referral_letters where patient_id = ${patient.id} limit 1`,
     );
-    if (haveRef.length === 0 && visitIds[2]) {
+    if (ref && haveRef.length === 0 && visitIds[ref.visit]) {
       await tx.execute(sql`
         insert into tier2.referral_letters
           (id, visit_id, note_id, practice_id, physician_id, patient_id, recipient,
            body, status, kind, is_cnas_form, diagnosis_codes, target_specialty_code,
            target_provider, question_asked, confirmed_by, confirmed_at, issued_at,
            delivered_via, created_at, updated_at)
-        values (${randomUUID()}, ${visitIds[2].id}, ${noteIdByVisit[2]}, ${practiceId},
-                ${doctor.id}, ${patient.id}, 'Laborator de explorări funcționale cardiovasculare',
-                ${"Vă rog să efectuați ecocardiografie transtoracică la pacientul Alexandru Ciobanu, 42 de ani, cunoscut cu hipertensiune arterială esențială grad 2 sub tratament (Ramipril 10 mg, Atorvastatină 20 mg, Aspenter 75 mg). Se solicită evaluarea masei ventriculului stâng și a funcției diastolice, în contextul unei hipertensiuni cu evoluție de aproximativ 8 luni și al episoadelor recente de palpitații. EKG în ritm sinusal, fără modificări ischemice. Vă mulțumesc."},
+        values (${randomUUID()}, ${visitIds[ref.visit].id}, ${noteIdByVisit[ref.visit]}, ${practiceId},
+                ${doctor.id}, ${patient.id}, ${ref.recipient}, ${ref.body},
                 'issued', 'paraclinical', false,
-                ARRAY['I10','R00.2']::text[], null,
-                'Laborator explorări funcționale', 'Masă VS și funcție diastolică?',
-                ${doctor.id}, ${at("2026-02-19T10:50:00+02:00")}::timestamptz,
-                ${at("2026-02-19T10:50:00+02:00")}::timestamptz, 'printed',
-                ${at("2026-02-19T10:50:00+02:00")}::timestamptz,
-                ${at("2026-02-19T10:50:00+02:00")}::timestamptz)
+                ${sql.raw(`ARRAY[${ref.codes.map((c) => `'${c}'`).join(",")}]::text[]`)}, null,
+                ${ref.provider}, ${ref.question},
+                ${doctor.id}, ${at(ref.at)}::timestamptz, ${at(ref.at)}::timestamptz, 'printed',
+                ${at(ref.at)}::timestamptz, ${at(ref.at)}::timestamptz)
       `);
       count("referral letters");
     }
 
     // --- a medical certificate ---------------------------------------------
+    const cert = P.certificate;
     const haveCert = await rows<{ id: string }>(
       tx,
       sql`select id from tier2.medical_certificate where patient_id = ${patient.id} limit 1`,
     );
-    if (haveCert.length === 0 && visitIds[1]) {
+    if (cert && haveCert.length === 0 && visitIds[cert.visit]) {
       await tx.execute(sql`
         insert into tier2.medical_certificate
           (id, visit_id, patient_id, practice_id, physician_id, kind, series, number,
            icd10_code, free_text, status, confirmed_by, confirmed_at, issued_at,
            created_at, updated_at)
-        values (${randomUUID()}, ${visitIds[1].id}, ${patient.id}, ${practiceId},
-                ${doctor.id}, 'attestation', 'CDH', '2025-0412', 'I10',
-                ${"Pacientul se află în evidența cabinetului cu hipertensiune arterială esențială, sub tratament, cu valori tensionale în curs de control. Nu prezintă contraindicații pentru activitatea de birou."},
-                'issued', ${doctor.id}, ${at("2025-10-09T11:40:00+03:00")}::timestamptz,
-                ${at("2025-10-09T11:40:00+03:00")}::timestamptz,
-                ${at("2025-10-09T11:40:00+03:00")}::timestamptz,
-                ${at("2025-10-09T11:40:00+03:00")}::timestamptz)
+        values (${randomUUID()}, ${visitIds[cert.visit].id}, ${patient.id}, ${practiceId},
+                ${doctor.id}, ${cert.kind ?? "attestation"}, ${cert.series}, ${cert.number},
+                ${cert.icd10}, ${cert.text}, 'issued', ${doctor.id},
+                ${at(cert.at)}::timestamptz, ${at(cert.at)}::timestamptz,
+                ${at(cert.at)}::timestamptz, ${at(cert.at)}::timestamptz)
       `);
       count("medical certificates");
     }
 
     // --- visit summary for the latest visit (portal-facing) ------------------
-    if (visitIds[3] && noteIdByVisit[3]) {
+    const last = VISITS.length - 1;
+    if (visitIds[last] && noteIdByVisit[last]) {
       await tx.execute(sql`
         insert into tier2.visit_summaries
           (id, visit_id, note_id, practice_id, physician_id, patient_id, summary,
            sent_at, created_at, updated_at)
-        values (${randomUUID()}, ${visitIds[3].id}, ${noteIdByVisit[3]}, ${practiceId},
-                ${doctor.id}, ${patient.id},
-                ${"La consultația din 8 iulie 2026, tensiunea arterială măsurată a fost 128 cu 82. Valorile de acasă din ultimele trei luni se mențin în jur de 125-130 cu 80. Analizele din 4 iulie arată colesterolul LDL la 92, sub ținta recomandată de medic. Tratamentul rămâne neschimbat: Tritace 10 mg dimineața, Sortis 20 mg seara și Aspenter 75 mg pe zi. Următorul control este programat peste 6 luni."},
-                ${at("2026-07-08T10:00:00+03:00")}::timestamptz,
-                ${at("2026-07-08T10:00:00+03:00")}::timestamptz,
-                ${at("2026-07-08T10:00:00+03:00")}::timestamptz)
+        values (${randomUUID()}, ${visitIds[last].id}, ${noteIdByVisit[last]}, ${practiceId},
+                ${doctor.id}, ${patient.id}, ${P.summary.text},
+                ${at(P.summary.at)}::timestamptz, ${at(P.summary.at)}::timestamptz,
+                ${at(P.summary.at)}::timestamptz)
         on conflict (visit_id) do nothing
       `);
       count("visit summaries");
+    }
+
+    // --- extras: codes + the rows that use end/resolve/refute columns -------
+    // See patient-record-extras.ts for why these are separate rows and not
+    // values on the current ones.
+    const X = EXTRAS[PATIENT_NAME];
+    if (X) {
+      const affected = (r: unknown) => (r as { count: number }).count;
+      const warnIfNone = (r: unknown, what: string) => {
+        if (affected(r) === 0) console.warn(`  ! no row matched for ${what}`);
+      };
+
+      for (const a of X.allergyCodes) {
+        const r = await tx.execute(sql`
+          update tier2.patient_allergy set
+            allergen_code = coalesce(allergen_code, ${a.code}),
+            atc_code = coalesce(atc_code, ${a.atc ?? null}),
+            cim_code = coalesce(cim_code, ${a.cim ?? null}),
+            reaction_code = coalesce(reaction_code, ${a.reaction})
+          where patient_id = ${patient.id} and practice_id = ${practiceId}
+            and allergen_text like ${`%${a.match}%`}
+        `);
+        warnIfNone(r, `allergy "${a.match}"`);
+      }
+      count("allergy codes", X.allergyCodes.length);
+
+      for (const h of X.historyCodes) {
+        const origin = h.originVisit !== undefined ? (visitIdByIndex[h.originVisit] ?? null) : null;
+        const r = await tx.execute(sql`
+          update tier2.patient_history_item set
+            item_code = coalesce(item_code, ${h.itemCode ?? null}),
+            origin_visit_id = coalesce(origin_visit_id, ${origin}::uuid)
+          where patient_id = ${patient.id} and practice_id = ${practiceId}
+            and description like ${`%${h.match}%`}
+        `);
+        warnIfNone(r, `history "${h.match}"`);
+      }
+      count("history codes", X.historyCodes.length);
+
+      for (const [name, cim] of Object.entries(X.medCims)) {
+        const r = await tx.execute(sql`
+          update tier2.patient_medication set cim_code = coalesce(cim_code, ${cim})
+          where patient_id = ${patient.id} and practice_id = ${practiceId} and free_text = ${name}
+        `);
+        warnIfNone(r, `medication "${name}"`);
+      }
+      count("medication CIM codes", Object.keys(X.medCims).length);
+
+      // Current insurance period: the exemption (where one applies) and the
+      // end of the verified validity.
+      await tx.execute(sql`
+        update tier2.patient_insurance set
+          exemption_basis = coalesce(exemption_basis, ${X.insurance.exemption ?? null}),
+          valid_to = coalesce(valid_to, ${X.insurance.validTo}::date)
+        where patient_id = ${patient.id} and practice_id = ${practiceId}
+          and valid_from = ${P.insurance.validFrom}::date
+      `);
+      const pi = X.pastInsurance;
+      await tx.execute(sql`
+        insert into tier2.patient_insurance
+          (id, patient_id, practice_id, insured, house_code, category, exemption_basis,
+           valid_from, valid_to, verified_at, verified_source, recorded_by, recorded_at)
+        select ${randomUUID()}, ${patient.id}, ${practiceId}, true, ${pi.house}, ${pi.category},
+               ${pi.exemption ?? null}, ${pi.from}::date, ${pi.to}::date, ${at(pi.verifiedAt)},
+               'CNAS PIAS', ${doctor.id}, ${at(pi.verifiedAt)}
+        where not exists (
+          select 1 from tier2.patient_insurance
+          where patient_id = ${patient.id} and practice_id = ${practiceId}
+            and valid_from = ${pi.from}::date
+        )
+      `);
+      count("insurance periods");
+
+      for (const m of X.stoppedMeds) {
+        // Close the live row if the list still carries it; otherwise record
+        // the stopped course as history of its own.
+        const closed = await tx.execute(sql`
+          update tier2.patient_medication set
+            status = 'stopped', ended_on = ${m.to}::date,
+            cim_code = coalesce(cim_code, ${m.cim ?? null})
+          where patient_id = ${patient.id} and practice_id = ${practiceId}
+            and free_text = ${m.name} and status = 'active'
+        `);
+        if (affected(closed) === 0) {
+          await tx.execute(sql`
+            insert into tier2.patient_medication
+              (id, patient_id, practice_id, free_text, cim_code, dci, dose, frequency, route,
+               started_on, ended_on, prescribed_externally, status, source, recorded_by,
+               recorded_at, confirmed_by, confirmed_at)
+            select ${randomUUID()}, ${patient.id}, ${practiceId}, ${m.name}, ${m.cim ?? null},
+                   ${m.dci}, ${m.dose}, ${m.freq}, 'orală', ${m.from}::date, ${m.to}::date,
+                   ${m.external}, 'stopped', ${m.external ? "physician" : "prescription"},
+                   ${doctor.id}, ${atFirst(12)}, ${doctor.id}, ${atFirst(12)}
+            where not exists (
+              select 1 from tier2.patient_medication
+              where patient_id = ${patient.id} and practice_id = ${practiceId}
+                and free_text = ${m.name} and status = 'stopped'
+            )
+          `);
+        }
+        count("stopped medications");
+      }
+
+      for (const m of X.activeMeds) {
+        await tx.execute(sql`
+          insert into tier2.patient_medication
+            (id, patient_id, practice_id, free_text, cim_code, dci, dose, frequency, route,
+             started_on, prescribed_externally, status, source, recorded_by, recorded_at,
+             confirmed_by, confirmed_at)
+          select ${randomUUID()}, ${patient.id}, ${practiceId}, ${m.name}, ${m.cim}, ${m.dci},
+                 ${m.dose}, ${m.freq}, 'orală', ${m.from}::date, ${m.external}, 'active',
+                 ${m.external ? "physician" : "prescription"}, ${doctor.id},
+                 ${at(`${m.from}T12:00:00+03:00`)}, ${doctor.id}, ${at(`${m.from}T12:00:00+03:00`)}
+          where not exists (
+            select 1 from tier2.patient_medication
+            where patient_id = ${patient.id} and practice_id = ${practiceId}
+              and free_text = ${m.name}
+          )
+        `);
+        count("added medications");
+      }
+
+      const rh = X.resolvedHistory;
+      await tx.execute(sql`
+        insert into tier2.patient_history_item
+          (id, patient_id, practice_id, category, item_code, icd10_code, description,
+           onset_date, resolved_date, status, source, origin_visit_id, recorded_by,
+           recorded_at, confirmed_by, confirmed_at)
+        select ${randomUUID()}, ${patient.id}, ${practiceId}, ${rh.category}, ${rh.itemCode ?? null},
+               ${rh.icd10}, ${rh.description}, ${rh.onset}::date, ${rh.resolved}::date,
+               'resolved', 'physician',
+               ${rh.originVisit !== undefined ? (visitIdByIndex[rh.originVisit] ?? null) : null}::uuid,
+               ${doctor.id}, ${atFirst(11)}, ${doctor.id}, ${atFirst(11)}
+        where not exists (
+          select 1 from tier2.patient_history_item
+          where patient_id = ${patient.id} and practice_id = ${practiceId}
+            and description = ${rh.description}
+        )
+      `);
+      count("resolved history items");
+
+      // Declared by the patient, refuted by the physician with a reason — the
+      // only way an allergy leaves the active list (§7 rule 8; DB-enforced).
+      const ra = X.refutedAllergy;
+      await tx.execute(sql`
+        insert into tier2.patient_allergy
+          (id, patient_id, practice_id, allergen_code, atc_code, allergen_text, allergen_type,
+           reaction_code, reaction_text, severity, onset_date, notes, status,
+           deactivated_by, deactivated_at, deactivation_reason, source, recorded_by, recorded_at)
+        select ${randomUUID()}, ${patient.id}, ${practiceId}, ${ra.code ?? null}, ${ra.atc ?? null},
+               ${ra.text}, ${ra.type}, ${ra.reactionCode}, ${ra.reaction}, ${ra.severity},
+               ${ra.onset}::date, ${ra.notes}, 'refuted', ${doctor.id}, ${at(ra.at)}, ${ra.reason},
+               'patient_declared', null, ${atFirst(-20)}
+        where not exists (
+          select 1 from tier2.patient_allergy
+          where patient_id = ${patient.id} and practice_id = ${practiceId}
+            and allergen_text = ${ra.text}
+        )
+      `);
+      count("refuted allergies");
+
+      const supps = [
+        ...(X.supplement ? [{ ...X.supplement, to: null as string | null, status: "active" }] : []),
+        { ...X.stoppedSupplement, status: "stopped" },
+      ];
+      for (const sp of supps) {
+        await tx.execute(sql`
+          insert into tier2.patient_supplement
+            (id, patient_id, practice_id, free_text, dose, started_on, ended_on, status,
+             source, recorded_by, recorded_at)
+          select ${randomUUID()}, ${patient.id}, ${practiceId}, ${sp.text}, ${sp.dose},
+                 ${sp.from}::date, ${sp.to}::date, ${sp.status}, 'patient_declared', null,
+                 ${at(sp.recordedAt)}
+          where not exists (
+            select 1 from tier2.patient_supplement
+            where patient_id = ${patient.id} and practice_id = ${practiceId}
+              and free_text = ${sp.text}
+          )
+        `);
+        count("extra supplements");
+      }
+
+      // Unconfirmed on purpose: it is what the "De la pacient" block reviews.
+      const dc = X.declaration;
+      await tx.execute(sql`
+        insert into tier2.patient_history_item
+          (id, patient_id, practice_id, category, item_code, icd10_code, description,
+           status, source, recorded_by, recorded_at)
+        select ${randomUUID()}, ${patient.id}, ${practiceId}, ${dc.category}, ${dc.itemCode ?? null},
+               ${dc.icd10}, ${dc.description}, 'active', 'patient_declared', null, ${at(dc.at)}
+        where not exists (
+          select 1 from tier2.patient_history_item
+          where patient_id = ${patient.id} and practice_id = ${practiceId}
+            and description = ${dc.description}
+        )
+      `);
+      count("patient declarations");
     }
 
     // --- consents: top up whatever is missing -------------------------------
@@ -795,7 +761,7 @@ async function main() {
           (id, patient_id, practice_id, kind, granted_at, method, legal_basis,
            document_version, collected_by)
         select ${randomUUID()}, ${patient.id}, ${practiceId}, ${kind},
-               ${at("2025-06-12T09:15:00+03:00")}::timestamptz, 'in_office',
+               ${atFirst(-15)}::timestamptz, 'in_office',
                ${kind === "gdpr_health_data" ? "art_9_2_a" : "art_6_1_a"}, 'v1.0', ${doctor.id}
         where not exists (
           select 1 from tier2.consents

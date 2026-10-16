@@ -149,7 +149,7 @@ export function CampaignBoard({ initialTargets }: { initialTargets: CabinetTarge
       )}
 
       <NMDialog open={detail !== null} onOpenChange={(o) => !o && setDetail(null)}>
-        <NMDialogContent className="max-w-2xl">
+        <NMDialogContent className="sm:w-full sm:max-w-2xl">
           {detail && (
             <>
               <NMDialogHeader>

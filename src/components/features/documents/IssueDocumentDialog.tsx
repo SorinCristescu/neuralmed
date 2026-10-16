@@ -7,6 +7,7 @@ import {
   NMDialog,
   NMDialogContent,
   NMDialogDescription,
+  NMDialogFooter,
   NMDialogHeader,
   NMDialogTitle,
   NMDialogTrigger,
@@ -162,7 +163,7 @@ export function IssueDocumentDialog({
               />
             </NMField>
 
-            <div className="flex justify-end">
+            <NMDialogFooter>
               <NMButton
                 type="button"
                 onClick={handlePreview}
@@ -170,7 +171,7 @@ export function IssueDocumentDialog({
               >
                 {pending ? "Se generează…" : "Generează"}
               </NMButton>
-            </div>
+            </NMDialogFooter>
           </div>
         ) : (
           <div className="grid gap-4">
@@ -184,7 +185,7 @@ export function IssueDocumentDialog({
               />
             </NMField>
 
-            <div className="flex justify-between gap-2">
+            <NMDialogFooter className="justify-between">
               <NMButton
                 type="button"
                 variant="ghost"
@@ -197,7 +198,7 @@ export function IssueDocumentDialog({
               <NMButton type="button" onClick={handleIssue} disabled={pending}>
                 {pending ? "Se emite…" : "Emite documentul"}
               </NMButton>
-            </div>
+            </NMDialogFooter>
           </div>
         )}
       </NMDialogContent>

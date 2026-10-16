@@ -17,6 +17,7 @@ import {
   NMDialog,
   NMDialogContent,
   NMDialogDescription,
+  NMDialogFooter,
   NMDialogHeader,
   NMDialogTitle,
   NMDialogTrigger,
@@ -222,13 +223,14 @@ function CreateDialog({ starters }: { starters: StarterOption[] }) {
               }}
             />
           ) : (
-            <NMButton
-              type="submit"
-              size="bar"
-              disabled={pending || (mode === "blank" && !name.trim())}
-            >
-              {pending ? "Se creează…" : "Creează formularul"}
-            </NMButton>
+            <NMDialogFooter>
+              <NMButton
+                type="submit"
+                disabled={pending || (mode === "blank" && !name.trim())}
+              >
+                {pending ? "Se creează…" : "Creează formularul"}
+              </NMButton>
+            </NMDialogFooter>
           )}
         </form>
       </NMDialogContent>

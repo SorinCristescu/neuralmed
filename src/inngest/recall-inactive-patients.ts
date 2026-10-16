@@ -54,6 +54,8 @@ async function duePatients(
         from tier2.patients p
         join tier2.visits v on v.patient_id = p.id
         where v.physician_id = ${ctx.memberId}
+          -- An aborted capture (0077) is not a visit the patient had.
+          and v.status <> 'aborted'
           and not exists (
             select 1 from tier2.tasks t
             where t.practice_id = ${ctx.practiceId}

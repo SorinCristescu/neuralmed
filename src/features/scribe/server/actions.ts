@@ -3,6 +3,7 @@
 import { z } from "zod";
 
 import {
+  abortVisitForContext,
   createChunkUploadUrlForContext,
   endVisitForContext,
   getDraftForContext,
@@ -132,6 +133,18 @@ export async function endVisit(input: z.infer<typeof visitIdSchema>) {
   // Funnel event (TASK-081): a consultation was recorded — IDs only.
   await trackServer("visit_recorded", { practiceId: ctx.practiceId });
   return { ok: true as const, data: {} };
+}
+
+// Discards the capture: audio deleted, nothing sent for transcription.
+export async function abortVisit(input: z.infer<typeof visitIdSchema>) {
+  const parsed = visitIdSchema.safeParse(input);
+  if (!parsed.success) return fail("VALIDATION", "Date invalide.");
+  const ctx = await requirePhysician();
+  if (!ctx) return FORBIDDEN;
+
+  const result = await abortVisitForContext(ctx, parsed.data);
+  if (!result.ok) return fail(result.error.code, result.error.message);
+  return { ok: true as const, data: { deletedChunks: result.deletedChunks } };
 }
 
 export async function getReview(input: z.infer<typeof visitIdSchema>) {

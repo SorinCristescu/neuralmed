@@ -13,6 +13,7 @@ import {
   NMDialog,
   NMDialogContent,
   NMDialogDescription,
+  NMDialogFooter,
   NMDialogHeader,
   NMDialogTitle,
 } from "@/components/nm/dialog";
@@ -201,7 +202,7 @@ export function DefaultTemplatesTable({
       )}
 
       <NMDialog open={editor !== null} onOpenChange={(o) => !o && setEditor(null)}>
-        <NMDialogContent className="max-w-2xl">
+        <NMDialogContent className="sm:w-full sm:max-w-2xl">
           <NMDialogHeader>
             <NMDialogTitle>Șablon implicit</NMDialogTitle>
             <NMDialogDescription>
@@ -293,14 +294,14 @@ export function DefaultTemplatesTable({
                 </span>
               </label>
 
-              <div className="flex justify-end gap-2">
+              <NMDialogFooter>
                 <NMButton variant="ghost" type="button" onClick={() => setEditor(null)}>
                   Renunță
                 </NMButton>
                 <NMButton type="submit" disabled={busy}>
                   {busy ? "Se salvează…" : "Salvează"}
                 </NMButton>
-              </div>
+              </NMDialogFooter>
             </form>
           )}
         </NMDialogContent>

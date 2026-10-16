@@ -9,6 +9,7 @@ import {
   NMDialog,
   NMDialogContent,
   NMDialogDescription,
+  NMDialogFooter,
   NMDialogHeader,
   NMDialogTitle,
 } from "@/components/nm/dialog";
@@ -223,7 +224,7 @@ export function VoicesTable({
                 : ""}
             </NMDialogDescription>
           </NMDialogHeader>
-          <div className="flex justify-end gap-2">
+          <NMDialogFooter>
             <NMButton
               variant="ghost"
               size="sm"
@@ -240,7 +241,7 @@ export function VoicesTable({
             >
               Elimină vocea
             </NMButton>
-          </div>
+          </NMDialogFooter>
         </NMDialogContent>
       </NMDialog>
     </div>

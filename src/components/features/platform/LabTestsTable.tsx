@@ -205,7 +205,7 @@ export function LabTestsTable() {
       </div>
 
       <NMDialog open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
-        <NMDialogContent className="max-w-lg">
+        <NMDialogContent>
           {selected && (
             <>
               <NMDialogHeader>

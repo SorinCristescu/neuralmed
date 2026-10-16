@@ -133,7 +133,11 @@ export async function manualNoteForContext(
         where id = ${params.visitId} and physician_id = ${ctx.memberId}
         for update
       `)) as unknown as { status: string }[];
-      if (vrows.length === 0) return { gone: true as const };
+      // An aborted capture was discarded on purpose — documenting it would
+      // resurrect a visit the physician threw away. Start a new one instead.
+      if (vrows.length === 0 || vrows[0].status === "aborted") {
+        return { gone: true as const };
+      }
 
       // A draft in review is the AI path succeeding — a manual note here would
       // orphan the reviewed draft. Reject; the physician reviews (or rejects)

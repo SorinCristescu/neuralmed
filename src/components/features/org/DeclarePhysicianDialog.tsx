@@ -7,6 +7,7 @@ import {
   NMDialog,
   NMDialogContent,
   NMDialogDescription,
+  NMDialogFooter,
   NMDialogHeader,
   NMDialogTitle,
   NMDialogTrigger,
@@ -99,7 +100,7 @@ export function DeclarePhysicianDialog({
             </NMSelectContent>
           </NMSelect>
         </div>
-        <div className="flex justify-end gap-2">
+        <NMDialogFooter>
           <NMButton
             variant="ghost"
             size="sm"
@@ -111,7 +112,7 @@ export function DeclarePhysicianDialog({
           <NMButton size="sm" disabled={pending || !specialty} onClick={handleAccept}>
             Accept
           </NMButton>
-        </div>
+        </NMDialogFooter>
       </NMDialogContent>
     </NMDialog>
   );

@@ -7,6 +7,7 @@ import {
   NMDialog,
   NMDialogContent,
   NMDialogDescription,
+  NMDialogFooter,
   NMDialogHeader,
   NMDialogTitle,
   NMDialogTrigger,
@@ -43,7 +44,7 @@ export function PublishDialog({
             {nextVersion + 1}.
           </NMDialogDescription>
         </NMDialogHeader>
-        <div className="flex justify-end gap-2">
+        <NMDialogFooter>
           <NMButton
             type="button"
             variant="ghost"
@@ -64,7 +65,7 @@ export function PublishDialog({
           >
             {pending ? "Se publică…" : `Publică v${nextVersion}`}
           </NMButton>
-        </div>
+        </NMDialogFooter>
       </NMDialogContent>
     </NMDialog>
   );

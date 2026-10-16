@@ -187,6 +187,22 @@
     @apply font-sans tracking-tight;
   }
 }
+/* NM dialogs size to their action row on desktop (NMDialogContent is
+   `sm:w-fit`). Everything that is NOT the footer and does not contain it is
+   taken out of that sizing with inline-size containment, so a long paragraph
+   or a wide field wraps to the width the buttons need instead of pushing the
+   dialog to its maximum. The footer may sit inside a <form>; the :has()
+   chain walks down through any such wrapper. */
+@media (min-width: 40rem) {
+  :is(
+      [data-slot="nm-dialog-content"],
+      [data-slot="nm-dialog-content"] :has([data-slot="nm-dialog-footer"])
+    )
+    > :not([data-slot="nm-dialog-footer"]):not(:has([data-slot="nm-dialog-footer"])) {
+    contain: inline-size;
+  }
+}
+
 /* Push-to-talk level meter (VoiceButton): each bar breathes on its own
    delay so the group reads as an audio stream rather than a spinner.
    Plain @keyframes at top level — the component reaches it through an

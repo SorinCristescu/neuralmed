@@ -230,7 +230,7 @@ export function MedicinesTable() {
       </div>
 
       <NMDialog open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
-        <NMDialogContent className="max-w-lg">
+        <NMDialogContent>
           {selected && (
             <>
               <NMDialogHeader>

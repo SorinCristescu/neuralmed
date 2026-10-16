@@ -18,6 +18,7 @@ import {
   NMDialog,
   NMDialogContent,
   NMDialogDescription,
+  NMDialogFooter,
   NMDialogHeader,
   NMDialogTitle,
 } from "@/components/nm/dialog";
@@ -142,9 +143,11 @@ function GrantDialog({
               </p>
             ) : null}
           </div>
-          <NMButton type="submit" disabled={pending}>
-            {pending ? "Se salvează…" : "Confirm — pacientul a fost de acord"}
-          </NMButton>
+          <NMDialogFooter>
+            <NMButton type="submit" disabled={pending}>
+              {pending ? "Se salvează…" : "Confirm — pacientul a fost de acord"}
+            </NMButton>
+          </NMDialogFooter>
         </form>
       </NMDialogContent>
     </NMDialog>
@@ -195,14 +198,14 @@ function RevokeDialog({
             rămâne păstrat.
           </NMDialogDescription>
         </NMDialogHeader>
-        <div className="flex justify-end gap-2">
+        <NMDialogFooter>
           <NMButton variant="ghost" onClick={() => onOpenChange(false)}>
             Renunță
           </NMButton>
           <NMButton variant="danger" disabled={pending} onClick={handleRevoke}>
             {pending ? "Se revocă…" : "Revocă"}
           </NMButton>
-        </div>
+        </NMDialogFooter>
       </NMDialogContent>
     </NMDialog>
   );

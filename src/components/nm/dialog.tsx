@@ -39,7 +39,14 @@ function NMDialogContent({
       <DialogPrimitive.Content
         data-slot="nm-dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-5 border border-border bg-card p-6 text-foreground shadow-lg outline-none sm:max-w-md",
+          // Desktop: the dialog is as wide as its action row needs (≥32rem,
+          // ≤56rem) so footer buttons always sit on ONE line — body content
+          // is excluded from that sizing in globals.css, so long text wraps
+          // instead of stretching the dialog. Phones: full width, the footer
+          // wraps. Height is capped at the viewport and the body scrolls, so
+          // a tall form never pushes its own buttons off-screen. Dialogs that
+          // should be wide regardless pass `sm:w-full sm:max-w-*`.
+          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-5 overflow-y-auto border border-border bg-card p-6 text-foreground shadow-lg outline-none sm:w-fit sm:min-w-[min(32rem,calc(100%-2rem))] sm:max-w-[min(56rem,calc(100%-2rem))]",
           "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
           className,
         )}
@@ -62,6 +69,23 @@ function NMDialogHeader({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="nm-dialog-header"
       className={cn("grid gap-1.5", className)}
+      {...props}
+    />
+  );
+}
+
+// The action row. Desktop: always one line — the dialog widens to fit it
+// (see NMDialogContent). Phones: buttons drop to a second row when the pair
+// does not fit, and a label longer than the screen wraps inside its button
+// (buttons size by padding, so a two-line label stays well-formed).
+function NMDialogFooter({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="nm-dialog-footer"
+      className={cn(
+        "flex flex-wrap items-center justify-end gap-2 sm:flex-nowrap max-sm:[&>*]:max-w-full max-sm:[&>*]:whitespace-normal max-sm:[&>*]:text-center",
+        className,
+      )}
       {...props}
     />
   );
@@ -102,6 +126,7 @@ export {
   NMDialogClose,
   NMDialogContent,
   NMDialogHeader,
+  NMDialogFooter,
   NMDialogTitle,
   NMDialogDescription,
 };

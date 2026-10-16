@@ -4,6 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 
 import {
+  abortVisitForContext,
   createChunkUploadUrlForContext,
   endVisitForContext,
   getDraftForContext,
@@ -20,6 +21,8 @@ import {
   visitTypes,
 } from "@/lib/db/tier1/schema";
 import { runWithPracticeContext } from "@/lib/db/session";
+import { storageAdmin } from "@/lib/storage/client";
+import { VISIT_RECORDINGS_BUCKET } from "@/lib/capture/recorder";
 
 // TASK-033 verification (live DB): the consent gate blocks capture without
 // an active audio_recording consent, and the visit snapshots the note
@@ -386,6 +389,68 @@ describe("scribe capture (consent gate + version snapshot)", () => {
 
     // Tidy: end it so only firstVisitId stays in_progress for later tests.
     await endVisitForContext(ctx(), { visitId: started.visitId }, async () => {});
+  });
+
+  it("ABORT (0077): deletes the audio, closes as aborted, and nothing can follow it", async () => {
+    // The previous test left an active audio consent behind.
+    const started = await startCaptureForContext(ctx(), { patientId, visitTypeId });
+    expect(started.ok).toBe(true);
+    if (!started.ok) return;
+    const visitId = started.visitId;
+
+    // One real chunk in storage, through the same signed-URL path the browser uses.
+    const url = await createChunkUploadUrlForContext(ctx(), {
+      visitId,
+      chunkIndex: 0,
+      mimeType: "audio/webm",
+    });
+    expect(url.ok).toBe(true);
+    if (!url.ok) return;
+    const { error: uploadError } = await storageAdmin.storage
+      .from(VISIT_RECORDINGS_BUCKET)
+      .uploadToSignedUrl(url.path, url.token, new Blob([new Uint8Array(64)], { type: "audio/webm" }), {
+        contentType: "audio/webm",
+      });
+    expect(uploadError).toBeNull();
+
+    // Another physician cannot abort someone else's capture.
+    const foreign = await abortVisitForContext(ctx(otherDr), { visitId });
+    expect(foreign.ok).toBe(false);
+
+    const result = await abortVisitForContext(ctx(), { visitId });
+    expect(result).toEqual({ ok: true, deletedChunks: 1 });
+
+    const { data: left } = await storageAdmin.storage
+      .from(VISIT_RECORDINGS_BUCKET)
+      .list(`${practiceId}/${visitId}`);
+    expect(left ?? []).toHaveLength(0);
+
+    const rows = await runWithPracticeContext(ctx(), async (tx) =>
+      (await tx.execute(sql`
+        select v.status, v.ended_at is not null as ended,
+               (select count(*)::int from tier2.recordings r where r.visit_id = v.id) as recordings
+        from tier2.visits v where v.id = ${visitId}
+      `)) as unknown as { status: string; ended: boolean; recordings: number }[],
+    );
+    expect(rows).toEqual([{ status: "aborted", ended: true, recordings: 0 }]);
+
+    // Closed for good: no new chunk is signed, the visit cannot be ended (so
+    // visit.ended — and transcription — never fires), and a second abort is GONE.
+    const lateUpload = await createChunkUploadUrlForContext(ctx(), {
+      visitId,
+      chunkIndex: 1,
+      mimeType: "audio/webm",
+    });
+    expect(lateUpload.ok).toBe(false);
+    const sent: unknown[] = [];
+    const end = await endVisitForContext(ctx(), { visitId }, async (e) => {
+      sent.push(e);
+    });
+    expect(end.ok).toBe(false);
+    expect(sent).toEqual([]);
+    const again = await abortVisitForContext(ctx(), { visitId });
+    expect(again.ok).toBe(false);
+    if (!again.ok) expect(again.error.code).toBe("GONE");
   });
 
   afterAll(async () => {

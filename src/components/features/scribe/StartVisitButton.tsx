@@ -9,6 +9,7 @@ import {
   NMDialog,
   NMDialogContent,
   NMDialogDescription,
+  NMDialogFooter,
   NMDialogHeader,
   NMDialogTitle,
 } from "@/components/nm/dialog";
@@ -64,6 +65,9 @@ export function StartVisitButton({
       // Straight into the patient record's history tab — /visits/[id] only
       // redirects here anyway, and skipping it keeps the patient's identity
       // header on screen for the whole consultation.
+      // Close BEFORE navigating: this button stays mounted on the record page,
+      // so an open dialog would otherwise sit on top of the capture screen.
+      setOpen(false);
       router.push(`/patients/${patientId}?visit=${result.data.visitId}`);
     } catch {
       notify.error(
@@ -116,9 +120,11 @@ export function StartVisitButton({
                   </NMSelectContent>
                 </NMSelect>
               </div>
-              <NMButton type="submit" disabled={pending || !hasAudioConsent}>
-                {pending ? "Se pornește…" : "Pornește captura"}
-              </NMButton>
+              <NMDialogFooter>
+                <NMButton type="submit" disabled={pending || !hasAudioConsent}>
+                  {pending ? "Se pornește…" : "Pornește captura"}
+                </NMButton>
+              </NMDialogFooter>
             </form>
           )}
         </NMDialogContent>

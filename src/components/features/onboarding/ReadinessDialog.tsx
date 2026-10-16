@@ -9,6 +9,7 @@ import {
   NMDialog,
   NMDialogContent,
   NMDialogDescription,
+  NMDialogFooter,
   NMDialogHeader,
   NMDialogTitle,
   NMDialogTrigger,
@@ -116,7 +117,7 @@ export function ReadinessDialog({
               schedule. This is the manual fourth trigger — the booking funnel
               swallows engine errors so a patient at the desk still gets their
               appointment, which means a failure needs a way back. */}
-          <div className="flex justify-end">
+          <NMDialogFooter>
             <NMButton
               type="button"
               variant="ghost"
@@ -126,7 +127,7 @@ export function ReadinessDialog({
             >
               {pending ? "Se recalculează…" : "Recalculează formularele"}
             </NMButton>
-          </div>
+          </NMDialogFooter>
         </div>
       </NMDialogContent>
     </NMDialog>

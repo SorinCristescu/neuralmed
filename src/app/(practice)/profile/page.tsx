@@ -18,6 +18,7 @@ import {
   NMDialog,
   NMDialogContent,
   NMDialogDescription,
+  NMDialogFooter,
   NMDialogHeader,
   NMDialogTitle,
   NMDialogTrigger,
@@ -467,7 +468,7 @@ export default function ProfilePage() {
                           placeholder="ȘTERGE"
                         />
                       </NMField>
-                      <div className="flex justify-end gap-2">
+                      <NMDialogFooter>
                         <NMButton
                           type="button"
                           variant="ghost"
@@ -486,7 +487,7 @@ export default function ProfilePage() {
                         >
                           Șterge contul definitiv
                         </NMButton>
-                      </div>
+                      </NMDialogFooter>
                     </div>
                   </NMDialogContent>
                 </NMDialog>

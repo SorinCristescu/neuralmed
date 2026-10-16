@@ -14,6 +14,7 @@ import {
   NMDialog,
   NMDialogContent,
   NMDialogDescription,
+  NMDialogFooter,
   NMDialogHeader,
   NMDialogTitle,
   NMDialogTrigger,
@@ -156,9 +157,11 @@ function NewPatientDialog() {
               />
             </NMField>
           </div>
-          <NMButton type="submit" disabled={pending}>
-            {pending ? "Se salvează…" : "Înregistrează pacientul"}
-          </NMButton>
+          <NMDialogFooter>
+            <NMButton type="submit" disabled={pending}>
+              {pending ? "Se salvează…" : "Înregistrează pacientul"}
+            </NMButton>
+          </NMDialogFooter>
         </form>
       </NMDialogContent>
     </NMDialog>

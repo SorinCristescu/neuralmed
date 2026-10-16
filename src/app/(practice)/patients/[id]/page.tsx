@@ -8,9 +8,11 @@ import { AllergyBanner } from "@/components/features/patients/AllergyBanner";
 import { ConsentsCard } from "@/components/features/patients/ConsentDialog";
 import { listAllergiesForPrescribing } from "@/features/patients/server/allergies";
 import {
+  CumulativeRecordPanel,
   MedicalRecordPanel,
   TreatmentsPanel,
 } from "@/components/features/patients/ClinicalPanels";
+import { getMedicalRecordForContext } from "@/features/patients/server/medical-record";
 import { IssueDocumentDialog } from "@/components/features/documents/IssueDocumentDialog";
 import { NMButton } from "@/components/nm/button";
 import { IssuedDocumentsPanel } from "@/components/features/documents/IssuedDocumentsPanel";
@@ -209,6 +211,22 @@ export default async function PatientPage({
       <IssuedDocumentsPanel documents={issuedDocuments} />
     ) : null;
 
+  // Allergies ride ABOVE the visit surface rather than inside the review pane,
+  // so they are present during capture and during prescribing alike — §7 rule
+  // 7 asks for "every prescribing action", and the medication confirm buttons
+  // live on this same screen. Fetched server-side so the read is audited. The
+  // Fișa medicală tab lists the same rows, so both surfaces always agree.
+  const allergies = isPhysicianView
+    ? await listAllergiesForPrescribing(ctx, patient.id)
+    : [];
+
+  // The cumulative record (identity, insurance, anamnesis, medication,
+  // supplements) at the top of Fișa medicală. Best-effort like the other
+  // physician reads: a failure leaves the visit timeline still rendering.
+  const medicalRecord = isPhysicianView
+    ? await getMedicalRecordForContext(ctx, patient.id).catch(() => null)
+    : null;
+
   // Both read confirmed notes, which RLS scopes to the treating physician —
   // so like Analize they are omitted for everyone else rather than shown empty.
   const recordPanel = history?.ok ? (
@@ -227,7 +245,15 @@ export default async function PatientPage({
           />
         </section>
       )}
-      <MedicalRecordPanel brief={history.data} />
+      {medicalRecord && (
+        <CumulativeRecordPanel record={medicalRecord} allergies={allergies} />
+      )}
+      <section className="grid gap-2">
+        <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
+          Diagnostice pe consultații
+        </h2>
+        <MedicalRecordPanel brief={history.data} />
+      </section>
     </div>
   ) : null;
   const treatmentsPanel = history?.ok ? (
@@ -260,14 +286,6 @@ export default async function PatientPage({
   const historyVisits = visits.filter(
     (v) => v.status === "confirmed" || v.status === "manual",
   );
-
-  // Allergies ride ABOVE the visit surface rather than inside the review pane,
-  // so they are present during capture and during prescribing alike — §7 rule
-  // 7 asks for "every prescribing action", and the medication confirm buttons
-  // live on this same screen. Fetched server-side so the read is audited.
-  const allergies = isPhysicianView
-    ? await listAllergiesForPrescribing(ctx, patient.id)
-    : [];
 
   // W7 — the catalogue for the issue dialog. Only fetched when a confirmed
   // visit is open, because that is the only state a document can be issued
@@ -419,7 +437,11 @@ export default async function PatientPage({
           patientName={patient.fullName}
           visitLabel={visitLabel}
           action={
-            isPhysicianView && hasAppointmentToday ? (
+            // Hidden while a capture is open: a second "start" from the
+            // capture screen would open a parallel visit for the same patient.
+            isPhysicianView &&
+            hasAppointmentToday &&
+            selectedVisit?.status !== "in_progress" ? (
               <StartVisitButton
                 patientId={patient.id}
                 visitTypes={visitTypeRows}

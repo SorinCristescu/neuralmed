@@ -7,6 +7,7 @@ import {
   NMDialog,
   NMDialogContent,
   NMDialogDescription,
+  NMDialogFooter,
   NMDialogHeader,
   NMDialogTitle,
 } from "@/components/nm/dialog";
@@ -167,9 +168,11 @@ export function KioskDevicesCard({ canManage }: { canManage: boolean }) {
           <p className="break-all border border-border-muted bg-surface p-3 font-mono text-sm">
             {issued?.token}
           </p>
-          <NMButton type="button" onClick={() => setIssued(null)}>
-            Am notat codul
-          </NMButton>
+          <NMDialogFooter>
+            <NMButton type="button" onClick={() => setIssued(null)}>
+              Am notat codul
+            </NMButton>
+          </NMDialogFooter>
         </NMDialogContent>
       </NMDialog>
     </section>

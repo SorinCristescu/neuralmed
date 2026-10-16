@@ -196,6 +196,7 @@ async function gatherFacts(input: {
       const visits = (await tx.execute(sql`
         select count(*)::int as n from tier2.visits
         where patient_id = ${input.patientId} and practice_id = ${input.practiceId}
+          and status <> 'aborted'
       `)) as unknown as { n: number }[];
 
       return { patient: patients[0], consents, visitCount: visits[0]?.n ?? 0 };

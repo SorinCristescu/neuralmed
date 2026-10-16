@@ -136,7 +136,10 @@ export async function VisitSurface({
   // the plain-text manual view.
   const hasDraftOrNote =
     visit.status === "draft_ready" || visit.status === "confirmed";
-  const manualMode = visit.status === "manual" || (manual && !hasDraftOrNote);
+  // An aborted capture was discarded on purpose — never a manual note target.
+  const manualMode =
+    visit.status === "manual" ||
+    (manual && !hasDraftOrNote && visit.status !== "aborted");
   const manualForm = manualMode
     ? await getManualForm({ visitId: visit.id })
     : null;
@@ -222,11 +225,22 @@ export async function VisitSurface({
             <PreVisitPanel schema={intake.schema} values={intake.values} />
           )}
 
+          {visit.status === "aborted" && (
+            <StatusPanel title="Consultație anulată">
+              <p>
+                Captura a fost anulată de medic — înregistrarea a fost ștearsă
+                și nu s-a trimis nimic pentru transcriere. Porniți o consultație
+                nouă din fișa pacientului.
+              </p>
+            </StatusPanel>
+          )}
+
           {visit.status === "in_progress" && (
             <CaptureView
               visitId={visit.id}
               patientName={patientName}
               uploadedCount={uploadedCount}
+              backHref={backHref}
             />
           )}
 
