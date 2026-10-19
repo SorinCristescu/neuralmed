@@ -10,7 +10,9 @@ import { cn } from "@/lib/utils";
 // The NeuralMed lockup: animated square mark + wordmark, linking home. The
 // mark writes itself on hover/focus. Shared by the app sidebar header, the
 // landing nav/footer and the auth pages so the four never drift.
-// `onDark` inverts the black wordmark to white for ink backgrounds.
+// The wordmark asset is black: `onDark` inverts it for an ink background in
+// any theme (the landing footer), and the dark theme inverts it everywhere
+// else — without that it rendered black on the dark sidebar.
 export function BrandLock({
   href = "/",
   onDark = false,
@@ -45,7 +47,7 @@ export function BrandLock({
         width={125}
         height={30}
         preload
-        className={onDark ? "invert" : undefined}
+        className={onDark ? "invert" : "dark:invert"}
       />
     </Link>
   );
