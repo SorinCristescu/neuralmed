@@ -70,6 +70,9 @@
    near-black ink borders, indigo primary, focus ring #005FCC, radius 0,
    borders over shadows. */
 :root {
+  /* Native controls (date/time pickers, their calendar icon and popups,
+     scrollbars) follow this, not our tokens — so it must track the theme. */
+  color-scheme: light;
   --background: #ffffff;
   --foreground: #000000;
   --card: #ffffff;
@@ -118,6 +121,7 @@
    border-on-dark #3d3b3b, on-dark text). Brand indigo, teal and danger are
    theme-invariant: CTAs stay indigo in both themes. */
 .dark {
+  color-scheme: dark;
   --background: #141414;
   --foreground: #ffffff;
   --card: #202020;
