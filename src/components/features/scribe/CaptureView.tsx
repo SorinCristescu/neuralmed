@@ -8,6 +8,7 @@ import {
   createVisitChunkUploadUrl,
   endVisit,
   getRecordingState,
+  switchToManual,
 } from "@/features/scribe/server/actions";
 import {
   ChunkedRecorder,
@@ -50,7 +51,14 @@ type ChunkUpload = {
   status: "uploading" | "ok" | "failed";
 };
 
-type Phase = "idle" | "starting" | "recording" | "paused" | "finishing" | "aborting";
+type Phase =
+  | "idle"
+  | "starting"
+  | "recording"
+  | "paused"
+  | "finishing"
+  | "aborting"
+  | "switching";
 
 // Thrown when retrying cannot help (visit no longer in progress) — must
 // escape the retry loop's own catch.
@@ -127,6 +135,7 @@ export function CaptureView({
   const [finishBlocked, setFinishBlocked] = React.useState(false);
   const [confirmAbort, setConfirmAbort] = React.useState(false);
   const [confirmFinish, setConfirmFinish] = React.useState(false);
+  const [confirmManual, setConfirmManual] = React.useState(false);
   // localStorage is the source of truth for the elapsed clock and the chunk
   // count, so a killed tab picks both up on remount. SSR snapshot: 0.
   const resumeChunks = React.useSyncExternalStore(
@@ -371,7 +380,7 @@ export function CaptureView({
   // then close the visit as aborted and return to the patient record, where
   // "Începe consultația" starts a fresh one.
   const abort = async () => {
-    if (phase === "aborting" || phase === "finishing") return;
+    if (phase === "aborting" || phase === "finishing" || phase === "switching") return;
     setPhase("aborting");
     discardRef.current = true;
     try {
@@ -407,6 +416,49 @@ export function CaptureView({
       setConfirmAbort(false);
       notify.error(
         `Anularea a eșuat: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  };
+
+  // "Consultație fără înregistrare": like abort, the mic stops and every
+  // recorded segment is deleted — but the visit stays open and the surface
+  // re-renders on the manual note form for this same consultation.
+  const switchManual = async () => {
+    if (phase === "aborting" || phase === "finishing" || phase === "switching") return;
+    setPhase("switching");
+    discardRef.current = true;
+    try {
+      await recorderRef.current?.stop();
+      recorderRef.current = null;
+      while (inflightRef.current.size > 0) {
+        await Promise.allSettled([...inflightRef.current]);
+      }
+      const result = await switchToManual({ visitId });
+      if (!result.ok) {
+        discardRef.current = false;
+        setPhase("idle");
+        setConfirmManual(false);
+        if (result.error.code === "GONE") {
+          clearCaptureState(visitId);
+          handleVisitGone(result.error.message);
+          return;
+        }
+        notify.error(result.error.message);
+        return;
+      }
+      failedBlobsRef.current.clear();
+      clearCaptureState(visitId);
+      setConfirmManual(false);
+      // Same URL: the visit now has no recording, so the server renders the
+      // manual form in place of this capture view.
+      router.refresh();
+    } catch (err) {
+      discardRef.current = false;
+      recorderRef.current = null;
+      setPhase("idle");
+      setConfirmManual(false);
+      notify.error(
+        `Trecerea la consultația fără înregistrare a eșuat: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
   };
@@ -495,6 +547,7 @@ export function CaptureView({
             {phase === "starting" && "Se pornește microfonul…"}
             {phase === "finishing" && "Se încarcă ultimele segmente…"}
             {phase === "aborting" && "Se anulează…"}
+            {phase === "switching" && "Se șterge înregistrarea…"}
             {phase === "idle" &&
               (endFailed
                 ? "Neîncheiată"
@@ -537,7 +590,9 @@ export function CaptureView({
           )}
           {/* Abort sits apart from the forward actions: it is the one button
               here that loses data, so it never lands where "Încheie" was. */}
-          {(phase === "idle" || recording || phase === "paused") && (
+          {/* Only once something was recorded — before that there is nothing
+              to discard. */}
+          {(recording || phase === "paused" || (phase === "idle" && hasCapture)) && (
             <NMButton
               variant="ghost"
               className="ml-auto text-destructive"
@@ -650,26 +705,55 @@ export function CaptureView({
         </NMDialogContent>
       </NMDialog>
 
-      {/* Escape hatch (FR-006/FR-015): always visible. The manual form itself
-          lands with TASK-044 — until then the button says so honestly. */}
+      {/* Escape hatch (FR-006/FR-015): always visible. Switching deletes
+          whatever was recorded and documents the visit by hand instead. */}
       <div className="flex items-center justify-between gap-4">
         <p className="text-sm text-muted-foreground">
-          Probleme cu înregistrarea? Consultația pentru{" "}
+          Probleme cu înregistrarea sau pacientul nu dorește să fie înregistrat?
+          Consultația pentru{" "}
           <span className="text-foreground">{patientName}</span> poate fi
           documentată și manual.
         </p>
         <NMButton
           variant="ghost"
           size="sm"
-          onClick={() =>
-            notify.warning(
-              "Nota manuală sosește în curând — înregistrarea rămâne calea principală.",
-            )
-          }
+          disabled={phase === "finishing" || phase === "aborting" || phase === "switching"}
+          onClick={() => setConfirmManual(true)}
         >
-          Notă manuală
+          Consultație fără înregistrare
         </NMButton>
       </div>
+
+      <NMDialog
+        open={confirmManual}
+        onOpenChange={(open) => {
+          if (phase !== "switching") setConfirmManual(open);
+        }}
+      >
+        <NMDialogContent>
+          <NMDialogHeader>
+            <NMDialogTitle>Continuați fără înregistrare?</NMDialogTitle>
+            <NMDialogDescription>
+              {hasCapture || elapsed > 0
+                ? `Înregistrarea (${mmss(elapsed)}) se șterge definitiv și nu se trimite nimic pentru transcriere. `
+                : "Nu se înregistrează nimic. "}
+              Completați nota consultației manual, în formularul cabinetului.
+            </NMDialogDescription>
+          </NMDialogHeader>
+          <NMDialogFooter>
+            <NMButton
+              variant="ghost"
+              disabled={phase === "switching"}
+              onClick={() => setConfirmManual(false)}
+            >
+              Înapoi la înregistrare
+            </NMButton>
+            <NMButton disabled={phase === "switching"} onClick={switchManual}>
+              {phase === "switching" ? "Se șterge…" : "Da, completez manual"}
+            </NMButton>
+          </NMDialogFooter>
+        </NMDialogContent>
+      </NMDialog>
     </div>
   );
 }

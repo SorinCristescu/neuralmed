@@ -9,6 +9,8 @@ import {
   getDraftForContext,
   getRecordingStateForContext,
   startCaptureForContext,
+  startManualVisitForContext,
+  switchToManualForContext,
 } from "@/features/scribe/server/capture";
 import {
   getReviewForContext,
@@ -86,6 +88,18 @@ export async function startCapture(input: z.infer<typeof startSchema>) {
   };
 }
 
+// "Consultație fără înregistrare": a visit documented by hand from the start.
+export async function startManualVisit(input: z.infer<typeof startSchema>) {
+  const parsed = startSchema.safeParse(input);
+  if (!parsed.success) return fail("VALIDATION", "Date invalide.");
+  const ctx = await requirePhysician();
+  if (!ctx) return FORBIDDEN;
+
+  const result = await startManualVisitForContext(ctx, parsed.data);
+  if (!result.ok) return fail(result.error.code, result.error.message);
+  return { ok: true as const, data: { visitId: result.visitId } };
+}
+
 const chunkSchema = z.object({
   visitId: z.uuid(),
   chunkIndex: z.number().int().min(0).max(999),
@@ -143,6 +157,18 @@ export async function abortVisit(input: z.infer<typeof visitIdSchema>) {
   if (!ctx) return FORBIDDEN;
 
   const result = await abortVisitForContext(ctx, parsed.data);
+  if (!result.ok) return fail(result.error.code, result.error.message);
+  return { ok: true as const, data: { deletedChunks: result.deletedChunks } };
+}
+
+// Capture → manual: the audio is deleted, the visit stays open for a manual note.
+export async function switchToManual(input: z.infer<typeof visitIdSchema>) {
+  const parsed = visitIdSchema.safeParse(input);
+  if (!parsed.success) return fail("VALIDATION", "Date invalide.");
+  const ctx = await requirePhysician();
+  if (!ctx) return FORBIDDEN;
+
+  const result = await switchToManualForContext(ctx, parsed.data);
   if (!result.ok) return fail(result.error.code, result.error.message);
   return { ok: true as const, data: { deletedChunks: result.deletedChunks } };
 }

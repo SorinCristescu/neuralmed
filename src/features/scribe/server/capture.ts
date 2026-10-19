@@ -127,6 +127,34 @@ async function resolveAppointmentId(
   return rows[0]?.id ?? null;
 }
 
+// The consultation took place: close the appointment it was started from, so
+// the record stops offering "Începe consultația" and the calendar shows it as
+// finalized. Called when a recorded visit ends and when a manual note is
+// saved. Best-effort — the visit itself is already committed, and a stale
+// appointment status must never fail the physician's action.
+export async function completeVisitAppointment(
+  practiceId: string,
+  appointmentId: string | null,
+): Promise<void> {
+  if (!appointmentId) return;
+  await db1
+    .update(appointments)
+    .set({ status: "completed", updatedAt: new Date() })
+    .where(
+      and(
+        eq(appointments.id, appointmentId),
+        eq(appointments.practiceId, practiceId),
+        inArray(appointments.status, ["booked", "confirmed"]),
+      ),
+    )
+    .catch((err: unknown) =>
+      console.error(
+        `[capture] could not complete appointment ${appointmentId}:`,
+        err instanceof Error ? err.message : err,
+      ),
+    );
+}
+
 export async function startCaptureForContext(
   ctx: PracticeContext,
   params: { patientId: string; visitTypeId: string },
@@ -222,6 +250,58 @@ export async function startCaptureForContext(
 }
 
 // ---------------------------------------------------------------------------
+// startManualVisit — "Consultație fără înregistrare". The visit opens with NO
+// recording row: nothing is captured, so neither the audio-consent gate nor
+// the AI tier applies — documenting a consultation by hand is basic charting.
+// A visit that is in_progress without a recording row is a manual one; the
+// surface renders the manual note form for it instead of the capture view.
+// ---------------------------------------------------------------------------
+
+export async function startManualVisitForContext(
+  ctx: PracticeContext,
+  params: { patientId: string; visitTypeId: string },
+): Promise<{ ok: true; visitId: string } | { ok: false; error: CaptureFailure }> {
+  const resolved = await resolveNoteTemplateVersion(
+    ctx.practiceId,
+    params.visitTypeId,
+  );
+  if ("error" in resolved) return { ok: false, error: resolved.error };
+
+  const appointmentId = await resolveAppointmentId(
+    ctx.practiceId,
+    params.patientId,
+  );
+
+  try {
+    const [visit] = await runWithAuditedPracticeContext(
+      ctx,
+      {
+        action: "visit.write",
+        patientId: params.patientId,
+        resourceTable: "tier2.visits",
+      },
+      async (tx) =>
+        (await tx.execute(sql`
+          insert into tier2.visits
+            (practice_id, physician_id, patient_id, note_template_version_id,
+             appointment_id, status, started_at)
+          values (${ctx.practiceId}, ${ctx.memberId}, ${params.patientId},
+                  ${resolved.versionId}, ${appointmentId}, 'in_progress', now())
+          returning id
+        `)) as unknown as { id: string }[],
+    );
+    return { ok: true, visitId: visit.id };
+  } catch (err) {
+    for (let e: unknown = err; e instanceof Error; e = e.cause) {
+      if (e.message.includes("row-level security")) {
+        return failure("GONE", "Pacientul nu există sau nu este legat de cabinet.");
+      }
+    }
+    throw err;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // chunk upload URLs — one per 60s segment (FR-006), tenancy-prefixed
 // ---------------------------------------------------------------------------
 
@@ -271,10 +351,13 @@ export async function createChunkUploadUrlForContext(
     },
     async (tx) =>
       (await tx.execute(sql`
-        select id from tier2.visits
-        where id = ${params.visitId}
-          and physician_id = ${ctx.memberId}
-          and status = 'in_progress'
+        select v.id from tier2.visits v
+        where v.id = ${params.visitId}
+          and v.physician_id = ${ctx.memberId}
+          and v.status = 'in_progress'
+          -- A manual visit has no recording row: no audio may land on it,
+          -- including from a stale capture tab after switchToManual.
+          and exists (select 1 from tier2.recordings r where r.visit_id = v.id)
         limit 1
       `)) as unknown as { id: string }[],
   );
@@ -411,29 +494,7 @@ export async function endVisitForContext(
     throw err;
   }
 
-  // The consultation took place: close the appointment it was started from,
-  // so the record stops offering "Începe consultația" and the calendar shows
-  // it as finalized. Best-effort — the visit is already in the pipeline, and
-  // a stale appointment status must not fail the end-visit action.
-  const appointmentId = updated[0].appointment_id;
-  if (appointmentId) {
-    await db1
-      .update(appointments)
-      .set({ status: "completed", updatedAt: new Date() })
-      .where(
-        and(
-          eq(appointments.id, appointmentId),
-          eq(appointments.practiceId, ctx.practiceId),
-          inArray(appointments.status, ["booked", "confirmed"]),
-        ),
-      )
-      .catch((err: unknown) =>
-        console.error(
-          `[capture] could not complete appointment ${appointmentId}:`,
-          err instanceof Error ? err.message : err,
-        ),
-      );
-  }
+  await completeVisitAppointment(ctx.practiceId, updated[0].appointment_id);
 
   return { ok: true };
 }
@@ -486,20 +547,76 @@ export async function abortVisitForContext(
     );
   }
 
+  const purged = await purgeVisitAudio(ctx.practiceId, params.visitId);
+  if ("error" in purged) return failure("CONFLICT", purged.error);
+  return { ok: true, deletedChunks: purged.deletedChunks };
+}
+
+// Deletes every uploaded chunk of a visit from storage. Callers have already
+// removed the recording row in a committed transaction, so no new chunk can
+// be signed for upload (createChunkUploadUrlForContext needs that row).
+async function purgeVisitAudio(
+  practiceId: string,
+  visitId: string,
+): Promise<{ deletedChunks: number } | { error: string }> {
   await ensureBucket();
-  const prefix = `${ctx.practiceId}/${params.visitId}`;
+  const prefix = `${practiceId}/${visitId}`;
   const { data, error } = await storageAdmin.storage
     .from(VISIT_RECORDINGS_BUCKET)
     .list(prefix, { limit: 1000 });
-  if (error) return failure("CONFLICT", error.message);
+  if (error) return { error: error.message };
   const paths = (data ?? []).map((f) => `${prefix}/${f.name}`);
   if (paths.length > 0) {
     const { error: removeError } = await storageAdmin.storage
       .from(VISIT_RECORDINGS_BUCKET)
       .remove(paths);
-    if (removeError) return failure("CONFLICT", removeError.message);
+    if (removeError) return { error: removeError.message };
   }
-  return { ok: true, deletedChunks: paths.length };
+  return { deletedChunks: paths.length };
+}
+
+// ---------------------------------------------------------------------------
+// switchToManual — "Consultație fără înregistrare" from the capture screen.
+// Like abort, everything recorded is deleted and nothing is transcribed; but
+// the visit stays OPEN (in_progress, now without a recording row), so the
+// physician documents this same consultation by hand.
+// ---------------------------------------------------------------------------
+
+export async function switchToManualForContext(
+  ctx: PracticeContext,
+  params: { visitId: string },
+): Promise<{ ok: true; deletedChunks: number } | { ok: false; error: CaptureFailure }> {
+  const switched = await runWithAuditedPracticeContext(
+    ctx,
+    {
+      action: "visit.write",
+      resourceTable: "tier2.visits",
+      resourceId: params.visitId,
+    },
+    async (tx) => {
+      const rows = (await tx.execute(sql`
+        select id from tier2.visits
+        where id = ${params.visitId}
+          and physician_id = ${ctx.memberId}
+          and status = 'in_progress'
+        for update
+      `)) as unknown as { id: string }[];
+      if (rows.length === 0) return false;
+      await tx.execute(sql`
+        delete from tier2.recordings where visit_id = ${params.visitId}
+      `);
+      return true;
+    },
+  );
+  if (!switched) {
+    return failure(
+      "GONE",
+      "Consultația nu mai este în desfășurare — nu poate trece la nota manuală.",
+    );
+  }
+  const purged = await purgeVisitAudio(ctx.practiceId, params.visitId);
+  if ("error" in purged) return failure("CONFLICT", purged.error);
+  return { ok: true, deletedChunks: purged.deletedChunks };
 }
 
 // ---------------------------------------------------------------------------
@@ -518,6 +635,8 @@ export type VisitDraftView = {
     processingError: string | null;
     startedAt: string | null;
     endedAt: string | null;
+    /** False for a manual visit ("Consultație fără înregistrare"). */
+    hasRecording: boolean;
   };
   draft: {
     id: string;
@@ -550,6 +669,9 @@ export async function getDraftForContext(
         select v.id, v.patient_id, p.full_name, v.status,
                v.note_template_version_id, v.processing_error,
                v.started_at, v.ended_at,
+               exists (
+                 select 1 from tier2.recordings r where r.visit_id = v.id
+               ) as has_recording,
                d.id as draft_id,
                d.created_at as draft_created_at,
                ir.responses as intake_responses,
@@ -571,6 +693,7 @@ export async function getDraftForContext(
         processing_error: string | null;
         started_at: string | null;
         ended_at: string | null;
+        has_recording: boolean;
         draft_id: string | null;
         draft_fields: unknown;
         draft_created_at: string | null;
@@ -627,6 +750,7 @@ export async function getDraftForContext(
         processingError: v.processing_error,
         startedAt: v.started_at ? String(v.started_at) : null,
         endedAt: v.ended_at ? String(v.ended_at) : null,
+        hasRecording: v.has_recording,
       },
       draft: v.draft_id
         ? {

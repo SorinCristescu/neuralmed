@@ -3,9 +3,14 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 
-import type { FormSchema } from "@/features/forms/schema";
+import type { FormField, FormSchema } from "@/features/forms/schema";
+import { isCodedField } from "@/features/scribe/coded-fields";
 import { manualNote } from "@/features/scribe/server/actions";
+import type { Icd10Selection, MedicationLine } from "@/lib/ai/extraction/extract";
 import { FormRenderer } from "@/components/features/form-renderer/FormRenderer";
+import { Icd10Picker } from "@/components/features/scribe/Icd10Picker";
+import { ManualMedicationLines } from "@/components/features/scribe/ManualMedicationLines";
+import { NMField } from "@/components/nm/input";
 import {
   indexedDbDraftStore,
   syncPendingManualNote,
@@ -21,6 +26,10 @@ import { notify } from "@/lib/toast";
 // permanent rejection (the visit already has a note) is surfaced and cleared.
 // So a manual note filled in airplane mode survives a reload and is never
 // silently lost — nor retried forever behind a false "will sync" banner.
+//
+// ICD-10 and medication fields render the nomenclature pickers instead of a
+// text box; their values live beside the form state and travel in the same
+// `fields` object, so the offline draft and the server API stay unchanged.
 
 type SubmitState = "idle" | "saving" | "saved" | "offline";
 
@@ -43,6 +52,23 @@ export function ManualNote({
   // fire manualNote() for the same visit at once (the losers would see a
   // spurious CONFLICT for a note that actually saved).
   const inflight = React.useRef<Promise<SyncResult | null> | null>(null);
+  // Picker values per coded field key: Icd10Selection[] or MedicationLine[].
+  const [coded, setCoded] = React.useState<Record<string, unknown[]>>({});
+  const codedFields = React.useMemo(
+    () => schema.fields.filter(isCodedField),
+    [schema],
+  );
+  // The form validates only the plain fields — a coded field's requiredness is
+  // checked against the picker value on submit (and again on the server).
+  const formSchema = React.useMemo<FormSchema>(
+    () => ({
+      ...schema,
+      fields: schema.fields.map((f) =>
+        isCodedField(f) ? { ...f, required: false } : f,
+      ),
+    }),
+    [schema],
+  );
 
   const send = React.useCallback(
     async (fields: Record<string, unknown>): Promise<SyncResult> => {
@@ -110,7 +136,22 @@ export function ManualNote({
       .get(visitId)
       .then((pending) => {
         if (cancelled) return;
-        setInitial(pending?.fields ?? {});
+        const restored = pending?.fields ?? {};
+        setCoded(
+          Object.fromEntries(
+            codedFields
+              .filter((f) => Array.isArray(restored[f.key]))
+              .map((f) => [f.key, restored[f.key] as unknown[]]),
+          ),
+        );
+        // Coded values live in `coded`; the form only seeds the plain fields.
+        setInitial(
+          Object.fromEntries(
+            Object.entries(restored).filter(
+              ([key]) => !codedFields.some((f) => f.key === key),
+            ),
+          ),
+        );
         if (pending) {
           setState("offline");
           if (navigator.onLine) {
@@ -124,7 +165,7 @@ export function ManualNote({
     return () => {
       cancelled = true;
     };
-  }, [visitId, store, runSync, handleOutcome]);
+  }, [visitId, store, runSync, handleOutcome, codedFields]);
 
   // Sync the queued draft when connectivity returns.
   React.useEffect(() => {
@@ -133,7 +174,20 @@ export function ManualNote({
     return () => window.removeEventListener("online", onOnline);
   }, [runSync, handleOutcome]);
 
-  const onSubmit = async (values: Record<string, unknown>) => {
+  const onSubmit = async (formValues: Record<string, unknown>) => {
+    const missing = codedFields.find(
+      (f) => f.required && (coded[f.key]?.length ?? 0) === 0,
+    );
+    if (missing) {
+      notify.error(`Câmpul „${missing.label}” este obligatoriu.`);
+      return;
+    }
+    const plain = Object.fromEntries(
+      Object.entries(formValues).filter(
+        ([key]) => !codedFields.some((f) => f.key === key),
+      ),
+    );
+    const values: Record<string, unknown> = { ...plain, ...coded };
     setState("saving");
     // Persist FIRST (durable), so nothing is lost if the request or the tab
     // dies before the server responds.
@@ -147,6 +201,31 @@ export function ManualNote({
       return;
     }
     handleOutcome(await runSync(), true);
+  };
+
+  const renderCoded = (field: FormField) => {
+    const original = schema.fields.find((f) => f.key === field.key) ?? field;
+    const label = original.required ? `${original.label} *` : original.label;
+    const id = `manual-${visitId}-${field.key}`;
+    const disabled = state === "saving";
+    return (
+      <NMField label={label} htmlFor={id}>
+        {field.safetyType === "icd10" ? (
+          <Icd10Picker
+            id={id}
+            value={(coded[field.key] as Icd10Selection[] | undefined) ?? []}
+            onChange={(next) => setCoded((prev) => ({ ...prev, [field.key]: next }))}
+            readOnly={disabled}
+          />
+        ) : (
+          <ManualMedicationLines
+            value={(coded[field.key] as MedicationLine[] | undefined) ?? []}
+            onChange={(next) => setCoded((prev) => ({ ...prev, [field.key]: next }))}
+            disabled={disabled}
+          />
+        )}
+      </NMField>
+    );
   };
 
   if (initial === null) {
@@ -177,8 +256,11 @@ export function ManualNote({
           policy (safety-types.ts), not the stricter patient one. */}
       <FormRenderer
         surface="cabinet"
-        schema={schema}
+        schema={formSchema}
         initialValues={initial}
+        renderField={(field) =>
+          isCodedField(field) ? renderCoded(field) : undefined
+        }
         onSubmit={onSubmit}
         submitLabel={state === "saving" ? "Se salvează…" : "Salvează nota"}
         disabled={state === "saving"}

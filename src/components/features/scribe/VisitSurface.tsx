@@ -7,6 +7,7 @@ import { BriefPanel } from "@/components/features/scribe/BriefPanel";
 import { ReferralPanel } from "@/components/features/documents/ReferralPanel";
 import { listReferrals } from "@/features/documents/server/actions";
 import { PreVisitPanel } from "@/components/features/scribe/PreVisitPanel";
+import { DiscardManualVisit } from "@/components/features/scribe/DiscardManualVisit";
 import { ProcessingRecovery } from "@/components/features/scribe/ProcessingRecovery";
 import {
   getDraft,
@@ -136,10 +137,17 @@ export async function VisitSurface({
   // the plain-text manual view.
   const hasDraftOrNote =
     visit.status === "draft_ready" || visit.status === "confirmed";
+  // An open visit with no recording row is a manual consultation ("Consultație
+  // fără înregistrare") — it always opens on the manual form. An open visit
+  // that IS recording never does: switching goes through the capture screen,
+  // which deletes the audio first, so ?manual=1 cannot strand a recording.
+  const openManual = visit.status === "in_progress" && !visit.hasRecording;
+  const recordingOpen = visit.status === "in_progress" && visit.hasRecording;
   // An aborted capture was discarded on purpose — never a manual note target.
   const manualMode =
     visit.status === "manual" ||
-    (manual && !hasDraftOrNote && visit.status !== "aborted");
+    openManual ||
+    (manual && !hasDraftOrNote && !recordingOpen && visit.status !== "aborted");
   const manualForm = manualMode
     ? await getManualForm({ visitId: visit.id })
     : null;
@@ -205,12 +213,16 @@ export async function VisitSurface({
                 Notă manuală
               </h2>
               <p className="text-sm text-muted-foreground">
-                Completați nota direct, fără AI. Se salvează în fișa
+                Completați nota direct, fără înregistrare și fără AI. La
+                salvare, consultația se încheie și nota intră în fișa
                 pacientului; dacă sunteți offline, se sincronizează automat la
                 reconectare.
               </p>
             </div>
             <ManualNote visitId={visit.id} schema={manualForm.data.schema} />
+            {openManual && (
+              <DiscardManualVisit visitId={visit.id} backHref={backHref} />
+            )}
           </section>
         )
       ) : (

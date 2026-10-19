@@ -9,6 +9,8 @@ import {
   endVisitForContext,
   getDraftForContext,
   startCaptureForContext,
+  startManualVisitForContext,
+  switchToManualForContext,
 } from "@/features/scribe/server/capture";
 import type { PracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
@@ -458,6 +460,76 @@ describe("scribe capture (consent gate + version snapshot)", () => {
     const again = await abortVisitForContext(ctx(), { visitId });
     expect(again.ok).toBe(false);
     if (!again.ok) expect(again.error.code).toBe("GONE");
+  });
+
+  it("SWITCH TO MANUAL: audio deleted, visit stays open without a recording", async () => {
+    const started = await startCaptureForContext(ctx(), { patientId, visitTypeId });
+    expect(started.ok).toBe(true);
+    if (!started.ok) return;
+    const visitId = started.visitId;
+
+    const url = await createChunkUploadUrlForContext(ctx(), {
+      visitId,
+      chunkIndex: 0,
+      mimeType: "audio/webm",
+    });
+    expect(url.ok).toBe(true);
+    if (!url.ok) return;
+    await storageAdmin.storage
+      .from(VISIT_RECORDINGS_BUCKET)
+      .uploadToSignedUrl(url.path, url.token, new Blob([new Uint8Array(64)], { type: "audio/webm" }), {
+        contentType: "audio/webm",
+      });
+
+    expect((await switchToManualForContext(ctx(otherDr), { visitId })).ok).toBe(false);
+    const result = await switchToManualForContext(ctx(), { visitId });
+    expect(result).toEqual({ ok: true, deletedChunks: 1 });
+
+    const { data: left } = await storageAdmin.storage
+      .from(VISIT_RECORDINGS_BUCKET)
+      .list(`${practiceId}/${visitId}`);
+    expect(left ?? []).toHaveLength(0);
+
+    const draft = await getDraftForContext(ctx(), { visitId });
+    expect(draft.ok && draft.data.visit.status).toBe("in_progress");
+    expect(draft.ok && draft.data.visit.hasRecording).toBe(false);
+
+    // A stale capture tab can no longer upload audio to it.
+    const late = await createChunkUploadUrlForContext(ctx(), {
+      visitId,
+      chunkIndex: 1,
+      mimeType: "audio/webm",
+    });
+    expect(late.ok).toBe(false);
+
+    // Tidy: close it so later tests see no extra open visit.
+    await abortVisitForContext(ctx(), { visitId });
+  });
+
+  it("MANUAL VISIT: opens without audio consent and without a recording", async () => {
+    await runWithPracticeContext(ctx(), (tx) =>
+      tx.execute(sql`
+        update tier2.consents set revoked_at = now()
+        where patient_id = ${patientId} and kind = 'audio_recording'
+          and revoked_at is null
+      `),
+    );
+    const started = await startManualVisitForContext(ctx(), { patientId, visitTypeId });
+    expect(started.ok).toBe(true);
+    if (!started.ok) return;
+
+    const draft = await getDraftForContext(ctx(), { visitId: started.visitId });
+    expect(draft.ok && draft.data.visit.status).toBe("in_progress");
+    expect(draft.ok && draft.data.visit.hasRecording).toBe(false);
+
+    const upload = await createChunkUploadUrlForContext(ctx(), {
+      visitId: started.visitId,
+      chunkIndex: 0,
+      mimeType: "audio/webm",
+    });
+    expect(upload.ok).toBe(false);
+
+    await abortVisitForContext(ctx(), { visitId: started.visitId });
   });
 
   afterAll(async () => {

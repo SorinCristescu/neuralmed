@@ -33,7 +33,7 @@ const LINE_STATUS_CLASS: Record<ReviewFieldStatus, string> = {
   rejected: "bg-destructive/10 text-destructive",
 };
 
-function LineEditor({
+export function LineEditor({
   initial,
   onSave,
   onCancel,
@@ -114,10 +114,10 @@ function LineEditor({
         />
       </div>
       <div className="flex gap-2">
-        <NMButton size="sm" onClick={save}>
+        <NMButton type="button" size="sm" onClick={save}>
           Salvează linia
         </NMButton>
-        <NMButton size="sm" variant="ghost" onClick={onCancel}>
+        <NMButton type="button" size="sm" variant="ghost" onClick={onCancel}>
           Renunță
         </NMButton>
       </div>

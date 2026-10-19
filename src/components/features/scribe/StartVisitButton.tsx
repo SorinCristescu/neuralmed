@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 
-import { startCapture } from "@/features/scribe/server/actions";
+import { startCapture, startManualVisit } from "@/features/scribe/server/actions";
 import { NMButton } from "@/components/nm/button";
 import {
   NMDialog,
@@ -23,7 +23,8 @@ import {
 } from "@/components/nm/select";
 import { notify } from "@/lib/toast";
 
-// Capture entry point (TASK-034): pick the visit type — its note template
+// Capture entry point (TASK-034) — or, with "Consultație fără înregistrare",
+// a manual visit documented by hand: pick the visit type — its note template
 // version is snapshotted by startCapture — then land in the patient record's
 // history tab in capture mode. The audio-consent gate is enforced
 // server-side inside the startCapture transaction (TASK-033); the inline
@@ -50,12 +51,34 @@ export function StartVisitButton({
   const [visitTypeId, setVisitTypeId] = React.useState(
     visitTypes[0]?.id ?? "",
   );
-  const [pending, setPending] = React.useState(false);
+  const [pending, setPending] = React.useState<"capture" | "manual" | null>(null);
+
+  // "Consultație fără înregistrare": no audio, so no audio consent needed — the
+  // visit opens straight on the manual note form.
+  async function handleManual() {
+    if (pending || !visitTypeId) return;
+    setPending("manual");
+    try {
+      const result = await startManualVisit({ patientId, visitTypeId });
+      if (!result.ok) {
+        notify.error(result.error.message);
+        return;
+      }
+      setOpen(false);
+      router.push(`/patients/${patientId}?visit=${result.data.visitId}`);
+    } catch {
+      notify.error(
+        "Consultația nu a putut fi pornită — verificați conexiunea și reîncercați.",
+      );
+    } finally {
+      setPending(null);
+    }
+  }
 
   async function handleStart(e: React.FormEvent) {
     e.preventDefault();
     if (pending || !visitTypeId) return;
-    setPending(true);
+    setPending("capture");
     try {
       const result = await startCapture({ patientId, visitTypeId });
       if (!result.ok) {
@@ -74,7 +97,7 @@ export function StartVisitButton({
         "Consultația nu a putut fi pornită — verificați conexiunea și reîncercați.",
       );
     } finally {
-      setPending(false);
+      setPending(null);
     }
   }
 
@@ -95,7 +118,8 @@ export function StartVisitButton({
           {!hasAudioConsent && (
             <p className="border border-warning bg-warning/10 p-3 font-mono text-[11px] uppercase tracking-[0.04em] text-warning">
               Pacientul nu are consimțământ activ de înregistrare audio —
-              colectați-l mai întâi din secțiunea Consimțăminte.
+              colectați-l din secțiunea Consimțăminte sau continuați fără
+              înregistrare.
             </p>
           )}
           {visitTypes.length === 0 ? (
@@ -121,8 +145,16 @@ export function StartVisitButton({
                 </NMSelect>
               </div>
               <NMDialogFooter>
-                <NMButton type="submit" disabled={pending || !hasAudioConsent}>
-                  {pending ? "Se pornește…" : "Pornește captura"}
+                <NMButton
+                  type="button"
+                  variant="ghost"
+                  disabled={pending !== null}
+                  onClick={handleManual}
+                >
+                  {pending === "manual" ? "Se pornește…" : "Consultație fără înregistrare"}
+                </NMButton>
+                <NMButton type="submit" disabled={pending !== null || !hasAudioConsent}>
+                  {pending === "capture" ? "Se pornește…" : "Pornește captura"}
                 </NMButton>
               </NMDialogFooter>
             </form>

@@ -30,7 +30,20 @@ const SCHEMA = {
   ],
 };
 
-async function seedVisit(status: string): Promise<{
+const CODED_SCHEMA = {
+  title: "Notă manuală codificată",
+  locale: "ro",
+  fields: [
+    { key: "motiv", label: "Motiv", type: "text", required: true },
+    { key: "diagnostic", label: "Diagnostic", type: "text", required: true, safetyType: "icd10" },
+    { key: "tratament", label: "Tratament", type: "textarea", required: false, safetyType: "medication" },
+  ],
+};
+
+async function seedVisit(
+  status: string,
+  schema: object = SCHEMA,
+): Promise<{
   ctx: PracticeContext;
   visitId: string;
   practiceId: string;
@@ -55,7 +68,7 @@ async function seedVisit(status: string): Promise<{
     .returning({ id: formTemplates.id });
   const [version] = await db1
     .insert(formTemplateVersions)
-    .values({ templateId: template.id, version: 1, schema: SCHEMA })
+    .values({ templateId: template.id, version: 1, schema })
     .returning({ id: formTemplateVersions.id });
 
   const physicianId = randomUUID();
@@ -184,5 +197,88 @@ describe("scribe manual note", () => {
     });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe("GONE");
+  });
+
+  it("codes ICD-10 and medication picker values like an AI-confirmed note", async () => {
+    const [icd] = (await db1.execute(sql`
+      select code, label_ro from tier1.icd10_codes limit 1
+    `)) as unknown as { code: string; label_ro: string }[];
+    const [med] = (await db1.execute(sql`
+      select cim_code, commercial_name from tier1.medicines where active = true limit 1
+    `)) as unknown as { cim_code: string; commercial_name: string }[];
+
+    const { ctx, visitId } = await seedVisit("in_progress", CODED_SCHEMA);
+    const result = await manualNoteForContext(ctx, {
+      visitId,
+      fields: {
+        motiv: "dispnee",
+        // Client labels are ignored — the official one is stored.
+        diagnostic: [{ code: icd.code, name: "etichetă falsă" }],
+        tratament: [
+          { drug: "x", dose: "5 mg", frequency: "1/zi", duration: "30 zile", cimCode: med.cim_code },
+          { drug: "Preparat magistral", dose: null, frequency: null, duration: null, cimCode: null },
+        ],
+      },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    await runWithPracticeContext(ctx, async (tx) => {
+      const [note] = (await tx.execute(sql`
+        select fields, icd10_codes from tier2.notes where visit_id = ${visitId}
+      `)) as unknown as {
+        fields: { diagnostic: { code: string; name: string }[]; tratament: { drug: string }[] };
+        icd10_codes: string[];
+      }[];
+      expect(note.icd10_codes).toEqual([icd.code]);
+      expect(note.fields.diagnostic).toEqual([{ code: icd.code, name: icd.label_ro }]);
+      // The CIM-bound line takes the nomenclator's name, not the client's.
+      expect(note.fields.tratament[0].drug).toBe(med.commercial_name);
+
+      const dx = (await tx.execute(sql`
+        select icd10_code as code from tier2.visit_diagnosis where visit_id = ${visitId}
+      `)) as unknown as { code: string }[];
+      expect(dx.map((d) => d.code)).toEqual([icd.code]);
+
+      const lines = (await tx.execute(sql`
+        select pl.cim_code, pl.commercial_name
+        from tier2.prescription_line pl
+        join tier2.prescriptions p on p.id = pl.prescription_id
+        where p.visit_id = ${visitId}
+        order by pl.line_no
+      `)) as unknown as { cim_code: string | null; commercial_name: string }[];
+      expect(lines.map((l) => l.cim_code)).toEqual([med.cim_code, null]);
+
+      const [visit] = (await tx.execute(sql`
+        select status, ended_at from tier2.visits where id = ${visitId}
+      `)) as unknown as { status: string; ended_at: string | null }[];
+      expect(visit.status).toBe("manual");
+      expect(visit.ended_at).not.toBeNull();
+    });
+  });
+
+  it("rejects a code that is not in the ICD-10 nomenclature", async () => {
+    const { ctx, visitId } = await seedVisit("in_progress", CODED_SCHEMA);
+    const result = await manualNoteForContext(ctx, {
+      visitId,
+      fields: { motiv: "x", diagnostic: [{ code: "ZZZ.99", name: "inventat" }] },
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe("VALIDATION");
+  });
+
+  it("rejects a required coded field left empty, and free text in it", async () => {
+    const { ctx, visitId } = await seedVisit("in_progress", CODED_SCHEMA);
+    const empty = await manualNoteForContext(ctx, {
+      visitId,
+      fields: { motiv: "x", diagnostic: [] },
+    });
+    expect(empty.ok).toBe(false);
+    const text = await manualNoteForContext(ctx, {
+      visitId,
+      fields: { motiv: "x", diagnostic: "hipertensiune" },
+    });
+    expect(text.ok).toBe(false);
+    if (!text.ok) expect(text.error.code).toBe("VALIDATION");
   });
 });

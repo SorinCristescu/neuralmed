@@ -1,7 +1,7 @@
 import { inArray, sql, type SQL } from "drizzle-orm";
 
 import type { PracticeContext } from "@/lib/auth/context";
-import { runWithAuditedPracticeContext } from "@/lib/db/session";
+import { runWithAuditedPracticeContext, type Tier2Tx } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { icd10Codes } from "@/lib/db/tier1/schema";
 import type { FormField, FormSchema } from "@/features/forms/schema";
@@ -173,6 +173,89 @@ function assembleNote(
   };
 }
 
+// The coded part of a signed note: the tier2.visit_diagnosis projection and,
+// when medicines were prescribed, the prescription with its immutable lines.
+// Shared by AI confirmation and the manual note so both write the clinical
+// record identically. Runs inside the caller's note transaction.
+export async function writeCodedRecord(
+  tx: Tier2Tx,
+  params: {
+    ctx: PracticeContext;
+    noteId: string;
+    visitId: string;
+    patientId: string;
+    /** YYYY-MM-DD — billing/reimbursement resolve as of the visit date (§3). */
+    visitDate: string;
+    confirmedAt: string;
+    icd10Selections: { code: string; name: string }[];
+    prescriptionLines: (MedicationLine & { confirmedAt: string })[];
+  },
+): Promise<void> {
+  const { ctx, noteId, patientId, confirmedAt } = params;
+  // W4-d: the queryable projection of the SIGNED diagnoses. tier2.notes stays
+  // the immutable record (trigger-enforced, Law 95/2006); these rows are an
+  // index over it, written once at confirmation, and they carry the rank and
+  // certainty a text[] cannot.
+  if (params.icd10Selections.length > 0) {
+    await writeDiagnoses(tx, {
+      visitId: params.visitId,
+      practiceId: ctx.practiceId,
+      selections: params.icd10Selections.map((s) => ({
+        code: s.code,
+        label: s.name,
+      })),
+    });
+  }
+
+  if (params.prescriptionLines.length === 0) return;
+  // For nomenclator-bound lines, re-validate existence (backstop, like
+  // ICD-10) and embed the point-in-time price/reimbursement snapshot resolved
+  // at the visit date (§3). tier1 reads only — no PHI leaves.
+  const rows = await buildPrescriptionRows(params.prescriptionLines, params.visitDate);
+  // `kind` is left at its 'simple' default DELIBERATELY. Whether a
+  // prescription is issued on the compensated regime is an administrative
+  // decision the physician makes, not something to infer from the fact that
+  // its medicines happen to carry a sublist — a wrong `kind` misreports to
+  // CNAS. The choice arrives with the prescribing surface in W7.
+  const rxRows = (await tx.execute(sql`
+    insert into tier2.prescriptions
+      (note_id, visit_id, practice_id, physician_id, patient_id,
+       issued_at, confirmed_by, confirmed_at)
+    values
+      (${noteId}, ${params.visitId}, ${ctx.practiceId}, ${ctx.memberId},
+       ${patientId},
+       ${confirmedAt}::timestamptz, ${ctx.memberId},
+       ${confirmedAt}::timestamptz)
+    returning id
+  `)) as unknown as { id: string }[];
+
+  // W5-c: the row model. Every line reaching here is already confirmed by the
+  // physician. The table's NOT NULL + CHECK + immutability trigger are what
+  // make that structural rather than a promise (0064).
+  await writePrescriptionLines(tx, {
+    prescriptionId: rxRows[0].id,
+    practiceId: ctx.practiceId,
+    physicianId: ctx.memberId,
+    patientId,
+    confirmedBy: ctx.memberId,
+    rows,
+  });
+}
+
+// Post-commit bookkeeping for prescribed medicines. Best-effort: the note is
+// already durably signed, so a counter miss never blocks care.
+export async function recordPrescribedMedicines(
+  ctx: PracticeContext,
+  cims: string[],
+): Promise<void> {
+  if (cims.length === 0) return;
+  // The anonymous tier1 aggregate (§11) — the ONLY signal the
+  // withdrawn-active-medicine check reads.
+  await recordPrescribedCims(cims).catch(() => {});
+  // What the physician actually prescribes rises in THEIR own list (§7.4).
+  await bumpFormularyUse(ctx.practiceId, ctx.memberId, cims).catch(() => {});
+}
+
 export async function confirmNoteForContext(
   ctx: PracticeContext,
   params: { visitId: string },
@@ -259,61 +342,16 @@ export async function confirmNoteForContext(
       `)) as unknown as { id: string }[];
       const noteId = noteRows[0].id;
 
-      // W4-d: the queryable projection of the SIGNED diagnoses. tier2.notes
-      // stays the immutable record (trigger-enforced, Law 95/2006); these rows
-      // are an index over it, written once at confirmation, and they carry the
-      // rank and certainty a text[] cannot.
-      if (assembled.icd10Selections.length > 0) {
-        await writeDiagnoses(tx, {
-          visitId: params.visitId,
-          practiceId: ctx.practiceId,
-          selections: assembled.icd10Selections.map((s) => ({
-            code: s.code,
-            label: s.name,
-          })),
-        });
-      }
-
-      if (assembled.prescriptionLines.length > 0) {
-        // For nomenclator-bound lines, re-validate existence (backstop, like
-        // ICD-10) and embed the point-in-time price/reimbursement snapshot
-        // resolved at the visit date (§3). tier1 reads only — no PHI leaves.
-        const rows = await buildPrescriptionRows(
-          assembled.prescriptionLines,
-          visitDate,
-        );
-        // `kind` is left at its 'simple' default DELIBERATELY. Whether a
-        // prescription is issued on the compensated regime is an
-        // administrative decision the physician makes, not something to infer
-        // from the fact that its medicines happen to carry a sublist — a
-        // wrong `kind` misreports to CNAS. The choice arrives with the
-        // prescribing surface in W7.
-        const rxRows = (await tx.execute(sql`
-          insert into tier2.prescriptions
-            (note_id, visit_id, practice_id, physician_id, patient_id,
-             issued_at, confirmed_by, confirmed_at)
-          values
-            (${noteId}, ${params.visitId}, ${ctx.practiceId}, ${ctx.memberId},
-             ${patientId},
-             ${confirmedAt}::timestamptz, ${ctx.memberId},
-             ${confirmedAt}::timestamptz)
-          returning id
-        `)) as unknown as { id: string }[];
-
-        // W5-c: the row model. Every line here is already individually
-        // confirmed — assembleNote drops rejected lines, and the review gate
-        // above refuses to confirm a note with any line still pending. The
-        // table's NOT NULL + CHECK + immutability trigger are what make that
-        // structural rather than a promise (0064).
-        await writePrescriptionLines(tx, {
-          prescriptionId: rxRows[0].id,
-          practiceId: ctx.practiceId,
-          physicianId: ctx.memberId,
-          patientId,
-          confirmedBy: ctx.memberId,
-          rows,
-        });
-      }
+      await writeCodedRecord(tx, {
+        ctx,
+        noteId,
+        visitId: params.visitId,
+        patientId,
+        visitDate,
+        confirmedAt,
+        icd10Selections: assembled.icd10Selections,
+        prescriptionLines: assembled.prescriptionLines,
+      });
 
       await tx.execute(sql`
         update tier2.note_drafts
@@ -341,18 +379,7 @@ export async function confirmNoteForContext(
   if ("gate" in written && written.gate) {
     return { ok: false, error: written.gate };
   }
-  // Post-commit: bump the anonymous tier1 prescription aggregate (§11) — the
-  // ONLY signal the withdrawn-active-medicine check reads. Best-effort; the
-  // note is already durably confirmed, so a counter miss never blocks care.
-  if (written.prescribedCims.length > 0) {
-    await recordPrescribedCims(written.prescribedCims).catch(() => {});
-    // What the physician actually prescribes rises in THEIR own list (§7.4).
-    await bumpFormularyUse(
-      ctx.practiceId,
-      ctx.memberId,
-      written.prescribedCims,
-    ).catch(() => {});
-  }
+  await recordPrescribedMedicines(ctx, written.prescribedCims);
   return { ok: true, noteId: written.noteId, editDistance: written.editDistance };
 }
 
