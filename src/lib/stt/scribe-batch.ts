@@ -131,7 +131,9 @@ export async function requestChunkTranscription(
   // Consultation audio is PHI — request zero retention explicitly.
   form.set("enable_logging", String(loggingEnabled()));
   form.set("diarize", "false");
-  if (job.keyterms?.length) form.set("keyterms", JSON.stringify(job.keyterms));
+  // One multipart field per term. A JSON-encoded array is read as a single
+  // keyterm and rejected as longer than the 50-character limit.
+  for (const term of job.keyterms ?? []) form.append("keyterms", term);
 
   const res = await fetch(`${apiBase()}/v1/speech-to-text`, {
     method: "POST",
