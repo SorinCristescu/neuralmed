@@ -8,6 +8,7 @@ import { Plus } from "lucide-react";
 import type { FormKind } from "@/features/forms/guard";
 import { FORM_KINDS } from "@/features/forms/guard";
 import {
+  archiveTemplate,
   createFromStarter,
   createTemplate,
 } from "@/features/forms/server/actions";
@@ -35,7 +36,10 @@ import { cn } from "@/lib/utils";
 
 // Forms list (TASK-020): templates grouped by kind with status/version
 // chips; the create-new menu covers blank + starter (upload lands with
-// TASK-021). canManage gates the create button — the server re-checks.
+// TASK-021). canManage gates the create button and manageableKinds the
+// per-row archive — the server re-checks both. Archived forms collapse into
+// their own section: they stay readable (historical visits render against
+// them) but are no longer part of the working list.
 
 export type TemplateListRow = {
   id: string;
@@ -44,6 +48,7 @@ export type TemplateListRow = {
   status: string;
   currentVersion: number;
   source: string;
+  sourceStarterKey: string | null;
 };
 
 const KIND_LABELS: Record<FormKind, string> = {
@@ -90,13 +95,23 @@ function StatusChip({ status, version }: { status: string; version: number }) {
 
 export type StarterOption = { key: string; kind: string; name: string };
 
-function CreateDialog({ starters }: { starters: StarterOption[] }) {
+function CreateDialog({
+  starters,
+  installedStarterKeys,
+}: {
+  starters: StarterOption[];
+  /** Starters the practice already has a live (non-archived) form for. */
+  installedStarterKeys: Set<string>;
+}) {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [mode, setMode] = React.useState<"blank" | "starter" | "upload">("blank");
   const [kind, setKind] = React.useState<FormKind>("clinical_note");
   const [name, setName] = React.useState("");
-  const [starterKey, setStarterKey] = React.useState(starters[0]?.key ?? "");
+  const [starterKey, setStarterKey] = React.useState(
+    (starters.find((s) => !installedStarterKeys.has(s.key)) ?? starters[0])
+      ?.key ?? "",
+  );
   const [pending, setPending] = React.useState(false);
 
   async function handleCreate(e: React.FormEvent) {
@@ -109,6 +124,17 @@ function CreateDialog({ starters }: { starters: StarterOption[] }) {
           ? await createFromStarter({ starterKey })
           : await createTemplate({ kind, name });
       if (!result.ok) {
+        // Already installed: open the practice's existing copy instead.
+        const existing =
+          "existingTemplateId" in result.error
+            ? result.error.existingTemplateId
+            : undefined;
+        if (existing) {
+          notify.warning(result.error.message);
+          setOpen(false);
+          router.push(`/forms/${existing}`);
+          return;
+        }
         notify.error(result.error.message);
         return;
       }
@@ -204,11 +230,19 @@ function CreateDialog({ starters }: { starters: StarterOption[] }) {
                   <NMSelectValue />
                 </NMSelectTrigger>
                 <NMSelectContent>
-                  {starters.map((starter) => (
-                    <NMSelectItem key={starter.key} value={starter.key}>
-                      {starter.name}
-                    </NMSelectItem>
-                  ))}
+                  {starters.map((starter) => {
+                    const installed = installedStarterKeys.has(starter.key);
+                    return (
+                      <NMSelectItem
+                        key={starter.key}
+                        value={starter.key}
+                        disabled={installed}
+                      >
+                        {starter.name}
+                        {installed && " — deja adăugat"}
+                      </NMSelectItem>
+                    );
+                  })}
                 </NMSelectContent>
               </NMSelect>
             </div>
@@ -226,7 +260,12 @@ function CreateDialog({ starters }: { starters: StarterOption[] }) {
             <NMDialogFooter>
               <NMButton
                 type="submit"
-                disabled={pending || (mode === "blank" && !name.trim())}
+                disabled={
+                  pending ||
+                  (mode === "blank" && !name.trim()) ||
+                  (mode === "starter" &&
+                    (!starterKey || installedStarterKeys.has(starterKey)))
+                }
               >
                 {pending ? "Se creează…" : "Creează formularul"}
               </NMButton>
@@ -238,18 +277,127 @@ function CreateDialog({ starters }: { starters: StarterOption[] }) {
   );
 }
 
+function ArchiveButton({ id, name }: { id: string; name: string }) {
+  const router = useRouter();
+  const [open, setOpen] = React.useState(false);
+  const [pending, setPending] = React.useState(false);
+
+  async function archive() {
+    setPending(true);
+    try {
+      const result = await archiveTemplate({ templateId: id });
+      if (!result.ok) {
+        notify.error(result.error.message);
+        return;
+      }
+      notify.success("Formularul a fost arhivat.");
+      setOpen(false);
+      router.refresh();
+    } catch {
+      notify.error("Formularul nu a putut fi arhivat — reîncercați.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <NMDialog open={open} onOpenChange={(o) => !pending && setOpen(o)}>
+      <NMDialogTrigger asChild>
+        <NMButton
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="shrink-0"
+          aria-label={`Arhivează ${name}`}
+        >
+          Arhivează
+        </NMButton>
+      </NMDialogTrigger>
+      <NMDialogContent>
+        <NMDialogHeader>
+          <NMDialogTitle>Arhivați formularul?</NMDialogTitle>
+          <NMDialogDescription>
+            „{name}” nu mai poate fi folosit pentru consultații sau pacienți
+            noi. Ce a fost deja completat cu el rămâne neschimbat.
+          </NMDialogDescription>
+        </NMDialogHeader>
+        <NMDialogFooter>
+          <NMButton
+            type="button"
+            variant="ghost"
+            disabled={pending}
+            onClick={() => setOpen(false)}
+          >
+            Renunță
+          </NMButton>
+          <NMButton
+            type="button"
+            variant="danger"
+            disabled={pending}
+            onClick={archive}
+          >
+            {pending ? "Se arhivează…" : "Arhivează"}
+          </NMButton>
+        </NMDialogFooter>
+      </NMDialogContent>
+    </NMDialog>
+  );
+}
+
+function TemplateRows({
+  rows,
+  manageableKinds,
+}: {
+  rows: TemplateListRow[];
+  manageableKinds: Set<string>;
+}) {
+  return (
+    <ul className="grid gap-px border border-border-muted bg-border-muted">
+      {rows.map((t) => (
+        <li key={t.id} className="flex items-center gap-2 bg-card pr-2">
+          <Link
+            href={`/forms/${t.id}`}
+            className="flex min-w-0 flex-1 items-center justify-between gap-4 p-4 transition-colors duration-150 ease-out hover:bg-surface-card"
+          >
+            <span className="min-w-0">
+              <span className="block truncate font-mono text-sm text-foreground">
+                {t.name}
+              </span>
+              <span className="block font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
+                {SOURCE_LABELS[t.source] ?? t.source}
+              </span>
+            </span>
+            <StatusChip status={t.status} version={t.currentVersion} />
+          </Link>
+          {t.status !== "archived" && manageableKinds.has(t.kind) && (
+            <ArchiveButton id={t.id} name={t.name} />
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function TemplateList({
   templates,
   canManage,
+  manageableKinds,
   starters,
 }: {
   templates: TemplateListRow[];
   canManage: boolean;
+  manageableKinds: string[];
   starters: StarterOption[];
 }) {
+  const live = templates.filter((t) => t.status !== "archived");
+  const archived = templates.filter((t) => t.status === "archived");
+  const manageable = new Set(manageableKinds);
+  const installedStarterKeys = new Set(
+    live.flatMap((t) => (t.sourceStarterKey ? [t.sourceStarterKey] : [])),
+  );
   const groups = FORM_KINDS.map((kind) => ({
     kind,
-    rows: templates.filter((t) => t.kind === kind),
+    rows: live.filter((t) => t.kind === kind),
   })).filter((g) => g.rows.length > 0);
 
   return (
@@ -258,7 +406,12 @@ export function TemplateList({
         <h1 className="font-sans text-2xl font-bold tracking-tight">
           Formulare
         </h1>
-        {canManage && <CreateDialog starters={starters} />}
+        {canManage && (
+          <CreateDialog
+            starters={starters}
+            installedStarterKeys={installedStarterKeys}
+          />
+        )}
       </div>
 
       {groups.length === 0 && (
@@ -272,28 +425,20 @@ export function TemplateList({
           <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
             {KIND_LABELS[group.kind]}
           </h2>
-          <ul className="grid gap-px border border-border-muted bg-border-muted">
-            {group.rows.map((t) => (
-              <li key={t.id} className="bg-card">
-                <Link
-                  href={`/forms/${t.id}`}
-                  className="flex items-center justify-between gap-4 p-4 transition-colors duration-150 ease-out hover:bg-surface-card"
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate font-mono text-sm text-foreground">
-                      {t.name}
-                    </span>
-                    <span className="block font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
-                      {SOURCE_LABELS[t.source] ?? t.source}
-                    </span>
-                  </span>
-                  <StatusChip status={t.status} version={t.currentVersion} />
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <TemplateRows rows={group.rows} manageableKinds={manageable} />
         </section>
       ))}
+
+      {archived.length > 0 && (
+        <details className="group grid gap-2">
+          <summary className="cursor-pointer font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground hover:text-foreground">
+            Arhivate ({archived.length})
+          </summary>
+          <div className="mt-2">
+            <TemplateRows rows={archived} manageableKinds={manageable} />
+          </div>
+        </details>
+      )}
     </div>
   );
 }

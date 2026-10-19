@@ -5,7 +5,7 @@ import {
 } from "@/components/features/form-builder/TemplateList";
 import { UpstreamUpdates } from "@/components/features/form-builder/UpstreamUpdates";
 import { getPracticeContext } from "@/lib/auth/context";
-import { canManageKind } from "@/features/forms/guard";
+import { canManageKind, FORM_KINDS } from "@/features/forms/guard";
 import { listStarters, listTemplates } from "@/features/forms/server/actions";
 import {
   getMergeLog,
@@ -34,6 +34,7 @@ export default async function FormsPage() {
   const templates: TemplateListRow[] = result.ok ? result.data.templates : [];
   const canManage =
     canManageKind(ctx, "clinical_note") || canManageKind(ctx, "consent");
+  const manageableKinds = FORM_KINDS.filter((k) => canManageKind(ctx, k));
 
   return (
     <main className="flex flex-1 flex-col overflow-y-auto">
@@ -47,6 +48,7 @@ export default async function FormsPage() {
         <TemplateList
           templates={templates}
           canManage={canManage}
+          manageableKinds={manageableKinds}
           starters={starters}
         />
 

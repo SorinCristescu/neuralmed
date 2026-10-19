@@ -3,9 +3,10 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { deriveLockedKeys, validateFork } from "@/features/forms/fork-rules";
+import { validateFork } from "@/features/forms/fork-rules";
 import { canManageKind, FORM_KINDS, type FormKind } from "@/features/forms/guard";
 import { archiveTemplateForContext } from "@/features/forms/server/archive";
+import { createFromStarterForContext } from "@/features/forms/server/starter";
 import {
   draftShapeSchema,
   parseFormSchema,
@@ -26,7 +27,6 @@ import {
   formTemplateVersions,
   members,
   practices,
-  templateLineage,
 } from "@/lib/db/tier1/schema";
 
 // Forms server actions (TASK-016, PRD § API — form builder). Tier1 only;
@@ -429,52 +429,19 @@ export async function createFromStarter(params: z.infer<typeof starterSchema>) {
   if (!parsed.success) return fail("VALIDATION", "Parametri invalizi.");
 
   const ctx = await getPracticeContext();
-  // Platform-managed defaults override the code STARTERS by key (W2);
-  // either way the schema is SNAPSHOTTED into the practice below.
-  const starter = await resolveStarter(parsed.data.starterKey);
-  if (!starter) return fail("GONE", "Șablonul cerut nu există.");
-  if (!canManageKind(ctx, starter.kind)) return FORBIDDEN;
-
-  // W8: the fork's inherited core. Derived from the starter schema rather than
-  // hand-listed, so a new platform template cannot ship with an empty lock list
-  // by omission — it is exactly the fields §5.3 protects (safety-typed, and
-  // legalCore consent wording).
-  const parsedStarter = parseFormSchema(starter.schema);
-  const lockedFieldKeys = parsedStarter.success
-    ? deriveLockedKeys(parsedStarter.data)
-    : [];
-
-  const templateId = await db1.transaction(async (tx) => {
-    const [template] = await tx
-      .insert(formTemplates)
-      .values({
-        practiceId: ctx.practiceId,
-        kind: starter.kind,
-        name: starter.name,
-        source: "starter_template",
-        sourceStarterKey: parsed.data.starterKey,
-        sourceVersion: starter.version,
-        lockedFieldKeys,
-      })
-      .returning({ id: formTemplates.id });
-    await tx.insert(formTemplateVersions).values({
-      templateId: template.id,
-      version: 1,
-      schema: starter.schema,
-    });
-    // The lineage row. upstream_version_seen starts AT the forked version: a
-    // practice that just forked is up to date by definition and must not be
-    // told there is an update waiting.
-    await tx.insert(templateLineage).values({
-      practiceTemplateId: template.id,
-      sourceStarterKey: parsed.data.starterKey,
-      forkedFromVersion: starter.version,
-      upstreamVersionSeen: starter.version,
-    });
-    return template.id;
-  });
-
-  return { ok: true as const, data: { templateId } };
+  const result = await createFromStarterForContext(ctx, parsed.data);
+  if (!result.ok) {
+    // The existing fork's id rides along so the UI can open it instead.
+    return {
+      ok: false as const,
+      error: {
+        code: result.error.code,
+        message: result.error.message,
+        existingTemplateId: result.error.existingTemplateId,
+      },
+    };
+  }
+  return { ok: true as const, data: { templateId: result.templateId } };
 }
 
 // ---------------------------------------------------------------------------
