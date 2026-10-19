@@ -1,0 +1,9 @@
+# Never upload local env files, setup inputs or generated audio with `vercel deploy`.
+.env*
+!.env.example
+.demo-audio
+.impeccable
+node_modules
+.next
+.git
+.vercel
