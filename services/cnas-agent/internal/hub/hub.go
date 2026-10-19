@@ -70,6 +70,8 @@ type Client struct {
 
 	// OnConnected runs (in its own goroutine) after each successful hello.
 	OnConnected func(ctx context.Context)
+	// LicenceSet reports, for hello, whether a CAS licence key is set (§10.4).
+	LicenceSet func() bool
 	// OnState is called on every state change (from the Run goroutine).
 	OnState func(State)
 
@@ -210,7 +212,7 @@ func (c *Client) session(ctx context.Context) error {
 	sctx, scancel := context.WithCancelCause(ctx)
 	defer scancel(nil)
 
-	if err := wsjson.Write(sctx, conn, protocol.HelloMsg{Type: "hello", AgentVersion: c.AgentVersion}); err != nil {
+	if err := wsjson.Write(sctx, conn, protocol.HelloMsg{Type: "hello", AgentVersion: c.AgentVersion, LicenceSet: c.LicenceSet != nil && c.LicenceSet()}); err != nil {
 		return fmt.Errorf("hello: %w", err)
 	}
 	c.Log.Info("hub: conectat")

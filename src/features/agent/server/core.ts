@@ -530,6 +530,7 @@ export const callbackSchema = z.union([
     deviceId: z.uuid(),
     event: z.enum(["connected", "disconnected"]),
     agentVersion: z.string().max(32).optional(),
+    licenceSet: z.boolean().optional(),
   }),
   z.object({
     deviceId: z.uuid(),
@@ -550,6 +551,7 @@ export async function handleHubCallback(
         online: input.event === "connected",
         lastSeenAt: new Date(),
         ...(input.agentVersion ? { agentVersion: input.agentVersion } : {}),
+        ...(typeof input.licenceSet === "boolean" ? { licenceSet: input.licenceSet } : {}),
       })
       .where(and(eq(agentDevice.id, input.deviceId), eq(agentDevice.status, "active")));
     return { ok: true };
@@ -580,6 +582,11 @@ export async function handleHubCallback(
   if (job.kind === "inventory") {
     const count = typeof input.result?.count === "number" ? input.result.count : null;
     await finishJob(job.id, "succeeded", { count }, null);
+    return { ok: true };
+  }
+
+  if (job.kind === "cnas_call") {
+    await finishJob(job.id, "succeeded", {}, null);
     return { ok: true };
   }
 
@@ -724,7 +731,7 @@ export async function sweepCredentialExpiry(today: Date = new Date()): Promise<E
 
 // ── internals ─────────────────────────────────────────────────────────────
 
-async function activeDevice(deviceId: string, practiceId: string) {
+export async function activeDevice(deviceId: string, practiceId: string) {
   const [device] = await db1
     .select({ id: agentDevice.id, practiceId: agentDevice.practiceId })
     .from(agentDevice)
@@ -735,10 +742,25 @@ async function activeDevice(deviceId: string, practiceId: string) {
   return device ?? null;
 }
 
+export type AgentJobKind = "inventory" | "prove" | "cnas_call";
+
+/** Create a job and hand it to the hub; false when the computer is offline. */
+export async function createAndDispatchJob(
+  ctx: PracticeContext,
+  deviceId: string,
+  kind: AgentJobKind,
+  payload: Record<string, unknown>,
+  ttlMs: number,
+): Promise<{ jobId: string; delivered: boolean }> {
+  const job = await createJob(ctx, deviceId, kind, payload, ttlMs);
+  const delivered = await dispatchJob(job);
+  return { jobId: job.id, delivered };
+}
+
 async function createJob(
   ctx: PracticeContext,
   deviceId: string,
-  kind: "inventory" | "prove",
+  kind: AgentJobKind,
   payload: Record<string, unknown>,
   ttlMs: number,
 ) {

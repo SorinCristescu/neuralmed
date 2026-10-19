@@ -94,7 +94,7 @@ type controller struct {
 	done   chan struct{}
 	busy   bool // a dialog flow is open
 
-	statusItem, pairItem, certItem, autoItem, verItem, updItem, quitItem *systray.MenuItem
+	statusItem, pairItem, certItem, licItem, autoItem, verItem, updItem, quitItem *systray.MenuItem
 }
 
 func (c *controller) onReady() {
@@ -108,6 +108,7 @@ func (c *controller) onReady() {
 	systray.AddSeparator()
 	c.pairItem = systray.AddMenuItem("Asociază calculatorul…", "Introduceți codul afișat în NeuralMed")
 	c.certItem = systray.AddMenuItem("Certificate", "Certificatele găsite pe acest calculator")
+	c.licItem = systray.AddMenuItem("Cheie de activare CAS…", "Cheia de licență din convenția de utilizare CAS")
 	on, err := autostart.Enabled()
 	if err != nil {
 		c.log.Warn("autostart: stare necunoscută", "err", err)
@@ -136,6 +137,8 @@ func (c *controller) loop() {
 		select {
 		case <-c.pairItem.ClickedCh:
 			c.once(c.pair)
+		case <-c.licItem.ClickedCh:
+			c.once(c.licence)
 		case <-c.certItem.ClickedCh:
 			c.once(c.showCerts)
 		case <-c.autoItem.ClickedCh:
@@ -256,6 +259,44 @@ func (c *controller) pair(ctx context.Context) {
 	c.setStatus(StatusReconnecting)
 	c.startAgent()
 	c.info(ctx, fmt.Sprintf("Calculatorul a fost asociat cu %s.", resp.PracticeName))
+}
+
+// licence sets or clears the cabinet's CAS licence key (§10.4). The value is
+// never logged and never sent to the App; hello only reports licenceSet.
+func (c *controller) licence(ctx context.Context) {
+	has := c.dir.HasLicence()
+	prompt := "Introduceți cheia de activare CAS (seria de licență din convenția de utilizare, de forma AB012-C345-D678-E910):"
+	if has {
+		prompt = "O cheie de activare CAS este deja setată pe acest calculator.\nIntroduceți o cheie nouă pentru a o înlocui, sau lăsați câmpul gol și apăsați OK pentru a o șterge:"
+	}
+	v, err := dialog.Input(ctx, title, prompt, "")
+	if err != nil {
+		return
+	}
+	switch {
+	case v == "" && has:
+		ok, err := dialog.Confirm(ctx, title, "Ștergeți cheia de activare CAS de pe acest calculator?")
+		if err != nil || !ok {
+			return
+		}
+		if err := c.dir.RemoveLicence(); err != nil {
+			c.fail(ctx, "Cheia nu a putut fi ștearsă.\n\n"+err.Error())
+			return
+		}
+		c.info(ctx, "Cheia de activare CAS a fost ștearsă.")
+	case v == "":
+		return
+	default:
+		if err := c.dir.SaveLicence(v); err != nil {
+			c.fail(ctx, "Cheia nu a putut fi salvată.\n\n"+err.Error())
+			return
+		}
+		c.info(ctx, "Cheia de activare CAS a fost salvată pe acest calculator.")
+	}
+	// hello carries licenceSet: reconnect so the App sees the change.
+	if _, err := c.dir.Load(); err == nil {
+		c.startAgent()
+	}
 }
 
 func (c *controller) showCerts(ctx context.Context) {

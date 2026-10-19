@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<response xmlns="http://www.cnas.ro/siui/2.0" responseDate="2026-10-19T10:00:00">
+  <referral stencilNo="C12345" personPID="1800101221144" patientInsuranceHouse="CJ"
+            serialNo="0001234" serialCode="CJCAS" issueDate="2026-10-10" ticketType="1"
+            diagnostic="I10" specialty="CARDIOLOGIE"/>
+</response>

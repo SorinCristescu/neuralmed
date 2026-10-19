@@ -20,6 +20,7 @@ const (
 	CodeInvalidReq   = "invalid_request"
 	CodeTimeout      = "timeout"
 	CodeBusy         = "busy"
+	CodeLicence      = "licence_missing"
 )
 
 // Hub close codes (§4).
@@ -33,6 +34,7 @@ const (
 const (
 	KindInventory = "inventory"
 	KindProve     = "prove"
+	KindCNASCall  = "cnas_call"
 )
 
 // Certificate sources (§3).
@@ -78,6 +80,7 @@ func Failure(code, message string) Result {
 type HelloMsg struct {
 	Type         string `json:"type"` // "hello"
 	AgentVersion string `json:"agentVersion"`
+	LicenceSet   bool   `json:"licenceSet"`
 }
 
 type RenewMsg struct {

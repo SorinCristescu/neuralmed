@@ -325,3 +325,27 @@ func TestPauseJobsRefusedDuringJob(t *testing.T) {
 		t.Fatalf("PauseJobs when idle = %v", err)
 	}
 }
+
+func TestHelloCarriesLicenceSet(t *testing.T) {
+	got := make(chan bool, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer c.CloseNow()
+		var hello map[string]any
+		wsjson.Read(r.Context(), c, &hello)
+		v, _ := hello["licenceSet"].(bool)
+		got <- v
+		c.Close(protocol.CloseRevoked, "")
+	}))
+	defer srv.Close()
+	tok := &fakeTokens{url: "ws" + strings.TrimPrefix(srv.URL, "http")}
+	c := newClient(tok, nil)
+	c.LicenceSet = func() bool { return true }
+	runWithTimeout(t, c)
+	if !<-got {
+		t.Fatal("hello.licenceSet = false, want true")
+	}
+}

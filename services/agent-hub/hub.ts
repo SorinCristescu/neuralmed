@@ -156,7 +156,13 @@ export function createHub(opts: HubOptions): { server: Server; connections: Map<
       }
       if (msg.type === "hello") {
         agentVersion = typeof msg.agentVersion === "string" ? msg.agentVersion.slice(0, 32) : undefined;
-        void tellApp({ deviceId, event: "connected", ...(agentVersion ? { agentVersion } : {}) });
+        const licenceSet = typeof msg.licenceSet === "boolean" ? msg.licenceSet : undefined;
+        void tellApp({
+          deviceId,
+          event: "connected",
+          ...(agentVersion ? { agentVersion } : {}),
+          ...(licenceSet !== undefined ? { licenceSet } : {}),
+        });
       } else if (msg.type === "renew") {
         const next = verifyAgentToken(String(msg.token ?? ""), opts.jwtSecret, now());
         // A token for another device or practice is not a renewal.

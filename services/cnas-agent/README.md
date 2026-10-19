@@ -99,6 +99,53 @@ go run ./cmd/cnas-agent pair ABCD-EFGH --app http://localhost:3000
 go run ./cmd/cnas-agent run -v
 ```
 
+## CNAS calls (`cnas_call`, protocol §10)
+
+The App builds the SOAP envelope. The agent fetches it from
+`/api/agent/cnas/requests/{id}` and sends it to CNAS. It then posts the raw
+answer back to the App. The envelope and the answer never go through the
+hub.
+
+`internal/cnas` is a hand-written HTTP/1.0 client over `crypto/tls`:
+
+- **mTLS** uses the physician's RSA certificate through its `crypto.Signer`.
+  TLS is capped at 1.2, with PKCS#1 v1.5 signatures. TLS 1.3 would need
+  RSA-PSS from the token.
+- **Basic auth** uses `CUI_CODCAS` and the CAS licence key.
+- **Session token:** the `OSCP_RESPONSE` header from `/OCSP/validator`. It is
+  cached per (host, username) and refreshed once on a 401.
+- **Request headers:** `SOAPAction: ""` and `Connection: close`.
+- **Response:** the body is capped at 3 MB; anything bigger is posted as
+  `transportError: too_large`.
+- **Server certificate:** always verified against the system roots.
+  `tlsMin` in `config.json` can lower the minimum to `"1.0"` or `"1.1"`.
+- **Hosts:** only those in `internal/allowlist`, on ports 443 or 444.
+
+**CAS licence key.** Set it in the tray under "Cheie de activare CAS…", or
+with `cnas-agent licence set|clear|status`. It is stored in
+`<config dir>/cnas-licence` with mode 0600. It is never logged and never sent
+to the App; `hello` only carries `licenceSet`.
+
+**Token PIN.** A PKCS#11 login is reused for up to 10 h, so the PIN is asked
+for at most once per working session. The login is dropped when:
+- the token is removed;
+- the agent quits;
+- the 10 h are up.
+
+The PIN itself is never cached. A key marked `CKA_ALWAYS_AUTHENTICATE`
+therefore asks for it on every signature.
+
+**Logs.** Only the request id, host, HTTP status (or transport error code)
+and duration. Never the envelope, the body, the username, the licence key,
+the PIN or the token.
+
+**Dev builds (`-tags devfile`) only:**
+- the allowlist also accepts `https://127.0.0.1:<port>` and
+  `https://localhost:<port>`;
+- `NM_AGENT_DEV_CA=/path/ca.pem` adds a CA to the server roots.
+
+Release builds refuse loopback; a test checks this.
+
 ## Environment
 
 | Variable | Purpose |
@@ -106,6 +153,7 @@ go run ./cmd/cnas-agent run -v
 | `NM_AGENT_CONFIG_DIR` | Overrides the config dir. |
 | `NM_PKCS11_MODULES` | PKCS#11 module paths, OS path-list separated. Overrides the defaults. |
 | `NM_AGENT_DEV_P12`, `NM_AGENT_DEV_P12_PASSWORD` | Dev file store. Only in `-tags devfile` builds. |
+| `NM_AGENT_DEV_CA` | Extra CA (PEM) for a local fake CNAS server. Only in `-tags devfile` builds. |
 
 `config.json` can also carry `"pkcs11Modules": [...]`.
 
@@ -176,8 +224,13 @@ New job kinds go in the `jobs.Executor.Handle` switch.
 - [ ] Move `device.key` into the OS keystore (Keychain, or a DPAPI/CNG key).
 - [ ] `cms_sign`: CMS/PKCS#7 for SIPE and reports (`github.com/digitorus/pkcs7`
       over `crypto.Signer`).
-- [ ] `cnas_soap`: an mTLS call with the token key. It must go through
-      `internal/allowlist`.
+- [x] `cnas_call` (§10).
+- [ ] Drop the token login when the screen locks (§10.4). On macOS that
+      means watching the `com.apple.screenIsLocked` distributed
+      notification; on Windows, `WTSRegisterSessionNotification`. Not done
+      yet; today only the 10 h cap, token removal and quit end a login.
+- [ ] CNAS cookies: the CNAS sample shares a cookie container across calls.
+      The agent sends none. Revisit if test calls fail.
 - [ ] `pades_sign`.
 - [ ] RSA-PSS through PKCS#11 (`CKM_RSA_PKCS_PSS`), if CNAS ever needs it.
 - [ ] PIN caching policy per session or token, if UX requires it. Today the

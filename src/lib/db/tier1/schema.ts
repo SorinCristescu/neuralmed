@@ -1202,6 +1202,8 @@ export const agentDevice = tier1.table("agent_device", {
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
   online: boolean("online").notNull().default(false),
+  // 0085: the cabinet's CAS licence key is set on this computer (flag only).
+  licenceSet: boolean("licence_set").notNull().default(false),
   ...timestamps,
 });
 

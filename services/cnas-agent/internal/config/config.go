@@ -12,11 +12,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 const (
-	configFile = "config.json"
-	keyFile    = "device.key"
+	configFile  = "config.json"
+	keyFile     = "device.key"
+	licenceFile = "cnas-licence"
 )
 
 // DefaultApp is the App URL the tray pairs with, set at build time (§9.6):
@@ -34,6 +36,8 @@ type Config struct {
 	HubURL   string `json:"hubUrl"`
 	// PKCS11Modules overrides the default PKCS#11 module candidates.
 	PKCS11Modules []string `json:"pkcs11Modules,omitempty"`
+	// TLSMin lowers the CNAS TLS minimum: "1.0", "1.1" or "1.2" (default).
+	TLSMin string `json:"tlsMin,omitempty"`
 }
 
 // Dir is the agent's config directory.
@@ -112,6 +116,49 @@ func (d Dir) LoadKey() (ed25519.PrivateKey, error) {
 		return nil, errors.New("device.key: not an Ed25519 key")
 	}
 	return ek, nil
+}
+
+// ErrNoLicence: no CAS licence key is set on this computer.
+var ErrNoLicence = errors.New("nu este setată cheia de activare CAS")
+
+// SaveLicence stores the cabinet's CAS licence key (0600). It is the CNAS
+// Basic-auth password: never logged, never sent to the App.
+func (d Dir) SaveLicence(key string) error {
+	key = strings.TrimSpace(key)
+	if key == "" || len(key) > 128 || strings.ContainsAny(key, "\r\n") {
+		return errors.New("cheie de activare invalidă")
+	}
+	return d.writeFile(licenceFile, []byte(key))
+}
+
+// LoadLicence returns the licence key or ErrNoLicence.
+func (d Dir) LoadLicence() (string, error) {
+	b, err := os.ReadFile(d.path(licenceFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return "", ErrNoLicence
+	}
+	if err != nil {
+		return "", err
+	}
+	k := strings.TrimSpace(string(b))
+	if k == "" {
+		return "", ErrNoLicence
+	}
+	return k, nil
+}
+
+// HasLicence reports whether a licence key is set.
+func (d Dir) HasLicence() bool {
+	_, err := d.LoadLicence()
+	return err == nil
+}
+
+// RemoveLicence deletes the licence key.
+func (d Dir) RemoveLicence() error {
+	if err := os.Remove(d.path(licenceFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
 }
 
 // Remove deletes config and key. Missing files are not an error.

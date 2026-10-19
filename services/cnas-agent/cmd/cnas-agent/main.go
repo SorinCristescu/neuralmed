@@ -6,6 +6,7 @@
 //	cnas-agent run
 //	cnas-agent certs
 //	cnas-agent unpair
+//	cnas-agent licence set|clear|status
 package main
 
 import (
@@ -13,6 +14,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -24,6 +26,7 @@ import (
 	"github.com/neuralmed/cnas-agent/internal/hub"
 	"github.com/neuralmed/cnas-agent/internal/instance"
 	"github.com/neuralmed/cnas-agent/internal/tray"
+	"golang.org/x/term"
 )
 
 // version is set at build time (§9.6): -ldflags "-X main.version=0.2.0".
@@ -38,6 +41,7 @@ Comenzi de suport:
   cnas-agent run [-v]
   cnas-agent certs
   cnas-agent unpair
+  cnas-agent licence set|clear|status
   cnas-agent version
 `
 
@@ -58,6 +62,8 @@ func main() {
 		err = cmdCerts(ctx)
 	case "unpair":
 		err = cmdUnpair()
+	case "licence", "licenta":
+		err = cmdLicence(os.Args[2:])
 	case "version", "--version", "-v":
 		fmt.Println(version)
 	case "help", "-h", "--help":
@@ -177,4 +183,54 @@ func cmdRun(ctx context.Context, args []string) error {
 		return nil
 	}
 	return err
+}
+
+// cmdLicence manages the CAS licence key. `set` reads it from the terminal
+// (hidden) or stdin, never from argv, so it stays out of shell history.
+func cmdLicence(args []string) error {
+	dir, err := config.DefaultDir()
+	if err != nil {
+		return err
+	}
+	if len(args) != 1 {
+		return errors.New("utilizare: cnas-agent licence set|clear|status")
+	}
+	switch args[0] {
+	case "status":
+		if dir.HasLicence() {
+			fmt.Println("Cheia de activare CAS este setată.")
+		} else {
+			fmt.Println("Cheia de activare CAS nu este setată.")
+		}
+		return nil
+	case "clear":
+		if err := dir.RemoveLicence(); err != nil {
+			return err
+		}
+		fmt.Println("Cheia de activare CAS a fost ștearsă.")
+		return nil
+	case "set":
+		var key string
+		if term.IsTerminal(int(os.Stdin.Fd())) {
+			fmt.Fprint(os.Stderr, "Cheia de activare CAS: ")
+			b, err := term.ReadPassword(int(os.Stdin.Fd()))
+			fmt.Fprintln(os.Stderr)
+			if err != nil {
+				return err
+			}
+			key = string(b)
+		} else {
+			b, err := io.ReadAll(io.LimitReader(os.Stdin, 1024))
+			if err != nil {
+				return err
+			}
+			key = string(b)
+		}
+		if err := dir.SaveLicence(key); err != nil {
+			return err
+		}
+		fmt.Println("Cheia de activare CAS a fost salvată. Reporniți agentul ca aplicația să afle.")
+		return nil
+	}
+	return errors.New("utilizare: cnas-agent licence set|clear|status")
 }

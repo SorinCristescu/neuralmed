@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<insuredResponse xmlns="http://www.cnas.ro/siui/2.0">
+  <insured pid="1800101221144" cid="12345678901234567890" state="1">
+    <categories>
+      <category code="ANGAJAT" validFrom="2026-01-01" validTo="2026-12-31"/>
+    </categories>
+    <states>
+      <state code="ASIGURAT" validFrom="2026-01-01"/>
+    </states>
+  </insured>
+</insuredResponse>

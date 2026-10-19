@@ -31,7 +31,9 @@ type Executor struct {
 	Confirmer confirm.Confirmer
 	// Inventory re-lists the stores and POSTs /inventory; returns the count.
 	Inventory func(ctx context.Context) (int, error)
-	Log       *slog.Logger
+	// CNAS runs cnas_call jobs; nil means unsupported.
+	CNAS *CNASCall
+	Log  *slog.Logger
 }
 
 func (e *Executor) log() *slog.Logger {
@@ -48,6 +50,11 @@ func (e *Executor) Handle(ctx context.Context, job protocol.Job) protocol.Result
 		return e.inventory(ctx)
 	case protocol.KindProve:
 		return e.prove(ctx, job)
+	case protocol.KindCNASCall:
+		if e.CNAS == nil {
+			return protocol.Failure(protocol.CodeUnsupported, "cnas_call indisponibil")
+		}
+		return e.CNAS.Handle(ctx, job)
 	default:
 		return protocol.Failure(protocol.CodeUnsupported, "tip de job necunoscut: "+dialog.Clean(job.Kind, 40))
 	}

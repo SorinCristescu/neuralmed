@@ -15,6 +15,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"time"
 	"unsafe"
 
 	"github.com/miekg/pkcs11"
@@ -29,6 +30,7 @@ type p11Module interface {
 	GetTokenInfo(slotID uint) (pkcs11.TokenInfo, error)
 	OpenSession(slotID uint, flags uint) (pkcs11.SessionHandle, error)
 	CloseSession(sh pkcs11.SessionHandle) error
+	GetSessionInfo(sh pkcs11.SessionHandle) (pkcs11.SessionInfo, error)
 	Login(sh pkcs11.SessionHandle, userType uint, pin string) error
 	Logout(sh pkcs11.SessionHandle) error
 	FindObjectsInit(sh pkcs11.SessionHandle, temp []*pkcs11.Attribute) error
@@ -44,6 +46,49 @@ type p11mod struct {
 	m    p11Module
 	ctx  *pkcs11.Ctx // nil for fakes
 	mu   sync.Mutex  // one operation per module at a time
+
+	// logins holds one logged-in session per slot (§10.4: at most one PIN
+	// prompt per working session). Guarded by mu.
+	logins map[uint]*p11login
+}
+
+type p11login struct {
+	sh pkcs11.SessionHandle
+	at time.Time
+}
+
+// MaxLogin is how long a PKCS#11 login is reused (§10.4).
+const MaxLogin = 10 * time.Hour
+
+// dropLogin logs out and closes the slot's cached session. Caller holds mu.
+func (m *p11mod) dropLogin(slot uint) {
+	l := m.logins[slot]
+	if l == nil {
+		return
+	}
+	delete(m.logins, slot)
+	_ = m.m.Logout(l.sh)
+	_ = m.m.CloseSession(l.sh)
+}
+
+func (m *p11mod) dropAll() {
+	for slot := range m.logins {
+		m.dropLogin(slot)
+	}
+}
+
+// gone reports errors that mean the token or our login went away.
+func gone(err error) bool {
+	for _, c := range []uint{
+		pkcs11.CKR_DEVICE_REMOVED, pkcs11.CKR_TOKEN_NOT_PRESENT, pkcs11.CKR_DEVICE_ERROR,
+		pkcs11.CKR_SESSION_HANDLE_INVALID, pkcs11.CKR_SESSION_CLOSED, pkcs11.CKR_USER_NOT_LOGGED_IN,
+		pkcs11.CKR_TOKEN_NOT_RECOGNIZED,
+	} {
+		if isCKR(err, c) {
+			return true
+		}
+	}
+	return false
 }
 
 // PKCS11Store reads certificates from PKCS#11 tokens (SafeNet eToken etc.).
@@ -51,6 +96,23 @@ type PKCS11Store struct {
 	mods []*p11mod
 	pin  PinPrompter
 	log  *slog.Logger
+	now  func() time.Time // tests
+}
+
+func (s *PKCS11Store) clock() time.Time {
+	if s.now != nil {
+		return s.now()
+	}
+	return time.Now()
+}
+
+// DropLogins logs out of every token now (quit, screen lock).
+func (s *PKCS11Store) DropLogins() {
+	for _, m := range s.mods {
+		m.mu.Lock()
+		m.dropAll()
+		m.mu.Unlock()
+	}
 }
 
 // PKCS11Available reports whether this build can load PKCS#11 modules.
@@ -100,8 +162,9 @@ func newPKCS11StoreWith(mods map[string]p11Module, pin PinPrompter, log *slog.Lo
 
 func (s *PKCS11Store) Name() string { return "pkcs11" }
 
-// Close finalizes all loaded modules.
+// Close logs out and finalizes all loaded modules.
 func (s *PKCS11Store) Close() error {
+	s.DropLogins()
 	for _, m := range s.mods {
 		if m.ctx != nil {
 			m.mu.Lock()
@@ -177,6 +240,15 @@ func (m *p11mod) list() ([]p11entry, error) {
 	slots, err := m.m.GetSlotList(true)
 	if err != nil {
 		return nil, err
+	}
+	present := map[uint]bool{}
+	for _, sl := range slots {
+		present[sl] = true
+	}
+	for sl := range m.logins {
+		if !present[sl] {
+			m.dropLogin(sl) // token removed
+		}
 	}
 	var out []p11entry
 	for _, slot := range slots {
@@ -288,42 +360,82 @@ func (p *p11Signer) Sign(_ io.Reader, digest []byte, opts crypto.SignerOpts) ([]
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	ti, err := m.m.GetTokenInfo(p.e.slot)
+	sig, err := p.signLocked(m, mech, input)
+	if gone(err) {
+		m.dropLogin(p.e.slot)
+	}
 	if err != nil {
 		return nil, err
 	}
-	sh, err := m.m.OpenSession(p.e.slot, pkcs11.CKF_SERIAL_SESSION)
-	if err != nil {
-		return nil, err
+	if mech == pkcs11.CKM_ECDSA {
+		return ecdsaRawToDER(sig)
 	}
-	defer m.m.CloseSession(sh)
+	return sig, nil
+}
 
-	protected := ti.Flags&pkcs11.CKF_PROTECTED_AUTHENTICATION_PATH != 0
-	var pin []byte
-	defer func() { Zero(pin) }()
-	if !protected {
-		if p.store.pin == nil {
-			return nil, errors.New("pkcs11: no PIN prompter")
+func (p *p11Signer) promptPIN(ti pkcs11.TokenInfo) ([]byte, error) {
+	if p.store.pin == nil {
+		return nil, errors.New("pkcs11: no PIN prompter")
+	}
+	ctx := p.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return p.store.pin.PromptPIN(ctx, PinRequest{
+		TokenLabel: strings.TrimSpace(ti.Label),
+		CertName:   p.e.cert.X509.Subject.CommonName,
+		Warning:    pinWarning(ti.Flags),
+	})
+}
+
+// session returns the slot's logged-in session, logging in (one PIN prompt)
+// when there is none, it is older than MaxLogin, or it is no longer valid.
+// pin is non-nil only when this call prompted; the caller zeroes it.
+func (p *p11Signer) session(m *p11mod, ti pkcs11.TokenInfo) (sh pkcs11.SessionHandle, pin []byte, err error) {
+	slot := p.e.slot
+	if l := m.logins[slot]; l != nil {
+		if p.store.clock().Sub(l.at) < MaxLogin {
+			if info, err := m.m.GetSessionInfo(l.sh); err == nil &&
+				(info.State == pkcs11.CKS_RO_USER_FUNCTIONS || info.State == pkcs11.CKS_RW_USER_FUNCTIONS) {
+				return l.sh, nil, nil
+			}
 		}
-		ctx := p.ctx
-		if ctx == nil {
-			ctx = context.Background()
-		}
-		pin, err = p.store.pin.PromptPIN(ctx, PinRequest{
-			TokenLabel: strings.TrimSpace(ti.Label),
-			CertName:   p.e.cert.X509.Subject.CommonName,
-			Warning:    pinWarning(ti.Flags),
-		})
-		if err != nil {
-			return nil, err
+		m.dropLogin(slot)
+	}
+	sh, err = m.m.OpenSession(slot, pkcs11.CKF_SERIAL_SESSION)
+	if err != nil {
+		return 0, nil, err
+	}
+	if ti.Flags&pkcs11.CKF_PROTECTED_AUTHENTICATION_PATH == 0 {
+		if pin, err = p.promptPIN(ti); err != nil {
+			m.m.CloseSession(sh)
+			return 0, nil, err
 		}
 	}
 	// With a protected authentication path the driver shows its own prompt;
 	// miekg/pkcs11 passes an empty (non-NULL) PIN, which drivers accept.
 	if err := m.m.Login(sh, pkcs11.CKU_USER, pinString(pin)); err != nil && !isCKR(err, pkcs11.CKR_USER_ALREADY_LOGGED_IN) {
-		return nil, mapPinErr(err)
+		Zero(pin)
+		m.m.CloseSession(sh)
+		return 0, nil, mapPinErr(err)
 	}
-	defer m.m.Logout(sh)
+	if m.logins == nil {
+		m.logins = map[uint]*p11login{}
+	}
+	m.logins[slot] = &p11login{sh: sh, at: p.store.clock()}
+	return sh, pin, nil
+}
+
+func (p *p11Signer) signLocked(m *p11mod, mech uint, input []byte) ([]byte, error) {
+	ti, err := m.m.GetTokenInfo(p.e.slot)
+	if err != nil {
+		return nil, err
+	}
+	sh, pin, err := p.session(m, ti)
+	defer func() { Zero(pin) }()
+	if err != nil {
+		return nil, err
+	}
 
 	keys, err := m.find(sh, []*pkcs11.Attribute{
 		pkcs11.NewAttribute(pkcs11.CKA_CLASS, pkcs11.CKO_PRIVATE_KEY),
@@ -345,8 +457,14 @@ func (p *p11Signer) Sign(_ io.Reader, digest []byte, opts crypto.SignerOpts) ([]
 		return nil, err
 	}
 	// Qualified-signature keys usually carry CKA_ALWAYS_AUTHENTICATE: log in
-	// again for this one operation.
+	// again for this one operation. The PIN is never cached, so a reused
+	// session prompts again here.
 	if alwaysAuth {
+		if pin == nil && ti.Flags&pkcs11.CKF_PROTECTED_AUTHENTICATION_PATH == 0 {
+			if pin, err = p.promptPIN(ti); err != nil {
+				return nil, err
+			}
+		}
 		if err := m.m.Login(sh, pkcs11.CKU_CONTEXT_SPECIFIC, pinString(pin)); err != nil {
 			return nil, mapPinErr(err)
 		}
@@ -354,9 +472,6 @@ func (p *p11Signer) Sign(_ io.Reader, digest []byte, opts crypto.SignerOpts) ([]
 	sig, err := m.m.Sign(sh, input)
 	if err != nil {
 		return nil, mapPinErr(err)
-	}
-	if mech == pkcs11.CKM_ECDSA {
-		return ecdsaRawToDER(sig)
 	}
 	return sig, nil
 }

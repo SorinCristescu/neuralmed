@@ -41,7 +41,8 @@ import {
 import { canClinical, isPhysician } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
-import { members, visitTypes } from "@/lib/db/tier1/schema";
+import { members, practices, visitTypes } from "@/lib/db/tier1/schema";
+import { CnasPatientCard } from "@/components/features/cnas/CnasPatientCard";
 import { formatAppTime } from "@/lib/datetime";
 
 export const metadata = { title: "Fișă pacient" };
@@ -290,6 +291,18 @@ export default async function PatientPage({
     (v) => v.status === "confirmed" || v.status === "manual",
   );
 
+  // P2 — CNAS insured status and referral lookup: physicians in a cabinet
+  // with a CNAS contract. The card explains any missing setup itself.
+  const cnasContracted = isPhysicianView
+    ? ((
+        await db1
+          .select({ c: practices.cnasContracted })
+          .from(practices)
+          .where(eq(practices.id, ctx.practiceId))
+          .limit(1)
+      )[0]?.c ?? false)
+    : false;
+
   // W7 — the catalogue for the issue dialog. Only fetched when a confirmed
   // visit is open, because that is the only state a document can be issued
   // from; a draft has no signed note to render.
@@ -325,6 +338,7 @@ export default async function PatientPage({
     </div>
   ) : (
     <div className="grid gap-6">
+      {cnasContracted && <CnasPatientCard patientId={patient.id} />}
       {/* Istoric extern cu consimțământ (W6): foreign summaries under a
           live patient grant — read-only, summaries only. */}
       {foreign?.ok && foreign.summaries.length > 0 && (

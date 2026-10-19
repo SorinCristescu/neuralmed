@@ -21,6 +21,7 @@ func OpenPKCS11([]string, PinPrompter, *slog.Logger) (*PKCS11Store, error) {
 }
 
 func (*PKCS11Store) Name() string                         { return "pkcs11" }
+func (*PKCS11Store) DropLogins()                          {}
 func (*PKCS11Store) Close() error                         { return nil }
 func (*PKCS11Store) List(context.Context) ([]Cert, error) { return nil, ErrUnavailable }
 func (*PKCS11Store) Signer(context.Context, string) (crypto.Signer, Cert, error) {

@@ -137,8 +137,9 @@ func TestSoftHSM(t *testing.T) {
 			}
 		}
 	}
-	if len(pp.reqs) != 2 {
-		t.Fatalf("PIN prompts = %d, want 2", len(pp.reqs))
+	// Both keys live on one token: the login is reused (§10.4).
+	if len(pp.reqs) != 1 {
+		t.Fatalf("PIN prompts = %d, want 1", len(pp.reqs))
 	}
 }
 

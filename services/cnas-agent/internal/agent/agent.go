@@ -21,6 +21,7 @@ import (
 
 	"github.com/neuralmed/cnas-agent/internal/api"
 	"github.com/neuralmed/cnas-agent/internal/certstore"
+	"github.com/neuralmed/cnas-agent/internal/cnas"
 	"github.com/neuralmed/cnas-agent/internal/config"
 	"github.com/neuralmed/cnas-agent/internal/confirm"
 	"github.com/neuralmed/cnas-agent/internal/hub"
@@ -222,10 +223,22 @@ func (a *Agent) Run(ctx context.Context) error {
 		return len(body), nil
 	}
 
-	exec := &jobs.Executor{Store: stores, Confirmer: confirm.Native{}, Inventory: inventory, Log: log}
+	tlsMin, err := cnas.ParseTLSMin(cfg.TLSMin)
+	if err != nil {
+		return err
+	}
+	cnasCall := &jobs.CNASCall{
+		App:     cnasApp{client: client, sessions: sessions},
+		Store:   stores,
+		Licence: a.opts.Dir.LoadLicence,
+		Client:  &cnas.Client{Opts: cnas.Options{MinVersion: tlsMin}},
+		Log:     log,
+	}
+	exec := &jobs.Executor{Store: stores, Confirmer: confirm.Native{}, Inventory: inventory, CNAS: cnasCall, Log: log}
 	hc := &hub.Client{
 		Tokens:       sessions,
 		Handler:      exec,
+		LicenceSet:   a.opts.Dir.HasLicence,
 		AgentVersion: a.opts.Version,
 		Log:          log,
 		OnState:      a.opts.OnState,
@@ -274,6 +287,28 @@ func (a *Agent) Run(ctx context.Context) error {
 
 	log.Info("agent pornit", "version", a.opts.Version, "app", cfg.App, "device", cfg.DeviceID)
 	return hc.Run(ctx)
+}
+
+// cnasApp authenticates the §10.2 App calls with the current session token.
+type cnasApp struct {
+	client   *api.Client
+	sessions *api.Sessions
+}
+
+func (c cnasApp) FetchCNASRequest(ctx context.Context, id string) (*api.CNASRequest, error) {
+	tok, err := c.sessions.Current(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return c.client.FetchCNASRequest(ctx, tok, id)
+}
+
+func (c cnasApp) PostCNASOutcome(ctx context.Context, id string, o api.CNASOutcome) error {
+	tok, err := c.sessions.Current(ctx)
+	if err != nil {
+		return err
+	}
+	return c.client.PostCNASOutcome(ctx, tok, id, o)
 }
 
 // ErrNotRunning: the action needs a running (paired) agent.

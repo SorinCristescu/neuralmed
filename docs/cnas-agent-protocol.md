@@ -157,6 +157,7 @@ Error codes in `result.error.code`:
 | `invalid_request` | The payload is malformed. |
 | `timeout` | The job missed the agent's deadline. |
 | `busy` | The job queue is full. |
+| `licence_missing` | `cnas_call`: no CAS licence key set on this computer. |
 | `unsupported` | Unknown job kind. |
 | `internal` | Any other failure. |
 
@@ -390,3 +391,108 @@ administrator* or *Oprit: altă instanță este conectată* (after 4409). The me
 - **Ieșire**.
 
 The CLI subcommands (`pair`, `run`, `certs`, `unpair`) stay for support use.
+
+## 10. CNAS calls (`cnas_call`, P2)
+
+CNAS technical details: docs/cnas-pias-integration.md.
+
+### 10.1 Overview
+
+The App builds the SOAP request; the agent sends it. Only the agent can open
+the connection, because each CNAS call needs three things together
+(cnas-pias-integration.md §2):
+
+1. **mTLS** with the physician's qualified certificate, which is on the
+   token;
+2. **HTTP Basic auth**: user `CUI_CODCAS`, password = the cabinet's CAS
+   **licence key**;
+3. the **`OSCP_RESPONSE` session header**, obtained from `/OCSP/validator`.
+
+**Patient data (CNP, diagnosis) never goes through the hub or `agent_job`.**
+The job carries only an id. The agent fetches the request from the App and
+posts the response straight back, both over TLS with its session token. The
+App keeps both in `tier2.cnas_submission`, under RLS.
+
+### 10.2 Job
+
+```
+{ "type": "job", "job": { "id", "kind": "cnas_call", "payload": { "requestId": "<uuid>" } } }
+```
+
+The agent:
+
+1. **Fetches the request:**
+
+   ```
+   GET {app}/api/agent/cnas/requests/{requestId}       Authorization: Bearer <token>
+   200 { "requestId", "environment": "test"|"prod",
+         "service": "SiuiInsuredWS"|"SiuiValidateWS"|"EPrescriptionWS"|"SiuiWS",
+         "url": "https://testsiui.siui.ro/svapntws/services/SiuiInsuredWS",
+         "ocspUrl": "https://testsiui.siui.ro/OCSP/validator",
+         "username": "12345678_CJ",
+         "thumbprint": "<sha256 hex of the physician's certificate>",
+         "envelope": "<SOAP 1.1 envelope, UTF-8>",
+         "timeoutMs": 90000 }      // covers a first PIN entry; the agent clamps to 5–120 s
+   404 when the request is unknown, belongs to another device, or was already answered
+   ```
+
+2. **Refuses the call when:**
+   - the host and port of `url` or `ocspUrl` are not on the allowlist
+     (`internal/allowlist`): `invalid_request`;
+   - the certificate isn't on this computer: `cert_not_found`;
+   - no CAS licence key is set on this computer: `licence_missing`.
+
+3. **Ensures the CNAS session token.** It holds one cached token per
+   (host, username). Without one, it sends
+   `GET {ocspUrl}?username={username}` with mTLS and Basic auth, and reads the
+   `OSCP_RESPONSE` **response header**.
+
+4. **Sends the call:**
+   - `POST url` over **HTTP/1.0**, with mTLS;
+   - headers: `Content-Type: text/xml; charset=utf-8`, `SOAPAction: ""`,
+     `Authorization: Basic …` (pre-emptive), `OSCP_RESPONSE: <token>`,
+     `Connection: close`, and no `Expect`;
+   - on a 401, or a body showing the token expired, it drops the token, gets a
+     new one, and retries **once**.
+
+5. **Posts the outcome:**
+
+   ```
+   POST {app}/api/agent/cnas/requests/{requestId}/response    Authorization: Bearer <token>
+   { "httpStatus": 200, "contentType": "text/xml…", "body": "<raw response, ≤ 3 MB (Vercel caps request bodies at 4.5 MB)>",
+     "durationMs": 840, "tokenRefreshed": false }
+   or on transport failure:
+   { "transportError": { "code": "tls"|"timeout"|"dns"|"refused"|"too_large"|"other", "message": "…" } }
+   A failure at the /OCSP/validator stage is reported as code "other" with a message
+   starting "OCSP validator:".
+   200 { "accepted": true }
+   ```
+
+6. **Completes the job** with `{ "ok": true, "result": {} }`. A failed fetch
+   or post gets the usual error codes. The App learns the CNAS outcome only
+   from step 5.
+
+The agent logs only the request id, host, HTTP status and duration. It never
+logs the envelope or the body.
+
+### 10.3 TLS client
+
+- **Minimum TLS version:** 1.2 by default. `tlsMin` in `config.json` can lower
+  it to 1.0, because the CNAS minimum is UNKNOWN (cnas-pias-integration.md §9
+  Q3).
+- **Server certificate:** always verified against the system roots. The
+  agent never skips this, unlike the CNAS sample code.
+- **Client certificate:** the physician's, as a `crypto.Signer`. The key must
+  be RSA (§1.4).
+
+### 10.4 Licence key and token PIN
+
+- **The CAS licence key** belongs to the cabinet. It is entered once per
+  computer, in the tray under "Cheie de activare CAS…", and stored like the
+  device key (0600 file; OS keystore later). The agent never sends it to the
+  App; it only reports whether one is set, as `licenceSet` in `hello`.
+- **The token PIN for mTLS:** at most one prompt per working session. The
+  PKCS#11 login is kept for up to 10 hours and dropped when the token is
+  removed, the screen locks, or the user quits.
+- **Signing a prescription (P3, `cms_sign`)** always shows a confirmation
+  dialog. The PIN is still subject to the same session.

@@ -139,6 +139,15 @@ func (m *Multi) Signer(ctx context.Context, thumbprint string) (crypto.Signer, C
 	return nil, Cert{}, ErrNotFound
 }
 
+// DropLogins ends every cached token login (quit, screen lock).
+func (m *Multi) DropLogins() {
+	for _, s := range m.Stores {
+		if d, ok := s.(interface{ DropLogins() }); ok {
+			d.DropLogins()
+		}
+	}
+}
+
 // Close closes every store that is an io.Closer.
 func (m *Multi) Close() error {
 	var errs []error

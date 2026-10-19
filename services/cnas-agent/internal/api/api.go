@@ -256,6 +256,89 @@ func (c *Client) session(ctx context.Context, deviceID string, key ed25519.Priva
 	return &out, nil
 }
 
+// ErrNotFound is a 404 from the App.
+var ErrNotFound = errors.New("not found")
+
+// CNASRequest is the 200 body of GET /api/agent/cnas/requests/{id} (§10.2).
+type CNASRequest struct {
+	RequestID   string `json:"requestId"`
+	Environment string `json:"environment"`
+	Service     string `json:"service"`
+	URL         string `json:"url"`
+	OCSPURL     string `json:"ocspUrl"`
+	Username    string `json:"username"`
+	Thumbprint  string `json:"thumbprint"`
+	Envelope    string `json:"envelope"`
+	TimeoutMs   int    `json:"timeoutMs"`
+}
+
+// CNASOutcome is the body of POST …/response (§10.2 step 5). Exactly one of
+// the HTTP fields or TransportError is set.
+type CNASOutcome struct {
+	HTTPStatus     int             `json:"httpStatus,omitempty"`
+	ContentType    string          `json:"contentType,omitempty"`
+	Body           *string         `json:"body,omitempty"`
+	DurationMs     int64           `json:"durationMs,omitempty"`
+	TokenRefreshed *bool           `json:"tokenRefreshed,omitempty"`
+	TransportError *TransportError `json:"transportError,omitempty"`
+}
+
+// TransportError is a failed CNAS exchange.
+type TransportError struct {
+	Code    string `json:"code"` // tls | timeout | dns | refused | too_large | other
+	Message string `json:"message,omitempty"`
+}
+
+// FetchCNASRequest gets the request the App built. requestID must already
+// be validated (it is put in the path).
+func (c *Client) FetchCNASRequest(ctx context.Context, token, requestID string) (*CNASRequest, error) {
+	var out CNASRequest
+	if err := c.do(ctx, http.MethodGet, "/api/agent/cnas/requests/"+requestID, token, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// rawJSON is a request body sent as-is.
+type rawJSON []byte
+
+// MaxOutcomeJSON keeps the posted JSON under Vercel's 4.5 MB body limit.
+const MaxOutcomeJSON = 4400 << 10
+
+// EncodeCNASOutcome marshals without HTML escaping (an XML body would
+// otherwise grow 6× on every '<' and '>'). If the result is still too big
+// for the App, it becomes {"transportError":{"code":"too_large"}}.
+func EncodeCNASOutcome(o CNASOutcome) ([]byte, error) {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(o); err != nil {
+		return nil, err
+	}
+	if b.Len() > MaxOutcomeJSON {
+		return json.Marshal(CNASOutcome{TransportError: &TransportError{Code: "too_large"}})
+	}
+	return bytes.TrimRight(b.Bytes(), "\n"), nil
+}
+
+// PostCNASOutcome sends the CNAS answer back to the App.
+func (c *Client) PostCNASOutcome(ctx context.Context, token, requestID string, o CNASOutcome) error {
+	var out struct {
+		Accepted bool `json:"accepted"`
+	}
+	raw, err := EncodeCNASOutcome(o)
+	if err != nil {
+		return err
+	}
+	if err := c.post(ctx, "/api/agent/cnas/requests/"+requestID+"/response", token, rawJSON(raw), &out); err != nil {
+		return err
+	}
+	if !out.Accepted {
+		return errors.New("App did not accept the CNAS response")
+	}
+	return nil
+}
+
 // InventoryCert is one entry of POST /api/agent/inventory.
 type InventoryCert struct {
 	DER        string `json:"der"`
@@ -288,15 +371,27 @@ func (c *Client) now() time.Time {
 }
 
 func (c *Client) post(ctx context.Context, path, bearer string, in, out any) error {
-	b, err := json.Marshal(in)
+	return c.do(ctx, http.MethodPost, path, bearer, in, out)
+}
+
+func (c *Client) do(ctx context.Context, method, path, bearer string, in, out any) error {
+	var body io.Reader
+	if raw, ok := in.(rawJSON); ok {
+		body = bytes.NewReader(raw) // already encoded; json.Marshal would re-escape HTML
+	} else if in != nil {
+		b, err := json.Marshal(in)
+		if err != nil {
+			return err
+		}
+		body = bytes.NewReader(b)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, c.App+path, body)
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.App+path, bytes.NewReader(b))
-	if err != nil {
-		return err
+	if in != nil {
+		req.Header.Set("Content-Type", "application/json")
 	}
-	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
 	if bearer != "" {
 		req.Header.Set("Authorization", "Bearer "+bearer)
@@ -306,7 +401,11 @@ func (c *Client) post(ctx context.Context, path, bearer string, in, out any) err
 		return err
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	limit := int64(1 << 20)
+	if method == http.MethodGet {
+		limit = 16 << 20 // a CNAS envelope can be large
+	}
+	rbody, err := io.ReadAll(io.LimitReader(resp.Body, limit))
 	if err != nil {
 		return err
 	}
@@ -315,7 +414,7 @@ func (c *Client) post(ctx context.Context, path, bearer string, in, out any) err
 			Error      string `json:"error"`
 			ServerTime int64  `json:"serverTime"`
 		}
-		_ = json.Unmarshal(body, &e)
+		_ = json.Unmarshal(rbody, &e)
 		switch {
 		case resp.StatusCode == http.StatusUnauthorized && e.Error == "clock_skew" && e.ServerTime > 0:
 			return &ClockSkewError{ServerTime: e.ServerTime, ReceivedAt: c.now()}
@@ -323,13 +422,15 @@ func (c *Client) post(ctx context.Context, path, bearer string, in, out any) err
 			return ErrUnauthorized
 		case resp.StatusCode == http.StatusGone || e.Error == "code_invalid":
 			return ErrCodeInvalid
+		case resp.StatusCode == http.StatusNotFound:
+			return ErrNotFound
 		}
 		return &StatusError{Status: resp.StatusCode, Code: e.Error}
 	}
 	if out == nil {
 		return nil
 	}
-	if err := json.Unmarshal(body, out); err != nil {
+	if err := json.Unmarshal(rbody, out); err != nil {
 		return fmt.Errorf("%s: răspuns invalid: %w", path, err)
 	}
 	return nil

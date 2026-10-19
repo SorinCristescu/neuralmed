@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -48,5 +49,35 @@ func TestRoundTripAndModes(t *testing.T) {
 	}
 	if _, err := d.LoadKey(); !errors.Is(err, ErrNotPaired) {
 		t.Fatalf("key survived Remove: %v", err)
+	}
+}
+
+func TestLicence(t *testing.T) {
+	d := Dir(t.TempDir())
+	if d.HasLicence() {
+		t.Fatal("licence present in empty dir")
+	}
+	if _, err := d.LoadLicence(); !errors.Is(err, ErrNoLicence) {
+		t.Fatal(err)
+	}
+	if err := d.SaveLicence("  AB012-C345-D678-E910\n"); err != nil {
+		t.Fatal(err)
+	}
+	if k, err := d.LoadLicence(); err != nil || k != "AB012-C345-D678-E910" {
+		t.Fatalf("%q %v", k, err)
+	}
+	if runtime.GOOS != "windows" {
+		st, _ := os.Stat(d.path(licenceFile))
+		if st.Mode().Perm() != 0o600 {
+			t.Fatalf("mode %v", st.Mode().Perm())
+		}
+	}
+	for _, bad := range []string{"", "a\nb", strings.Repeat("x", 200)} {
+		if d.SaveLicence(bad) == nil {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+	if err := d.RemoveLicence(); err != nil || d.HasLicence() {
+		t.Fatal("RemoveLicence")
 	}
 }

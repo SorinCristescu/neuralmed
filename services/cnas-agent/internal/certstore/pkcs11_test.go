@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/miekg/pkcs11"
 
@@ -32,6 +33,9 @@ type fakeToken struct {
 	signKey   int
 	signMech  uint
 	logins    []uint // user types
+	open      int    // open sessions; closing the last one logs out
+	nextSH    pkcs11.SessionHandle
+	removed   bool
 	lastPins  []string
 	lastInput []byte
 }
@@ -60,12 +64,42 @@ func (f *fakeToken) addKey(k crypto.Signer, id []byte, alwaysAuth bool) {
 	}})
 }
 
-func (f *fakeToken) GetSlotList(bool) ([]uint, error) { return []uint{7}, nil }
+func (f *fakeToken) GetSlotList(bool) ([]uint, error) {
+	if f.removed {
+		return nil, nil
+	}
+	return []uint{7}, nil
+}
 func (f *fakeToken) GetTokenInfo(uint) (pkcs11.TokenInfo, error) {
 	return pkcs11.TokenInfo{Label: f.label + "   ", Flags: f.flags}, nil
 }
-func (f *fakeToken) OpenSession(uint, uint) (pkcs11.SessionHandle, error) { return 1, nil }
-func (f *fakeToken) CloseSession(pkcs11.SessionHandle) error              { f.loggedIn = false; return nil }
+func (f *fakeToken) OpenSession(uint, uint) (pkcs11.SessionHandle, error) {
+	if f.removed {
+		return 0, pkcs11.Error(pkcs11.CKR_TOKEN_NOT_PRESENT)
+	}
+	f.open++
+	f.nextSH++
+	return f.nextSH, nil
+}
+func (f *fakeToken) CloseSession(pkcs11.SessionHandle) error {
+	if f.open > 0 {
+		f.open--
+	}
+	if f.open == 0 {
+		f.loggedIn = false
+	}
+	return nil
+}
+func (f *fakeToken) GetSessionInfo(pkcs11.SessionHandle) (pkcs11.SessionInfo, error) {
+	if f.removed {
+		return pkcs11.SessionInfo{}, pkcs11.Error(pkcs11.CKR_DEVICE_REMOVED)
+	}
+	st := uint(pkcs11.CKS_RO_PUBLIC_SESSION)
+	if f.loggedIn {
+		st = pkcs11.CKS_RO_USER_FUNCTIONS
+	}
+	return pkcs11.SessionInfo{State: st}, nil
+}
 func (f *fakeToken) Login(_ pkcs11.SessionHandle, ut uint, pin string) error {
 	f.logins = append(f.logins, ut)
 	f.lastPins = append(f.lastPins, strings.Clone(pin))
@@ -135,6 +169,9 @@ func (f *fakeToken) GetAttributeValue(_ pkcs11.SessionHandle, o pkcs11.ObjectHan
 	return out, nil
 }
 func (f *fakeToken) SignInit(_ pkcs11.SessionHandle, m []*pkcs11.Mechanism, o pkcs11.ObjectHandle) error {
+	if f.removed {
+		return pkcs11.Error(pkcs11.CKR_DEVICE_REMOVED)
+	}
 	if !f.loggedIn {
 		return pkcs11.Error(pkcs11.CKR_USER_NOT_LOGGED_IN)
 	}
@@ -369,5 +406,81 @@ func TestPinStringZeroed(t *testing.T) {
 	Zero(b)
 	if s != "\x00\x00\x00\x00" {
 		t.Fatal("pinString must alias the zeroed buffer")
+	}
+}
+
+func TestPKCS11LoginSession(t *testing.T) {
+	ft, want := newFake(t, testpki.RSAKey(), false, 0)
+	pp := &recPin{pin: "1234"}
+	s := newPKCS11StoreWith(map[string]p11Module{"fake": ft}, pp, nil)
+	now := time.Unix(1_760_000_000, 0)
+	s.now = func() time.Time { return now }
+	d := sha256.Sum256([]byte("z"))
+	sign := func() error {
+		sg, _, err := s.Signer(context.Background(), want.Thumbprint)
+		if err != nil {
+			return err
+		}
+		_, err = sg.Sign(rand.Reader, d[:], crypto.SHA256)
+		return err
+	}
+	// Several handshakes in one working session: one PIN prompt.
+	for i := 0; i < 3; i++ {
+		if err := sign(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(pp.reqs) != 1 {
+		t.Fatalf("PIN prompts = %d, want 1", len(pp.reqs))
+	}
+	// After 10 h the login is dropped.
+	now = now.Add(MaxLogin)
+	if err := sign(); err != nil {
+		t.Fatal(err)
+	}
+	if len(pp.reqs) != 2 {
+		t.Fatalf("after 10 h: prompts = %d, want 2", len(pp.reqs))
+	}
+	// Token removed: the operation fails and the login is gone.
+	ft.removed = true
+	d2 := sha256.Sum256([]byte("y"))
+	sg, _, err := s.Signer(context.Background(), want.Thumbprint)
+	if err == nil {
+		_, err = sg.Sign(rand.Reader, d2[:], crypto.SHA256)
+	}
+	if err == nil {
+		t.Fatal("signing with a removed token succeeded")
+	}
+	ft.removed = false
+	if err := sign(); err != nil {
+		t.Fatal(err)
+	}
+	if len(pp.reqs) != 3 {
+		t.Fatalf("after re-insert: prompts = %d, want 3", len(pp.reqs))
+	}
+	// Quit / screen lock.
+	s.DropLogins()
+	if ft.loggedIn {
+		t.Fatal("DropLogins left the token logged in")
+	}
+	if err := sign(); err != nil || len(pp.reqs) != 4 {
+		t.Fatalf("after DropLogins: %v, prompts %d", err, len(pp.reqs))
+	}
+}
+
+func TestPKCS11AlwaysAuthPromptsEachTime(t *testing.T) {
+	ft, want := newFake(t, testpki.RSAKey(), true, 0)
+	pp := &recPin{pin: "1234"}
+	s := newPKCS11StoreWith(map[string]p11Module{"fake": ft}, pp, nil)
+	d := sha256.Sum256([]byte("z"))
+	for i := 0; i < 2; i++ {
+		sg, _, _ := s.Signer(context.Background(), want.Thumbprint)
+		if _, err := sg.Sign(rand.Reader, d[:], crypto.SHA256); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The PIN is never cached: a CKA_ALWAYS_AUTHENTICATE key asks every time.
+	if len(pp.reqs) != 2 {
+		t.Fatalf("prompts = %d, want 2", len(pp.reqs))
 	}
 }

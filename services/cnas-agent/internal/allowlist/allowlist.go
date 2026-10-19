@@ -55,6 +55,9 @@ func CheckURL(raw string) (*url.URL, error) {
 		}
 		port = p
 	}
+	if devLoopback && (host == "127.0.0.1" || strings.EqualFold(host, "localhost")) {
+		return u, nil // -tags devfile only: a local fake CNAS server
+	}
 	if net.ParseIP(host) != nil {
 		return nil, fmt.Errorf("IP literals are not allowed")
 	}
