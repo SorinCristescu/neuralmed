@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { useCalendar } from "./context";
-import { getAppointmentsBreakdown, navigateDate, rangeText } from "./helpers";
+import { getAppointmentsCount, navigateDate, rangeText } from "./helpers";
 import { QuickBookDialog } from "./dialogs";
 import { CalendarSettings } from "./settings";
 import type { CalendarAppointment, TCalendarView } from "./types";
@@ -65,61 +65,24 @@ export function DateNavigator({
   view: TCalendarView;
   appointments: CalendarAppointment[];
 }) {
-  const { selectedDate, setSelectedDate, cancelled, selectedPhysicianId } =
-    useCalendar();
+  const { selectedDate, setSelectedDate } = useCalendar();
 
   const month = format(selectedDate, "MMMM", { locale: ro });
   const year = selectedDate.getFullYear();
-  const breakdown = React.useMemo(
-    () =>
-      getAppointmentsBreakdown(
-        appointments,
-        // The same physician filter the drawn appointments already carry.
-        cancelled.filter(
-          (c) => selectedPhysicianId === "all" || c.physicianId === selectedPhysicianId,
-        ),
-        selectedDate,
-        view,
-      ),
-    [appointments, cancelled, selectedPhysicianId, selectedDate, view],
+  const count = React.useMemo(
+    () => getAppointmentsCount(appointments, selectedDate, view),
+    [appointments, selectedDate, view],
   );
-  const count = breakdown.total;
-  const parts = [
-    { n: breakdown.remaining, label: "rămase", className: "text-primary" },
-    { n: breakdown.completed, label: "finalizate", className: "text-muted-foreground" },
-    { n: breakdown.noShow, label: "neprezentate", className: "text-warning" },
-    { n: breakdown.cancelled, label: "anulate", className: "text-destructive" },
-    { n: breakdown.rescheduled, label: "mutate", className: "text-muted-foreground" },
-  ];
 
   return (
     <div className="space-y-0.5">
-      {/* One line: the date, the total, then what it is made of. Wraps only
-          on a phone, where one line cannot hold it. */}
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap sm:whitespace-nowrap">
+      <div className="flex items-center gap-2">
         <span className="text-lg font-semibold capitalize">
           {month} {year}
         </span>
         <Badge variant="outline" className="px-1.5">
           {count} {deLinker(count)}programări
         </Badge>
-        {/* What the total is made of. Rămase + finalizate + neprezentate add up
-            to it; anulate and mutate sit alongside (a cancelled appointment
-            is off the calendar, a moved one is counted in its status too). */}
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] uppercase tracking-[0.04em] sm:flex-nowrap">
-          {parts.map((p, i) => (
-            <span key={p.label} className="flex items-center gap-2">
-              {i > 0 && (
-                <span aria-hidden className="text-faint">
-                  ·
-                </span>
-              )}
-              <span className={p.n > 0 ? p.className : "text-faint"}>
-                {p.n} {p.label}
-              </span>
-            </span>
-          ))}
-        </span>
       </div>
 
       <div className="flex items-center gap-2">
