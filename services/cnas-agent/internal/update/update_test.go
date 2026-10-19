@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -110,6 +111,11 @@ func TestNewer(t *testing.T) {
 }
 
 func TestReplaceInPlace(t *testing.T) {
+	// The macOS/Linux mechanic (restart_unix.go). Windows cannot rename over
+	// an open file and uses SwapAndStart instead (restart_windows.go).
+	if runtime.GOOS == "windows" {
+		t.Skip("ReplaceInPlace is the unix mechanic; Windows uses SwapAndStart")
+	}
 	dir := t.TempDir()
 	exe := filepath.Join(dir, "cnas-agent")
 	os.WriteFile(exe, []byte("old"), 0o755)
