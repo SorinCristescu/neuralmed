@@ -1178,5 +1178,87 @@ export const signingCredential = tier1.table("signing_credential", {
   provenAt: timestamp("proven_at", { withTimezone: true }),
   supersedesId: uuid("supersedes_id").references((): AnyPgColumn => signingCredential.id),
   status: varchar("status", { length: 10 }).notNull().default("pending"),
+  // 0084: the workstation that proved possession of the key.
+  deviceId: uuid("device_id").references((): AnyPgColumn => agentDevice.id, {
+    onDelete: "set null",
+  }),
+  ...timestamps,
+});
+
+// NeuralMed agent workstations (0084, docs/cnas-agent-protocol.md). The device
+// identity is an Ed25519 PUBLIC key; nothing secret lives in these tables.
+export const agentDevice = tier1.table("agent_device", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  practiceId: uuid("practice_id")
+    .notNull()
+    .references(() => practices.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  platform: varchar("platform", { length: 10 }).notNull(),
+  publicKey: text("public_key").notNull().unique(),
+  agentVersion: varchar("agent_version", { length: 32 }),
+  status: varchar("status", { length: 10 }).notNull().default("active"),
+  pairedBy: uuid("paired_by").references(() => members.id, { onDelete: "set null" }),
+  revokedBy: uuid("revoked_by").references(() => members.id, { onDelete: "set null" }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+  online: boolean("online").notNull().default(false),
+  ...timestamps,
+});
+
+export const agentPairingCode = tier1.table("agent_pairing_code", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  practiceId: uuid("practice_id")
+    .notNull()
+    .references(() => practices.id, { onDelete: "cascade" }),
+  codeHash: char("code_hash", { length: 64 }).notNull().unique(),
+  createdBy: uuid("created_by").references(() => members.id, { onDelete: "set null" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  deviceId: uuid("device_id").references(() => agentDevice.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const agentDeviceCertificate = tier1.table(
+  "agent_device_certificate",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    deviceId: uuid("device_id")
+      .notNull()
+      .references(() => agentDevice.id, { onDelete: "cascade" }),
+    practiceId: uuid("practice_id")
+      .notNull()
+      .references(() => practices.id, { onDelete: "cascade" }),
+    thumbprintSha256: char("thumbprint_sha256", { length: 64 }).notNull(),
+    certificateDer: text("certificate_der").notNull(),
+    subject: text("subject").notNull(),
+    subjectCn: text("subject_cn"),
+    issuer: text("issuer").notNull(),
+    issuerCn: text("issuer_cn"),
+    serial: text("serial").notNull(),
+    validFrom: timestamp("valid_from", { withTimezone: true }).notNull(),
+    validTo: timestamp("valid_to", { withTimezone: true }).notNull(),
+    source: varchar("source", { length: 10 }).notNull(),
+    tokenLabel: text("token_label"),
+    seenAt: timestamp("seen_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique().on(t.deviceId, t.thumbprintSha256)],
+);
+
+export const agentJob = tier1.table("agent_job", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  practiceId: uuid("practice_id")
+    .notNull()
+    .references(() => practices.id, { onDelete: "cascade" }),
+  deviceId: uuid("device_id")
+    .notNull()
+    .references(() => agentDevice.id, { onDelete: "cascade" }),
+  requestedBy: uuid("requested_by").references(() => members.id, { onDelete: "set null" }),
+  kind: varchar("kind", { length: 20 }).notNull(),
+  payload: jsonb("payload").notNull().default({}),
+  status: varchar("status", { length: 12 }).notNull().default("pending"),
+  result: jsonb("result"),
+  errorCode: varchar("error_code", { length: 32 }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
   ...timestamps,
 });

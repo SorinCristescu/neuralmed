@@ -17,7 +17,8 @@ import { members, practices, signingCredential } from "@/lib/db/tier1/schema";
 //   2. a parafă for every physician
 //   3. a qualified certificate per physician, registered at the CAS on this CUI
 //   4. the CAS activation key for the software, entered in the local agent
-// Items 3–4 arrive with the agent (phase P1); the panel shows them as pending.
+// Item 3 is done per physician in Profil → Certificatul meu through a paired
+// workstation (0084); item 4 is entered in the agent itself.
 
 export type CnasSettings = {
   contracted: boolean;
@@ -25,6 +26,7 @@ export type CnasSettings = {
   physicians: { id: string; name: string; parafa: string | null }[];
   credentials: {
     id: string;
+    memberId: string | null;
     memberName: string | null;
     provider: string;
     credentialType: string;
@@ -53,6 +55,7 @@ export async function getCnasSettings(): Promise<CnasSettings | null> {
     db1
       .select({
         id: signingCredential.id,
+        memberId: signingCredential.memberId,
         memberName: members.displayName,
         provider: signingCredential.provider,
         credentialType: signingCredential.credentialType,
@@ -77,6 +80,7 @@ export async function getCnasSettings(): Promise<CnasSettings | null> {
       const reg = (c.registration ?? {}) as Record<string, { status?: string } | undefined>;
       return {
         id: c.id,
+        memberId: c.memberId,
         memberName: c.memberName,
         provider: c.provider,
         credentialType: c.credentialType,

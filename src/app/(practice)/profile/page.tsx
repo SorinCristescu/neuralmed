@@ -29,6 +29,7 @@ import {
   BillingSettings,
 } from "@/components/features/settings/panels";
 import { NotificationPrefsForm } from "@/components/features/notifications/NotificationPrefsForm";
+import { MyCertificateSection } from "@/components/features/user/MyCertificateSection";
 import { ParafaSection } from "@/components/features/user/ParafaSection";
 import { getMyAssistantConfig } from "@/features/assistant/server/configActions";
 import { getMyNotificationPrefs } from "@/features/notifications/server/prefsActions";
@@ -338,6 +339,7 @@ export default function ProfilePage() {
           </section>
 
           <ParafaSection />
+          <MyCertificateSection />
         </NMTabsContent>
 
         <NMTabsContent

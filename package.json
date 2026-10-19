@@ -15,6 +15,7 @@
     "twilio:sync": "node --env-file=.env.local --import tsx scripts/twilio-sync.ts",
     "backfill:user-accounts": "node --env-file=.env.local --import tsx scripts/backfill-user-accounts.ts",
     "voice:relay": "node --env-file=.env --import tsx services/voice-relay/index.ts",
+    "agent:hub": "node --env-file=.env --import tsx services/agent-hub/index.ts",
     "tunnel": "cloudflared tunnel --config config/cloudflared.yml run",
     "db:studio": "node --env-file=.env.local ./node_modules/drizzle-kit/bin.cjs studio"
   },

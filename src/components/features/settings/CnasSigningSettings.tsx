@@ -12,6 +12,7 @@ import {
   NMSelectValue,
 } from "@/components/nm/select";
 import { NMSwitch } from "@/components/nm/switch";
+import { AgentWorkstations } from "@/components/features/settings/AgentWorkstations";
 import { CNAS_CONTRACT_TYPES, type CnasDetails } from "@/features/cnas/details";
 import {
   getCnasSettings,
@@ -101,6 +102,8 @@ export function CnasSigningSettings() {
   const activeCredentials = settings.credentials.filter((c) =>
     ["active", "expiring"].includes(c.status),
   );
+  const withCertificate = new Set(activeCredentials.map((c) => c.memberId));
+  const missingCertificate = settings.physicians.filter((p) => !withCertificate.has(p.id));
 
   return (
     <div className="grid max-w-3xl gap-6">
@@ -135,12 +138,13 @@ export function CnasSigningSettings() {
             }
           />
           <ReadinessItem
-            done={
-              settings.physicians.length > 0 &&
-              activeCredentials.length >= settings.physicians.length
-            }
+            done={settings.physicians.length > 0 && missingCertificate.length === 0}
             title="Certificat calificat pentru fiecare medic"
-            detail="Fiecare medic cu contract CNAS are nevoie de un certificat calificat (token sau token virtual), înregistrat la casa de asigurări pe CUI-ul cabinetului. Certificatele se conectează prin programul NeuralMed instalat pe calculatorul din cabinet — disponibil în curând."
+            detail={
+              missingCertificate.length === 0 && settings.physicians.length > 0
+                ? "Toți medicii și-au conectat certificatul."
+                : `Fiecare medic cu contract CNAS are nevoie de un certificat calificat (token sau token virtual), înregistrat la casa de asigurări pe CUI-ul cabinetului. Medicul îl conectează din Profil → Certificatul meu, cu tokenul pus într-o stație de lucru de mai jos.${missingCertificate.length ? ` Lipsește la: ${missingCertificate.map((p) => p.name).join(", ")}.` : ""}`
+            }
           />
           <ReadinessItem
             done={false}
@@ -234,6 +238,8 @@ export function CnasSigningSettings() {
           </div>
         </form>
       </section>
+
+      <AgentWorkstations />
 
       <section className="grid gap-4 border border-border-muted bg-card p-6">
         <div className="grid gap-1">

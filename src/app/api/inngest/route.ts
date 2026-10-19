@@ -21,6 +21,7 @@ import { syncAnmdmr } from "@/inngest/sync-anmdmr";
 import { syncRcp } from "@/inngest/sync-rcp";
 import { syncLabSynevo, syncLabMedlife } from "@/inngest/sync-lab";
 import { extractLabDocument } from "@/inngest/extract-lab-document";
+import { signingCredentialExpiry } from "@/inngest/signing-credential-expiry";
 
 // Inngest serve endpoint. Requests are verified with INNGEST_SIGNING_KEY in
 // non-dev environments; every function file under src/inngest registers here.
@@ -48,5 +49,6 @@ export const { GET, POST, PUT } = serve({
     checkMedicinesStaleness,
     reconcileReceptionNumbersFn,
     extractLabDocument,
+    signingCredentialExpiry,
   ],
 });

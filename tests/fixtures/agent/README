@@ -1,0 +1,3 @@
+Self-signed TEST-ONLY certificates and keys for the agent protocol unit
+tests (tests/unit/agent-crypto.test.ts). Not trusted by anything; never use
+outside tests.
