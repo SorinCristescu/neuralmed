@@ -10,6 +10,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/asn1"
 	"math/big"
 	"os"
@@ -97,11 +98,14 @@ func TestSoftHSM(t *testing.T) {
 
 	for i, pub := range []crypto.PublicKey{rsaPub, ecPub} {
 		der := testpki.Cert("SOFTHSM "+string(rune('A'+i)), pub)
-		_, err := p.CreateObject(sh, []*pkcs11.Attribute{
+		parsed, err := x509.ParseCertificate(der)
+		must(t, err)
+		_, err = p.CreateObject(sh, []*pkcs11.Attribute{
 			pkcs11.NewAttribute(pkcs11.CKA_CLASS, pkcs11.CKO_CERTIFICATE),
 			pkcs11.NewAttribute(pkcs11.CKA_CERTIFICATE_TYPE, pkcs11.CKC_X_509),
 			pkcs11.NewAttribute(pkcs11.CKA_TOKEN, true),
 			pkcs11.NewAttribute(pkcs11.CKA_VALUE, der),
+			pkcs11.NewAttribute(pkcs11.CKA_SUBJECT, parsed.RawSubject),
 			pkcs11.NewAttribute(pkcs11.CKA_ID, []byte{byte(i + 1)}),
 		})
 		must(t, err)
