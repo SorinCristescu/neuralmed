@@ -4,6 +4,7 @@ import type {
   CalendarAppointment,
   CalendarPhysician,
   CalendarVisitType,
+  CancelledAppointment,
 } from "@/features/schedule/server/appointments";
 
 // Staff calendar types (TASK-048) — the big-calendar architecture
@@ -43,7 +44,12 @@ export const CHANNEL_LABEL_RO: Record<AppointmentChannel, string> = {
 };
 
 export type { AppointmentChannel, AppointmentStatus };
-export type { CalendarAppointment, CalendarPhysician, CalendarVisitType };
+export type {
+  CalendarAppointment,
+  CalendarPhysician,
+  CalendarVisitType,
+  CancelledAppointment,
+};
 
 export interface ICalendarCell {
   day: number;

@@ -67,6 +67,7 @@ export default async function AppointmentsPage({
           physicians={result.physicians}
           visitTypes={result.visitTypes}
           initialAppointments={result.appointments}
+          initialCancelled={result.cancelled}
           initialRange={{
             from: initialRange.from.toISOString(),
             to: initialRange.to.toISOString(),

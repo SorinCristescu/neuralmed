@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   confirmationAlert,
+  getAppointmentsBreakdown,
   getCalendarCells,
   getEventBlockStyle,
   getVisibleHours,
@@ -27,6 +28,7 @@ function appt(
     patientName: "P",
     patientRef: "r",
     patientPhone: null,
+    rescheduled: false,
     visitTypeId: "vt",
     visitTypeName: "V",
     status: "booked",
@@ -206,5 +208,22 @@ describe("confirmationAlert", () => {
       expect(confirmationAlert({ status, startsAt: start }, at("2026-10-19T09:45:00Z"))).toBeNull();
       expect(confirmationAlert({ status, startsAt: start }, at("2026-10-19T11:00:00Z"))).toBeNull();
     }
+  });
+});
+
+describe("getAppointmentsBreakdown", () => {
+  it("splits the period's total by outcome, with cancelled and moved alongside", () => {
+    const day = (h: number) => `2026-10-19T${String(h).padStart(2, "0")}:00:00`;
+    const list = [
+      { startsAt: day(9), status: "booked" as const, rescheduled: false },
+      { startsAt: day(10), status: "confirmed" as const, rescheduled: true },
+      { startsAt: day(11), status: "completed" as const, rescheduled: false },
+      { startsAt: day(12), status: "no_show" as const, rescheduled: true },
+      { startsAt: "2026-10-20T09:00:00", status: "booked" as const, rescheduled: false },
+    ];
+    const cancelled = [{ startsAt: day(13) }, { startsAt: "2026-10-21T09:00:00" }];
+    expect(
+      getAppointmentsBreakdown(list, cancelled, new Date(2026, 9, 19), "day"),
+    ).toEqual({ total: 4, remaining: 2, completed: 1, noShow: 1, cancelled: 1, rescheduled: 2 });
   });
 });

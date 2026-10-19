@@ -12,6 +12,7 @@ import type {
   CalendarAppointment,
   CalendarPhysician,
   CalendarVisitType,
+  CancelledAppointment,
   TBadgeVariant,
   TCalendarView,
   TVisibleHours,
@@ -116,6 +117,8 @@ interface ICalendarContext {
   physicians: CalendarPhysician[];
   visitTypes: CalendarVisitType[];
   appointments: CalendarAppointment[];
+  /** Cancelled appointments in the fetched range — for the header counts only. */
+  cancelled: CancelledAppointment[];
   loading: boolean;
   // Widen/refetch when (view, date) navigation leaves the fetched range.
   ensureRange: (view: TCalendarView, date: Date) => void;
@@ -132,12 +135,14 @@ export function CalendarProvider({
   physicians,
   visitTypes,
   initialAppointments,
+  initialCancelled = [],
   initialRange,
 }: {
   children: React.ReactNode;
   physicians: CalendarPhysician[];
   visitTypes: CalendarVisitType[];
   initialAppointments: CalendarAppointment[];
+  initialCancelled?: CancelledAppointment[];
   initialRange: { from: string; to: string };
 }) {
   const [selectedDate, setSelectedDateState] = React.useState(() => new Date());
@@ -146,6 +151,8 @@ export function CalendarProvider({
   >("all");
   const [appointments, setAppointments] =
     React.useState<CalendarAppointment[]>(initialAppointments);
+  const [cancelled, setCancelled] =
+    React.useState<CancelledAppointment[]>(initialCancelled);
   const [loading, setLoading] = React.useState(false);
 
   const [prefs, updatePrefs] = usePrefs();
@@ -196,6 +203,7 @@ export function CalendarProvider({
       if (result.ok) {
         fetchedRange.current = { from, to };
         setAppointments(result.appointments);
+        setCancelled(result.cancelled);
       } else {
         notify.error(result.error.message);
       }
@@ -323,6 +331,7 @@ export function CalendarProvider({
         physicians,
         visitTypes,
         appointments,
+        cancelled,
         loading,
         ensureRange,
         refresh,

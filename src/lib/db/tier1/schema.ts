@@ -621,6 +621,9 @@ export const appointments = tier1.table(
     channel: varchar("channel", { length: 15 }).notNull(),
     reminderT24SentAt: timestamp("reminder_t24_sent_at", { withTimezone: true }),
     reminderT2SentAt: timestamp("reminder_t2_sent_at", { withTimezone: true }),
+    // 0079: a move is recorded, not just applied — the calendar counts them.
+    rescheduledAt: timestamp("rescheduled_at", { withTimezone: true }),
+    rescheduleCount: integer("reschedule_count").notNull().default(0),
     ...timestamps,
   },
   (t) => [

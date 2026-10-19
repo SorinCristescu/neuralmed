@@ -230,6 +230,14 @@ describe("schedule booking (patient resolution + provenance)", () => {
     });
     expect(moved.ok).toBe(true);
 
+    // The move is recorded (0079), so the calendar can count it.
+    const [afterMove] = await db1
+      .select({ count: appointments.rescheduleCount, at: appointments.rescheduledAt })
+      .from(appointments)
+      .where(eq(appointments.id, booked.appointmentId));
+    expect(afterMove.count).toBe(1);
+    expect(afterMove.at).toBeTruthy();
+
     // A foreign practice can't touch it.
     const stranger: PracticeContext = {
       practiceId: randomUUID(),
@@ -298,6 +306,10 @@ describe("schedule booking (patient resolution + provenance)", () => {
       expect(
         after.ok &&
           !after.appointments.some((a) => a.id === booked.appointmentId),
+      ).toBe(true);
+      // …but is still reported for the header's "anulate" count.
+      expect(
+        after.ok && after.cancelled.some((c) => c.id === booked.appointmentId),
       ).toBe(true);
     }
   });

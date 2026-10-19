@@ -46,11 +46,19 @@ export type CalendarAppointment = {
   patientRef: string;
   /** For the reception's confirmation call; null when the record has none. */
   patientPhone: string | null;
+  /** Moved at least once since it was booked (0079). */
+  rescheduled: boolean;
   visitTypeId: string;
   visitTypeName: string;
   status: AppointmentStatus;
   channel: AppointmentChannel;
   physician: CalendarPhysician;
+};
+
+export type CancelledAppointment = {
+  id: string;
+  startsAt: string;
+  physicianId: string;
 };
 
 export type ScheduleFailure = {
@@ -129,6 +137,8 @@ export async function listCalendarDataForContext(
       physicians: CalendarPhysician[];
       visitTypes: CalendarVisitType[];
       appointments: CalendarAppointment[];
+      /** Cancelled appointments in the window — counted, never drawn. */
+      cancelled: CancelledAppointment[];
     }
   | ScheduleFailure
 > {
@@ -180,6 +190,7 @@ export async function listCalendarDataForContext(
       status: appointments.status,
       channel: appointments.channel,
       visitTypeName: visitTypes.name,
+      rescheduleCount: appointments.rescheduleCount,
     })
     .from(appointments)
     .innerJoin(visitTypes, eq(visitTypes.id, appointments.visitTypeId))
@@ -192,6 +203,23 @@ export async function listCalendarDataForContext(
       ),
     )
     .orderBy(appointments.startsAt)
+    .limit(5000);
+
+  const cancelledRows = await db1
+    .select({
+      id: appointments.id,
+      startsAt: appointments.startsAt,
+      physicianId: appointments.physicianId,
+    })
+    .from(appointments)
+    .where(
+      and(
+        eq(appointments.practiceId, ctx.practiceId),
+        sql`${appointments.startsAt} < ${to.toISOString()}`,
+        sql`${appointments.endsAt} > ${from.toISOString()}`,
+        eq(appointments.status, "cancelled"),
+      ),
+    )
     .limit(5000);
 
   // Patient display names: ONE audited tier2 read for the whole batch. RLS
@@ -228,6 +256,7 @@ export async function listCalendarDataForContext(
       patientName: nameByRef.get(r.patientRef) ?? "Pacient",
       patientRef: r.patientRef,
       patientPhone: phoneByRef.get(r.patientRef) ?? null,
+      rescheduled: r.rescheduleCount > 0,
       visitTypeId: r.visitTypeId,
       visitTypeName: r.visitTypeName,
       status: r.status as AppointmentStatus,
@@ -237,6 +266,11 @@ export async function listCalendarDataForContext(
         name: "Medic",
         specialty: null,
       },
+    })),
+    cancelled: cancelledRows.map((c) => ({
+      id: c.id,
+      startsAt: new Date(c.startsAt).toISOString(),
+      physicianId: c.physicianId,
     })),
   };
 }
@@ -614,7 +648,13 @@ export async function rescheduleAppointmentForContext(
   try {
     await db1
       .update(appointments)
-      .set({ startsAt, endsAt, physicianId })
+      .set({
+        startsAt,
+        endsAt,
+        physicianId,
+        rescheduledAt: new Date(),
+        rescheduleCount: sql`${appointments.rescheduleCount} + 1`,
+      })
       .where(
         and(
           eq(appointments.id, params.appointmentId),

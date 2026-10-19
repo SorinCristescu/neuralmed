@@ -380,3 +380,44 @@ export function confirmationAlertClass(alert: ConfirmationAlert): string {
       ? "nm-confirm-missed"
       : "";
 }
+
+// ── Header breakdown ───────────────────────────────────────────────────────
+// What the period's total is made of. remaining + completed + noShow = total
+// (the live appointments the calendar draws); cancelled sit outside the total
+// because a cancelled appointment is no longer on the calendar; rescheduled
+// is a property, not a status — a moved appointment is also counted in one of
+// the three.
+export type AppointmentsBreakdown = {
+  total: number;
+  remaining: number;
+  completed: number;
+  noShow: number;
+  cancelled: number;
+  rescheduled: number;
+};
+
+const PERIOD_MATCH: Record<TCalendarView, (a: Date, b: Date) => boolean> = {
+  agenda: isSameMonth,
+  year: isSameYear,
+  day: isSameDay,
+  week: (a, b) => isSameWeek(a, b, WEEK_OPTS),
+  month: isSameMonth,
+};
+
+export function getAppointmentsBreakdown(
+  appointments: Pick<CalendarAppointment, "startsAt" | "status" | "rescheduled">[],
+  cancelled: { startsAt: string }[],
+  date: Date,
+  view: TCalendarView,
+): AppointmentsBreakdown {
+  const inPeriod = (iso: string) => PERIOD_MATCH[view](parseISO(iso), date);
+  const live = appointments.filter((a) => inPeriod(a.startsAt));
+  return {
+    total: live.length,
+    remaining: live.filter((a) => a.status === "booked" || a.status === "confirmed").length,
+    completed: live.filter((a) => a.status === "completed").length,
+    noShow: live.filter((a) => a.status === "no_show").length,
+    cancelled: cancelled.filter((c) => inPeriod(c.startsAt)).length,
+    rescheduled: live.filter((a) => a.rescheduled).length,
+  };
+}
