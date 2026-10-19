@@ -1,9 +1,14 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 
 import type { PracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
-import { formTemplates, formTemplateVersions, visitTypes } from "@/lib/db/tier1/schema";
+import {
+  appointments,
+  formTemplates,
+  formTemplateVersions,
+  visitTypes,
+} from "@/lib/db/tier1/schema";
 import { readNoteFields } from "@/features/scribe/server/note-fields";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
 import { requireTier } from "@/lib/auth/requireTier";
@@ -360,8 +365,8 @@ export async function endVisitForContext(
         update tier2.visits
         set status = 'ended', ended_at = now()
         where id = ${params.visitId} and status = 'in_progress'
-        returning id
-      `)) as unknown as { id: string }[],
+        returning id, appointment_id
+      `)) as unknown as { id: string; appointment_id: string | null }[],
   );
   if (updated.length === 0) {
     return failure(
@@ -404,6 +409,30 @@ export async function endVisitForContext(
         `),
     );
     throw err;
+  }
+
+  // The consultation took place: close the appointment it was started from,
+  // so the record stops offering "Începe consultația" and the calendar shows
+  // it as finalized. Best-effort — the visit is already in the pipeline, and
+  // a stale appointment status must not fail the end-visit action.
+  const appointmentId = updated[0].appointment_id;
+  if (appointmentId) {
+    await db1
+      .update(appointments)
+      .set({ status: "completed", updatedAt: new Date() })
+      .where(
+        and(
+          eq(appointments.id, appointmentId),
+          eq(appointments.practiceId, ctx.practiceId),
+          inArray(appointments.status, ["booked", "confirmed"]),
+        ),
+      )
+      .catch((err: unknown) =>
+        console.error(
+          `[capture] could not complete appointment ${appointmentId}:`,
+          err instanceof Error ? err.message : err,
+        ),
+      );
   }
 
   return { ok: true };

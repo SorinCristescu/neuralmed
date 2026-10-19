@@ -389,6 +389,13 @@ describe("scribe capture (consent gate + version snapshot)", () => {
 
     // Tidy: end it so only firstVisitId stays in_progress for later tests.
     await endVisitForContext(ctx(), { visitId: started.visitId }, async () => {});
+
+    // Ending the consultation closes the appointment it was started from.
+    const [closed] = await db1
+      .select({ status: appointments.status })
+      .from(appointments)
+      .where(eq(appointments.id, appt.id));
+    expect(closed.status).toBe("completed");
   });
 
   it("ABORT (0077): deletes the audio, closes as aborted, and nothing can follow it", async () => {
