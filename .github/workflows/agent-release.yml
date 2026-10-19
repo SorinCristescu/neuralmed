@@ -191,7 +191,7 @@ jobs:
 
       - name: Build setup (signed with the PFX when the secrets exist)
         run: |
-          ./$env:AGENT_DIR/packaging/windows/build-setup.ps1 -Version $env:VERSION -Exe dist\cnas-agent.exe -OutDir dist\out -Iscc $env:ISCC
+          & "./$env:AGENT_DIR/packaging/windows/build-setup.ps1" -Version $env:VERSION -Exe dist\cnas-agent.exe -OutDir dist\out -Iscc $env:ISCC
 
       - name: Sign setup (Azure Trusted Signing)
         if: env.WINDOWS_CERTIFICATE_PFX == '' && env.WINDOWS_AZURE_CLIENT_SECRET != ''

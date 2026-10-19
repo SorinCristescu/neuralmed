@@ -1,4 +1,4 @@
-; NeuralMed Agent — per-user Inno Setup installer (docs/cnas-agent-protocol.md §9.5).
+﻿; NeuralMed Agent — per-user Inno Setup installer (docs/cnas-agent-protocol.md §9.5).
 ;
 ; Build (build-setup.ps1 does this):
 ;   iscc /DAppVersion=0.2.0 /DSourceExe=C:\path\cnas-agent.exe /O<outdir> neuralmed-agent.iss
