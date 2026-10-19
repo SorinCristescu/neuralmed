@@ -1,15 +1,17 @@
-import { createElement } from "react";
-
-import { renderToBuffer, type DocumentProps } from "@react-pdf/renderer";
 import { z } from "zod";
 
-import { getReferralForPdfForContext } from "@/features/documents/server/referral";
+import { issueReferralForContext } from "@/features/documents/server/referral-issue";
+import { getLabDocumentForContext } from "@/features/lab/server/documents";
 import { isPhysician } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
-import { ReferralPdf } from "@/lib/pdf/referral";
 
-// Referral-letter PDF (TASK-088). Physician-owned, CONFIRMED letters only —
-// a foreign or draft id resolves to zero rows → 404.
+// Referral-letter PDF (TASK-088). Physician-owned letters only — a foreign or
+// draft id resolves to zero rows → 404.
+//
+// Serves the ARCHIVED copy (0083): the letter is issued — rendered once,
+// hashed, signature recorded — on confirmation. A letter confirmed before that
+// existed is issued on its first download, so every PDF a patient holds is
+// one the record can reproduce byte for byte.
 
 export async function GET(
   _req: Request,
@@ -22,13 +24,13 @@ export async function GET(
   const ctx = await getPracticeContext();
   if (!isPhysician(ctx)) return new Response("Not found", { status: 404 });
 
-  const result = await getReferralForPdfForContext(ctx, { referralId: id });
-  if (!result.ok) return new Response("Not found", { status: 404 });
+  const issued = await issueReferralForContext(ctx, { referralId: id });
+  if (!issued.ok) return new Response(issued.message, { status: 404 });
 
-  const pdf = await renderToBuffer(
-    createElement(ReferralPdf, { data: result.data }) as React.ReactElement<DocumentProps>,
-  );
-  return new Response(new Uint8Array(pdf), {
+  const doc = await getLabDocumentForContext(ctx, { documentId: issued.documentId });
+  if (!doc) return new Response("Not found", { status: 404 });
+
+  return new Response(new Uint8Array(doc.bytes), {
     headers: {
       "Content-Type": "application/pdf",
       "Content-Disposition": `inline; filename="trimitere-${id.slice(0, 8)}.pdf"`,

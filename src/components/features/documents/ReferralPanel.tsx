@@ -102,11 +102,11 @@ export function ReferralPanel({
             <li key={r.id} className="flex items-center justify-between text-sm">
               <span>
                 {r.recipient}
-                {r.status !== "confirmed" && (
+                {r.status === "draft" && (
                   <span className="text-faint"> · schiță neconfirmată</span>
                 )}
               </span>
-              {r.status === "confirmed" && (
+              {(r.status === "confirmed" || r.status === "issued") && (
                 <a
                   href={`/referrals/${r.id}/pdf`}
                   target="_blank"

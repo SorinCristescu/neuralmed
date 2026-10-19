@@ -1155,3 +1155,28 @@ export const terminologyUncoded = tier1.table("terminology_uncoded", {
   firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+// Qualified certificates registered by a practice (0082). Metadata only —
+// never key material, PINs or passwords (brief §6.1).
+export const signingCredential = tier1.table("signing_credential", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  practiceId: uuid("practice_id")
+    .notNull()
+    .references(() => practices.id, { onDelete: "cascade" }),
+  memberId: uuid("member_id").references(() => members.id, { onDelete: "set null" }),
+  purposes: text("purposes").array().notNull().default(sql`'{}'::text[]`),
+  provider: varchar("provider", { length: 20 }).notNull(),
+  credentialType: varchar("credential_type", { length: 10 }).notNull(),
+  externalCredentialId: text("external_credential_id"),
+  thumbprintSha256: varchar("thumbprint_sha256", { length: 64 }),
+  certificateSerial: text("certificate_serial"),
+  certificateSubject: text("certificate_subject"),
+  issuer: text("issuer"),
+  validFrom: date("valid_from"),
+  validTo: date("valid_to"),
+  cnasRegistration: jsonb("cnas_registration").notNull().default({}),
+  provenAt: timestamp("proven_at", { withTimezone: true }),
+  supersedesId: uuid("supersedes_id").references((): AnyPgColumn => signingCredential.id),
+  status: varchar("status", { length: 10 }).notNull().default("pending"),
+  ...timestamps,
+});

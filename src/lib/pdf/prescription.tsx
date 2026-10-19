@@ -51,6 +51,7 @@ export function PrescriptionPdf({ data }: { data: PrescriptionPdfData }) {
           <View style={styles.metaBlock}>
             <Text style={styles.label}>Medic</Text>
             <Text style={styles.value}>{data.physicianName}</Text>
+            {data.parafa && <Text style={styles.sub}>Cod parafă: {data.parafa}</Text>}
           </View>
           <View style={styles.metaBlock}>
             <Text style={styles.label}>Data</Text>

@@ -18,6 +18,7 @@ import {
   draftReferralForContext,
   listReferralsForContext,
 } from "@/features/documents/server/referral";
+import { issueReferralForContext } from "@/features/documents/server/referral-issue";
 import { isPhysician } from "@/lib/auth/capabilities";
 import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
 
@@ -69,6 +70,10 @@ export async function confirmReferral(input: z.infer<typeof confirmSchema>) {
 
   const result = await confirmReferralForContext(ctx, parsed.data);
   if (!result.ok) return fail(result.error.code, result.error.message);
+  // Confirming issues the letter: the PDF is frozen now, not at download.
+  // A failure here leaves it confirmed; the PDF route issues it on first open.
+  const issued = await issueReferralForContext(ctx, { referralId: parsed.data.referralId });
+  if (!issued.ok) console.error("referral issue after confirm failed", issued.message);
   return { ok: true as const, data: {} };
 }
 

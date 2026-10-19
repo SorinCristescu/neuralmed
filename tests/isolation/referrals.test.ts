@@ -74,6 +74,9 @@ describe("referral letters", () => {
         role: "physician",
         displayName: "Dr. Trimitere",
         specialty: "cardiologie",
+        // 0083: confirming freezes the parafă onto the letter, so a physician
+        // without one cannot confirm (document-signature.test.ts covers that).
+        parafa: "C54321",
       })
       .returning({ id: members.id });
     drId = dr.id;
@@ -202,6 +205,7 @@ describe("referral letters", () => {
       expect(pdf.data.patientName).toBe("Nume Confidențial");
       expect(pdf.data.practiceName).toBe("Cabinet Test Trimiteri");
       expect(pdf.data.physicianName).toBe("Dr. Trimitere");
+      expect(pdf.data.parafa).toBe("C54321");
     }
   });
 });

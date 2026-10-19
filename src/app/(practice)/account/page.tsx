@@ -20,6 +20,7 @@ import {
   getTriageSettings,
 } from "@/features/reception/server/actions";
 import { readClerkError } from "@/components/features/org/create-cabinet-form";
+import { CnasSigningSettings } from "@/components/features/settings/CnasSigningSettings";
 import { DeclarePhysicianDialog } from "@/components/features/org/DeclarePhysicianDialog";
 import { NMButton } from "@/components/nm/button";
 import { NMCombobox } from "@/components/nm/combobox";
@@ -91,6 +92,7 @@ const TAB_LABELS: Record<string, string> = {
   membri: "Membri",
   receptie: "Recepție",
   facturi: "Facturi",
+  cnas: "CNAS și semnătură",
 };
 
 type Invoices = Extract<Awaited<ReturnType<typeof getInvoices>>, { ok: true }>;
@@ -763,6 +765,9 @@ export default function OrganizationPage() {
             {invoices && (
               <NMTabsTrigger value="facturi">Facturi</NMTabsTrigger>
             )}
+            {canManage && (
+              <NMTabsTrigger value="cnas">CNAS și semnătură</NMTabsTrigger>
+            )}
           </NMTabsList>
         </div>
 
@@ -1074,6 +1079,12 @@ export default function OrganizationPage() {
             className="flex flex-col gap-6 p-8 pt-6"
           >
             <InvoicingSettings invoices={invoices} unbilled={unbilled} />
+          </NMTabsContent>
+        )}
+
+        {canManage && (
+          <NMTabsContent value="cnas" className="flex flex-col gap-6 p-8 pt-6">
+            <CnasSigningSettings />
           </NMTabsContent>
         )}
       </NMTabs>

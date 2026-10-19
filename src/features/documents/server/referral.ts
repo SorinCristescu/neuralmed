@@ -197,6 +197,20 @@ export async function confirmReferralForContext(
   const body = params.body.trim();
   if (!body) return failure("VALIDATION", "Scrisoarea nu poate fi goală.");
 
+  // The parafă is frozen on the letter at confirmation (0083, brief §6.5), so
+  // a letter cannot be confirmed by a physician who has not entered one.
+  const me = await db1.query.members.findFirst({
+    where: (m, { eq: is }) => is(m.id, ctx.memberId),
+    columns: { parafa: true },
+  });
+  const parafa = me?.parafa?.trim();
+  if (!parafa) {
+    return failure(
+      "VALIDATION",
+      "Completați codul de parafă în Profil → Date personale înainte de a confirma scrisoarea.",
+    );
+  }
+
   const updated = await runWithAuditedPracticeContext(
     ctx,
     {
@@ -208,7 +222,8 @@ export async function confirmReferralForContext(
       (await tx.execute(sql`
         update tier2.referral_letters
         set body = ${body}, recipient = ${params.recipient},
-            status = 'confirmed', confirmed_at = now()
+            status = 'confirmed', confirmed_at = now(),
+            signer_parafa = ${parafa}
         where id = ${params.referralId}
           and physician_id = ${ctx.memberId}
           and status = 'draft'
@@ -269,17 +284,29 @@ export type ReferralPdfData = {
   practiceAddress: string | null;
   physicianName: string;
   physicianSpecialty: string | null;
+  /** Frozen at confirmation; the profile value only for letters confirmed before 0083. */
+  parafa: string | null;
   patientName: string;
   recipient: string;
   body: string;
   confirmedAt: string;
 };
 
+/** Where the letter stands, beside its PDF data. */
+export type ReferralPdfSource = {
+  data: ReferralPdfData;
+  status: "confirmed" | "issued";
+  /** tier2.lab_documents id of the archived PDF, once issued. */
+  documentId: string | null;
+  patientId: string;
+  visitId: string | null;
+};
+
 export async function getReferralForPdfForContext(
   ctx: PracticeContext,
   params: { referralId: string },
 ): Promise<
-  { ok: true; data: ReferralPdfData } | { ok: false; error: ReferralFailure }
+  ({ ok: true } & ReferralPdfSource) | { ok: false; error: ReferralFailure }
 > {
   const rows = await runWithAuditedPracticeContext(
     ctx,
@@ -290,16 +317,22 @@ export async function getReferralForPdfForContext(
     },
     async (tx) =>
       (await tx.execute(sql`
-        select r.recipient, r.body, r.confirmed_at, p.full_name
+        select r.recipient, r.body, r.confirmed_at, r.status, r.document_id,
+               r.signer_parafa, r.patient_id, r.visit_id, p.full_name
         from tier2.referral_letters r
         join tier2.patients p on p.id = r.patient_id
         where r.id = ${params.referralId}
           and r.physician_id = ${ctx.memberId}
-          and r.status = 'confirmed'
+          and r.status in ('confirmed', 'issued')
       `)) as unknown as {
         recipient: string;
         body: string;
         confirmed_at: string | Date;
+        status: "confirmed" | "issued";
+        document_id: string | null;
+        signer_parafa: string | null;
+        patient_id: string;
+        visit_id: string | null;
         full_name: string;
       }[],
   );
@@ -314,7 +347,7 @@ export async function getReferralForPdfForContext(
   });
   const physician = await db1.query.members.findFirst({
     where: (m, { eq: is }) => is(m.id, ctx.memberId),
-    columns: { displayName: true, specialty: true },
+    columns: { displayName: true, specialty: true, parafa: true },
   });
 
   const address = [practice?.addressLine, practice?.city, practice?.county]
@@ -322,11 +355,16 @@ export async function getReferralForPdfForContext(
     .join(", ");
   return {
     ok: true,
+    status: r.status,
+    documentId: r.document_id,
+    patientId: r.patient_id,
+    visitId: r.visit_id,
     data: {
       practiceName: practice?.name ?? "",
       practiceAddress: address || null,
       physicianName: physician?.displayName ?? "",
       physicianSpecialty: physician?.specialty ?? null,
+      parafa: r.signer_parafa ?? physician?.parafa ?? null,
       patientName: r.full_name,
       recipient: r.recipient,
       body: r.body,

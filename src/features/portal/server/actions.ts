@@ -185,6 +185,8 @@ export async function getPortalRecord(): Promise<PortalRecord | null> {
 export type PrescriptionPdfData = {
   practiceName: string;
   physicianName: string;
+  /** Frozen on the prescription (0083); the profile value for older rows. */
+  parafa: string | null;
   patientName: string;
   date: string; // ISO
   lines: PortalPrescription["lines"];
@@ -207,11 +209,14 @@ export async function getPrescriptionForPdf(
     },
     async (tx, patient) => {
       const rows = (await tx.execute(sql`
-        select id, practice_id, physician_id, created_at
+        select id, practice_id, physician_id, created_at, signer_parafa
         from tier2.prescriptions
         where id = ${prescriptionId} and patient_id = ${patient.id}
         limit 1
-      `)) as unknown as (PrescriptionRow & { physician_id: string })[];
+      `)) as unknown as (PrescriptionRow & {
+        physician_id: string;
+        signer_parafa: string | null;
+      })[];
       if (!rows[0]) return null;
       const lines = await readPrescriptionLines(tx, [rows[0].id]);
       return { row: rows[0], lines: lines.get(rows[0].id) ?? [], patient };
@@ -225,13 +230,14 @@ export async function getPrescriptionForPdf(
       .from(practices)
       .where(inArray(practices.id, [data.row.practice_id])),
     db1
-      .select({ name: members.displayName })
+      .select({ name: members.displayName, parafa: members.parafa })
       .from(members)
       .where(inArray(members.id, [data.row.physician_id])),
   ]);
   return {
     practiceName: practice?.name ?? "Cabinet medical",
     physicianName: physician?.name ?? "Medic",
+    parafa: data.row.signer_parafa ?? physician?.parafa ?? null,
     patientName: data.patient.fullName,
     date: new Date(data.row.created_at).toISOString(),
     lines: data.lines,

@@ -76,6 +76,7 @@ export function ReferralPdf({ data }: { data: ReferralPdfData }) {
             {data.physicianSpecialty && (
               <Text style={styles.sub}>{data.physicianSpecialty}</Text>
             )}
+            {data.parafa && <Text style={styles.sub}>Cod parafă: {data.parafa}</Text>}
             <Text style={styles.sub}>Semnătură și parafă</Text>
           </View>
         </View>

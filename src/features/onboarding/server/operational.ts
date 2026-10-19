@@ -251,12 +251,23 @@ export async function saveCnas(params: z.infer<typeof cnasSchema>) {
   const ctx = await requireAdmin();
   if (!ctx) return fail("FORBIDDEN", "Doar administratorul configurează CNAS.");
 
+  // Merge, don't overwrite: Setări → CNAS și semnătură stores more keys in
+  // the same JSON (features/cnas/details.ts) than onboarding asks for.
+  const current = await db1.query.practices.findFirst({
+    where: eq(practices.id, ctx.practiceId),
+    columns: { cnasDetails: true },
+  });
+  const existing = (current?.cnasDetails ?? {}) as Record<string, unknown>;
   await db1
     .update(practices)
     .set({
       cnasContracted: parsed.data.contracted,
       cnasDetails: parsed.data.contracted
-        ? { contractNumber: parsed.data.contractNumber ?? "", cui: parsed.data.cui ?? "" }
+        ? {
+            ...existing,
+            contractNumber: parsed.data.contractNumber ?? "",
+            cui: parsed.data.cui ?? "",
+          }
         : null,
     })
     .where(eq(practices.id, ctx.practiceId));

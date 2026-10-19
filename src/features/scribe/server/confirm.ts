@@ -1,9 +1,9 @@
-import { inArray, sql, type SQL } from "drizzle-orm";
+import { eq, inArray, sql, type SQL } from "drizzle-orm";
 
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedPracticeContext, type Tier2Tx } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
-import { icd10Codes } from "@/lib/db/tier1/schema";
+import { icd10Codes, members } from "@/lib/db/tier1/schema";
 import type { FormField, FormSchema } from "@/features/forms/schema";
 import type {
   Icd10Selection,
@@ -212,6 +212,14 @@ export async function writeCodedRecord(
   // ICD-10) and embed the point-in-time price/reimbursement snapshot resolved
   // at the visit date (§3). tier1 reads only — no PHI leaves.
   const rows = await buildPrescriptionRows(params.prescriptionLines, params.visitDate);
+  // The parafă is frozen on the prescription (0083): the row is immutable, and
+  // a later profile change must not alter who the record says prescribed.
+  const [me] = await db1
+    .select({ parafa: members.parafa })
+    .from(members)
+    .where(eq(members.id, ctx.memberId))
+    .limit(1);
+  const signerParafa = me?.parafa?.trim() || null;
   // `kind` is left at its 'simple' default DELIBERATELY. Whether a
   // prescription is issued on the compensated regime is an administrative
   // decision the physician makes, not something to infer from the fact that
@@ -220,12 +228,12 @@ export async function writeCodedRecord(
   const rxRows = (await tx.execute(sql`
     insert into tier2.prescriptions
       (note_id, visit_id, practice_id, physician_id, patient_id,
-       issued_at, confirmed_by, confirmed_at)
+       issued_at, confirmed_by, confirmed_at, signer_parafa)
     values
       (${noteId}, ${params.visitId}, ${ctx.practiceId}, ${ctx.memberId},
        ${patientId},
        ${confirmedAt}::timestamptz, ${ctx.memberId},
-       ${confirmedAt}::timestamptz)
+       ${confirmedAt}::timestamptz, ${signerParafa})
     returning id
   `)) as unknown as { id: string }[];
 
