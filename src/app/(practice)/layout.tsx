@@ -16,6 +16,11 @@ import {
   isPhysician,
 } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
+import { DemoBanner } from "@/components/features/demo/DemoBanner";
+import { DemoNoAccess, DemoPreparing } from "@/components/features/demo/DemoScreens";
+import { DemoAccessError, DemoPreparingError } from "@/lib/demo/cabinet";
+import { isDemo } from "@/lib/demo/mode";
+import { DEMO_PERSONA_COOKIE, personaByKey } from "@/lib/demo/personas";
 
 // Navigation is capability-driven, not role-driven, so a member who is both an
 // admin and a doctor sees the union of both. Capabilities come from the DB
@@ -43,12 +48,23 @@ export default async function PracticeLayout({
   const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
 
   // No active practice yet: the dashboard renders the org-onboarding flow
-  // full-screen — no sidebar.
-  if (!orgId) {
+  // full-screen — no sidebar. (The demo deployment resolves a cabinet for
+  // staff and prospects without an organization; see below.)
+  if (!orgId && !isDemo()) {
     return children;
   }
 
-  const ctx = await getPracticeContext();
+  // Demo deployment: the cabinet may still be seeding, or the visitor may
+  // have no demo cabinet at all (docs/plans/cabinet-demo.md).
+  let ctx;
+  try {
+    ctx = await getPracticeContext();
+  } catch (err) {
+    if (err instanceof DemoPreparingError) return <DemoPreparing />;
+    if (err instanceof DemoAccessError) return <DemoNoAccess />;
+    throw err;
+  }
+  const demoPersona = isDemo() ? personaByKey(cookieStore.get(DEMO_PERSONA_COOKIE)?.value).key : null;
   const caps: NavCaps = {
     clinical: canClinical(ctx),
     manage: canManage(ctx),
@@ -81,6 +97,7 @@ export default async function PracticeLayout({
             key={ctx.practiceId}
             className="flex h-svh min-w-0 flex-1 flex-col overflow-hidden"
           >
+            {demoPersona && <DemoBanner active={demoPersona} />}
             <Topbar />
             <ParafaMissingBanner ctx={ctx} />
             {children}

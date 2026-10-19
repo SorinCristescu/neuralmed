@@ -1,3 +1,4 @@
+import { OpenDemoLink } from "@/components/features/demo/OpenDemoLink";
 import Image from "next/image";
 
 import { PlatformSidebarNav } from "@/components/features/platform-nav/PlatformSidebarNav";
@@ -37,6 +38,7 @@ export function PlatformSidebar({ caps }: { caps: PlatformCaps }) {
         <PlatformSidebarNav caps={caps} />
       </SidebarContent>
       <SidebarFooter className="px-2 group-data-[collapsible=icon]:px-1">
+        <OpenDemoLink variant="platform" />
         <UserCard />
       </SidebarFooter>
     </SidebarRoot>

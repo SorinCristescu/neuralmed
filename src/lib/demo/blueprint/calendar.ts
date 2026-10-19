@@ -1,0 +1,338 @@
+import { addDays, isWorkday, minutesOf, timeOf } from "@/lib/demo/blueprint/dates";
+import type { Prng } from "@/lib/demo/blueprint/prng";
+import type { DemoAt, DemoPhysicianKey } from "@/lib/demo/blueprint/types";
+
+// The demo calendar: visit types, working hours and appointments.
+//
+//   - Mon–Fri 08:00–16:00 for both physicians (tier1.member_availability);
+//   - the previous working day (history: where the two draft_ready visits
+//     sit) and today + the next 9 days, filled to about FILL of each
+//     physician's grid;
+//   - before "now": completed (or confirmed when it is still running) —
+//     never `booked` in the past; after "now": booked/confirmed, a few
+//     cancelled further out;
+//   - no physician double-booked (the GiST exclusion constraint), no patient
+//     twice on the same day.
+
+export const WORK_START = "08:00";
+export const WORK_END = "16:00";
+export const FILL = 0.7;
+
+/** Grid step per physician: cardiology 30 min, family medicine 20 min. */
+export const GRID_MIN: Record<DemoPhysicianKey, number> = { owner: 30, doctor: 20 };
+
+export type VisitTypeKey =
+  | "cardio_consult"
+  | "cardio_control"
+  | "cardio_echo"
+  | "cardio_stress"
+  | "mf_consult"
+  | "mf_chronic"
+  | "mf_vaccine";
+
+export type DemoVisitType = {
+  key: VisitTypeKey;
+  physician: DemoPhysicianKey;
+  name: string;
+  /** tier1.specialty code. */
+  specialty: string;
+  durationMin: number;
+  priceCents: number;
+};
+
+export const VISIT_TYPES: DemoVisitType[] = [
+  { key: "cardio_consult", physician: "owner", name: "Consultație cardiologie", specialty: "cardiologie", durationMin: 30, priceCents: 30000 },
+  { key: "cardio_control", physician: "owner", name: "Control cardiologie", specialty: "cardiologie", durationMin: 20, priceCents: 20000 },
+  { key: "cardio_echo", physician: "owner", name: "Ecocardiografie", specialty: "cardiologie", durationMin: 30, priceCents: 35000 },
+  { key: "cardio_stress", physician: "owner", name: "Test de efort EKG", specialty: "cardiologie", durationMin: 60, priceCents: 40000 },
+  { key: "mf_consult", physician: "doctor", name: "Consultație medicină de familie", specialty: "medicina_familie", durationMin: 20, priceCents: 15000 },
+  { key: "mf_chronic", physician: "doctor", name: "Control boli cronice", specialty: "medicina_familie", durationMin: 20, priceCents: 10000 },
+  { key: "mf_vaccine", physician: "doctor", name: "Vaccinare și bilanț", specialty: "medicina_familie", durationMin: 20, priceCents: 8000 },
+];
+
+export const visitType = (key: VisitTypeKey): DemoVisitType => {
+  const vt = VISIT_TYPES.find((v) => v.key === key);
+  if (!vt) throw new Error(`unknown visit type ${key}`);
+  return vt;
+};
+
+export type AppointmentStatus = "booked" | "confirmed" | "completed" | "no_show" | "cancelled";
+export type AppointmentChannel = "whatsapp" | "phone_ai" | "staff" | "portal";
+
+/** Who the appointment is for: a documented patient (by key) or an agenda one. */
+export type PatientRef = { kind: "profile"; key: string } | { kind: "agenda"; index: number };
+
+export type BlueprintAppointment = {
+  /** Stable handle the seeder maps to the inserted id. */
+  ref: string;
+  physician: DemoPhysicianKey;
+  patient: PatientRef;
+  at: DemoAt;
+  durationMin: number;
+  visitType: VisitTypeKey;
+  status: AppointmentStatus;
+  channel: AppointmentChannel;
+};
+
+const refKey = (p: PatientRef) => (p.kind === "profile" ? p.key : `a${p.index}`);
+
+/** Occupancy of one physician on one day + who is booked that day. */
+class Ledger {
+  private busy = new Map<string, [number, number][]>();
+  private patientDays = new Set<string>();
+  private patientCount = new Map<string, number>();
+  readonly appointments: BlueprintAppointment[] = [];
+
+  free(physician: DemoPhysicianKey, day: number, start: number, duration: number): boolean {
+    const list = this.busy.get(`${physician}|${day}`) ?? [];
+    return list.every(([s, e]) => start + duration <= s || start >= e);
+  }
+
+  patientFree(p: PatientRef, day: number): boolean {
+    return !this.patientDays.has(`${refKey(p)}|${day}`);
+  }
+
+  count(p: PatientRef): number {
+    return this.patientCount.get(refKey(p)) ?? 0;
+  }
+
+  add(a: BlueprintAppointment): void {
+    const k = `${a.physician}|${a.at.day}`;
+    const start = minutesOf(a.at.time);
+    // A cancelled slot does not hold the physician (the exclusion constraint
+    // ignores cancelled rows) — but it is still that patient's day.
+    if (a.status !== "cancelled") {
+      this.busy.set(k, [...(this.busy.get(k) ?? []), [start, start + a.durationMin]]);
+    }
+    this.patientDays.add(`${refKey(a.patient)}|${a.at.day}`);
+    this.patientCount.set(refKey(a.patient), this.count(a.patient) + 1);
+    this.appointments.push(a);
+  }
+
+  /** First start ≥ `from` on the physician's grid that is free; null if none. */
+  firstFree(physician: DemoPhysicianKey, day: number, from: number, duration: number): number | null {
+    const step = GRID_MIN[physician];
+    const first = minutesOf(WORK_START);
+    for (let m = first; m + duration <= minutesOf(WORK_END); m += step) {
+      if (m >= from && this.free(physician, day, m, duration)) return m;
+    }
+    return null;
+  }
+}
+
+export type CalendarInput = {
+  todayDate: string;
+  /** Wall-clock minute of "now" in Bucharest. */
+  nowMinute: number;
+  rng: Prng;
+  /** Past confirmed consultations of the documented patients. */
+  pastVisits: { ref: string; physician: DemoPhysicianKey; patientKey: string; at: DemoAt; visitType: VisitTypeKey }[];
+  /** The four scribe patients: an appointment TODAY, later than now if possible. */
+  scribe: { patientKey: string; physician: DemoPhysicianKey; visitType: VisitTypeKey }[];
+  /** Fixed appointments on the previous working day (draft_ready visits). */
+  previousDay: { ref: string; patientKey: string; physician: DemoPhysicianKey; visitType: VisitTypeKey; from: string }[];
+  /** Fixed future appointments: earliest working day ≥ minDay. */
+  upcoming: { ref: string; patientKey: string; physician: DemoPhysicianKey; visitType: VisitTypeKey; minDay: number; from: string; status: AppointmentStatus }[];
+  /** Documented patients who may get one routine future appointment. */
+  documented: { patientKey: string; physician: DemoPhysicianKey; visitType: VisitTypeKey }[];
+  /** Calendar-only patients per physician (agenda index). */
+  agenda: Record<DemoPhysicianKey, number[]>;
+};
+
+export type CalendarOutput = {
+  appointments: BlueprintAppointment[];
+  /** Day offset of the previous working day (negative). */
+  previousWorkday: number;
+};
+
+const CHANNELS: [AppointmentChannel, number][] = [
+  ["staff", 35],
+  ["whatsapp", 30],
+  ["phone_ai", 20],
+  ["portal", 15],
+];
+
+export function buildCalendar(input: CalendarInput): CalendarOutput {
+  const { rng, todayDate, nowMinute } = input;
+  const ledger = new Ledger();
+  const dateOf = (day: number) => addDays(todayDate, day);
+
+  let previousWorkday = -1;
+  while (!isWorkday(dateOf(previousWorkday))) previousWorkday--;
+
+  const statusFor = (day: number, start: number, duration: number): AppointmentStatus => {
+    if (day < 0) return rng.weighted([["completed", 85], ["no_show", 8], ["cancelled", 7]] as const);
+    if (day === 0 && start + duration <= nowMinute) return "completed";
+    if (day === 0 && start < nowMinute) return "confirmed"; // in progress
+    if (day === 0) return rng.weighted([["confirmed", 65], ["booked", 35]] as const);
+    if (day === 1) return rng.weighted([["confirmed", 45], ["booked", 55]] as const);
+    return rng.weighted([["booked", 80], ["confirmed", 12], ["cancelled", 8]] as const);
+  };
+
+  // 1. Past consultations: completed, at the authored time, nudged along the
+  //    grid only if two stories happen to share a slot.
+  for (const v of input.pastVisits) {
+    const duration = visitType(v.visitType).durationMin;
+    let start = minutesOf(v.at.time);
+    while (!ledger.free(v.physician, v.at.day, start, duration)) start += GRID_MIN[v.physician];
+    ledger.add({
+      ref: v.ref,
+      physician: v.physician,
+      patient: { kind: "profile", key: v.patientKey },
+      at: { day: v.at.day, time: timeOf(start) },
+      durationMin: duration,
+      visitType: v.visitType,
+      status: "completed",
+      channel: "staff",
+    });
+  }
+
+  // 2. The scribe patients, today, after now (two per physician, one free
+  //    slot apart so the presenter has room). After hours: the day's last
+  //    slots, confirmed — never `booked` in the past.
+  const lastStart = (physician: DemoPhysicianKey, duration: number) =>
+    minutesOf(WORK_END) - duration - ((minutesOf(WORK_END) - duration - minutesOf(WORK_START)) % GRID_MIN[physician]);
+  for (const physician of ["owner", "doctor"] as const) {
+    const mine = input.scribe.filter((s) => s.physician === physician);
+    const step = GRID_MIN[physician];
+    let from = Math.max(minutesOf(WORK_START), Math.ceil((nowMinute + 15) / step) * step);
+    for (let i = 0; i < mine.length; i++) {
+      const s = mine[i];
+      const duration = visitType(s.visitType).durationMin;
+      let start = ledger.firstFree(physician, 0, from, duration);
+      if (start === null) {
+        // Too late today: fill backwards from the last slot of the day.
+        start = lastStart(physician, duration) - (mine.length - 1 - i) * 2 * step;
+        while (!ledger.free(physician, 0, start, duration)) start -= step;
+      }
+      ledger.add({
+        ref: `scribe:${s.patientKey}`,
+        physician,
+        patient: { kind: "profile", key: s.patientKey },
+        at: { day: 0, time: timeOf(start) },
+        durationMin: duration,
+        visitType: s.visitType,
+        status: "confirmed",
+        channel: "whatsapp",
+      });
+      from = start + 2 * step;
+    }
+  }
+
+  // 3. Fixed appointments: the draft_ready visits yesterday, then upcoming.
+  for (const f of input.previousDay) {
+    const duration = visitType(f.visitType).durationMin;
+    const start = ledger.firstFree(f.physician, previousWorkday, minutesOf(f.from), duration) ?? minutesOf(f.from);
+    ledger.add({
+      ref: f.ref,
+      physician: f.physician,
+      patient: { kind: "profile", key: f.patientKey },
+      at: { day: previousWorkday, time: timeOf(start) },
+      durationMin: duration,
+      visitType: f.visitType,
+      status: "completed",
+      channel: "staff",
+    });
+  }
+  for (const f of input.upcoming) {
+    const duration = visitType(f.visitType).durationMin;
+    for (let day = f.minDay; day <= 9; day++) {
+      if (!isWorkday(dateOf(day))) continue;
+      const from = day === 0 ? Math.max(minutesOf(f.from), nowMinute + 30) : minutesOf(f.from);
+      const start = ledger.firstFree(f.physician, day, from, duration);
+      if (start === null || !ledger.patientFree({ kind: "profile", key: f.patientKey }, day)) continue;
+      ledger.add({
+        ref: f.ref,
+        physician: f.physician,
+        patient: { kind: "profile", key: f.patientKey },
+        at: { day, time: timeOf(start) },
+        durationMin: duration,
+        visitType: f.visitType,
+        status: f.status,
+        channel: rng.weighted(CHANNELS),
+      });
+      break;
+    }
+  }
+
+  // 4. Routine controls: about half of the other documented patients have one
+  //    future appointment in the window.
+  for (const d of input.documented) {
+    if (rng.next() < 0.5) continue;
+    const day = 1 + rng.int(9);
+    if (!isWorkday(dateOf(day))) continue;
+    const p: PatientRef = { kind: "profile", key: d.patientKey };
+    if (!ledger.patientFree(p, day)) continue;
+    const duration = visitType(d.visitType).durationMin;
+    const start = ledger.firstFree(d.physician, day, minutesOf(WORK_START) + rng.int(12) * GRID_MIN[d.physician], duration);
+    if (start === null) continue;
+    ledger.add({
+      ref: `control:${d.patientKey}`,
+      physician: d.physician,
+      patient: p,
+      at: { day, time: timeOf(start) },
+      durationMin: duration,
+      visitType: d.visitType,
+      status: statusFor(day, start, duration),
+      channel: rng.weighted(CHANNELS),
+    });
+  }
+
+  // 5. Fill each working day to ~FILL with agenda patients (at most two
+  //    appointments each in the window, never two on one day).
+  const days = [previousWorkday, ...Array.from({ length: 10 }, (_, i) => i)].filter((d) => isWorkday(dateOf(d)));
+  const AGENDA_TYPES: Record<DemoPhysicianKey, [VisitTypeKey, number][]> = {
+    owner: [["cardio_consult", 50], ["cardio_control", 35], ["cardio_echo", 15]],
+    doctor: [["mf_consult", 55], ["mf_chronic", 35], ["mf_vaccine", 10]],
+  };
+  for (const physician of ["owner", "doctor"] as const) {
+    const step = GRID_MIN[physician];
+    const grid: number[] = [];
+    for (let m = minutesOf(WORK_START); m + step <= minutesOf(WORK_END); m += step) grid.push(m);
+    const pool = rng.shuffle(input.agenda[physician]);
+    let cursor = 0;
+    for (const day of days) {
+      const target = Math.round(FILL * grid.length);
+      const held = grid.filter((m) => !ledger.free(physician, day, m, step)).length;
+      const open = rng.shuffle(grid.filter((m) => ledger.free(physician, day, m, step)));
+      for (let n = held, i = 0; n < target && i < open.length; i++) {
+        const start = open[i];
+        const vt = rng.weighted(AGENDA_TYPES[physician]);
+        const duration = visitType(vt).durationMin;
+        if (!ledger.free(physician, day, start, duration)) continue;
+        // Next agenda patient free that day with fewer than two bookings.
+        let patient: PatientRef | null = null;
+        for (let tries = 0; tries < pool.length; tries++) {
+          const candidate: PatientRef = { kind: "agenda", index: pool[(cursor + tries) % pool.length] };
+          if (ledger.patientFree(candidate, day) && ledger.count(candidate) < 2) {
+            patient = candidate;
+            cursor = (cursor + tries + 1) % pool.length;
+            break;
+          }
+        }
+        if (!patient) break;
+        ledger.add({
+          ref: `fill:${physician}:${day}:${timeOf(start)}`,
+          physician,
+          patient,
+          at: { day, time: timeOf(start) },
+          durationMin: duration,
+          visitType: vt,
+          status: statusFor(day, start, duration),
+          channel: rng.weighted(CHANNELS),
+        });
+        n++;
+      }
+    }
+  }
+
+  return { appointments: ledger.appointments, previousWorkday };
+}
+
+/** Mon–Fri working hours for both physicians. */
+export function availability(): { physician: DemoPhysicianKey; weekday: number; start: string; end: string }[] {
+  return (["owner", "doctor"] as const).flatMap((physician) =>
+    [1, 2, 3, 4, 5].map((wd) => ({ physician, weekday: wd, start: WORK_START, end: WORK_END })),
+  );
+}
+

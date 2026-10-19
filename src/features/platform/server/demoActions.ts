@@ -1,5 +1,11 @@
 "use server";
 
+import { eq } from "drizzle-orm";
+
+import { demoAppUrl, grantProspectDemoAccess } from "@/lib/demo/access";
+import { db1 } from "@/lib/db/tier1/client";
+import { demoBookings } from "@/lib/db/tier1/schema";
+
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -87,4 +93,36 @@ export async function updateDemoBookingStatus(
   await setDemoBookingStatus(parsed.data.id, parsed.data.status);
   revalidatePath("/platform/campaigns");
   return { ok: true as const };
+}
+
+const grantSchema = z.object({ id: z.uuid() });
+
+/**
+ * "Trimite acces demo" (docs/plans/cabinet-demo.md §Step 8): give the person
+ * who booked a demo a temporary personal demo cabinet. A new address gets a
+ * Clerk invitation e-mail; an existing account gets access at once and the
+ * link is returned to share.
+ */
+export async function grantDemoAccessForBooking(input: z.infer<typeof grantSchema>) {
+  if (!(await requireCampaignsCap())) {
+    return { ok: false as const, message: "Acces doar pentru marketing." };
+  }
+  const parsed = grantSchema.safeParse(input);
+  if (!parsed.success) return { ok: false as const, message: "Date invalide." };
+  if (!demoAppUrl()) {
+    return { ok: false as const, message: "Adresa aplicației demo nu este configurată (NEXT_PUBLIC_DEMO_APP_URL)." };
+  }
+  const [booking] = await db1
+    .select({ email: demoBookings.email })
+    .from(demoBookings)
+    .where(eq(demoBookings.id, parsed.data.id))
+    .limit(1);
+  if (!booking) return { ok: false as const, message: "Cererea nu mai există." };
+  try {
+    const r = await grantProspectDemoAccess(booking.email);
+    return { ok: true as const, ...r };
+  } catch (err) {
+    console.error("[demo] grant failed:", err instanceof Error ? err.message : err);
+    return { ok: false as const, message: "Accesul demo nu a putut fi acordat." };
+  }
 }

@@ -1,0 +1,267 @@
+import {
+  AGENDA_COUNT,
+  agendaPatients,
+  CONVERSATIONS,
+  DRAFT_VISITS,
+  INTAKE_ANSWERS,
+  PROPOSALS,
+  TASKS,
+  type AgendaPatient,
+  type DemoConversation,
+  type DemoTask,
+  type DraftVisit,
+} from "@/lib/demo/blueprint/activity";
+import {
+  availability,
+  buildCalendar,
+  VISIT_TYPES,
+  type BlueprintAppointment,
+  type DemoVisitType,
+  type VisitTypeKey,
+} from "@/lib/demo/blueprint/calendar";
+import { CARDIOLOGY_PROFILES } from "@/lib/demo/blueprint/cardiology";
+import { bucharestNow, redater } from "@/lib/demo/blueprint/dates";
+import { FAMILY_PROFILES } from "@/lib/demo/blueprint/family";
+import { prng } from "@/lib/demo/blueprint/prng";
+import type {
+  AuthoredProfile,
+  BlueprintPatient,
+  DemoAt,
+  DemoPhysicianKey,
+} from "@/lib/demo/blueprint/types";
+
+// The demo cabinet blueprint (docs/plans/cabinet-demo.md §Step 5): pure,
+// deterministic data. buildBlueprint(today) re-dates the authored stories to
+// `today` and lays out the calendar around "now"; the same `today` always
+// gives the same blueprint. src/lib/demo/seed.ts writes it.
+
+export type { BlueprintAppointment, BlueprintPatient, DemoAt, DemoPhysicianKey, DraftVisit };
+
+/** The authored stories, in blueprint order (index 0…19). */
+export const DEMO_PROFILES: AuthoredProfile[] = [...CARDIOLOGY_PROFILES, ...FAMILY_PROFILES];
+
+/** Clinical note starter per physician (src/features/forms/starters). */
+export const NOTE_STARTER: Record<DemoPhysicianKey, string> = {
+  owner: "cardiology_clinical_note",
+  doctor: "medicina_familie_clinical_note",
+};
+
+/** Every form the cabinet has installed, published, active. */
+export const TEMPLATE_STARTERS = [
+  "cardiology_clinical_note",
+  "medicina_familie_clinical_note",
+  "intake_generic",
+  "consent_gdpr_contact",
+  "consent_gdpr_health_data",
+  "consent_audio_recording",
+] as const;
+
+/**
+ * The four AI-scribe consultations (§Step 7): each patient has an
+ * appointment TODAY with their physician; the script is what the recorded
+ * consultation says (scripts/demo/consultations/).
+ */
+export const SCRIBE_CASES = [
+  { patientKey: "c07", fullName: "Mariana Dumitrescu", physician: "owner", visitType: "cardio_control", script: "scripts/demo/consultations/01-cardiologie-hta.md", title: "Cardiologie: control hipertensiune cu ajustare de tratament" },
+  { patientKey: "c08", fullName: "Andreea Mocanu", physician: "owner", visitType: "cardio_consult", script: "scripts/demo/consultations/02-cardiologie-palpitatii.md", title: "Cardiologie: palpitații, ECG, trimitere la Holter" },
+  { patientKey: "f02", fullName: "Cosmin Tudose", physician: "doctor", visitType: "mf_consult", script: "scripts/demo/consultations/03-mf-infectie-respiratorie.md", title: "Medicină de familie: infecție respiratorie, concediu medical" },
+  { patientKey: "f01", fullName: "Gheorghe Neagoe", physician: "doctor", visitType: "mf_chronic", script: "scripts/demo/consultations/04-mf-diabet.md", title: "Medicină de familie: diabet tip 2, analize, rețetă compensată" },
+] as const satisfies readonly {
+  patientKey: string;
+  fullName: string;
+  physician: DemoPhysicianKey;
+  visitType: VisitTypeKey;
+  script: string;
+  title: string;
+}[];
+
+export type BlueprintAgendaPatient = Omit<AgendaPatient, "dob"> & { dob: number };
+
+export type Blueprint = {
+  todayDate: string;
+  nowMinute: number;
+  previousWorkday: number;
+  patients: BlueprintPatient[];
+  agenda: BlueprintAgendaPatient[];
+  visitTypes: DemoVisitType[];
+  availability: ReturnType<typeof availability>;
+  appointments: BlueprintAppointment[];
+  /** Past consultation i of patient `key` sits on appointment `visit:key:i`. */
+  drafts: DraftVisit[];
+  conversations: DemoConversation[];
+  tasks: DemoTask[];
+  proposals: typeof PROPOSALS;
+  intake: typeof INTAKE_ANSWERS;
+  /** Draft invoices: the most recent confirmed consultations. */
+  invoices: { appointmentRef: string }[];
+};
+
+export const visitRef = (patientKey: string, i: number) => `visit:${patientKey}:${i}`;
+export const draftRef = (patientKey: string) => `draft:${patientKey}`;
+
+function redatePatient(p: AuthoredProfile, index: number, r: ReturnType<typeof redater>): BlueprintPatient {
+  const t = r.text;
+  return {
+    ...p,
+    index,
+    dob: r.day(p.dob),
+    insurance: {
+      house: p.insurance.house,
+      category: p.insurance.category,
+      validFrom: r.day(p.insurance.validFrom),
+      validTo: r.dayOrNull(p.insurance.validTo),
+      exemption: p.insurance.exemption ?? null,
+    },
+    pastInsurance: p.pastInsurance
+      ? {
+          house: p.pastInsurance.house,
+          category: p.pastInsurance.category,
+          from: r.day(p.pastInsurance.from),
+          to: r.day(p.pastInsurance.to),
+          exemption: p.pastInsurance.exemption ?? null,
+          verifiedAt: r.at(p.pastInsurance.verifiedAt),
+        }
+      : null,
+    allergies: p.allergies.map((a) => ({ ...a, notes: t(a.notes), onset: r.dayOrNull(a.onset) })),
+    refutedAllergy: p.refutedAllergy
+      ? { ...p.refutedAllergy, reason: t(p.refutedAllergy.reason), notes: t(p.refutedAllergy.notes), onset: r.dayOrNull(p.refutedAllergy.onset), at: r.at(p.refutedAllergy.at) }
+      : null,
+    history: p.history.map((h) => ({
+      ...h,
+      description: t(h.description),
+      onset: r.dayOrNull(h.onset),
+      resolved: r.dayOrNull(h.resolved),
+      declaredAt: h.declaredAt ? r.at(h.declaredAt) : null,
+    })),
+    meds: p.meds.map((m) => ({ ...m, from: r.day(m.from), to: r.dayOrNull(m.to) })),
+    supplements: p.supplements.map((s) => ({ ...s, from: r.day(s.from), to: r.dayOrNull(s.to), recordedAt: r.at(s.recordedAt) })),
+    visits: p.visits.map((v) => ({
+      ...v,
+      reason: t(v.reason),
+      note: Object.fromEntries(
+        Object.entries(v.note).map(([k, val]) => [k, typeof val === "string" ? t(val) : val]),
+      ) as typeof v.note,
+      at: r.at(v.date),
+      durationMin: v.durationMin ?? (p.physician === "owner" ? 30 : 20),
+      rxKind: v.rxKind ?? "compensated",
+    })),
+    labs: p.labs.map((l) => ({ collected: r.day(l.collected), lab: l.lab, doc: l.doc ? t(l.doc) : null, results: l.results })),
+    issued: p.issued.map((d) => ({ name: t(d.name), at: r.at(d.at), visit: d.visit ?? null, kind: d.kind ?? "issued_document" })),
+    referral: p.referral ? { ...p.referral, body: t(p.referral.body), at: r.at(p.referral.at) } : null,
+    certificate: p.certificate
+      ? {
+          ...p.certificate,
+          text: t(p.certificate.text),
+          at: r.at(p.certificate.at),
+          start: r.dayOrNull(p.certificate.start),
+          end: r.dayOrNull(p.certificate.end),
+        }
+      : null,
+    summary: p.summary ? { text: t(p.summary.text), at: r.at(p.summary.at) } : null,
+  };
+}
+
+/** Visit type of a past consultation (drives the appointment and invoice). */
+function pastVisitType(p: BlueprintPatient, i: number): VisitTypeKey {
+  if (p.physician === "owner") return i === 0 ? "cardio_consult" : "cardio_control";
+  const v = p.visits[i];
+  if (v.diagnoses.some((d) => d.code === "Z00.1")) return "mf_vaccine";
+  return v.note.cronice ? "mf_chronic" : "mf_consult";
+}
+
+export function buildBlueprint(today: Date): Blueprint {
+  const now = bucharestNow(today);
+  const r = redater(now.date);
+  const patients = DEMO_PROFILES.map((p, i) => redatePatient(p, i, r));
+  const byKey = new Map(patients.map((p) => [p.key, p]));
+
+  // Agenda patients: fixed names, birth dates re-dated like everything else
+  // and nudged so no two patients of the cabinet share one (the CNP scheme
+  // relies on it — identity.ts).
+  const taken = new Set(patients.map((p) => `${p.firstName} ${p.familyName}`));
+  const dobs = new Set(patients.map((p) => p.dob));
+  const agenda = agendaPatients(prng("demo-agenda-v1"), patients.length, taken).map((a) => {
+    let dob = r.day(a.dob);
+    while (dobs.has(dob)) dob += 1;
+    dobs.add(dob);
+    return { ...a, dob };
+  });
+
+  const scribeKeys = new Set<string>(SCRIBE_CASES.map((s) => s.patientKey));
+  const pastVisits = patients.flatMap((p) =>
+    p.visits.map((v, i) => ({
+      ref: visitRef(p.key, i),
+      physician: p.physician,
+      patientKey: p.key,
+      at: v.at,
+      visitType: pastVisitType(p, i),
+    })),
+  );
+  const fixedFuture = new Set(["f05", "f06"]);
+  const draftKeys = new Set(DRAFT_VISITS.map((d) => d.patientKey));
+
+  const calendar = buildCalendar({
+    todayDate: now.date,
+    nowMinute: now.minute,
+    rng: prng(`demo-calendar:${now.date}`),
+    pastVisits,
+    scribe: SCRIBE_CASES.map((s) => ({ patientKey: s.patientKey, physician: s.physician, visitType: s.visitType })),
+    previousDay: [
+      { ref: draftRef("f06"), patientKey: "f06", physician: "owner", visitType: "cardio_consult", from: "11:00" },
+      { ref: draftRef("f03"), patientKey: "f03", physician: "doctor", visitType: "mf_chronic", from: "09:00" },
+    ],
+    upcoming: [
+      // After yesterday's cardiology consult (draft_ready): the stress test.
+      { ref: "upcoming:f06", patientKey: "f06", physician: "owner", visitType: "cardio_stress", minDay: 1, from: "10:00", status: "confirmed" },
+      // Control at the end of the sick leave.
+      { ref: "upcoming:f05", patientKey: "f05", physician: "doctor", visitType: "mf_consult", minDay: 1, from: "08:00", status: "confirmed" },
+    ],
+    documented: patients
+      .filter((p) => !scribeKeys.has(p.key) && !fixedFuture.has(p.key) && !draftKeys.has(p.key))
+      .map((p) => ({ patientKey: p.key, physician: p.physician, visitType: p.physician === "owner" ? "cardio_control" : "mf_chronic" })),
+    agenda: {
+      owner: agenda.filter((a) => a.physician === "owner").map((a) => a.index),
+      doctor: agenda.filter((a) => a.physician === "doctor").map((a) => a.index),
+    },
+  });
+
+  const latestVisits = pastVisits
+    .map((v) => ({ ref: v.ref, day: v.at.day, time: v.at.time }))
+    .sort((a, b) => b.day - a.day || b.time.localeCompare(a.time))
+    .slice(0, 6);
+
+  for (const d of DRAFT_VISITS) {
+    if (!byKey.has(d.patientKey)) throw new Error(`draft for unknown patient ${d.patientKey}`);
+  }
+
+  return {
+    todayDate: now.date,
+    nowMinute: now.minute,
+    previousWorkday: calendar.previousWorkday,
+    patients,
+    agenda,
+    visitTypes: VISIT_TYPES,
+    availability: availability(),
+    appointments: calendar.appointments,
+    drafts: DRAFT_VISITS.map((d) => ({ ...d, appointmentRef: draftRef(d.patientKey) })),
+    conversations: CONVERSATIONS,
+    tasks: TASKS,
+    proposals: PROPOSALS,
+    intake: INTAKE_ANSWERS,
+    invoices: latestVisits.map((v) => ({ appointmentRef: v.ref })),
+  };
+}
+
+/** Every ICD-10 code the blueprint uses (tests: all must be in DEMO_ICD10). */
+export function blueprintIcd10Codes(b: Blueprint): string[] {
+  const codes = new Set<string>();
+  for (const p of b.patients) {
+    for (const v of p.visits) for (const d of v.diagnoses) codes.add(d.code);
+    for (const h of p.history) if (h.icd10) codes.add(h.icd10);
+    for (const c of p.referral?.codes ?? []) codes.add(c);
+    if (p.certificate) codes.add(p.certificate.icd10);
+  }
+  return [...codes].sort();
+}
+
+export const AGENDA_TOTAL = AGENDA_COUNT.owner + AGENDA_COUNT.doctor;

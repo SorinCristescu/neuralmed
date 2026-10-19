@@ -1,0 +1,520 @@
+import "server-only";
+
+import { DEMO_FILES_PREFIX, DEMO_SEED_VERSION, demoStaticFiles } from "@/lib/demo/files";
+
+export { DEMO_FILES_PREFIX, DEMO_SEED_VERSION, demoStaticFiles };
+
+import { randomUUID } from "node:crypto";
+
+import { inArray, sql } from "drizzle-orm";
+
+import { formatInvoiceNumber } from "@/features/billing/server/invoices";
+import type { PracticeContext } from "@/lib/auth/context";
+import { runWithPracticeContext, type Tier2Tx } from "@/lib/db/session";
+import { db1 } from "@/lib/db/tier1/client";
+import { icd10Codes, specialty } from "@/lib/db/tier1/schema";
+import {
+  blueprintIcd10Codes,
+  buildBlueprint,
+  NOTE_STARTER,
+  TEMPLATE_STARTERS,
+  visitRef,
+  type Blueprint,
+  type DemoPhysicianKey,
+} from "@/lib/demo/blueprint";
+import { dateOf, instantOf } from "@/lib/demo/blueprint/dates";
+import { DEMO_ICD10 } from "@/lib/demo/blueprint/icd10";
+import { demoCnp, demoEmail, demoPhone, MAX_DEMO_SLOT } from "@/lib/demo/blueprint/identity";
+import { insertRows, json, type Row } from "@/lib/demo/builders/bulk";
+import { noteFieldRows } from "@/lib/demo/builders/notes";
+import {
+  agendaIdentityRows,
+  clinicalRows,
+  documentedIdentityRows,
+  emptyClinicalRows,
+  emptyIdentityRows,
+  type Identity,
+  type RecordContext,
+} from "@/lib/demo/builders/record";
+import { templateRows } from "@/lib/demo/builders/templates";
+import { DEMO_PERSONAS, type DemoPersonaIds } from "@/lib/demo/personas";
+
+// Demo blueprint seeder (docs/plans/cabinet-demo.md §Step 5).
+//
+// Contract used by src/lib/demo/cabinet.ts:
+//   - the practice row and the four persona members already exist;
+//   - seedDemoCabinet writes EVERYTHING else for one cabinet, with every
+//     date computed from `today`, in well under 5 s;
+//   - DEMO_SEED_VERSION is bumped whenever the blueprint changes, which
+//     retires old cabinets and builds fresh ones on the next visit.
+//
+// The data is src/lib/demo/blueprint (pure, deterministic); this file only
+// writes it, area by area, with multi-row inserts:
+//   1. tier1: forms, visit types, working hours           (db1)
+//   2. tier2: patients + identity rows                    (as the owner)
+//   3. tier1: appointments, draft invoices                (db1)
+//   4. tier2: each physician's clinical records, AS that physician — RLS
+//      scopes notes, prescriptions, lab results and documents to the
+//      physician on the row (owner and doctor run in parallel)
+//   5. tier2: conversations, tasks, proposals, pre-visit answers
+// tier2 never references tier1 by FK: ICD-10 labels and specialty codes are
+// read with db1 first and carried in.
+
+/** Storage prefix of the static demo files (lab reports, issued documents). */
+
+
+type SeededAppointment = { id: string; startsAt: string; endsAt: string; patientRef: string; visitType: string };
+
+export async function seedDemoCabinet(input: {
+  practiceId: string;
+  personas: DemoPersonaIds;
+  today: Date;
+}): Promise<void> {
+  const { practiceId, personas } = input;
+  const bp = buildBlueprint(input.today);
+  const newId = () => randomUUID();
+
+  const physicianId: Record<DemoPhysicianKey, string> = { owner: personas.owner, doctor: personas.doctor };
+  const parafa = Object.fromEntries(
+    DEMO_PERSONAS.filter((p) => p.key === "owner" || p.key === "doctor").map((p) => [p.key, p.parafa]),
+  ) as Record<DemoPhysicianKey, string | null>;
+  const ctxFor = (physician: DemoPhysicianKey): PracticeContext => ({
+    practiceId,
+    memberId: physicianId[physician],
+    isAdmin: physician === "owner",
+    clinicalRole: "physician",
+  });
+
+  // --- tier1 reference reads (ICD-10 labels, specialty codes, the slot) -----
+  const [icdRows, specialtyRows, firstSlot] = await Promise.all([
+    db1
+      .select({ code: icd10Codes.code, label: icd10Codes.labelRo })
+      .from(icd10Codes)
+      .where(inArray(icd10Codes.code, blueprintIcd10Codes(bp))),
+    db1
+      .select({ code: specialty.code })
+      .from(specialty)
+      .where(inArray(specialty.code, ["cardiologie", "medicina_familie", "diabet"])),
+    demoSlot(practiceId),
+  ]);
+  const icd = new Map(icdRows.map((r) => [r.code, r.label]));
+  const specialties = new Set(specialtyRows.map((r) => r.code));
+
+  // --- 1. forms, visit types, working hours ---------------------------------
+  const forms = templateRows({
+    practiceId,
+    starterKeys: TEMPLATE_STARTERS,
+    publishedBy: personas.owner,
+    publishedAt: new Date().toISOString(),
+    newId,
+  });
+  const visitTypeId = Object.fromEntries(bp.visitTypes.map((v) => [v.key, newId()]));
+  const step1 = db1.transaction(async (tx) => {
+    await insertRows(tx, "tier1.form_templates", forms.templates);
+    await insertRows(tx, "tier1.form_template_versions", forms.versions);
+    await insertRows(tx, "tier1.template_lineage", forms.lineage);
+    await insertRows(
+      tx,
+      "tier1.visit_types",
+      bp.visitTypes.map((v) => ({
+        id: visitTypeId[v.key],
+        practice_id: practiceId,
+        name: v.name,
+        specialty: v.specialty,
+        duration_min: v.durationMin,
+        price_cents: v.priceCents,
+        currency: "RON",
+        note_template_id: forms.templateId[NOTE_STARTER[v.physician]],
+        intake_template_id: forms.templateId.intake_generic,
+        active: true,
+      })),
+    );
+    await insertRows(
+      tx,
+      "tier1.member_availability",
+      bp.availability.map((a) => ({
+        id: newId(),
+        practice_id: practiceId,
+        member_id: physicianId[a.physician],
+        weekday: a.weekday,
+        start_time: a.start,
+        end_time: a.end,
+      })),
+    );
+  });
+
+  const ctx: RecordContext = {
+    practiceId,
+    physicianId,
+    parafa,
+    instant: (at) => instantOf(bp.todayDate, at).toISOString(),
+    date: (day) => dateOf(bp.todayDate, day),
+    newId,
+    icdLabel: (code) => icd.get(code) ?? DEMO_ICD10[code] ?? code,
+    hasSpecialty: (code) => specialties.has(code),
+    filePrefix: DEMO_FILES_PREFIX,
+    noteTemplateVersionId: {
+      owner: forms.versionId[NOTE_STARTER.owner],
+      doctor: forms.versionId[NOTE_STARTER.doctor],
+    },
+  };
+
+  // --- 2. patients, under a per-cabinet identity slot ------------------------
+  const patientId = new Map<string, string>(); // profile key, or "a<index>"
+  for (const p of bp.patients) patientId.set(p.key, newId());
+  for (const a of bp.agenda) patientId.set(`a${a.index}`, newId());
+  const [, identities] = await Promise.all([step1, writePatients(bp, ctx, patientId, firstSlot, ctxFor("owner"))]);
+
+  // --- 3. appointments + draft invoices -------------------------------------
+  const appointment = new Map<string, SeededAppointment>();
+  const appointmentRows: Row[] = bp.appointments.map((a) => {
+    const id = newId();
+    const startsAt = instantOf(bp.todayDate, a.at);
+    const endsAt = new Date(startsAt.getTime() + a.durationMin * 60_000);
+    const patientRef = patientId.get(a.patient.kind === "profile" ? a.patient.key : `a${a.patient.index}`)!;
+    appointment.set(a.ref, {
+      id,
+      startsAt: startsAt.toISOString(),
+      endsAt: endsAt.toISOString(),
+      patientRef,
+      visitType: a.visitType,
+    });
+    return {
+      id,
+      practice_id: practiceId,
+      physician_id: physicianId[a.physician],
+      visit_type_id: visitTypeId[a.visitType],
+      patient_ref: patientRef,
+      starts_at: startsAt.toISOString(),
+      ends_at: endsAt.toISOString(),
+      status: a.status,
+      channel: a.channel,
+    };
+  });
+  const year = Number(bp.todayDate.slice(0, 4));
+  await db1.transaction(async (tx) => {
+    await insertRows(tx, "tier1.appointments", appointmentRows);
+    // The invoice cron does not run in the demo: a few drafts, as it would
+    // have made them, for the most recent confirmed consultations.
+    await insertRows(
+      tx,
+      "tier1.invoices",
+      bp.invoices.map((inv, i) => {
+        const appt = appointment.get(inv.appointmentRef)!;
+        const vt = bp.visitTypes.find((v) => v.key === appt.visitType)!;
+        return {
+          id: newId(),
+          practice_id: practiceId,
+          appointment_id: appt.id,
+          patient_ref: appt.patientRef,
+          seq: i + 1,
+          number: formatInvoiceNumber(i + 1, year),
+          lines: json([{ code: "CONS", description: vt.name, qty: 1, unit_cents: vt.priceCents }]),
+          total_cents: vt.priceCents,
+          currency: "RON",
+          status: "draft",
+        };
+      }),
+    );
+  });
+
+  // --- 4. clinical records, each physician as themselves ---------------------
+  const clinical = (["owner", "doctor"] as const).map((physician) =>
+    runWithPracticeContext(ctxFor(physician), async (tx) => {
+      const rows = emptyClinicalRows();
+      for (const p of bp.patients.filter((x) => x.physician === physician)) {
+        clinicalRows({
+          ctx,
+          patient: p,
+          patientId: patientId.get(p.key)!,
+          appointment: (i) => appointment.get(visitRef(p.key, i))!,
+          out: rows,
+        });
+      }
+      // FK order: visits first; the note before its prescription; the
+      // history after the visits it points at.
+      await insertRows(tx, "tier2.visits", rows.visits);
+      await insertRows(tx, "tier2.visit_vitals", rows.vitals);
+      await insertRows(tx, "tier2.visit_diagnosis", rows.diagnoses);
+      await insertRows(tx, "tier2.notes", rows.notes);
+      await insertRows(tx, "tier2.visit_note_field", rows.noteFields);
+      await insertRows(tx, "tier2.prescriptions", rows.prescriptions);
+      await insertRows(tx, "tier2.prescription_line", rows.prescriptionLines);
+      await insertRows(tx, "tier2.visit_summaries", rows.summaries);
+      await insertRows(tx, "tier2.patient_allergy", rows.allergies);
+      await insertRows(tx, "tier2.patient_history_item", rows.history);
+      await insertRows(tx, "tier2.patient_medication", rows.medication);
+      await insertRows(tx, "tier2.patient_supplement", rows.supplements);
+      await insertRows(tx, "tier2.lab_documents", rows.labDocuments);
+      await insertRows(tx, "tier2.lab_results", rows.labResults);
+      await insertRows(tx, "tier2.referral_letters", rows.referrals);
+      await insertRows(tx, "tier2.medical_certificate", rows.certificates);
+      await writeDrafts(tx, bp, ctx, physician, patientId, appointment);
+    }),
+  );
+
+  // --- 5. messages, tasks, proposals, pre-visit answers ----------------------
+  const activity = runWithPracticeContext(ctxFor("owner"), (tx) =>
+    writeActivity(tx, bp, ctx, patientId, identities, appointment, forms.versionId.intake_generic),
+  );
+
+  await Promise.all([...clinical, activity]);
+}
+
+// ---------------------------------------------------------------------------
+
+/**
+ * This cabinet's identity slot: its rank among demo practices by creation
+ * (identity.ts derives CNPs and phones from it). The rank is stable for the
+ * cabinet's life — practices are only ever ADDED during a day, and the
+ * nightly reset wipes every patient before ranks can shift. A rare race
+ * between two cabinets created in the same instant is caught by
+ * writePatients' retry.
+ */
+async function demoSlot(practiceId: string): Promise<number> {
+  const rows = (await db1.execute(sql`
+    select count(*)::int as n
+    from tier1.practices p, tier1.practices me
+    where me.id = ${practiceId}
+      and p.demo_owner is not null
+      and (p.created_at, p.id) < (me.created_at, me.id)
+  `)) as unknown as { n: number }[];
+  return rows[0]?.n ?? 0;
+}
+
+type PgError = { code?: string; constraint_name?: string; message?: string; cause?: unknown };
+
+function isCnpCollision(err: unknown): boolean {
+  for (let e = err as PgError | undefined; e; e = e.cause as PgError | undefined) {
+    if (e.code === "23505") return `${e.constraint_name ?? ""} ${e.message ?? ""}`.includes("cnp");
+  }
+  return false;
+}
+
+/** Insert the 20 documented + the agenda patients; returns their identities. */
+async function writePatients(
+  bp: Blueprint,
+  ctx: RecordContext,
+  patientId: Map<string, string>,
+  firstSlot: number,
+  ownerCtx: PracticeContext,
+): Promise<Map<string, Identity>> {
+  const todayYear = Number(bp.todayDate.slice(0, 4));
+  for (let slot = firstSlot; slot <= MAX_DEMO_SLOT; slot++) {
+    const identities = new Map<string, Identity>();
+    const rows = emptyIdentityRows();
+    for (const p of bp.patients) {
+      // A child's contact is the parent: the e-mail is on the parent's name.
+      const parent = p.guardian ? p.guardian.name.split(" ") : null;
+      const identity: Identity = {
+        cnp: demoCnp({ dob: ctx.date(p.dob), sex: p.sex, cnas: p.cnas, slot }),
+        phone: demoPhone(slot, p.index),
+        email: parent ? demoEmail(parent[parent.length - 1], parent[0]) : demoEmail(p.familyName, p.firstName),
+      };
+      identities.set(p.key, identity);
+      documentedIdentityRows(ctx, p, patientId.get(p.key)!, identity, rows);
+    }
+    for (const a of bp.agenda) {
+      const identity: Identity = {
+        cnp: demoCnp({ dob: ctx.date(a.dob), sex: a.sex, cnas: a.cnas, slot }),
+        phone: demoPhone(slot, a.index),
+        email: demoEmail(a.familyName, a.firstName),
+      };
+      identities.set(`a${a.index}`, identity);
+      agendaIdentityRows(ctx, a, patientId.get(`a${a.index}`)!, identity, todayYear, rows);
+    }
+    try {
+      await runWithPracticeContext(ownerCtx, async (tx) => {
+        // App-generated ids, no RETURNING: RLS cannot see a patient inside
+        // its own insert. created_by_practice_id is immutable afterwards.
+        await insertRows(tx, "tier2.patients", rows.patients);
+        await insertRows(tx, "tier2.practice_patient", rows.practicePatient);
+        await insertRows(tx, "tier2.consents", rows.consents);
+        await insertRows(tx, "tier2.patient_insurance", rows.insurance);
+      });
+      return identities;
+    } catch (err) {
+      // Another live cabinet holds this slot's CNPs: take the next one.
+      if (!isCnpCollision(err)) throw err;
+    }
+  }
+  throw new Error("demo: no free identity slot");
+}
+
+/** The two draft_ready consultations: visit, transcript, draft, pending fields. */
+async function writeDrafts(
+  tx: Tier2Tx,
+  bp: Blueprint,
+  ctx: RecordContext,
+  physician: DemoPhysicianKey,
+  patientId: Map<string, string>,
+  appointment: Map<string, SeededAppointment>,
+): Promise<void> {
+  const physicianId = ctx.physicianId[physician];
+  const visits: Row[] = [];
+  const transcripts: Row[] = [];
+  const drafts: Row[] = [];
+  const fields: Row[] = [];
+  for (const d of bp.drafts.filter((x) => x.physician === physician)) {
+    const appt = appointment.get(d.appointmentRef)!;
+    const visitId = ctx.newId();
+    const transcriptId = ctx.newId();
+    const readyAt = new Date(new Date(appt.endsAt).getTime() + 4 * 60_000).toISOString();
+    visits.push({
+      id: visitId,
+      practice_id: ctx.practiceId,
+      physician_id: physicianId,
+      patient_id: patientId.get(d.patientKey)!,
+      appointment_id: appt.id,
+      note_template_version_id: ctx.noteTemplateVersionId[physician],
+      status: "draft_ready",
+      started_at: appt.startsAt,
+      ended_at: appt.endsAt,
+      draft_ready_at: readyAt,
+      specialty_code: physician === "owner" ? "cardiologie" : "medicina_familie",
+      setting: "office",
+      recording_consent_shown: true,
+      created_at: appt.startsAt,
+      updated_at: readyAt,
+    });
+    transcripts.push({
+      id: transcriptId,
+      visit_id: visitId,
+      practice_id: ctx.practiceId,
+      physician_id: physicianId,
+      raw_text: d.transcript,
+      redacted_text: d.transcript,
+      redaction_map: json([]),
+      created_at: readyAt,
+      updated_at: readyAt,
+    });
+    drafts.push({
+      id: ctx.newId(),
+      visit_id: visitId,
+      practice_id: ctx.practiceId,
+      physician_id: physicianId,
+      transcript_id: transcriptId,
+      created_at: readyAt,
+      updated_at: readyAt,
+    });
+    fields.push(
+      ...noteFieldRows({
+        physician,
+        visitId,
+        practiceId: ctx.practiceId,
+        physicianId,
+        values: Object.fromEntries(Object.entries(d.fields).map(([k, f]) => [k, f.value])),
+        mode: {
+          kind: "draft",
+          at: readyAt,
+          meta: Object.fromEntries(
+            Object.entries(d.fields).map(([k, f]) => [k, { confidence: f.confidence, evidence: f.evidence }]),
+          ),
+        },
+        newId: ctx.newId,
+      }),
+    );
+  }
+  await insertRows(tx, "tier2.visits", visits);
+  await insertRows(tx, "tier2.transcripts", transcripts);
+  await insertRows(tx, "tier2.note_drafts", drafts);
+  await insertRows(tx, "tier2.visit_note_field", fields);
+}
+
+async function writeActivity(
+  tx: Tier2Tx,
+  bp: Blueprint,
+  ctx: RecordContext,
+  patientId: Map<string, string>,
+  identities: Map<string, Identity>,
+  appointment: Map<string, SeededAppointment>,
+  intakeVersionId: string,
+): Promise<void> {
+  const at = ctx.instant;
+  const plus = (iso: string, minutes: number) => new Date(new Date(iso).getTime() + minutes * 60_000).toISOString();
+
+  // Simulated WhatsApp threads (the demo never sends).
+  await insertRows(
+    tx,
+    "tier2.conversations",
+    bp.conversations.map((c) => {
+      const start = at(c.start);
+      const messages = c.messages.map(([role, body, m]) => ({ role, body, ts: plus(start, m) }));
+      const last = messages[messages.length - 1].ts;
+      return {
+        id: ctx.newId(),
+        practice_id: ctx.practiceId,
+        patient_phone: identities.get(c.patientKey)!.phone,
+        patient_id: patientId.get(c.patientKey)!,
+        channel: "whatsapp",
+        messages: json(messages),
+        state: json({}),
+        last_message_at: last,
+        created_at: start,
+        updated_at: last,
+      };
+    }),
+  );
+
+  await insertRows(
+    tx,
+    "tier2.tasks",
+    bp.tasks.map((t) => {
+      const created = at(t.createdAt);
+      const resolved = t.status === "done" ? plus(created, 90) : null;
+      return {
+        id: ctx.newId(),
+        practice_id: ctx.practiceId,
+        assignee_role: t.assigneeRole,
+        physician_id: t.physician ? ctx.physicianId[t.physician] : null,
+        patient_id: t.patientKey ? patientId.get(t.patientKey)! : null,
+        source: t.source,
+        detail: json({
+          reason: t.reason,
+          ...(t.patientKey ? { patientPhone: identities.get(t.patientKey)!.phone } : {}),
+        }),
+        status: t.status,
+        resolved_by: resolved ? ctx.physicianId[t.physician ?? "owner"] : null,
+        resolved_at: resolved,
+        created_at: created,
+        updated_at: resolved ?? created,
+      };
+    }),
+  );
+
+  // Pending on purpose: the reconciliation the physician demonstrates.
+  await insertRows(
+    tx,
+    "tier2.patient_proposed_update",
+    bp.proposals.map((p) => ({
+      id: ctx.newId(),
+      patient_id: patientId.get(p.patientKey)!,
+      practice_id: ctx.practiceId,
+      target: "demographics",
+      payload: json(p.payload),
+      submitted_at: at(p.submittedAt),
+      status: "pending",
+    })),
+  );
+
+  // Pre-visit answers, on the patient's next appointment (today's, for the
+  // scribe patients).
+  const todayStart = instantOf(bp.todayDate, { day: 0, time: "00:00" }).toISOString();
+  const rows: Row[] = [];
+  for (const i of bp.intake) {
+    const pid = patientId.get(i.patientKey)!;
+    const next = [...appointment.values()]
+      .filter((a) => a.patientRef === pid && a.startsAt >= todayStart)
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0];
+    if (!next) continue;
+    rows.push({
+      id: ctx.newId(),
+      practice_id: ctx.practiceId,
+      appointment_ref: next.id,
+      template_version_id: intakeVersionId,
+      responses: json(i.answers),
+      submitted_at: at(i.submittedAt),
+    });
+  }
+  await insertRows(tx, "tier2.intake_responses", rows);
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import { OpenDemoLink } from "@/components/features/demo/OpenDemoLink";
 import React from "react";
 import Link from "next/link";
 
@@ -53,6 +54,7 @@ export function Sidebar({ caps }: { caps: NavCaps }) {
         <SidebarNav caps={caps} />
       </SidebarContent>
       <SidebarFooter className="px-2 group-data-[collapsible=icon]:px-1">
+        <OpenDemoLink variant="practice" />
         <UserCard />
       </SidebarFooter>
     </SidebarRoot>

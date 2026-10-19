@@ -1,4 +1,5 @@
 import "server-only";
+import { isDemo } from "@/lib/demo/mode";
 
 import { eq } from "drizzle-orm";
 import webpush from "web-push";
@@ -46,6 +47,7 @@ type StaffPushSender = (
 ) => Promise<unknown>;
 
 function configuredSender(): StaffPushSender | null {
+  if (isDemo()) return null; // demo deployment: no staff push
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
   if (!publicKey || !privateKey) return null;

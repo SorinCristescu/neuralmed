@@ -7,7 +7,7 @@ import { CHUNK_SECONDS, VISIT_RECORDINGS_BUCKET } from "@/lib/capture/recorder";
 import { db1 } from "@/lib/db/tier1/client";
 import { practices } from "@/lib/db/tier1/schema";
 import { keytermsForSpecialty } from "@/lib/stt/keyterms-ro";
-import { requestChunkTranscription } from "@/lib/stt/scribe-batch";
+import { requestChunkTranscription, transcribeOnce } from "@/lib/stt/scribe-batch";
 import { storageAdmin } from "@/lib/storage/client";
 import { recordVoiceUsage } from "@/lib/voice/usage";
 
@@ -42,7 +42,12 @@ export function sttMode(env: {
   ELEVENLABS_STT_WEBHOOK_SECRET?: string;
   STT_STUB?: string;
   NODE_ENV?: string;
-}): "elevenlabs" | "stub" | "unconfigured" {
+  DEMO_MODE?: string;
+}): "elevenlabs" | "demo-sync" | "stub" | "unconfigured" {
+  // Demo deployment: the batch webhook is configured per ElevenLabs
+  // WORKSPACE and points at production, so a demo must never use it.
+  // Transcribe synchronously instead (docs/plans/cabinet-demo.md §Step 7).
+  if (env.DEMO_MODE === "1") return env.ELEVENLABS_API_KEY ? "demo-sync" : "unconfigured";
   // Batch STT needs the key AND the webhook secret: the callback is the only
   // way a transcript comes back, and an unverifiable callback is rejected —
   // so without the secret the pipeline would silently never finish.
@@ -119,6 +124,45 @@ export async function dispatchTranscription(
           where visit_id = ${params.visitId}
         `),
     );
+    return { ok: true, provider: "elevenlabs" };
+  }
+
+  if (mode === "demo-sync") {
+    // One synchronous request per chunk, in order; demo consultations are a
+    // few minutes long. Then the same transcript row + ready event the
+    // webhook would produce.
+    const texts: string[] = [];
+    for (const path of params.chunkPaths) {
+      const { data, error } = await storageAdmin.storage.from(VISIT_RECORDINGS_BUCKET).download(path);
+      if (error || !data) throw new Error(`download ${path}: ${error?.message}`); // transient
+      const mime = path.endsWith(".webm") ? "audio/webm" : path.endsWith(".ogg") ? "audio/ogg" : "audio/mp4";
+      texts.push((await transcribeOnce(Buffer.from(await data.arrayBuffer()), mime)) ?? "");
+    }
+    await recordVoiceUsage({
+      practiceId: ctx.practiceId,
+      kind: "stt_batch",
+      model: process.env.ELEVENLABS_STT_BATCH_MODEL ?? "scribe_v2",
+      audioSeconds: params.chunkPaths.length * CHUNK_SECONDS,
+    });
+    const raw = texts.join(" ").trim();
+    const transcript = await runWithAuditedPracticeContext(
+      ctx,
+      { action: "transcript.write", resourceTable: "tier2.transcripts", resourceId: params.visitId },
+      async (tx) =>
+        (await tx.execute(sql`
+          insert into tier2.transcripts
+            (visit_id, practice_id, physician_id, raw_text, stt_meta)
+          values (${params.visitId}, ${ctx.practiceId}, ${ctx.memberId}, ${raw},
+                  ${JSON.stringify({ provider: "elevenlabs-sync-demo", chunks: params.chunkPaths.length })}::jsonb)
+          on conflict (visit_id) do update
+            set raw_text = excluded.raw_text, stt_meta = excluded.stt_meta
+          returning id
+        `)) as unknown as { id: string }[],
+    );
+    await inngest.send({
+      name: "transcript.ready",
+      data: { visitId: params.visitId, practiceId: ctx.practiceId, transcriptId: transcript[0].id },
+    });
     return { ok: true, provider: "elevenlabs" };
   }
 

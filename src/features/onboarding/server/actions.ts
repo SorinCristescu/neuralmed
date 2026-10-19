@@ -1,5 +1,6 @@
 "use server";
 
+import { isDemo } from "@/lib/demo/mode";
 import { auth, clerkClient } from "@clerk/nextjs/server";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -38,6 +39,15 @@ export type OnboardingFailure = {
 function fail(code: OnboardingErrorCode, message: string): OnboardingFailure {
   return { ok: false, error: { code, message } };
 }
+
+// Demo deployment (docs/plans/cabinet-demo.md): the demo shares the real
+// Clerk instance, so anything that would change the REAL organization or
+// send a real invitation is refused there. DB-only changes inside the demo
+// cabinet stay allowed.
+const DEMO_CLERK_REFUSED = fail(
+  "FORBIDDEN",
+  "În cabinetul demo nu se pot trimite invitații și nu se modifică echipa reală. Folosiți rolurile demo din Organizație → Demo.",
+);
 
 async function requireAdmin() {
   const [{ orgId }, ctx] = await Promise.all([auth(), getPracticeContext()]);
@@ -116,7 +126,8 @@ export async function saveAccountStep(params: z.infer<typeof accountSchema>) {
     .where(eq(members.id, ctx.memberId));
 
   // Keep the Clerk org name in sync (it is the identity source of truth).
-  try {
+  // Never in the demo: its cabinet is a copy, the Clerk org is the real one.
+  if (!isDemo()) try {
     const clerk = await clerkClient();
     await clerk.organizations.updateOrganization(orgId, {
       name: parsed.data.name,
@@ -196,6 +207,7 @@ export async function inviteTeamMember(params: z.infer<typeof inviteSchema>) {
   if (parsed.data.role === "physician" && !parsed.data.specialty) {
     return fail("VALIDATION", "Alegeți specialitatea medicului invitat.");
   }
+  if (isDemo()) return DEMO_CLERK_REFUSED;
 
   const { ctx, orgId } = await requireAdmin();
   if (!ctx) return fail("FORBIDDEN", "Doar administratorul invită colegi.");
@@ -310,7 +322,7 @@ export async function setMemberAdmin(params: z.infer<typeof setAdminSchema>) {
   const member = await db1.query.members.findFirst({
     where: eq(members.id, parsed.data.memberId),
   });
-  if (member?.clerkUserId) {
+  if (member?.clerkUserId && !isDemo()) {
     try {
       const clerk = await clerkClient();
       await clerk.organizations.updateOrganizationMembership({
@@ -337,6 +349,7 @@ export async function removeTeamMember(params: z.infer<typeof removeMemberSchema
   if (!parsed.success) return fail("VALIDATION", "Parametri invalizi.");
   const { ctx, orgId } = await requireAdmin();
   if (!ctx) return fail("FORBIDDEN", "Doar administratorul poate elimina membri.");
+  if (isDemo()) return DEMO_CLERK_REFUSED;
 
   const clerk = await clerkClient();
 

@@ -2,7 +2,10 @@
 
 import * as React from "react";
 
-import { updateDemoBookingStatus } from "@/features/platform/server/demoActions";
+import {
+  grantDemoAccessForBooking,
+  updateDemoBookingStatus,
+} from "@/features/platform/server/demoActions";
 import type { DemoBookingRow } from "@/features/platform/server/demo";
 import { notify } from "@/lib/toast";
 
@@ -27,6 +30,24 @@ export function DemoBookingsList({ initial }: { initial: DemoBookingRow[] }) {
       const result = await updateDemoBookingStatus({ id, status });
       if (!result.ok) return void notify.error(result.message);
       setRows(rows.map((r) => (r.id === id ? { ...r, status } : r)));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleGrant(id: string) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await grantDemoAccessForBooking({ id });
+      if (!result.ok) return void notify.error(result.message);
+      const until = new Date(result.expiresAt).toLocaleDateString("ro-RO");
+      if (result.status === "invited") {
+        notify.success(`Invitația demo a fost trimisă (valabilă până pe ${until}).`);
+      } else {
+        await navigator.clipboard?.writeText(result.link).catch(() => undefined);
+        notify.success(`Contul există deja: acces demo până pe ${until}. Linkul a fost copiat.`);
+      }
     } finally {
       setBusy(false);
     }
@@ -63,7 +84,15 @@ export function DemoBookingsList({ initial }: { initial: DemoBookingRow[] }) {
               )}
               {r.message && <p className="text-sm text-muted-foreground">{r.message}</p>}
             </div>
-            <div className="flex gap-1">
+            <div className="flex flex-wrap gap-1">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleGrant(r.id)}
+                className="border border-primary px-2 py-1 font-mono text-[10px] uppercase text-primary hover:bg-primary hover:text-white"
+              >
+                Trimite acces demo
+              </button>
               {STATUSES.map((s) => (
                 <button
                   key={s}

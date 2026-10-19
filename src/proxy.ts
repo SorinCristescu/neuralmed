@@ -53,7 +53,32 @@ const isPortalRoute = createRouteMatcher(["/portal(.*)"]);
 // `/kiosk(.*)` is disjoint from every existing matcher, so it widens nothing.
 const isKioskRoute = createRouteMatcher(["/kiosk(.*)"]);
 
+// Demo deployment (DEMO_MODE=1, docs/plans/cabinet-demo.md): only the
+// practice app runs. The platform control plane, the patient portal, the
+// kiosk and every inbound webhook that would mirror or act on REAL
+// accounts (Clerk org sync, Stripe, Twilio) are switched off. The
+// ElevenLabs STT webhook stays: the demo scribe needs it.
+const isDemoBlockedPage = createRouteMatcher([
+  "/platform(.*)",
+  "/portal(.*)",
+  "/kiosk(.*)",
+  "/onboarding(.*)",
+  // Creating a cabinet would create a REAL Clerk organization.
+  "/organizations(.*)",
+]);
+const isDemoBlockedApi = createRouteMatcher([
+  "/api/webhooks/clerk(.*)",
+  "/api/webhooks/stripe(.*)",
+  "/api/webhooks/twilio(.*)",
+  "/api/agent/(.*)",
+  "/api/voice/(.*)",
+]);
+
 export default clerkMiddleware(async (auth, req) => {
+  if (process.env.DEMO_MODE === "1") {
+    if (isDemoBlockedApi(req)) return new NextResponse(null, { status: 404 });
+    if (isDemoBlockedPage(req)) return NextResponse.redirect(new URL("/dashboard", req.url));
+  }
   // First: the kiosk never has a Clerk session, so it must not be protected.
   if (isKioskRoute(req)) return;
   if (isPortalRoute(req)) {
@@ -75,7 +100,9 @@ export default clerkMiddleware(async (auth, req) => {
     if (!isAuthenticated) return redirectToSignIn();
     // Signed in but no active practice: only /dashboard is reachable —
     // it hosts the organization selection/creation flow.
-    if (!orgId && req.nextUrl.pathname !== "/dashboard") {
+    // Demo deployment: staff and prospects have a personal demo cabinet and
+    // no organization, so the org gate does not apply there.
+    if (!orgId && req.nextUrl.pathname !== "/dashboard" && process.env.DEMO_MODE !== "1") {
       return NextResponse.redirect(new URL("/dashboard", req.url));
     }
   }

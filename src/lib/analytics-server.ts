@@ -30,6 +30,7 @@ export async function trackServer(
   properties: Record<string, AllowedValue> & { practiceId: string },
 ): Promise<void> {
   if (!(ALLOWED_SERVER_EVENTS as readonly string[]).includes(event)) return;
+  if (isDemo()) return; // demo activity never reaches product analytics
   const key = process.env.NEXT_PUBLIC_POSTHOG_KEY;
   if (!key) return;
   const host = process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "https://eu.posthog.com";
@@ -53,3 +54,4 @@ export async function trackServer(
     );
   }
 }
+import { isDemo } from "@/lib/demo/mode";

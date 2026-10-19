@@ -162,6 +162,11 @@ export default function ProfilePage() {
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     if (!user || pending) return;
+    // Demo deployment: this is the visitor's REAL account (shared Clerk).
+    if (process.env.NEXT_PUBLIC_DEMO_MODE === "1") {
+      notify.warning("În cabinetul demo, datele contului dumneavoastră real nu se modifică.");
+      return;
+    }
     if (phoneValue.trim() && !isValidRoPhone(phoneValue)) {
       notify.error("Număr de telefon invalid (ex.: 0722 123 456).");
       return;
@@ -188,6 +193,10 @@ export default function ProfilePage() {
   async function handleAvatar(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file || !user || pending) return;
+    if (process.env.NEXT_PUBLIC_DEMO_MODE === "1") {
+      notify.warning("În cabinetul demo, datele contului dumneavoastră real nu se modifică.");
+      return;
+    }
     if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) {
       notify.error("Fotografia trebuie să fie o imagine de max 5 MB.");
       return;

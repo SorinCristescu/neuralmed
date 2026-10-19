@@ -1,4 +1,5 @@
 import "server-only";
+import { isDemo } from "@/lib/demo/mode";
 
 import webpush from "web-push";
 import { eq, inArray } from "drizzle-orm";
@@ -109,6 +110,8 @@ export async function sendPushToMembers(
   sender: PushSender = defaultSender,
 ): Promise<{ sent: number }> {
   if (memberIds.length === 0) return { sent: 0 };
+  // Demo deployment: no push to anyone's device (docs/plans/cabinet-demo.md).
+  if (isDemo() && sender === defaultSender) return { sent: 0 };
   // VAPID config gates only the REAL transport; an injected sender (tests)
   // needs no keys. Absent keys → the default path is a silent no-op.
   if (sender === defaultSender && !ensureConfigured()) return { sent: 0 };
