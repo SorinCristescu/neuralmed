@@ -3,7 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useClerk, useUser } from "@clerk/nextjs";
+import { useClerk } from "@clerk/nextjs";
 import { Download, LogOut } from "lucide-react";
 
 import { useReportBreadcrumbTrail } from "@/components/features/nav/breadcrumb-tabs";
@@ -46,6 +46,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { formatRoPhone, isValidRoPhone } from "@/features/platform/demoSchema";
+import { useUserView } from "@/lib/identity-view";
 import { notify } from "@/lib/toast";
 
 const TAB_LABELS: Record<string, string> = {
@@ -70,7 +71,8 @@ type BillingSnapshot = NonNullable<
 
 // Profil personal — flat content sections, custom NM UI, no Clerk sheets.
 export default function ProfilePage() {
-  const { isLoaded, user } = useUser();
+  // Clerk in the real app; the active persona in the demo deployment.
+  const { isLoaded, user } = useUserView();
   const { signOut } = useClerk();
   const router = useRouter();
 
@@ -162,11 +164,6 @@ export default function ProfilePage() {
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     if (!user || pending) return;
-    // Demo deployment: this is the visitor's REAL account (shared Clerk).
-    if (process.env.NEXT_PUBLIC_DEMO_MODE === "1") {
-      notify.warning("În cabinetul demo, datele contului dumneavoastră real nu se modifică.");
-      return;
-    }
     if (phoneValue.trim() && !isValidRoPhone(phoneValue)) {
       notify.error("Număr de telefon invalid (ex.: 0722 123 456).");
       return;
@@ -193,10 +190,6 @@ export default function ProfilePage() {
   async function handleAvatar(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file || !user || pending) return;
-    if (process.env.NEXT_PUBLIC_DEMO_MODE === "1") {
-      notify.warning("În cabinetul demo, datele contului dumneavoastră real nu se modifică.");
-      return;
-    }
     if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) {
       notify.error("Fotografia trebuie să fie o imagine de max 5 MB.");
       return;

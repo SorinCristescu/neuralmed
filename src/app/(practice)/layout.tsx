@@ -13,14 +13,15 @@ import {
   canClinical,
   canManage,
   canSchedule,
+  isAssistantOnly,
   isPhysician,
 } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
-import { DemoBanner } from "@/components/features/demo/DemoBanner";
+import { DemoIdentityProvider } from "@/components/features/demo/DemoIdentity";
 import { DemoNoAccess, DemoPreparing } from "@/components/features/demo/DemoScreens";
 import { DemoAccessError, DemoPreparingError } from "@/lib/demo/cabinet";
 import { isDemo } from "@/lib/demo/mode";
-import { DEMO_PERSONA_COOKIE, personaByKey } from "@/lib/demo/personas";
+import { getDemoIdentity } from "@/lib/demo/identity";
 
 // Navigation is capability-driven, not role-driven, so a member who is both an
 // admin and a doctor sees the union of both. Capabilities come from the DB
@@ -64,11 +65,15 @@ export default async function PracticeLayout({
     if (err instanceof DemoAccessError) return <DemoNoAccess />;
     throw err;
   }
-  const demoPersona = isDemo() ? personaByKey(cookieStore.get(DEMO_PERSONA_COOKIE)?.value).key : null;
+  // Demo deployment: the persona and the demo cabinet stand in for the Clerk
+  // user and organisation on Profil, Organizație and the shell.
+  const demoIdentity = isDemo() ? await getDemoIdentity(ctx) : null;
   const caps: NavCaps = {
     clinical: canClinical(ctx),
     manage: canManage(ctx),
     schedule: canSchedule(ctx),
+    physician: isPhysician(ctx),
+    assistantOnly: isAssistantOnly(ctx),
   };
 
   // Viewport-locked shell on the shadcn SidebarProvider: the collapsible
@@ -79,6 +84,7 @@ export default async function PracticeLayout({
     // provider per tooltip, and there were three islands about to grow their
     // own; a single one also shares the skip-delay, so moving between adjacent
     // hints does not re-pay the open delay each time.
+    <DemoIdentityProvider value={demoIdentity}>
     <TooltipProvider delayDuration={300}>
       <SidebarProvider
         defaultOpen={defaultOpen}
@@ -93,12 +99,13 @@ export default async function PracticeLayout({
               keep showing the previous cabinet. A new key remounts the whole
               page column, so each island restarts from the new server props.
               See docs/audit-org-switch-staleness.md. */}
+          {/* The member is part of the key too: in the demo, switching persona
+              changes the member inside the same cabinet. */}
           <div
-            key={ctx.practiceId}
+            key={`${ctx.practiceId}:${ctx.memberId}`}
             className="flex h-svh min-w-0 flex-1 flex-col overflow-hidden"
           >
-            {demoPersona && <DemoBanner active={demoPersona} />}
-            <Topbar />
+            <Topbar canSwitchCabinet={ctx.isAdmin} />
             <ParafaMissingBanner ctx={ctx} />
             {children}
           </div>
@@ -113,5 +120,6 @@ export default async function PracticeLayout({
         {isPhysician(ctx) && <AssistantLauncher key={ctx.practiceId} />}
       </SidebarProvider>
     </TooltipProvider>
+    </DemoIdentityProvider>
   );
 }

@@ -5,7 +5,18 @@ import { z } from "zod";
 
 import { demoOwnerKey, getDemoPracticeContext, retireDemoCabinet } from "@/lib/demo/cabinet";
 import { isDemo } from "@/lib/demo/mode";
-import { DEMO_PERSONA_COOKIE, personaByKey, type DemoPersonaKey } from "@/lib/demo/personas";
+import { and, eq } from "drizzle-orm";
+
+import { db1 } from "@/lib/db/tier1/client";
+import { members, practices } from "@/lib/db/tier1/schema";
+import { readDemoPhones } from "@/lib/demo/identity";
+import {
+  DEMO_PERSONA_COOKIE,
+  DEMO_PHONE_COOKIE,
+  personaByKey,
+  splitPersonaName,
+  type DemoPersonaKey,
+} from "@/lib/demo/personas";
 import { DEMO_RECORDINGS } from "@/lib/demo/recordings";
 import { DEMO_BLUEPRINT_PREFIX, DEMO_BUCKET } from "@/lib/demo/storage";
 import { storageAdmin } from "@/lib/storage/client";
@@ -29,6 +40,51 @@ export async function switchDemoPersona(persona: DemoPersonaKey) {
     path: "/",
     maxAge: 60 * 60 * 24 * 30,
   });
+  return { ok: true as const };
+}
+
+const profileSchema = z.object({
+  firstName: z.string().trim().min(1).max(80),
+  lastName: z.string().trim().max(80),
+  phone: z.string().trim().max(32).optional(),
+});
+
+/** Profil in the demo: edits the active persona, never the real account. */
+export async function updateDemoProfile(input: z.infer<typeof profileSchema>) {
+  if (!isDemo()) return { ok: false as const, error: "Disponibil doar în cabinetul demo." };
+  const parsed = profileSchema.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "Date invalide." };
+  const ctx = await getDemoPracticeContext();
+  const jar = await cookies();
+  const persona = personaByKey(jar.get(DEMO_PERSONA_COOKIE)?.value);
+  const { title } = splitPersonaName(persona.displayName);
+  const displayName = [title, parsed.data.firstName, parsed.data.lastName].filter(Boolean).join(" ");
+  await db1
+    .update(members)
+    .set({ displayName })
+    .where(and(eq(members.id, ctx.memberId), eq(members.practiceId, ctx.practiceId)));
+  if (parsed.data.phone !== undefined) {
+    const phones = readDemoPhones(jar.get(DEMO_PHONE_COOKIE)?.value);
+    phones[persona.key] = parsed.data.phone;
+    jar.set(DEMO_PHONE_COOKIE, JSON.stringify(phones), {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 30,
+    });
+  }
+  return { ok: true as const };
+}
+
+/** Organizație in the demo: renames the demo cabinet, never the Clerk org. */
+export async function renameDemoCabinet(name: string) {
+  if (!isDemo()) return { ok: false as const, error: "Disponibil doar în cabinetul demo." };
+  const clean = z.string().trim().min(1).max(120).safeParse(name);
+  if (!clean.success) return { ok: false as const, error: "Numele cabinetului este obligatoriu." };
+  const ctx = await getDemoPracticeContext();
+  if (!ctx.isAdmin) return { ok: false as const, error: "Doar administratorul poate redenumi cabinetul." };
+  await db1.update(practices).set({ name: clean.data }).where(eq(practices.id, ctx.practiceId));
   return { ok: true as const };
 }
 
@@ -57,7 +113,7 @@ export type DemoPanelData = {
   }[];
 };
 
-/** Organizație → Demo: personas, recordings (signed links + QR codes). */
+/** The Demo page: personas, recordings (signed links + QR codes). */
 export async function getDemoPanel(): Promise<DemoPanelData | null> {
   if (!isDemo()) return null;
   const owner = await demoOwnerKey();

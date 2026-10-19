@@ -14,7 +14,7 @@ import { DEMO_PERSONAS, type DemoPersonaKey } from "@/lib/demo/personas";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
-// Organizație → Demo (docs/plans/cabinet-demo.md §Step 4, §Step 7).
+// The Demo page (docs/plans/cabinet-demo.md §Step 4, §Step 7).
 // Who you are in the demo, the four scribe recordings, and a clean reset.
 // Fetched on mount; the (practice) column remounts per cabinet (AGENTS.md).
 
@@ -42,8 +42,7 @@ export function DemoPanel() {
         return;
       }
       setData((d) => (d ? { ...d, active: key } : d));
-      // Only the admin persona keeps Organizație; the others start from home.
-      if (key !== "owner") router.push("/dashboard");
+      // Every persona can see this page: stay here.
       router.refresh();
     });
   }

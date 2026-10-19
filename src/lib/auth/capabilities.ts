@@ -24,3 +24,10 @@ export const canSchedule = (c: MemberCaps) => c.clinicalRole !== "none";
 
 // Signing clinical content: scribe capture/review/confirm, prescriptions.
 export const isPhysician = (c: MemberCaps) => c.clinicalRole === "physician";
+
+// An assistant without admin rights works only in Programări, Pacienți,
+// Documentație and Profil: no Azi, Medicație, Formulare, Rapoarte or
+// Organizație. Their home is the calendar.
+export const isAssistantOnly = (c: MemberCaps) =>
+  c.clinicalRole === "assistant" && !c.isAdmin;
+export const ASSISTANT_HOME = "/appointments";

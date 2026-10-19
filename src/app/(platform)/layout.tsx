@@ -48,7 +48,8 @@ export default async function PlatformLayout({
         <PlatformSidebar caps={caps} />
         <BreadcrumbTabProvider>
           <div className="flex h-svh min-w-0 flex-1 flex-col overflow-hidden">
-            <Topbar />
+            {/* Platform staff keep the cabinet menu (unchanged). */}
+            <Topbar canSwitchCabinet />
             {children}
           </div>
         </BreadcrumbTabProvider>

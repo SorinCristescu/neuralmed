@@ -23,6 +23,7 @@ const isPracticeRoute = createRouteMatcher([
   "/organizations(.*)",
   "/onboarding(.*)",
   "/documentatie(.*)",
+  "/demo-cabinet(.*)",
 ]);
 
 // The (platform) route group — NeuralMed's own staff control-plane. Platform

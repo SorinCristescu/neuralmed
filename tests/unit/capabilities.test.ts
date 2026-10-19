@@ -1,7 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { canClinical, canManage, canSchedule, isPhysician } from "@/lib/auth/capabilities";
+import { navHrefsFor } from "@/components/features/nav/SidebarNav";
+import {
+  canClinical,
+  canManage,
+  canSchedule,
+  isAssistantOnly,
+  isPhysician,
+  type MemberCaps,
+} from "@/lib/auth/capabilities";
 
-const C = (isAdmin: boolean, clinicalRole: "physician" | "assistant" | "none") => ({ isAdmin, clinicalRole });
+const C = (isAdmin: boolean, clinicalRole: MemberCaps["clinicalRole"]): MemberCaps => ({ isAdmin, clinicalRole });
+
+const menu = (c: MemberCaps) =>
+  navHrefsFor({
+    clinical: canClinical(c),
+    manage: canManage(c),
+    schedule: canSchedule(c),
+    physician: isPhysician(c),
+    assistantOnly: isAssistantOnly(c),
+  });
 
 describe("capabilities", () => {
   it("pure admin: manage yes, clinical no", () => {
@@ -30,5 +47,27 @@ describe("capabilities", () => {
     expect(canSchedule(c)).toBe(true);
     expect(isPhysician(c)).toBe(false);
     expect(canManage(c)).toBe(false);
+  });
+
+  it("assistant without admin: only Programări, Pacienți, Documentație", () => {
+    expect(isAssistantOnly(C(false, "assistant"))).toBe(true);
+    expect(isAssistantOnly(C(true, "assistant"))).toBe(false);
+    expect(isAssistantOnly(C(false, "physician"))).toBe(false);
+    expect(menu(C(false, "assistant"))).toEqual(["/appointments", "/patients", "/documentatie"]);
+  });
+  it("admin+physician sees the whole menu", () => {
+    expect(menu(C(true, "physician"))).toEqual([
+      "/dashboard",
+      "/appointments",
+      "/patients",
+      "/medications",
+      "/forms",
+      "/reports",
+      "/account",
+      "/documentatie",
+    ]);
+  });
+  it("receptionist keeps Azi, Programări, Rapoarte, Documentație", () => {
+    expect(menu(C(false, "receptionist"))).toEqual(["/dashboard", "/appointments", "/reports", "/documentatie"]);
   });
 });

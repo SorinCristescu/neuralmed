@@ -73,7 +73,7 @@ const orgNameFor = cache(async (orgId: string): Promise<string> => {
 export async function demoOwnerKey(): Promise<{ key: string; label: string } | null> {
   const { userId, orgId } = await auth();
   if (!userId) return null;
-  if (orgId) return { key: `org:${orgId}`, label: `${await orgNameFor(orgId)} · Demo` };
+  if (orgId) return { key: `org:${orgId}`, label: await orgNameFor(orgId) };
   const access = await demoAccessFor(userId);
   if (!access) return null;
   return {
@@ -226,11 +226,18 @@ export async function getDemoPracticeContext(): Promise<PracticeContext> {
   const { practiceId, personas } = await ensureDemoCabinet(owner);
   const jar = await cookies();
   const persona = personaByKey(jar.get(DEMO_PERSONA_COOKIE)?.value);
+  const memberId = personas[persona.key];
+  // Role and admin flag come from the member row, like the real app: an
+  // admin may change them on Organizație → Membri.
+  const [row] = await db1
+    .select({ role: members.role, isAdmin: members.isAdmin })
+    .from(members)
+    .where(eq(members.id, memberId));
   return {
     practiceId,
-    memberId: personas[persona.key],
-    isAdmin: persona.isAdmin,
-    clinicalRole: persona.role as ClinicalRole,
+    memberId,
+    isAdmin: row?.isAdmin ?? persona.isAdmin,
+    clinicalRole: (row?.role ?? persona.role) as ClinicalRole,
     clerkUserId: userId,
   };
 }

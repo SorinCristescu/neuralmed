@@ -8,6 +8,7 @@ import {
   Building2,
   CalendarClock,
   FileText,
+  FlaskConical,
   LayoutDashboard,
   type LucideIcon,
   Pill,
@@ -35,7 +36,14 @@ export type NavCaps = {
   clinical: boolean;
   // Sees the organization/admin page (owners, admins).
   manage: boolean;
+  // Signs clinical content (doctors).
+  physician: boolean;
+  // Assistant without admin rights: Programări, Pacienți, Documentație only.
+  assistantOnly: boolean;
 };
+
+// The demo deployment adds its own page (personas, recordings, reset).
+const IS_DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === "1";
 
 type NavItem = {
   href: string;
@@ -48,7 +56,7 @@ type NavItem = {
 // their capabilities. Hiding a link is UX only — the real scoping is RLS at
 // the DB layer.
 const NAV: NavItem[] = [
-  { href: "/dashboard", label: "Azi", icon: LayoutDashboard, show: () => true },
+  { href: "/dashboard", label: "Azi", icon: LayoutDashboard, show: (c) => !c.assistantOnly },
   {
     href: "/appointments",
     label: "Programări",
@@ -65,7 +73,7 @@ const NAV: NavItem[] = [
     href: "/medications",
     label: "Medicație",
     icon: Pill,
-    show: (c) => c.clinical,
+    show: (c) => c.clinical && !c.assistantOnly,
   },
   {
     href: "/forms",
@@ -73,21 +81,29 @@ const NAV: NavItem[] = [
     // Physicians manage every template kind; admins the non-clinical ones
     // (consents, admin docs) — the forms pages re-check per kind.
     icon: FileText,
-    show: (c) => c.clinical || c.manage,
+    show: (c) => (c.clinical && !c.assistantOnly) || c.manage,
   },
-  { href: "/reports", label: "Rapoarte", icon: BarChart3, show: () => true },
+  { href: "/reports", label: "Rapoarte", icon: BarChart3, show: (c) => !c.assistantOnly },
   // Notificări is deliberately absent: it lives in the top bar as a bell with
   // a live count, which surfaces waiting work instead of waiting to be found.
   {
     href: "/account",
     label: "Organizație",
     icon: Building2,
-    show: (c) => c.clinical || c.manage,
+    show: (c) => (c.clinical && !c.assistantOnly) || c.manage,
   },
   // Documentație (docs/plans/documentatie.md): everyone; the tree inside is
   // cut to the member's role.
   { href: "/documentatie", label: "Documentație", icon: BookOpen, show: () => true },
+  // Demo deployment only: switch persona, recordings, reset. Every persona
+  // sees it, so the presenter can always switch back.
+  { href: "/demo-cabinet", label: "Demo", icon: FlaskConical, show: () => IS_DEMO },
 ];
+
+/** The menu a member sees, in order (exported for tests). */
+export function navHrefsFor(caps: NavCaps): string[] {
+  return NAV.filter((item) => item.show(caps)).map((item) => item.href);
+}
 
 export function SidebarNav({ caps }: { caps: NavCaps }) {
   const pathname = usePathname();

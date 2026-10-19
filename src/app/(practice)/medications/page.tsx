@@ -1,4 +1,6 @@
-import { canClinical } from "@/lib/auth/capabilities";
+import { redirect } from "next/navigation";
+
+import { ASSISTANT_HOME, canClinical, isAssistantOnly } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 import { listSourceStatus } from "@/features/medicines/server/anomalies";
 import { summarizeMedicinesFreshness } from "@/features/medicines/freshness";
@@ -14,6 +16,7 @@ export const dynamic = "force-dynamic";
 
 export default async function MedicationsPage() {
   const ctx = await getPracticeContext();
+  if (isAssistantOnly(ctx)) redirect(ASSISTANT_HOME);
   if (!canClinical(ctx)) {
     return (
       <main className="flex flex-1 flex-col items-center justify-center p-8">

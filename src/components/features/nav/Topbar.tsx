@@ -33,6 +33,7 @@ const PAGE_LABELS: Record<string, string> = {
   "/schedule": "Program",
   "/forms": "Formulare",
   "/documentatie": "Documentație",
+  "/demo-cabinet": "Demo",
   "/organizations/new": "Organizație nouă",
 };
 
@@ -56,7 +57,7 @@ function sectionHref(pathname: string): string {
 // wordmark in the sidebar and hosts the breadcrumb: organization switcher ›
 // current page › (future) sections/tabs. Sign-out lives on /profile, beside
 // that page's tabs — it is an account action, not a per-page one.
-export function Topbar() {
+export function Topbar({ canSwitchCabinet }: { canSwitchCabinet: boolean }) {
   const pathname = usePathname();
   const label = pageLabel(pathname);
   const trail = useBreadcrumbTrail();
@@ -68,7 +69,7 @@ export function Topbar() {
         <Breadcrumb>
           <BreadcrumbList className="font-mono text-xs uppercase tracking-[0.04em]">
             <BreadcrumbItem>
-              <OrgSwitcher />
+              <OrgSwitcher canSwitch={canSwitchCabinet} />
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>

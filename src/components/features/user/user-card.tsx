@@ -2,14 +2,14 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useUser } from "@clerk/nextjs";
 import { usePathname } from "next/navigation";
+import { useUserView } from "@/lib/identity-view";
 import { cn } from "@/lib/utils";
 
 // User block — bottom of the sidebar. Avatar + name, links to /profile.
 export function UserCard() {
   const pathname = usePathname();
-  const { user } = useUser();
+  const { user } = useUserView();
   if (!user) return null;
 
   const name =

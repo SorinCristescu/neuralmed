@@ -7,11 +7,24 @@ import { usePathname, useRouter } from "next/navigation";
 import { useOrganization, useOrganizationList } from "@clerk/nextjs";
 import { DropdownMenu } from "radix-ui";
 
+import { useDemoIdentity } from "@/components/features/demo/DemoIdentity";
+import { notify } from "@/lib/toast";
+
+const IS_DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === "1";
+
+const LABEL =
+  "flex max-w-[16rem] items-center gap-1.5 text-left font-mono text-xs font-medium uppercase tracking-[0.04em] text-foreground";
+
 // Cabinet switcher — the first crumb of the top-bar breadcrumb. Closed: the
 // active cabinet's name + logo. Open: the other cabinets (if any) + "new
 // cabinet". Custom NM styling on the Radix primitive; no Clerk prebuilt UI.
-export function OrgSwitcher() {
+// Only administrators get the menu; every other member sees the name + logo
+// of the cabinet they belong to.
+export function OrgSwitcher({ canSwitch }: { canSwitch: boolean }) {
   const { organization } = useOrganization();
+  // Demo deployment: the demo cabinet's own (editable) name.
+  const demoCabinet = useDemoIdentity()?.cabinet;
+  const name = (IS_DEMO ? demoCabinet?.name : organization?.name) ?? "Cabinet";
   const { isLoaded, setActive, userMemberships } = useOrganizationList({
     userMemberships: { infinite: true },
   });
@@ -44,6 +57,30 @@ export function OrgSwitcher() {
     if (open) void userMemberships?.revalidate?.();
   }
 
+  // hasImage, NOT imageUrl: Clerk always returns a URL, serving a generated
+  // initials avatar when the cabinet never uploaded a logo. Gating on the URL
+  // therefore shows that placeholder to everyone — hasImage is the only flag
+  // that distinguishes a real upload.
+  const logo = organization?.hasImage && (
+    <Image
+      src={organization.imageUrl}
+      alt=""
+      width={18}
+      height={18}
+      unoptimized
+      className="size-[18px] shrink-0 object-contain"
+    />
+  );
+
+  if (!canSwitch) {
+    return (
+      <span className={LABEL}>
+        {logo}
+        <span className="truncate">{name}</span>
+      </span>
+    );
+  }
+
   return (
     <DropdownMenu.Root onOpenChange={handleOpenChange}>
       <DropdownMenu.Trigger
@@ -52,22 +89,9 @@ export function OrgSwitcher() {
         aria-busy={switching || undefined}
         data-switching={switching || undefined}
       >
-        {/* hasImage, NOT imageUrl: Clerk always returns a URL, serving a
-            generated initials avatar when the cabinet never uploaded a logo.
-            Gating on the URL therefore shows that placeholder to everyone —
-            hasImage is the only flag that distinguishes a real upload. */}
-        {organization?.hasImage && (
-          <Image
-            src={organization.imageUrl}
-            alt=""
-            width={18}
-            height={18}
-            unoptimized
-            className="size-[18px] shrink-0 object-contain"
-          />
-        )}
+        {logo}
         <span className={switching ? "truncate opacity-60" : "truncate"}>
-          {organization?.name ?? "Cabinet"}
+          {name}
         </span>
         <span aria-hidden className="text-faint">
           ▾
@@ -103,9 +127,17 @@ export function OrgSwitcher() {
           {others.length > 0 && (
             <DropdownMenu.Separator className="h-px bg-border-muted" />
           )}
-          <DropdownMenu.Item asChild>
+          <DropdownMenu.Item
+            asChild
+            onSelect={(e) => {
+              // The demo never creates a real Clerk organisation.
+              if (!IS_DEMO) return;
+              e.preventDefault();
+              notify.warning("În cabinetul demo nu se creează organizații noi.");
+            }}
+          >
             <Link
-              href="/organizations/new"
+              href={IS_DEMO ? "#" : "/organizations/new"}
               className="flex cursor-pointer items-center gap-2 px-4 py-2.5 font-mono text-xs font-medium uppercase tracking-[0.04em] text-primary outline-none data-highlighted:bg-primary-soft"
             >
               <span aria-hidden>+</span> Organizație nouă

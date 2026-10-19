@@ -3,7 +3,6 @@
 import * as React from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useOrganization } from "@clerk/nextjs";
 import { Plus, Trash2 } from "lucide-react";
 
 import { useReportBreadcrumbTrail } from "@/components/features/nav/breadcrumb-tabs";
@@ -21,7 +20,6 @@ import {
 } from "@/features/reception/server/actions";
 import { readClerkError } from "@/components/features/org/create-cabinet-form";
 import { CnasSigningSettings } from "@/components/features/settings/CnasSigningSettings";
-import { DemoOrganizationPage } from "@/components/features/demo/DemoOrganizationPage";
 import { DeclarePhysicianDialog } from "@/components/features/org/DeclarePhysicianDialog";
 import { NMButton } from "@/components/nm/button";
 import { NMCombobox } from "@/components/nm/combobox";
@@ -66,6 +64,7 @@ import {
   type SpecialtyValue,
 } from "@/features/onboarding/specialties";
 import { CITIES, isValidRoPhone } from "@/features/platform/demoSchema";
+import { useOrganizationView } from "@/lib/identity-view";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -541,18 +540,8 @@ function CabinetProfileForm({
 // clinical function (physician/assistant/none) drives calendar/patients
 // access elsewhere in the app.
 export default function OrganizationPage() {
-  // Demo deployment: its own Organizație page (no real-org edits).
-  // NEXT_PUBLIC_DEMO_MODE is a build-time constant, so this branch is stable
-  // across renders (hooks order is unaffected).
-  if (process.env.NEXT_PUBLIC_DEMO_MODE === "1") return <DemoOrganizationPage />;
-  return <RealOrganizationPage />;
-}
-
-function RealOrganizationPage() {
-  const { isLoaded, organization, invitations, memberships } = useOrganization({
-    invitations: { infinite: true },
-    memberships: { infinite: true },
-  });
+  // Clerk in the real app; the demo cabinet in the demo deployment.
+  const { isLoaded, organization, invitations, memberships } = useOrganizationView();
   const router = useRouter();
 
   // The organization owner (Clerk role org:owner) can never be removed — find
