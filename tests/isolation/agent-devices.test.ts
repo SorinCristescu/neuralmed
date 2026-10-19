@@ -1,9 +1,9 @@
 import { X509Certificate, createPrivateKey, generateKeyPairSync, randomUUID, sign } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { agentPki } from "../helpers/agent-pki";
 
 import {
   authenticateAgent,
@@ -32,8 +32,7 @@ import { agentJob, agentPairingCode, members, signingCredential } from "@/lib/db
 //      signed by its key, on a job that physician started
 //   🔴 one practice never sees another practice's devices or certificates
 
-const fixture = (name: string) =>
-  readFileSync(fileURLToPath(new URL(`../fixtures/agent/${name}`, import.meta.url)), "utf8");
+const fixture = agentPki;
 const certDer = new X509Certificate(fixture("test-rsa.cert.pem")).raw.toString("base64");
 const certKey = createPrivateKey(fixture("test-rsa.key.pem"));
 const thumbprint = sha256Hex(Buffer.from(certDer, "base64"));

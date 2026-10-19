@@ -1,8 +1,8 @@
 import { X509Certificate, createPrivateKey, generateKeyPairSync, sign } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
+
+import { agentPki } from "../helpers/agent-pki";
 
 import {
   displayPairingCode,
@@ -27,8 +27,7 @@ import {
 // docs/cnas-agent-protocol.md — the byte-level contract between the App, the
 // hub and the Go agent. If one of these strings changes, the agent breaks.
 
-const fixture = (name: string) =>
-  readFileSync(fileURLToPath(new URL(`../fixtures/agent/${name}`, import.meta.url)), "utf8");
+const fixture = agentPki;
 
 function derB64(pem: string): string {
   return new X509Certificate(pem).raw.toString("base64");
