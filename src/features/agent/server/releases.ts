@@ -1,6 +1,6 @@
 import "server-only";
 
-import { canManage } from "@/lib/auth/capabilities";
+import { canManage, isPhysician } from "@/lib/auth/capabilities";
 import type { PracticeContext } from "@/lib/auth/context";
 import {
   AGENT_PLATFORMS,
@@ -56,9 +56,9 @@ export async function latestUpdateFor(
 
 export type AgentDownload = { platform: AgentPlatform; version: string; url: string; fileName: string };
 
-/** Installer links for Setări → Calculatoare. Admin only. */
+/** Installer links for Setări → Calculatoare and Profil. Admin or physician. */
 export async function agentDownloadsForContext(ctx: PracticeContext): Promise<AgentDownload[] | null> {
-  if (!canManage(ctx)) return null;
+  if (!canManage(ctx) && !isPhysician(ctx)) return null;
   const manifest = await readManifest();
   const out: AgentDownload[] = [];
   for (const platform of AGENT_PLATFORMS) {

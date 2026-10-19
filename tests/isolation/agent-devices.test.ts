@@ -122,9 +122,9 @@ afterAll(() => {
 });
 
 describe("0084 — pairing", () => {
-  it("only an admin can create a pairing code", async () => {
-    const refused = await createPairingCodeForContext(doctor);
-    expect(refused.ok).toBe(false);
+  it("an admin or a physician can create a pairing code", async () => {
+    expect((await createPairingCodeForContext(admin)).ok).toBe(true);
+    expect((await createPairingCodeForContext(doctor)).ok).toBe(true);
   });
 
   it("🔴 a code works exactly once", async () => {
@@ -343,5 +343,33 @@ describe("certificate expiry sweep", () => {
     expect(await status(ids.in15)).toBe("expiring");
     expect(await status(ids.in100)).toBe("active");
     expect(await status(ids.lapsed)).toBe("expired");
+  });
+});
+
+describe("0084 — physicians add their own computers", () => {
+  it("a physician who is not admin can add a computer, and sees only their own", async () => {
+    const { deviceId } = await pairDevice(doctor);
+    const mine = await listDevicesForContext(doctor, "mine");
+    expect(mine?.map((d) => d.id)).toContain(deviceId);
+    // ...but not the cabinet-wide list, which stays admin-only.
+    expect(await listDevicesForContext(doctor, "all")).toBeNull();
+    // A colleague does not see it in their own list; the admin sees it.
+    expect((await listDevicesForContext(colleague, "mine"))?.map((d) => d.id)).not.toContain(deviceId);
+    expect((await listDevicesForContext(admin, "all"))?.map((d) => d.id)).toContain(deviceId);
+  });
+
+  it("🔴 a physician disconnects only computers they added; the admin any", async () => {
+    const { deviceId } = await pairDevice(doctor);
+    expect((await revokeDeviceForContext(colleague, deviceId)).ok).toBe(false);
+    expect((await revokeDeviceForContext(doctor, deviceId)).ok).toBe(true);
+
+    const second = await pairDevice(doctor);
+    expect((await revokeDeviceForContext(admin, second.deviceId)).ok).toBe(true);
+  });
+
+  it("🔴 staff who are neither admin nor physician cannot add computers", async () => {
+    const staff = await member(practiceA, "none", false, "Recepție");
+    expect((await createPairingCodeForContext(staff)).ok).toBe(false);
+    expect(await listDevicesForContext(staff, "mine")).toBeNull();
   });
 });

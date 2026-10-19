@@ -52,12 +52,24 @@ const MAX_CERTS = 50;
 
 type Fail = { ok: false; error: string; code?: string };
 
-// ── Admin: pairing codes, devices ─────────────────────────────────────────
+// ── Pairing codes, devices ────────────────────────────────────────────────
+//
+// Who may do what with a computer:
+//   admin      add, list all, disconnect any
+//   physician  add (for their own office or laptop), list and disconnect
+//              only the computers they added themselves
+//   others     nothing
+// A computer still belongs to the cabinet: any physician there can claim a
+// certificate on it, and the admin can always disconnect it.
+
+const canAddComputer = (ctx: PracticeContext) => canManage(ctx) || isPhysician(ctx);
 
 export async function createPairingCodeForContext(
   ctx: PracticeContext,
 ): Promise<{ ok: true; code: string; expiresAt: string } | Fail> {
-  if (!canManage(ctx)) return { ok: false, error: "Doar administratorul adaugă calculatoare." };
+  if (!canAddComputer(ctx)) {
+    return { ok: false, error: "Doar administratorul sau un medic adaugă calculatoare." };
+  }
   const code = generatePairingCode();
   const expiresAt = new Date(Date.now() + PAIRING_TTL_MS);
   await db1.insert(agentPairingCode).values({
@@ -81,8 +93,15 @@ export type DeviceSummary = {
   certificateCount: number;
 };
 
-export async function listDevicesForContext(ctx: PracticeContext): Promise<DeviceSummary[] | null> {
-  if (!canManage(ctx)) return null;
+/**
+ * scope "all": every computer of the cabinet (admin only).
+ * scope "mine": the computers this member added (admin or physician).
+ */
+export async function listDevicesForContext(
+  ctx: PracticeContext,
+  scope: "all" | "mine" = "all",
+): Promise<DeviceSummary[] | null> {
+  if (scope === "all" ? !canManage(ctx) : !canAddComputer(ctx)) return null;
   const rows = await db1
     .select({
       id: agentDevice.id,
@@ -98,7 +117,11 @@ export async function listDevicesForContext(ctx: PracticeContext): Promise<Devic
       )`,
     })
     .from(agentDevice)
-    .where(eq(agentDevice.practiceId, ctx.practiceId))
+    .where(
+      scope === "all"
+        ? eq(agentDevice.practiceId, ctx.practiceId)
+        : and(eq(agentDevice.practiceId, ctx.practiceId), eq(agentDevice.pairedBy, ctx.memberId)),
+    )
     .orderBy(desc(agentDevice.status), asc(agentDevice.name));
   return rows.map((r) => ({
     ...r,
@@ -111,7 +134,9 @@ export async function revokeDeviceForContext(
   ctx: PracticeContext,
   deviceId: string,
 ): Promise<{ ok: true } | Fail> {
-  if (!canManage(ctx)) return { ok: false, error: "Doar administratorul deconectează calculatoare." };
+  if (!canAddComputer(ctx)) {
+    return { ok: false, error: "Doar administratorul sau un medic deconectează calculatoare." };
+  }
   const updated = await db1
     .update(agentDevice)
     .set({ status: "revoked", revokedAt: new Date(), revokedBy: ctx.memberId, online: false })
@@ -120,6 +145,8 @@ export async function revokeDeviceForContext(
         eq(agentDevice.id, deviceId),
         eq(agentDevice.practiceId, ctx.practiceId),
         eq(agentDevice.status, "active"),
+        // A physician who is not admin disconnects only their own computers.
+        canManage(ctx) ? undefined : eq(agentDevice.pairedBy, ctx.memberId),
       ),
     )
     .returning({ id: agentDevice.id });

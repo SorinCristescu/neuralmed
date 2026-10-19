@@ -26,8 +26,8 @@ export async function createPairingCode() {
   return createPairingCodeForContext(await getPracticeContext());
 }
 
-export async function listAgentDevices() {
-  return listDevicesForContext(await getPracticeContext());
+export async function listAgentDevices(scope: "all" | "mine" = "all") {
+  return listDevicesForContext(await getPracticeContext(), scope === "mine" ? "mine" : "all");
 }
 
 export async function revokeAgentDevice(deviceId: string) {
