@@ -153,10 +153,12 @@ export function transcriptFromPayload(payload: unknown): string | null {
   const p = payload as {
     text?: unknown;
     transcript?: { text?: unknown };
-    data?: { text?: unknown };
+    data?: { text?: unknown; transcription?: { text?: unknown } };
   };
-  // The webhook nests the result under `data`; the sync response is flat.
-  const text = p?.text ?? p?.data?.text ?? p?.transcript?.text;
+  // The webhook (type "speech_to_text_transcription") nests the result at
+  // data.transcription.text; the sync response is flat.
+  const text =
+    p?.text ?? p?.data?.transcription?.text ?? p?.data?.text ?? p?.transcript?.text;
   return typeof text === "string" ? text : null;
 }
 

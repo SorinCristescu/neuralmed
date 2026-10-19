@@ -88,6 +88,19 @@ describe("transcriptFromPayload", () => {
     );
   });
 
+  it("reads the documented webhook shape (data.transcription.text)", () => {
+    expect(
+      transcriptFromPayload({
+        type: "speech_to_text_transcription",
+        data: {
+          request_id: "req_1",
+          webhook_metadata: META,
+          transcription: { language_code: "ro", text: "bună ziua", words: [] },
+        },
+      }),
+    ).toBe("bună ziua");
+  });
+
   it("returns null for error payloads and junk", () => {
     expect(transcriptFromPayload({ error: "failed" })).toBeNull();
     expect(transcriptFromPayload(null)).toBeNull();
