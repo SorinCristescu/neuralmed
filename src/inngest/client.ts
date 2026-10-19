@@ -7,4 +7,8 @@ import { Inngest } from "inngest";
 // (practice_id, visit_id, patient_ref…), never PHI, never free text.
 // Inngest is an external service; PHI stays in tier2 and is loaded inside
 // the function via the session context helper.
-export const inngest = new Inngest({ id: "neuralmed" });
+//
+// The demo deployment registers as its own app, so syncing it can never
+// replace production's function list (docs/plans/cabinet-demo.md).
+export const INNGEST_APP_ID = process.env.DEMO_MODE === "1" ? "neuralmed-demo" : "neuralmed";
+export const inngest = new Inngest({ id: INNGEST_APP_ID });

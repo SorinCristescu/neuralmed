@@ -111,6 +111,19 @@ describe("demo background jobs", () => {
   });
 });
 
+describe("demo Inngest app", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("registers as its own app, never as production's", async () => {
+    vi.resetModules();
+    vi.stubEnv("DEMO_MODE", "1");
+    expect((await import("@/inngest/client")).INNGEST_APP_ID).toBe("neuralmed-demo");
+    vi.resetModules();
+    vi.stubEnv("DEMO_MODE", "");
+    expect((await import("@/inngest/client")).INNGEST_APP_ID).toBe("neuralmed");
+  });
+});
+
 describe("demo reset keep-list", () => {
   it("keeps only tables that hold no practice data", async () => {
     const { DEMO_KEEP_TABLES } = await import("@/lib/demo/reset");
