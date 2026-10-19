@@ -58,10 +58,11 @@ export async function DocsShell({ base, children }: { base: DocsBase; children: 
   );
 }
 
-// The ← / → of the neighbour links: they slide toward where the link goes on
-// hover (and keyboard focus), in indigo; still under reduced motion.
+// The ← / → of the neighbour links: while the link is hovered (or focused
+// from the keyboard) they swing back and forth toward where it goes, in
+// indigo. Motion: .nm-docs-arrow-* in globals.css (still under reduced motion).
 const arrowClass =
-  "inline-block transition-transform duration-200 ease-out group-hover:text-primary group-focus-visible:text-primary";
+  "inline-block group-hover:text-primary group-focus-visible:text-primary";
 
 export async function DocsPageView({ base, slug }: { base: DocsBase; slug?: string[] }) {
   const { reader, tree } = await readerTree(base);
@@ -113,7 +114,7 @@ export async function DocsPageView({ base, slug }: { base: DocsBase; slug?: stri
             {previous ? (
               <Link href={previous.url} className="group grid gap-1 bg-background p-4 hover:bg-primary-soft">
                 <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
-                  <span aria-hidden className={`${arrowClass} motion-safe:group-hover:-translate-x-1.5 motion-safe:group-focus-visible:-translate-x-1.5`}>
+                  <span aria-hidden className={`${arrowClass} nm-docs-arrow-back`}>
                     ←
                   </span>{" "}
                   Înapoi
@@ -130,7 +131,7 @@ export async function DocsPageView({ base, slug }: { base: DocsBase; slug?: stri
               >
                 <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
                   Mai departe{" "}
-                  <span aria-hidden className={`${arrowClass} motion-safe:group-hover:translate-x-1.5 motion-safe:group-focus-visible:translate-x-1.5`}>
+                  <span aria-hidden className={`${arrowClass} nm-docs-arrow-next`}>
                     →
                   </span>
                 </span>

@@ -436,3 +436,36 @@
   width: 1px;
   background: var(--color-border-muted);
 }
+
+/* Documentație neighbour links: the arrow swings back and forth toward its
+   target for as long as the link is hovered or keyboard-focused. */
+@keyframes nm-docs-swing-next {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(6px);
+  }
+}
+@keyframes nm-docs-swing-back {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(-6px);
+  }
+}
+.group:is(:hover, :focus-visible) .nm-docs-arrow-next {
+  animation: nm-docs-swing-next 0.8s ease-in-out infinite;
+}
+.group:is(:hover, :focus-visible) .nm-docs-arrow-back {
+  animation: nm-docs-swing-back 0.8s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nm-docs-arrow-next,
+  .nm-docs-arrow-back {
+    animation: none !important;
+  }
+}
