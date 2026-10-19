@@ -1,6 +1,6 @@
 // Load reference data into the DEMO database (docs/plans/cabinet-demo.md
 // §Step 2). Copies ONLY the non-PHI reference tables the reset keeps
-// (src/lib/demo/reset.ts DEMO_KEEP_TABLES): ICD-10, medicines, lab tests,
+// (src/lib/demo/keep-tables.ts): ICD-10, medicines, lab tests,
 // terminology, specialties, platform form templates, voices. Nothing from a
 // cabinet, nothing from tier2, ever.
 //
@@ -13,7 +13,7 @@
 
 import postgres from "postgres";
 
-import { DEMO_KEEP_TABLES } from "../../src/lib/demo/reset";
+import { DEMO_KEEP_TABLES } from "../../src/lib/demo/keep-tables";
 
 const dryRun = process.argv.includes("--dry-run");
 const PROD_REFS = (process.env.PROD_SUPABASE_REFS ?? "tckhftermzbfttpnyxhx").split(",");
