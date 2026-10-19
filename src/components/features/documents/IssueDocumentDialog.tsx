@@ -130,7 +130,9 @@ export function IssueDocumentDialog({
                 <NMSelectTrigger id="doc-kind" aria-label="Tip document">
                   <NMSelectValue placeholder="Alegeți documentul" />
                 </NMSelectTrigger>
-                <NMSelectContent>
+                {/* Pinned to the trigger's width: document names are long, and an
+                    auto-sized list spilled past the dialog. Long names wrap. */}
+                <NMSelectContent className="w-(--radix-select-trigger-width) max-w-(--radix-select-trigger-width)">
                   {options.map((o) => (
                     <NMSelectItem
                       key={o.kind}
