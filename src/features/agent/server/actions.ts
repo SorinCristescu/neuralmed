@@ -15,7 +15,7 @@ import {
 } from "./core";
 import { agentDownloadsForContext } from "./releases";
 
-// Server actions for Setări → CNAS și semnătură → Stații de lucru (admin) and
+// Server actions for Setări → CNAS și semnătură → Calculatoare (admin) and
 // Profil → Certificatul meu (physician). Thin: identity from the session,
 // everything else in core.ts.
 
@@ -31,12 +31,12 @@ export async function listAgentDevices() {
 }
 
 export async function revokeAgentDevice(deviceId: string) {
-  if (!uuid.safeParse(deviceId).success) return { ok: false as const, error: "Stație invalidă." };
+  if (!uuid.safeParse(deviceId).success) return { ok: false as const, error: "Calculator invalid." };
   return revokeDeviceForContext(await getPracticeContext(), deviceId);
 }
 
 export async function refreshAgentInventory(deviceId: string) {
-  if (!uuid.safeParse(deviceId).success) return { ok: false as const, error: "Stație invalidă." };
+  if (!uuid.safeParse(deviceId).success) return { ok: false as const, error: "Calculator invalid." };
   return requestInventoryForContext(await getPracticeContext(), deviceId);
 }
 

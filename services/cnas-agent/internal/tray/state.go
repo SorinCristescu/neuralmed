@@ -18,17 +18,17 @@ const (
 func StatusText(s Status) string {
 	switch s {
 	case StatusUnpaired:
-		return "Neasociată"
+		return "Neasociat"
 	case StatusConnected:
-		return "Conectată"
+		return "Conectat"
 	case StatusReconnecting:
 		return "Se reconectează…"
 	case StatusRevoked:
-		return "Deconectată de administrator"
+		return "Deconectat de administrator"
 	case StatusReplaced:
 		// Not in §9.7's list: another process connected with this device's
 		// key (close 4409). The single-instance lock makes this rare.
-		return "Oprită: altă instanță este conectată"
+		return "Oprit: altă instanță este conectată"
 	}
 	return ""
 }

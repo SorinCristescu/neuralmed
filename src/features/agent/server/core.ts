@@ -57,7 +57,7 @@ type Fail = { ok: false; error: string; code?: string };
 export async function createPairingCodeForContext(
   ctx: PracticeContext,
 ): Promise<{ ok: true; code: string; expiresAt: string } | Fail> {
-  if (!canManage(ctx)) return { ok: false, error: "Doar administratorul adaugă stații." };
+  if (!canManage(ctx)) return { ok: false, error: "Doar administratorul adaugă calculatoare." };
   const code = generatePairingCode();
   const expiresAt = new Date(Date.now() + PAIRING_TTL_MS);
   await db1.insert(agentPairingCode).values({
@@ -111,7 +111,7 @@ export async function revokeDeviceForContext(
   ctx: PracticeContext,
   deviceId: string,
 ): Promise<{ ok: true } | Fail> {
-  if (!canManage(ctx)) return { ok: false, error: "Doar administratorul deconectează stații." };
+  if (!canManage(ctx)) return { ok: false, error: "Doar administratorul deconectează calculatoare." };
   const updated = await db1
     .update(agentDevice)
     .set({ status: "revoked", revokedAt: new Date(), revokedBy: ctx.memberId, online: false })
@@ -123,7 +123,7 @@ export async function revokeDeviceForContext(
       ),
     )
     .returning({ id: agentDevice.id });
-  if (updated.length === 0) return { ok: false, error: "Stația nu există sau este deja deconectată." };
+  if (updated.length === 0) return { ok: false, error: "Calculatorul nu există sau este deja deconectat." };
   // The device's certificates are no longer reachable through it.
   await db1.delete(agentDeviceCertificate).where(eq(agentDeviceCertificate.deviceId, deviceId));
   await disconnectAgent(deviceId);
@@ -135,10 +135,10 @@ export async function requestInventoryForContext(
   deviceId: string,
 ): Promise<{ ok: true; delivered: boolean } | Fail> {
   if (!canManage(ctx) && !isPhysician(ctx)) {
-    return { ok: false, error: "Nu aveți acces la stațiile cabinetului." };
+    return { ok: false, error: "Nu aveți acces la calculatoarele cabinetului." };
   }
   const device = await activeDevice(deviceId, ctx.practiceId);
-  if (!device) return { ok: false, error: "Stația nu există sau este deconectată." };
+  if (!device) return { ok: false, error: "Calculatorul nu există sau este deconectat." };
   const job = await createJob(ctx, deviceId, "inventory", {}, PROVE_TTL_MS);
   const delivered = await dispatchJob(job);
   return { ok: true, delivered };
@@ -418,7 +418,7 @@ export async function startProofForContext(
 ): Promise<{ ok: true; jobId: string; delivered: boolean } | Fail> {
   if (!isPhysician(ctx)) return { ok: false, error: "Doar medicii își conectează certificatul." };
   const device = await activeDevice(input.deviceId, ctx.practiceId);
-  if (!device) return { ok: false, error: "Stația nu există sau este deconectată." };
+  if (!device) return { ok: false, error: "Calculatorul nu există sau este deconectat." };
 
   const [cert] = await db1
     .select({ validTo: agentDeviceCertificate.validTo })
@@ -430,7 +430,7 @@ export async function startProofForContext(
       ),
     )
     .limit(1);
-  if (!cert) return { ok: false, error: "Certificatul nu mai apare pe această stație." };
+  if (!cert) return { ok: false, error: "Certificatul nu mai apare pe acest calculator." };
   if (cert.validTo.getTime() < Date.now()) return { ok: false, error: "Certificatul a expirat." };
 
   const [claim] = await db1

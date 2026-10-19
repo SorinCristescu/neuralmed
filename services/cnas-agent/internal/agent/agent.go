@@ -30,7 +30,7 @@ import (
 )
 
 // ErrCodeInvalid is a user-facing pairing failure.
-var ErrCodeInvalid = errors.New("cod invalid, expirat sau deja folosit; generați unul nou din Setări cabinet → CNAS și semnătură → Stații de lucru")
+var ErrCodeInvalid = errors.New("cod invalid, expirat sau deja folosit; generați unul nou din Setări cabinet → CNAS și semnătură → Calculatoare")
 
 const codeAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
@@ -66,7 +66,7 @@ func Pair(ctx context.Context, dir config.Dir, o PairOptions) (*api.PairResponse
 		return nil, err
 	}
 	if _, err := dir.Load(); err == nil && !o.Force {
-		return nil, errors.New("stația este deja asociată; rulați `cnas-agent unpair` sau folosiți --force")
+		return nil, errors.New("calculatorul este deja asociat; rulați `cnas-agent unpair` sau folosiți --force")
 	}
 	name := o.Name
 	if name == "" {
@@ -277,7 +277,7 @@ func (a *Agent) Run(ctx context.Context) error {
 }
 
 // ErrNotRunning: the action needs a running (paired) agent.
-var ErrNotRunning = errors.New("stația nu este asociată sau agentul nu rulează")
+var ErrNotRunning = errors.New("calculatorul nu este asociat sau agentul nu rulează")
 
 // CheckUpdate runs one update check now. The caller restarts when
 // Outcome.Installed is true.

@@ -15,7 +15,7 @@ import type { AgentDownload } from "@/features/agent/server/releases";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
-// Setări cabinet → CNAS și semnătură → Stații de lucru (admin).
+// Setări cabinet → CNAS și semnătură → Calculatoare (admin).
 //
 // The workstations where the NeuralMed agent is installed: the computers the
 // physicians' certificate tokens are plugged into. Admin pairs a new one with
@@ -74,7 +74,7 @@ export function AgentWorkstations() {
     try {
       const r = await revokeAgentDevice(id);
       if (!r.ok) return notify.error(r.error);
-      notify.success("Stația a fost deconectată.");
+      notify.success("Calculatorul a fost deconectat.");
       setConfirmRevoke(null);
       void load();
     } finally {
@@ -87,8 +87,8 @@ export function AgentWorkstations() {
     try {
       const r = await refreshAgentInventory(id);
       if (!r.ok) return notify.error(r.error);
-      if (r.delivered) notify.success("Stația își actualizează lista de certificate.");
-      else notify.warning("Stația nu este pornită. Porniți programul NeuralMed pe acel calculator.");
+      if (r.delivered) notify.success("Calculatorul își actualizează lista de certificate.");
+      else notify.warning("Programul NeuralMed nu este pornit pe acel calculator. Porniți-l și încercați din nou.");
       setTimeout(() => void load(), 3_000);
     } finally {
       setBusy(null);
@@ -104,7 +104,7 @@ export function AgentWorkstations() {
     <section className="grid gap-4 border border-border-muted bg-card p-6">
       <div className="grid gap-1">
         <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
-          Stații de lucru
+          Calculatoare
         </h2>
         <p className="text-sm text-muted-foreground">
           Calculatoarele din cabinet pe care rulează programul NeuralMed și la care sunt conectate
@@ -140,8 +140,8 @@ export function AgentWorkstations() {
           actualizează automat. Linkul de descărcare expiră în 10 minute.
         </p>
         <p className="text-sm">
-          <span className="font-medium">2. Asociați stația:</span> apăsați „Adaugă stație”, apoi, în
-          programul NeuralMed (iconița din bara de sus / de lângă ceas), alegeți „Asociază stația…” și
+          <span className="font-medium">2. Asociați calculatorul:</span> apăsați „Adaugă calculator”, apoi, în
+          programul NeuralMed (iconița din bara de sus / de lângă ceas), alegeți „Asociază calculatorul…” și
           introduceți codul.
         </p>
       </div>
@@ -175,12 +175,12 @@ export function AgentWorkstations() {
         </div>
       ) : (
         <NMButton size="sm" className="w-fit" disabled={busy === "pair"} onClick={handlePair}>
-          Adaugă stație
+          Adaugă calculator
         </NMButton>
       )}
 
       {devices.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nicio stație conectată încă.</p>
+        <p className="text-sm text-muted-foreground">Niciun calculator conectat încă.</p>
       ) : (
         <ul className="grid gap-px border border-border-muted bg-border-muted">
           {devices.map((d) => (
@@ -196,7 +196,7 @@ export function AgentWorkstations() {
                 <span className="truncate text-sm">
                   {d.name}
                   <span className="sr-only">
-                    {d.status !== "active" ? " — deconectată" : d.online ? " — pornită" : " — oprită"}
+                    {d.status !== "active" ? " — deconectat" : d.online ? " — pornit" : " — oprit"}
                   </span>
                 </span>
                 <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
@@ -204,9 +204,9 @@ export function AgentWorkstations() {
                   {d.agentVersion ? ` · v${d.agentVersion}` : ""}
                   {` · ${d.certificateCount} certificat${d.certificateCount === 1 ? "" : "e"}`}
                   {d.status !== "active"
-                    ? " · deconectată"
+                    ? " · deconectat"
                     : d.lastSeenAt
-                      ? ` · văzută ${new Date(d.lastSeenAt).toLocaleString("ro-RO")}`
+                      ? ` · văzut ${new Date(d.lastSeenAt).toLocaleString("ro-RO")}`
                       : ""}
                 </span>
               </span>
@@ -237,8 +237,8 @@ export function AgentWorkstations() {
       )}
       {active.length > 0 && (
         <p className="text-xs text-muted-foreground">
-          Deconectarea oprește stația în cel mult un minut. Certificatele medicilor rămân înregistrate;
-          se pot reconecta de pe altă stație.
+          Deconectarea oprește calculatorul în cel mult un minut. Certificatele medicilor rămân înregistrate;
+          se pot reconecta de pe alt calculator.
         </p>
       )}
     </section>

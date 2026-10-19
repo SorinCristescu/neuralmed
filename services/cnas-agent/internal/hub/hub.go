@@ -24,7 +24,7 @@ import (
 
 var (
 	// ErrRevoked: the hub closed with 4403, or /session answered 401.
-	ErrRevoked = errors.New("Stație deconectată de administrator")
+	ErrRevoked = errors.New("Calculator deconectat de administrator")
 	// ErrReplaced: the hub closed with 4409, i.e. another process connected
 	// with this device's key.
 	ErrReplaced = errors.New("altă instanță a agentului s-a conectat cu aceeași identitate")

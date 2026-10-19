@@ -143,7 +143,7 @@ export function CnasSigningSettings() {
             detail={
               missingCertificate.length === 0 && settings.physicians.length > 0
                 ? "Toți medicii și-au conectat certificatul."
-                : `Fiecare medic cu contract CNAS are nevoie de un certificat calificat (token sau token virtual), înregistrat la casa de asigurări pe CUI-ul cabinetului. Medicul îl conectează din Profil → Certificatul meu, cu tokenul pus într-o stație de lucru de mai jos.${missingCertificate.length ? ` Lipsește la: ${missingCertificate.map((p) => p.name).join(", ")}.` : ""}`
+                : `Fiecare medic cu contract CNAS are nevoie de un certificat calificat (token sau token virtual), înregistrat la casa de asigurări pe CUI-ul cabinetului. Medicul îl conectează din Profil → Certificatul meu, cu tokenul pus într-unul din calculatoarele de mai jos.${missingCertificate.length ? ` Lipsește la: ${missingCertificate.map((p) => p.name).join(", ")}.` : ""}`
             }
           />
           <ReadinessItem

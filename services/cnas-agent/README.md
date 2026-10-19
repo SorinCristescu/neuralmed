@@ -61,11 +61,11 @@ NM_AGENT_DEV_P12=/path/test.p12 NM_AGENT_DEV_P12_PASSWORD=… ./cnas-agent-dev r
 
 With no arguments the agent runs in **tray mode** (§9.7). This is what the
 installers and the LaunchAgent / Run key start. The status line shows one of
-*Neasociată*, *Conectată*, *Se reconectează…* or *Deconectată de
+*Neasociat*, *Conectat*, *Se reconectează…* or *Deconectat de
 administrator*.
 
 The menu items are:
-- Asociază stația…
+- Asociază calculatorul…
 - Certificate
 - Pornește la deschiderea sesiunii
 - Versiune …
@@ -78,7 +78,7 @@ enforced by an OS file lock on `agent.lock` in the config dir.
 The CLI is still there for support:
 
 ```sh
-# 1. Admin: Setări cabinet → CNAS și semnătură → Stații de lucru → "Adaugă stație"
+# 1. Admin: Setări cabinet → CNAS și semnătură → Calculatoare → "Adaugă calculator"
 cnas-agent pair ABCD-EFGH --app https://app.neuralmed.ro   # optional: --name "Recepție PC"
 # 2. Foreground loop
 cnas-agent run          # -v for debug logs

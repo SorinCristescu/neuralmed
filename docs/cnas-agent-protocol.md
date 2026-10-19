@@ -18,8 +18,8 @@ the field name ends in `B64url`.
 
 ## 1. Pairing (once per workstation)
 
-1. An admin opens Setări cabinet → CNAS și semnătură → Stații de lucru and
-   clicks "Adaugă stație". The App shows an 8-character code (alphabet
+1. An admin opens Setări cabinet → CNAS și semnătură → Calculatoare and
+   clicks "Adaugă calculator". The App shows an 8-character code (alphabet
    `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, displayed `XXXX-XXXX`). The code is valid
    for 10 minutes and works once. Only its SHA-256 is stored.
 2. On the workstation, the agent generates an Ed25519 key pair. It stores the
@@ -64,7 +64,7 @@ offset for later requests, and recomputes it on every new `clock_skew`. A wrong
 clock must never look like revocation. Only `unauthorized` is terminal.
 
 The token lives 90 seconds and is opaque to the agent. A revoked device gets
-`unauthorized` and stops. The agent shows "Stație deconectată de administrator" and does
+`unauthorized` and stops. The agent shows "Calculator deconectat de administrator" and does
 not retry until it is paired again.
 
 ## 3. Certificate inventory
@@ -246,7 +246,7 @@ If the hub call fails, the device still drops within 90 s, because its next
 renew cannot get a token.
 
 `cnas-agent unpair` only deletes the local identity. The device row stays
-`active` until an admin revokes it in Stații de lucru. A self-unpair endpoint
+`active` until an admin revokes it in Calculatoare. A self-unpair endpoint
 is a later addition. Revoking a device does not revoke the physician's
 `signing_credential` rows. Those belong to the certificate, not the device.
 
@@ -378,10 +378,10 @@ jitter. It never updates while a job is running.
 ### 9.7 Tray (no arguments = tray mode)
 
 The menu bar (macOS) or notification area (Windows) shows a status line:
-*Neasociată*, *Conectată*, *Se reconectează…*, *Deconectată de
-administrator* or *Oprită: altă instanță este conectată* (after 4409). The menu items are:
+*Neasociat*, *Conectat*, *Se reconectează…*, *Deconectat de
+administrator* or *Oprit: altă instanță este conectată* (after 4409). The menu items are:
 
-- **Asociază stația…** opens a native input dialog for the code and pairs with
+- **Asociază calculatorul…** opens a native input dialog for the code and pairs with
   `DefaultApp`.
 - **Certificate** shows the local inventory as a dialog.
 - **Pornește la deschiderea sesiunii** is a toggle for the LaunchAgent or Run

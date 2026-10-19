@@ -12,15 +12,15 @@ import (
 func TestStatusText(t *testing.T) {
 	cases := map[hub.State]string{
 		hub.StateConnecting: "Se reconectează…",
-		hub.StateConnected:  "Conectată",
-		hub.StateRevoked:    "Deconectată de administrator",
+		hub.StateConnected:  "Conectat",
+		hub.StateRevoked:    "Deconectat de administrator",
 	}
 	for s, want := range cases {
 		if got := StatusText(FromHub(s)); got != want {
 			t.Errorf("%v → %q, want %q", s, got, want)
 		}
 	}
-	if StatusText(StatusUnpaired) != "Neasociată" {
+	if StatusText(StatusUnpaired) != "Neasociat" {
 		t.Error("unpaired text")
 	}
 	if StatusText(FromHub(hub.StateReplaced)) == "" {

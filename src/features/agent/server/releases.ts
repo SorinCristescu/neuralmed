@@ -56,7 +56,7 @@ export async function latestUpdateFor(
 
 export type AgentDownload = { platform: AgentPlatform; version: string; url: string; fileName: string };
 
-/** Installer links for Setări → Stații de lucru. Admin only. */
+/** Installer links for Setări → Calculatoare. Admin only. */
 export async function agentDownloadsForContext(ctx: PracticeContext): Promise<AgentDownload[] | null> {
   if (!canManage(ctx)) return null;
   const manifest = await readManifest();

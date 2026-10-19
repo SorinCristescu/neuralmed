@@ -106,8 +106,8 @@ func (c *controller) onReady() {
 	c.statusItem = systray.AddMenuItem(StatusLine(StatusUnpaired), "")
 	c.statusItem.Disable()
 	systray.AddSeparator()
-	c.pairItem = systray.AddMenuItem("Asociază stația…", "Introduceți codul afișat în NeuralMed")
-	c.certItem = systray.AddMenuItem("Certificate", "Certificatele găsite pe această stație")
+	c.pairItem = systray.AddMenuItem("Asociază calculatorul…", "Introduceți codul afișat în NeuralMed")
+	c.certItem = systray.AddMenuItem("Certificate", "Certificatele găsite pe acest calculator")
 	on, err := autostart.Enabled()
 	if err != nil {
 		c.log.Warn("autostart: stare necunoscută", "err", err)
@@ -223,7 +223,7 @@ func (c *controller) fail(ctx context.Context, text string) {
 func (c *controller) pair(ctx context.Context) {
 	force := false
 	if _, err := c.dir.Load(); err == nil {
-		ok, err := dialog.Confirm(ctx, title, "Stația este deja asociată. Înlocuiți asocierea existentă?")
+		ok, err := dialog.Confirm(ctx, title, "Calculatorul este deja asociat. Înlocuiți asocierea existentă?")
 		if err != nil || !ok {
 			return
 		}
@@ -237,7 +237,7 @@ func (c *controller) pair(ctx context.Context) {
 		}
 		app = u
 	}
-	code, err := dialog.Input(ctx, title, "Introduceți codul de asociere afișat în NeuralMed\n(Setări cabinet → CNAS și semnătură → Stații de lucru):", "")
+	code, err := dialog.Input(ctx, title, "Introduceți codul de asociere afișat în NeuralMed\n(Setări cabinet → CNAS și semnătură → Calculatoare):", "")
 	if err != nil {
 		return
 	}
@@ -255,7 +255,7 @@ func (c *controller) pair(ctx context.Context) {
 	}
 	c.setStatus(StatusReconnecting)
 	c.startAgent()
-	c.info(ctx, fmt.Sprintf("Stația a fost asociată cu %s.", resp.PracticeName))
+	c.info(ctx, fmt.Sprintf("Calculatorul a fost asociat cu %s.", resp.PracticeName))
 }
 
 func (c *controller) showCerts(ctx context.Context) {
@@ -316,7 +316,7 @@ func (c *controller) checkUpdate(ctx context.Context) {
 	out, err := c.ag.CheckUpdate(ctx)
 	switch {
 	case errors.Is(err, agent.ErrNotRunning):
-		c.info(ctx, "Asociați stația pentru a primi actualizări.")
+		c.info(ctx, "Asociați calculatorul pentru a primi actualizări.")
 	case errors.Is(err, update.ErrJobsBusy):
 		c.info(ctx, "O operațiune este în curs. Încercați din nou peste câteva minute.")
 	case err != nil:

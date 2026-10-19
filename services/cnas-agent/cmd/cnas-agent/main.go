@@ -88,7 +88,7 @@ func cmdPair(ctx context.Context, args []string) error {
 	}
 	fs := flag.NewFlagSet("pair", flag.ContinueOnError)
 	app := fs.String("app", config.DefaultApp, "URL-ul aplicației NeuralMed (https://…)")
-	name := fs.String("name", "", "numele stației (implicit: hostname)")
+	name := fs.String("name", "", "numele calculatorului (implicit: hostname)")
 	force := fs.Bool("force", false, "înlocuiește o asociere existentă")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -107,7 +107,7 @@ func cmdPair(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("Stația a fost asociată cu %s.\nPorniți agentul cu: cnas-agent run (sau deschideți aplicația NeuralMed Agent)\n", resp.PracticeName)
+	fmt.Printf("Calculatorul a fost asociat cu %s.\nPorniți agentul cu: cnas-agent run (sau deschideți aplicația NeuralMed Agent)\n", resp.PracticeName)
 	return nil
 }
 
@@ -148,7 +148,7 @@ func cmdUnpair() error {
 	if err := dir.Remove(); err != nil {
 		return err
 	}
-	fmt.Println("Asocierea locală a fost ștearsă. Revocați și stația din Setări cabinet → CNAS și semnătură → Stații de lucru.")
+	fmt.Println("Asocierea locală a fost ștearsă. Revocați și calculatorul din Setări cabinet → CNAS și semnătură → Calculatoare.")
 	return nil
 }
 

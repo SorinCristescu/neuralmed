@@ -98,7 +98,7 @@ func (e *Executor) prove(ctx context.Context, job protocol.Job) protocol.Result 
 	// 1. Find the certificate.
 	signer, cert, err := e.Store.Signer(ctx, tp)
 	if errors.Is(err, certstore.ErrNotFound) {
-		return protocol.Failure(protocol.CodeCertNotFound, "certificatul nu este pe această stație")
+		return protocol.Failure(protocol.CodeCertNotFound, "certificatul nu este pe acest calculator")
 	}
 	if err != nil {
 		e.log().Warn("prove: căutare certificat eșuată", "err", err)

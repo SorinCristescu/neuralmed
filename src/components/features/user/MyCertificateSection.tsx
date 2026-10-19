@@ -22,17 +22,17 @@ import { notify } from "@/lib/toast";
 // Fetched on mount; the (practice) column remounts on cabinet switch.
 
 const ERRORS: Record<string, string> = {
-  user_declined: "Ați refuzat confirmarea pe stație.",
+  user_declined: "Ați refuzat confirmarea pe calculator.",
   pin_cancelled: "Introducerea PIN-ului a fost anulată.",
   pin_incorrect: "PIN-ul tokenului este greșit. Atenție: după câteva încercări greșite tokenul se blochează.",
   pin_locked: "Tokenul este blocat (prea multe PIN-uri greșite). Deblocați-l cu PUK-ul de la furnizor.",
-  busy: "Stația este ocupată cu altă operație. Încercați din nou peste un minut.",
-  cert_not_found: "Tokenul nu mai este conectat la stație.",
-  offline: "Stația nu este pornită. Porniți programul NeuralMed pe acel calculator.",
-  timeout: "Stația nu a răspuns la timp. Încercați din nou.",
+  busy: "Calculatorul este ocupat cu altă operație. Încercați din nou peste un minut.",
+  cert_not_found: "Tokenul nu mai este conectat la calculator.",
+  offline: "Programul NeuralMed nu este pornit pe acel calculator. Porniți-l și încercați din nou.",
+  timeout: "Calculatorul nu a răspuns la timp. Încercați din nou.",
   proof_invalid: "Semnătura nu corespunde certificatului.",
   claimed_by_other: "Certificatul este deja conectat de alt medic.",
-  device_revoked: "Stația a fost deconectată de administrator.",
+  device_revoked: "Calculatorul a fost deconectat de administrator.",
 };
 
 const STATUS: Record<string, string> = {
@@ -65,7 +65,7 @@ export function MyCertificateSection() {
       const r = await startCertificateProof({ deviceId: option.deviceId, thumbprint: option.thumbprint });
       if (!r.ok) return notify.error(r.error);
       if (!r.delivered) return notify.error(ERRORS.offline);
-      notify.warning(`Confirmați pe stația „${option.deviceName}” și introduceți PIN-ul tokenului.`);
+      notify.warning(`Confirmați pe calculatorul „${option.deviceName}” și introduceți PIN-ul tokenului.`);
       // Poll: the physician is at the workstation entering the PIN.
       for (let i = 0; i < 90; i++) {
         await new Promise((res) => setTimeout(res, 2_000));
@@ -108,7 +108,7 @@ export function MyCertificateSection() {
               <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
                 {STATUS[c.status] ?? c.status}
                 {c.validTo ? ` · valabil până la ${new Date(c.validTo).toLocaleDateString("ro-RO")}` : ""}
-                {c.deviceName ? ` · stația ${c.deviceName}` : ""}
+                {c.deviceName ? ` · calculatorul ${c.deviceName}` : ""}
               </span>
             </li>
           ))}
@@ -119,7 +119,7 @@ export function MyCertificateSection() {
         <p className="text-sm text-muted-foreground">
           {data.credentials.length === 0
             ? "Nu se vede niciun certificat. Conectați tokenul la un calculator din cabinet pe care rulează programul NeuralMed (administratorul îl adaugă din Setări → CNAS și semnătură)."
-            : "Nu există alte certificate disponibile pe stațiile cabinetului."}
+            : "Nu există alte certificate disponibile pe calculatoarele cabinetului."}
         </p>
       ) : (
         <ul className="grid gap-px border border-border-muted bg-border-muted">
@@ -131,8 +131,8 @@ export function MyCertificateSection() {
                   <span className="truncate text-sm">{o.subjectCn ?? "Certificat fără nume"}</span>
                   <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
                     {o.issuerCn ?? o.provider} · până la {new Date(o.validTo).toLocaleDateString("ro-RO")} ·
-                    stația {o.deviceName}
-                    {o.deviceOnline ? "" : " (oprită)"}
+                    calculatorul {o.deviceName}
+                    {o.deviceOnline ? "" : " (oprit)"}
                   </span>
                 </span>
                 <NMButton
