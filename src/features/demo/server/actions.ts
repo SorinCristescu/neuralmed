@@ -120,6 +120,11 @@ export async function getDemoPanel(): Promise<DemoPanelData | null> {
   if (!owner) return null;
   const jar = await cookies();
   const active = personaByKey(jar.get(DEMO_PERSONA_COOKIE)?.value).key;
+  // The scribe is a doctor's tool: recordings only for a doctor persona.
+  const ctx = await getDemoPracticeContext();
+  if (ctx.clinicalRole !== "physician") {
+    return { cabinetName: owner.label, active, recordings: [] };
+  }
   const scribeCases = await loadScribeCases();
   const recordings = await Promise.all(
     DEMO_RECORDINGS.map(async (r) => {

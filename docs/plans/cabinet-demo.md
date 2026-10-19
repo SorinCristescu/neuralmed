@@ -460,7 +460,14 @@ throwaway DB.
 **Changes after the first review (2026-10-20):**
 - **Same screens as the real app:** no MOD DEMO banner. Organizație and Profil are the real pages: `src/lib/identity-view.ts` serves Clerk in the real app and the demo cabinet / active persona in the demo. The demo never writes to Clerk: name edits go to `practices.name` / `members.display_name`, and the logo, photo, invitations and new organisations show a message instead.
 - **Demo page:** a "Demo" menu item (`/demo-cabinet`, demo only) holds the persona switch, the recordings and "Resetează acum".
-- **Roles (real app too):**
-  - an assistant without admin rights sees only Programări, Pacienți, Documentație and Profil; Azi, Medicație, Formulare, Rapoarte and Organizație redirect to Programări (`keepAssistantInScope`);
-  - only administrators get the cabinet menu in the top bar; everyone else sees the cabinet's name and logo.
+- **Roles (real app too):** one table, `canOpen` in `src/lib/auth/capabilities.ts`, drives both the menu and the page guards (`requirePage`):
+
+  | Role | Pages |
+  |---|---|
+  | Administrator + medic | everything |
+  | Medic | everything except Organizație |
+  | Asistent | Programări, Pacienți, Documentație, Profil |
+  | Recepție | Programări, Documentație, Profil |
+
+  Opening another page lands on the member's home: Azi, or Programări for assistants and reception. Only administrators get the cabinet menu in the top bar; everyone else sees the cabinet's name and logo. On the Demo page, the scribe recordings show only for the two doctor personas.
 - **Persona roles** come from the member row, so role changes on Organizație → Membri apply when switching.

@@ -37,9 +37,9 @@ Cabinetul demo rulează separat de aplicația reală, cu propria bază de date. 
 Din pagina **Demo** alegeți cine sunteți:
 
 - **Administrator + medic**: vede tot ce ține de pacienții lui și configurează cabinetul.
-- **Medic**: vede doar pacienții și consultațiile proprii.
+- **Medic**: vede doar pacienții și consultațiile proprii; nu are acces la Organizație.
 - **Asistent**: programări, pacienți și documentație; nu semnează note.
-- **Recepție**: calendarul și mesajele; nu vede fișele medicale.
+- **Recepție**: programările și documentația; nu vede fișele medicale.
 
 Aplicația se schimbă imediat: meniul, pacienții și butoanele sunt exact cele pe care le-ar vedea persoana aleasă.
 
@@ -47,7 +47,7 @@ Aplicația se schimbă imediat: meniul, pacienții și butoanele sunt exact cele
 
 <Pasi>
   <Pas titlu="Luați o înregistrare">
-    În **Demo → Înregistrări pentru scrib** scanați codul QR cu telefonul sau descărcați fișierul.
+    Ca **Administrator + medic** sau **Medic**, în **Demo → Înregistrări pentru scrib** scanați codul QR cu telefonul sau descărcați fișierul.
   </Pas>
   <Pas titlu="Deschideți pacientul">
     Fiecare înregistrare are un pacient cu programare azi. Deschideți fișa lui și apăsați **Începe consultația**.

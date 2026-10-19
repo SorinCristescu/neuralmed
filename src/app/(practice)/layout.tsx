@@ -11,10 +11,9 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   canClinical,
-  canManage,
-  canSchedule,
-  isAssistantOnly,
+  canOpen,
   isPhysician,
+  type AppPage,
 } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 import { DemoIdentityProvider } from "@/components/features/demo/DemoIdentity";
@@ -68,13 +67,8 @@ export default async function PracticeLayout({
   // Demo deployment: the persona and the demo cabinet stand in for the Clerk
   // user and organisation on Profil, Organizație and the shell.
   const demoIdentity = isDemo() ? await getDemoIdentity(ctx) : null;
-  const caps: NavCaps = {
-    clinical: canClinical(ctx),
-    manage: canManage(ctx),
-    schedule: canSchedule(ctx),
-    physician: isPhysician(ctx),
-    assistantOnly: isAssistantOnly(ctx),
-  };
+  const pages: AppPage[] = ["today", "appointments", "patients", "medications", "forms", "reports", "organization"];
+  const caps = Object.fromEntries(pages.map((p) => [p, canOpen(ctx, p)])) as NavCaps;
 
   // Viewport-locked shell on the shadcn SidebarProvider: the collapsible
   // sidebar is 100vh; the page column scrolls internally (pages keep their own
@@ -112,7 +106,7 @@ export default async function PracticeLayout({
         </BreadcrumbTabProvider>
         {/* Replays offline manual notes on reconnect, from any page (physicians
           only — the server action forbids non-physicians regardless). */}
-        {caps.clinical && <OfflineManualNoteSync />}
+        {canClinical(ctx) && <OfflineManualNoteSync />}
         {/* Ask NeuralMed launcher (TASK-102): physicians only — the server
           action forbids everyone else regardless. */}
         {/* Same key: the launcher fetches its config once on mount and the

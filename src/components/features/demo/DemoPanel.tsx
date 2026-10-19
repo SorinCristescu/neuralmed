@@ -101,6 +101,8 @@ export function DemoPanel() {
         </ul>
       </section>
 
+      {/* The scribe is a doctor's tool: only the two doctor personas get the recordings. */}
+      {data.recordings.length > 0 && (
       <section className="grid gap-4 border border-border-muted bg-card p-6">
         <div className="grid gap-1">
           <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
@@ -150,6 +152,7 @@ export function DemoPanel() {
           oră.
         </p>
       </section>
+      )}
 
       <section className="grid gap-3 border border-border-muted bg-card p-6">
         <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">

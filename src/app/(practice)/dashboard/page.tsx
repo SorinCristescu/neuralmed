@@ -10,8 +10,8 @@ import { readinessForAppointments } from "@/features/onboarding/server/assign";
 import { listCalendarDataForContext } from "@/features/schedule/server/appointments";
 import { getReviewQueue } from "@/features/scribe/server/actions";
 import {
-  ASSISTANT_HOME,
-  isAssistantOnly,
+  canOpen,
+  homeFor,
   isPhysician as isPhysicianCtx,
 } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
@@ -44,8 +44,8 @@ export default async function DashboardPage() {
 
   const now = new Date();
   const ctx = await getPracticeContext();
-  // An assistant's home is the calendar, not Azi.
-  if (isAssistantOnly(ctx)) redirect(ASSISTANT_HOME);
+  // Assistants and receptionists start on Programări (see canOpen).
+  if (!canOpen(ctx, "today")) redirect(homeFor(ctx));
 
   // Today only: midnight to midnight in the server's zone, the same window
   // the calendar's day view uses.

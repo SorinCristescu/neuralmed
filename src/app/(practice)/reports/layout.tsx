@@ -1,7 +1,6 @@
-import { keepAssistantInScope } from "@/lib/auth/assistant-scope";
+import { requirePage } from "@/lib/auth/page-scope";
 
-// Not part of an assistant's work: see keepAssistantInScope.
 export default async function Layout({ children }: { children: React.ReactNode }) {
-  await keepAssistantInScope();
+  await requirePage("reports");
   return children;
 }

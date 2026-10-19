@@ -47,7 +47,7 @@ export const DEMO_PERSONAS: readonly DemoPersona[] = [
     parafa: "D10002",
     label: "Medic",
     summary:
-      "Medic de familie fără drepturi de administrare. Vede doar pacienții și consultațiile proprii.",
+      "Medic de familie fără drepturi de administrare. Vede doar pacienții și consultațiile proprii; nu are acces la Organizație.",
   },
   {
     key: "assistant",
@@ -60,7 +60,7 @@ export const DEMO_PERSONAS: readonly DemoPersona[] = [
     parafa: null,
     label: "Asistent",
     summary:
-      "Asistent medical: programări, pregătirea consultației, fișe. Nu semnează note și nu emite documente.",
+      "Asistent medical: programări și fișele pacienților. Nu semnează note și nu emite documente.",
   },
   {
     key: "reception",
@@ -73,7 +73,7 @@ export const DEMO_PERSONAS: readonly DemoPersona[] = [
     parafa: null,
     label: "Recepție",
     summary:
-      "Recepție: calendarul, programările și mesajele. Nu are acces la fișele medicale.",
+      "Recepție: programările pacienților. Nu are acces la fișele medicale.",
   },
 ];
 

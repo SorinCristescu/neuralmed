@@ -22,25 +22,14 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
+import type { AppPage } from "@/lib/auth/capabilities";
 import { cn } from "@/lib/utils";
 
 // A member's navigation is driven by *capabilities*, not a single role, so a
-// person who is both an admin and a doctor (e.g. an owner-physician, or an
-// admin who also holds org:clinical:practice) sees the union — clinical pages
-// *and* the organization admin. The layout derives these from the Clerk role
-// plus permissions.
-export type NavCaps = {
-  // Sees the shared calendar / appointments (physicians, assistants, owners).
-  schedule: boolean;
-  // Sees clinical pages: patients, medication (any doctor).
-  clinical: boolean;
-  // Sees the organization/admin page (owners, admins).
-  manage: boolean;
-  // Signs clinical content (doctors).
-  physician: boolean;
-  // Assistant without admin rights: Programări, Pacienți, Documentație only.
-  assistantOnly: boolean;
-};
+// person who is both an admin and a doctor sees the union. Which page each
+// member may open is decided once, in canOpen (src/lib/auth/capabilities.ts);
+// the layout passes the result here.
+export type NavCaps = Record<AppPage, boolean>;
 
 // The demo deployment adds its own page (personas, recordings, reset).
 const IS_DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === "1";
@@ -56,24 +45,24 @@ type NavItem = {
 // their capabilities. Hiding a link is UX only — the real scoping is RLS at
 // the DB layer.
 const NAV: NavItem[] = [
-  { href: "/dashboard", label: "Azi", icon: LayoutDashboard, show: (c) => !c.assistantOnly },
+  { href: "/dashboard", label: "Azi", icon: LayoutDashboard, show: (c) => c.today },
   {
     href: "/appointments",
     label: "Programări",
     icon: CalendarClock,
-    show: (c) => c.schedule,
+    show: (c) => c.appointments,
   },
   {
     href: "/patients",
     label: "Pacienți",
     icon: Users,
-    show: (c) => c.clinical,
+    show: (c) => c.patients,
   },
   {
     href: "/medications",
     label: "Medicație",
     icon: Pill,
-    show: (c) => c.clinical && !c.assistantOnly,
+    show: (c) => c.medications,
   },
   {
     href: "/forms",
@@ -81,16 +70,16 @@ const NAV: NavItem[] = [
     // Physicians manage every template kind; admins the non-clinical ones
     // (consents, admin docs) — the forms pages re-check per kind.
     icon: FileText,
-    show: (c) => (c.clinical && !c.assistantOnly) || c.manage,
+    show: (c) => c.forms,
   },
-  { href: "/reports", label: "Rapoarte", icon: BarChart3, show: (c) => !c.assistantOnly },
+  { href: "/reports", label: "Rapoarte", icon: BarChart3, show: (c) => c.reports },
   // Notificări is deliberately absent: it lives in the top bar as a bell with
   // a live count, which surfaces waiting work instead of waiting to be found.
   {
     href: "/account",
     label: "Organizație",
     icon: Building2,
-    show: (c) => (c.clinical && !c.assistantOnly) || c.manage,
+    show: (c) => c.organization,
   },
   // Documentație (docs/plans/documentatie.md): everyone; the tree inside is
   // cut to the member's role.
