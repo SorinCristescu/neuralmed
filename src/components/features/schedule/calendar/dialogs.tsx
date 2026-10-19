@@ -500,7 +500,7 @@ export function AppointmentDetailsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>{children}</DialogTrigger>
 
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{appointment.patientName}</DialogTitle>
           <DialogDescription className="flex items-center gap-2">
@@ -599,21 +599,21 @@ export function AppointmentDetailsDialog({
           </div>
         </div>
 
-        {appointment.status === "booked" && (
-          <Button
-            type="button"
-            className="w-full"
-            disabled={confirming}
-            onClick={confirm}
-          >
-            {confirming
-              ? "Se confirmă…"
-              : "Confirmă — pacientul a confirmat / este la recepție"}
-          </Button>
-        )}
-
         {!finished && (
           <DialogFooter className="gap-2">
+            {/* Left-aligned, apart from the cancel / move pair: confirming is
+                the reception's everyday action, the other two are changes. */}
+            {appointment.status === "booked" && (
+              <Button
+                type="button"
+                className="sm:mr-auto"
+                disabled={confirming}
+                onClick={confirm}
+                title="Pacientul a confirmat sau este la recepție"
+              >
+                {confirming ? "Se confirmă…" : "Confirmă"}
+              </Button>
+            )}
             <Button
               type="button"
               variant="outline"
