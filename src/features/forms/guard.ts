@@ -11,6 +11,9 @@ export const FORM_KINDS = [
   "followup",
   "consent",
   "admin_doc",
+  // Documents the physician ISSUES (scrisoare medicală, adeverință, bilet de
+  // trimitere…) — clinical, so physician-managed like clinical_note (0080).
+  "medical_document",
 ] as const;
 export type FormKind = (typeof FORM_KINDS)[number];
 

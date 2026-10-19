@@ -3,6 +3,11 @@
 import { z } from "zod";
 
 import type { DocumentKind } from "@/features/documents/catalogue";
+import { DOCUMENT_KINDS } from "@/features/documents/kinds";
+import {
+  issueFormDocumentForContext,
+  prepareFormDocumentForContext,
+} from "@/features/documents/server/form-documents";
 import {
   issueDocumentForContext,
   listDocumentOptionsForContext,
@@ -155,6 +160,53 @@ export async function issueDocument(input: z.infer<typeof issueSchema>) {
       result.error.code === "UNCONFIRMED" ? "CONFLICT" : "GONE",
       result.error.message,
     );
+  }
+  return { ok: true as const, data: { documentId: result.documentId } };
+}
+
+// ── Form-based documents (0080) ────────────────────────────────────────────
+
+const formKindSchema = z.object({
+  visitId: z.uuid(),
+  kind: z.enum(DOCUMENT_KINDS),
+});
+
+/** The practice's form for the document, prefilled from the confirmed visit. */
+export async function prepareFormDocument(input: z.infer<typeof formKindSchema>) {
+  const parsed = formKindSchema.safeParse(input);
+  if (!parsed.success) return fail("VALIDATION", "Date invalide.");
+  const ctx = await requirePhysician();
+  if (!ctx) return FORBIDDEN;
+  const result = await prepareFormDocumentForContext(ctx, parsed.data);
+  if (!result.ok) {
+    return fail(result.error.code === "UNCONFIRMED" ? "CONFLICT" : "GONE", result.error.message);
+  }
+  return { ok: true as const, data: result.data };
+}
+
+const issueFormSchema = formKindSchema.extend({
+  values: z.record(z.string(), z.unknown()),
+});
+
+/**
+ * Issue a form-based document. Values are re-validated server-side against
+ * the form (plain fields) and the nomenclatures (ICD-10, medicines), and the
+ * confirmed-note gate re-runs — nothing from the prepare step is trusted.
+ */
+export async function issueFormDocument(input: z.infer<typeof issueFormSchema>) {
+  const parsed = issueFormSchema.safeParse(input);
+  if (!parsed.success) return fail("VALIDATION", "Date invalide.");
+  const ctx = await requirePhysician();
+  if (!ctx) return FORBIDDEN;
+  const result = await issueFormDocumentForContext(ctx, parsed.data);
+  if (!result.ok) {
+    const code =
+      result.error.code === "UNCONFIRMED"
+        ? "CONFLICT"
+        : result.error.code === "VALIDATION"
+          ? "VALIDATION"
+          : "GONE";
+    return fail(code, result.error.message);
   }
   return { ok: true as const, data: { documentId: result.documentId } };
 }

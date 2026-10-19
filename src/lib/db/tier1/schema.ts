@@ -218,7 +218,7 @@ export const formTemplates = tier1.table(
     index("form_templates_practice_idx").on(t.practiceId, t.kind),
     check(
       "form_templates_kind_check",
-      sql`${t.kind} IN ('clinical_note','previsit_intake','followup','consent','admin_doc')`,
+      sql`${t.kind} IN ('clinical_note','previsit_intake','followup','consent','admin_doc','medical_document')`,
     ),
     check(
       "form_templates_status_check",
@@ -396,6 +396,8 @@ export const platformFormTemplates = tier1.table("platform_form_templates", {
   kind: varchar("kind", { length: 20 }).notNull(),
   name: varchar("name", { length: 160 }).notNull(),
   schema: jsonb("schema").notNull(),
+  // 0081: the builder's autosave target; Publish copies it to `schema`.
+  draftSchema: jsonb("draft_schema"),
   // W6 (0066). Orders the starter catalogue by the physician's specialty; it
   // never filters it — §6: specialties drive what is OFFERED, not allowed.
   specialty: text("specialty").references(() => specialty.code),

@@ -19,7 +19,13 @@ import { PreviewPane } from "@/components/features/form-builder/PreviewPane";
 import { PropertyPanel } from "@/components/features/form-builder/PropertyPanel";
 import { PublishDialog } from "@/components/features/form-builder/PublishDialog";
 import { newField, PALETTE } from "@/features/forms/builder";
-import type { FormField, FormSchema } from "@/features/forms/schema";
+import { DOCUMENT_CATALOGUE } from "@/features/documents/catalogue";
+import type { FormKind } from "@/features/forms/guard";
+import type {
+  FormField,
+  FormSchema,
+  FormSchemaIssue,
+} from "@/features/forms/schema";
 import { publish, saveDraft } from "@/features/forms/server/actions";
 import {
   NMTabs,
@@ -38,6 +44,34 @@ import { cn } from "@/lib/utils";
 
 type SaveState = "idle" | "dirty" | "saving" | "saved" | "error";
 
+/**
+ * Where the builder saves and publishes. Defaults to the practice's own
+ * template (saveDraft / publish); the platform library passes its own pair so
+ * the same builder edits the templates every practice copies.
+ */
+export type BuilderPersistence = {
+  save: (schema: FormSchema) => Promise<{ ok: true } | { ok: false; message: string }>;
+  publish: () => Promise<
+    | { ok: true; version: number }
+    | { ok: false; message: string; issues?: FormSchemaIssue[] }
+  >;
+};
+
+function practicePersistence(templateId: string): BuilderPersistence {
+  return {
+    save: async (schema) => {
+      const r = await saveDraft({ templateId, schema });
+      return r.ok ? { ok: true } : { ok: false, message: r.error.message };
+    },
+    publish: async () => {
+      const r = await publish({ templateId });
+      return r.ok
+        ? { ok: true, version: r.data.version }
+        : { ok: false, message: r.error.message, issues: r.error.issues };
+    },
+  };
+}
+
 const SAVE_LABEL: Record<SaveState, string> = {
   idle: "",
   dirty: "Modificări nesalvate…",
@@ -54,6 +88,9 @@ export function BuilderShell({
   initialSchema,
   draftError = null,
   aiDraftPending = false,
+  kind,
+  persistence: persistenceProp,
+  publishExtras,
 }: {
   templateId: string;
   templateName: string;
@@ -62,7 +99,17 @@ export function BuilderShell({
   initialSchema: FormSchema;
   draftError?: string | null;
   aiDraftPending?: boolean;
+  /** The template's kind; a medical document also picks which document it is. */
+  kind?: FormKind;
+  persistence?: BuilderPersistence;
+  /** Extra inputs inside the publish dialog (the platform's change note). */
+  publishExtras?: React.ReactNode;
 }) {
+  const persistence = React.useMemo(
+    () => persistenceProp ?? practicePersistence(templateId),
+    [persistenceProp, templateId],
+  );
+  const [documentKind, setDocumentKind] = React.useState(initialSchema.documentKind);
   const [fields, setFields] = React.useState<FormField[]>(initialSchema.fields);
   const [version, setVersion] = React.useState(currentVersion);
   const [paletteOpen, setPaletteOpen] = React.useState(false);
@@ -87,29 +134,36 @@ export function BuilderShell({
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
   );
 
+  // Every top-level property is carried through, not just title + fields —
+  // rebuilding from those two silently dropped documentKind on first edit.
   const schema: FormSchema = React.useMemo(
-    () => ({ title: initialSchema.title, locale: "ro", fields }),
-    [initialSchema.title, fields],
+    () => ({
+      title: initialSchema.title,
+      locale: "ro",
+      ...(documentKind ? { documentKind } : {}),
+      fields,
+    }),
+    [initialSchema.title, documentKind, fields],
   );
 
   // One save path for both the debounced autosave and the pre-publish flush.
   const saveNow = React.useCallback(async () => {
     setSaveState("saving");
     try {
-      const result = await saveDraft({ templateId, schema });
+      const result = await persistence.save(schema);
       if (result.ok) {
         setSaveState("saved");
         return true;
       }
       setSaveState("error");
-      notify.error(result.error.message);
+      notify.error(result.message);
       return false;
     } catch {
       setSaveState("error");
       notify.error("Salvarea automată a eșuat — verificați conexiunea.");
       return false;
     }
-  }, [templateId, schema]);
+  }, [persistence, schema]);
 
   const mounted = React.useRef(false);
   React.useEffect(() => {
@@ -175,24 +229,24 @@ export function BuilderShell({
     setFormIssues([]);
     try {
       if (!(await saveNow())) return false;
-      const result = await publish({ templateId });
+      const result = await persistence.publish();
       if (result.ok) {
-        setVersion(result.data.version);
-        notify.success(`Versiunea ${result.data.version} a fost publicată.`);
+        setVersion(result.version);
+        notify.success(`Versiunea ${result.version} a fost publicată.`);
         return true;
       }
 
       const perField: Record<string, string[]> = {};
       const general: string[] = [];
-      for (const issue of result.error.issues ?? []) {
+      for (const issue of result.issues ?? []) {
         const match = /^fields\.(\d+)(?:\.|$)/.exec(issue.path);
         const key = match ? fields[Number(match[1])]?.key : undefined;
         if (key) (perField[key] ??= []).push(issue.message);
         else general.push(issue.message);
       }
       setFieldIssues(perField);
-      setFormIssues(general.length ? general : [result.error.message]);
-      notify.error(result.error.message);
+      setFormIssues(general.length ? general : [result.message]);
+      notify.error(result.message);
       return false;
     } finally {
       setPublishing(false);
@@ -235,9 +289,33 @@ export function BuilderShell({
             nextVersion={version + 1}
             pending={publishing}
             onConfirm={handlePublish}
-          />
+          >
+            {publishExtras}
+          </PublishDialog>
         </div>
       </header>
+
+      {kind === "medical_document" && (
+        <label className="flex flex-wrap items-center gap-3 border border-border-muted bg-surface-card p-3 font-mono text-xs uppercase tracking-[0.04em]">
+          <span className="text-muted-foreground">Documentul produs</span>
+          <select
+            value={documentKind ?? ""}
+            onChange={(e) =>
+              setDocumentKind(
+                (e.target.value || undefined) as FormSchema["documentKind"],
+              )
+            }
+            className="border border-border bg-card px-2 py-1 text-foreground"
+          >
+            <option value="">— alegeți —</option>
+            {DOCUMENT_CATALOGUE.map((d) => (
+              <option key={d.kind} value={d.kind}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
 
       {aiDraftPending && (
         <p className="border border-border-muted bg-primary-soft p-3 font-mono text-xs uppercase tracking-[0.04em] text-foreground">

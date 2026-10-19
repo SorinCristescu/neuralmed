@@ -20,10 +20,13 @@ export function PublishDialog({
   nextVersion,
   pending,
   onConfirm,
+  children,
 }: {
   nextVersion: number;
   pending: boolean;
   onConfirm: () => Promise<boolean>;
+  /** Extra inputs shown above the buttons (e.g. the platform change note). */
+  children?: React.ReactNode;
 }) {
   const [open, setOpen] = React.useState(false);
 
@@ -44,6 +47,7 @@ export function PublishDialog({
             {nextVersion + 1}.
           </NMDialogDescription>
         </NMDialogHeader>
+        {children}
         <NMDialogFooter>
           <NMButton
             type="button"

@@ -54,6 +54,7 @@ export default async function FormBuilderPage({
         <BuilderShell
           templateId={meta.templateId}
           templateName={meta.name}
+          kind={meta.kind}
           currentVersion={meta.currentVersion}
           frozenKeys={frozenKeys}
           initialSchema={result.data.schema as FormSchema}

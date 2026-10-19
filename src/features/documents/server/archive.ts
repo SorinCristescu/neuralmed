@@ -7,6 +7,7 @@ import { sql } from "drizzle-orm";
 
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
+import type { SignatureFormat, SignatureLevel, SignedDocumentKind } from "@/lib/signing/types";
 import { ensureLabDocsBucket, LAB_DOCS_BUCKET, storageAdmin } from "@/lib/storage/client";
 
 // Archiving an issued document (W7, spec §5.4 :961).
@@ -36,6 +37,25 @@ export type ArchivedDocument = {
   storagePath: string;
   sha256: string;
   byteSize: number;
+  /** tier2.document_signature row written with the document (0083). */
+  signatureId: string | null;
+};
+
+/**
+ * The signature record stored WITH the archived document, in the same
+ * transaction: an issued document never exists without the record of how it
+ * was signed (brief §6.4). Built by sign-step.ts, never by hand.
+ */
+export type SignatureRecordInput = {
+  documentKind: SignedDocumentKind;
+  signerParafa: string;
+  credentialId: string | null;
+  level: SignatureLevel;
+  format: SignatureFormat | null;
+  unsignedHash: string;
+  signedHash: string | null;
+  providerReference: string | null;
+  timestampAuthority: string | null;
 };
 
 /**
@@ -55,9 +75,11 @@ export async function archiveIssuedDocument(
     /** Display title, e.g. "Scrisoare medicală — 2026-03-15". */
     title: string;
     bytes: Uint8Array;
+    signature?: SignatureRecordInput;
   },
 ): Promise<{ ok: true; document: ArchivedDocument } | { ok: false; error: string }> {
   const documentId = randomUUID();
+  const signatureId = input.signature ? randomUUID() : null;
   // The path prefix doubles as the tenancy check, exactly as 0056 established.
   const storagePath = `${ctx.practiceId}/${input.patientId}/${documentId}.pdf`;
   const sha256 = createHash("sha256").update(input.bytes).digest("hex");
@@ -81,12 +103,29 @@ export async function archiveIssuedDocument(
       resourceId: documentId,
       patientId: input.patientId,
     },
-    async (tx) =>
-      (await tx.execute(sql`
+    async (tx) => {
+      const sig = input.signature;
+      if (sig && signatureId) {
+        // Signature first: lab_documents.signature_id references it.
+        await tx.execute(sql`
+          insert into tier2.document_signature
+            (id, practice_id, patient_id, document_kind, document_id,
+             signer_member_id, signer_parafa, credential_id,
+             signature_level, signature_format, unsigned_hash, signed_hash,
+             signed_path, timestamp_authority, provider_reference)
+          values (${signatureId}, ${ctx.practiceId}, ${input.patientId},
+                  ${sig.documentKind}, ${documentId},
+                  ${ctx.memberId}, ${sig.signerParafa}, ${sig.credentialId},
+                  ${sig.level}, ${sig.format}, ${sig.unsignedHash}, ${sig.signedHash},
+                  ${sig.signedHash ? storagePath : null},
+                  ${sig.timestampAuthority}, ${sig.providerReference})
+        `);
+      }
+      return (await tx.execute(sql`
         insert into tier2.lab_documents
           (id, practice_id, patient_id, physician_id, visit_id, kind, source,
            file_name, content_type, byte_size, storage_path, sha256,
-           reviewed_by, reviewed_at)
+           reviewed_by, reviewed_at, signature_id)
         values (${documentId}, ${ctx.practiceId}, ${input.patientId},
                 ${ctx.memberId}, ${input.visitId ?? null},
                 'issued_document', 'practice',
@@ -97,10 +136,11 @@ export async function archiveIssuedDocument(
                 -- issue_requires_confirmation). The unreviewed marker exists
                 -- for documents that arrive from outside — a patient upload,
                 -- a scanned external letter — not for what we ourselves signed.
-                ${ctx.memberId}, now())
+                ${ctx.memberId}, now(), ${signatureId})
         returning id
-      `)) as unknown as { id: string }[],
-  ).catch(() => []);
+      `)) as unknown as { id: string }[];
+    },
+  ).catch(() => [] as { id: string }[]);
 
   if (inserted.length === 0) {
     // FK to an unknown patient, or RLS refused. Same failure either way,
@@ -115,6 +155,7 @@ export async function archiveIssuedDocument(
       storagePath,
       sha256,
       byteSize: input.bytes.length,
+      signatureId,
     },
   };
 }
@@ -137,6 +178,7 @@ export async function markReferralIssued(
     referralId: string;
     documentId: string;
     deliveredVia: "printed" | "portal" | "whatsapp" | "email";
+    signatureId?: string | null;
   },
 ): Promise<{ ok: boolean }> {
   const updated = await runWithAuditedPracticeContext(
@@ -152,7 +194,8 @@ export async function markReferralIssued(
         set status = 'issued',
             issued_at = now(),
             document_id = ${input.documentId},
-            delivered_via = ${input.deliveredVia}
+            delivered_via = ${input.deliveredVia},
+            signature_id = ${input.signatureId ?? null}
         where id = ${input.referralId}
           and status = 'confirmed'
           and confirmed_at is not null

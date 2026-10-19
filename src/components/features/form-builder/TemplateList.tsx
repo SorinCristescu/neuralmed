@@ -57,6 +57,7 @@ const KIND_LABELS: Record<FormKind, string> = {
   followup: "Follow-up",
   consent: "Consimțăminte",
   admin_doc: "Documente administrative",
+  medical_document: "Documente medicale",
 };
 
 const KIND_OPTIONS: { value: FormKind; label: string }[] = [
@@ -65,6 +66,7 @@ const KIND_OPTIONS: { value: FormKind; label: string }[] = [
   { value: "followup", label: "Follow-up" },
   { value: "consent", label: "Consimțământ" },
   { value: "admin_doc", label: "Document administrativ" },
+  { value: "medical_document", label: "Document medical" },
 ];
 
 const SOURCE_LABELS: Record<string, string> = {

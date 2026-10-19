@@ -7,6 +7,7 @@ import {
   consentGdprContact,
   consentGdprHealthData,
 } from "@/features/forms/starters/consents-ro";
+import { medicalLetterAnexa43 } from "@/features/forms/starters/documents-ro";
 import { SPECIALTY_STARTERS } from "@/features/forms/starters/specialties";
 import type { Starter } from "@/features/forms/starters/types";
 
@@ -89,4 +90,6 @@ export const STARTERS: Record<string, Starter> = {
   consent_gdpr_contact: consentGdprContact,
   consent_gdpr_health_data: consentGdprHealthData,
   consent_audio_recording: consentAudioRecording,
+  // Medical documents as forms (0080).
+  doc_medical_letter: medicalLetterAnexa43,
 };

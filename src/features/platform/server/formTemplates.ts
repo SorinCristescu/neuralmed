@@ -4,6 +4,7 @@ import { eq, sql } from "drizzle-orm";
 
 import { STARTERS } from "@/features/forms/starters";
 import {
+  draftShapeSchema,
   validateForPublish,
   type FormSchemaIssue,
 } from "@/features/forms/schema";
@@ -255,4 +256,146 @@ export async function resolveStarter(
   }
   // An INACTIVE platform row deliberately shadows its code fallback.
   return null;
+}
+
+// ── Visual-builder editing (0081) ──────────────────────────────────────────
+// The builder autosaves into draft_schema; only publishPlatformDraft touches
+// `schema`, and that is what bumps `version` and tells every practice fork an
+// update is waiting. Same split the practice side has between saveDraft and
+// publish — an autosave must never notify forty practices.
+
+export type PlatformTemplateDetail = PlatformTemplateRow & {
+  version: number;
+  /** What the builder opens: the unpublished draft if any, else the live schema. */
+  workingSchema: unknown;
+  hasDraft: boolean;
+};
+
+export async function getPlatformTemplate(
+  id: string,
+): Promise<PlatformTemplateDetail | null> {
+  const row = await db1.query.platformFormTemplates.findFirst({
+    where: eq(platformFormTemplates.id, id),
+  });
+  if (!row) return null;
+  return {
+    id: row.id,
+    key: row.key,
+    kind: row.kind as FormKind,
+    name: row.name,
+    schema: row.schema,
+    specialty: row.specialty,
+    active: row.active,
+    updatedAt: row.updatedAt.toISOString(),
+    version: row.version,
+    workingSchema: row.draftSchema ?? row.schema,
+    hasDraft: row.draftSchema !== null,
+  };
+}
+
+/**
+ * A new, INACTIVE template: practices are offered only active rows, so a
+ * half-built template never reaches the starter catalogue. The placeholder
+ * schema is valid (one section) because `schema` is NOT NULL.
+ */
+export async function createPlatformTemplate(input: {
+  key: string;
+  kind: FormKind;
+  name: string;
+  documentKind?: string;
+}): Promise<SaveResult> {
+  if (!KEY_RE.test(input.key)) {
+    return { ok: false, message: "Cheia: litere mici, cifre, underscore (2–64)." };
+  }
+  const placeholder = {
+    title: input.name,
+    locale: "ro",
+    ...(input.documentKind ? { documentKind: input.documentKind } : {}),
+    fields: [{ key: "sectiune_1", label: "Secțiunea 1", type: "section", required: false }],
+  };
+  const validation = validateForPublish(placeholder);
+  if (!validation.ok) {
+    return { ok: false, message: "Tipul de document nu este valid.", issues: validation.issues };
+  }
+  const existing = await db1.query.platformFormTemplates.findFirst({
+    where: eq(platformFormTemplates.key, input.key),
+    columns: { id: true },
+  });
+  if (existing) return { ok: false, message: "Există deja un șablon cu această cheie." };
+  const [row] = await db1
+    .insert(platformFormTemplates)
+    .values({
+      key: input.key,
+      kind: input.kind,
+      name: input.name,
+      schema: validation.schema,
+      draftSchema: validation.schema,
+      active: false,
+    })
+    .returning({ id: platformFormTemplates.id });
+  return { ok: true, id: row.id };
+}
+
+export async function savePlatformDraft(input: {
+  id: string;
+  schema: unknown;
+}): Promise<SaveResult> {
+  const shape = draftShapeSchema.safeParse(input.schema);
+  if (!shape.success) {
+    return { ok: false, message: "Schema trimisă nu are forma unui formular." };
+  }
+  const updated = await db1
+    .update(platformFormTemplates)
+    .set({ draftSchema: shape.data })
+    .where(eq(platformFormTemplates.id, input.id))
+    .returning({ id: platformFormTemplates.id });
+  return updated.length > 0
+    ? { ok: true, id: input.id }
+    : { ok: false, message: "Șablonul nu există." };
+}
+
+/**
+ * Publish the draft as the next version. The same publish gate as practice
+ * forms; the first publish also ACTIVATES the template (offers it to
+ * practices). `mandatedChange` is the operator's §5.5 claim — see
+ * savePlatformTemplate.
+ */
+export async function publishPlatformDraft(input: {
+  id: string;
+  name: string;
+  mandatedChange?: boolean;
+  changeNote?: string | null;
+}): Promise<
+  | { ok: true; version: number }
+  | { ok: false; message: string; issues?: FormSchemaIssue[] }
+> {
+  const row = await db1.query.platformFormTemplates.findFirst({
+    where: eq(platformFormTemplates.id, input.id),
+  });
+  if (!row) return { ok: false, message: "Șablonul nu există." };
+  if (row.draftSchema === null) {
+    return { ok: false, message: "Nu există modificări de publicat." };
+  }
+  const validation = validateForPublish(row.draftSchema);
+  if (!validation.ok) {
+    return {
+      ok: false,
+      message: "Formularul nu poate fi publicat — corectați câmpurile semnalate.",
+      issues: validation.issues,
+    };
+  }
+  const [published] = await db1
+    .update(platformFormTemplates)
+    .set({
+      name: input.name.trim() || row.name,
+      schema: validation.schema,
+      draftSchema: null,
+      version: sql`${platformFormTemplates.version} + 1`,
+      mandatedChange: input.mandatedChange ?? false,
+      changeNote: input.changeNote?.trim() || null,
+      active: true,
+    })
+    .where(eq(platformFormTemplates.id, input.id))
+    .returning({ version: platformFormTemplates.version });
+  return { ok: true, version: published.version };
 }

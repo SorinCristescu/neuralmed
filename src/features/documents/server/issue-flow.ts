@@ -9,8 +9,9 @@ import {
   documentEntry,
   type DocumentKind,
 } from "@/features/documents/catalogue";
-import { archiveIssuedDocument } from "@/features/documents/server/archive";
 import { renderForVisit, type IssueFailure } from "@/features/documents/server/issue";
+import { documentFormKinds } from "@/features/documents/server/form-documents";
+import { signAndArchive } from "@/features/documents/server/sign-step";
 import { resolveDocumentTemplate } from "@/features/documents/server/templates";
 import { IssuedDocumentPdf } from "@/lib/pdf/issued-document";
 import type { PracticeContext } from "@/lib/auth/context";
@@ -41,6 +42,11 @@ export type DocumentOption = {
   /** false ⇒ available; true ⇒ statutory and deferred, with a reason. */
   unavailable: boolean;
   reason: string | null;
+  /**
+   * "form" ⇒ the practice has a published document form for this kind (0080)
+   * and the physician fills it; "text" ⇒ the legacy {{placeholder}} body.
+   */
+  mode: "form" | "text";
 };
 
 /**
@@ -55,13 +61,27 @@ export async function listDocumentOptionsForContext(
   ctx: PracticeContext,
 ): Promise<DocumentOption[]> {
   const options: DocumentOption[] = [];
+  // A published document form wins over the legacy text body — and makes a
+  // kind issuable even where no text body exists.
+  const formKinds = await documentFormKinds(ctx.practiceId);
   for (const entry of DOCUMENT_CATALOGUE) {
+    if (formKinds.has(entry.kind)) {
+      options.push({
+        kind: entry.kind,
+        name: entry.name,
+        unavailable: false,
+        reason: null,
+        mode: "form",
+      });
+      continue;
+    }
     if (entry.body === null) {
       options.push({
         kind: entry.kind,
         name: entry.name,
         unavailable: true,
         reason: entry.deferredReason ?? "Fără machetă publicată.",
+        mode: "text",
       });
       continue;
     }
@@ -71,6 +91,7 @@ export async function listDocumentOptionsForContext(
       name: entry.name,
       unavailable: template === null,
       reason: template === null ? "Șablonul nu este configurat." : null,
+      mode: "text",
     });
   }
   return options;
@@ -181,14 +202,16 @@ export async function issueDocumentForContext(
     }) as React.ReactElement<DocumentProps>,
   );
 
-  const archived = await archiveIssuedDocument(ctx, {
+  const archived = await signAndArchive(ctx, {
+    documentKind: "issued_document",
     patientId: gate.context.patientId,
     visitId: input.visitId,
     title: `${entry.name} — ${issuedAt.slice(0, 10)}`,
     bytes: new Uint8Array(pdf),
+    parafa: identity["physician.parafa"],
   });
   if (!archived.ok) {
-    return { ok: false, error: { code: "GONE", message: archived.error } };
+    return { ok: false, error: { code: "GONE", message: archived.error.message } };
   }
   return { ok: true, documentId: archived.document.documentId };
 }

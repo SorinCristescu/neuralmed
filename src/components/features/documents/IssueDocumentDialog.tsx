@@ -20,8 +20,16 @@ import {
   NMSelectTrigger,
   NMSelectValue,
 } from "@/components/nm/select";
+import { DocumentForm } from "@/components/features/documents/DocumentForm";
+import type { DocumentKind } from "@/features/documents/catalogue";
 import type { DocumentOption } from "@/features/documents/server/issue-flow";
-import { issueDocument, previewDocument } from "@/features/documents/server/actions";
+import type { PreparedFormDocument } from "@/features/documents/server/form-documents";
+import {
+  issueDocument,
+  issueFormDocument,
+  prepareFormDocument,
+  previewDocument,
+} from "@/features/documents/server/actions";
 import { notify } from "@/lib/toast";
 
 // Issue a document from a confirmed visit (W7 UI, plan phase B).
@@ -39,7 +47,9 @@ import { notify } from "@/lib/toast";
 // platform is broken; one who reads that the CNAS layout is unpublished knows
 // it is an external constraint. Hiding them would be the worse failure.
 
-type Step = "choose" | "edit";
+// "form" — a kind with a practice document form (0080): the physician fills
+// the form instead of editing rendered prose.
+type Step = "choose" | "edit" | "form";
 
 export function IssueDocumentDialog({
   visitId,
@@ -57,6 +67,7 @@ export function IssueDocumentDialog({
   const [kind, setKind] = React.useState("");
   const [question, setQuestion] = React.useState("");
   const [body, setBody] = React.useState("");
+  const [formDoc, setFormDoc] = React.useState<PreparedFormDocument | null>(null);
   const [pending, setPending] = React.useState(false);
 
   const selected = options.find((o) => o.kind === kind);
@@ -66,6 +77,7 @@ export function IssueDocumentDialog({
     setKind("");
     setQuestion("");
     setBody("");
+    setFormDoc(null);
   }
 
   function onOpenChange(next: boolean) {
@@ -77,6 +89,16 @@ export function IssueDocumentDialog({
     if (pending || !kind) return;
     setPending(true);
     try {
+      if (selected?.mode === "form") {
+        const prepared = await prepareFormDocument({ visitId, kind: kind as DocumentKind });
+        if (!prepared.ok) {
+          notify.error(prepared.error.message);
+          return;
+        }
+        setFormDoc(prepared.data);
+        setStep("form");
+        return;
+      }
       const result = await previewDocument({ visitId, kind, question });
       if (!result.ok) {
         // The two refusals worth reading in full: an unconfirmed visit, and a
@@ -109,16 +131,40 @@ export function IssueDocumentDialog({
     }
   }
 
+  async function handleIssueForm(values: Record<string, unknown>) {
+    if (pending) return;
+    setPending(true);
+    try {
+      const result = await issueFormDocument({
+        visitId,
+        kind: kind as DocumentKind,
+        values,
+      });
+      if (!result.ok) {
+        notify.error(result.error.message);
+        return;
+      }
+      notify.success("Documentul a fost emis și atașat la dosar.");
+      setOpen(false);
+      reset();
+      onIssued?.();
+    } finally {
+      setPending(false);
+    }
+  }
+
   return (
     <NMDialog open={open} onOpenChange={onOpenChange}>
       <NMDialogTrigger asChild>{trigger}</NMDialogTrigger>
-      <NMDialogContent>
+      <NMDialogContent className={step === "form" ? "sm:max-w-3xl" : undefined}>
         <NMDialogHeader>
           <NMDialogTitle>Emite document</NMDialogTitle>
           <NMDialogDescription>
             {step === "choose"
               ? "Documentul se generează din nota confirmată a consultației."
-              : "Revizuiți textul înainte de emitere. Textul emis este cel de mai jos."}
+              : step === "form"
+                ? `${formDoc?.title ?? ""} — completați sau corectați câmpurile. Antetul (cabinet, medic, pacient) se completează automat.`
+                : "Revizuiți textul înainte de emitere. Textul emis este cel de mai jos."}
           </NMDialogDescription>
         </NMDialogHeader>
 
@@ -152,18 +198,22 @@ export function IssueDocumentDialog({
               ) : null}
             </div>
 
-            <NMField
-              label="Întrebarea / recomandarea dumneavoastră"
-              htmlFor="doc-question"
-              hint="Ce anume solicitați colegului sau ce recomandați pacientului."
-            >
-              <NMTextarea
-                id="doc-question"
-                rows={3}
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-              />
-            </NMField>
+            {/* A form-based document carries its own fields; the free-text
+                question belongs to the legacy text bodies. */}
+            {selected?.mode !== "form" && (
+              <NMField
+                label="Întrebarea / recomandarea dumneavoastră"
+                htmlFor="doc-question"
+                hint="Ce anume solicitați colegului sau ce recomandați pacientului."
+              >
+                <NMTextarea
+                  id="doc-question"
+                  rows={3}
+                  value={question}
+                  onChange={(e) => setQuestion(e.target.value)}
+                />
+              </NMField>
+            )}
 
             <NMDialogFooter>
               <NMButton
@@ -171,9 +221,33 @@ export function IssueDocumentDialog({
                 onClick={handlePreview}
                 disabled={pending || !kind || Boolean(selected?.unavailable)}
               >
-                {pending ? "Se generează…" : "Generează"}
+                {pending
+                  ? "Se pregătește…"
+                  : selected?.mode === "form"
+                    ? "Completează"
+                    : "Generează"}
               </NMButton>
             </NMDialogFooter>
+          </div>
+        ) : step === "form" && formDoc ? (
+          <div className="grid gap-4">
+            <DocumentForm
+              schema={formDoc.schema}
+              initialValues={formDoc.initialValues}
+              pending={pending}
+              submitLabel={pending ? "Se emite…" : "Emite documentul"}
+              onSubmit={(values) => void handleIssueForm(values)}
+            />
+            <NMButton
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="justify-self-start"
+              onClick={() => setStep("choose")}
+              disabled={pending}
+            >
+              Înapoi
+            </NMButton>
           </div>
         ) : (
           <div className="grid gap-4">

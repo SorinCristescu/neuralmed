@@ -32,6 +32,7 @@ const KIND_LABEL: Record<string, string> = {
   followup: "Follow-up",
   consent: "Consimțământ",
   admin_doc: "Document administrativ",
+  medical_document: "Document medical",
 };
 
 type EditorState = {

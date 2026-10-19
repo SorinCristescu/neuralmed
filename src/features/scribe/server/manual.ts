@@ -49,7 +49,7 @@ type CodedValues = {
 // Validate the picker values: codes must exist in the ICD-10 nomenclature
 // (stored with their official labels, never client text) and every medicine
 // line must be well-formed, with any CIM code bound to a real, active medicine.
-async function validateCodedFields(
+export async function validateCodedFields(
   fields: FormField[],
   values: Record<string, unknown>,
 ): Promise<CodedValues | { error: string }> {

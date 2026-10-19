@@ -111,7 +111,7 @@ describe("starter registry", () => {
     }
   });
 
-  it("ships the TASK-024 library plus the W6 specialty set", () => {
+  it("ships the TASK-024 library, the W6 specialty set and the document forms", () => {
     // A frozen list, on purpose: it catches a starter silently disappearing,
     // which no other test would notice — a missing starter is an empty
     // dropdown entry, not an error.
@@ -135,6 +135,8 @@ describe("starter registry", () => {
       "obstetrica_ginecologie_clinical_note",
       "pediatrie_clinical_note",
       "psihiatrie_clinical_note",
+      // 0080: medical documents as forms.
+      "doc_medical_letter",
     ].sort());
     expect(STARTERS.cardiology_clinical_note.kind).toBe("clinical_note");
     // The clinical note carries the enforced safety types.

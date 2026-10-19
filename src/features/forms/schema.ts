@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { DOCUMENT_KINDS } from "@/features/documents/kinds";
 import {
   RECORD_TARGETS,
   recordTargetLabel,
@@ -139,6 +140,10 @@ export const formSchema = z
   .object({
     title: z.string().trim().min(1, "Titlul formularului este obligatoriu.").max(160),
     locale: z.literal("ro"),
+    // medical_document templates only (0080): which catalogue document this
+    // form produces — the issue flow resolves a document kind to the form
+    // through it, and the PDF takes its title from the catalogue entry.
+    documentKind: z.enum(DOCUMENT_KINDS).optional(),
     fields: z.array(formFieldSchema).min(1, "Formularul are nevoie de cel puțin un câmp."),
   })
   .superRefine((schema, ctx) => {
@@ -170,6 +175,9 @@ export function parseFormSchema(input: unknown) {
 export const draftShapeSchema = z.object({
   title: z.string().max(160),
   locale: z.literal("ro"),
+  // Kept through draft saves — z.object would otherwise strip it, and a
+  // document form would lose which document it produces on the first edit.
+  documentKind: z.enum(DOCUMENT_KINDS).optional(),
   fields: z.array(z.record(z.string(), z.unknown())),
 });
 
