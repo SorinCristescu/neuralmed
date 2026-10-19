@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 
 import { NMButton } from "@/components/nm/button";
 import { NMField, NMInput } from "@/components/nm/input";
@@ -15,6 +16,7 @@ import { notify } from "@/lib/toast";
 // another cabinet's member row.
 
 export function ParafaSection() {
+  const router = useRouter();
   const [loaded, setLoaded] = React.useState<{ parafa: string } | null | undefined>(undefined);
   const [value, setValue] = React.useState("");
   const [hint, setHint] = React.useState<string | null>(null);
@@ -50,6 +52,8 @@ export function ParafaSection() {
       setLoaded({ parafa: r.parafa });
       setValue(r.parafa);
       setHint(r.warning);
+      // Re-renders the layout so the "parafă missing" banner goes away.
+      router.refresh();
       if (r.warning) notify.warning(r.warning);
       else notify.success("Codul de parafă a fost salvat.");
     } finally {
@@ -58,7 +62,7 @@ export function ParafaSection() {
   }
 
   return (
-    <section className="grid max-w-xl gap-4 border-t border-border-muted pt-6">
+    <section id="parafa" className="grid max-w-xl scroll-mt-20 gap-4 border-t border-border-muted pt-6">
       <form onSubmit={handleSave} className="grid gap-3">
         <NMField
           label="Cod parafă"

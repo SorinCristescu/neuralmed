@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { auth } from "@clerk/nextjs/server";
 
 import { BreadcrumbTabProvider } from "@/components/features/nav/breadcrumb-tabs";
+import { ParafaMissingBanner } from "@/components/features/nav/ParafaMissingBanner";
 import { Sidebar, type NavCaps } from "@/components/features/nav/Sidebar";
 import { Topbar } from "@/components/features/nav/Topbar";
 import { OfflineManualNoteSync } from "@/components/features/scribe/OfflineManualNoteSync";
@@ -81,6 +82,7 @@ export default async function PracticeLayout({
             className="flex h-svh min-w-0 flex-1 flex-col overflow-hidden"
           >
             <Topbar />
+            <ParafaMissingBanner ctx={ctx} />
             {children}
           </div>
         </BreadcrumbTabProvider>
