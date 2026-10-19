@@ -249,8 +249,8 @@
 /* Calendar confirmation alert (schedule/calendar/helpers.ts confirmationAlert).
    Border and background colour only — same width, same text. A booked,
    unconfirmed appointment in its last 30 minutes pulses border and a soft
-   background tint orange↔red; once the start time passes it settles to a
-   still orange border and tint. The tint is a translucent mix so the card's
+   background tint orange↔red; once the start time passes only a still
+   orange border remains (the card's own background comes back). The tint is a translucent mix so the card's
    text stays legible in both themes. Unlayered on purpose, so it
    outranks the status-colour utilities on the same card. */
 :root {
@@ -282,7 +282,6 @@
 
 .nm-confirm-missed {
   border-color: var(--nm-alert-orange);
-  background-color: color-mix(in srgb, var(--nm-alert-orange) 18%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {
