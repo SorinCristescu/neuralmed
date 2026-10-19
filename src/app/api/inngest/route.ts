@@ -10,6 +10,7 @@ import { heartbeat } from "@/inngest/heartbeat";
 import { processVisitRecording } from "@/inngest/process-visit-recording";
 import { sendReminders } from "@/inngest/send-reminders";
 import { sweepStuckVisits } from "@/inngest/sweep-stuck-visits";
+import { markNoShowsFn } from "@/inngest/mark-no-shows";
 import { recallInactivePatients } from "@/inngest/recall-inactive-patients";
 import { reconcileReceptionNumbersFn } from "@/inngest/reconcile-reception-numbers";
 import { platformRollup } from "@/inngest/platform-rollup";
@@ -31,6 +32,7 @@ export const { GET, POST, PUT } = serve({
     generateVisitSummary,
     processVisitRecording,
     sweepStuckVisits,
+    markNoShowsFn,
     recallInactivePatients,
     platformRollup,
     sendReminders,

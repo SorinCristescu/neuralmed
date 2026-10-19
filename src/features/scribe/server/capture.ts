@@ -118,7 +118,9 @@ async function resolveAppointmentId(
     select id from tier1.appointments
     where practice_id = ${practiceId}
       and patient_ref = ${patientId}
-      and status in ('booked', 'confirmed')
+      -- no_show too: a patient marked absent who turns up late is still seen,
+      -- and the consultation completes their appointment.
+      and status in ('booked', 'confirmed', 'no_show')
       and starts_at between now() - interval '12 hours'
                         and now() + interval '12 hours'
     order by abs(extract(epoch from (starts_at - now()))) asc
@@ -144,7 +146,7 @@ export async function completeVisitAppointment(
       and(
         eq(appointments.id, appointmentId),
         eq(appointments.practiceId, practiceId),
-        inArray(appointments.status, ["booked", "confirmed"]),
+        inArray(appointments.status, ["booked", "confirmed", "no_show"]),
       ),
     )
     .catch((err: unknown) =>

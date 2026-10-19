@@ -196,8 +196,13 @@ describe("confirmationAlert", () => {
     expect(confirmationAlert({ status: "booked", startsAt: start }, at("2026-10-19T10:00:00Z"))).toBe("missed");
   });
 
-  it("never alerts on a confirmed, completed or no-show appointment", () => {
-    for (const status of ["confirmed", "completed", "no_show"] as const) {
+  it("keeps a no-show marked as missed, whatever the time", () => {
+    expect(confirmationAlert({ status: "no_show", startsAt: start }, at("2026-10-19T09:45:00Z"))).toBe("missed");
+    expect(confirmationAlert({ status: "no_show", startsAt: start }, at("2026-10-19T11:00:00Z"))).toBe("missed");
+  });
+
+  it("never alerts on a confirmed or completed appointment", () => {
+    for (const status of ["confirmed", "completed"] as const) {
       expect(confirmationAlert({ status, startsAt: start }, at("2026-10-19T09:45:00Z"))).toBeNull();
       expect(confirmationAlert({ status, startsAt: start }, at("2026-10-19T11:00:00Z"))).toBeNull();
     }

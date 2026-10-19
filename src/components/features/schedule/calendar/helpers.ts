@@ -351,8 +351,8 @@ export function getMonthCellAppointments(
 // A BOOKED (never confirmed) appointment needs a confirmation call. From 30
 // minutes before it starts the calendar pulses it orange↔red so reception
 // sees it; once the start time passes without a confirmation it settles to a
-// still orange — "did not come / not confirmed", visible at a glance. Purely
-// visual: the status itself only changes when someone confirms.
+// still orange border — "did not come". The status follows on the server: the
+// mark-no-shows job sets it to no_show, which keeps the orange border.
 export const CONFIRMATION_WINDOW_MIN = 30;
 
 export type ConfirmationAlert = "call" | "missed" | null;
@@ -361,6 +361,9 @@ export function confirmationAlert(
   appointment: Pick<CalendarAppointment, "status" | "startsAt">,
   now: Date,
 ): ConfirmationAlert {
+  // Marked absent (features/schedule/server/no-show.ts): the orange border
+  // stays as the record of who did not come.
+  if (appointment.status === "no_show") return "missed";
   if (appointment.status !== "booked") return null;
   const start = new Date(appointment.startsAt).getTime();
   const t = now.getTime();

@@ -446,8 +446,12 @@ export function AppointmentDetailsDialog({
 
   const start = parseISO(appointment.startsAt);
   const end = parseISO(appointment.endsAt);
+  // A missed appointment is decided too, even in the minutes before the
+  // mark-no-shows job flips its status: no confirm, cancel or move.
   const finished =
-    appointment.status === "completed" || appointment.status === "no_show";
+    appointment.status === "completed" ||
+    appointment.status === "no_show" ||
+    alert === "missed";
 
   const onOpenChange = (next: boolean) => {
     setOpen(next);
@@ -526,7 +530,7 @@ export function AppointmentDetailsDialog({
           >
             {alert === "call"
               ? "Programare neconfirmată care începe în curând — sunați pacientul pentru confirmare."
-              : "Ora programării a trecut și pacientul nu a confirmat."}
+              : "Ora programării a trecut și pacientul nu s-a prezentat."}
           </div>
         )}
 

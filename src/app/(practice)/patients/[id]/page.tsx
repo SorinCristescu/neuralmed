@@ -164,7 +164,10 @@ export default async function PatientPage({
     today.appointments.some(
       (a) =>
         a.patientRef === patient.id &&
-        (a.status === "booked" || a.status === "confirmed"),
+        // no_show included: a patient marked absent may still arrive late.
+        (a.status === "booked" ||
+          a.status === "confirmed" ||
+          a.status === "no_show"),
     );
 
   // Panels are built here (server) and handed to the client tab shell, so the
