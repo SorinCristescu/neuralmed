@@ -5,8 +5,9 @@
 //     node --import tsx scripts/demo/generate-consultations.ts [--only 01] [--upload]
 //
 // Script format: one line per utterance, "MEDIC: …" or "PACIENT: …" (other
-// lines are ignored). Optional front-matter line "voce_pacient: <voice id>"
-// overrides the patient voice for that script.
+// lines are ignored). Lines "voce_medic: <voice id>" and "voce_pacient: <voice
+// id>" set the voices for that script; DEMO_VOICE_DOCTOR / DEMO_VOICE_PATIENT
+// are the fallback.
 //
 // Each line is synthesised separately (mp3_44100_128) with a short break
 // after it, and the MP3 frames are concatenated: same codec, same rate, so
@@ -34,17 +35,23 @@ const upload = process.argv.includes("--upload");
 
 type Line = { speaker: "MEDIC" | "PACIENT"; text: string };
 
-export function parseScript(source: string): { lines: Line[]; patientVoice: string | null } {
+export function parseScript(source: string): {
+  lines: Line[];
+  doctorVoice: string | null;
+  patientVoice: string | null;
+} {
   const lines: Line[] = [];
+  let doctorVoice: string | null = null;
   let patientVoice: string | null = null;
   for (const raw of source.split("\n")) {
     const l = raw.trim();
-    const voice = /^voce_pacient:\s*(\S+)/i.exec(l);
-    if (voice) patientVoice = voice[1];
+    const voice = /^voce_(medic|pacient):\s*(\S+)/i.exec(l);
+    if (voice?.[1].toLowerCase() === "medic") doctorVoice = voice[2];
+    else if (voice) patientVoice = voice[2];
     const m = /^\**(MEDIC|PACIENT)\**\s*:\s*(.+)$/.exec(l);
     if (m) lines.push({ speaker: m[1] as Line["speaker"], text: m[2].trim() });
   }
-  return { lines, patientVoice };
+  return { lines, doctorVoice, patientVoice };
 }
 
 /** Drop an ID3v2 tag so concatenated files have only one (none). */
@@ -75,19 +82,20 @@ async function synth(voiceId: string, text: string): Promise<Buffer> {
 }
 
 async function main() {
-  if (!API_KEY || !VOICE_DOCTOR || !VOICE_PATIENT) {
-    throw new Error("Set ELEVENLABS_API_KEY, DEMO_VOICE_DOCTOR and DEMO_VOICE_PATIENT.");
-  }
+  if (!API_KEY) throw new Error("Set ELEVENLABS_API_KEY.");
   if (upload) assertDemoDatabase({ ...process.env, DEMO_MODE: "1" });
   await mkdir(OUT, { recursive: true });
   const files = (await readdir(SRC)).filter((f) => f.endsWith(".md") && (!only || f.startsWith(only))).sort();
   for (const file of files) {
-    const { lines, patientVoice } = parseScript(await readFile(join(SRC, file), "utf8"));
+    const { lines, doctorVoice, patientVoice } = parseScript(await readFile(join(SRC, file), "utf8"));
     if (lines.length === 0) throw new Error(`${file}: no MEDIC:/PACIENT: lines`);
+    const voices = { MEDIC: doctorVoice ?? VOICE_DOCTOR, PACIENT: patientVoice ?? VOICE_PATIENT };
+    if (!voices.MEDIC || !voices.PACIENT) {
+      throw new Error(`${file}: set voce_medic/voce_pacient or DEMO_VOICE_DOCTOR/DEMO_VOICE_PATIENT.`);
+    }
     const parts: Buffer[] = [];
     for (const [i, line] of lines.entries()) {
-      const voice = line.speaker === "MEDIC" ? VOICE_DOCTOR : (patientVoice ?? VOICE_PATIENT);
-      parts.push(await synth(voice, line.text));
+      parts.push(await synth(voices[line.speaker] as string, line.text));
       process.stdout.write(`\r${file}: ${i + 1}/${lines.length}`);
     }
     const name = file.replace(/\.md$/, ".mp3");

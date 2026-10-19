@@ -7,6 +7,9 @@
 
 Numai replicile `MEDIC:` și `PACIENT:` se citesc la generarea audio. Durată estimată: aproximativ 4 minute.
 
+voce_medic: xHIzJ4zBhlGcvJscsdON
+voce_pacient: mvZezAIGE2fgMC9TrlZj
+
 ---
 
 MEDIC: Bună ziua, doamna Dumitrescu. Luați loc, vă rog. Cum ați mai fost de la ultima consultație?

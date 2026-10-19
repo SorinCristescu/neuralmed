@@ -7,6 +7,9 @@
 
 Numai replicile `MEDIC:` și `PACIENT:` se citesc la generarea audio. Durată estimată: aproximativ 3 minute și jumătate.
 
+voce_medic: neZC2DQ42NvDV1SyoMxN
+voce_pacient: b4bnZ9y3ZRH0myLzE2B5
+
 ---
 
 MEDIC: Bună ziua, domnule Tudose. Nu arătați prea bine. Ce s-a întâmplat?

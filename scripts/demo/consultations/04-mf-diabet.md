@@ -7,6 +7,9 @@
 
 Numai replicile `MEDIC:` și `PACIENT:` se citesc la generarea audio. Durată estimată: aproximativ 4 minute și jumătate.
 
+voce_medic: neZC2DQ42NvDV1SyoMxN
+voce_pacient: aFIYnNdjkBY3nrtpm1hn
+
 ---
 
 MEDIC: Bună ziua, domnule Neagoe. Ați fost la diabetolog, am primit scrisoarea medicală. Cum vă simțiți?

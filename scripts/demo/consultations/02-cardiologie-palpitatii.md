@@ -7,6 +7,9 @@
 
 Numai replicile `MEDIC:` și `PACIENT:` se citesc la generarea audio. Durată estimată: aproximativ 4 minute.
 
+voce_medic: xHIzJ4zBhlGcvJscsdON
+voce_pacient: EpCJUPBmxaSIYf1mZp3t
+
 ---
 
 MEDIC: Bună ziua, doamna Mocanu. Ne-am mai văzut anul trecut, pentru durerea în piept. Ce vă aduce acum?
