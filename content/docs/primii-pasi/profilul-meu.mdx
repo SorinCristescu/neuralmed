@@ -1,0 +1,96 @@
+---
+title: Profilul meu
+description: Datele personale, codul de parafă, certificatul, preferințele și contul.
+routes: ["/profile"]
+---
+
+Aflați cum vă completați datele personale, parafa și preferințele.
+
+## Pentru cine
+
+Toți utilizatorii. Unele file apar doar pentru anumite roluri:
+
+| Filă | Cine o vede |
+|---|---|
+| **Date personale** | Toți. Medicii văd aici și **Cod parafă** și **Certificatul meu**. |
+| **Preferințe** | Toți. |
+| **Notificări** | Toți. |
+| **Asistent AI** | Medicii. |
+| **Contul meu** | Administratorii. Conține abonamentul și ștergerea contului. |
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți profilul">
+    Apăsați pe numele dumneavoastră, jos în meniul din stânga.
+  </Pas>
+  <Pas titlu="Completați datele personale">
+    În fila **Date personale**, completați **Prenume**, **Nume** și **Telefon**. Pentru fotografie, apăsați pe imaginea din stânga sus și alegeți o imagine de cel mult 5 MB. Apăsați <Buton>Salvează</Buton>.
+  </Pas>
+  <Pas titlu="Completați codul de parafă (medici)">
+    În câmpul **Cod parafă**, scrieți codul, de exemplu C12345. Apăsați <Buton>Salvează</Buton> de sub câmp.
+  </Pas>
+  <Pas titlu="Conectați certificatul (medici, opțional)">
+    La **Certificatul meu**, apăsați <Buton>Este al meu</Buton> lângă certificatul dumneavoastră. Confirmați pe calculatorul indicat și introduceți PIN-ul tokenului.
+  </Pas>
+</Pasi>
+
+<Ecran id="primii-pasi/profil" alt="Profil, fila Date personale, cu datele personale și codul de parafă">
+  <Sageata tinta="fotografie" eticheta="Apăsați pe fotografie ca să o schimbați" pozitie="dreapta" />
+  <Marcaj tinta="prenume" nr={2} eticheta="Prenume, nume și telefon." />
+  <Marcaj tinta="parafa" nr={3} eticheta="Codul de parafă." />
+  <Sageata tinta="deconectare" eticheta="Ieșirea din cont" pozitie="stanga" />
+</Ecran>
+
+<Nota tip="atentie" titlu="Fără parafă nu emiteți documente">
+Cât timp codul de parafă lipsește, un medic vede sus, pe fiecare pagină, mesajul „Completați codul de parafă”. Fără el nu puteți emite scrisori, adeverințe, formulare sau trimiteri. Apăsați **Completează parafa** ca să ajungeți direct la câmp.
+</Nota>
+
+## Certificatul meu
+
+Certificatul calificat vă servește la semnarea rețetelor electronice și la conectarea la CNAS. Cheia și PIN-ul rămân pe token: NeuralMed nu le vede.
+
+- Tokenul trebuie pus într-un calculator pe care rulează programul NeuralMed.
+- Dacă nu există încă un astfel de calculator, îl adăugați chiar dumneavoastră, mai jos, la **Calculatoarele mele**. Pașii sunt în [Tablete și calculatoare](/documentatie/configurare-cabinet/tablete-si-calculatoare).
+- Un certificat deja conectat are butonul <Buton secundar>Verifică din nou</Buton>.
+
+## Preferințe
+
+În fila **Preferințe** alegeți:
+
+- **Temă** — luminoasă sau întunecată.
+- **Limbă** — RO sau EN. Momentan aplicația rămâne în limba română.
+- **Sfaturi contextuale** — explicațiile scurte care apar când țineți cursorul pe un buton.
+
+Preferințele se aplică imediat, fără salvare.
+
+<Ecran id="primii-pasi/preferinte" alt="Profil, fila Preferințe, cu tema, limba și sfaturile contextuale">
+  <Marcaj tinta="tema" nr={1} eticheta="Temă luminoasă sau întunecată." />
+  <Marcaj tinta="limba" nr={2} eticheta="Limba." />
+  <Marcaj tinta="sfaturi" nr={3} eticheta="Sfaturi contextuale." />
+</Ecran>
+
+## Celelalte file
+
+- **Notificări** — ce notificări primiți și pe ce canal. Vedeți [Notificările](/documentatie/primii-pasi/notificari).
+- **Asistent AI** — setările personale ale asistentului (text și voce). Vedeți [Setările asistentului](/documentatie/asistent-ai/setari).
+- **Contul meu** — abonamentul cabinetului și ștergerea contului. Vedeți [Abonamentul](/documentatie/configurare-cabinet/abonament) și [Exportul și ștergerea datelor](/documentatie/configurare-cabinet/export-si-stergere-date).
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Butonul Salvează este gri.">
+    Nu ați schimbat nimic. Butonul devine activ când modificați un câmp.
+  </Intrebare>
+  <Intrebare intrebare="Pot schimba emailul?">
+    Nu. Emailul este contul de autentificare și nu se schimbă de aici.
+  </Intrebare>
+  <Intrebare intrebare="Am schimbat parafa. Ce se întâmplă cu documentele vechi?">
+    Documentele deja emise își păstrează codul de la data emiterii.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [CNAS și semnătura](/documentatie/configurare-cabinet/cnas-si-semnatura)
+- [Notificările](/documentatie/primii-pasi/notificari)

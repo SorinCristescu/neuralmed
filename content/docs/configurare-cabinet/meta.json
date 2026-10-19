@@ -3,5 +3,19 @@
   "icon": "Building2",
   "audience": [
     "admin"
+  ],
+  "pages": [
+    "creare-cabinet",
+    "asistent-configurare",
+    "program-si-tipuri-de-vizita",
+    "organizatie",
+    "membri-si-roluri",
+    "cnas-si-semnatura",
+    "tablete-si-calculatoare",
+    "receptie-ai",
+    "trimiterea-formularelor",
+    "facturi",
+    "abonament",
+    "export-si-stergere-date"
   ]
 }

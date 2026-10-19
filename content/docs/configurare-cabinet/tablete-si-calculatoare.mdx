@@ -1,0 +1,92 @@
+---
+title: Tablete și calculatoare
+description: Tabletele din sala de așteptare și calculatoarele la care se conectează tokenurile medicilor.
+routes: ["/account"]
+---
+
+Conectați la cabinet tabletele pentru pacienți și calculatoarele cu tokenurile medicilor.
+
+## Pentru cine
+
+<Rol>Administrator</Rol>. Un <Rol>Medic</Rol> își poate adăuga singur calculatorul din profil, la **Calculatoarele mele**.
+
+## Tabletele la cabinet
+
+Pe tabletă, pacientul completează la cabinet formularele pe care nu le-a completat acasă. Recepția identifică pacientul și îi predă tableta.
+
+<Pasi>
+  <Pas titlu="Deschideți fila Recepție">
+    Apăsați <Meniu>Organizație › Recepție</Meniu> și coborâți la **Tablete la cabinet**.
+  </Pas>
+  <Pas titlu="Dați un nume tabletei">
+    Completați **Nume dispozitiv**, de exemplu „Tabletă recepție”.
+  </Pas>
+  <Pas titlu="Înregistrați tableta">
+    Apăsați <Buton>Înregistrează</Buton>. Apare **Cod de asociere**.
+  </Pas>
+  <Pas titlu="Introduceți codul pe tabletă">
+    Pe tabletă, deschideți adresa NeuralMed urmată de /kiosk și introduceți codul. Apoi apăsați <Buton>Am notat codul</Buton>.
+  </Pas>
+</Pasi>
+
+<Ecran id="configurare-cabinet/tablete" alt="Secțiunea Tablete la cabinet, din fila Recepție">
+  <Zona tinta="sectiune" />
+  <Marcaj tinta="nume" nr={2} eticheta="Numele tabletei." />
+  <Sageata tinta="inregistreaza" eticheta="3. Apăsați Înregistrează" pozitie="sus" />
+</Ecran>
+
+<Nota tip="atentie">
+Codul se afișează **o singură dată**. Dacă îl pierdeți, înregistrați tableta din nou.
+</Nota>
+
+Ca să opriți o tabletă pierdută sau înlocuită, apăsați <Buton>Revocă</Buton> pe rândul ei.
+
+## Calculatoarele cu tokenuri
+
+Pe calculatoarele din cabinet rulează programul NeuralMed. La ele se conectează tokenurile cu certificatele medicilor, pentru rețete electronice și CNAS.
+
+<Pasi>
+  <Pas titlu="Deschideți calculatoarele">
+    Apăsați <Meniu>Organizație › CNAS și semnătură</Meniu> și coborâți la **Calculatoare**.
+  </Pas>
+  <Pas titlu="Instalați programul NeuralMed">
+    Pe calculatorul la care se pune tokenul, descărcați programul cu butonul pentru Windows sau macOS. Se instalează fără drepturi de administrator și se actualizează singur. Linkul de descărcare expiră în 10 minute.
+  </Pas>
+  <Pas titlu="Cereți un cod de asociere">
+    Apăsați <Buton>Adaugă calculator</Buton>. Apare un cod, valabil o singură dată.
+  </Pas>
+  <Pas titlu="Asociați calculatorul">
+    În programul NeuralMed (iconița de lângă ceas), alegeți „Asociază calculatorul…” și introduceți codul. Apoi apăsați <Buton secundar>Gata</Buton>.
+  </Pas>
+</Pasi>
+
+<Ecran id="configurare-cabinet/calculatoare" alt="Secțiunea Calculatoare, din fila CNAS și semnătură">
+  <Zona tinta="sectiune" />
+  <Sageata tinta="adauga" eticheta="3. Apăsați Adaugă calculator" pozitie="dreapta" />
+</Ecran>
+
+## Ce se întâmplă după
+
+- Calculatorul apare în listă, cu sistemul, versiunea programului și numărul de certificate. Punctul verde arată că programul este pornit.
+- <Buton secundar>Reîmprospătează</Buton> cere calculatorului lista actualizată de certificate.
+- <Buton secundar>Deconectează</Buton> oprește calculatorul în cel mult un minut. Apăsați încă o dată ca să confirmați. Certificatele rămân înregistrate și se pot reconecta de pe alt calculator.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Primesc „Programul NeuralMed nu este pornit pe acel calculator.”">
+    Porniți programul pe calculator și încercați din nou.
+  </Intrebare>
+  <Intrebare intrebare="Văd „Programul de instalare nu este publicat încă.”">
+    Programul nu este încă disponibil pentru descărcare. Reveniți în curând.
+  </Intrebare>
+  <Intrebare intrebare="Pot adăuga laptopul meu?">
+    Da. Ca medic, deschideți profilul și adăugați-l la **Calculatoarele mele**, fără administrator.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [CNAS și semnătura](/documentatie/configurare-cabinet/cnas-si-semnatura)
+- [Trimiterea formularelor](/documentatie/configurare-cabinet/trimiterea-formularelor)
+- [Recepție și tablete](/documentatie/receptie-si-tablete)

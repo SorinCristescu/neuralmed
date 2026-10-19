@@ -1,0 +1,88 @@
+---
+title: Emiterea unui document
+description: Cum emiteți un document dintr-o consultație confirmată.
+routes: ["/patients/[id]"]
+---
+
+Aflați cum alegeți, verificați și emiteți un document pentru pacient.
+
+## Pentru cine
+
+<Rol>Medic</Rol>
+
+## Înainte să începeți
+
+- Nota consultației este confirmată. Vedeți [Semnarea notei](/documentatie/consultatia/semnarea-notei).
+- Codul de parafă este completat în profilul dumneavoastră.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți consultația confirmată">
+    În fișa pacientului, apăsați tabul **Istoric vizite**, apoi consultația dorită.
+  </Pas>
+  <Pas titlu="Apăsați Emite document">
+    Butonul <Buton secundar>Emite document</Buton> este deasupra notei, în dreapta.
+  </Pas>
+  <Pas titlu="Alegeți documentul">
+    La **Tip document**, alegeți documentul. Unele documente apar în listă, dar sunt inactive. Selectați-le ca să vedeți de ce nu pot fi emise încă.
+  </Pas>
+  <Pas titlu="Pregătiți documentul">
+    Pentru un document cu text, scrieți la **Întrebarea / recomandarea dumneavoastră** ce solicitați colegului sau ce recomandați pacientului, apoi apăsați <Buton>Generează</Buton>. Pentru un document cu formular, apăsați <Buton>Completează</Buton>.
+  </Pas>
+  <Pas titlu="Verificați și corectați">
+    Citiți textul sau câmpurile formularului. Corectați ce este nevoie. Antetul (cabinet, medic, pacient) se completează automat.
+  </Pas>
+  <Pas titlu="Emiteți">
+    Apăsați <Buton>Emite documentul</Buton>.
+  </Pas>
+</Pasi>
+
+<Ecran id="documente/buton-emite" alt="Consultația confirmată deschisă în fișa pacientului, cu butonul Emite document">
+  <Marcaj tinta="tab-istoric" nr={1} eticheta="Tabul Istoric vizite." />
+  <Sageata tinta="buton-emite" eticheta="2. Emite document" pozitie="stanga" />
+</Ecran>
+
+<Ecran id="documente/dialog-emite" alt="Dialogul Emite document, la alegerea tipului de document">
+  <Marcaj tinta="tip-document" nr={3} eticheta="Tip document." />
+  <Marcaj tinta="intrebare" nr={4} eticheta="Întrebarea sau recomandarea dumneavoastră." />
+  <Sageata tinta="buton-genereaza" eticheta="4. Generează" pozitie="sus" />
+</Ecran>
+
+<Ecran id="documente/text-document" alt="Dialogul Emite document, la pasul de verificare a textului">
+  <Marcaj tinta="text-document" nr={5} eticheta="Textul documentului — îl puteți corecta." />
+  <Sageata tinta="buton-emite-documentul" eticheta="6. Emite documentul" pozitie="sus" />
+</Ecran>
+
+## Ce se întâmplă după
+
+- Apare mesajul „Documentul a fost emis și atașat la dosar.”
+- Documentul devine un PDF păstrat în tabul **Documente** al pacientului. Vedeți [Arhiva documentelor](/documentatie/documente/arhiva-documentelor).
+- Textul emis este exact cel din caseta de verificare, cu corecturile dumneavoastră.
+
+<Nota tip="info" titlu="Semnătura">
+PDF-ul emis poartă numele și codul dumneavoastră de parafă. Pentru pacient, tipăriți documentul, semnați-l și aplicați parafa.
+</Nota>
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Nu văd butonul Emite document.">
+    Butonul apare doar pe o consultație cu notă confirmată după revizuire. Nu apare pe o schiță și nici pe o consultație manuală.
+  </Intrebare>
+  <Intrebare intrebare="Apare „Documentul se emite după confirmarea notei consultației.”">
+    Nota nu este confirmată. Terminați revizuirea și apăsați <Buton>Confirmă nota</Buton>.
+  </Intrebare>
+  <Intrebare intrebare="Apare un mesaj despre codul de parafă.">
+    Completați codul de parafă în profilul dumneavoastră, apoi reîncercați.
+  </Intrebare>
+  <Intrebare intrebare="Un document apare inactiv, cu „Șablonul nu este configurat.”">
+    Cabinetul nu are încă un șablon pentru acest document. Cereți administratorului să îl configureze.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Scrisoarea medicală](/documentatie/documente/scrisoare-medicala)
+- [Alte documente](/documentatie/documente/alte-documente)
+- [Arhiva documentelor](/documentatie/documente/arhiva-documentelor)

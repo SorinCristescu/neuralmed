@@ -1,0 +1,73 @@
+---
+title: Rapoarte și Setări
+description: Rapoartele pe toate cabinetele și administrarea echipei platformei.
+routes: ["/platform/reports", "/platform/settings"]
+---
+
+Aflați ce arată rapoartele platformei și cum invitați un coleg în echipă.
+
+## Pentru cine
+
+- **Rapoarte**: toată echipa platformei.
+- **Setări**: doar super-admin.
+
+## Rapoarte
+
+Apăsați <Meniu>Rapoarte</Meniu>. Pagina **Rapoarte transversale** are patru liste cu bare:
+
+- **Cabinete noi pe lună (12 luni)**;
+- **Stadii de configurare (acum)**;
+- **Programări pe lună (toate cabinetele, 6 luni)**;
+- **Note confirmate pe săptămână (12 săptămâni)**.
+
+<Nota tip="info">
+Rapoartele folosesc doar numărători. Conținutul medical al cabinetelor nu apare niciodată aici.
+</Nota>
+
+## Pași: invitați un coleg
+
+<Pasi>
+  <Pas titlu="Deschideți echipa">
+    Apăsați <Meniu>Setări</Meniu>. Pagina **Echipa platformei** arată toți colegii.
+  </Pas>
+  <Pas titlu="Scrieți emailul">
+    Completați **Email**.
+  </Pas>
+  <Pas titlu="Alegeți rolul">
+    Alegeți <Rol>Marketing</Rol>, <Rol>Vânzări</Rol> sau <Rol>Financiar</Rol>.
+  </Pas>
+  <Pas titlu="Trimiteți invitația">
+    Apăsați <Buton>Invită</Buton>.
+  </Pas>
+</Pasi>
+
+<Ecran id="platforma/setari" alt="Echipa platformei, cu formularul de invitație">
+  <Marcaj tinta="email" nr={2} eticheta="Emailul colegului." />
+  <Sageata tinta="invita" eticheta="4. Apăsați Invită" pozitie="jos" />
+  <Zona tinta="tabel" />
+</Ecran>
+
+## Ce se întâmplă după
+
+- Apare „Invitație trimisă.”. Dacă persoana are deja cont, apare „Membru adăugat.”.
+- Rolul unui coleg se schimbă direct din lista echipei, din coloana **Rol**.
+- Un coleg se oprește cu <Buton secundar>Suspendă</Buton> și se repornește cu <Buton secundar>Reactivează</Buton>.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Nu văd meniul Setări.">
+    Doar super-adminii administrează echipa.
+  </Intrebare>
+  <Intrebare intrebare="Pot face pe cineva super-admin?">
+    Nu din aplicație. Super-adminii sunt configurați tehnic, în afara platformei.
+  </Intrebare>
+  <Intrebare intrebare="Un raport scrie „Fără date încă.”">
+    Nu există încă date pentru perioada raportului.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Administrare platformă](/documentatie/platforma)
+- [Azi](/documentatie/platforma/azi)

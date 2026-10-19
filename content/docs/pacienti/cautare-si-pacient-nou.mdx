@@ -1,0 +1,77 @@
+---
+title: Căutarea și adăugarea unui pacient
+description: Cum găsiți un pacient în listă și cum înregistrați un pacient nou.
+routes: ["/patients"]
+---
+
+Aflați cum găsiți rapid un pacient și cum îl înregistrați dacă nu există încă.
+
+## Pentru cine
+
+<Rol>Medic</Rol> <Rol>Asistent</Rol>
+
+## Căutarea unui pacient
+
+<Pasi>
+  <Pas titlu="Deschideți lista">
+    Apăsați <Meniu>Pacienți</Meniu> în meniul din stânga.
+  </Pas>
+  <Pas titlu="Scrieți în câmpul de căutare">
+    Puteți căuta după nume, telefon, email sau CNP. Lista se actualizează singură în timp ce scrieți.
+  </Pas>
+  <Pas titlu="Deschideți fișa">
+    Apăsați pe rândul pacientului. Se deschide fișa lui.
+  </Pas>
+</Pasi>
+
+<Ecran id="pacienti/lista" alt="Lista pacienților, cu câmpul de căutare și butonul Pacient nou">
+  <Marcaj tinta="cautare" nr={2} eticheta="Căutați după nume, telefon, email sau CNP." />
+  <Marcaj tinta="primul-pacient" nr={3} eticheta="Apăsați pe un rând ca să deschideți fișa." />
+  <Sageata tinta="buton-pacient-nou" eticheta="Înregistrați un pacient nou" pozitie="jos" />
+</Ecran>
+
+Lista arată câte 25 de pacienți pe pagină. Folosiți <Buton secundar>Înainte</Buton> și <Buton secundar>Înapoi</Buton> ca să treceți la pagina următoare sau la cea anterioară.
+
+## Înregistrarea unui pacient nou
+
+<Pasi>
+  <Pas titlu="Deschideți formularul">
+    În lista de pacienți, apăsați <Buton>Pacient nou</Buton>.
+  </Pas>
+  <Pas titlu="Completați datele">
+    Completați **Prenume**, **Nume de familie**, **Telefon**, **Email**, **CNP** și **Data nașterii**. Toate câmpurile sunt obligatorii. CNP-ul are 13 cifre.
+  </Pas>
+  <Pas titlu="Salvați">
+    Apăsați <Buton>Înregistrează pacientul</Buton>. Se deschide direct fișa noului pacient.
+  </Pas>
+</Pasi>
+
+<Ecran id="pacienti/pacient-nou" alt="Formularul Pacient nou">
+  <Marcaj tinta="camp-prenume" nr={2} eticheta="Completați toate câmpurile." />
+  <Sageata tinta="buton-inregistreaza" eticheta="3. Apăsați Înregistrează pacientul" pozitie="sus" />
+</Ecran>
+
+## Ce se întâmplă după
+
+- Pacientul apare în listă și i se deschide fișa.
+- Consimțămintele nu se colectează în acest formular. Le colectați din tabul **Consimțăminte** al fișei. Vedeți [Consimțăminte](/documentatie/pacienti/consimtaminte).
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Nu găsesc un pacient pe care îl știu.">
+    Verificați ortografia sau căutați după telefon ori CNP. Lista arată doar pacienții legați de cabinetul în care lucrați acum. Dacă lucrați în mai multe cabinete, verificați cabinetul selectat.
+  </Intrebare>
+  <Intrebare intrebare="Apare mesajul „Rolul de administrator nu are acces la datele pacienților”.">
+    Contul dumneavoastră are doar rol de administrator. Datele pacienților sunt vizibile doar pentru medici și asistenți.
+  </Intrebare>
+  <Intrebare intrebare="Pacientul nu are încă fișă, dar are programare.">
+    Pacienții apar în listă și la prima programare sau vizită. Căutați-l înainte să îl înregistrați din nou, ca să nu creați o fișă dublă.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Fișa medicală](/documentatie/pacienti/fisa-medicala)
+- [Consimțăminte](/documentatie/pacienti/consimtaminte)
+- [Începerea consultației](/documentatie/consultatia/inceperea-consultatiei)

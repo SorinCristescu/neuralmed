@@ -1,0 +1,63 @@
+---
+title: Exportul rapoartelor
+description: Ce fișiere Excel și CSV puteți descărca din Rapoarte și cine le poate descărca.
+routes: ["/reports", "/reports/export/*"]
+---
+
+Descărcați rapoartele cabinetului ca fișiere Excel (xlsx) sau CSV, pentru luna curentă.
+
+## Pentru cine
+
+<Rol>Administrator</Rol> <Rol>Medic</Rol> <Rol>Asistent</Rol>. Fiecare fișier are propriile reguli de acces, în tabelul de mai jos.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți fila Export">
+    Apăsați <Meniu>Rapoarte</Meniu>, apoi fila **Export**.
+  </Pas>
+  <Pas titlu="Alegeți raportul">
+    Apăsați pe numele raportului, de exemplu **Programări (xlsx)**. Fișierul se descarcă.
+  </Pas>
+</Pasi>
+
+<Ecran id="rapoarte/export" alt="Rapoarte, fila Export, cu lista fișierelor">
+  <Marcaj tinta="tab-export" nr={1} eticheta="Fila Export." />
+  <Sageata tinta="programari" eticheta="2. Apăsați pe raport" pozitie="dreapta" />
+  <Zona tinta="lista" />
+</Ecran>
+
+## Ce puteți exporta
+
+| Grup | Raport | Cine îl descarcă |
+|---|---|---|
+| Operațional | **Programări (xlsx)**, **Utilizare (xlsx)** | Medic, asistent, administrator |
+| Operațional | **Activitate echipă (csv)** | Administrator |
+| Clinic | **Activitate (xlsx)**, **Calitate AI (xlsx)**, **Recall (xlsx)**, **Rețete (xlsx)** | Medic |
+| Financiar | **Venituri (xlsx)**, **Încasări (xlsx)** | Medic, administrator |
+| Conformitate & audit | **Jurnal de acces (csv)** | Medic, administrator |
+| Conformitate & audit | **Consimțăminte (xlsx)** | Administrator |
+
+<Nota tip="important">
+Exporturile acoperă **luna curentă**, indiferent de perioada aleasă în grafice. Datele clinice sunt doar ale medicului care exportă.
+</Nota>
+
+<Nota tip="atentie">
+Fișierele pot conține date despre pacienți. Păstrați-le în siguranță și nu le trimiteți pe canale nesecurizate.
+</Nota>
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Primesc o eroare de acces la descărcare.">
+    Rolul dumneavoastră nu are acces la acel raport. Verificați tabelul de mai sus.
+  </Intrebare>
+  <Intrebare intrebare="Vreau exportul pentru altă lună.">
+    Exporturile sunt doar pentru luna curentă. Pentru alte perioade, folosiți graficele din [Activitatea cabinetului](/documentatie/rapoarte/activitatea-cabinetului).
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Exportul și ștergerea datelor](/documentatie/configurare-cabinet/export-si-stergere-date)
+- [Activitatea cabinetului](/documentatie/rapoarte/activitatea-cabinetului)

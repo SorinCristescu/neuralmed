@@ -1,0 +1,56 @@
+---
+title: Pacienți
+description: Lista pacienților și fișa fiecărui pacient.
+routes: ["/patients"]
+---
+
+Aici găsiți pacienții cabinetului și tot ce știți despre fiecare: fișa medicală, analizele, documentele emise și consimțămintele. Deschideți lista din <Meniu>Pacienți</Meniu>.
+
+## Ce vede fiecare rol
+
+| Rol | Ce vede în fișa pacientului |
+|---|---|
+| <Rol>Medic</Rol> | Toate taburile: **Fișa medicală**, **Analize**, **Tratamente**, **Istoric vizite**, **Documente**, **Consimțăminte**. |
+| <Rol>Asistent</Rol> | **Istoric vizite** și **Consimțăminte**. Datele clinice rămân la medicul curant. |
+
+Recepția și administratorul nu au acces la datele pacienților.
+
+## Fișa unui pacient
+
+Sus vedeți numele, telefonul, emailul, data nașterii, vârsta și CNP-ul. Dedesubt sunt taburile:
+
+- **Fișa medicală** — datele de identificare, alergiile, antecedentele, medicația curentă și diagnosticele pe consultații.
+- **Analize** — rezultatele de laborator și buletinele încărcate.
+- **Tratamente** — medicamentele prescrise, grupate pe consultații.
+- **Istoric vizite** — consultațiile încheiate. Aici se deschide și o consultație în desfășurare.
+- **Documente** — documentele emise de cabinet pentru pacient.
+- **Consimțăminte** — acordurile pacientului pentru contact, date de sănătate și înregistrare audio.
+
+Dacă cabinetul are contract cu CNAS, în **Istoric vizite** apare și verificarea asigurării, cu butonul <Buton secundar>Verifică asigurarea</Buton>.
+
+<Carduri>
+  <Card titlu="Căutarea și adăugarea unui pacient" href="/documentatie/pacienti/cautare-si-pacient-nou">
+    Găsiți un pacient sau înregistrați unul nou.
+  </Card>
+  <Card titlu="Fișa medicală" href="/documentatie/pacienti/fisa-medicala">
+    Alergii, antecedente, medicație și diagnostice.
+  </Card>
+  <Card titlu="Propuneri de modificare" href="/documentatie/pacienti/propuneri-de-modificare">
+    Ce a declarat pacientul și așteaptă decizia dumneavoastră.
+  </Card>
+  <Card titlu="Analize" href="/documentatie/pacienti/analize">
+    Rezultate de laborator și buletine.
+  </Card>
+  <Card titlu="Documentele pacientului" href="/documentatie/pacienti/documente-pacient">
+    Arhiva documentelor emise.
+  </Card>
+  <Card titlu="Consimțăminte" href="/documentatie/pacienti/consimtaminte">
+    Colectarea și revocarea acordurilor.
+  </Card>
+  <Card titlu="Partajarea între cabinete" href="/documentatie/pacienti/partajare-intre-cabinete">
+    Istoricul de la alte cabinete, cu acordul pacientului.
+  </Card>
+  <Card titlu="Nomenclatorul de medicamente" href="/documentatie/pacienti/medicatie">
+    Căutați un medicament și informațiile lui oficiale.
+  </Card>
+</Carduri>

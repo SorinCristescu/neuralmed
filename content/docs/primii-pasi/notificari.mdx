@@ -1,0 +1,102 @@
+---
+title: Notificările
+description: Clopoțelul, centrul de notificări și cum alegeți ce notificări primiți.
+routes: ["/notifications"]
+---
+
+Aflați ce vă așteaptă în cabinet și cum alegeți unde primiți fiecare notificare.
+
+## Pentru cine
+
+Toți utilizatorii. Unele notificări sunt doar pentru medici, de exemplu **Notă gata de revizuire**.
+
+## Clopoțelul
+
+Clopoțelul din dreapta barei de sus numără lucrurile **încă deschise**, nu pe cele necitite. Numărul scade doar când rezolvați ceva. Fără nimic în așteptare, clopoțelul este gri.
+
+## Ce notificări există
+
+| Notificare | Prioritate |
+|---|---|
+| **Alertă urgență — pacient redirecționat la 112** | Ridicată |
+| **Răspuns semnalat într-un formular** | Ridicată |
+| **Conversație WhatsApp de preluat** | Ridicată |
+| **Răspuns follow-up urgent** | Ridicată |
+| **Răspuns follow-up de verificat** | Ridicată |
+| **Pacient de rechemat — fără vizită recentă** | Normală |
+| **Notă gata de revizuire** (doar medici) | Normală |
+| **Următorul pacient** | Normală |
+
+Notificările cu prioritate ridicată apar primele, cu o bară galbenă în stânga.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți centrul de notificări">
+    Apăsați pe clopoțel. Se deschide **Centrul de notificări**.
+  </Pas>
+  <Pas titlu="Deschideți o notificare">
+    Apăsați pe rândul notificării. Ajungeți la pagina unde o rezolvați, de exemplu fișa pacientului sau consultația.
+  </Pas>
+  <Pas titlu="Închideți ce ați rezolvat">
+    Apăsați <Buton secundar>Închide</Buton> pe rândul notificării. Schițele de note și „Următorul pacient” nu au acest buton: ele dispar singure când nu mai sunt valabile.
+  </Pas>
+</Pasi>
+
+<Ecran id="primii-pasi/notificari" alt="Centrul de notificări, cu lista notificărilor deschise">
+  <Marcaj tinta="clopotel" nr={1} eticheta="Clopoțelul cu numărul de notificări deschise." />
+  <Marcaj tinta="lista" nr={2} eticheta="Lista notificărilor." />
+  <Sageata tinta="buton-inchide" eticheta="3. Apăsați Închide" pozitie="stanga" />
+</Ecran>
+
+## Alegeți ce primiți
+
+Deschideți profilul (numele dumneavoastră, jos în meniu) și fila <Meniu>Notificări</Meniu>.
+
+<Pasi>
+  <Pas titlu="Alegeți canalele">
+    În tabelul **Tipuri de notificări**, fiecare rând are trei comutatoare: **În aplicație** (lista și clopoțelul), **În browser** (alertă și când aplicația este închisă) și **Asistent AI**.
+  </Pas>
+  <Pas titlu="Activați alertele pe acest dispozitiv">
+    La **Notificări push pe acest dispozitiv**, apăsați <Buton secundar>Activează pe acest dispozitiv</Buton> și acceptați permisiunea cerută de browser. Alertele nu conțin nume de pacienți sau detalii clinice.
+  </Pas>
+  <Pas titlu="Alegeți cu cât timp înainte aflați de următorul pacient">
+    La **Următorul pacient**, completați **Cu câte minute înainte**. Implicit: 10 minute.
+  </Pas>
+  <Pas titlu="Activați semnalul sonor (opțional)">
+    La **Semnal sonor**, porniți comutatorul și alegeți intervalul. Apăsați <Buton secundar>Ascultă sunetul</Buton> ca să îl auziți.
+  </Pas>
+  <Pas titlu="Salvați">
+    Apăsați <Buton>Salvează</Buton>.
+  </Pas>
+</Pasi>
+
+<Ecran id="primii-pasi/notificari-preferinte" alt="Profil, fila Notificări, cu tabelul canalelor">
+  <Marcaj tinta="push" nr={2} eticheta="Notificări push pe acest dispozitiv." />
+  <Marcaj tinta="tabel" nr={1} eticheta="Tipurile de notificări și canalele lor." />
+  <Marcaj tinta="sunet" nr={4} eticheta="Semnalul sonor." />
+  <Sageata tinta="salveaza" eticheta="5. Apăsați Salvează" pozitie="sus" />
+</Ecran>
+
+<Nota tip="important">
+**Alerta de urgență** și **Răspuns semnalat într-un formular** apar întotdeauna în aplicație. Nu le puteți dezactiva.
+</Nota>
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Nu văd secțiunea Notificări push pe acest dispozitiv.">
+    Browserul dumneavoastră nu acceptă alertele push sau ele nu sunt disponibile încă. Notificările din aplicație funcționează normal.
+  </Intrebare>
+  <Intrebare intrebare="Clopoțelul arată un număr, dar am rezolvat totul.">
+    Numărul se actualizează când schimbați pagina sau reveniți în fereastră. Poate întârzia cel mult 30 de secunde.
+  </Intrebare>
+  <Intrebare intrebare="Comutatorul Asistent AI nu are niciun efect.">
+    Preferința se salvează de pe acum. Se va aplica atunci când asistentul vocal va putea anunța notificările.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Profilul meu](/documentatie/primii-pasi/profilul-meu)
+- [Pagina Azi](/documentatie/primii-pasi/pagina-azi)

@@ -1,0 +1,96 @@
+---
+title: Revizuirea schiței
+description: Cum verificați, câmp cu câmp, schița pregătită de scribul AI.
+routes: ["/patients/[id]", "/visits/[id]", "/dashboard"]
+audience: [medic]
+---
+
+Aflați cum verificați schița notei, ca în fișă să intre doar ce ați aprobat dumneavoastră.
+
+## Pentru cine
+
+<Rol>Medic</Rol>. Doar medicul care a ținut consultația poate revizui schița.
+
+## Înainte să începeți
+
+Ați încheiat înregistrarea, iar schița este gata. Consultația are statusul **Schiță gata**.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți schița">
+    Apăsați <Meniu>Azi</Meniu>. În coada de revizuire, apăsați pe numele pacientului. Schița se deschide în fișa lui.
+  </Pas>
+  <Pas titlu="Citiți câmpul și dovada din transcriere">
+    În stânga sunt câmpurile notei. În dreapta este **Transcriere (anonimizată)**. Când selectați un câmp, fragmentul din discuție pe care s-a bazat AI-ul este evidențiat în transcriere și citat sub câmp.
+  </Pas>
+  <Pas titlu="Decideți pentru fiecare câmp">
+    Apăsați <Buton secundar>Confirmă (Enter)</Buton> dacă valoarea este corectă, <Buton secundar>Editează (E)</Buton> ca să o corectați sau <Buton secundar>Respinge (R)</Buton> dacă nu trebuie să apară în notă.
+  </Pas>
+  <Pas titlu="Alegeți diagnosticele din nomenclator">
+    La câmpul de diagnostic, căutați în nomenclatorul ICD-10 după cod sau denumire. AI-ul poate propune termeni de căutare, dar diagnosticul îl alegeți dumneavoastră. Apoi apăsați <Buton>Salvează diagnosticul</Buton>.
+  </Pas>
+  <Pas titlu="Verificați fiecare medicament">
+    La câmpul cu medicamente, fiecare medicament are butoanele <Buton>Confirmă linia</Buton>, <Buton secundar>Editează</Buton> și <Buton secundar>Respinge</Buton>. Cu <Buton secundar>+ Adaugă medicament</Buton> adăugați unul omis.
+  </Pas>
+</Pasi>
+
+<Ecran id="consultatia/schita" alt="Ecranul de revizuire, cu câmpurile notei în stânga și transcrierea în dreapta">
+  <Marcaj tinta="progres" nr={2} eticheta="Câte câmpuri ați revizuit." />
+  <Marcaj tinta="buton-confirma-camp" nr={3} eticheta="Confirmă, Editează sau Respinge câmpul selectat." />
+  <Marcaj tinta="transcriere" nr={4} eticheta="Transcrierea, cu fragmentul folosit evidențiat." />
+  <Sageata tinta="buton-confirma-nota" eticheta="La final: Confirmă nota" pozitie="jos" />
+</Ecran>
+
+<Ecran id="consultatia/medicamente" alt="Câmpul cu medicamente, cu butoanele pentru fiecare linie">
+  <Sageata tinta="buton-confirma-linia" eticheta="5. Confirmă linia" pozitie="dreapta" />
+  <Marcaj tinta="buton-adauga-medicament" nr={5} eticheta="Adăugați un medicament omis." />
+</Ecran>
+
+## Cum citiți un câmp
+
+- Statusul fiecărui câmp: **De revizuit**, **Confirmat**, **Editat** sau **Respins**.
+- Procentul de lângă o valoare nerevizuită este încrederea extragerii. Un procent mic se colorează diferit: verificați-l cu atenție.
+- „— negăsit în transcriere —” înseamnă că AI-ul nu a găsit informația în discuție.
+
+## Scurtături de tastatură
+
+| Tastă | Acțiune |
+|---|---|
+| Tab sau ↓ | câmpul următor |
+| Shift+Tab sau ↑ | câmpul anterior |
+| Enter | confirmă |
+| E | editează |
+| R | respinge |
+
+## Ce se întâmplă după
+
+- Fiecare decizie se salvează imediat. Dacă închideți browserul, nu pierdeți nimic.
+- Când toate câmpurile obligatorii și toate medicamentele sunt rezolvate, butonul <Buton>Confirmă nota</Buton> devine activ. Vedeți [Semnarea notei](/documentatie/consultatia/semnarea-notei).
+
+<Nota tip="important">
+Alerta **Alergii cunoscute** rămâne deasupra consultației cât timp revizuiți. Verificați-o înainte să confirmați medicamentele.
+</Nota>
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Apare „Alegeți diagnosticul din nomenclatorul ICD-10 — termenii propuși de AI nu se pot confirma direct.”">
+    Diagnosticul trebuie ales din nomenclator. Căutați termenul în câmpul de diagnostic, selectați codul corect și apăsați <Buton>Salvează diagnosticul</Buton>.
+  </Intrebare>
+  <Intrebare intrebare="Apare „Confirmați fiecare medicament individual.”">
+    Câmpul cu medicamente nu se confirmă în bloc. Selectați câmpul și confirmați sau respingeți fiecare linie.
+  </Intrebare>
+  <Intrebare intrebare="Apare „Schiță incompletă”.">
+    Extragerea nu a reușit complet, iar unele câmpuri sunt goale. Completați-le cu <Buton secundar>Editează (E)</Buton> sau respingeți-le.
+  </Intrebare>
+  <Intrebare intrebare="Nu găsesc consultația în Istoric vizite.">
+    Istoricul arată doar consultațiile încheiate (confirmate sau manuale). O schiță în lucru se deschide din <Meniu>Azi</Meniu>.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Semnarea notei](/documentatie/consultatia/semnarea-notei)
+- [Înregistrarea](/documentatie/consultatia/inregistrarea)
+- [Nomenclatorul de medicamente](/documentatie/pacienti/medicatie)

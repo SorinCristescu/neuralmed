@@ -1,0 +1,53 @@
+---
+title: Documentele pacientului
+description: Ce găsiți în tabul Documente al fișei pacientului.
+routes: ["/patients/[id]"]
+audience: [medic]
+---
+
+Aflați unde găsiți documentele emise de cabinet pentru un pacient.
+
+## Pentru cine
+
+<Rol>Medic</Rol>. Tabul **Documente** este vizibil doar medicului.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți fișa pacientului">
+    Din <Meniu>Pacienți</Meniu>, apăsați pe rândul pacientului.
+  </Pas>
+  <Pas titlu="Alegeți tabul Documente">
+    Vedeți lista documentelor emise, cele mai noi primele.
+  </Pas>
+</Pasi>
+
+<Ecran id="pacienti/documente" alt="Tabul Documente, cu lista documentelor emise">
+  <Marcaj tinta="tab-documente" nr={2} eticheta="Tabul Documente." />
+  <Zona tinta="lista-documente" />
+</Ecran>
+
+## Ce arată fiecare rând
+
+- **Numele documentului**, de exemplu „Scrisoare medicală către medicul de familie”.
+- **Data și ora emiterii** și mărimea fișierului.
+- În dreapta, un **cod scurt** (primele caractere ale amprentei SHA-256). Țineți mouse-ul pe el ca să vedeți amprenta completă. Cu el puteți verifica dacă un document arătat de pacient este exact cel emis de cabinet.
+
+## Ce apare aici și ce nu
+
+- Apar documentele emise din <Buton secundar>Emite document</Buton> și scrisorile de trimitere confirmate.
+- Nu apar buletinele de analize încărcate. Acestea sunt în tabul **Analize**.
+- Un document emis nu se mai modifică. Dacă trebuie corectat, emiteți unul nou.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Lista arată „Niciun document emis încă.”">
+    Pentru acest pacient nu s-a emis încă niciun document. Documentele se emit dintr-o consultație confirmată. Vedeți [Emiterea unui document](/documentatie/documente/emite-document).
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Arhiva documentelor](/documentatie/documente/arhiva-documentelor)
+- [Emiterea unui document](/documentatie/documente/emite-document)

@@ -1,11 +1,11 @@
 # Documentație: in-app documentation with Fumadocs
 
 ## Status (2026-10-19)
-- **Step 1 — done.** `/documentatie` (practice shell) and `/platform/documentatie`; role-filtered tree, search, TOC, DS-styled MDX components, annotated `<Ecran>`; sidebar links; seed pages.
-- **Step 4 tooling — done, not yet live.** `docs:lint` (blocking in ci.yml), `docs:login`, `docs:capture`, `docs:check`, `docs:update`, `docs:seed`, `.github/workflows/docs-drift.yml` (skips itself until its secrets exist).
-- **Waiting on the owner:** create the demo cabinet „Cabinet Demo NeuralMed” (a physician + a receptionist, one active visit type), run `npm run docs:seed`, then `npm run docs:login receptie`. After that the first annotated screenshot (`programari/confirmare`) is captured and added back to its page.
-- **Steps 2–3 (content)** — next, section by section.
-- Deviations: no `fumadocs-ui` at all (DS components instead of Fumadocs ones); the folder audience lives in `meta.json` (`audience`), not in `index.mdx`; screenshots of dialogs are cropped to the dialog (`clipTo`).
+- **Step 1 — done.** `/documentatie` (practice shell) and `/platform/documentatie`; role-filtered tree, search, TOC, DS-styled MDX components, annotated `<Ecran>`; sidebar links. Cards to sections the reader cannot open are not drawn.
+- **Steps 2–3 — done (text).** 96 pages in 13 sections, every app screen covered by a page's `routes`. Authoring rules: `docs/documentatie-ghid-autor.md`.
+- **Screenshots — planned, not captured.** Every screenshot is a defined shot (`scripts/docs/ecrane/*.ts`, `planned: true`); pages show a placeholder that lists the markers and arrows. Captured once the demo cabinet exists: `npm run docs:seed`, `npm run docs:login <persona>`, `npm run docs:capture`. Selectors of planned shots are best guesses, confirmed on first capture.
+- **Step 4 tooling — done, not yet live.** `docs:lint` (blocking in ci.yml: frontmatter, icons, shots, targets, quoted labels, internal links, data-doc anchors, route coverage), `docs:login`, `docs:capture`, `docs:check`, `docs:update`, `docs:seed`, `.github/workflows/docs-drift.yml` (skips itself until its secrets exist).
+- Deviations: no `fumadocs-ui` at all; the folder audience lives in `meta.json`; dialog screenshots are cropped to the dialog (`clipTo`).
 
 ## Context
 Cabinet staff have no help inside NeuralMed. Today the only guides are internal markdown files (`docs/app-guide.md`, `docs/customer-journey-en.md`). The user wants a **Documentație** link in the dashboard sidebar. It opens a screen with a tree of links that explains how to set up and operate the app, and later it should document every customer journey.

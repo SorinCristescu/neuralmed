@@ -1,0 +1,61 @@
+---
+title: Partajarea între cabinete
+description: Cum vedeți istoricul unui pacient de la alt cabinet, cu acordul lui.
+routes: ["/patients/[id]"]
+audience: [medic]
+---
+
+Aflați cum ajunge la dumneavoastră istoricul unui pacient tratat și în alt cabinet care folosește NeuralMed.
+
+## Pentru cine
+
+<Rol>Medic</Rol>
+
+<Nota tip="info" titlu="Funcție în curs de activare">
+Partajarea între cabinete se activează treptat. Dacă nu vedeți secțiunea descrisă mai jos, funcția nu este încă disponibilă pentru cabinetul dumneavoastră.
+</Nota>
+
+## Cine decide
+
+Pacientul decide, nu cabinetul. Din portalul lui, pacientul:
+
+1. își conectează contul la fiecare cabinet unde este tratat, cu verificare prin CNP;
+2. acordă unui cabinet acces la rezumatele de la alt cabinet;
+3. poate revoca oricând acest acces.
+
+Cabinetul nu poate cere și nu poate acorda singur acces.
+
+## Ce vedeți
+
+Când pacientul v-a acordat acces, în tabul **Istoric vizite** apare secțiunea **Istoric extern (cu consimțământul pacientului)**. Pentru fiecare rezumat vedeți:
+
+- numele cabinetului care l-a emis;
+- data;
+- rezumatul consultației.
+
+<Ecran id="pacienti/istoric-extern" alt="Secțiunea Istoric extern în tabul Istoric vizite">
+  <Zona tinta="istoric-extern" />
+</Ecran>
+
+## Ce nu vedeți
+
+- Doar rezumate aprobate de medicul emitent. Nu vedeți notele complete, transcrierile sau documentele celuilalt cabinet.
+- Rezumatele sunt doar pentru citire. Nu intră în fișa medicală a cabinetului dumneavoastră.
+
+## Ce se întâmplă după
+
+- Fiecare citire a unui rezumat extern este înregistrată în jurnalul de audit.
+- Dacă pacientul revocă accesul, secțiunea dispare din fișă.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Pacientul spune că a acordat acces, dar nu văd nimic.">
+    Verificați că pacientul a acordat acces chiar cabinetului dumneavoastră, la rezumatele cabinetului corect. Secțiunea apare doar dacă există cel puțin un rezumat.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Fișa medicală](/documentatie/pacienti/fisa-medicala)
+- [Consimțăminte](/documentatie/pacienti/consimtaminte)

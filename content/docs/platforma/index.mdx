@@ -1,9 +1,52 @@
 ---
 title: Administrare platformă
-description: Pentru echipa NeuralMed.
-routes: [/platform/today]
+description: Ecranele echipei NeuralMed — clienți, utilizatori, baze de date, șabloane, campanii și facturare.
+routes: ["/platform/today"]
 ---
 
 Această secțiune este doar pentru echipa NeuralMed. Cabinetele nu o văd.
 
-Biblioteca de șabloane comune tuturor cabinetelor se află în <Meniu>Șabloane</Meniu>.
+## Cine vede ce
+
+Meniul din stânga arată doar ecranele permise rolului dumneavoastră. Rolul se stabilește în <Meniu>Setări</Meniu>.
+
+| Ecran | Super-admin | <Rol>Vânzări</Rol> | <Rol>Marketing</Rol> | <Rol>Financiar</Rol> |
+|---|---|---|---|---|
+| Azi, Rapoarte | da | da | da | da |
+| Clienți | da | da | — | da |
+| Utilizatori | da | da | da | — |
+| Baze de date, Șabloane | da | — | — | — |
+| Campanii | da | — | da | — |
+| Facturare, Financiar | da | — | — | da |
+| Setări | da | — | — | — |
+
+<Nota tip="info">
+Super-adminii nu se numesc din aplicație. Lista lor este configurată tehnic, în afara platformei.
+</Nota>
+
+<Carduri>
+  <Card titlu="Azi" href="/documentatie/platforma/azi">
+    Cifrele zilei și ce este de făcut.
+  </Card>
+  <Card titlu="Clienți" href="/documentatie/platforma/clienti">
+    Cabinetele, membrii lor și pornirea recepției AI.
+  </Card>
+  <Card titlu="Utilizatori" href="/documentatie/platforma/utilizatori">
+    Toate conturile, cu căutare și filtre.
+  </Card>
+  <Card titlu="Baze de date" href="/documentatie/platforma/baze-de-date">
+    Nomenclatorul de medicamente, analizele, vocile și anomaliile.
+  </Card>
+  <Card titlu="Șabloane" href="/documentatie/platforma/sabloane">
+    Biblioteca de formulare comună tuturor cabinetelor.
+  </Card>
+  <Card titlu="Campanii" href="/documentatie/platforma/campanii">
+    Cereri de demo și prospectarea cabinetelor.
+  </Card>
+  <Card titlu="Facturare și Financiar" href="/documentatie/platforma/facturare-si-financiar">
+    Abonamentele clienților și cifrele financiare.
+  </Card>
+  <Card titlu="Rapoarte și Setări" href="/documentatie/platforma/rapoarte-si-setari">
+    Rapoarte pe toate cabinetele și echipa platformei.
+  </Card>
+</Carduri>

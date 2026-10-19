@@ -1,0 +1,75 @@
+---
+title: Începerea consultației
+description: Cum porniți o consultație din fișa pacientului.
+routes: ["/patients/[id]", "/visits/[id]"]
+audience: [medic]
+---
+
+Aflați cum porniți consultația unui pacient programat azi, cu sau fără înregistrare.
+
+## Pentru cine
+
+<Rol>Medic</Rol>. Înregistrarea cu scribul AI necesită planul **Professional** sau **Premium**.
+
+## Înainte să începeți
+
+- Pacientul are o programare **azi**. Butonul de start apare doar atunci.
+- Pentru înregistrare, pacientul are consimțământ activ pentru **Înregistrare audio a consultației**. Vedeți [Consimțăminte](/documentatie/pacienti/consimtaminte).
+- Cabinetul are cel puțin un tip de vizită configurat.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți fișa pacientului">
+    Din <Meniu>Pacienți</Meniu> sau din programarea de azi, deschideți fișa pacientului.
+  </Pas>
+  <Pas titlu="Apăsați Începe consultația">
+    Butonul <Buton>Începe consultația</Buton> este în dreapta, pe rândul cu taburile.
+  </Pas>
+  <Pas titlu="Alegeți tipul de vizită">
+    La **Tip de vizită**, alegeți tipul potrivit. Nota se redactează pe formularul acestui tip de vizită.
+  </Pas>
+  <Pas titlu="Alegeți cum documentați">
+    Apăsați <Buton>Pornește captura</Buton> ca să înregistrați cu scribul AI. Sau apăsați <Buton secundar>Consultație fără înregistrare</Buton> ca să completați nota manual.
+  </Pas>
+</Pasi>
+
+<Ecran id="consultatia/buton-incepe" alt="Fișa pacientului, cu butonul Începe consultația lângă taburi">
+  <Sageata tinta="buton-incepe" eticheta="2. Apăsați Începe consultația" pozitie="jos" />
+</Ecran>
+
+<Ecran id="consultatia/dialog-incepe" alt="Dialogul Începe consultația, cu tipul de vizită și cele două opțiuni">
+  <Marcaj tinta="tip-vizita" nr={3} eticheta="Tipul de vizită." />
+  <Marcaj tinta="buton-fara-inregistrare" nr={4} eticheta="Consultație fără înregistrare." />
+  <Sageata tinta="buton-porneste-captura" eticheta="4. Pornește captura" pozitie="sus" />
+</Ecran>
+
+## Ce se întâmplă după
+
+- Consultația se deschide în tabul **Istoric vizite**, cu numele pacientului sus. Nu părăsiți fișa.
+- Când încheiați consultația sau salvați nota manuală, programarea de azi devine **Finalizat**.
+- Cu <Buton>Pornește captura</Buton>, ajungeți la ecranul de înregistrare. Vedeți [Înregistrarea](/documentatie/consultatia/inregistrarea).
+- Cu <Buton secundar>Consultație fără înregistrare</Buton>, ajungeți la formularul notei. Vedeți [Consultația fără înregistrare](/documentatie/consultatia/consultatie-manuala).
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Nu văd butonul Începe consultația.">
+    Butonul apare doar medicului și doar dacă pacientul are o programare azi (programată, confirmată sau marcată „Neprezentat”). Nu apare nici cât timp o consultație este deja în desfășurare.
+  </Intrebare>
+  <Intrebare intrebare="Butonul Pornește captura este inactiv.">
+    Pacientul nu are consimțământ activ de înregistrare audio. Colectați-l din tabul **Consimțăminte** sau continuați fără înregistrare.
+  </Intrebare>
+  <Intrebare intrebare="Apare mesajul „Scribul AI necesită planul Professional sau superior.”">
+    Abonamentul cabinetului nu include scribul AI. Puteți documenta consultația fără înregistrare.
+  </Intrebare>
+  <Intrebare intrebare="Apare „Niciun tip de vizită configurat”.">
+    Cabinetul nu are tipuri de vizită. Cereți administratorului să adauge unul din setările cabinetului.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Chestionarul pre-consultație](/documentatie/consultatia/chestionar-pre-consultatie)
+- [Înregistrarea](/documentatie/consultatia/inregistrarea)
+- [Consimțăminte](/documentatie/pacienti/consimtaminte)

@@ -1,0 +1,19 @@
+{
+  "title": "Formulare",
+  "icon": "FileText",
+  "audience": [
+    "medic",
+    "admin"
+  ],
+  "pages": [
+    "tipuri-de-formulare",
+    "formular-nou-din-sablon",
+    "constructorul",
+    "campuri-in-fisa-medicala",
+    "publicare-si-versiuni",
+    "fisa-preconsultatie",
+    "consimtaminte",
+    "actualizari-din-biblioteca",
+    "arhivare"
+  ]
+}

@@ -1,0 +1,76 @@
+---
+title: Autentificarea
+description: Cum intrați în contul NeuralMed, cum vă creați un cont și cum ieșiți.
+routes: ["/sign-in", "/sign-up"]
+---
+
+Aflați cum intrați în NeuralMed. Nu aveți nevoie de parolă: primiți un cod pe email sau folosiți contul Google.
+
+## Pentru cine
+
+Toți utilizatorii: <Rol>Medic</Rol> <Rol>Asistent</Rol> <Rol>Recepționer</Rol> <Rol>Administrator</Rol>.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți pagina de autentificare">
+    Pe ecran apare **Autentificare**, cu mesajul „Intrați în contul NeuralMed al cabinetului”.
+  </Pas>
+  <Pas titlu="Alegeți cum intrați">
+    Apăsați <Buton>Continuă cu Google</Buton> dacă folosiți un cont Google. Altfel, scrieți adresa de email în câmpul **Email** și apăsați <Buton>Continuă cu email</Buton>.
+  </Pas>
+  <Pas titlu="Introduceți codul primit">
+    Pe ecranul **Verificați emailul** scrieți codul de 6 cifre primit pe email. După a șasea cifră, codul se verifică singur. Puteți apăsa și <Buton>Continuă</Buton>.
+  </Pas>
+  <Pas titlu="Începeți lucrul">
+    Aplicația vă duce la pagina <Meniu>Azi</Meniu>.
+  </Pas>
+</Pasi>
+
+<Ecran id="primii-pasi/autentificare" alt="Pagina Autentificare, cu butoanele Continuă cu Google și Continuă cu email">
+  <Marcaj tinta="google" nr={2} eticheta="Intrați cu contul Google." />
+  <Marcaj tinta="email" nr={3} eticheta="Sau scrieți adresa de email." />
+  <Sageata tinta="continua-email" eticheta="Apăsați Continuă cu email" pozitie="jos" />
+</Ecran>
+
+## Contul nou
+
+Dacă nu aveți încă un cont, apăsați **Creați unul** sub butoane. Ecranul **Creați contul** funcționează la fel: Google sau email, apoi codul primit.
+
+<Taburi items={["Deschideți un cabinet nou", "Ați fost invitat de un coleg"]}>
+  <Tab value="Deschideți un cabinet nou">
+    După autentificare, creați cabinetul. Pașii sunt în [Crearea cabinetului](/documentatie/configurare-cabinet/creare-cabinet).
+  </Tab>
+  <Tab value="Ați fost invitat de un coleg">
+    Deschideți emailul de invitație și urmați linkul. Folosiți **aceeași adresă de email** pe care a primit-o invitația. După autentificare, alegeți cabinetul din lista **Cabinetul dumneavoastră**.
+  </Tab>
+</Taburi>
+
+## Ieșirea din cont
+
+Apăsați pe numele dumneavoastră, jos în meniul din stânga. În pagina de profil, apăsați <Buton secundar>Deconectare</Buton>, sus în dreapta. Sesiunea se închide doar pe acest dispozitiv.
+
+## Ce se întâmplă după
+
+- Dacă aveți un singur cabinet, intrați direct în el.
+- Dacă nu aveți încă un cabinet activ, vedeți ecranul **Cabinetul dumneavoastră**: alegeți un cabinet sau creați unul nou.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Nu primesc codul pe email.">
+    Așteptați un minut și verificați dosarul Spam. Apoi apăsați <Buton>Retrimite codul</Buton> pe ecranul **Verificați emailul**.
+  </Intrebare>
+  <Intrebare intrebare="Pot schimba adresa de email a contului?">
+    Nu din aplicație. Emailul este contul de autentificare și nu se schimbă din profil.
+  </Intrebare>
+  <Intrebare intrebare="Am o parolă?">
+    Nu. Intrați de fiecare dată cu un cod nou trimis pe email sau cu contul Google.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Navigarea în aplicație](/documentatie/primii-pasi/navigare-in-aplicatie)
+- [Schimbarea cabinetului](/documentatie/primii-pasi/schimbarea-cabinetului)
+- [Profilul meu](/documentatie/primii-pasi/profilul-meu)

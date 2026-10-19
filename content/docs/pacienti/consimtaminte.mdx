@@ -1,0 +1,78 @@
+---
+title: Consimțăminte
+description: Cum colectați și cum revocați consimțămintele unui pacient.
+routes: ["/patients/[id]"]
+---
+
+Aflați cum înregistrați acordul pacientului și cum îl revocați la cererea lui.
+
+## Pentru cine
+
+<Rol>Medic</Rol> <Rol>Asistent</Rol>
+
+## Cele trei consimțăminte
+
+| Consimțământ | La ce folosește |
+|---|---|
+| **Contact (programări și comunicări)** | Mesaje despre programări și alte comunicări. |
+| **Prelucrare date de sănătate (GDPR)** | Prelucrarea datelor medicale ale pacientului. |
+| **Înregistrare audio a consultației** | Necesar pentru scribul AI. Fără el, consultația nu se poate înregistra. |
+
+Fiecare are statusul **Activ** sau **Lipsă**. Sub nume vedeți când a fost acordat și cum (în cabinet, portal sau WhatsApp), ori când a fost revocat.
+
+## Colectarea unui consimțământ
+
+<Pasi>
+  <Pas titlu="Deschideți tabul Consimțăminte">
+    În fișa pacientului, apăsați tabul **Consimțăminte**. Este ultimul tab.
+  </Pas>
+  <Pas titlu="Apăsați Colectează">
+    Apăsați <Buton>Colectează</Buton> în dreptul consimțământului cu statusul **Lipsă**.
+  </Pas>
+  <Pas titlu="Alegeți textul prezentat pacientului">
+    La **Textul prezentat pacientului**, alegeți formularul pe care pacientul l-a citit. Dacă acordul a fost verbal sau pe hârtie, alegeți „Fără text asociat (verbal / pe hârtie)”.
+  </Pas>
+  <Pas titlu="Confirmați acordul">
+    Apăsați <Buton>Confirm — pacientul a fost de acord</Buton>.
+  </Pas>
+</Pasi>
+
+<Ecran id="pacienti/consimtaminte" alt="Tabul Consimțăminte, cu cele trei consimțăminte și butoanele Colectează">
+  <Marcaj tinta="tab-consimtaminte" nr={1} eticheta="Tabul Consimțăminte." />
+  <Sageata tinta="buton-colecteaza" eticheta="2. Apăsați Colectează" pozitie="stanga" />
+</Ecran>
+
+<Ecran id="pacienti/colectare-consimtamant" alt="Dialogul Colectare consimțământ">
+  <Marcaj tinta="text-consimtamant" nr={3} eticheta="Textul prezentat pacientului." />
+  <Sageata tinta="buton-confirm" eticheta="4. Confirmați acordul" pozitie="sus" />
+</Ecran>
+
+<Nota tip="info">
+Alegeți textul exact pe care l-a citit pacientul. Dovada consimțământului trimite la acea versiune a textului.
+</Nota>
+
+## Revocarea unui consimțământ
+
+Când pacientul își retrage acordul, apăsați <Buton secundar>Revocă</Buton> în dreptul consimțământului, apoi confirmați cu <Buton>Revocă</Buton> în dialog.
+
+## Ce se întâmplă după
+
+- Statusul devine **Activ** imediat după colectare.
+- Revocarea se aplică imediat. Pentru înregistrarea audio, consultațiile următoare nu se mai pot înregistra.
+- Istoricul nu se șterge niciodată: rămâne când a fost acordat și când a fost revocat.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Lista de texte este goală.">
+    Cabinetul nu are încă un formular de consimțământ publicat. Îl puteți publica din <Meniu>Formulare</Meniu>. Până atunci, alegeți „Fără text asociat (verbal / pe hârtie)”.
+  </Intrebare>
+  <Intrebare intrebare="Nu pot porni înregistrarea consultației.">
+    Pacientul nu are consimțământ activ pentru înregistrare audio. Colectați-l aici sau documentați consultația fără înregistrare.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Începerea consultației](/documentatie/consultatia/inceperea-consultatiei)
+- [Consultația fără înregistrare](/documentatie/consultatia/consultatie-manuala)

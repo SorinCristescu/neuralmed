@@ -1,0 +1,11 @@
+{
+  "title": "Întrebări frecvente",
+  "icon": "CircleQuestionMark",
+  "audience": [
+    "all"
+  ],
+  "pages": [
+    "cont-si-acces",
+    "probleme-tehnice"
+  ]
+}

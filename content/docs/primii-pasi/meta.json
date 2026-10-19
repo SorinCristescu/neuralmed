@@ -1,4 +1,12 @@
 {
   "title": "Primii pași",
-  "icon": "Footprints"
+  "icon": "Footprints",
+  "pages": [
+    "autentificare",
+    "navigare-in-aplicatie",
+    "pagina-azi",
+    "notificari",
+    "profilul-meu",
+    "schimbarea-cabinetului"
+  ]
 }

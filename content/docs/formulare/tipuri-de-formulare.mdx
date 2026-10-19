@@ -1,0 +1,38 @@
+---
+title: Tipuri de formulare
+description: Ce tip de formular alegeți și unde este folosit.
+routes: ["/forms"]
+---
+
+Aflați ce tip să alegeți când creați un formular. Tipul nu se mai schimbă după creare.
+
+## Pentru cine
+
+<Rol>Medic</Rol> <Rol>Administrator</Rol>
+
+## Tipurile
+
+| Tip (în dialogul **Formular nou**) | Grupul din listă | La ce folosește | Cine îl administrează |
+|---|---|---|---|
+| **Notă clinică** | Note clinice | Structura notei de consultație. AI completează câmpurile din conversația cu pacientul. | Medic |
+| **Chestionar pre-consult** | Chestionare pre-consult | Întrebările la care pacientul răspunde înainte de vizită. | Medic |
+| **Follow-up** | Follow-up | Întrebările trimise pacientului la câteva zile după consultație. | Medic |
+| **Consimțământ** | Consimțăminte | Acordurile semnate de pacient (date personale, înregistrare audio etc.). | Medic, Administrator |
+| **Document administrativ** | Documente administrative | Adeverințe, formulare de cabinet și alte documente ne-clinice. | Medic, Administrator |
+| **Document medical** | Documente medicale | Documentele emise de medic: scrisoare medicală, bilet de trimitere, adeverință medicală. | Medic |
+
+<Nota tip="info" titlu="Administrator fără rol de medic">
+Ca administrator, puteți crea și modifica doar consimțăminte și documente administrative. Pentru celelalte tipuri, rugați un medic din cabinet.
+</Nota>
+
+## Câteva detalii
+
+- **Document medical**: în constructor alegeți și **Documentul produs**, adică documentul pe care îl generează formularul (de exemplu „Scrisoare medicală către medicul de familie”).
+- **Follow-up**: doar formularele publicate apar când medicul programează un follow-up după consultație.
+- **Notă clinică** și **Chestionar pre-consult** pot fi legate de un tip de vizită. Așa știe aplicația ce notă deschide și ce chestionar trimite.
+
+## Vezi și
+
+- [Formular nou](/documentatie/formulare/formular-nou-din-sablon)
+- [Chestionarul pre-consultație](/documentatie/formulare/fisa-preconsultatie)
+- [Consimțăminte](/documentatie/formulare/consimtaminte)

@@ -1,0 +1,75 @@
+---
+title: Panoul asistentului
+description: Cum deschideți asistentul și cum îi puneți o întrebare.
+routes: []
+---
+
+Aflați cum deschideți asistentul de pe orice pagină și cum îi puneți o întrebare.
+
+## Pentru cine
+
+<Rol>Medic</Rol> Butonul asistentului apare doar în contul unui medic.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți asistentul">
+    Apăsați butonul cu sigla NeuralMed din colțul din dreapta-jos al ecranului. Butonul este prezent pe toate paginile cabinetului. Când țineți mouse-ul pe el, apare mesajul „Deschide o conversație cu …”, urmat de numele asistentului.
+  </Pas>
+  <Pas titlu="Citiți salutul">
+    Panoul se deschide cu un salut. Asistentul se prezintă și vă spune cu ce vă poate ajuta.
+  </Pas>
+  <Pas titlu="Scrieți întrebarea">
+    Scrieți în câmpul de jos, de exemplu „Ce program am azi?”, apoi apăsați <Buton>Trimite</Buton> sau tasta Enter.
+  </Pas>
+  <Pas titlu="Citiți răspunsul">
+    Cât timp asistentul lucrează, apare mesajul **Se gândește…**. Răspunsul apare ca text. Uneori este însoțit de carduri cu programul, facturile, notele de revizuit, pacienții restanți la control sau follow-up-urile.
+  </Pas>
+  <Pas titlu="Închideți panoul">
+    Apăsați ✕ din colțul panoului sau din nou butonul din colțul ecranului.
+  </Pas>
+</Pasi>
+
+<Ecran id="asistent-ai/panou" alt="Panoul asistentului deschis, cu salutul și câmpul de întrebare">
+  <Marcaj tinta="lansator" nr={1} eticheta="Butonul care deschide și închide asistentul." />
+  <Marcaj tinta="camp-intrebare" nr={3} eticheta="Câmpul în care scrieți întrebarea." />
+  <Sageata tinta="buton-trimite" eticheta="Apăsați Trimite" pozitie="sus" />
+  <Marcaj tinta="buton-voce" nr={4} eticheta="Butonul pentru întrebări vocale." />
+  <Marcaj tinta="buton-difuzor" nr={5} eticheta="Pornește sau oprește citirea răspunsurilor cu voce tare." />
+</Ecran>
+
+## Ce puteți întreba
+
+- „Ce program am mâine?” sau „Când am un interval liber săptămâna aceasta?”
+- „Ce analize are pacientul Ionescu?” sau „Fă-mi un rezumat pentru pacienta Popa.”
+- „Ce follow-up-uri am active?” sau „Cine este restant la control?”
+- „Câte note am de revizuit?”
+- „Ce facturi sunt neîncasate?”
+
+Asistentul vede doar pacienții dumneavoastră, nu pe ai colegilor.
+
+## Ce se întâmplă după
+
+- Conversația nu se salvează. Când închideți panoul sau reîncărcați pagina, ea dispare.
+- Când schimbați cabinetul, asistentul pornește o conversație nouă.
+- În conversațiile lungi, asistentul ține minte doar ultimele mesaje.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Nu văd butonul asistentului.">
+    Asistentul este disponibil doar medicilor. Dacă aveți alt rol în cabinet, butonul nu apare.
+  </Intrebare>
+  <Intrebare intrebare="Asistentul spune că nu a putut răspunde.">
+    Mesajul „Asistentul nu a putut răspunde — reîncercați.” apare la o eroare temporară. Trimiteți din nou întrebarea.
+  </Intrebare>
+  <Intrebare intrebare="Asistentul nu găsește un pacient.">
+    Asistentul caută doar printre pacienții dumneavoastră. Verificați numele sau întrebați colegul care îl tratează.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Comenzi vocale](/documentatie/asistent-ai/comenzi-vocale)
+- [Acțiuni cu confirmare](/documentatie/asistent-ai/actiuni-cu-confirmare)
+- [Setările asistentului](/documentatie/asistent-ai/setari)

@@ -1,0 +1,89 @@
+---
+title: Constructorul de formulare
+description: Adăugați, ordonați și configurați câmpurile unui formular.
+routes: ["/forms/[id]"]
+---
+
+Aflați cum construiți un formular: ce câmpuri conține, în ce ordine și cu ce reguli.
+
+## Pentru cine
+
+<Rol>Medic</Rol> pentru orice tip. <Rol>Administrator</Rol> pentru consimțăminte și documente administrative.
+
+## Cum arată ecranul
+
+- Sus: numele formularului, versiunea (de exemplu **v1 publicată** sau **nepublicat**), starea salvării, butoanele <Buton secundar>Adaugă secțiune</Buton> și <Buton>Publică</Buton>.
+- Stânga: **Secțiuni formular**, lista câmpurilor, în ordinea în care le vede cine completează.
+- Dreapta: două taburi, **Proprietăți** (setările câmpului selectat) și **Previzualizare** (formularul așa cum arată completat).
+- Paleta **Câmpuri** se deschide la dreapta când apăsați <Buton secundar>Adaugă secțiune</Buton>.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți paleta de câmpuri">
+    Apăsați <Buton secundar>Adaugă secțiune</Buton>. Se deschide paleta **Câmpuri**.
+  </Pas>
+  <Pas titlu="Trageți un câmp în formular">
+    Trageți tipul dorit în **Secțiuni formular**, în locul unde îl vreți. Tipurile de bază sunt: Text scurt, Text lung, Număr, Scară, Bifă, Alegere unică, Alegeri multiple, Dată și Secțiune (un titlu care grupează câmpurile de sub el).
+  </Pas>
+  <Pas titlu="Configurați câmpul">
+    Apăsați pe câmp. În tabul **Proprietăți** completați **Etichetă** (întrebarea afișată), bifați **Obligatoriu** dacă este cazul și, pentru liste, adăugați variantele cu <Buton secundar>Adaugă opțiune</Buton>.
+  </Pas>
+  <Pas titlu="Ordonați sau ștergeți">
+    Trageți câmpul de mânerul din stânga ca să îl mutați. Apăsați coșul din dreapta ca să îl ștergeți.
+  </Pas>
+  <Pas titlu="Verificați">
+    Deschideți tabul **Previzualizare** și completați formularul de probă. Datele din previzualizare nu se salvează nicăieri.
+  </Pas>
+</Pasi>
+
+<Ecran id="formulare/constructor" alt="Constructorul de formulare, cu paleta Câmpuri deschisă">
+  <Marcaj tinta="buton-adauga-sectiune" nr={1} eticheta="Deschide paleta de câmpuri." />
+  <Marcaj tinta="paleta" nr={2} eticheta="Paleta Câmpuri: trageți de aici." />
+  <Marcaj tinta="sectiuni" nr={2} eticheta="Secțiuni formular: lăsați câmpul aici." />
+  <Marcaj tinta="tab-proprietati" nr={3} eticheta="Setările câmpului selectat." />
+  <Marcaj tinta="tab-previzualizare" nr={5} eticheta="Formularul așa cum îl vede cine îl completează." />
+  <Sageata tinta="buton-publica" eticheta="Publicați când ați terminat" pozitie="jos" />
+</Ecran>
+
+## Salvarea automată
+
+Nu există buton de salvare. Fiecare modificare se salvează singură după o clipă. Sus vedeți starea: „Modificări nesalvate…”, „Se salvează…” sau „✓ Salvat”.
+
+Ce salvați este o schiță. Pacienții și consultațiile folosesc formularul doar după ce îl publicați.
+
+## Alte setări ale unui câmp
+
+- **Cheie (extragere AI)**: numele tehnic al câmpului. Se propune automat din etichetă. După prima publicare nu se mai poate schimba.
+- **Unitate de măsură**: doar la câmpurile Număr, de exemplu mmHg.
+- **Instrucțiuni pentru AI**: un ghidaj pentru completarea automată a notei, de exemplu „doar dacă este menționat explicit”.
+- **Regulă de siguranță**: transformă câmpul în Diagnostic ICD-10, Medicație sau Alergii (listă controlată).
+- **Se salvează în Fișa medicală**: trimite răspunsul pacientului în fișa medicală. Vedeți [Câmpuri care ajung în Fișa medicală](/documentatie/formulare/campuri-in-fisa-medicala).
+
+## Câmpuri cu reguli de siguranță
+
+În partea de jos a paletei, sub **Câmpuri cu reguli de siguranță**, găsiți câmpuri cu comportament fix:
+
+- **Diagnostic ICD-10**: doar din nomenclator. AI propune termeni, niciodată coduri.
+- **Medicație**: extrasă pe linii, fiecare confirmată individual.
+- **Alergii**: listă controlată, afișată la prescriere.
+- **Semnal de alarmă**: un răspuns marcat creează o sarcină pentru medicul curant.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Apare „Eroare la salvare — reîncercăm”.">
+    Salvarea a eșuat, de obicei din cauza conexiunii. Verificați internetul. Aplicația reîncearcă la următoarea modificare.
+  </Intrebare>
+  <Intrebare intrebare="Nu pot modifica cheia unui câmp.">
+    Câmpul există într-o versiune publicată. Cheia rămâne aceeași între versiuni, ca datele vechi să rămână legate de câmp. Puteți schimba în continuare eticheta.
+  </Intrebare>
+  <Intrebare intrebare="Un câmp este marcat cu roșu după ce am apăsat Publică.">
+    Câmpul are o problemă care împiedică publicarea. Citiți mesajul de sub el, corectați și publicați din nou.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Publicare și versiuni](/documentatie/formulare/publicare-si-versiuni)
+- [Câmpuri care ajung în Fișa medicală](/documentatie/formulare/campuri-in-fisa-medicala)

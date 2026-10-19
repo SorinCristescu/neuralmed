@@ -1,0 +1,67 @@
+---
+title: Actualizări din biblioteca platformei
+description: Ce faceți când NeuralMed publică o versiune nouă a unui șablon pe care îl folosiți.
+routes: ["/forms"]
+audience: [admin]
+---
+
+Aflați cum hotărâți ce faceți cu versiunile noi ale șabloanelor NeuralMed pe care cabinetul le-a copiat.
+
+## Pentru cine
+
+<Rol>Administrator</Rol>. Doar administratorii văd aceste actualizări.
+
+## Cum funcționează
+
+Un formular creat **Din șablon** este copia cabinetului. Când NeuralMed publică o versiune nouă a șablonului, copia dumneavoastră nu se schimbă singură. În schimb, în <Meniu>Formulare</Meniu> apare, deasupra listei, secțiunea **Actualizări din biblioteca platformei**.
+
+Fiecare actualizare arată numele formularului, versiunea nouă și nota NeuralMed despre ce s-a schimbat. Dacă ați adăugat câmpuri proprii, vedeți și „Ați adăugat în acest formular: …”. Câmpurile proprii se păstrează la actualizare.
+
+## Tipuri de actualizări
+
+| Mențiune | Ce înseamnă | Ce puteți face |
+|---|---|---|
+| **Versiune nouă disponibilă** | O îmbunătățire obișnuită. Alegerea este a cabinetului. | <Buton>Preiau actualizarea</Buton> sau <Buton secundar>Păstrez versiunea mea</Buton> |
+| **Actualizare obligatorie** | Textul unui consimțământ s-a modificat prin lege. | <Buton>Aplică actualizarea</Buton> |
+| **Corecție de siguranță** | Un câmp de bază a primit o protecție suplimentară (de exemplu, diagnostic din nomenclator). | <Buton>Aplică actualizarea</Buton> |
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Citiți nota">
+    Citiți ce s-a schimbat în versiunea nouă.
+  </Pas>
+  <Pas titlu="Pentru o actualizare obișnuită, alegeți">
+    Apăsați <Buton secundar>Păstrez versiunea mea</Buton> dacă vreți să rămâneți la formularul actual. Actualizarea dispare din listă.
+  </Pas>
+  <Pas titlu="Pentru o actualizare obligatorie, aplicați-o">
+    Apăsați <Buton>Aplică actualizarea</Buton>. Nu există opțiunea de a păstra versiunea veche.
+  </Pas>
+</Pasi>
+
+<Ecran id="formulare/actualizari" alt="Secțiunea Actualizări din biblioteca platformei">
+  <Zona tinta="actualizari" />
+  <Marcaj tinta="buton-pastrez" nr={2} eticheta="Rămâneți la versiunea cabinetului." />
+  <Sageata tinta="buton-aplica" eticheta="3. Aplicați actualizarea obligatorie" pozitie="stanga" />
+</Ecran>
+
+## Ce se întâmplă după
+
+- După o actualizare aplicată, apare mesajul „Formularul a fost actualizat din bibliotecă.”
+- Actualizările obligatorii și corecțiile de siguranță sunt trecute în secțiunea **Actualizări aplicate automat**, de sub listă, cu data și versiunile.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Am apăsat Preiau actualizarea și apare „Această actualizare nu se aplică automat — cabinetul alege dacă o preia.”">
+    În acest moment, doar actualizările obligatorii și corecțiile de siguranță se aplică dintr-un clic. Pentru o actualizare obișnuită, faceți modificările dorite în constructor și publicați o versiune nouă, sau apăsați <Buton secundar>Păstrez versiunea mea</Buton>.
+  </Intrebare>
+  <Intrebare intrebare="Medicii nu văd actualizările.">
+    Secțiunea este afișată doar administratorilor cabinetului.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Consimțăminte](/documentatie/formulare/consimtaminte)
+- [Publicare și versiuni](/documentatie/formulare/publicare-si-versiuni)

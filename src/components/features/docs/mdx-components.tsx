@@ -163,7 +163,13 @@ function Anchor({ href = "", ...props }: React.ComponentProps<"a">) {
   return <a href={href} target="_blank" rel="noreferrer" {...props} />;
 }
 
-export function docsMdxComponents(rebase: (href: string) => string): MDXComponents {
+// `rebase` maps a /documentatie link onto the prefix being served; `canSee`
+// answers whether the reader may open a docs URL — cards to sections hidden
+// from their role are not drawn (a card must never lead to "not found").
+export function docsMdxComponents(
+  rebase: (href: string) => string,
+  canSee: (href: string) => boolean = () => true,
+): MDXComponents {
   return {
     h2: (p) => <Heading as="h2" {...p} />,
     h3: (p) => <Heading as="h3" {...p} />,
@@ -181,7 +187,8 @@ export function docsMdxComponents(rebase: (href: string) => string): MDXComponen
     Meniu,
     Rol,
     Carduri,
-    Card: (p: React.ComponentProps<typeof Card>) => <Card {...p} href={rebase(p.href)} />,
+    Card: (p: React.ComponentProps<typeof Card>) =>
+      canSee(p.href) ? <Card {...p} href={rebase(p.href)} /> : null,
     Taburi,
     Tab,
     Intrebari,

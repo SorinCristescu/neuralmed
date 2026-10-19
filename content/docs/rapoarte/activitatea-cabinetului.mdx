@@ -1,0 +1,76 @@
+---
+title: Activitatea cabinetului
+description: Cum citiți graficele din Rapoarte și cum le filtrați pe perioadă, medic și specialitate.
+routes: ["/reports"]
+---
+
+Vedeți programările, consultațiile, utilizarea AI și veniturile cabinetului pe perioada aleasă.
+
+## Pentru cine
+
+<Rol>Administrator</Rol> <Rol>Medic</Rol> <Rol>Asistent</Rol>. Un medic vede doar propriile date.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți rapoartele">
+    Apăsați <Meniu>Rapoarte</Meniu>. Se deschide **Activitatea cabinetului**, pentru ultima lună.
+  </Pas>
+  <Pas titlu="Alegeți perioada">
+    Apăsați **1 lună**, **6 luni**, **1 an** sau **Personalizat**. La **Personalizat**, alegeți data de început și de sfârșit.
+  </Pas>
+  <Pas titlu="Filtrați pe medic sau specialitate (administratori)">
+    Alegeți un medic în loc de **Toți medicii** sau o specialitate în loc de **Toate specialitățile**. Puteți apăsa și pe un medic din graficul **Pe medic**.
+  </Pas>
+  <Pas titlu="Alegeți fila">
+    Apăsați **Operațional**, **Clinic**, **Financiar** sau **Export**.
+  </Pas>
+</Pasi>
+
+<Ecran id="rapoarte/activitate" alt="Rapoarte, fila Operațional, cu filtrele și graficele">
+  <Marcaj tinta="perioada" nr={2} eticheta="Perioada raportului." />
+  <Marcaj tinta="medic" nr={3} eticheta="Filtrul pe medic." />
+  <Marcaj tinta="taburi" nr={4} eticheta="Filele raportului." />
+</Ecran>
+
+## Ce conține fiecare filă
+
+<Taburi items={["Operațional", "Clinic", "Financiar"]}>
+  <Tab value="Operațional">
+    - **Vizite**, **Anulări**, **Neprezentări** și **Prin recepția AI**.
+    - **Programări** — efectuate, programate, anulate și neprezentate.
+    - **Canale de programare** — WhatsApp, telefon, web / kiosk, manual.
+    - **Pe medic** și **Pe specialitate** — vizite și programări pierdute.
+    - **Recepția AI — conversații** (administratori și asistenți) — conversațiile preluate de asistent, pe canal și rezultat.
+  </Tab>
+  <Tab value="Clinic">
+    - **Consultații efectuate**, **Note Scrib AI**, **Documente extrase**, **Întrebări asistent**.
+    - **Consultații vs. note Scrib AI** — cât din activitate trece prin Scrib.
+    - **Utilizare AI pe activități**, **Voce** și **Tokeni AI**. Consumul AI este la nivel de cabinet: filtrul pe medic nu se aplică aici.
+  </Tab>
+  <Tab value="Financiar">
+    - **Emis**, **Încasat**, **De încasat** și numărul de **Facturi**.
+    - Graficele **Venituri** (emis vs. încasat) și **Facturi**.
+    - Doar administratorii și medicii văd această filă completată.
+  </Tab>
+</Taburi>
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Nu văd filtrul pe medic.">
+    Filtrele pe medic și specialitate sunt pentru administratori. Un medic vede automat doar propriile date.
+  </Intrebare>
+  <Intrebare intrebare="Fila Financiar spune că rapoartele sunt disponibile administratorilor și medicilor.">
+    Rolul dumneavoastră nu are acces la datele financiare.
+  </Intrebare>
+  <Intrebare intrebare="Pagina Rapoarte nu se deschide.">
+    Recepționerii nu au acces la rapoarte.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Tendințe pe 6 luni](/documentatie/rapoarte/tendinte)
+- [Exportul rapoartelor](/documentatie/rapoarte/export)
+- [Facturi](/documentatie/configurare-cabinet/facturi)

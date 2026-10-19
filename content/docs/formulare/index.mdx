@@ -1,0 +1,59 @@
+---
+title: Formulare
+description: Notele clinice, chestionarele și consimțămintele cabinetului.
+routes: ["/forms"]
+---
+
+Aici construiți formularele pe care le folosește cabinetul: nota de consultație, chestionarul completat de pacient înainte de vizită, consimțămintele și documentele. Le deschideți din <Meniu>Formulare</Meniu>.
+
+## Cum arată lista
+
+Formularele sunt grupate pe tipuri. Fiecare rând arată:
+
+- numele formularului și de unde provine (**creat manual**, **din șablon** sau **schiță AI**);
+- starea: **Activ** (publicat și folosit), **Schiță** (încă nepublicat) sau **Arhivat**;
+- versiunea publicată, de exemplu **v2**, sau **nepublicat**.
+
+Formularele arhivate sunt strânse la final, sub **Arhivate**.
+
+<Ecran id="formulare/lista" alt="Lista Formulare, cu formularele grupate pe tipuri">
+  <Sageata tinta="buton-formular-nou" eticheta="Creați un formular nou" pozitie="jos" />
+  <Marcaj tinta="buton-arhiveaza" nr={1} eticheta="Arhivează: scoate formularul din uz." />
+  <Marcaj tinta="arhivate" nr={2} eticheta="Formularele arhivate, strânse la final." />
+</Ecran>
+
+## Cine ce poate face
+
+- <Rol>Medic</Rol> creează, modifică, publică și arhivează formulare de orice tip.
+- <Rol>Administrator</Rol> se ocupă doar de consimțăminte și de documentele administrative. Doar administratorul vede actualizările venite din biblioteca platformei.
+- <Rol>Asistent</Rol> poate vedea formularele, dar nu le poate modifica.
+
+<Carduri>
+  <Card titlu="Tipuri de formulare" href="/documentatie/formulare/tipuri-de-formulare">
+    Ce tip alegeți pentru fiecare nevoie.
+  </Card>
+  <Card titlu="Formular nou" href="/documentatie/formulare/formular-nou-din-sablon">
+    Din șablon, dintr-un document sau de la zero.
+  </Card>
+  <Card titlu="Constructorul de formulare" href="/documentatie/formulare/constructorul">
+    Adăugați, mutați și configurați câmpurile.
+  </Card>
+  <Card titlu="Câmpuri care ajung în Fișa medicală" href="/documentatie/formulare/campuri-in-fisa-medicala">
+    Răspunsurile pacientului, trecute în fișă după confirmarea medicului.
+  </Card>
+  <Card titlu="Publicare și versiuni" href="/documentatie/formulare/publicare-si-versiuni">
+    Când devine un formular folosibil.
+  </Card>
+  <Card titlu="Chestionarul pre-consultație" href="/documentatie/formulare/fisa-preconsultatie">
+    Pregătiți și trimiteți întrebările dinaintea vizitei.
+  </Card>
+  <Card titlu="Consimțăminte" href="/documentatie/formulare/consimtaminte">
+    Textele juridice și trimiterea lor.
+  </Card>
+  <Card titlu="Actualizări din bibliotecă" href="/documentatie/formulare/actualizari-din-biblioteca">
+    Versiuni noi ale șabloanelor NeuralMed.
+  </Card>
+  <Card titlu="Arhivarea unui formular" href="/documentatie/formulare/arhivare">
+    Scoateți din uz un formular de care nu mai aveți nevoie.
+  </Card>
+</Carduri>

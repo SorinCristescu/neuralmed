@@ -1,0 +1,71 @@
+---
+title: Crearea unui formular nou
+description: Porniți dintr-un șablon NeuralMed, dintr-un document existent sau de la zero.
+routes: ["/forms"]
+---
+
+Aflați cum creați un formular nou și ce punct de pornire să alegeți.
+
+## Pentru cine
+
+<Rol>Medic</Rol> pentru orice tip. <Rol>Administrator</Rol> pentru consimțăminte și documente administrative.
+
+## Cele trei puncte de pornire
+
+- **Din șablon**: copiați un formular pregătit de NeuralMed (note pe specialități, chestionarul generic, consimțăminte, scrisoarea medicală). Șabloanele specialității dumneavoastră apar primele.
+- **Din document**: încărcați formularul pe care îl folosiți deja, în PDF sau Word (cel mult 10 MB). AI pregătește o schiță pe care o revizuiți.
+- **Gol**: porniți de la zero și adăugați singur câmpurile.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți dialogul">
+    În <Meniu>Formulare</Meniu>, apăsați <Buton>Formular nou</Buton>.
+  </Pas>
+  <Pas titlu="Alegeți punctul de pornire">
+    La **Punct de pornire**, alegeți **Din șablon**, **Din document** sau **Gol**.
+  </Pas>
+  <Pas titlu="Completați detaliile">
+    - **Din șablon**: alegeți șablonul din lista **Șablon**. Un șablon pe care cabinetul îl are deja apare cu mențiunea „— deja adăugat” și nu mai poate fi ales.
+    - **Din document**: alegeți **Tip**, apoi trageți fișierul în zona de încărcare sau apăsați pe ea ca să îl alegeți.
+    - **Gol**: alegeți **Tip** și scrieți un **Nume**.
+  </Pas>
+  <Pas titlu="Creați formularul">
+    Apăsați <Buton>Creează formularul</Buton>. La **Din document**, formularul se creează imediat după încărcare. Se deschide constructorul.
+  </Pas>
+</Pasi>
+
+<Ecran id="formulare/formular-nou" alt="Dialogul Formular nou, cu punctul de pornire Din șablon ales">
+  <Marcaj tinta="din-sablon" nr={2} eticheta="Punctul de pornire: Gol, Din șablon sau Din document." />
+  <Marcaj tinta="sablon" nr={3} eticheta="Lista de șabloane." />
+  <Sageata tinta="buton-creeaza" eticheta="4. Apăsați Creează formularul" pozitie="sus" />
+</Ecran>
+
+## Ce se întâmplă după
+
+- Formularul nou are starea **Schiță** și nu este încă folosit nicăieri.
+- La **Din document**, schița AI durează în jur de un minut. Reîncărcați pagina ca să o vedeți. Puteți începe și manual între timp.
+- Verificați câmpurile în constructor, apoi publicați formularul.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Nu văd butonul Formular nou.">
+    Butonul apare doar pentru medici și administratori.
+  </Intrebare>
+  <Intrebare intrebare="Șablonul dorit apare cu „— deja adăugat”.">
+    Cabinetul are deja un formular creat din acest șablon. Deschideți-l din listă și modificați-l acolo. Dacă l-ați arhivat, șablonul poate fi adăugat din nou.
+  </Intrebare>
+  <Intrebare intrebare="Apare mesajul „Schița AI a eșuat”.">
+    Documentul nu a putut fi transformat automat. Construiți câmpurile manual sau creați un formular nou dintr-un șablon.
+  </Intrebare>
+  <Intrebare intrebare="Ca administrator, primesc o eroare când creez o notă clinică.">
+    Administratorii pot crea doar consimțăminte și documente administrative. Celelalte tipuri le creează un medic.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Constructorul de formulare](/documentatie/formulare/constructorul)
+- [Publicare și versiuni](/documentatie/formulare/publicare-si-versiuni)
+- [Tipuri de formulare](/documentatie/formulare/tipuri-de-formulare)

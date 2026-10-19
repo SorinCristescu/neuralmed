@@ -1,0 +1,75 @@
+---
+title: Consultația fără înregistrare
+description: Cum documentați o consultație manual, fără înregistrare și fără AI.
+routes: ["/patients/[id]", "/visits/[id]"]
+audience: [medic]
+---
+
+Aflați cum completați nota consultației direct, când nu înregistrați discuția.
+
+## Pentru cine
+
+<Rol>Medic</Rol>. Disponibilă în toate planurile.
+
+## Când o folosiți
+
+- Pacientul nu dorește să fie înregistrat sau nu are consimțământ pentru înregistrare audio.
+- Microfonul sau conexiunea nu funcționează.
+- Cabinetul nu are scribul AI în abonament.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Porniți consultația fără înregistrare">
+    În fișa pacientului, apăsați <Buton>Începe consultația</Buton>, alegeți tipul de vizită și apăsați <Buton secundar>Consultație fără înregistrare</Buton>.
+  </Pas>
+  <Pas titlu="Completați formularul">
+    Completați câmpurile notei. Câmpurile marcate cu * sunt obligatorii.
+  </Pas>
+  <Pas titlu="Alegeți diagnosticele și medicamentele">
+    Diagnosticele se aleg din nomenclatorul ICD-10. Medicamentele se adaugă cu <Buton secundar>+ Adaugă medicament</Buton>.
+  </Pas>
+  <Pas titlu="Salvați nota">
+    Apăsați <Buton>Salvează nota</Buton>.
+  </Pas>
+</Pasi>
+
+<Ecran id="consultatia/manuala" alt="Formularul Notă manuală, cu butonul Salvează nota">
+  <Marcaj tinta="titlu-nota-manuala" nr={2} eticheta="Formularul notei manuale." />
+  <Sageata tinta="buton-salveaza-nota" eticheta="4. Salvează nota" pozitie="sus" />
+  <Marcaj tinta="buton-renunta" nr={5} eticheta="Renunță la consultație." />
+</Ecran>
+
+<Nota tip="info" titlu="Ați pornit deja înregistrarea?">
+Pe ecranul de înregistrare apăsați <Buton secundar>Consultație fără înregistrare</Buton>, apoi <Buton>Da, completez manual</Buton>. Înregistrarea se șterge definitiv și nu se trimite nimic pentru transcriere.
+</Nota>
+
+## Ce se întâmplă după
+
+- Apare mesajul „Nota a fost salvată în fișa pacientului.” Consultația se încheie.
+- Consultația are statusul **Manuală** și apare în **Istoric vizite**.
+- Programarea pacientului devine **Finalizat**.
+- Dacă sunteți offline, nota se păstrează pe dispozitiv și se sincronizează automat când reveniți online.
+
+## Renunțarea la consultație
+
+Dacă ați pornit-o din greșeală, apăsați <Buton secundar>Renunță la consultație</Buton>, apoi <Buton>Da, renunță</Buton>. Ce ați completat nu se salvează. O puteți porni din nou din fișa pacientului.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Apare mesajul „Câmpul … este obligatoriu.”">
+    Un câmp obligatoriu este gol, de exemplu diagnosticul. Completați-l și salvați din nou.
+  </Intrebare>
+  <Intrebare intrebare="Apare „Sunteți offline — nota este salvată și se va sincroniza automat.”">
+    Nota nu s-a pierdut. Nu închideți pagina până nu se sincronizează, după ce revine conexiunea.
+  </Intrebare>
+  <Intrebare intrebare="Nu văd butonul Emite document pe o consultație manuală.">
+    Documentele se emit doar dintr-o consultație cu notă confirmată după revizuire. Nu se emit dintr-o notă manuală.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Începerea consultației](/documentatie/consultatia/inceperea-consultatiei)
+- [Înregistrarea](/documentatie/consultatia/inregistrarea)

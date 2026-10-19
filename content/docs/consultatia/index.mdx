@@ -1,0 +1,53 @@
+---
+title: Consultația
+description: De la începerea consultației până la nota semnată.
+routes: ["/visits/[id]"]
+---
+
+Această secțiune descrie consultația, pas cu pas: o porniți din fișa pacientului, o înregistrați cu scribul AI sau o documentați manual, revizuiți schița și semnați nota.
+
+## Pentru cine
+
+<Rol>Medic</Rol>. Consultația o pornește, o revizuiește și o semnează doar medicul. Asistenții văd în **Istoric vizite** consultațiile încheiate, dar nu le pot deschide.
+
+Scribul AI (înregistrarea) necesită planul **Professional** sau **Premium**. Consultația fără înregistrare este disponibilă în toate planurile.
+
+## Drumul unei consultații
+
+| Etapă | Ce vedeți | Status în istoric |
+|---|---|---|
+| 1. Începeți consultația | Dialogul **Începe consultația** | **În desfășurare** |
+| 2. Înregistrați | Cronometrul și butoanele **Pauză**, **Încheie consultația** | **În desfășurare** |
+| 3. Procesare | Mesajul **Se procesează** | **În procesare** |
+| 4. Revizuiți schița | Câmpurile notei și transcrierea | **Schiță gata** |
+| 5. Semnați nota | Nota devine doar pentru citire | **Confirmată** |
+
+O consultație documentată fără înregistrare are statusul **Manuală**.
+
+<Nota tip="important" titlu="AI-ul doar redactează">
+Scribul AI pregătește o schiță. Nimic nu intră în fișa pacientului până nu verificați fiecare câmp și confirmați nota. Decizia clinică rămâne a dumneavoastră.
+</Nota>
+
+<Carduri>
+  <Card titlu="Începerea consultației" href="/documentatie/consultatia/inceperea-consultatiei">
+    Butonul Începe consultația și tipul de vizită.
+  </Card>
+  <Card titlu="Chestionarul pre-consultație" href="/documentatie/consultatia/chestionar-pre-consultatie">
+    Ce a răspuns pacientul înainte de vizită.
+  </Card>
+  <Card titlu="Înregistrarea" href="/documentatie/consultatia/inregistrarea">
+    Pornire, pauză, încheiere.
+  </Card>
+  <Card titlu="Revizuirea schiței" href="/documentatie/consultatia/revizuirea-schitei">
+    Confirmați, editați sau respingeți fiecare câmp.
+  </Card>
+  <Card titlu="Semnarea notei" href="/documentatie/consultatia/semnarea-notei">
+    Confirmă nota — nota devine definitivă.
+  </Card>
+  <Card titlu="Consultația fără înregistrare" href="/documentatie/consultatia/consultatie-manuala">
+    Nota completată manual, fără AI.
+  </Card>
+  <Card titlu="Follow-up" href="/documentatie/consultatia/follow-up">
+    Un mesaj de urmărire pentru pacient, după consultație.
+  </Card>
+</Carduri>

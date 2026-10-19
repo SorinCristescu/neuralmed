@@ -1,0 +1,64 @@
+---
+title: Consimțăminte
+description: Pregătiți consimțămintele cabinetului și aflați cum ajung la pacient.
+routes: ["/forms", "/forms/[id]"]
+---
+
+Aflați cum adăugați consimțămintele cabinetului, ce puteți modifica la ele și cum le semnează pacientul.
+
+## Pentru cine
+
+<Rol>Administrator</Rol> <Rol>Medic</Rol>
+
+## Șabloanele disponibile
+
+NeuralMed oferă trei consimțăminte cu text juridic verificat:
+
+- „Consimțământ contact (programări și comunicări)”;
+- „Consimțământ prelucrare date de sănătate (GDPR)”;
+- „Consimțământ înregistrare audio a consultației”.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Adăugați consimțământul">
+    În <Meniu>Formulare</Meniu>, apăsați <Buton>Formular nou</Buton>, alegeți **Din șablon** și consimțământul dorit. Apăsați <Buton>Creează formularul</Buton>.
+  </Pas>
+  <Pas titlu="Completați datele cabinetului">
+    În constructor, adăugați ce vă lipsește. Textul juridic este blocat: câmpurile lui arată mesajul „Text juridic verificat (șablon revizuit)”.
+  </Pas>
+  <Pas titlu="Modificați textul juridic doar dacă este nevoie">
+    Ca să schimbați formularea, apăsați <Buton secundar>Înțeleg — modific textul juridic</Buton>. Din acel moment, responsabilitatea pentru conținutul juridic vă aparține.
+  </Pas>
+  <Pas titlu="Publicați">
+    Apăsați <Buton>Publică</Buton> și confirmați.
+  </Pas>
+</Pasi>
+
+<Ecran id="formulare/text-juridic" alt="Un câmp de text juridic blocat, în constructorul unui consimțământ">
+  <Sageata tinta="buton-inteleg" eticheta="3. Deblocați textul juridic" pozitie="jos" />
+  <Marcaj tinta="eticheta" nr={2} eticheta="Textul câmpului, blocat până la confirmare." />
+</Ecran>
+
+## Ce se întâmplă după
+
+- Consimțămintele sunt obligatorii înainte de prima consultație. Se trimit întotdeauna, prin linkul personal al pacientului. În <Meniu>Organizație › Recepție</Meniu> puteți schimba doar canalul și momentul.
+- Consimțământul pentru înregistrarea audio se semnează la cabinet, la vizită, nu de la distanță.
+- Dacă publicați o versiune nouă a unui consimțământ, pacienții care l-au semnat pe versiunea veche îl primesc din nou.
+- Un pacient care și-a retras consimțământul nu îl mai primește automat.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="De ce nu pot edita textul consimțământului?">
+    Textul juridic este blocat ca să nu fie schimbat din greșeală. Apăsați <Buton secundar>Înțeleg — modific textul juridic</Buton> pe câmpul respectiv.
+  </Intrebare>
+  <Intrebare intrebare="NeuralMed a modificat textul unui consimțământ.">
+    Când legea schimbă textul, actualizarea este obligatorie. Vedeți [Actualizări din biblioteca platformei](/documentatie/formulare/actualizari-din-biblioteca).
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Chestionarul pre-consultație](/documentatie/formulare/fisa-preconsultatie)
+- [Publicare și versiuni](/documentatie/formulare/publicare-si-versiuni)

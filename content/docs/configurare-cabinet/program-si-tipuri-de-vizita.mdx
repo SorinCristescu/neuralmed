@@ -1,0 +1,73 @@
+---
+title: Program și tipuri de vizită
+description: Programul de lucru al medicilor, serviciile cabinetului și contractul CNAS, în ultimul pas al configurării.
+routes: ["/onboarding"]
+---
+
+În ultimul pas al asistentului, **Program și servicii**, stabiliți când lucrează fiecare medic și ce consultații oferă cabinetul.
+
+## Pentru cine
+
+<Rol>Administrator</Rol>.
+
+## Înainte să începeți
+
+Ați parcurs primii trei pași ai [asistentului de configurare](/documentatie/configurare-cabinet/asistent-configurare).
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Programul fiecărui medic">
+    La **Programul fiecărui medic**, fiecare medic are un card. Verificați specialitatea din dreapta numelui. Bifați zilele lucrătoare și completați ora de început și de sfârșit. Zilele nebifate apar ca „liber”. Implicit: luni–vineri, 09:00–17:00.
+  </Pas>
+  <Pas titlu="Salvați programul">
+    Apăsați <Buton>Salvează programul</Buton> pe cardul fiecărui medic. Butonul devine **✓ Salvat**.
+  </Pas>
+  <Pas titlu="Adăugați tipurile de vizită">
+    La **Tipuri de vizită**, completați **Denumire** (de exemplu „Consultație cardiologie inițială”), **Specialitate**, **Durată (min)** și **Preț (RON)**. Opțional, alegeți un **Șablon notă clinică** și un **Chestionar pre-consult**. Apăsați <Buton secundar>Adaugă tipul de vizită</Buton>. Repetați pentru fiecare serviciu.
+  </Pas>
+  <Pas titlu="Contractul CNAS (dacă aveți)">
+    Bifați **Cabinet în contract cu CNAS** și completați **Număr contract** și **CUI**.
+  </Pas>
+  <Pas titlu="Activați cabinetul">
+    Apăsați <Buton>Creează cabinetul</Buton>.
+  </Pas>
+</Pasi>
+
+<Ecran id="configurare-cabinet/program" alt="Pasul Program și servicii, cu programul medicilor și tipurile de vizită">
+  <Marcaj tinta="program" nr={1} eticheta="Programul fiecărui medic." />
+  <Marcaj tinta="salveaza-program" nr={2} eticheta="Salvați programul fiecărui medic." />
+  <Marcaj tinta="tipuri" nr={3} eticheta="Tipurile de vizită ale cabinetului." />
+  <Marcaj tinta="cnas" nr={4} eticheta="Contractul CNAS." />
+  <Sageata tinta="creeaza" eticheta="5. Apăsați Creează cabinetul" pozitie="sus" />
+</Ecran>
+
+<Nota tip="important" titlu="Ce este obligatoriu">
+Cabinetul se activează doar cu **program salvat pentru fiecare medic** și **cel puțin un tip de vizită**.
+</Nota>
+
+## Ce se întâmplă după
+
+- Programul medicilor apare în calendarul din <Meniu>Programări</Meniu>.
+- Tipurile de vizită se aleg la fiecare programare. Prețul lor este folosit la facturare.
+- Chestionarul pre-consult ales este trimis pacienților programați la acel tip de vizită.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Am greșit un tip de vizită.">
+    Apăsați iconița coș de gunoi de lângă el și adăugați-l din nou.
+  </Intrebare>
+  <Intrebare intrebare="Nu găsesc șablonul de notă în listă.">
+    Lista arată șabloanele cabinetului. Le puteți crea mai târziu din <Meniu>Formulare</Meniu>.
+  </Intrebare>
+  <Intrebare intrebare="Cum schimb programul după activare?">
+    Aplicația nu are încă un ecran pentru modificarea programului sau a tipurilor de vizită după ce cabinetul este activ. Contactați echipa NeuralMed.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Asistentul de configurare](/documentatie/configurare-cabinet/asistent-configurare)
+- [CNAS și semnătura](/documentatie/configurare-cabinet/cnas-si-semnatura)
+- [Facturi](/documentatie/configurare-cabinet/facturi)

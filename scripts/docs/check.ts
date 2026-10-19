@@ -67,6 +67,12 @@ async function main() {
   try {
     for (const def of defs) {
       const known = registry[def.id];
+      // A planned shot has nothing to compare against until its first
+      // capture: not drift.
+      if (!known && def.planned) {
+        console.log(`· ${def.id} — planificată, încă necapturată`);
+        continue;
+      }
       for (const theme of def.themes ?? ["light", "dark"]) {
         let c;
         try {

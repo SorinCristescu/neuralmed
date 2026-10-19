@@ -1,0 +1,68 @@
+---
+title: Abonamentul
+description: Planurile NeuralMed, plata și locurile pentru medici.
+routes: ["/profile"]
+---
+
+Alegeți planul NeuralMed al cabinetului și gestionați plata.
+
+## Pentru cine
+
+<Rol>Administrator</Rol>. Doar administratorul vede fila **Contul meu** din profil.
+
+## Planurile
+
+| Plan | Preț | Ce include în plus |
+|---|---|---|
+| **Starter** | 149 €/lună | Funcțiile de bază ale cabinetului. |
+| **Professional** | 349 €/lună | Scrib AI. 14 zile gratuite. |
+| **Premium** | 599 €/lună | Recepția AI la telefon. |
+
+Planul de bază include locul medicului titular. Fiecare medic suplimentar se adaugă automat ca loc pe abonament.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți abonamentul">
+    Apăsați pe numele dumneavoastră, jos în meniu, apoi pe fila **Contul meu**.
+  </Pas>
+  <Pas titlu="Verificați planul curent">
+    Sus scrie **Plan curent** și, dacă este cazul, numărul de medici suplimentari.
+  </Pas>
+  <Pas titlu="Alegeți un plan">
+    Pe cardul planului dorit, apăsați <Buton>Alege planul</Buton>. Sunteți dus la pagina de plată, unde introduceți cardul.
+  </Pas>
+  <Pas titlu="Gestionați plata">
+    Pentru card, facturi NeuralMed sau anulare, apăsați <Buton secundar>Gestionează abonamentul</Buton>.
+  </Pas>
+</Pasi>
+
+<Ecran id="configurare-cabinet/abonament" alt="Profil, fila Contul meu, cu planurile NeuralMed">
+  <Marcaj tinta="plan" nr={2} eticheta="Planul curent." />
+  <Sageata tinta="alege" eticheta="3. Apăsați Alege planul" pozitie="sus" />
+  <Marcaj tinta="gestioneaza" nr={4} eticheta="Gestionează abonamentul." />
+</Ecran>
+
+## Ce se întâmplă după
+
+- După plată, cardul planului ales este marcat **Plan curent**.
+- Când un medic invitat se alătură cabinetului, abonamentul crește cu un loc.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Butoanele Alege planul sunt gri.">
+    Dacă vedeți „Plățile nu sunt încă configurate pentru acest mediu.”, plata online nu este disponibilă încă. Contactați echipa NeuralMed.
+  </Intrebare>
+  <Intrebare intrebare="Nu văd Gestionează abonamentul.">
+    Butonul apare după ce ați plătit prima dată un plan.
+  </Intrebare>
+  <Intrebare intrebare="Nu văd fila Contul meu.">
+    Fila apare doar administratorilor cabinetului.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Membri și roluri](/documentatie/configurare-cabinet/membri-si-roluri)
+- [Recepția AI](/documentatie/configurare-cabinet/receptie-ai)

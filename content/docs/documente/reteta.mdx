@@ -1,0 +1,66 @@
+---
+title: Rețeta
+description: Cum se formează rețeta din medicamentele confirmate în nota consultației.
+routes: ["/patients/[id]"]
+---
+
+Aflați cum ajung medicamentele din consultație pe rețetă și unde o găsesc dumneavoastră și pacientul.
+
+## Pentru cine
+
+<Rol>Medic</Rol>. Doar medicul prescrie.
+
+## Cum se formează rețeta
+
+Rețeta nu se completează separat. Ea se formează din medicamentele pe care le confirmați în nota consultației:
+
+<Pasi>
+  <Pas titlu="Verificați medicamentele din schiță">
+    La revizuirea schiței, fiecare medicament se confirmă separat cu <Buton>Confirmă linia</Buton>, se corectează cu <Buton secundar>Editează</Buton> sau se respinge cu <Buton secundar>Respinge</Buton>. Un medicament omis îl adăugați cu <Buton secundar>+ Adaugă medicament</Buton>.
+  </Pas>
+  <Pas titlu="Confirmați nota">
+    Apăsați <Buton>Confirmă nota</Buton>. Medicamentele confirmate devin rețeta consultației. Cele respinse nu apar pe rețetă.
+  </Pas>
+</Pasi>
+
+La consultația fără înregistrare, medicamentele adăugate în formular ajung pe rețetă la salvarea notei.
+
+<Ecran id="consultatia/medicamente" alt="Câmpul cu medicamente din revizuirea schiței">
+  <Sageata tinta="buton-confirma-linia" eticheta="Confirmă fiecare medicament" pozitie="dreapta" />
+  <Marcaj tinta="buton-adauga-medicament" nr={1} eticheta="Adăugați un medicament omis." />
+</Ecran>
+
+## Ce conține rețeta
+
+- Pentru fiecare medicament: denumirea, doza, frecvența și durata.
+- Codul dumneavoastră de parafă, așa cum era la data prescrierii.
+- Mențiunea că rețeta a fost emisă pe baza notei de consultație confirmate de medic.
+
+## Unde o găsiți
+
+- În fișa pacientului, tabul **Tratamente** arată medicamentele prescrise, grupate pe consultații.
+- Pacientul își vede rețetele în portalul pacientului, la **Rețete**, și le poate descărca ca PDF.
+
+<Nota tip="atentie" titlu="Ce nu face încă rețeta din NeuralMed">
+Rețeta este emisă ca rețetă simplă. Alegerea regimului compensat și transmiterea rețetei electronice către CNAS nu se fac încă din NeuralMed.
+</Nota>
+
+<Nota tip="important">
+Aplicația nu verifică interacțiunile dintre medicamente. Verificați alerta **Alergii cunoscute** și, la nevoie, informațiile oficiale din <Meniu>Medicație</Meniu>.
+</Nota>
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Un medicament lipsește de pe rețetă.">
+    Medicamentul a fost respins sau nu a fost confirmat înainte de confirmarea notei. O notă confirmată nu se mai modifică.
+  </Intrebare>
+  <Intrebare intrebare="Nu pot confirma nota din cauza medicamentelor.">
+    Fiecare medicament trebuie confirmat sau respins. Mesajul de sus vă spune câte medicamente sunt neconfirmate.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Revizuirea schiței](/documentatie/consultatia/revizuirea-schitei)
+- [Nomenclatorul de medicamente](/documentatie/pacienti/medicatie)

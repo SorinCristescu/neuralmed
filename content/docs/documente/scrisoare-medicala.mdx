@@ -1,0 +1,90 @@
+---
+title: Scrisoarea medicală
+description: Cum emiteți scrisoarea medicală pe formularul după modelul din Anexa 43.
+routes: ["/patients/[id]"]
+---
+
+Aflați cum emiteți scrisoarea medicală către medicul de familie, completată din consultația confirmată.
+
+## Pentru cine
+
+<Rol>Medic</Rol>
+
+## Înainte să începeți
+
+- Nota consultației este confirmată.
+- Cabinetul are publicat formularul **Scrisoare medicală (Anexa 43)** în <Meniu>Formulare</Meniu>. Formularul urmează modelul din Anexa 43 la normele CNAS. Fără el, scrisoarea se emite ca text simplu (vedeți mai jos).
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți dialogul Emite document">
+    În consultația confirmată, apăsați <Buton secundar>Emite document</Buton>.
+  </Pas>
+  <Pas titlu="Alegeți scrisoarea medicală">
+    La **Tip document**, alegeți „Scrisoare medicală către medicul de familie” și apăsați <Buton>Completează</Buton>.
+  </Pas>
+  <Pas titlu="Verificați câmpurile precompletate">
+    Unele câmpuri sunt deja completate din consultație. Verificați-le pe fiecare.
+  </Pas>
+  <Pas titlu="Completați restul">
+    Completați câmpurile obligatorii rămase, de exemplu **Nr. F.O. / nr. din Registrul de consultații**, **Motivele prezentării** și **Indicație de revenire pentru internare**.
+  </Pas>
+  <Pas titlu="Emiteți">
+    Apăsați <Buton>Emite documentul</Buton>.
+  </Pas>
+</Pasi>
+
+<Ecran id="documente/scrisoare-medicala" alt="Formularul Scrisoare medicală din dialogul Emite document">
+  <Marcaj tinta="camp-diagnostic" nr={3} eticheta="Diagnosticele ICD-10, preluate din consultație." />
+  <Marcaj tinta="camp-tratament" nr={3} eticheta="Medicamentele prescrise, preluate din consultație." />
+  <Sageata tinta="buton-emite-documentul" eticheta="5. Emite documentul" pozitie="sus" />
+</Ecran>
+
+## Ce se completează automat
+
+| Ce | De unde vine |
+|---|---|
+| Antetul: cabinet, medic, parafă, pacient, data | Datele cabinetului, profilul dumneavoastră și fișa pacientului |
+| **Diagnosticul și codul de diagnostic** | Diagnosticele ICD-10 din nota confirmată |
+| **Tratament recomandat** | Medicamentele confirmate în notă |
+| Alte câmpuri | Câmpurile notei care au același conținut, dacă există |
+
+Restul câmpurilor le completați dumneavoastră. Puteți modifica orice câmp precompletat.
+
+## Validarea
+
+La emitere, aplicația verifică formularul:
+
+- câmpurile obligatorii sunt completate;
+- diagnosticele sunt alese din nomenclatorul ICD-10;
+- medicamentele sunt valide în nomenclatorul de medicamente.
+
+Dacă ceva nu este în regulă, documentul nu se emite și vedeți ce trebuie corectat.
+
+## Ce se întâmplă după
+
+- Apare mesajul „Documentul a fost emis și atașat la dosar.”
+- Scrisoarea devine un PDF păstrat în tabul **Documente** al pacientului.
+- Tipăriți scrisoarea, semnați-o și aplicați parafa.
+
+## Fără formularul Anexa 43
+
+Dacă cabinetul nu are formularul publicat, „Scrisoare medicală către medicul de familie” se emite ca text. Scrieți recomandările la **Întrebarea / recomandarea dumneavoastră**, apăsați <Buton>Generează</Buton>, verificați textul și apăsați <Buton>Emite documentul</Buton>. Vedeți [Emiterea unui document](/documentatie/documente/emite-document).
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Apare „Câmpul … este obligatoriu.”">
+    Un câmp obligatoriu cu diagnostic sau medicamente este gol. Adăugați cel puțin o valoare din nomenclator.
+  </Intrebare>
+  <Intrebare intrebare="Apare „Cabinetul nu are un formular pentru acest document.”">
+    Formularul a fost retras din <Meniu>Formulare</Meniu>. Cereți administratorului să îl publice din nou.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Emiterea unui document](/documentatie/documente/emite-document)
+- [Arhiva documentelor](/documentatie/documente/arhiva-documentelor)
+- [Formulare](/documentatie/formulare)

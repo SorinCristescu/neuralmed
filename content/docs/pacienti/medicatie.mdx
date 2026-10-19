@@ -1,0 +1,58 @@
+---
+title: Nomenclatorul de medicamente
+description: Cum căutați un medicament și cum citiți informațiile lui oficiale.
+routes: ["/medications"]
+---
+
+Aflați cum găsiți un medicament în nomenclator și cum citiți secțiunea de interacțiuni din RCP.
+
+## Pentru cine
+
+<Rol>Medic</Rol> <Rol>Asistent</Rol>
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți nomenclatorul">
+    Apăsați <Meniu>Medicație</Meniu> în meniul din stânga.
+  </Pas>
+  <Pas titlu="Căutați">
+    Scrieți cel puțin două litere din numele comercial sau din substanța activă (DCI). Rezultatele apar în timp ce scrieți.
+  </Pas>
+  <Pas titlu="Deschideți un medicament">
+    Apăsați pe rezultat. Vedeți denumirea, substanța activă și forma farmaceutică.
+  </Pas>
+  <Pas titlu="Citiți informațiile oficiale">
+    Apăsați linkul „Vezi informațiile oficiale (RCP §4.5)”. Se afișează textul oficial al secțiunii despre interacțiuni, fără modificări, și linkul către documentul oficial complet (PDF).
+  </Pas>
+</Pasi>
+
+<Ecran id="pacienti/medicatie" alt="Pagina Medicație, cu căutarea și un medicament deschis">
+  <Marcaj tinta="cautare" nr={2} eticheta="Căutați după nume sau substanță." />
+  <Marcaj tinta="primul-rezultat" nr={3} eticheta="Apăsați pe un rezultat." />
+  <Sageata tinta="link-rcp" eticheta="4. Informațiile oficiale (RCP §4.5)" pozitie="jos" />
+</Ecran>
+
+<Nota tip="atentie" titlu="Aplicația nu verifică interacțiuni">
+Informațiile sunt despre **un singur medicament**, din sursele publice (ANMDMR, CANAMED, CNAS). NeuralMed nu verifică interacțiunile dintre medicamente. Decizia clinică vă aparține.
+</Nota>
+
+## Cât de actuale sunt datele
+
+Lângă titlu vedeți când a fost sincronizat nomenclatorul, de exemplu „sincronizat acum 2 zile”. Dacă apare „date posibil neactualizate”, verificați informația și în sursa oficială.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Apare „Secțiunea §4.5 nu a putut fi extrasă automat.”">
+    Textul nu a putut fi decupat din documentul oficial. Deschideți documentul oficial complet din linkul de sub mesaj.
+  </Intrebare>
+  <Intrebare intrebare="Apare „Niciun document RCP disponibil pentru acest medicament.”">
+    Sursa oficială nu are un RCP pentru acest produs. Consultați prospectul sau sursa oficială.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Rețeta](/documentatie/documente/reteta)
+- [Revizuirea schiței](/documentatie/consultatia/revizuirea-schitei)

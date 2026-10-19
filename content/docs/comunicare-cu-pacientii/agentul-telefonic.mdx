@@ -1,0 +1,81 @@
+---
+title: Agentul telefonic
+description: Cum preia asistentul virtual apelurile la care recepția nu răspunde.
+routes: ["/account"]
+---
+
+Aflați ce face agentul telefonic, când răspunde și ce primiți dumneavoastră după un apel.
+
+## Pentru cine
+
+<Rol>Recepționer</Rol> <Rol>Asistent</Rol> <Rol>Medic</Rol> <Rol>Administrator</Rol>
+
+Disponibil în planul **Premium**.
+
+## Cum funcționează
+
+1. Pacientul sună la numărul obișnuit al cabinetului.
+2. Telefonul sună la recepție. **Recepția are mereu prioritate.**
+3. Dacă nimeni nu răspunde în câteva secunde (de exemplu 20), operatorul dumneavoastră redirecționează apelul la numărul NeuralMed.
+4. Răspunde agentul. Se prezintă ca asistent virtual al cabinetului.
+
+Agentul nu răspunde niciodată la un apel pe care recepția l-a preluat.
+
+## Ce poate face agentul
+
+- Face o **programare nouă**, după ce află specialitatea, medicul, ziua și ora.
+- **Mută** sau **anulează** o programare a pacientului.
+- Răspunde la întrebări despre cabinet.
+
+Înainte de orice modificare, agentul citește rezumatul („Deci: Dr. …, marți, ora 09:30… Confirmați?”). Programarea se salvează doar după ce pacientul spune „da”.
+
+Agentul nu dă sfaturi medicale și nu notează simptome. Îl îndrumă pe pacient spre formularul de pre-consultație.
+
+## Ce primiți după un apel
+
+- Programarea apare în calendar cu canalul **Telefon (AI)** și statusul **Programat**. Pacientul primește confirmarea pe WhatsApp.
+- Dacă agentul nu poate rezolva cererea, primiți notificarea **Conversație WhatsApp de preluat**. Numele spune „WhatsApp”, dar ea apare și după apeluri. Sunați pacientul.
+- Dacă pacientul descrie o urgență, agentul îi spune să sune la 112, iar dumneavoastră primiți **Alertă urgență — pacient redirecționat la 112**. Sunați imediat pacientul.
+
+## Starea agentului
+
+Administratorul vede starea în <Meniu>Organizație › Recepție</Meniu>.
+
+<Pasi>
+  <Pas titlu="Deschideți fila Recepție">
+    Mergeți la <Meniu>Organizație › Recepție</Meniu>.
+  </Pas>
+  <Pas titlu="Citiți starea">
+    La **Starea recepției AI** scrie „● Activă” sau „○ În configurare”. Dedesubt vedeți **Număr NeuralMed** și **Redirecționare verificată**.
+  </Pas>
+  <Pas titlu="Verificați codurile">
+    La **Coduri de redirecționare** găsiți codurile pe care le formați de pe telefonul cabinetului, pentru operatorul ales.
+  </Pas>
+</Pasi>
+
+<Ecran id="comunicare-cu-pacientii/receptie-ai" alt="Organizație, fila Recepție: starea recepției AI">
+  <Marcaj tinta="stare" nr={2} eticheta="Starea recepției AI: Activă sau În configurare." />
+  <Marcaj tinta="coduri" nr={3} eticheta="Codurile de redirecționare pentru operatorul cabinetului." />
+  <Marcaj tinta="cuvinte-cheie" nr={4} eticheta="Cuvintele-cheie de urgență." />
+</Ecran>
+
+Configurarea completă este descrisă în [Recepția AI](/documentatie/configurare-cabinet/receptie-ai).
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Pacienții aud „Asistentul vocal nu este disponibil momentan.”">
+    Agentul nu este pornit pentru cabinet: planul nu este **Premium** sau configurarea nu este terminată. Pacientul este îndrumat să scrie pe WhatsApp. Verificați starea în <Meniu>Organizație › Recepție</Meniu>.
+  </Intrebare>
+  <Intrebare intrebare="Agentul răspunde prea repede, înainte să apucăm noi.">
+    Un administrator mărește **Secunde până la redirecționare** și apasă <Buton>Salvează</Buton>. Apoi formați din nou, de pe telefonul cabinetului, primul cod din **Coduri de redirecționare**.
+  </Intrebare>
+  <Intrebare intrebare="Starea rămâne „În configurare”.">
+    Agentul devine activ după ce NeuralMed alocă numărul și confirmă redirecționarea de la operator. Contactați echipa NeuralMed.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Mesajele pe WhatsApp](/documentatie/comunicare-cu-pacientii/whatsapp)
+- [De unde vin programările](/documentatie/programari/canale)

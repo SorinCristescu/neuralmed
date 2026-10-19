@@ -1,0 +1,84 @@
+---
+title: CNAS și semnătura
+description: Contractul CNAS al cabinetului, parafa și certificatele medicilor.
+routes: ["/account"]
+---
+
+Pregătiți cabinetul ca să poată raporta la CNAS, prescrie electronic și semna documente.
+
+## Pentru cine
+
+<Rol>Administrator</Rol> completează contractul și vede starea tuturor medicilor. Fiecare <Rol>Medic</Rol> își completează singur parafa și își conectează certificatul.
+
+## Înainte să începeți
+
+- Contractul cu casa de asigurări: CUI-ul cabinetului, codul casei, numărul și tipul contractului.
+- Pentru fiecare medic: un certificat calificat (token sau token virtual), înregistrat la casa de asigurări pe CUI-ul cabinetului.
+
+## Pregătire pentru CNAS
+
+Deschideți <Meniu>Organizație › CNAS și semnătură</Meniu>. Lista **Pregătire pentru CNAS** arată ce mai lipsește. Un rând gata are semnul ✓.
+
+| Rând | Cine îl rezolvă |
+|---|---|
+| **Date contract CNAS** | Administratorul, în această filă. |
+| **Cod de parafă pentru fiecare medic** | Fiecare medic, în Profil › **Date personale**. Lista arată la cine lipsește. |
+| **Certificat calificat pentru fiecare medic** | Fiecare medic, în Profil › **Certificatul meu**, cu tokenul pus într-un calculator al cabinetului. |
+| **Cheia de activare de la casa de asigurări** | Se introduce în programul NeuralMed de pe calculatorul din cabinet, nu în aplicație. |
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți fila">
+    Apăsați <Meniu>Organizație › CNAS și semnătură</Meniu>.
+  </Pas>
+  <Pas titlu="Declarați contractul">
+    La **Contract CNAS**, porniți comutatorul **Cabinetul are contract cu casa de asigurări**.
+  </Pas>
+  <Pas titlu="Completați datele contractului">
+    Completați **CUI**, **Cod casă de asigurări** (de exemplu CJ sau B), **Număr contract** și **Tip contract**. La **Mediu CNAS**, rămâneți pe **Test** până când certificatele sunt înregistrate în producție.
+  </Pas>
+  <Pas titlu="Salvați">
+    Apăsați <Buton>Salvează</Buton>. Apare mesajul „Datele CNAS au fost salvate.”
+  </Pas>
+  <Pas titlu="Conectați calculatoarele">
+    La **Calculatoare**, adăugați calculatorul la care se pun tokenurile. Pașii sunt în [Tablete și calculatoare](/documentatie/configurare-cabinet/tablete-si-calculatoare).
+  </Pas>
+  <Pas titlu="Cereți medicilor parafa și certificatul">
+    Fiecare medic își completează codul de parafă și își conectează certificatul din profil. Vedeți [Profilul meu](/documentatie/primii-pasi/profilul-meu).
+  </Pas>
+</Pasi>
+
+<Ecran id="configurare-cabinet/cnas" alt="Organizație, fila CNAS și semnătură">
+  <Marcaj tinta="pregatire" nr={1} eticheta="Ce mai lipsește pentru CNAS." />
+  <Marcaj tinta="contract" nr={2} eticheta="Contractul cu casa de asigurări." />
+  <Sageata tinta="salveaza" eticheta="4. Apăsați Salvează" pozitie="dreapta" />
+  <Marcaj tinta="calculatoare" nr={5} eticheta="Calculatoarele cabinetului." />
+  <Marcaj tinta="certificate" nr={6} eticheta="Certificatele înregistrate." />
+</Ecran>
+
+## Ce se întâmplă după
+
+- La **Certificate înregistrate** apar certificatele conectate de medici: titularul, furnizorul și data până la care sunt valabile.
+- NeuralMed nu păstrează niciodată cheia privată, PIN-ul sau parola certificatului — doar datele publice.
+- Cât timp un medic nu are parafă, vede un mesaj pe fiecare pagină și nu poate emite documente.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Nu văd fila CNAS și semnătură.">
+    Fila apare doar administratorilor.
+  </Intrebare>
+  <Intrebare intrebare="Un medic nu își vede certificatul în profil.">
+    Tokenul trebuie să fie pus într-un calculator al cabinetului, cu programul NeuralMed pornit. Pe rândul calculatorului, apăsați <Buton secundar>Reîmprospătează</Buton>.
+  </Intrebare>
+  <Intrebare intrebare="Primesc „Certificatul este deja conectat de alt medic.”">
+    Fiecare certificat aparține unui singur medic. Verificați că medicul a ales propriul certificat.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Tablete și calculatoare](/documentatie/configurare-cabinet/tablete-si-calculatoare)
+- [Profilul meu](/documentatie/primii-pasi/profilul-meu)
+- [Program și tipuri de vizită](/documentatie/configurare-cabinet/program-si-tipuri-de-vizita)

@@ -1,0 +1,64 @@
+---
+title: Portalul pacientului
+description: Ce vede și ce poate face pacientul în dosarul lui online.
+routes: ["/portal", "/portal/declaratii"]
+---
+
+Aflați ce găsește pacientul în portal, ca să-l puteți îndruma când întreabă.
+
+## Pentru cine
+
+<Rol>Recepționer</Rol> <Rol>Asistent</Rol> <Rol>Medic</Rol> <Rol>Administrator</Rol>
+
+Portalul este pentru pacienți. Echipa cabinetului nu îl folosește direct.
+
+## Cum intră pacientul
+
+1. Pacientul deschide adresa aplicației, urmată de **/portal**.
+2. Se autentifică cu adresa de email, fără parolă: primește un cod pe email.
+3. Contul se leagă singur de fișa lui, după emailul sau telefonul verificat folosit la cabinet.
+
+Dacă nu se găsește nicio fișă, pacientul vede un mesaj care îi cere să contacteze cabinetul. Corectați emailul sau telefonul din fișa pacientului.
+
+## Dosarul meu
+
+Pagina principală are trei părți:
+
+- **Vizitele dumneavoastră** — data, medicul, cabinetul și un rezumat pe înțelesul pacientului. Apar doar vizitele cu nota confirmată de medic. Până atunci scrie „Rezumatul vizitei nu este încă disponibil.”
+- **Rețete** — rețetele emise, fiecare cu link **Descarcă PDF**.
+- **Consimțăminte** — fiecare consimțământ, cu „Activ din …” sau „Revocat …”.
+
+## Declarațiile mele
+
+Aici pacientul îi spune medicului despre:
+
+- **Alergii** — alege alergenul dintr-o listă și descrie reacția.
+- **Medicație** — denumirea medicamentului și, opțional, doza.
+- **Suplimente** — denumirea suplimentului și, opțional, doza.
+
+Pacientul alege cabinetul și apasă **Trimite declarația**. Fiecare declarație apare cu starea ei: medicul o confirmă înainte să intre în dosar.
+
+<Nota tip="important">
+  O alergie declarată de pacient este luată în seamă imediat la prescriere, chiar înainte de confirmarea medicului.
+</Nota>
+
+## Ce nu face portalul
+
+- Pacientul nu își poate face programări din portal. Se programează pe WhatsApp, la telefon sau la recepție.
+- Pacientul nu vede notele brute ale consultației, doar rezumatul.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Pacientul nu își vede vizita de ieri.">
+    Vizita apare după ce medicul confirmă nota și rezumatul este gata.
+  </Intrebare>
+  <Intrebare intrebare="Pacientul a declarat o alergie. Unde o văd?">
+    În fișa pacientului, unde medicul confirmă sau respinge declarațiile. Vedeți [Pacienți](/documentatie/pacienti).
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Colectarea consimțămintelor](/documentatie/receptie-si-tablete/colectare-consimtaminte)
+- [Formulare trimise pacientului](/documentatie/comunicare-cu-pacientii/formulare-trimise-pacientului)

@@ -1,0 +1,17 @@
+{
+  "title": "Comunicarea cu pacienții",
+  "icon": "MessagesSquare",
+  "audience": [
+    "medic",
+    "asistent",
+    "receptie",
+    "admin"
+  ],
+  "pages": [
+    "whatsapp",
+    "agentul-telefonic",
+    "formulare-trimise-pacientului",
+    "follow-up",
+    "portalul-pacientului"
+  ]
+}

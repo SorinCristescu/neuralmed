@@ -1,0 +1,105 @@
+---
+title: Colectarea consimțămintelor
+description: Cum își dă pacientul acordul — online, pe tabletă sau în fișă — și cum vedeți ce lipsește.
+routes: ["/dashboard", "/patients/[id]"]
+---
+
+Aflați cum vă asigurați că fiecare pacient are consimțămintele necesare înainte de consultație.
+
+## Pentru cine
+
+<Rol>Recepționer</Rol> <Rol>Asistent</Rol> <Rol>Medic</Rol>
+
+## Cele trei consimțăminte
+
+| Consimțământ | De ce contează |
+|---|---|
+| **Contact (programări și comunicări)** | Mesajele despre programări. |
+| **Prelucrare date de sănătate (GDPR)** | Prelucrarea datelor medicale. |
+| **Înregistrare audio a consultației** | Fără el, consultația nu se poate înregistra. Se ia doar la cabinet, cu pacientul de față. |
+
+Aplicația stabilește singură ce consimțăminte îi lipsesc fiecărui pacient și i le cere.
+
+## Cum vedeți ce lipsește
+
+Pe <Meniu>Azi</Meniu>, în **Formulare de completat**:
+
+- ▶ **În așteptare**: pacientul poate completa de acasă, din linkul primit.
+- ▲ **La cabinet**: lipsește un consimțământ care se ia doar la cabinet. Un telefon nu rezolvă; dați-i tableta când ajunge.
+
+Apăsați <Buton>Vezi formularele</Buton> ca să vedeți exact care consimțământ lipsește. Rândurile marcate „Doar la cabinet” se completează doar la cabinet.
+
+## Pași
+
+<Taburi items={["Online, de acasă", "Pe tabletă", "În fișa pacientului"]}>
+  <Tab value="Online, de acasă">
+    Nu trebuie să faceți nimic. După programare, pacientul primește un link pe WhatsApp sau pe email, după regulile cabinetului. Deschide linkul, citește textul și apasă **Sunt de acord**. Vedeți [Formulare trimise pacientului](/documentatie/comunicare-cu-pacientii/formulare-trimise-pacientului).
+  </Tab>
+  <Tab value="Pe tabletă">
+    <Pasi>
+      <Pas titlu="Deschideți formularele pacientului">
+        Pe <Meniu>Azi</Meniu>, apăsați <Buton>Vezi formularele</Buton> lângă pacient.
+      </Pas>
+      <Pas titlu="Predați tableta">
+        Alegeți tableta din **Predă o tabletă** și apăsați <Buton>Predă</Buton>.
+      </Pas>
+      <Pas titlu="Pacientul semnează">
+        Pacientul citește fiecare consimțământ și apasă **Sunt de acord**. El acționează personal; dumneavoastră doar îi dați tableta.
+      </Pas>
+    </Pasi>
+
+    <Ecran id="receptie-si-tablete/predare-tableta" alt="Fereastra cu formularele unui pacient și predarea tabletei">
+      <Marcaj tinta="lista" nr={1} eticheta="Consimțămintele lipsă; „Doar la cabinet” pentru cele care se iau în persoană." />
+      <Marcaj tinta="selector-tableta" nr={2} eticheta="Alegeți tableta." />
+      <Sageata tinta="buton-preda" eticheta="2. Predă" pozitie="sus" />
+    </Ecran>
+
+    Detalii: [Tableta la recepție](/documentatie/receptie-si-tablete/tableta-la-receptie).
+  </Tab>
+  <Tab value="În fișa pacientului">
+    Doar pentru <Rol>Medic</Rol> și <Rol>Asistent</Rol>, de exemplu când pacientul a semnat pe hârtie.
+
+    <Pasi>
+      <Pas titlu="Deschideți fișa">
+        Mergeți la <Meniu>Pacienți</Meniu>, deschideți pacientul și alegeți fila **Consimțăminte**.
+      </Pas>
+      <Pas titlu="Apăsați Colectează">
+        Lângă consimțământul cu eticheta **Lipsă**, apăsați <Buton>Colectează</Buton>. Se deschide fereastra **Colectare consimțământ**.
+      </Pas>
+      <Pas titlu="Alegeți textul prezentat">
+        La **Textul prezentat pacientului**, alegeți textul pe care l-a citit pacientul. Dacă acordul a fost verbal sau pe hârtie, alegeți „Fără text asociat (verbal / pe hârtie)”.
+      </Pas>
+      <Pas titlu="Confirmați">
+        Apăsați <Buton>Confirm — pacientul a fost de acord</Buton>. Eticheta devine **Activ**.
+      </Pas>
+    </Pasi>
+
+    <Ecran id="receptie-si-tablete/colectare-in-fisa" alt="Fila Consimțăminte din fișa pacientului">
+      <Sageata tinta="buton-colecteaza" eticheta="2. Colectează" pozitie="stanga" />
+    </Ecran>
+
+    Detalii: [Consimțămintele pacientului](/documentatie/pacienti/consimtaminte).
+  </Tab>
+</Taburi>
+
+## Ce se întâmplă după
+
+- Consimțământul apare ca **Activ** în fila **Consimțăminte** a pacientului, cu data și modul în care a fost dat.
+- Pacientul își vede consimțămintele în portal. Vedeți [Portalul pacientului](/documentatie/comunicare-cu-pacientii/portalul-pacientului).
+- Pe <Meniu>Azi</Meniu>, eticheta pacientului devine **Gata** când nu mai are nimic de completat.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Sunt recepționer și nu văd meniul Pacienți.">
+    Rolul de recepționer nu are acces la fișele pacienților. Folosiți tableta sau cereți ajutorul unui asistent.
+  </Intrebare>
+  <Intrebare intrebare="Pacientul vrea să-și retragă acordul.">
+    Un medic sau un asistent apasă <Buton secundar>Revocă</Buton> în fila **Consimțăminte**. Istoricul rămâne păstrat.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Tableta la recepție](/documentatie/receptie-si-tablete/tableta-la-receptie)
+- [Consimțăminte (formulare)](/documentatie/formulare/consimtaminte)

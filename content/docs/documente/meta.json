@@ -1,0 +1,13 @@
+{
+  "title": "Documente medicale",
+  "icon": "FileText",
+  "audience": ["medic"],
+  "pages": [
+    "emite-document",
+    "reteta",
+    "scrisoare-medicala",
+    "scrisoare-de-trimitere",
+    "alte-documente",
+    "arhiva-documentelor"
+  ]
+}

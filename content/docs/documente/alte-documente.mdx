@@ -1,0 +1,58 @@
+---
+title: Alte documente
+description: Ce documente puteți emite din consultație și care nu sunt încă disponibile.
+routes: ["/patients/[id]"]
+---
+
+Aflați ce documente găsiți în lista **Tip document** și la ce folosește fiecare.
+
+## Pentru cine
+
+<Rol>Medic</Rol>
+
+## Documente pe care le puteți emite
+
+Toate se emit din <Buton secundar>Emite document</Buton>, pe o consultație confirmată. Vedeți [Emiterea unui document](/documentatie/documente/emite-document).
+
+| Document | Ce conține | Ce trebuie să completați |
+|---|---|---|
+| **Scrisoare medicală către medicul de familie** | Constatări, diagnostic, recomandări. | Recomandările. Vedeți [Scrisoarea medicală](/documentatie/documente/scrisoare-medicala). |
+| **Scrisoare de trimitere (privat)** | Motivul trimiterii, rezumat clinic, diagnostic. | Întrebarea adresată colegului (obligatorie). |
+| **Recomandare investigații (privat)** | Investigațiile recomandate și contextul clinic. | Investigațiile recomandate. |
+| **Adeverință medicală** | Faptul că pacientul a fost consultat la acea dată. Nu include diagnosticul. | Scopul sau mențiunea necesară. |
+| **Rezumat post-consultație pentru pacient** | Ce ați discutat și recomandările, pe înțelesul pacientului. | Recomandările. |
+| **Dosar pentru a doua opinie** | Întrebarea, rezumatul clinic și diagnosticul actual. | Întrebarea adresată (obligatorie). |
+
+Toate se generează din nota confirmată. Textul generat îl verificați și îl corectați înainte de emitere.
+
+<Nota tip="info">
+Adeverința medicală nu include diagnosticul, intenționat. O adeverință pentru școală sau angajator nu trebuie să dezvăluie mai mult decât este necesar.
+</Nota>
+
+## Documente care nu pot fi emise încă
+
+Următoarele formulare CNAS apar în listă, dar sunt inactive:
+
+- Bilet de trimitere către specialist
+- Bilet de trimitere pentru investigații paraclinice
+- Bilet de internare
+- Certificat de concediu medical
+- Recomandare dispozitiv medical
+
+Macheta oficială și modul de alocare a seriei și numărului nu sunt publicate pentru noul sistem CNAS (PIAS). NeuralMed nu emite un formular care ar părea oficial fără să fie. Selectați documentul în listă ca să vedeți motivul complet.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Un document are mesajul „Șablonul nu este configurat.”">
+    Cabinetul nu are încă un șablon pentru acest document. Cereți administratorului să îl configureze.
+  </Intrebare>
+  <Intrebare intrebare="Generarea se oprește cu un mesaj despre câmpuri lipsă.">
+    Documentul cere informații pe care nota confirmată nu le are, de exemplu diagnosticul sau întrebarea adresată. Completați câmpul **Întrebarea / recomandarea dumneavoastră** sau alegeți alt document.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Emiterea unui document](/documentatie/documente/emite-document)
+- [Scrisoarea de trimitere](/documentatie/documente/scrisoare-de-trimitere)

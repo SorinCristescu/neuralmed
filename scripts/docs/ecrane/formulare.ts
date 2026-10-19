@@ -1,0 +1,172 @@
+import type { Page } from "@playwright/test";
+
+import type { ShotDef } from "./types";
+
+// Opens the demo cabinet's pre-consultation questionnaire in the builder
+// (seed-demo keeps one form created from "Chestionar pre-consult (generic)").
+async function openIntakeBuilder(page: Page) {
+  await page.getByRole("link", { name: /Chestionar pre-consult/ }).first().click();
+  await page.getByRole("tab", { name: "Proprietăți" }).waitFor();
+}
+
+// Builder with the first plain text question selected, so the property panel
+// shows "Se salvează în Fișa medicală".
+async function selectIntakeField(page: Page) {
+  await openIntakeBuilder(page);
+  await page
+    .getByRole("list", { name: "Câmpurile formularului" })
+    .getByRole("listitem")
+    .filter({ hasText: "De când au început simptomele?" })
+    .click();
+  await page.getByRole("combobox", { name: "Se salvează în Fișa medicală" }).waitFor();
+}
+
+export const FORMULARE: ShotDef[] = [
+  {
+    id: "formulare/lista",
+    persona: "medic",
+    route: "/forms",
+    planned: true,
+    note: "Lista Formulare a cabinetului demo: câteva formulare active pe tipuri și cel puțin unul arhivat (secțiunea Arhivate închisă).",
+    targets: {
+      "buton-formular-nou": 'role=button[name="Formular nou"]',
+      "buton-arhiveaza": "role=button[name=/^Arhivează /]",
+      arhivate: "text=/^Arhivate \\(/",
+    },
+  },
+  {
+    id: "formulare/formular-nou",
+    persona: "medic",
+    route: "/forms",
+    setup: async (page) => {
+      await page.getByRole("button", { name: "Formular nou" }).click();
+      await page.getByRole("radio", { name: "Din șablon" }).click();
+    },
+    clipTo: "role=dialog",
+    planned: true,
+    note: "Dialogul Formular nou cu punctul de pornire Din șablon ales și lista de șabloane vizibilă.",
+    targets: {
+      "punct-de-pornire": 'role=radiogroup[name="Punct de pornire"]',
+      "din-sablon": 'role=radio[name="Din șablon"]',
+      sablon: 'role=combobox[name="Șablon"]',
+      "buton-creeaza": 'role=button[name="Creează formularul"]',
+    },
+  },
+  {
+    id: "formulare/constructor",
+    persona: "medic",
+    route: "/forms",
+    setup: async (page) => {
+      await openIntakeBuilder(page);
+      await page.getByRole("button", { name: "Adaugă secțiune" }).click();
+    },
+    planned: true,
+    note: "Constructorul unui chestionar pre-consult, cu paleta Câmpuri deschisă în dreapta.",
+    targets: {
+      "buton-adauga-sectiune": 'role=button[name="Adaugă secțiune"]',
+      paleta: 'role=complementary[name="Paletă de câmpuri"]',
+      sectiuni: 'role=list[name="Câmpurile formularului"]',
+      "tab-proprietati": 'role=tab[name="Proprietăți"]',
+      "tab-previzualizare": 'role=tab[name="Previzualizare"]',
+      "buton-publica": 'role=button[name="Publică"]',
+    },
+  },
+  {
+    id: "formulare/camp-in-fisa",
+    persona: "medic",
+    route: "/forms",
+    setup: selectIntakeField,
+    planned: true,
+    note: "Un câmp text selectat în constructor; panoul Proprietăți arată lista Se salvează în Fișa medicală.",
+    targets: {
+      camp: 'role=list[name="Câmpurile formularului"] >> role=listitem[current]',
+      eticheta: 'role=textbox[name="Etichetă"]',
+      obligatoriu: 'role=checkbox[name="Obligatoriu"]',
+      "fisa-medicala": 'role=combobox[name="Se salvează în Fișa medicală"]',
+    },
+  },
+  {
+    id: "formulare/publicare",
+    persona: "medic",
+    route: "/forms",
+    setup: async (page) => {
+      await openIntakeBuilder(page);
+      await page.getByRole("button", { name: "Publică", exact: true }).click();
+      await page.getByRole("dialog").waitFor();
+    },
+    clipTo: "role=dialog",
+    planned: true,
+    note: "Dialogul de confirmare a publicării unei versiuni noi.",
+    targets: {
+      dialog: "role=dialog",
+      "buton-publica-versiunea": "role=button[name=/^Publică v\\d+/]",
+      "buton-anuleaza": 'role=button[name="Anulează"]',
+    },
+  },
+  {
+    id: "formulare/text-juridic",
+    persona: "admin",
+    route: "/forms",
+    setup: async (page) => {
+      await page.getByRole("link", { name: /Consimțământ prelucrare date de sănătate/ }).first().click();
+      await page
+        .getByRole("list", { name: "Câmpurile formularului" })
+        .getByRole("listitem")
+        .first()
+        .click();
+    },
+    planned: true,
+    note: "Un consimțământ din șablon, cu un câmp de text juridic selectat (blocat până la confirmare).",
+    targets: {
+      "buton-inteleg": 'role=button[name="Înțeleg — modific textul juridic"]',
+      eticheta: 'role=textbox[name="Etichetă"]',
+    },
+  },
+  {
+    id: "formulare/actualizari",
+    persona: "admin",
+    route: "/forms",
+    planned: true,
+    note: "Lista Formulare cu secțiunea Actualizări din biblioteca platformei: o actualizare obișnuită și una obligatorie.",
+    targets: {
+      actualizari: "text=Actualizări din biblioteca platformei",
+      "buton-pastrez": 'role=button[name="Păstrez versiunea mea"]',
+      "buton-preiau": 'role=button[name="Preiau actualizarea"]',
+      "buton-aplica": 'role=button[name="Aplică actualizarea"]',
+    },
+  },
+  {
+    id: "formulare/arhivare",
+    persona: "medic",
+    route: "/forms",
+    setup: async (page) => {
+      await page.getByRole("button", { name: /^Arhivează / }).first().click();
+      await page.getByRole("dialog").waitFor();
+    },
+    clipTo: "role=dialog",
+    planned: true,
+    note: "Dialogul Arhivați formularul? pentru un formular care nu este folosit de niciun tip de vizită.",
+    targets: {
+      dialog: "role=dialog",
+      "buton-arhiveaza": 'role=dialog >> role=button[name="Arhivează"]',
+      "buton-renunta": 'role=button[name="Renunță"]',
+    },
+  },
+  {
+    id: "formulare/trimitere",
+    persona: "admin",
+    route: "/account",
+    setup: async (page) => {
+      await page.getByRole("tab", { name: "Recepție" }).click();
+      await page.getByText("Trimiterea formularelor").scrollIntoViewIfNeeded();
+    },
+    planned: true,
+    note: "Organizație › Recepție, cardul Trimiterea formularelor, cu chestionarul pre-consultație pornit.",
+    targets: {
+      card: "text=Trimiterea formularelor",
+      "comutator-chestionar": 'role=switch[name="Trimite Chestionar pre-consultație"]',
+      "canal-whatsapp": 'role=button[name="WhatsApp"] >> nth=1',
+      expirare: 'role=spinbutton[name="Linkul expiră după (zile)"]',
+    },
+  },
+];

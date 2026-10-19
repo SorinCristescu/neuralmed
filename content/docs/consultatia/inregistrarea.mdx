@@ -1,0 +1,77 @@
+---
+title: Înregistrarea consultației
+description: Cum înregistrați consultația cu scribul AI — pornire, pauză, încheiere.
+routes: ["/patients/[id]"]
+audience: [medic]
+---
+
+Aflați cum înregistrați consultația, ca scribul AI să pregătească schița notei.
+
+## Pentru cine
+
+<Rol>Medic</Rol>. Necesită planul **Professional** sau **Premium**.
+
+## Înainte să începeți
+
+- Ați pornit consultația cu <Buton>Pornește captura</Buton>. Vedeți [Începerea consultației](/documentatie/consultatia/inceperea-consultatiei).
+- Browserul are permisiunea de a folosi microfonul.
+- Spuneți-i pacientului că discuția este înregistrată. Mesajul de pe ecran vă amintește acest lucru.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Porniți înregistrarea">
+    Apăsați <Buton>Pornește înregistrarea</Buton>. Cronometrul pornește și apare **Înregistrare activă**.
+  </Pas>
+  <Pas titlu="Faceți pauză, dacă e nevoie">
+    Apăsați <Buton secundar>Pauză</Buton> când nu vreți să înregistrați o parte din discuție. Reluați cu <Buton>Continuă înregistrarea</Buton>.
+  </Pas>
+  <Pas titlu="Încheiați consultația">
+    La final, apăsați <Buton>Încheie consultația</Buton>, apoi confirmați cu <Buton>Da, încheie consultația</Buton>.
+  </Pas>
+</Pasi>
+
+<Ecran id="consultatia/inregistrare" alt="Ecranul de înregistrare, cu cronometrul și butoanele Pauză și Încheie consultația">
+  <Marcaj tinta="status-inregistrare" nr={1} eticheta="Cronometrul și starea înregistrării." />
+  <Marcaj tinta="buton-pauza" nr={2} eticheta="Pauză." />
+  <Sageata tinta="buton-incheie" eticheta="3. Încheie consultația" pozitie="jos" />
+  <Marcaj tinta="buton-anuleaza" nr={4} eticheta="Anulează înregistrarea — șterge tot." />
+</Ecran>
+
+<Nota tip="atentie">
+După încheiere nu mai puteți adăuga înregistrare la aceeași consultație.
+</Nota>
+
+## Ce se întâmplă după
+
+- Înregistrarea se trimite pentru transcriere. Vedeți mesajul **Se procesează**, iar consultația are statusul **În procesare**.
+- Schița notei apare de regulă în aproximativ două minute. O găsiți în <Meniu>Azi</Meniu>, în coada de revizuire.
+- Programarea pacientului devine **Finalizat**.
+- Continuați cu [Revizuirea schiței](/documentatie/consultatia/revizuirea-schitei).
+
+## Alte acțiuni
+
+- <Buton secundar>Anulează înregistrarea</Buton> șterge definitiv tot ce s-a înregistrat și închide consultația fără notă. Confirmați cu <Buton>Da, șterge și anulează</Buton>. Pentru a documenta vizita, porniți o consultație nouă.
+- <Buton secundar>Consultație fără înregistrare</Buton> șterge înregistrarea și vă duce la formularul manual. Confirmați cu <Buton>Da, completez manual</Buton>. Vedeți [Consultația fără înregistrare](/documentatie/consultatia/consultatie-manuala).
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Apare „Accesul la microfon a fost refuzat”.">
+    Permiteți accesul la microfon din setările browserului, apoi apăsați din nou <Buton>Pornește înregistrarea</Buton>.
+  </Intrebare>
+  <Intrebare intrebare="Apare „Înregistrarea a fost întreruptă”.">
+    Conexiunea sau browserul s-au întrerupt. Segmentele deja trimise sunt păstrate; se poate pierde cel mult ultimul minut. Apăsați <Buton>Reia înregistrarea</Buton> ca să continuați aceeași consultație.
+  </Intrebare>
+  <Intrebare intrebare="Apare „Segmente neîncărcate”.">
+    Unele bucăți din înregistrare nu au ajuns pe server. Nimic nu s-a pierdut. Apăsați <Buton secundar>Reîncearcă</Buton> în dreptul fiecărui segment, apoi din nou <Buton>Încheie consultația</Buton>.
+  </Intrebare>
+  <Intrebare intrebare="Apare „Procesarea a întâmpinat o problemă”.">
+    Înregistrarea este păstrată. Apăsați <Buton>Reîncearcă procesarea</Buton>, ascultați înregistrarea cu <Buton secundar>Ascultați înregistrarea</Buton> sau documentați vizita manual.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Revizuirea schiței](/documentatie/consultatia/revizuirea-schitei)
+- [Consultația fără înregistrare](/documentatie/consultatia/consultatie-manuala)

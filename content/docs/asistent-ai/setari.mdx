@@ -1,0 +1,72 @@
+---
+title: Setările asistentului
+description: Numele asistentului, felul în care vi se adresează, vocea și modul de activare.
+routes: ["/profile"]
+---
+
+Aflați cum vă personalizați asistentul. Setările sunt personale: colegii dumneavoastră nu le văd și nu le pot schimba.
+
+## Pentru cine
+
+<Rol>Medic</Rol> Fila **Asistent AI** apare doar în profilul unui medic.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți setările">
+    Apăsați pe numele dumneavoastră, jos în bara laterală, apoi pe fila <Meniu>Asistent AI</Meniu>.
+  </Pas>
+  <Pas titlu="Alegeți numele">
+    La **Numele asistentului** scrieți numele cu care îl chemați (implicit „NeuralMed”). Asistentul se prezintă întotdeauna ca automat, indiferent de nume.
+  </Pas>
+  <Pas titlu="Alegeți cum vi se adresează">
+    La **Cum vi se adresează** alegeți „Neutru — pe nume”, „Domnule doctor” sau „Doamnă doctor”. Aplicația nu deduce această alegere din nume.
+  </Pas>
+  <Pas titlu="Alegeți vocea">
+    La **Gen vocal** alegeți „Feminină” sau „Masculină”, apoi o voce din lista **Voce**. Apăsați <Buton secundar>Ascultă vocea</Buton> ca să auziți o mostră.
+  </Pas>
+  <Pas titlu="Alegeți modul de activare">
+    La **Mod de activare** alegeți „Apăsați pentru a vorbi (implicit)” sau „Ascultare continuă (doar desktop, cu indicator vizibil)”.
+  </Pas>
+  <Pas titlu="Decideți despre răspunsurile rostite">
+    Bifați **Permite răspunsuri clinice rostite cu voce tare** doar dacă acceptați ca răspunsurile despre pacienți să poată fi citite cu voce tare.
+  </Pas>
+  <Pas titlu="Salvați">
+    Apăsați <Buton>Salvează</Buton>. Butonul este activ doar după ce ați schimbat ceva.
+  </Pas>
+</Pasi>
+
+<Ecran id="asistent-ai/setari" alt="Fila Asistent AI din Profil, cu numele, adresarea, vocea și modul de activare">
+  <Marcaj tinta="fila-asistent" nr={1} eticheta="Fila Asistent AI din Profil." />
+  <Marcaj tinta="nume-asistent" nr={2} eticheta="Numele cu care chemați asistentul." />
+  <Marcaj tinta="adresare" nr={3} eticheta="Cum vi se adresează asistentul." />
+  <Marcaj tinta="asculta-vocea" nr={4} eticheta="Ascultați o mostră a vocii alese." />
+  <Marcaj tinta="mod-activare" nr={5} eticheta="Apăsați pentru a vorbi sau ascultare continuă." />
+  <Marcaj tinta="raspunsuri-rostite" nr={6} eticheta="Acordul pentru răspunsuri clinice rostite." />
+  <Sageata tinta="buton-salveaza" eticheta="7. Apăsați Salvează" pozitie="sus" />
+</Ecran>
+
+## Ce se întâmplă după
+
+- Apare mesajul „Setările asistentului au fost salvate.”
+- Noul nume și noua adresare apar în salutul de la următoarea deschidere a panoului.
+- Fără acordul pentru răspunsuri rostite, răspunsurile despre pacienți apar doar pe ecran.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Nu văd câmpurile pentru voce.">
+    Lista de voci este administrată de echipa NeuralMed. Dacă nu există voci disponibile, câmpurile nu apar, iar restul setărilor se salvează normal.
+  </Intrebare>
+  <Intrebare intrebare="Apare mesajul „Previzualizarea vocii nu este configurată.”">
+    Mostra de voce nu este disponibilă momentan. Puteți salva vocea aleasă și o veți auzi în răspunsurile rostite.
+  </Intrebare>
+  <Intrebare intrebare="Nu văd fila Asistent AI.">
+    Asistentul este disponibil doar medicilor. Pentru alte roluri, fila nu apare.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Comenzi vocale](/documentatie/asistent-ai/comenzi-vocale)
+- [Răspunsuri rostite](/documentatie/asistent-ai/raspunsuri-rostite)

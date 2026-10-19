@@ -1,0 +1,14 @@
+{
+  "title": "Consultația",
+  "icon": "Stethoscope",
+  "audience": ["medic", "asistent"],
+  "pages": [
+    "inceperea-consultatiei",
+    "chestionar-pre-consultatie",
+    "inregistrarea",
+    "revizuirea-schitei",
+    "semnarea-notei",
+    "consultatie-manuala",
+    "follow-up"
+  ]
+}

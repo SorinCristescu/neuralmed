@@ -92,7 +92,12 @@ export async function DocsPageView({ base, slug }: { base: DocsBase; slug?: stri
         </header>
 
         <div className="nm-docs-prose pt-6">
-          <Body components={docsMdxComponents((href) => rebaseUrl(href, base))} />
+          <Body
+            components={docsMdxComponents(
+              (href) => rebaseUrl(href, base),
+              (href) => !href.startsWith(DOCS_BASE_URL) || readableUrl(reader)(href.split("#")[0]),
+            )}
+          />
         </div>
 
         {previous || next ? (

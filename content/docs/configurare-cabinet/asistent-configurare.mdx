@@ -1,0 +1,68 @@
+---
+title: Asistentul de configurare
+description: Cei patru pași care activează un cabinet nou.
+routes: ["/onboarding"]
+---
+
+După ce creați cabinetul, asistentul de configurare vă duce prin patru pași. La final, cabinetul devine activ.
+
+## Pentru cine
+
+<Rol>Administrator</Rol>. Doar administratorul configurează cabinetul.
+
+## Înainte să începeți
+
+- Ați creat cabinetul. Vedeți [Crearea cabinetului](/documentatie/configurare-cabinet/creare-cabinet).
+- Pregătiți: telefonul și emailul cabinetului, adresa, emailurile colegilor și programul fiecărui medic.
+
+## Pașii asistentului
+
+Sus, pe ecranul **Configurarea cabinetului**, vedeți cei patru pași: **Date cabinet**, **Adresă și contact**, **Echipă**, **Program și servicii**. Pașii se parcurg în ordine. Cu <Buton secundar>Înapoi</Buton> reveniți la pasul anterior.
+
+<Pasi>
+  <Pas titlu="Date cabinet">
+    Verificați **Numele cabinetului** și alegeți **Specialitatea principală**. Ea devine și specialitatea dumneavoastră ca medic. Apăsați <Buton>Continuă</Buton>.
+  </Pas>
+  <Pas titlu="Adresă și contact">
+    Completați **Telefon**, **Email**, **Oraș** și **Adresa cabinetului**. Toate câmpurile sunt obligatorii. Apăsați <Buton>Continuă</Buton>.
+  </Pas>
+  <Pas titlu="Echipă">
+    Vedeți **Echipa actuală**. Pentru fiecare coleg, completați **Email**, alegeți **Rol** (și specialitatea, pentru un medic), apoi apăsați <Buton secundar>Trimite invitația</Buton>. Pasul este opțional: un cabinet individual continuă fără invitații. Apăsați <Buton>Continuă</Buton>.
+  </Pas>
+  <Pas titlu="Program și servicii">
+    Salvați programul fiecărui medic și adăugați cel puțin un tip de vizită. Detaliile sunt în [Program și tipuri de vizită](/documentatie/configurare-cabinet/program-si-tipuri-de-vizita). La final, apăsați <Buton>Creează cabinetul</Buton>.
+  </Pas>
+</Pasi>
+
+<Ecran id="configurare-cabinet/asistent-pas-1" alt="Asistentul de configurare, pasul Date cabinet">
+  <Marcaj tinta="pasi" nr={1} eticheta="Cei patru pași ai configurării." />
+  <Marcaj tinta="nume" nr={2} eticheta="Numele cabinetului." />
+  <Marcaj tinta="specialitate" nr={3} eticheta="Specialitatea principală." />
+  <Sageata tinta="continua" eticheta="Apăsați Continuă" pozitie="sus" />
+</Ecran>
+
+## Ce se întâmplă după
+
+- Apare mesajul „Cabinetul este activ. Bine ați venit!”
+- Apăsați <Buton>Mergi la panou</Buton> ca să ajungeți la <Meniu>Azi</Meniu>, sau începeți cu formularele cabinetului.
+- Colegii invitați primesc un email. După ce acceptă, apar în <Meniu>Organizație › Membri</Meniu>.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Butonul Continuă este gri la pasul Adresă și contact.">
+    Un câmp lipsește sau nu este valid. Verificați telefonul (de exemplu 0722 123 456), emailul, orașul și adresa.
+  </Intrebare>
+  <Intrebare intrebare="Am închis pagina în mijlocul configurării.">
+    Datele salvate rămân. Când reveniți, asistentul continuă de la pasul la care ați rămas.
+  </Intrebare>
+  <Intrebare intrebare="Primesc „Pașii se parcurg în ordine.”">
+    Ați încercat să săriți un pas. Terminați pasul curent, apoi continuați.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Program și tipuri de vizită](/documentatie/configurare-cabinet/program-si-tipuri-de-vizita)
+- [Membri și roluri](/documentatie/configurare-cabinet/membri-si-roluri)
+- [Datele organizației](/documentatie/configurare-cabinet/organizatie)

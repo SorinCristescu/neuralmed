@@ -1,0 +1,64 @@
+---
+title: Semnarea notei
+description: Cum confirmați și semnați nota consultației.
+routes: ["/patients/[id]"]
+audience: [medic]
+---
+
+Aflați cum confirmați nota, ca ea să devină parte definitivă din fișa pacientului.
+
+## Pentru cine
+
+<Rol>Medic</Rol>. Doar medicul semnează nota. Asistenții nu pot confirma note.
+
+## Înainte să începeți
+
+- Ați revizuit toate câmpurile obligatorii (marcate cu *).
+- Ați confirmat sau respins fiecare medicament.
+
+Vedeți [Revizuirea schiței](/documentatie/consultatia/revizuirea-schitei).
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Verificați că nu mai aveți nimic de rezolvat">
+    Dacă vedeți mesajul cu câmpuri obligatorii nerezolvate sau medicamente neconfirmate, rezolvați-le întâi.
+  </Pas>
+  <Pas titlu="Confirmați nota">
+    Apăsați <Buton>Confirmă nota</Buton>, în dreapta sus, deasupra câmpurilor.
+  </Pas>
+</Pasi>
+
+<Ecran id="consultatia/semnare" alt="Bara de sus a revizuirii, cu numărul de câmpuri revizuite și butonul Confirmă nota">
+  <Marcaj tinta="mesaj-nerezolvate" nr={1} eticheta="Ce mai trebuie rezolvat înainte de confirmare." />
+  <Sageata tinta="buton-confirma-nota" eticheta="2. Confirmă nota" pozitie="jos" />
+</Ecran>
+
+## Ce se întâmplă după
+
+- Apare mesajul „Nota a fost confirmată și semnată.”
+- Nota devine definitivă și doar pentru citire. Consultația are statusul **Confirmată** și apare în **Istoric vizite**.
+- Diagnosticele intră în **Fișa medicală**, iar medicamentele confirmate devin rețeta consultației. Vedeți [Rețeta](/documentatie/documente/reteta).
+- Se deschide dialogul pentru follow-up. Vedeți [Follow-up](/documentatie/consultatia/follow-up).
+- De acum puteți emite documente din această consultație. Vedeți [Emiterea unui document](/documentatie/documente/emite-document).
+
+<Nota tip="important" titlu="O notă confirmată nu se mai modifică">
+Verificați nota înainte să o confirmați. După confirmare, conținutul ei nu se mai poate schimba.
+</Nota>
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Butonul Confirmă nota este inactiv.">
+    Mai aveți câmpuri obligatorii nerezolvate sau medicamente neconfirmate. Mesajul de sub bara de sus vă spune câte.
+  </Intrebare>
+  <Intrebare intrebare="Apare „Nota nu a fost confirmată — reîncercați.”">
+    Conexiunea s-a întrerupt. Deciziile dumneavoastră sunt salvate. Apăsați din nou <Buton>Confirmă nota</Buton>.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Revizuirea schiței](/documentatie/consultatia/revizuirea-schitei)
+- [Follow-up](/documentatie/consultatia/follow-up)
+- [Emiterea unui document](/documentatie/documente/emite-document)

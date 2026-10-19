@@ -1,0 +1,60 @@
+---
+title: Anularea unei programări
+description: Cum anulați o programare și ce se întâmplă după.
+routes: ["/appointments"]
+---
+
+Aflați cum anulați o programare când pacientul nu mai vine.
+
+## Pentru cine
+
+<Rol>Recepționer</Rol> <Rol>Asistent</Rol> <Rol>Medic</Rol>
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți programarea">
+    Apăsați pe cardul programării în calendar.
+  </Pas>
+  <Pas titlu="Apăsați Anulează programarea">
+    Apăsați <Buton secundar>Anulează programarea</Buton>, jos în dreapta. Butonul își schimbă textul în „Sigur anulați?”.
+  </Pas>
+  <Pas titlu="Confirmați anularea">
+    Apăsați din nou pe <Buton secundar>Sigur anulați?</Buton>. Apare mesajul „Programarea a fost anulată.”
+  </Pas>
+</Pasi>
+
+<Ecran id="programari/anulare" alt="Dialogul unei programări, după prima apăsare pe Anulează programarea">
+  <Sageata tinta="buton-anuleaza" eticheta="3. Apăsați încă o dată: Sigur anulați?" pozitie="sus" />
+  <Zona tinta="dialog" />
+</Ecran>
+
+<Nota tip="info">
+  V-ați răzgândit după prima apăsare? Închideți fereastra. Programarea rămâne neschimbată.
+</Nota>
+
+## Ce se întâmplă după
+
+- Programarea primește statusul **Anulat** și dispare din calendar. Intervalul devine liber.
+- Programarea anulată nu mai intră în contorul de programări.
+- Pacientul **nu** primește automat un mesaj de anulare. Anunțați-l dumneavoastră.
+
+<Nota tip="atentie">
+  Anularea nu se poate face înapoi din calendar. Dacă ați anulat din greșeală, faceți o [programare nouă](/documentatie/programari/programare-noua).
+</Nota>
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Nu văd butonul Anulează programarea.">
+    Programările **Finalizat** și **Neprezentat** nu au butoane. O consultație finalizată nu se poate anula.
+  </Intrebare>
+  <Intrebare intrebare="Pacientul a anulat singur. Trebuie să fac ceva?">
+    Nu. Când pacientul anulează pe WhatsApp sau la telefon, programarea dispare singură din calendar. Vedeți [Mesajele pe WhatsApp](/documentatie/comunicare-cu-pacientii/whatsapp).
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Mutarea unei programări](/documentatie/programari/mutare)
+- [Statusuri și culori](/documentatie/programari/statusuri)

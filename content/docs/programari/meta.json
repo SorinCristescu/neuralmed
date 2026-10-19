@@ -8,6 +8,13 @@
     "admin"
   ],
   "pages": [
-    "confirmare"
+    "calendarul",
+    "programare-noua",
+    "confirmare",
+    "mutare",
+    "anulare",
+    "neprezentat",
+    "statusuri",
+    "canale"
   ]
 }

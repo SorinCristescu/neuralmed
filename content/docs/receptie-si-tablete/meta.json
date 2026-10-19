@@ -1,0 +1,14 @@
+{
+  "title": "Recepție și tablete",
+  "icon": "Tablet",
+  "audience": [
+    "receptie",
+    "asistent",
+    "admin"
+  ],
+  "pages": [
+    "sarcinile-zilei",
+    "tableta-la-receptie",
+    "colectare-consimtaminte"
+  ]
+}

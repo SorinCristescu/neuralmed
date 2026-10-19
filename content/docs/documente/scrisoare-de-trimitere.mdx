@@ -1,0 +1,75 @@
+---
+title: Scrisoarea de trimitere
+description: Cum trimiteți pacientul la un coleg, cu o scrisoare redactată din nota confirmată.
+routes: ["/patients/[id]"]
+---
+
+Aflați cum pregătiți o scrisoare de trimitere către un specialist, un medic sau o clinică.
+
+## Pentru cine
+
+<Rol>Medic</Rol>
+
+## Înainte să începeți
+
+Nota consultației este confirmată. Secțiunea **Scrisoare de trimitere** apare doar pe o consultație confirmată după revizuire.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți consultația confirmată">
+    În fișa pacientului, apăsați **Istoric vizite**, apoi consultația dorită.
+  </Pas>
+  <Pas titlu="Scrieți destinatarul">
+    În secțiunea **Scrisoare de trimitere**, completați **Către (specialitate / medic / clinică)**, de exemplu „Cardiologie — Spitalul Județean”.
+  </Pas>
+  <Pas titlu="Generați schița">
+    Apăsați <Buton>Generează schița</Buton>. AI-ul redactează textul folosind doar nota confirmată.
+  </Pas>
+  <Pas titlu="Citiți și corectați textul">
+    Textul apare într-o casetă editabilă. Corectați tot ce este nevoie. Textul confirmat este al dumneavoastră.
+  </Pas>
+  <Pas titlu="Confirmați scrisoarea">
+    Apăsați <Buton>Confirm scrisoarea</Buton>. Dacă vă răzgândiți, apăsați <Buton secundar>Renunță</Buton>.
+  </Pas>
+</Pasi>
+
+<Ecran id="documente/scrisoare-trimitere" alt="Secțiunea Scrisoare de trimitere, cu destinatarul și butonul Generează schița">
+  <Marcaj tinta="camp-destinatar" nr={2} eticheta="Către cine trimiteți pacientul." />
+  <Sageata tinta="buton-genereaza-schita" eticheta="3. Generează schița" pozitie="sus" />
+</Ecran>
+
+<Ecran id="documente/trimitere-text" alt="Textul scrisorii de trimitere, editabil, cu butonul Confirm scrisoarea">
+  <Marcaj tinta="text-scrisoare" nr={4} eticheta="Textul scrisorii — editați-l înainte de confirmare." />
+  <Sageata tinta="buton-confirm-scrisoarea" eticheta="5. Confirm scrisoarea" pozitie="sus" />
+</Ecran>
+
+<Nota tip="important" titlu="AI-ul doar redactează">
+Schița folosește doar informațiile din nota confirmată și nu ar trebui să inventeze constatări. Citiți totuși fiecare frază. Nimic nu pleacă neconfirmat.
+</Nota>
+
+## Ce se întâmplă după
+
+- Apare mesajul „Scrisoarea a fost confirmată.”
+- Scrisoarea apare în listă, cu linkul **Descarcă PDF**. Datele pacientului se adaugă în antet, pe PDF.
+- Scrisoarea este păstrată și în tabul **Documente** al pacientului.
+- O schiță generată, dar neconfirmată, apare în listă cu mențiunea **schiță neconfirmată** și nu are PDF.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Butonul Generează schița este inactiv.">
+    Scrieți cel puțin două caractere la destinatar.
+  </Intrebare>
+  <Intrebare intrebare="Butonul Confirm scrisoarea este inactiv.">
+    Textul scrisorii este prea scurt. Completați-l.
+  </Intrebare>
+  <Intrebare intrebare="Am nevoie de biletul de trimitere CNAS.">
+    Biletul de trimitere către specialist (formularul CNAS) nu poate fi emis încă din NeuralMed, pentru că macheta oficială nu este publicată. Vedeți [Alte documente](/documentatie/documente/alte-documente).
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Emiterea unui document](/documentatie/documente/emite-document)
+- [Arhiva documentelor](/documentatie/documente/arhiva-documentelor)

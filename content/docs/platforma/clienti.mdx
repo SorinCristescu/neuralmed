@@ -1,0 +1,78 @@
+---
+title: Clienți
+description: Lista cabinetelor, fișa fiecărui cabinet și pornirea recepției AI.
+routes: ["/platform/clients", "/platform/clients/[practiceId]"]
+---
+
+Aflați cum găsiți un cabinet client, cum îi vedeți membrii și cum îi porniți recepția AI.
+
+## Pentru cine
+
+Super-admin, <Rol>Vânzări</Rol> și <Rol>Financiar</Rol>.
+
+## Lista cabinetelor
+
+Apăsați <Meniu>Clienți</Meniu>. Tabelul are câte un rând pe cabinet:
+
+- **Status** — pasul de configurare la care a ajuns cabinetul (de exemplu **Echipă** sau **Activ**);
+- **Nume** și specialitatea;
+- **Contact** — emailul sau telefonul cabinetului;
+- **Oraș** și județ;
+- **Membri** — câte persoane are cabinetul.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți fișa cabinetului">
+    În <Meniu>Clienți</Meniu>, apăsați săgeata de la capătul rândului.
+  </Pas>
+  <Pas titlu="Verificați datele">
+    Sus vedeți **Specialitate**, **Abonament**, **Email contact**, **Telefon contact** și **Adresă**. Jos, lista **Membri**, cu funcția clinică și cine este administrator.
+  </Pas>
+  <Pas titlu="Alocați numărul de recepție">
+    În blocul **Recepție AI**, apăsați <Buton>1. Alocă număr Twilio</Buton>. Numărul alocat apare lângă titlu.
+  </Pas>
+  <Pas titlu="Confirmați redirecționarea">
+    După ce cabinetul a redirecționat linia lui spre acest număr și ați verificat că apelurile ajung, apăsați <Buton secundar>2. Marchează redirecționarea verificată</Buton>.
+  </Pas>
+  <Pas titlu="Porniți recepția AI">
+    Apăsați <Buton>3. Pornește recepția AI</Buton>. Eticheta devine **Activă**.
+  </Pas>
+</Pasi>
+
+<Ecran id="platforma/clienti" alt="Lista cabinetelor client">
+  <Sageata tinta="detalii" eticheta="1. Deschideți fișa cabinetului" pozitie="stanga" />
+</Ecran>
+
+<Ecran id="platforma/client-receptie-ai" alt="Fișa unui cabinet, cu blocul Recepție AI">
+  <Marcaj tinta="date" nr={2} eticheta="Datele cabinetului." />
+  <Marcaj tinta="pas-1" nr={3} eticheta="Alocă numărul de recepție." />
+  <Marcaj tinta="pas-2" nr={4} eticheta="Marchează redirecționarea verificată." />
+  <Marcaj tinta="pas-3" nr={5} eticheta="Pornește recepția AI." />
+  <Zona tinta="membri" />
+</Ecran>
+
+## Ce se întâmplă după
+
+- Pașii merg doar în ordine. Nu puteți marca redirecționarea fără un număr alocat.
+- Recepția AI se poate opri oricând cu <Buton secundar>3. Oprește recepția AI</Buton>.
+- Verificarea redirecționării se poate retrage cu <Buton secundar>2. Retrage verificarea</Buton>.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Nu văd meniul Clienți.">
+    Rolul <Rol>Marketing</Rol> nu are acces la clienți. Cereți unui super-admin să vă schimbe rolul.
+  </Intrebare>
+  <Intrebare intrebare="Butonul de alocare a numărului este gri.">
+    Cabinetul are deja un număr alocat. Un cabinet primește un singur număr.
+  </Intrebare>
+  <Intrebare intrebare="Pot schimba datele cabinetului de aici?">
+    Nu. Fișa este doar pentru citire. Datele le modifică administratorul cabinetului, din aplicația cabinetului.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Facturare și Financiar](/documentatie/platforma/facturare-si-financiar)
+- [Utilizatori](/documentatie/platforma/utilizatori)

@@ -60,17 +60,7 @@ export function Ecran({
   children?: React.ReactNode;
 }) {
   const shot = SHOTS[id];
-  if (!shot) {
-    // Not captured yet: a visible placeholder, never a crash. docs:lint fails
-    // on it, so it cannot reach main unnoticed.
-    return (
-      <figure className="not-prose my-6 grid place-items-center border border-dashed border-border-muted bg-surface-card px-6 py-12 text-center">
-        <p className="font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
-          Captură de ecran în lucru · {id}
-        </p>
-      </figure>
-    );
-  }
+  if (!shot) return <EcranInLucru alt={alt} legenda={legenda}>{children}</EcranInLucru>;
 
   const annotations: Annotation[] = [];
   React.Children.forEach(children, (child) => {
@@ -214,6 +204,58 @@ export function Ecran({
                 <span>{m.props.eticheta}</span>
               </span>
             ))}
+        </figcaption>
+      ) : null}
+    </figure>
+  );
+}
+
+// Not captured yet (planned shot, scripts/docs/ecrane): a framed placeholder
+// that still tells the reader what the screen shows and where to click, from
+// the same annotations the capture will draw. docs:lint counts these.
+function EcranInLucru({
+  alt,
+  legenda,
+  children,
+}: {
+  alt: string;
+  legenda?: string;
+  children?: React.ReactNode;
+}) {
+  const notes: { nr: string; text: string }[] = [];
+  React.Children.forEach(children, (child) => {
+    if (!React.isValidElement(child)) return;
+    if (child.type === Marcaj) {
+      const p = child.props as MarcajProps;
+      if (p.eticheta) notes.push({ nr: String(p.nr), text: p.eticheta });
+    } else if (child.type === Sageata) {
+      const p = child.props as SageataProps;
+      notes.push({ nr: "→", text: p.eticheta });
+    }
+  });
+  return (
+    <figure className="not-prose my-6 grid gap-0 border border-dashed border-border-muted bg-surface-card">
+      <div className="grid gap-2 px-5 py-6">
+        <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
+          Captură de ecran în pregătire
+        </p>
+        <p className="text-sm text-foreground">{alt}</p>
+        {notes.length > 0 ? (
+          <ul className="grid gap-1.5 pt-1">
+            {notes.map((n, i) => (
+              <li key={i} className="flex items-start gap-2 text-sm text-muted-foreground">
+                <span className="flex h-5 min-w-5 shrink-0 items-center justify-center bg-primary px-1 font-mono text-[11px] font-bold text-white">
+                  {n.nr}
+                </span>
+                <span>{n.text}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+      {legenda ? (
+        <figcaption className="border-t border-dashed border-border-muted px-5 py-2 text-sm text-muted-foreground">
+          {legenda}
         </figcaption>
       ) : null}
     </figure>

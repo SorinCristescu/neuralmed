@@ -1,0 +1,113 @@
+---
+title: Tableta la recepție
+description: Cum înregistrați o tabletă pentru sala de așteptare și cum o predați unui pacient.
+routes: ["/kiosk", "/dashboard"]
+---
+
+Aflați cum îi dați unui pacient o tabletă, ca să-și completeze la cabinet formularele care îi lipsesc.
+
+## Pentru cine
+
+<Rol>Recepționer</Rol> <Rol>Asistent</Rol> pentru predarea tabletei. <Rol>Administrator</Rol> pentru înregistrarea tabletei, o singură dată.
+
+## Înainte să începeți
+
+- O tabletă (sau orice dispozitiv cu browser) pentru sala de așteptare.
+- Tableta trebuie înregistrată o singură dată de un administrator. Vedeți pașii de mai jos.
+
+## Pași
+
+<Taburi items={["Înregistrarea tabletei (o dată)", "Predarea tabletei (zilnic)"]}>
+  <Tab value="Înregistrarea tabletei (o dată)">
+    <Pasi>
+      <Pas titlu="Deschideți setările recepției">
+        Pe calculator, mergeți la <Meniu>Organizație › Recepție</Meniu> și găsiți **Tablete la cabinet**.
+      </Pas>
+      <Pas titlu="Dați un nume tabletei">
+        Completați **Nume dispozitiv**, de exemplu „Tabletă recepție”, și apăsați <Buton>Înregistrează</Buton>.
+      </Pas>
+      <Pas titlu="Notați codul">
+        Se deschide fereastra **Cod de asociere**. Codul apare **o singură dată**. Notați-l, apoi apăsați <Buton>Am notat codul</Buton>.
+      </Pas>
+      <Pas titlu="Configurați tableta">
+        Pe tabletă, deschideți browserul la adresa aplicației, urmată de **/kiosk**. Pe ecranul **Configurare dispozitiv**, introduceți codul la **Cod dispozitiv** și apăsați <Buton>Configurează</Buton>.
+      </Pas>
+      <Pas titlu="Verificați">
+        Tableta arată „Pregătit” și „Predați tableta unui pacient de la recepție.” Lăsați-o pe această pagină.
+      </Pas>
+    </Pasi>
+
+    <Ecran id="receptie-si-tablete/inregistrare-tableta" alt="Organizație, fila Recepție: cardul Tablete la cabinet">
+      <Marcaj tinta="sectiune" nr={1} eticheta="Tablete la cabinet" />
+      <Marcaj tinta="nume" nr={2} eticheta="Nume dispozitiv" />
+      <Sageata tinta="buton-inregistreaza" eticheta="2. Înregistrează" pozitie="jos" />
+    </Ecran>
+  </Tab>
+  <Tab value="Predarea tabletei (zilnic)">
+    <Pasi>
+      <Pas titlu="Găsiți pacientul">
+        Deschideți <Meniu>Azi</Meniu>. În **Formulare de completat**, apăsați <Buton>Vezi formularele</Buton> lângă pacientul sosit.
+      </Pas>
+      <Pas titlu="Verificați identitatea">
+        Asigurați-vă că persoana din fața dumneavoastră este pacientul din fereastră. Tableta îi va arăta formularele lui.
+      </Pas>
+      <Pas titlu="Alegeți tableta">
+        Jos, la „Pacientul e la cabinet?”, deschideți lista **Predă o tabletă** și alegeți tableta.
+      </Pas>
+      <Pas titlu="Predați">
+        Apăsați <Buton>Predă</Buton>. Apare mesajul „Tableta a fost predată pacientului.” Dați tableta pacientului.
+      </Pas>
+    </Pasi>
+
+    <Ecran id="receptie-si-tablete/predare-tableta" alt="Fereastra cu formularele unui pacient și predarea tabletei">
+      <Marcaj tinta="lista" nr={2} eticheta="Formularele pacientului și motivul pentru fiecare." />
+      <Marcaj tinta="selector-tableta" nr={3} eticheta="Alegeți tableta." />
+      <Sageata tinta="buton-preda" eticheta="4. Predă" pozitie="sus" />
+    </Ecran>
+  </Tab>
+</Taburi>
+
+## Ce vede pacientul pe tabletă
+
+- Titlul **Formularele dumneavoastră** și doar formularele predate de dumneavoastră.
+- Lângă fiecare formular, butonul **Completează**. Formularele se deschid pe rând.
+- La un consimțământ scrie că se semnează personal și butonul este **Sunt de acord**. La celelalte formulare, butonul este **Trimite**.
+- În colț, timpul rămas, de exemplu „~25 min”.
+- Jos: „Când terminați, înapoiați tableta recepției.”
+
+## Ce se întâmplă după
+
+- Fiecare formular trimis se trece imediat ca **Completat** în fereastra pacientului. Un consimțământ semnat pe tabletă apare și în fișa pacientului.
+- Sesiunea durează cel mult **30 de minute**.
+- Dacă nimeni nu atinge tableta **5 minute**, ea se blochează: „Sesiune blocată”. Pe ecran nu rămâne niciun nume.
+- Când predați tableta următorului pacient, sesiunea anterioară se închide singură.
+- Tableta nu păstrează nimic din datele pacientului după sesiune.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Tableta arată „Sesiune blocată”.">
+    Pacientul nu a atins tableta 5 minute. Predați-o din nou, din <Buton>Vezi formularele</Buton>. Formularele deja trimise rămân salvate.
+  </Intrebare>
+  <Intrebare intrebare="În listă scrie „Niciun dispozitiv înregistrat”.">
+    Cabinetul nu are încă o tabletă înregistrată. Cereți unui administrator să o înregistreze.
+  </Intrebare>
+  <Intrebare intrebare="Lângă tabletă scrie „în uz”.">
+    Tableta este la alt pacient. Dacă o predați, sesiunea celuilalt pacient se închide.
+  </Intrebare>
+  <Intrebare intrebare="Am pierdut codul de asociere.">
+    Codul nu se mai poate afișa. Înregistrați tableta din nou, cu <Buton>Înregistrează</Buton>, și folosiți codul nou.
+  </Intrebare>
+  <Intrebare intrebare="O tabletă s-a pierdut.">
+    Un administrator apasă <Buton>Revocă</Buton> lângă tabletă, în **Tablete la cabinet**. Tableta nu mai poate fi folosită, iar sesiunea deschisă pe ea se închide imediat.
+  </Intrebare>
+  <Intrebare intrebare="Nu găsesc pacientul în Formulare de completat.">
+    Lista arată doar pacienții de azi care mai au formulare de completat. Dacă pacientul este **Gata**, nu are nevoie de tabletă.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Colectarea consimțămintelor](/documentatie/receptie-si-tablete/colectare-consimtaminte)
+- [Sarcinile zilei](/documentatie/receptie-si-tablete/sarcinile-zilei)
+- [Tablete și calculatoare](/documentatie/configurare-cabinet/tablete-si-calculatoare)

@@ -1,0 +1,60 @@
+---
+title: Facturare și Financiar
+description: Abonamentele cabinetelor și cifrele financiare ale platformei.
+routes: ["/platform/billing", "/platform/financial"]
+---
+
+Aflați unde vedeți abonamentul fiecărui cabinet și cum merge platforma financiar.
+
+## Pentru cine
+
+Super-admin și <Rol>Financiar</Rol>.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți abonamentele">
+    Apăsați <Meniu>Facturare</Meniu>. Fiecare rând este un cabinet: planul, starea abonamentului și câți medici are.
+  </Pas>
+  <Pas titlu="Citiți starea">
+    Starea poate fi **activ**, **în probă**, **plată restantă**, **grație (doar citire)** sau **fără abonament**. În perioada de grație vedeți și data până la care durează.
+  </Pas>
+  <Pas titlu="Modificați abonamentul în Stripe">
+    Apăsați **Stripe ↗** la capătul rândului. Schimbările se fac în Stripe și apar aici automat.
+  </Pas>
+  <Pas titlu="Vedeți cifrele financiare">
+    Apăsați <Meniu>Financiar</Meniu>.
+  </Pas>
+</Pasi>
+
+<Ecran id="platforma/facturare" alt="Lista abonamentelor clienților">
+  <Marcaj tinta="meniu" nr={1} eticheta="Meniul Facturare." />
+  <Sageata tinta="stripe" eticheta="3. Deschideți clientul în Stripe" pozitie="stanga" />
+</Ecran>
+
+## Ce vedeți în Financiar
+
+- **MRR estimat (preț de listă, fără locuri suplimentare)** — venitul lunar estimat, în EUR. Este o estimare, nu suma încasată.
+- **Renunțări (90 de zile)** — câte cabinete au renunțat.
+- **Mix planuri** — câte cabinete sunt pe fiecare plan și în fiecare stare.
+- **Facturi emise de cabinete (volum de utilizare, 6 luni)** — câte facturi au emis cabinetele către pacienți și valoarea lor, în RON.
+
+## Ce se întâmplă după
+
+Ambele ecrane sunt doar pentru citire. Nimic nu se modifică din NeuralMed.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Am schimbat abonamentul în Stripe, dar aici apare vechea stare.">
+    Stripe trimite schimbarea în câteva momente. Reîncărcați pagina.
+  </Intrebare>
+  <Intrebare intrebare="Un cabinet nu are legătura Stripe.">
+    Cabinetul nu are încă un client creat în Stripe, de obicei pentru că nu are abonament.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Clienți](/documentatie/platforma/clienti)
+- [Rapoarte și Setări](/documentatie/platforma/rapoarte-si-setari)

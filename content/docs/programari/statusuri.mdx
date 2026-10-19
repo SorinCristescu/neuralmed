@@ -1,0 +1,53 @@
+---
+title: Statusuri și culori
+description: Ce înseamnă fiecare status și fiecare culoare din calendar.
+routes: ["/appointments"]
+---
+
+Aflați să citiți dintr-o privire starea fiecărei programări.
+
+## Pentru cine
+
+<Rol>Recepționer</Rol> <Rol>Asistent</Rol> <Rol>Medic</Rol>
+
+## Statusurile
+
+Statusul apare în fereastra programării, sub numele pacientului, și în vederea **Agendă**.
+
+| Status | Culoare în calendar | Ce înseamnă | Cine îl schimbă |
+|---|---|---|---|
+| **Programat** | albastru | Programarea este făcută, dar nu a fost confirmată. | Apare la orice programare nouă. |
+| **Confirmat** | verde | Pacientul a confirmat sau este la cabinet. | Recepția, cu <Buton>Confirmă</Buton>. |
+| **Finalizat** | gri | Consultația a avut loc. | Automat, când medicul finalizează consultația. |
+| **Neprezentat** | portocaliu | Ora a trecut fără confirmare și pacientul nu a venit. | Automat, la cel mult 5 minute după ora de început. |
+| **Anulat** | nu apare | Programarea a fost anulată. | Recepția sau pacientul (pe WhatsApp ori la telefon). |
+
+<Nota tip="info">
+  Pe pagina <Meniu>Azi</Meniu>, statusul **Finalizat** apare scris „Încheiat”. Este același lucru.
+</Nota>
+
+## Alertele de culoare
+
+Peste culoarea statusului pot apărea două alerte:
+
+| Ce vedeți | Când | Ce faceți |
+|---|---|---|
+| Cardul clipește **portocaliu–roșu** | Programare **Programat** care începe în cel mult 30 de minute. | Sunați pacientul și apăsați <Buton>Confirmă</Buton>. |
+| Cardul are **margine portocalie** | Ora a trecut fără confirmare, sau programarea este **Neprezentat**. | Nimic. Vedeți [Pacient neprezentat](/documentatie/programari/neprezentat). |
+
+## Stilul cardurilor
+
+Din preferințele calendarului (butonul cu rotițe) alegeți cum se arată culoarea:
+
+- **Punct**: card simplu, cu un punct colorat.
+- **Colorat**: tot cardul are culoarea statusului.
+- **Mixt**: card colorat, cu punct.
+
+## Pictograma canalului
+
+Pe fiecare card, în dreapta numelui, o pictogramă mică arată de unde a venit programarea. Vedeți [De unde vin programările](/documentatie/programari/canale).
+
+## Vezi și
+
+- [Confirmarea unei programări](/documentatie/programari/confirmare)
+- [Calendarul](/documentatie/programari/calendarul)

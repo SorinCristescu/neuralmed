@@ -1,41 +1,57 @@
 ---
 title: Confirmarea unei programări
 description: Ce faceți când o programare neconfirmată începe în curând.
-routes: [/appointments]
+routes: ["/appointments"]
 ---
 
 Aflați cum confirmați o programare, ca pacientul să nu fie trecut la „Neprezentat”.
+
+## Pentru cine
+
+<Rol>Recepționer</Rol> <Rol>Asistent</Rol> <Rol>Medic</Rol>
 
 ## Când apare alerta
 
 Cu **30 de minute** înainte de ora programării, o programare care nu a fost confirmată începe să clipească între portocaliu și roșu. Este semnalul să sunați pacientul.
 
-Dacă ora a trecut și pacientul nu a fost confirmat, cardul rămâne doar cu marginea portocalie.
+Dacă ora a trecut și pacientul nu a fost confirmat, cardul nu mai clipește și rămâne doar cu marginea portocalie.
 
 ## Pași
 
 <Pasi>
   <Pas titlu="Deschideți programarea">
-    Apăsați pe cardul care clipește în calendar.
+    Apăsați pe cardul care clipește în calendar. Sus în fereastră apare mesajul „Programare neconfirmată care începe în curând — sunați pacientul pentru confirmare.”
   </Pas>
   <Pas titlu="Sunați pacientul">
-    Numărul pacientului apare în dialog. Apăsați pe el ca să sunați direct de pe telefon.
+    Numărul pacientului apare la **Telefon pacient**. Pe telefon sau tabletă, apăsați pe el ca să sunați direct.
   </Pas>
   <Pas titlu="Confirmați">
-    Dacă pacientul confirmă sau este deja la recepție, apăsați <Buton>Confirmă</Buton>. Alerta se oprește, iar statusul devine **Confirmat**.
+    Dacă pacientul confirmă sau este deja la recepție, apăsați <Buton>Confirmă</Buton>, jos în stânga. Apare mesajul „Programarea a fost confirmată.”
   </Pas>
 </Pasi>
 
+<Ecran id="programari/confirmare" alt="Dialogul unei programări neconfirmate, cu butonul Confirmă">
+  <Marcaj tinta="banner-alerta" nr={1} eticheta="Mesajul de alertă: programarea începe în curând." />
+  <Marcaj tinta="telefon-pacient" nr={2} eticheta="Numărul pacientului — apăsați ca să sunați." />
+  <Sageata tinta="buton-confirma" eticheta="3. Apăsați Confirmă" pozitie="sus" />
+</Ecran>
 
 ## Ce se întâmplă după
 
-- Cardul nu mai clipește și primește culoarea programărilor confirmate.
-- Dacă pacientul nu confirmă și ora trece, programarea devine automat **Neprezentat**, iar butoanele dispar din dialog.
+- Statusul devine **Confirmat**, iar cardul devine verde și nu mai clipește.
+- O programare confirmată nu mai trece la „Neprezentat”, chiar dacă pacientul întârzie.
+- Dacă nimeni nu confirmă și ora trece, programarea devine automat **Neprezentat**. Vedeți [Pacient neprezentat](/documentatie/programari/neprezentat).
+
+<Nota tip="important">
+  Doar butonul <Buton>Confirmă</Buton> schimbă statusul în **Confirmat**. Dacă pacientul răspunde „da” la reamintirea de pe WhatsApp, statusul nu se schimbă singur. Confirmați dumneavoastră programarea.
+</Nota>
 
 ## Alte acțiuni din același dialog
 
-- <Buton secundar>Anulează programarea</Buton> anulează programarea. Vi se cere o a doua apăsare, ca să nu anulați din greșeală.
-- <Buton>Mută</Buton> deschide alegerea unei alte zile și ore.
+- <Buton secundar>Anulează programarea</Buton> anulează programarea. Vi se cere o a doua apăsare, ca să nu anulați din greșeală. Vedeți [Anularea unei programări](/documentatie/programari/anulare).
+- <Buton>Mută</Buton> deschide alegerea altei zile, altei ore sau a altui medic. Vedeți [Mutarea unei programări](/documentatie/programari/mutare).
+
+## Probleme frecvente
 
 <Intrebari>
   <Intrebare intrebare="Nu văd butonul Confirmă.">
@@ -44,4 +60,12 @@ Dacă ora a trecut și pacientul nu a fost confirmat, cardul rămâne doar cu ma
   <Intrebare intrebare="Pacientul a venit, dar programarea a trecut la Neprezentat.">
     Programarea trece automat la „Neprezentat” când ora a trecut fără confirmare. Dacă medicul începe consultația pentru acest pacient, programarea se finalizează normal.
   </Intrebare>
+  <Intrebare intrebare="Cardul nu clipește, deși programarea nu e confirmată.">
+    Alerta pornește doar cu 30 de minute înainte de ora programării. Dacă pe calculator este activată opțiunea de reducere a animațiilor, cardul se colorează în roșu fără să clipească.
+  </Intrebare>
 </Intrebari>
+
+## Vezi și
+
+- [Statusuri și culori](/documentatie/programari/statusuri)
+- [Mesajele pe WhatsApp](/documentatie/comunicare-cu-pacientii/whatsapp)

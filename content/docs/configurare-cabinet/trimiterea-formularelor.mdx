@@ -1,0 +1,75 @@
+---
+title: Trimiterea formularelor
+description: Ce formulare primește pacientul înainte de consultație, pe ce canal și când.
+routes: ["/account"]
+---
+
+Alegeți ce formulare primește pacientul automat după programare, pe ce canal și când i se reamintește.
+
+## Pentru cine
+
+<Rol>Administrator</Rol>.
+
+## Cum funcționează
+
+Pacientul primește un link personal cu formularele de completat înainte de consultație. Ce nu apucă să completeze online completează la cabinet, pe tabletă.
+
+Sunt trei tipuri de formulare:
+
+| Tip | Ce conține |
+|---|---|
+| **Consimțăminte** | Obligatorii înainte de prima consultație. Se trimit întotdeauna: alegeți doar momentul și canalul. |
+| **Chestionar pre-consultație** | Întrebările pe care medicul le vede completate înainte de consultație. |
+| **Documente administrative** | Adeverințe, formulare de cabinet și alte documente ne-clinice. |
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți fila Recepție">
+    Apăsați <Meniu>Organizație › Recepție</Meniu> și găsiți **Trimiterea formularelor**.
+  </Pas>
+  <Pas titlu="Porniți sau opriți fiecare tip">
+    Folosiți comutatorul din dreptul tipului. **Consimțăminte** este marcat **Obligatoriu** și nu se poate opri.
+  </Pas>
+  <Pas titlu="Alegeți canalele">
+    La **Canale**, apăsați **WhatsApp**, **Email** sau ambele. Rămâne cel puțin un canal.
+  </Pas>
+  <Pas titlu="Alegeți momentele">
+    Completați **La câte ore după programare** se trimite linkul și **Reamintire cu ore înainte** de consultație.
+  </Pas>
+  <Pas titlu="Alegeți cât rămâne valabil linkul">
+    Completați **Linkul expiră după (zile)**.
+  </Pas>
+</Pasi>
+
+<Ecran id="configurare-cabinet/trimiterea-formularelor" alt="Secțiunea Trimiterea formularelor, din fila Recepție">
+  <Zona tinta="sectiune" />
+  <Marcaj tinta="canale" nr={3} eticheta="Canalele de trimitere." />
+  <Marcaj tinta="expirare" nr={5} eticheta="Valabilitatea linkului." />
+</Ecran>
+
+<Nota tip="info">
+Nu există buton de salvare: fiecare modificare se salvează imediat. Apare mesajul „Setările au fost salvate.”
+</Nota>
+
+## Ce se întâmplă după
+
+- Pacienții programați primesc linkul după regulile alese.
+- Pe pagina <Meniu>Azi</Meniu>, recepția vede la **Formulare de completat** cine nu a terminat.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Primesc „Păstrați cel puțin un canal.”">
+    Un tip de formular are nevoie de cel puțin un canal. Ca să nu mai trimiteți acel tip, opriți comutatorul lui.
+  </Intrebare>
+  <Intrebare intrebare="Nu văd secțiunea Trimiterea formularelor.">
+    Secțiunea apare doar administratorilor.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Tablete și calculatoare](/documentatie/configurare-cabinet/tablete-si-calculatoare)
+- [Pagina Azi](/documentatie/primii-pasi/pagina-azi)
+- [Formulare](/documentatie/formulare)

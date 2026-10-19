@@ -1,0 +1,75 @@
+---
+title: Mutarea unei programări
+description: Cum mutați o programare la altă zi, altă oră sau la alt medic.
+routes: ["/appointments"]
+---
+
+Aflați cum mutați o programare când pacientul cere altă oră.
+
+## Pentru cine
+
+<Rol>Recepționer</Rol> <Rol>Asistent</Rol> <Rol>Medic</Rol>
+
+## Pași
+
+<Taburi items={["Din fereastră", "Prin tragere"]}>
+  <Tab value="Din fereastră">
+    <Pasi>
+      <Pas titlu="Deschideți programarea">
+        Apăsați pe cardul programării în calendar.
+      </Pas>
+      <Pas titlu="Apăsați Mută">
+        Apăsați <Buton>Mută</Buton>, jos în dreapta. Se deschide fereastra **Mută programarea**, cu numele pacientului.
+      </Pas>
+      <Pas titlu="Alegeți noua dată și oră">
+        Schimbați **Data** și **Ora**. Ora se alege din 15 în 15 minute.
+      </Pas>
+      <Pas titlu="Schimbați medicul (opțional)">
+        Câmpul **Medic** apare doar dacă în cabinet există un alt medic cu aceeași specialitate.
+      </Pas>
+      <Pas titlu="Salvați">
+        Apăsați <Buton>Mută</Buton> din fereastră. Apare mesajul „Programarea a fost mutată.”
+      </Pas>
+    </Pasi>
+  </Tab>
+  <Tab value="Prin tragere">
+    <Pasi>
+      <Pas titlu="Prindeți cardul">
+        Țineți apăsat pe card și trageți-l. O simplă apăsare deschide fereastra, nu mută cardul.
+      </Pas>
+      <Pas titlu="Lăsați-l în locul nou">
+        În vederile **Zi** și **Săptămână**, lăsați cardul pe ora dorită. În vederea **Lună**, lăsați-l pe ziua dorită: ora rămâne aceeași.
+      </Pas>
+    </Pasi>
+  </Tab>
+</Taburi>
+
+<Ecran id="programari/mutare" alt="Fereastra Mută programarea">
+  <Marcaj tinta="data" nr={3} eticheta="Data și ora noi." />
+  <Marcaj tinta="medic" nr={4} eticheta="Alt medic, cu aceeași specialitate (opțional)." />
+  <Sageata tinta="buton-muta" eticheta="5. Apăsați Mută" pozitie="sus" />
+</Ecran>
+
+## Ce se întâmplă după
+
+- Programarea păstrează durata și statusul. O programare **Confirmat** rămâne confirmată.
+- Pacientul **nu** primește automat un mesaj despre mutare. Anunțați-l dumneavoastră.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Apare „Medicul are deja o programare în acest interval.”">
+    Ora nouă se suprapune cu altă programare a medicului. Mesajul arată câteva intervale libere („Libere: …”). Alegeți unul dintre ele. Dacă ați tras cardul, el revine singur la locul inițial.
+  </Intrebare>
+  <Intrebare intrebare="Nu pot trage un card și nu văd butonul Mută.">
+    Programările **Finalizat** și **Neprezentat** nu se mai pot muta. Ele rămân în calendar ca istoric.
+  </Intrebare>
+  <Intrebare intrebare="Nu văd câmpul Medic.">
+    Câmpul apare doar dacă alt medic din cabinet are aceeași specialitate ca medicul programării.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Anularea unei programări](/documentatie/programari/anulare)
+- [Calendarul](/documentatie/programari/calendarul)

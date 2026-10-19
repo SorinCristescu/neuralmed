@@ -1,0 +1,125 @@
+---
+title: Șabloane
+description: Biblioteca de formulare comună tuturor cabinetelor — creare, editare, publicare și modificări impuse legal.
+routes: ["/platform/templates", "/platform/templates/[id]"]
+---
+
+Aflați cum creați și publicați un șablon pe care toate cabinetele îl pot prelua.
+
+## Pentru cine
+
+Doar super-admin.
+
+## Cum funcționează biblioteca
+
+- Ce publicați în <Meniu>Șabloane</Meniu> apare la toate cabinetele în **Formulare › Formular nou › Din șablon**.
+- Un cabinet care a preluat șablonul primește fiecare versiune nouă ca **actualizare**. Cabinetul alege dacă o preia sau își păstrează versiunea.
+- Excepție: o versiune marcată **Modificare impusă legal** nu mai lasă cabinetului de ales. Cabinetul vede **Actualizare obligatorie**, iar schimbarea se consemnează în jurnalul lui de modificări.
+
+Șabloanele sunt grupate pe tipuri: **Note medicale**, **Consimțăminte**, **Documente medicale**, **Chestionare pre-consultație**, **Follow-up** și **Documente administrative**. Fiecare are eticheta **Publicat** sau **Nepublicat**.
+
+## Înainte să începeți
+
+Pregătiți conținutul formularului: câmpurile, textul consimțământului sau documentul pe care îl va produce.
+
+## Pași: un șablon nou
+
+<Pasi>
+  <Pas titlu="Deschideți dialogul">
+    În <Meniu>Șabloane</Meniu>, apăsați <Buton>Șablon nou</Buton>.
+  </Pas>
+  <Pas titlu="Alegeți tipul">
+    La **Tip** alegeți, de exemplu, **Consimțământ** sau **Document medical**. Pentru un document medical alegeți și **Documentul produs**.
+  </Pas>
+  <Pas titlu="Dați-i un nume">
+    Completați **Nume**, de exemplu „Scrisoare medicală (Anexa 43)”.
+  </Pas>
+  <Pas titlu="Creați-l">
+    Apăsați <Buton>Creează și deschide</Buton>. Șablonul se creează nepublicat și se deschide în editor.
+  </Pas>
+</Pasi>
+
+<Ecran id="platforma/sablon-nou" alt="Dialogul Șablon nou">
+  <Marcaj tinta="tip" nr={2} eticheta="Tipul șablonului." />
+  <Marcaj tinta="document" nr={2} eticheta="Documentul produs (doar pentru Document medical)." />
+  <Marcaj tinta="nume" nr={3} eticheta="Numele văzut de cabinete." />
+  <Sageata tinta="creeaza" eticheta="4. Creează și deschide" pozitie="sus" />
+</Ecran>
+
+## Pași: editarea
+
+Editorul este același pe care îl folosesc cabinetele în **Formulare**.
+
+<Pasi>
+  <Pas titlu="Adăugați câmpuri">
+    Apăsați <Buton secundar>Adaugă secțiune</Buton>. Se deschide paleta **Câmpuri**. Trageți câmpurile în **Secțiuni formular**.
+  </Pas>
+  <Pas titlu="Setați fiecare câmp">
+    Apăsați pe un câmp. Modificați-l în tabul **Proprietăți**.
+  </Pas>
+  <Pas titlu="Verificați cum arată">
+    Deschideți tabul **Previzualizare**.
+  </Pas>
+</Pasi>
+
+Fiecare modificare se salvează singură, ca ciornă. Sus vedeți **Se salvează…**, apoi **✓ Salvat**. Ciorna nu ajunge la cabinete până nu o publicați.
+
+<Ecran id="platforma/editor-sablon" alt="Editorul unui șablon">
+  <Marcaj tinta="adauga-sectiune" nr={1} eticheta="Deschide paleta de câmpuri." />
+  <Marcaj tinta="sectiuni" nr={1} eticheta="Câmpurile formularului, în ordine." />
+  <Marcaj tinta="proprietati" nr={2} eticheta="Setările câmpului ales." />
+  <Marcaj tinta="previzualizare" nr={3} eticheta="Formularul, așa cum îl vede cabinetul." />
+  <Sageata tinta="publica" eticheta="Publică" pozitie="jos" />
+</Ecran>
+
+## Pași: publicarea
+
+<Pasi>
+  <Pas titlu="Deschideți publicarea">
+    Apăsați <Buton>Publică</Buton>.
+  </Pas>
+  <Pas titlu="Scrieți ce s-a schimbat">
+    Completați **Ce s-a schimbat (pentru cabinete)**. Cabinetele citesc această notă înainte să aleagă.
+  </Pas>
+  <Pas titlu="Doar pentru schimbări cerute de lege">
+    Bifați **Modificare impusă legal** numai când legea obligă schimbarea. Ea se aplică în copiile tuturor cabinetelor, fără acordul lor.
+  </Pas>
+  <Pas titlu="Confirmați">
+    Apăsați butonul cu numărul versiunii, de exemplu **Publică v2**.
+  </Pas>
+</Pasi>
+
+<Ecran id="platforma/publicare-sablon" alt="Dialogul de publicare a unui șablon">
+  <Marcaj tinta="nota" nr={2} eticheta="Nota pentru cabinete." />
+  <Marcaj tinta="impusa-legal" nr={3} eticheta="Bifa pentru modificări impuse legal." />
+  <Sageata tinta="confirma" eticheta="4. Publicați versiunea" pozitie="sus" />
+</Ecran>
+
+<Nota tip="important" titlu="Bifa „Modificare impusă legal”">
+Bifa nu rămâne pusă pentru versiunea următoare. Fiecare publicare decide separat.
+</Nota>
+
+## Ce se întâmplă după
+
+- O versiune publicată nu mai poate fi modificată. Modificările următoare creează versiunea următoare.
+- Câmpurile unei versiuni publicate își păstrează identificatorul, pentru că formularele completate le folosesc.
+- Un șablon nou devine vizibil la cabinete după prima publicare.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Publicarea a fost refuzată.">
+    Formularul are greșeli. Ele apar cu roșu, deasupra listei și la câmpurile în cauză. Corectați-le și publicați din nou.
+  </Intrebare>
+  <Intrebare intrebare="Lângă titlu scrie „nepublicat”.">
+    Șablonul nu a fost publicat niciodată. Cabinetele nu îl văd încă.
+  </Intrebare>
+  <Intrebare intrebare="Ce este tabul Formulare din Baze de date?">
+    Este o listă tehnică a acelorași șabloane, cu editare directă a schemei. Pentru lucrul obișnuit folosiți <Meniu>Șabloane</Meniu>.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Baze de date](/documentatie/platforma/baze-de-date)
+- [Actualizări din biblioteca platformei](/documentatie/formulare/actualizari-din-biblioteca)

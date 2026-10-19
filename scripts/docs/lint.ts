@@ -1,6 +1,9 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
+import { icons } from "lucide-react";
+import { parse as parseYaml } from "yaml";
+
 import { readDocs } from "./content";
 import { COVERAGE_IGNORE } from "./coverage-ignore";
 import { imagePath, readRegistry, ROOT } from "./engine";
@@ -37,24 +40,78 @@ const appSource = sourceFiles(join(ROOT, "src"))
 const docs = readDocs();
 const registry = readRegistry();
 
+// 0. frontmatter is valid YAML with a title (the build fails otherwise, with
+//    a far less readable error)
+for (const doc of docs) {
+  const src = readFileSync(join(ROOT, "content", "docs", doc.file), "utf8");
+  const fm = src.match(/^---\n([\s\S]*?)\n---/)?.[1];
+  if (fm === undefined) {
+    errors.push(`${doc.file}: lipsește frontmatter-ul (---)`);
+    continue;
+  }
+  try {
+    const data = parseYaml(fm) as { title?: unknown } | null;
+    if (!data || typeof data.title !== "string" || !data.title.trim()) errors.push(`${doc.file}: lipsește title`);
+  } catch (err) {
+    errors.push(`${doc.file}: frontmatter invalid — ${(err as Error).message.split("\n")[0]}`);
+  }
+}
+
+// 0b. icons resolve (the tree silently drops an unknown or legacy-alias name)
+function metaFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) return metaFiles(full);
+    return name === "meta.json" ? [full] : [];
+  });
+}
+const iconOf = (file: string): string | undefined => {
+  const src = readFileSync(file, "utf8");
+  return file.endsWith(".json")
+    ? (JSON.parse(src) as { icon?: string }).icon
+    : src.match(/^---\n[\s\S]*?^icon:\s*["']?([\w-]+)["']?\s*$/m)?.[1];
+};
+for (const file of [
+  ...metaFiles(join(ROOT, "content", "docs")),
+  ...docs.map((d) => join(ROOT, "content", "docs", d.file)),
+]) {
+  const icon = iconOf(file);
+  if (icon && !(icon in icons)) {
+    errors.push(`${relative(ROOT, file)}: iconița „${icon}” nu există în lucide (folosiți numele actual, de ex. ChartColumn)`);
+  }
+}
+
 // 1. screenshots and targets
+const defs = new Map(SHOTS.map((d) => [d.id, d]));
+let pending = 0;
 for (const doc of docs) {
   for (const e of doc.ecrane) {
     if (!e.id) {
       errors.push(`${doc.file}: <Ecran> fără id`);
       continue;
     }
+    const def = defs.get(e.id);
+    if (!def) {
+      errors.push(`${doc.file}: captura „${e.id}” nu este definită în scripts/docs/ecrane/`);
+      continue;
+    }
+    for (const t of e.tinte) {
+      if (!def.targets[t]) {
+        errors.push(`${doc.file}: captura „${e.id}” nu are ținta „${t}” (are: ${Object.keys(def.targets).join(", ")})`);
+      }
+    }
     const shot = registry[e.id];
     if (!shot) {
-      errors.push(`${doc.file}: captura „${e.id}” nu există. Definiți-o în scripts/docs/shots.ts și rulați npm run docs:capture ${e.id}`);
+      if (def.planned) pending++;
+      else errors.push(`${doc.file}: captura „${e.id}” nu a fost făcută. Rulați npm run docs:capture ${e.id}`);
       continue;
     }
     for (const theme of shot.themes) {
       if (!existsSync(imagePath(e.id, theme))) errors.push(`${doc.file}: lipsește imaginea ${relative(ROOT, imagePath(e.id, theme))}`);
     }
     for (const t of e.tinte) {
-      if (!shot.targets[t]) {
-        errors.push(`${doc.file}: captura „${e.id}” nu are ținta „${t}” (are: ${Object.keys(shot.targets).join(", ")})`);
+      if (def.targets[t] && !shot.targets[t]) {
+        errors.push(`${doc.file}: ținta „${t}” a capturii „${e.id}” nu a fost înregistrată — rulați npm run docs:capture ${e.id}`);
       }
     }
   }
@@ -66,6 +123,16 @@ for (const doc of docs) {
     if (!appSource.includes(label)) {
       errors.push(`pagina ${doc.file} citează «${label}», care nu mai există în aplicație`);
     }
+  }
+}
+
+// 2b. links between docs pages lead somewhere
+const docUrls = new Set(docs.map((d) => d.url));
+for (const doc of docs) {
+  const src = readFileSync(join(ROOT, "content", "docs", doc.file), "utf8");
+  for (const m of src.matchAll(/(?:\]\(|href=")(\/documentatie[^)"#\s]*)/g)) {
+    const url = m[1].replace(/\/$/, "");
+    if (!docUrls.has(url)) errors.push(`${doc.file}: linkul ${url} nu duce la nicio pagină`);
   }
 }
 
@@ -113,4 +180,6 @@ if (errors.length || (strict && warnings.length)) {
   console.log(`\ndocs:lint: ${errors.length} erori, ${warnings.length} avertismente.`);
   process.exit(1);
 }
-console.log(`\ndocs:lint: OK — ${docs.length} pagini, ${warnings.length} ecrane încă nedocumentate.`);
+console.log(
+  `\ndocs:lint: OK — ${docs.length} pagini, ${pending} capturi planificate (încă fără imagine), ${warnings.length} ecrane încă nedocumentate.`,
+);

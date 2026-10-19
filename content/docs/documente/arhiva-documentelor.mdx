@@ -1,0 +1,44 @@
+---
+title: Arhiva documentelor
+description: Unde găsiți documentele emise și cum verificați că un document nu a fost modificat.
+routes: ["/patients/[id]"]
+---
+
+Aflați unde sunt păstrate documentele emise pentru un pacient.
+
+## Pentru cine
+
+<Rol>Medic</Rol>
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți fișa pacientului">
+    Din <Meniu>Pacienți</Meniu>, apăsați pe rândul pacientului.
+  </Pas>
+  <Pas titlu="Alegeți tabul Documente">
+    Vedeți toate documentele emise de cabinet pentru acest pacient.
+  </Pas>
+</Pasi>
+
+<Ecran id="pacienti/documente" alt="Tabul Documente, cu lista documentelor emise">
+  <Marcaj tinta="tab-documente" nr={2} eticheta="Tabul Documente." />
+  <Zona tinta="lista-documente" />
+</Ecran>
+
+## Ce se păstrează
+
+- Fiecare document emis, ca PDF: scrisori medicale, scrisori de trimitere, adeverințe și celelalte documente.
+- Pentru fiecare: numele, data și ora emiterii, mărimea.
+- O amprentă digitală (SHA-256). Primele caractere apar în dreapta rândului. Cu ea puteți dovedi că un document este exact cel emis, nemodificat.
+
+## Reguli
+
+- Un document emis nu se modifică. Pentru o corectură, emiteți un document nou.
+- Buletinele de analize încărcate nu apar aici, ci în tabul **Analize**.
+- Rețetele apar în tabul **Tratamente**, iar pacientul le descarcă din portal.
+
+## Vezi și
+
+- [Documentele pacientului](/documentatie/pacienti/documente-pacient)
+- [Emiterea unui document](/documentatie/documente/emite-document)

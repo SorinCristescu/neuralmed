@@ -1,0 +1,90 @@
+---
+title: Baze de date
+description: Nomenclatorul de medicamente, catalogul de analize, vocile asistentului și anomaliile de sincronizare.
+routes: ["/platform/databases", "/platform/databases/anomalies"]
+---
+
+Aflați cum țineți la zi datele de referință pe care le folosesc toate cabinetele.
+
+## Pentru cine
+
+Doar super-admin.
+
+## Cele patru taburi
+
+Apăsați <Meniu>Baze de date</Meniu>. Pagina se deschide pe tabul **Medicamente**.
+
+| Tab | Ce conține |
+|---|---|
+| **Formulare** | **Formulare implicite** — lista tehnică a șabloanelor din bibliotecă. |
+| **Lab** | **Catalog analize** — analizele Synevo și MedLife, cu preț și categorie. |
+| **Medicamente** | **Nomenclator ANMDMR** — toate medicamentele autorizate. |
+| **Voci** | Vocile pe care medicii le pot alege pentru asistentul AI. |
+
+## Pași: sincronizarea nomenclatorului
+
+<Pasi>
+  <Pas titlu="Deschideți tabul Medicamente">
+    Lângă **Nomenclator ANMDMR** vedeți data ultimei sincronizări.
+  </Pas>
+  <Pas titlu="Porniți sincronizarea">
+    Apăsați <Buton>Re-sincronizează</Buton>. Apare mesajul „Sincronizare pornită.”
+  </Pas>
+  <Pas titlu="Rezolvați anomaliile">
+    Dacă apare legătura **⚠ … anomalii → rezolvă**, apăsați pe ea. Sincronizarea așteaptă decizia dumneavoastră.
+  </Pas>
+</Pasi>
+
+<Ecran id="platforma/baze-de-date" alt="Baze de date, tabul Medicamente">
+  <Marcaj tinta="tab-medicamente" nr={1} eticheta="Tabul Medicamente." />
+  <Sageata tinta="resincronizeaza" eticheta="2. Apăsați Re-sincronizează" pozitie="jos" />
+  <Marcaj tinta="anomalii" nr={3} eticheta="Legătura spre anomaliile deschise." />
+</Ecran>
+
+## Pași: o anomalie de sincronizare
+
+O anomalie oprește aplicarea întregii sincronizări până decideți. Regula: în caz de dubiu, nu aplicați.
+
+<Pasi>
+  <Pas titlu="Citiți explicația">
+    Deasupra listei, fiecare tip de anomalie are o explicație (de exemplu **Schimbare de status** sau **Scădere număr rânduri**) și ce trebuie verificat.
+  </Pas>
+  <Pas titlu="Acceptați schimbarea">
+    Dacă schimbarea este reală (verificată la ANMDMR), apăsați <Buton>Aplică snapshotul</Buton>.
+  </Pas>
+  <Pas titlu="Sau respingeți-o">
+    Dacă pare o eroare a fișierului sursă, apăsați <Buton secundar>Respinge</Buton>.
+  </Pas>
+</Pasi>
+
+<Ecran id="platforma/anomalii" alt="Lista anomaliilor de sincronizare">
+  <Marcaj tinta="explicatie" nr={1} eticheta="Ce înseamnă Aplică și Respinge." />
+  <Sageata tinta="aplica" eticheta="2. Aplică snapshotul" pozitie="jos" />
+  <Sageata tinta="respinge" eticheta="3. Respinge" pozitie="jos" />
+</Ecran>
+
+## Analize și voci
+
+- **Lab**: apăsați <Buton>Sincronizează tot</Buton> pentru ambele laboratoare, sau doar **Synevo** ori **MedLife**.
+- **Voci**: completați **Nume**, **ElevenLabs voice id**, **Gen** și **Descriere**, apoi apăsați <Buton>Adaugă</Buton>. Coloana **Utilizatori** arată câți medici folosesc fiecare voce. O voce se scoate cu <Buton>Elimină vocea</Buton>, după confirmare.
+
+## Ce se întâmplă după
+
+- Medicamentele și analizele noi apar în căutările din cabinete după ce sincronizarea se termină.
+- O anomalie rezolvată dispare din listă și din cifra **Anomalii deschise** de pe pagina **Azi**.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Lângă nomenclator scrie „ultima rulare: eșuat”.">
+    Ultima sincronizare nu s-a terminat. Apăsați din nou <Buton>Re-sincronizează</Buton>. Dacă se repetă, verificați anomaliile.
+  </Intrebare>
+  <Intrebare intrebare="La o anomalie lipsește butonul Aplică snapshotul.">
+    Butonul apare doar când sincronizarea a pregătit un set de date de aplicat. Altfel anomalia se poate doar respinge, după ce sursa este corectată.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Șabloane](/documentatie/platforma/sabloane)
+- [Azi](/documentatie/platforma/azi)

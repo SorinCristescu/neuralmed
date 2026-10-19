@@ -1,0 +1,84 @@
+---
+title: Programare nouă
+description: Cum programați un pacient din calendar, la recepție sau la telefon.
+routes: ["/appointments"]
+---
+
+Aflați cum faceți o programare pentru un pacient nou sau pentru unul care există deja în cabinet.
+
+## Pentru cine
+
+<Rol>Recepționer</Rol> <Rol>Asistent</Rol> <Rol>Medic</Rol>
+
+## Înainte să începeți
+
+- Cabinetul trebuie să aibă cel puțin un **tip de vizită** activ și un medic cu aceeași specialitate. Vedeți [Program și tipuri de vizită](/documentatie/configurare-cabinet/program-si-tipuri-de-vizita).
+- Aveți nevoie de numele și telefonul pacientului.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți fereastra">
+    Apăsați <Buton>Programare nouă</Buton>, sus în dreapta. Sau apăsați direct pe un interval liber din vederea Zi ori Săptămână: data și ora se completează singure.
+  </Pas>
+  <Pas titlu="Scrieți numele pacientului">
+    Completați **Nume pacient**.
+  </Pas>
+  <Pas titlu="Scrieți telefonul">
+    Completați **Telefon**. Dacă pacientul există deja în cabinet, aplicația îl regăsește după acest număr. Dacă nu, îl creează.
+  </Pas>
+  <Pas titlu="Alegeți tipul de vizită">
+    În **Tip de vizită**, fiecare opțiune are și durata, de exemplu „Consultație · 30 min”.
+  </Pas>
+  <Pas titlu="Alegeți medicul">
+    **Medic** arată doar medicii cu specialitatea tipului de vizită ales. Dacă ați filtrat calendarul după un medic, el este deja ales.
+  </Pas>
+  <Pas titlu="Alegeți data și ora">
+    Completați **Data** și **Ora**. Ora se alege din 15 în 15 minute.
+  </Pas>
+  <Pas titlu="Salvați">
+    Apăsați <Buton>Programează</Buton>. Apare mesajul „Programarea a fost creată.”, iar cardul apare în calendar.
+  </Pas>
+</Pasi>
+
+<Ecran id="programari/programare-noua" alt="Fereastra Programare nouă, cu toate câmpurile">
+  <Marcaj tinta="nume" nr={2} eticheta="Nume pacient" />
+  <Marcaj tinta="telefon" nr={3} eticheta="Telefon — după el regăsim pacientul existent." />
+  <Marcaj tinta="tip-vizita" nr={4} eticheta="Tip de vizită, cu durata." />
+  <Marcaj tinta="medic" nr={5} eticheta="Medic — doar cei cu specialitatea potrivită." />
+  <Marcaj tinta="data" nr={6} eticheta="Data și ora." />
+  <Sageata tinta="buton-programeaza" eticheta="7. Apăsați Programează" pozitie="sus" />
+</Ecran>
+
+## Ce se întâmplă după
+
+- Programarea are statusul **Programat** și canalul **Recepție**.
+- Aplicația stabilește singură ce formulare are pacientul de completat (de exemplu consimțămintele, la prima vizită). Pacientul le primește printr-un link, după regulile cabinetului. Vedeți [Formulare trimise pacientului](/documentatie/comunicare-cu-pacientii/formulare-trimise-pacientului).
+- Dacă cabinetul are WhatsApp activ, pacientul primește reamintiri cu 24 de ore și cu 2 ore înainte. Vedeți [Mesajele pe WhatsApp](/documentatie/comunicare-cu-pacientii/whatsapp).
+- Cu 30 de minute înainte, dacă programarea nu a fost confirmată, cardul începe să clipească. Vedeți [Confirmarea unei programări](/documentatie/programari/confirmare).
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Apare mesajul „Completați pacientul, tipul de vizită, medicul și ora.”">
+    Un câmp este gol. Toate câmpurile sunt obligatorii, inclusiv telefonul.
+  </Intrebare>
+  <Intrebare intrebare="Apare „Intervalul tocmai a fost ocupat.”">
+    Medicul are deja o programare la acea oră. Mesajul arată și câteva intervale libere („Libere: …”). Alegeți unul dintre ele și apăsați din nou <Buton>Programează</Buton>.
+  </Intrebare>
+  <Intrebare intrebare="Apare „Nu se poate programa în trecut.”">
+    Data sau ora aleasă a trecut deja. Verificați ziua și ora.
+  </Intrebare>
+  <Intrebare intrebare="Lista de medici este goală.">
+    Sub listă scrie „Niciun medic cu specialitatea …”. Niciun medic din cabinet nu are specialitatea tipului de vizită. Alegeți alt tip de vizită sau cereți administratorului să corecteze specialitatea medicului.
+  </Intrebare>
+  <Intrebare intrebare="Pacientul primește un mesaj de confirmare pe WhatsApp?">
+    Nu, nu la programările făcute de recepție. Mesajul de confirmare pleacă doar când pacientul se programează singur, pe WhatsApp sau la telefon. Reamintirile pleacă însă pentru toate programările.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Calendarul](/documentatie/programari/calendarul)
+- [Mutarea unei programări](/documentatie/programari/mutare)
+- [De unde vin programările](/documentatie/programari/canale)

@@ -1,0 +1,50 @@
+---
+title: Tendințe pe 6 luni
+description: Tabloul de bord cu evoluția programărilor, veniturilor și orelor rezervate în ultimele 6 luni.
+routes: ["/reports/dashboard"]
+---
+
+Vedeți, lună de lună, cum evoluează cabinetul în ultimele 6 luni.
+
+## Pentru cine
+
+<Rol>Administrator</Rol> <Rol>Medic</Rol> <Rol>Asistent</Rol>.
+
+## Înainte să începeți
+
+Pagina **Tendințe pe ultimele 6 luni** nu are încă un link în meniu. O deschideți scriind în bara browserului adresa NeuralMed urmată de /reports/dashboard.
+
+## Ce conține pagina
+
+<Pasi>
+  <Pas titlu="Programări și neprezentări">
+    Barele pline arată programările din fiecare lună. Barele galbene arată neprezentările.
+  </Pas>
+  <Pas titlu="Venituri facturate pe lună">
+    Valoarea facturilor emise în fiecare lună. Dedesubt: **Total emis** și **Încasat**. Doar administratorii și medicii văd această parte.
+  </Pas>
+  <Pas titlu="Ore rezervate per medic">
+    Pentru fiecare medic: numărul de programări și orele rezervate în perioada curentă.
+  </Pas>
+</Pasi>
+
+<Ecran id="rapoarte/tendinte" alt="Tendințe pe ultimele 6 luni: programări, venituri și ore rezervate">
+  <Marcaj tinta="programari" nr={1} eticheta="Programări și neprezentări." />
+  <Marcaj tinta="venituri" nr={2} eticheta="Venituri facturate pe lună." />
+  <Marcaj tinta="ore" nr={3} eticheta="Ore rezervate per medic." />
+</Ecran>
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Văd „Niciun medic cu program definit.”">
+    Medicii nu au program salvat. Vedeți [Program și tipuri de vizită](/documentatie/configurare-cabinet/program-si-tipuri-de-vizita).
+  </Intrebare>
+  <Intrebare intrebare="Vreau detalii pe zile.">
+    Folosiți [Activitatea cabinetului](/documentatie/rapoarte/activitatea-cabinetului), cu perioada și filtrele dorite.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Activitatea cabinetului](/documentatie/rapoarte/activitatea-cabinetului)

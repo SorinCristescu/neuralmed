@@ -1,0 +1,72 @@
+---
+title: Chestionarul pre-consultație
+description: Unde vedeți răspunsurile pacientului din chestionarul completat înainte de vizită.
+routes: ["/patients/[id]"]
+audience: [medic]
+---
+
+Aflați unde citiți răspunsurile pacientului înainte să porniți înregistrarea.
+
+## Pentru cine
+
+<Rol>Medic</Rol>
+
+## Înainte să începeți
+
+Pacientul a completat chestionarul pre-consultație (fișa de preconsultație) pentru programarea de azi. Cum ajunge chestionarul la pacient este descris în secțiunea [Comunicare cu pacienții](/documentatie/comunicare-cu-pacientii).
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Începeți consultația">
+    Apăsați <Buton>Începe consultația</Buton>, alegeți tipul de vizită și apăsați <Buton>Pornește captura</Buton>.
+  </Pas>
+  <Pas titlu="Citiți ce a răspuns pacientul">
+    Deasupra ecranului de înregistrare apare secțiunea **Chestionar pre-consultație**, cu întrebările și răspunsurile, în ordinea în care le-a completat pacientul.
+  </Pas>
+  <Pas titlu="Citiți rezumatul consultațiilor anterioare">
+    Tot acolo, secțiunea **Pe scurt — ultimele consultații confirmate** arată diagnosticele și tratamentele din notele dumneavoastră anterioare cu acest pacient.
+  </Pas>
+  <Pas titlu="Porniți înregistrarea">
+    Când sunteți gata, apăsați <Buton>Pornește înregistrarea</Buton>.
+  </Pas>
+</Pasi>
+
+<Ecran id="consultatia/chestionar" alt="Ecranul de consultație cu secțiunile Pe scurt și Chestionar pre-consultație deasupra înregistrării">
+  <Marcaj tinta="panou-istoric" nr={3} eticheta="Pe scurt — ultimele consultații confirmate." />
+  <Marcaj tinta="panou-chestionar" nr={2} eticheta="Răspunsurile pacientului, doar pentru citire." />
+  <Sageata tinta="buton-porneste-inregistrarea" eticheta="4. Porniți înregistrarea" pozitie="sus" />
+</Ecran>
+
+## Cum citiți răspunsurile
+
+- Răspunsurile sunt doar pentru citire. Nu le puteți modifica aici.
+- Un răspuns scris liber de pacient, în locul unei opțiuni din listă, are mențiunea **(declarat liber)**.
+- Rezumatul **Pe scurt** folosește doar note confirmate, fără conținut AI nerevizuit.
+
+## Ce se întâmplă cu răspunsurile
+
+Unele răspunsuri ajung și în **Fișa medicală**, dar numai ca declarații neconfirmate:
+
+- alergiile, medicația și antecedentele declarate apar la **Declarate de pacient, neconfirmate**;
+- schimbările datelor personale sau de asigurare apar la **Propuneri de modificare**, cu mențiunea **din fișa de preconsultație**.
+
+Le confirmați sau le respingeți dumneavoastră. Vedeți [Propuneri de modificare](/documentatie/pacienti/propuneri-de-modificare).
+
+<Nota tip="atentie">
+O alergie declarată în chestionar apare imediat în alerta **Alergii cunoscute**, marcată „declarat de pacient, neconfirmat”, chiar înainte să o confirmați.
+</Nota>
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Nu văd secțiunea Chestionar pre-consultație.">
+    Pacientul nu a completat chestionarul sau nu a răspuns la nicio întrebare. Secțiunea apare doar pe ecranul de înregistrare. Nu apare la consultația fără înregistrare.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Începerea consultației](/documentatie/consultatia/inceperea-consultatiei)
+- [Propuneri de modificare](/documentatie/pacienti/propuneri-de-modificare)
+- [Fișa medicală](/documentatie/pacienti/fisa-medicala)

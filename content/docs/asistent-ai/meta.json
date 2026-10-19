@@ -1,0 +1,14 @@
+{
+  "title": "Asistent AI",
+  "icon": "Sparkles",
+  "audience": [
+    "medic"
+  ],
+  "pages": [
+    "panoul-asistentului",
+    "comenzi-vocale",
+    "raspunsuri-rostite",
+    "actiuni-cu-confirmare",
+    "setari"
+  ]
+}

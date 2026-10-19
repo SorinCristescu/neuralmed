@@ -1,0 +1,79 @@
+---
+title: Campanii
+description: Cererile de demo și evidența cabinetelor contactate pentru prospectare.
+routes: ["/platform/campaigns"]
+---
+
+Aflați cum urmăriți cererile de demo și cabinetele pe care echipa le contactează.
+
+## Pentru cine
+
+Super-admin și <Rol>Marketing</Rol>.
+
+<Nota tip="info">
+Această unealtă nu trimite nimic automat. Ea doar ține evidența contactărilor făcute de oameni și respectă registrul de opt-out.
+</Nota>
+
+## Cererile de demo
+
+Sus, lista **Cereri de demo** arată cererile venite de pe site: cabinetul, persoana de contact, emailul, telefonul și mesajul. Pentru fiecare cerere apăsați starea potrivită: **nouă**, **confirmată**, **ținută** sau **anulată**.
+
+## Pași: un cabinet țintă
+
+<Pasi>
+  <Pas titlu="Adăugați cabinetul">
+    Apăsați <Buton>Cabinet nou</Buton>. Completați **Denumire (entitate)** și **CUI** (obligatorii), apoi, dacă le aveți, specialitatea, județul, telefonul recepției și emailul cabinetului. Apăsați <Buton>Salvează</Buton>.
+  </Pas>
+  <Pas titlu="Sau importați o listă">
+    Apăsați <Buton secundar>Import CSV</Buton>. Lipiți conținutul fișierului, verificați **Sursa implicită** și apăsați <Buton>Importă</Buton>. La final vedeți câte cabinete sunt noi, actualizate sau sărite.
+  </Pas>
+  <Pas titlu="Deschideți cabinetul">
+    Cabinetele sunt grupate pe etape: **Identificat**, **Calificat**, **Contactat**, **Demo programat**, **Pilot**, **Client**, **Respins**, **Inactiv**. Apăsați pe un cabinet.
+  </Pas>
+  <Pas titlu="Mutați-l în etapa următoare">
+    În fereastra cabinetului, apăsați etapa nouă.
+  </Pas>
+  <Pas titlu="Notați contactul">
+    Alegeți tipul (**nota**, **apel**, **email**, **intalnire**, **demo**), scrieți rezumatul și apăsați <Buton>Adaugă</Buton>.
+  </Pas>
+</Pasi>
+
+<Ecran id="platforma/campanii" alt="Pagina Campanii">
+  <Sageata tinta="cabinet-nou" eticheta="1. Cabinet nou" pozitie="jos" />
+  <Marcaj tinta="import" nr={2} eticheta="Import dintr-o listă CSV." />
+  <Marcaj tinta="opt-out" nr={6} eticheta="Registrul de opt-out." />
+</Ecran>
+
+## Registrul de opt-out
+
+Când un cabinet cere să nu mai fie contactat:
+
+<Pasi>
+  <Pas titlu="Deschideți registrul">
+    Apăsați <Buton secundar>Registru opt-out</Buton>.
+  </Pas>
+  <Pas titlu="Blocați valoarea">
+    Alegeți tipul (CUI, telefon sau email), scrieți valoarea și, opțional, motivul. Apăsați <Buton>Blochează</Buton>.
+  </Pas>
+</Pasi>
+
+## Ce se întâmplă după
+
+- Registrul păstrează doar o amprentă a valorii, nu valoarea propriu-zisă. Blocarea nu se poate anula.
+- Un cabinet blocat are eticheta **opt-out**. Nu îl mai puteți trece în **Contactat** sau **Demo programat**.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Nu pot muta cabinetul în Contactat.">
+    Cabinetul este în registrul de opt-out. Mesajul de eroare explică motivul. Nu îl mai contactați.
+  </Intrebare>
+  <Intrebare intrebare="Ce coloane trebuie să aibă fișierul CSV?">
+    Antetul cerut este afișat deasupra casetei: denumire, cui, specialitate, judet, oras, adresa, telefon, email, cnas, sursa.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Clienți](/documentatie/platforma/clienti)
+- [Rapoarte și Setări](/documentatie/platforma/rapoarte-si-setari)

@@ -1,23 +1,61 @@
 ---
 title: Programări
-description: Calendarul cabinetului.
-routes: [/appointments, /schedule]
+description: Calendarul cabinetului — cum îl citiți și ce puteți face cu o programare.
+routes: ["/appointments", "/schedule"]
 ---
 
 Calendarul arată programările tuturor medicilor din cabinet. Îl deschideți din <Meniu>Programări</Meniu>.
 
-## Statusurile unei programări
+## Pentru cine
+
+<Rol>Recepționer</Rol> <Rol>Asistent</Rol> <Rol>Medic</Rol>
+
+<Nota tip="info">
+  Un cont doar de administrator nu vede calendarul. Pe ecran apare mesajul „Rolul de administrator nu are acces la calendarul programărilor.” Dacă lucrați și la recepție, cereți un rol clinic (de exemplu Recepționer).
+</Nota>
+
+## Pe scurt
+
+- Fiecare programare este un card colorat după **status**. Statusurile sunt explicate în [Statusuri și culori](/documentatie/programari/statusuri).
+- Apăsați pe un card ca să vedeți detaliile, să confirmați, să mutați sau să anulați programarea.
+- Apăsați pe un interval liber din calendar ca să faceți o programare nouă.
+- Programările vin și singure: pe WhatsApp sau prin agentul telefonic. Vedeți [De unde vin programările](/documentatie/programari/canale).
+
+## Statusurile pe scurt
 
 | Status | Ce înseamnă |
 |---|---|
-| **Programat** | Programarea este făcută, dar pacientul nu a confirmat încă. |
-| **Confirmat** | Pacientul a confirmat sau a ajuns la recepție. |
+| **Programat** | Programarea este făcută, dar nu a fost confirmată. |
+| **Confirmat** | Recepția a confirmat programarea (la telefon sau pacientul este la cabinet). |
 | **Finalizat** | Consultația a avut loc. |
-| **Neprezentat** | Ora a trecut și pacientul nu a venit. |
-| **Anulat** | Programarea a fost anulată. |
+| **Neprezentat** | Ora a trecut fără confirmare, iar pacientul nu a venit. |
+| **Anulat** | Programarea a fost anulată și nu mai apare în calendar. |
+
+## Paginile acestei secțiuni
 
 <Carduri>
+  <Card titlu="Calendarul" href="/documentatie/programari/calendarul">
+    Vederi, navigare, filtrul de medic și contorul de programări.
+  </Card>
+  <Card titlu="Programare nouă" href="/documentatie/programari/programare-noua">
+    Cum programați un pacient nou sau existent.
+  </Card>
   <Card titlu="Confirmarea unei programări" href="/documentatie/programari/confirmare">
-    Ce faceți când o programare se colorează în roșu.
+    Ce faceți când o programare clipește în roșu.
+  </Card>
+  <Card titlu="Mutarea unei programări" href="/documentatie/programari/mutare">
+    Altă zi, altă oră sau alt medic.
+  </Card>
+  <Card titlu="Anularea unei programări" href="/documentatie/programari/anulare">
+    Cum anulați și ce se întâmplă după.
+  </Card>
+  <Card titlu="Pacient neprezentat" href="/documentatie/programari/neprezentat">
+    Ce face aplicația automat când pacientul nu vine.
+  </Card>
+  <Card titlu="Statusuri și culori" href="/documentatie/programari/statusuri">
+    Ce înseamnă fiecare culoare din calendar.
+  </Card>
+  <Card titlu="De unde vin programările" href="/documentatie/programari/canale">
+    WhatsApp, telefon, recepție și portal.
   </Card>
 </Carduri>

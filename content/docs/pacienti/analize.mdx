@@ -1,0 +1,76 @@
+---
+title: Analize
+description: Cum înregistrați rezultatele de laborator și cum încărcați buletinul de analize.
+routes: ["/patients/[id]"]
+audience: [medic]
+---
+
+Aflați cum treceți în fișă valorile unui buletin de analize și cum păstrați buletinul ca fișier.
+
+## Pentru cine
+
+<Rol>Medic</Rol>. Tabul **Analize** este vizibil doar medicului.
+
+## Înainte să începeți
+
+Aveți la îndemână buletinul de la laborator, pe hârtie sau ca PDF.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți tabul Analize">
+    În fișa pacientului, apăsați tabul **Analize**.
+  </Pas>
+  <Pas titlu="Adăugați un rezultat">
+    Apăsați <Buton secundar>Adaugă rezultat</Buton>. Căutați analiza în catalog sau scrieți-o liber.
+  </Pas>
+  <Pas titlu="Completați valorile exact ca pe buletin">
+    Completați **Laboratorul emitent**, **Data recoltării**, **Valoare (ca pe buletin)**, **Unitate** și intervalul de referință, exact cum îl dă laboratorul.
+  </Pas>
+  <Pas titlu="Salvați ca schiță">
+    Apăsați <Buton>Salvează ca schiță</Buton>. Rezultatul apare în listă, încă neconfirmat.
+  </Pas>
+  <Pas titlu="Confirmați fiecare valoare">
+    Verificați valoarea și apăsați <Buton>Confirmă valoarea</Buton>. Fiecare valoare se confirmă separat.
+  </Pas>
+</Pasi>
+
+<Ecran id="pacienti/analize" alt="Tabul Analize, cu lista de rezultate și secțiunea Documente">
+  <Marcaj tinta="tab-analize" nr={1} eticheta="Tabul Analize." />
+  <Marcaj tinta="buton-adauga-rezultat" nr={2} eticheta="Adaugă rezultat." />
+  <Marcaj tinta="buton-confirma-valoare" nr={5} eticheta="Confirmă valoarea, pentru fiecare rezultat." />
+  <Sageata tinta="optiune-whatsapp" eticheta="Opțional: anunțați pacientul" pozitie="sus" />
+  <Sageata tinta="buton-incarca-document" eticheta="Încărcați buletinul ca fișier" pozitie="jos" />
+</Ecran>
+
+## Anunțarea pacientului
+
+Deasupra listei este opțiunea „La confirmare, anunță pacientul pe WhatsApp că rezultatele sunt disponibile”. Dacă o bifați, la confirmare pacientul primește un mesaj că rezultatele sunt disponibile. Mesajul nu conține valorile.
+
+## Buletinul ca fișier
+
+În partea dreaptă, la **Documente**, apăsați <Buton secundar>Încarcă document</Buton> și alegeți PDF-ul de la laborator sau o fotografie a foii (cel mult 10 MB). Apăsați <Buton secundar>Vezi</Buton> ca să îl deschideți.
+
+Fișierul se păstrează ca atare. Valorile nu se extrag automat din el: le introduceți dumneavoastră, ca mai sus.
+
+## Ce se întâmplă după
+
+- Un rezultat confirmat are mențiunea **confirmat** și nu mai poate fi confirmat din nou.
+- Aplicația nu colorează valorile ca normale sau anormale. Interpretarea vă aparține.
+- Dacă ștergeți un buletin încărcat, valorile deja introduse rămân în fișă.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Butonul Salvează ca schiță este inactiv.">
+    Completați analiza, valoarea și laboratorul emitent. Acestea sunt obligatorii.
+  </Intrebare>
+  <Intrebare intrebare="Apare mesajul „Fișierul depășește limita de 10 MB.”">
+    Fișierul este prea mare. Scanați-l la o rezoluție mai mică sau trimiteți PDF-ul original de la laborator.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Fișa medicală](/documentatie/pacienti/fisa-medicala)
+- [Documentele pacientului](/documentatie/pacienti/documente-pacient)

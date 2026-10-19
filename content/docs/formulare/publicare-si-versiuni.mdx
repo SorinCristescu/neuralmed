@@ -1,0 +1,65 @@
+---
+title: Publicare și versiuni
+description: Cum devine un formular folosibil și ce se întâmplă cu versiunile vechi.
+routes: ["/forms/[id]"]
+---
+
+Aflați cum publicați un formular și de ce fiecare publicare creează o versiune nouă.
+
+## Pentru cine
+
+<Rol>Medic</Rol> pentru orice tip. <Rol>Administrator</Rol> pentru consimțăminte și documente administrative.
+
+## Cum funcționează versiunile
+
+- Cât timp lucrați în constructor, modificările formează o **schiță**. Schița nu este folosită nicăieri.
+- Când publicați, schița devine **versiunea 1**, **versiunea 2** și așa mai departe.
+- O versiune publicată nu se mai schimbă. Consultațiile și chestionarele completate pe ea rămân legate de ea pentru totdeauna.
+- Dacă modificați un formular deja publicat, lucrați la versiunea următoare. Până o publicați, se folosește în continuare versiunea anterioară.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Verificați formularul">
+    Deschideți tabul **Previzualizare** și parcurgeți formularul.
+  </Pas>
+  <Pas titlu="Apăsați Publică">
+    Apăsați <Buton>Publică</Buton>, sus în dreapta. Se deschide dialogul „Publicați versiunea…?”.
+  </Pas>
+  <Pas titlu="Confirmați">
+    Citiți avertismentul și apăsați butonul cu numărul versiunii, de exemplu **Publică v2**. Ca să mai verificați ceva, apăsați <Buton secundar>Anulează</Buton>.
+  </Pas>
+</Pasi>
+
+<Ecran id="formulare/publicare" alt="Dialogul de confirmare a publicării unei versiuni">
+  <Zona tinta="dialog" />
+  <Sageata tinta="buton-publica-versiunea" eticheta="3. Confirmați publicarea" pozitie="sus" />
+</Ecran>
+
+## Ce se întâmplă după
+
+- Apare mesajul „Versiunea … a fost publicată.”
+- În listă, formularul are starea **Activ** și noua versiune.
+- Formularul poate fi folosit în consultații, trimis pacienților sau ales la un tip de vizită, după tipul lui.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Apare „Formularul nu poate fi publicat — corectați câmpurile semnalate.”">
+    Unele câmpuri au probleme, de exemplu o cheie greșită sau o listă fără variante. Ele sunt marcate cu roșu în **Secțiuni formular**. Corectați-le și publicați din nou.
+  </Intrebare>
+  <Intrebare intrebare="Apare mesajul despre nucleul moștenit din biblioteca platformei.">
+    Formularul provine dintr-un șablon NeuralMed și ați slăbit unul dintre câmpurile lui de bază (l-ați șters sau i-ați scos regula de siguranță). Puteți adăuga câmpuri noi, dar nu puteți slăbi câmpurile moștenite. Refaceți câmpul și publicați din nou.
+  </Intrebare>
+  <Intrebare intrebare="Apare „Nu există o schiță de publicat”.">
+    Nu ați făcut nicio modificare de la ultima publicare. Faceți modificarea dorită, așteptați „✓ Salvat”, apoi publicați.
+  </Intrebare>
+  <Intrebare intrebare="Pot reveni la o versiune mai veche?">
+    Nu direct. Refaceți în constructor conținutul dorit și publicați-l ca versiune nouă.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Constructorul de formulare](/documentatie/formulare/constructorul)
+- [Arhivarea unui formular](/documentatie/formulare/arhivare)

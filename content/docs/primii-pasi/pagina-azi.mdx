@@ -1,0 +1,76 @@
+---
+title: Pagina Azi
+description: Ce vedeți în pagina Azi și cum o folosiți la începutul zilei.
+routes: ["/dashboard"]
+---
+
+Pagina <Meniu>Azi</Meniu> vă arată, într-un singur loc, ce aveți de făcut astăzi.
+
+## Pentru cine
+
+Toți utilizatorii. Conținutul diferă după rol:
+
+| Rol | Ce vedeți |
+|---|---|
+| <Rol>Medic</Rol> | Programările **dumneavoastră** de azi și schițele de note care așteaptă revizuirea. |
+| <Rol>Asistent</Rol> <Rol>Recepționer</Rol> <Rol>Administrator</Rol> | Programările de azi ale **tuturor** medicilor și pacienții care mai au formulare de completat. |
+
+## Ce conține pagina
+
+- **Programările de azi** — ora, pacientul și tipul consultației. Fiecare rând are statusul programării: **Programat**, **Confirmat**, **Încheiat**, **Neprezentat** sau **Anulat**. Treceți cu mouse-ul peste un rând și apare **Vezi pacient**.
+- **Coada de revizuire** (doar medicii) — schițele de note create de Scrib AI după consultații, cele mai vechi primele. Schițele apar la aproximativ 2 minute după ce închideți o consultație.
+- **Formulare de completat** (asistent, recepționer, administrator) — doar pacienții de azi care mai au formulare necompletate.
+
+Sub numele pacientului poate apărea starea formularelor:
+
+| Stare | Ce înseamnă |
+|---|---|
+| **Gata** | Toate formularele sunt completate. |
+| **În așteptare** | Pacientul le poate trimite de acasă. |
+| **La cabinet** | Un formular se completează doar la cabinet, de exemplu consimțământul de înregistrare. |
+| **Fără formulare** | Nu au fost repartizate formulare pentru această programare. |
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Verificați programările">
+    Citiți lista **Programările de azi**. Apăsați pe un rând ca să deschideți fișa pacientului.
+  </Pas>
+  <Pas titlu="Revizuiți schițele (medici)">
+    Apăsați pe o schiță din coada de revizuire. Se deschide consultația, unde verificați și confirmați nota.
+  </Pas>
+  <Pas titlu="Urmăriți formularele (recepție)">
+    La un pacient din **Formulare de completat**, apăsați <Buton secundar>Vezi formularele</Buton> ca să vedeți ce lipsește.
+  </Pas>
+</Pasi>
+
+<Ecran id="primii-pasi/azi" alt="Pagina Azi a unui medic, cu programările zilei și coada de revizuire">
+  <Marcaj tinta="programari" nr={1} eticheta="Programările de azi." />
+  <Marcaj tinta="coada" nr={2} eticheta="Schițele care așteaptă revizuirea." />
+</Ecran>
+
+<Ecran id="primii-pasi/azi-receptie" alt="Pagina Azi a recepției, cu lista Formulare de completat">
+  <Marcaj tinta="formulare" nr={3} eticheta="Pacienții cu formulare necompletate." />
+  <Sageata tinta="vezi-formularele" eticheta="Apăsați Vezi formularele" pozitie="stanga" />
+</Ecran>
+
+## Ce se întâmplă după
+
+- Când confirmați o schiță, ea dispare din coada de revizuire.
+- Când pacientul completează formularele, el dispare din **Formulare de completat**. Dacă toți sunt gata, vedeți „Toți pacienții de azi au formularele complete.”
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Văd „Nicio programare astăzi.”, dar calendarul are programări.">
+    Ca medic, vedeți doar programările dumneavoastră. Programările colegilor sunt în <Meniu>Programări</Meniu>.
+  </Intrebare>
+  <Intrebare intrebare="Nu văd coada de revizuire.">
+    Coada de revizuire a schițelor este vizibilă doar medicilor.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Programări](/documentatie/programari)
+- [Notificările](/documentatie/primii-pasi/notificari)

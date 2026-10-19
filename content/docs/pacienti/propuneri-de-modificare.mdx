@@ -1,0 +1,85 @@
+---
+title: Propuneri de modificare
+description: Cum confirmați sau respingeți ce a declarat pacientul.
+routes: ["/patients/[id]"]
+audience: [medic]
+---
+
+Aflați cum decideți asupra datelor trimise de pacient, ca fișa să rămână corectă.
+
+## Pentru cine
+
+<Rol>Medic</Rol>
+
+## De unde vin propunerile
+
+Pacientul poate trimite date despre el în două feluri:
+
+- completează **chestionarul pre-consultație** înainte de vizită;
+- își actualizează datele din portalul pacientului.
+
+Aceste date nu intră direct în fișă. Ele apar în secțiunea **De la pacient**, în partea de sus a tabului **Fișa medicală**. Există două tipuri:
+
+- **Declarate de pacient, neconfirmate** — alergii, medicație sau antecedente noi.
+- **Propuneri de modificare** — schimbări ale datelor personale sau de asigurare. Cele venite din chestionar au mențiunea **din fișa de preconsultație**.
+
+## Pași
+
+<Taburi items={["Declarație nouă", "Propunere de modificare"]}>
+  <Tab value="Declarație nouă">
+    <Pasi>
+      <Pas titlu="Verificați declarația">
+        Citiți alergia, medicamentul sau antecedentul declarat. Discutați-l cu pacientul dacă aveți dubii.
+      </Pas>
+      <Pas titlu="Confirmați">
+        Apăsați <Buton>Confirmă</Buton> în dreptul declarației. Ea devine parte din fișa medicală.
+      </Pas>
+    </Pasi>
+  </Tab>
+  <Tab value="Propunere de modificare">
+    <Pasi>
+      <Pas titlu="Citiți valorile propuse">
+        Fiecare propunere arată câmpurile pe care pacientul vrea să le schimbe, de exemplu **Adresă** sau **Casa de asigurări**.
+      </Pas>
+      <Pas titlu="Scrieți motivul">
+        Scrieți motivul în câmpul **Motiv (obligatoriu la respingere)**. La acceptare este opțional.
+      </Pas>
+      <Pas titlu="Decideți">
+        Apăsați <Buton>Acceptă</Buton> sau <Buton secundar>Respinge</Buton>.
+      </Pas>
+    </Pasi>
+  </Tab>
+</Taburi>
+
+<Ecran id="pacienti/propuneri" alt="Secțiunea De la pacient, cu o declarație neconfirmată și o propunere de modificare">
+  <Marcaj tinta="buton-confirma-declaratie" nr={1} eticheta="Confirmați o declarație nouă." />
+  <Marcaj tinta="camp-motiv" nr={2} eticheta="Motivul deciziei — obligatoriu la respingere." />
+  <Sageata tinta="buton-accepta" eticheta="Acceptă" pozitie="stanga" />
+  <Sageata tinta="buton-respinge" eticheta="Respinge" pozitie="jos" />
+</Ecran>
+
+## Ce se întâmplă după
+
+- O declarație confirmată devine parte din fișă și dispare din **De la pacient**.
+- O propunere respinsă îi trimite pacientului motivul scris de dumneavoastră.
+- O propunere acceptată consemnează doar decizia. Modificarea efectivă o faceți apoi în fișă, cu validările obișnuite (de exemplu, verificarea CNP-ului).
+
+<Nota tip="atentie">
+Până le confirmați, alergiile declarate apar deja în alerta **Alergii cunoscute**, marcate ca neconfirmate. Nu le ignorați: o alergie neconfirmată rămâne un semnal de siguranță.
+</Nota>
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Apare mesajul „Motivați respingerea — pacientul primește răspunsul.”">
+    Nu se poate respinge o propunere fără motiv. Scrieți motivul în câmpul de sub propunere, apoi apăsați din nou <Buton secundar>Respinge</Buton>.
+  </Intrebare>
+  <Intrebare intrebare="Nu văd secțiunea De la pacient.">
+    Secțiunea apare doar când există ceva de revizuit. Dacă lipsește, nu aveți declarații în așteptare.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Fișa medicală](/documentatie/pacienti/fisa-medicala)
+- [Chestionarul pre-consultație](/documentatie/consultatia/chestionar-pre-consultatie)

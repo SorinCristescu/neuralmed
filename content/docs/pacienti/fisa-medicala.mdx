@@ -1,0 +1,78 @@
+---
+title: Fișa medicală
+description: Ce conține tabul Fișa medicală și de unde vin datele din el.
+routes: ["/patients/[id]"]
+audience: [medic]
+---
+
+Aflați ce găsiți în tabul **Fișa medicală** și cum citiți fiecare secțiune.
+
+## Pentru cine
+
+<Rol>Medic</Rol>. Tabul este vizibil doar medicului. Asistenții nu îl văd.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți fișa pacientului">
+    Din <Meniu>Pacienți</Meniu>, apăsați pe rândul pacientului.
+  </Pas>
+  <Pas titlu="Alegeți tabul Fișa medicală">
+    Este primul tab și se deschide implicit.
+  </Pas>
+  <Pas titlu="Verificați întâi secțiunea De la pacient">
+    Dacă pacientul a declarat ceva nou, secțiunea **De la pacient** apare prima. Acolo confirmați sau respingeți ce a trimis. Vedeți [Propuneri de modificare](/documentatie/pacienti/propuneri-de-modificare).
+  </Pas>
+</Pasi>
+
+<Ecran id="pacienti/fisa-medicala" alt="Tabul Fișa medicală, cu secțiunile de identificare, alergii și antecedente">
+  <Marcaj tinta="tab-fisa" nr={2} eticheta="Tabul Fișa medicală." />
+  <Marcaj tinta="sectiune-identificare" nr={4} eticheta="Date de identificare și asigurare." />
+  <Marcaj tinta="sectiune-alergii" nr={5} eticheta="Alergii, cu numărul lor." />
+  <Marcaj tinta="sectiune-antecedente" nr={6} eticheta="Antecedente, grupate pe categorii." />
+</Ecran>
+
+## Secțiunile fișei
+
+| Secțiune | Ce conține |
+|---|---|
+| **Date de identificare și asigurare** | Sex, cetățenie, act de identitate, adresă, medic de familie, casa de asigurări, categorie, scutire, valabilitate și data ultimei verificări. |
+| **Alergii** | Alergenul, tipul, severitatea și reacția. |
+| **Antecedente** | Grupate pe: antecedente heredo-colaterale, personale patologice, personale fiziologice, intervenții chirurgicale, factori de risc și imunizări. Afecțiunile vindecate apar separat. |
+| **Medicație curentă** | Medicamentele confirmate, cu doză și frecvență. Medicația oprită apare separat, tăiată. |
+| **Suplimente** | Suplimentele declarate. |
+| **Diagnostice pe consultații** | Diagnosticele ICD-10 din fiecare notă confirmată, cele mai noi primele. |
+
+<Nota tip="important" titlu="Alergiile nu se ascund niciodată">
+O alergie declarată de pacient apare imediat, chiar dacă nu ați confirmat-o încă. Este marcată cu **declarat de pacient, neconfirmat**. Aceeași listă apare ca alertă **Alergii cunoscute** deasupra consultației, cât timp prescrieți.
+</Nota>
+
+## De unde vin datele
+
+- Diagnosticele vin din notele de consultație pe care le-ați confirmat.
+- Alergiile, antecedentele și medicația pot veni din chestionarul pre-consultație sau din portalul pacientului. Intră în fișă ca declarații neconfirmate, până decideți dumneavoastră.
+- Nimic din fișă nu este o sugestie AI nerevizuită.
+
+## Tabul Tratamente
+
+Tabul **Tratamente** arată medicamentele prescrise, grupate pe consultația în care au fost prescrise. Nu este o listă a ce ia pacientul acum. Pentru medicația curentă, folosiți secțiunea **Medicație curentă** din fișă.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Fișa este goală, deși pacientul a mai fost la cabinet.">
+    Diagnosticele apar după prima notă confirmată. O consultație încă în revizuire nu apare în fișă.
+  </Intrebare>
+  <Intrebare intrebare="O alergie are eticheta „declarat de pacient, neconfirmat”.">
+    Pacientul a declarat-o în chestionar sau în portal. Confirmați-o din secțiunea **De la pacient**, după ce o verificați cu pacientul.
+  </Intrebare>
+  <Intrebare intrebare="Văd o alergie tăiată, la „Infirmate de medic”.">
+    Un medic a infirmat-o. Nu mai este semnalată la prescriere, dar rămâne vizibilă, cu data și motivul.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Propuneri de modificare](/documentatie/pacienti/propuneri-de-modificare)
+- [Chestionarul pre-consultație](/documentatie/consultatia/chestionar-pre-consultatie)
+- [Analize](/documentatie/pacienti/analize)

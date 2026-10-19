@@ -1,0 +1,101 @@
+---
+title: Recepția AI
+description: Cum configurați asistentul care răspunde la telefonul cabinetului, ce poate spune și ce mesaje tratează ca urgențe.
+routes: ["/account"]
+---
+
+Configurați asistentul care preia apelurile la care recepția nu răspunde.
+
+## Pentru cine
+
+<Rol>Administrator</Rol>. Ceilalți membri văd setările, fără să le poată schimba.
+
+Răspunsul la telefon este inclus în planul **Premium**.
+
+## Cum funcționează
+
+Asistentul preia **doar** apelurile la care recepția umană nu răspunde. Numărul cabinetului rămâne la operatorul dumneavoastră. Telefonul sună câteva secunde la cabinet, apoi, dacă nu răspunde nimeni, apelul trece la asistent.
+
+Recepția AI devine **Activă** după ce echipa NeuralMed vă alocă un număr NeuralMed și confirmă redirecționarea de la operator. Până atunci, starea este **În configurare**.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți fila Recepție">
+    Apăsați <Meniu>Organizație › Recepție</Meniu>. Sus vedeți **Starea recepției AI**, **Număr NeuralMed** și **Redirecționare verificată**.
+  </Pas>
+  <Pas titlu="Completați numărul cabinetului">
+    La **Numărul cabinetului**, completați **Telefon** (numărul actual) și alegeți **Operator**: Orange, Vodafone, Digi sau Telekom.
+  </Pas>
+  <Pas titlu="Alegeți cum se prezintă asistentul">
+    Completați **Cum se prezintă asistentul**, de exemplu „Cabinetul Dr. Popescu”, și **Secunde până la redirecționare** (implicit 10).
+  </Pas>
+  <Pas titlu="Alegeți vocea">
+    La **Vocea recepției**, alegeți **Gen vocal** și **Voce**. Apăsați <Buton secundar>Ascultă vocea</Buton> ca să auziți o mostră.
+  </Pas>
+  <Pas titlu="Salvați">
+    Apăsați <Buton>Salvează</Buton>.
+  </Pas>
+  <Pas titlu="Activați redirecționarea">
+    După ce primiți numărul NeuralMed, apar **Coduri de redirecționare**. Formați-le de pe telefonul cabinetului. Primul cod este cel esențial: trimite la asistent doar apelurile la care nu răspundeți.
+  </Pas>
+</Pasi>
+
+<Ecran id="configurare-cabinet/receptie" alt="Organizație, fila Recepție, cu starea recepției AI și numărul cabinetului">
+  <Marcaj tinta="stare" nr={1} eticheta="Starea recepției AI." />
+  <Marcaj tinta="telefon" nr={2} eticheta="Numărul cabinetului." />
+  <Sageata tinta="operator" eticheta="Alegeți operatorul" pozitie="jos" />
+  <Marcaj tinta="voce" nr={4} eticheta="Ascultați vocea înainte de a salva." />
+  <Sageata tinta="salveaza" eticheta="5. Apăsați Salvează" pozitie="sus" />
+</Ecran>
+
+<Nota tip="atentie">
+Operatorul poate taxa partea redirecționată a apelului. Verificați condițiile abonamentului dumneavoastră de telefonie.
+</Nota>
+
+## Prețurile comunicate de asistent
+
+În coloana din dreapta, la **Prețuri comunicate de asistent**:
+
+1. Completați **Serviciu** și suma în **Lei**, apoi apăsați <Buton>Adaugă</Buton>.
+2. Porniți comutatorul **Asistentul poate comunica prețurile**. El se activează după ce adăugați cel puțin un preț.
+
+Cu comutatorul oprit, întrebările despre prețuri sunt îndrumate către recepție. Un preț se șterge cu <Buton secundar>Șterge</Buton>. Modificările se salvează imediat.
+
+## Cuvintele-cheie de urgență
+
+Mesajele care conțin aceste cuvinte sunt redirecționate imediat către 112 și către echipă, înaintea oricărui răspuns automat. Lista implicită acoperă urgențele comune.
+
+- Ca să adăugați un cuvânt, completați **Cuvânt sau expresie nouă** și apăsați <Buton>Adaugă</Buton>.
+- Ca să dezactivați un cuvânt din lista implicită, apăsați „×” lângă el, scrieți cuvântul pentru confirmare și apăsați <Buton>Dezactivează</Buton>. Îl puteți reactiva oricând.
+
+<Ecran id="configurare-cabinet/receptie-urgente" alt="Cuvintele-cheie de urgență și prețurile comunicate de asistent">
+  <Marcaj tinta="urgente" nr={1} eticheta="Cuvintele-cheie de urgență." />
+  <Marcaj tinta="preturi" nr={2} eticheta="Prețurile comunicate de asistent." />
+</Ecran>
+
+<Nota tip="important">
+Dezactivarea unui cuvânt implicit reduce siguranța: mesajele care îl conțin nu mai sunt tratate ca urgențe.
+</Nota>
+
+## Ce se întâmplă după
+
+- Fiecare urgență detectată apare în notificări ca **Alertă urgență — pacient redirecționat la 112**.
+- Conversațiile pe care asistentul nu le poate rezolva apar ca **Conversație WhatsApp de preluat**.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Starea rămâne În configurare.">
+    Recepția devine activă după ce primiți un număr NeuralMed și redirecționarea este confirmată. Până atunci, apelurile rămân doar la cabinet.
+  </Intrebare>
+  <Intrebare intrebare="Nu văd Codurile de redirecționare.">
+    Codurile apar doar după ce cabinetul are un număr NeuralMed alocat.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Trimiterea formularelor](/documentatie/configurare-cabinet/trimiterea-formularelor)
+- [Notificările](/documentatie/primii-pasi/notificari)
+- [Abonamentul](/documentatie/configurare-cabinet/abonament)

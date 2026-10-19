@@ -1,0 +1,55 @@
+---
+title: Pacient neprezentat
+description: Ce face aplicația singură când un pacient neconfirmat nu vine.
+routes: ["/appointments"]
+---
+
+Aflați cum marchează aplicația automat pacienții care nu s-au prezentat și ce puteți face după.
+
+## Pentru cine
+
+<Rol>Recepționer</Rol> <Rol>Asistent</Rol> <Rol>Medic</Rol>
+
+## Cum funcționează
+
+Nu trebuie să faceți nimic. Aplicația verifică programările la fiecare **5 minute**.
+
+O programare devine **Neprezentat** când sunt îndeplinite toate trei condițiile:
+
+1. Are încă statusul **Programat**, adică nu a fost confirmată.
+2. Ora de început a trecut.
+3. Medicul nu a început consultația pentru acest pacient.
+
+O programare **Confirmat** nu devine niciodată „Neprezentat”, chiar dacă pacientul întârzie.
+
+## Ce vedeți în calendar
+
+- Imediat după ora de început, cardul neconfirmat se oprește din clipit și rămâne cu **marginea portocalie**.
+- În cel mult 5 minute, statusul devine **Neprezentat**. Cardul are culoarea portocalie.
+- Dacă deschideți programarea, sus apare mesajul „Ora programării a trecut și pacientul nu s-a prezentat.” Fereastra **nu mai are butoane**: nu se mai poate confirma, muta sau anula.
+
+<Ecran id="programari/neprezentat" alt="Dialogul unei programări Neprezentat, fără butoane">
+  <Marcaj tinta="banner-alerta" nr={1} eticheta="Ora programării a trecut și pacientul nu s-a prezentat." />
+  <Zona tinta="dialog" />
+</Ecran>
+
+## Ce se întâmplă după
+
+- Programarea rămâne în calendar ca istoric. Apare și în rapoarte, la neprezentări.
+- Dacă pacientul vine totuși, medicul poate începe consultația. La finalizarea consultației, programarea devine **Finalizat**.
+- Pentru o altă zi, faceți o [programare nouă](/documentatie/programari/programare-noua).
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Pacientul a confirmat la telefon, dar a trecut la Neprezentat.">
+    Confirmarea la telefon trebuie înregistrată cu butonul <Buton>Confirmă</Buton>, înainte de ora programării. Vedeți [Confirmarea unei programări](/documentatie/programari/confirmare).
+  </Intrebare>
+  <Intrebare intrebare="Pot schimba înapoi statusul Neprezentat?">
+    Nu din calendar. Dacă pacientul a venit, începeți consultația: programarea se finalizează normal.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Statusuri și culori](/documentatie/programari/statusuri)

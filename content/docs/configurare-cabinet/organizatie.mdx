@@ -1,0 +1,58 @@
+---
+title: Datele organizației
+description: Numele, sigla, specialitatea, adresa și datele de contact ale cabinetului.
+routes: ["/account"]
+---
+
+Țineți la zi datele cabinetului: numele, sigla, specialitatea, adresa și contactul.
+
+## Pentru cine
+
+<Rol>Administrator</Rol> modifică datele. Medicii și asistenții le văd, fără să le poată schimba.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți datele organizației">
+    Apăsați <Meniu>Organizație</Meniu> în meniul din stânga. Se deschide fila **Date organizație**.
+  </Pas>
+  <Pas titlu="Schimbați sigla (opțional)">
+    Apăsați pe pătratul siglei și alegeți o imagine de cel mult 5 MB. Sigla se salvează imediat.
+  </Pas>
+  <Pas titlu="Completați datele">
+    Verificați **Numele organizației**, **Specialitatea principală**, **Telefon**, **Email**, **Oraș** și **Adresa cabinetului**. **Județ** și **Cod poștal** sunt opționale.
+  </Pas>
+  <Pas titlu="Salvați">
+    Apăsați <Buton>Salvează</Buton>. Un singur buton salvează toată fila.
+  </Pas>
+</Pasi>
+
+<Ecran id="configurare-cabinet/organizatie" alt="Organizație, fila Date organizație">
+  <Marcaj tinta="sigla" nr={2} eticheta="Apăsați pe siglă ca să o schimbați." />
+  <Marcaj tinta="nume" nr={3} eticheta="Numele organizației și datele de contact." />
+  <Sageata tinta="salveaza" eticheta="4. Apăsați Salvează" pozitie="sus" />
+</Ecran>
+
+## Ce se întâmplă după
+
+- Apare mesajul „Datele cabinetului au fost salvate.”
+- Sigla și numele apar în bara de sus, în lista cabinetelor.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Văd „De completat înainte de salvare: …”.">
+    Un câmp obligatoriu lipsește sau nu este valid. Completați câmpurile din listă și apăsați din nou <Buton>Salvează</Buton>.
+  </Intrebare>
+  <Intrebare intrebare="Câmpurile sunt gri și nu le pot modifica.">
+    Doar administratorul modifică datele organizației. Cereți-i acces sau rugați-l să facă modificarea.
+  </Intrebare>
+  <Intrebare intrebare="Butonul Salvează este gri.">
+    Nu ați schimbat nimic. Butonul devine activ când modificați un câmp.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Membri și roluri](/documentatie/configurare-cabinet/membri-si-roluri)
+- [Crearea cabinetului](/documentatie/configurare-cabinet/creare-cabinet)

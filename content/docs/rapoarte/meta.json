@@ -1,0 +1,14 @@
+{
+  "title": "Rapoarte",
+  "icon": "ChartColumn",
+  "audience": [
+    "admin",
+    "medic",
+    "asistent"
+  ],
+  "pages": [
+    "activitatea-cabinetului",
+    "tendinte",
+    "export"
+  ]
+}

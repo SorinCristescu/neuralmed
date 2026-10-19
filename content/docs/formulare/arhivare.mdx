@@ -1,0 +1,60 @@
+---
+title: Arhivarea unui formular
+description: Scoateți din uz un formular fără să pierdeți ce a fost completat cu el.
+routes: ["/forms"]
+---
+
+Aflați cum arhivați un formular de care cabinetul nu mai are nevoie.
+
+## Pentru cine
+
+<Rol>Medic</Rol> pentru orice tip. <Rol>Administrator</Rol> pentru consimțăminte și documente administrative.
+
+## Înainte să începeți
+
+Un formular ales la un tip de vizită (ca notă clinică sau chestionar pre-consult) nu poate fi arhivat. Alegeți mai întâi alt formular pentru acel tip de vizită.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Găsiți formularul">
+    În <Meniu>Formulare</Meniu>, găsiți rândul formularului.
+  </Pas>
+  <Pas titlu="Apăsați Arhivează">
+    Apăsați <Buton secundar>Arhivează</Buton>, în dreapta rândului.
+  </Pas>
+  <Pas titlu="Confirmați">
+    În dialogul „Arhivați formularul?”, apăsați <Buton>Arhivează</Buton>. Ca să renunțați, apăsați <Buton secundar>Renunță</Buton>.
+  </Pas>
+</Pasi>
+
+<Ecran id="formulare/arhivare" alt="Dialogul de confirmare a arhivării unui formular">
+  <Zona tinta="dialog" />
+  <Sageata tinta="buton-arhiveaza" eticheta="3. Confirmați arhivarea" pozitie="sus" />
+</Ecran>
+
+## Ce se întâmplă după
+
+- Formularul nu mai poate fi folosit pentru consultații sau pacienți noi.
+- Ce a fost deja completat cu el rămâne neschimbat și poate fi citit.
+- Formularul trece în secțiunea **Arhivate**, strânsă la finalul listei. Apăsați pe ea ca să o deschideți.
+- Un șablon NeuralMed al cărui formular l-ați arhivat poate fi adăugat din nou din **Formular nou**.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Apare „Formularul este folosit de tipul de vizită…”.">
+    Formularul este ales la unul sau mai multe tipuri de vizită, numite în mesaj. Alegeți alt formular pentru ele, apoi arhivați.
+  </Intrebare>
+  <Intrebare intrebare="Pot folosi din nou un formular arhivat?">
+    Da. Deschideți-l din **Arhivate**, faceți modificarea dorită și publicați-l. După publicare, redevine **Activ**.
+  </Intrebare>
+  <Intrebare intrebare="Nu văd butonul Arhivează.">
+    Butonul apare doar la formularele pe care rolul dumneavoastră le poate administra. Administratorii pot arhiva doar consimțăminte și documente administrative.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Publicare și versiuni](/documentatie/formulare/publicare-si-versiuni)
+- [Formulare](/documentatie/formulare)

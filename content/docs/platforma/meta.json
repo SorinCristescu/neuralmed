@@ -3,5 +3,15 @@
   "icon": "ShieldCheck",
   "audience": [
     "platforma"
+  ],
+  "pages": [
+    "azi",
+    "clienti",
+    "utilizatori",
+    "baze-de-date",
+    "sabloane",
+    "campanii",
+    "facturare-si-financiar",
+    "rapoarte-si-setari"
   ]
 }

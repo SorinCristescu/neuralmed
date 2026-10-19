@@ -1,0 +1,66 @@
+---
+title: Follow-up după consultație
+description: Cum programați un mesaj de urmărire pentru pacient, după ce confirmați nota.
+routes: ["/patients/[id]"]
+audience: [medic]
+---
+
+Aflați cum programați un mesaj automat de urmărire, trimis pacientului la câteva zile după consultație.
+
+## Pentru cine
+
+<Rol>Medic</Rol>
+
+## Înainte să începeți
+
+- Cabinetul are cel puțin un formular de follow-up publicat în <Meniu>Formulare</Meniu>.
+- Tocmai ați confirmat nota unei consultații înregistrate. Dialogul apare imediat după <Buton>Confirmă nota</Buton>.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Confirmați nota">
+    Apăsați <Buton>Confirmă nota</Buton>. Se deschide dialogul „Programați un follow-up?”.
+  </Pas>
+  <Pas titlu="Alegeți formularul">
+    La **Formular de follow-up**, alegeți formularul trimis pacientului.
+  </Pas>
+  <Pas titlu="Alegeți când se trimite">
+    La **Trimite peste**, alegeți 3, 7, 14 sau 30 de zile.
+  </Pas>
+  <Pas titlu="Programați">
+    Apăsați <Buton>Programează follow-up</Buton>. Dacă nu este nevoie, apăsați <Buton secundar>Sări peste</Buton>.
+  </Pas>
+</Pasi>
+
+<Ecran id="consultatia/follow-up" alt="Dialogul Programați un follow-up?">
+  <Marcaj tinta="formular" nr={2} eticheta="Formularul de follow-up." />
+  <Marcaj tinta="zile" nr={3} eticheta="Peste câte zile se trimite." />
+  <Sageata tinta="buton-programeaza" eticheta="4. Programează follow-up" pozitie="sus" />
+  <Marcaj tinta="buton-sari" nr={4} eticheta="Sări peste, dacă nu e nevoie." />
+</Ecran>
+
+## Ce se întâmplă după
+
+- Apare mesajul „Follow-up programat.”
+- La data aleasă, pacientul primește automat mesajul de urmărire, cu formularul ales.
+- Puteți programa un singur follow-up din acest dialog.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Dialogul spune „Niciun formular de follow-up configurat.”">
+    Cabinetul nu are un formular de follow-up. Creați unul din <Meniu>Formulare</Meniu>, apoi îl veți putea alege la următoarea consultație.
+  </Intrebare>
+  <Intrebare intrebare="Am închis dialogul din greșeală.">
+    Dialogul apare doar o dată, la confirmarea notei. Închiderea lui înseamnă că ați sărit peste follow-up pentru această consultație.
+  </Intrebare>
+  <Intrebare intrebare="Nu apare dialogul după o consultație fără înregistrare.">
+    Dialogul de follow-up apare doar după confirmarea unei note revizuite. Nu apare la salvarea unei note manuale.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Semnarea notei](/documentatie/consultatia/semnarea-notei)
+- [Formulare](/documentatie/formulare)

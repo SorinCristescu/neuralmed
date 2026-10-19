@@ -1,0 +1,107 @@
+---
+title: Membri și roluri
+description: Cum invitați colegi, ce poate face fiecare rol și cum eliminați un membru.
+routes: ["/account"]
+---
+
+Adăugați colegii în cabinet și dați fiecăruia rolul potrivit.
+
+## Pentru cine
+
+<Rol>Administrator</Rol>. Ceilalți membri văd echipa, fără să o poată modifica.
+
+## Rolurile
+
+Fiecare membru are un **rol clinic** și, separat, poate fi **administrator**.
+
+| Rol | Ce poate face |
+|---|---|
+| <Rol>Medic</Rol> | Pacienți, consultații, note și rețete pe care le semnează, calendar, formulare, rapoarte cu propriile date, facturi. Are nevoie de o specialitate. |
+| <Rol>Asistent</Rol> | Calendar, pacienți, medicație, formulare, rapoarte. Nu semnează note sau rețete. |
+| <Rol>Recepționer</Rol> | Calendarul și pagina Azi. Nu vede fișele pacienților. |
+| <Rol>Administrator</Rol> | Datele organizației, echipa, recepția, CNAS, facturile, abonamentul, formularele ne-clinice. Fără rol clinic nu vede calendarul și pacienții. |
+
+Un medic poate fi și administrator: vede atunci meniurile ambelor roluri. Cine a creat cabinetul este **proprietar** (medic și administrator) și nu poate fi eliminat.
+
+## Invitați un coleg
+
+<Pasi>
+  <Pas titlu="Deschideți echipa">
+    Apăsați <Meniu>Organizație › Membri</Meniu>.
+  </Pas>
+  <Pas titlu="Adăugați un membru">
+    Apăsați <Buton>Adaugă membru</Buton>. Se deschide **Invită un coleg**.
+  </Pas>
+  <Pas titlu="Completați invitația">
+    Scrieți **Email**-ul colegului și alegeți **Rol**: Medic, Asistent, Recepționer sau Administrator. Pentru un medic, alegeți și **Specialitatea medicului**.
+  </Pas>
+  <Pas titlu="Trimiteți">
+    Apăsați <Buton>Trimite invitația</Buton>.
+  </Pas>
+</Pasi>
+
+<Ecran id="configurare-cabinet/invitatie" alt="Dialogul Invită un coleg">
+  <Marcaj tinta="email" nr={3} eticheta="Emailul colegului." />
+  <Sageata tinta="rol" eticheta="Alegeți rolul" pozitie="dreapta" />
+  <Sageata tinta="trimite" eticheta="4. Apăsați Trimite invitația" pozitie="sus" />
+</Ecran>
+
+Colegul apare în tabel cu statusul **În așteptare** până acceptă invitația din email. Apoi devine **Activ**.
+
+## Schimbați rolul unui membru
+
+În tabelul echipei, fiecare rând are:
+
+- **Rol clinic** — alegeți Medic, Asistent, Recepționer sau Fără. Pentru Medic, alegeți specialitatea și apăsați <Buton>Salvează</Buton>.
+- **Admin** — bifați ca membrul să devină administrator. Debifați ca să îi luați drepturile.
+
+Schimbările se aplică imediat.
+
+<Ecran id="configurare-cabinet/membri" alt="Organizație, fila Membri, cu tabelul echipei">
+  <Sageata tinta="adauga" eticheta="Adaugă membru" pozitie="jos" />
+  <Marcaj tinta="rol-clinic" nr={1} eticheta="Rolul clinic al membrului." />
+  <Marcaj tinta="admin" nr={2} eticheta="Dreptul de administrator." />
+  <Zona tinta="tabel" />
+</Ecran>
+
+## Deveniți și medic
+
+Dacă sunteți administrator fără rol clinic, apăsați <Buton secundar>Deveniți medic</Buton>, alegeți **Specialitatea** și apăsați <Buton>Accept</Buton>. Ca medic, creați și semnați note clinice și rețete și vă asumați responsabilitatea lor.
+
+## Eliminați un membru sau o invitație
+
+<Pasi>
+  <Pas titlu="Apăsați coșul de gunoi">
+    La capătul rândului, apăsați iconița coș de gunoi.
+  </Pas>
+  <Pas titlu="Confirmați">
+    Apăsați <Buton>Elimină membrul</Buton> sau, pentru o invitație, <Buton>Elimină accesul</Buton>. Acțiunea nu poate fi anulată.
+  </Pas>
+</Pasi>
+
+## Ce se întâmplă după
+
+- Membrul eliminat își pierde accesul la cabinet. Datele pacienților rămân în cabinet.
+- Fiecare medic în plus față de medicul titular adaugă un loc pe abonament. Vedeți [Abonamentul](/documentatie/configurare-cabinet/abonament).
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Nu pot elimina un medic: are vizite nefinalizate.">
+    Medicul are schițe în lucru. Finalizați-le sau documentați-le manual, apoi reîncercați eliminarea.
+  </Intrebare>
+  <Intrebare intrebare="Primesc „Organizația trebuie să aibă cel puțin un administrator.”">
+    Nu puteți elimina sau debifa ultimul administrator. Faceți mai întâi alt membru administrator.
+  </Intrebare>
+  <Intrebare intrebare="Nu văd coșul de gunoi pe rândul meu.">
+    Nu vă puteți elimina propriul cont. Nici proprietarul cabinetului nu poate fi eliminat.
+  </Intrebare>
+  <Intrebare intrebare="Colegul nu a primit invitația.">
+    Verificați adresa în tabel. Dacă este greșită, eliminați invitația și trimiteți una nouă.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Navigarea în aplicație](/documentatie/primii-pasi/navigare-in-aplicatie)
+- [Abonamentul](/documentatie/configurare-cabinet/abonament)

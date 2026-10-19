@@ -1,0 +1,73 @@
+---
+title: Formulare trimise pacientului
+description: Cum primește și cum completează pacientul formularele înainte de consultație.
+routes: ["/f/[token]", "/intake/[token]"]
+---
+
+Aflați ce link primește pacientul, ce vede când îl deschide și unde vedeți dumneavoastră dacă a completat.
+
+## Pentru cine
+
+<Rol>Recepționer</Rol> <Rol>Asistent</Rol> <Rol>Medic</Rol> <Rol>Administrator</Rol>
+
+## Ce primește pacientul
+
+După programare, aplicația stabilește singură ce formulare îi trebuie pacientului: consimțăminte, chestionarul de pre-consultație, documente ale cabinetului. Le primește printr-un **link personal**.
+
+**Linkul cu formulare** pleacă pe WhatsApp sau pe email, la momentul ales de cabinet. Mesajul pe WhatsApp arată așa:
+
+> Cabinetul Exemplu: înainte de consultație, vă rugăm să completați formularele necesare aici: [link]
+>
+> Linkul este personal — nu îl transmiteți mai departe.
+
+Dacă pacientul nu a completat până cu o zi înainte, reamintirea de 24 de ore include din nou linkul.
+
+**Chestionarul de pre-consultație** poate veni și singur, ca link în mesajul de confirmare al unei programări făcute pe WhatsApp sau la telefon.
+
+<Nota tip="info">
+  Ce formulare se trimit, pe ce canal și după câte ore alege administratorul în <Meniu>Organizație › Recepție</Meniu>, la **Trimiterea formularelor**. Consimțămintele obligatorii se trimit întotdeauna. Vedeți [Trimiterea formularelor](/documentatie/configurare-cabinet/trimiterea-formularelor).
+</Nota>
+
+## Ce vede pacientul
+
+1. Deschide linkul pe telefon. Nu are nevoie de cont.
+2. Vede numele cabinetului și lista formularelor. Fiecare are eticheta „Consimțământ” sau „Formular”, plus „obligatoriu” când e cazul.
+3. Apasă **Completează** la un formular. Formularele se deschid pe rând.
+4. La un consimțământ citește textul și apasă **Sunt de acord**. La un formular obișnuit apasă **Trimite**.
+5. Formularul trimis dispare din listă. Pacientul vede câte formulare a trimis.
+
+Chestionarul de pre-consultație trimis singur are un singur buton: **Trimite răspunsurile**.
+
+## Unde vedeți dacă a completat
+
+- Pe <Meniu>Azi</Meniu>, în **Formulare de completat**: eticheta **Gata**, **În așteptare** sau **La cabinet**. Vedeți [Sarcinile zilei](/documentatie/receptie-si-tablete/sarcinile-zilei).
+- Medicul vede răspunsurile chestionarului înainte de consultație.
+- Un consimțământ semnat online apare în fișa pacientului, în fila **Consimțăminte**.
+
+<Ecran id="receptie-si-tablete/formulare-de-completat" alt="Pagina Azi, lista Formulare de completat">
+  <Marcaj tinta="sectiune" nr={1} eticheta="Pacienții care mai au formulare de completat." />
+  <Marcaj tinta="eticheta" nr={2} eticheta="În așteptare: pacientul poate completa din link." />
+  <Sageata tinta="buton-vezi" eticheta="Vezi formularele" pozitie="stanga" />
+</Ecran>
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Pacientul vede „Acest link a expirat.”">
+    Linkul are o durată limitată, aleasă de cabinet (implicit 14 zile). Pacientul poate completa formularele la cabinet, pe tabletă. Vedeți [Tableta la recepție](/documentatie/receptie-si-tablete/tableta-la-receptie).
+  </Intrebare>
+  <Intrebare intrebare="Pacientul vede „Acest link nu mai este valid.”">
+    Între timp a primit un mesaj mai nou. Trebuie să folosească linkul din ultimul mesaj.
+  </Intrebare>
+  <Intrebare intrebare="Pacientul vede „Formularele au fost deja completate.” sau „Acest chestionar a fost deja completat.”">
+    Nu mai are nimic de completat. Răspunsurile sunt deja la cabinet.
+  </Intrebare>
+  <Intrebare intrebare="Pacientul nu a primit niciun link.">
+    Verificați telefonul și emailul din fișă. Fără WhatsApp configurat la cabinet și fără email la pacient, linkul nu are pe unde pleca. Rezolvați la cabinet, cu tableta.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Colectarea consimțămintelor](/documentatie/receptie-si-tablete/colectare-consimtaminte)
+- [Fișa de pre-consultație](/documentatie/formulare/fisa-preconsultatie)

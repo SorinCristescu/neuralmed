@@ -1,0 +1,87 @@
+---
+title: Calendarul
+description: Cum schimbați vederea, cum navigați între zile și cum filtrați după medic.
+routes: ["/appointments"]
+---
+
+Aflați cum găsiți repede o programare în calendarul cabinetului.
+
+## Pentru cine
+
+<Rol>Recepționer</Rol> <Rol>Asistent</Rol> <Rol>Medic</Rol>
+
+## Ce vedeți sus
+
+- **Pătratul cu data de azi** (stânga). Apăsați pe el ca să reveniți la ziua de azi.
+- **Luna și anul**, iar lângă ele **contorul**, de exemplu „12 programări”. Contorul numără programările din perioada afișată: ziua, săptămâna, luna sau anul. Programările anulate nu intră în contor.
+- **Săgețile** stânga și dreapta, cu perioada afișată între ele. Ele mută calendarul cu o zi, o săptămână, o lună sau un an, după vederea aleasă.
+- **Butoanele de vedere**, filtrul de medic și preferințele (dreapta).
+- Butonul <Buton>Programare nouă</Buton>.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Alegeți vederea">
+    Apăsați unul dintre cele cinci butoane cu pictograme: **Zi**, **Săptămână**, **Lună**, **An** sau **Agendă**. Țineți mouse-ul peste un buton ca să vedeți numele lui. Calendarul se deschide pe **Săptămână**.
+  </Pas>
+  <Pas titlu="Mergeți la ziua dorită">
+    Folosiți săgețile ca să mergeți înainte sau înapoi. Apăsați pătratul cu data de azi ca să reveniți la azi.
+  </Pas>
+  <Pas titlu="Filtrați după medic (opțional)">
+    Deschideți lista de medici și alegeți un medic. Ca să vedeți din nou tot cabinetul, alegeți **Toți medicii**. Lista apare doar dacă în cabinet lucrează cel puțin doi medici.
+  </Pas>
+  <Pas titlu="Deschideți o programare">
+    Apăsați pe cardul programării. Se deschide fereastra cu detaliile: telefonul pacientului, medicul, tipul de vizită, data, intervalul și canalul.
+  </Pas>
+</Pasi>
+
+<Ecran id="programari/calendarul" alt="Calendarul în vederea Săptămână, cu bara de sus">
+  <Marcaj tinta="vederi" nr={1} eticheta="Butoanele de vedere: Zi, Săptămână, Lună, An, Agendă." />
+  <Marcaj tinta="buton-azi" nr={2} eticheta="Pătratul cu data de azi — readuce calendarul la azi. Săgețile de lângă perioadă mută calendarul." />
+  <Marcaj tinta="filtru-medic" nr={3} eticheta="Filtrul de medic." />
+  <Marcaj tinta="contor" nr={4} eticheta="Contorul de programări pentru perioada afișată." />
+  <Sageata tinta="programare-noua" eticheta="Programare nouă" pozitie="jos" />
+</Ecran>
+
+## Vederile, pe scurt
+
+| Vedere | Ce arată |
+|---|---|
+| **Zi** | Orele unei zile. În dreapta: un calendar mic și lista **Acum în cabinet**, cu consultațiile în desfășurare. |
+| **Săptămână** | Orele de luni până duminică. Pe ecrane mici nu este disponibilă; folosiți Zi sau Lună. |
+| **Lună** | Toate zilele lunii. Când o zi are multe programări, vedeți „încă 2...”. Apăsați pe numărul zilei ca s-o deschideți în vederea Zi. |
+| **An** | Cele 12 luni. Apăsați pe o zi ca s-o deschideți, sau pe numele lunii ca să treceți la vederea Lună. |
+| **Agendă** | O listă a programărilor din luna aleasă, grupate pe zile. |
+
+În vederile Zi și Săptămână, o linie albastră arată ora curentă.
+
+## Preferințele calendarului
+
+Butonul cu rotițe de lângă filtrul de medic deschide preferințele. Ele se păstrează doar pe calculatorul dumneavoastră.
+
+- **Stil programări**: **Punct**, **Colorat** sau **Mixt**.
+- **Ore vizibile**: intervalul de ore afișat în vederile Zi și Săptămână.
+- **Program de lucru**: umbrește orele în afara programului. Este doar vizual. Orele în care se poate programa vin din programul fiecărui medic.
+
+## Mutarea prin tragere
+
+În vederile Zi, Săptămână și Lună puteți trage un card în alt loc. Vedeți [Mutarea unei programări](/documentatie/programari/mutare).
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Nu văd lista de medici.">
+    Lista apare doar când cabinetul are cel puțin doi medici. Cu un singur medic, calendarul arată deja toate programările.
+  </Intrebare>
+  <Intrebare intrebare="Contorul nu se potrivește cu ce văd în vederea Lună.">
+    Vederea Lună arată și câteva zile din luna dinainte și din cea de după. Contorul numără doar programările din luna afișată.
+  </Intrebare>
+  <Intrebare intrebare="Nu găsesc o programare anulată.">
+    Programările anulate nu mai apar în calendar.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Statusuri și culori](/documentatie/programari/statusuri)
+- [Programare nouă](/documentatie/programari/programare-noua)

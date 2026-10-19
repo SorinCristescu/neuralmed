@@ -1,0 +1,83 @@
+---
+title: Comenzi vocale
+description: Puneți întrebări cu vocea sau chemați asistentul pe nume.
+routes: ["/profile"]
+---
+
+Aflați cum îi vorbiți asistentului în loc să scrieți și cum îl chemați pe nume, fără să atingeți tastatura.
+
+## Pentru cine
+
+<Rol>Medic</Rol>
+
+## Înainte să începeți
+
+- Calculatorul sau tableta are un microfon.
+- Ați permis browserului să folosească microfonul. La prima folosire, browserul vă cere acordul.
+
+## Pași
+
+<Taburi items={["Apăsați pentru a vorbi", "Ascultare continuă"]}>
+  <Tab value="Apăsați pentru a vorbi">
+    Acesta este modul implicit. Microfonul este pornit doar cât țineți butonul apăsat.
+
+    <Pasi>
+      <Pas titlu="Deschideți asistentul">
+        Apăsați butonul asistentului din colțul din dreapta-jos.
+      </Pas>
+      <Pas titlu="Țineți apăsat butonul de voce">
+        Butonul cu bare verticale este lângă câmpul de întrebare. Țineți-l apăsat. Barele se mișcă: microfonul ascultă.
+      </Pas>
+      <Pas titlu="Vorbiți, apoi eliberați">
+        Spuneți întrebarea în limba română și eliberați butonul. Textul transcris se trimite automat asistentului.
+      </Pas>
+    </Pasi>
+
+    <Ecran id="asistent-ai/panou" alt="Panoul asistentului, cu butonul de voce lângă câmpul de întrebare">
+      <Sageata tinta="buton-voce" eticheta="2. Țineți apăsat pentru a vorbi" pozitie="sus" />
+    </Ecran>
+  </Tab>
+  <Tab value="Ascultare continuă">
+    În acest mod, asistentul se deschide singur când îi rostiți numele.
+
+    <Pasi>
+      <Pas titlu="Alegeți modul">
+        Deschideți <Meniu>Profil › Asistent AI</Meniu>. La **Mod de activare** alegeți „Ascultare continuă (doar desktop, cu indicator vizibil)” și apăsați <Buton>Salvează</Buton>.
+      </Pas>
+      <Pas titlu="Verificați indicatorul">
+        În colțul din stânga-jos apare un indicator cu un punct roșu și textul **Ascultă: „…”**, cu numele asistentului. Cât timp indicatorul este vizibil, aplicația ascultă numele.
+      </Pas>
+      <Pas titlu="Chemați asistentul">
+        Rostiți numele asistentului. Panoul se deschide. Apoi folosiți butonul de voce sau scrieți întrebarea.
+      </Pas>
+    </Pasi>
+  </Tab>
+</Taburi>
+
+## Ce se întâmplă după
+
+- În modul **Apăsați pentru a vorbi**, nimic nu se înregistrează cât timp nu țineți butonul apăsat. O atingere foarte scurtă este ignorată.
+- În modul **Ascultare continuă**, numele asistentului este recunoscut direct pe calculatorul dumneavoastră. Nimic nu pleacă din calculator până nu rostiți numele.
+- Cât timp înregistrați o consultație, ascultarea se oprește. Indicatorul arată **Asistent suspendat — consultație în curs**. Asistentul nu ascultă niciodată o consultație.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Nu văd butonul de voce.">
+    Browserul dumneavoastră nu permite înregistrarea audio. Folosiți o versiune recentă de Chrome, Edge, Firefox sau Safari, sau scrieți întrebarea.
+  </Intrebare>
+  <Intrebare intrebare="Apare mesajul „Microfonul nu a putut fi pornit.”">
+    Browserul a blocat microfonul. Permiteți accesul la microfon pentru NeuralMed din setările browserului, apoi reîncercați.
+  </Intrebare>
+  <Intrebare intrebare="Apare mesajul „Nu am înțeles — reîncercați.”">
+    Înregistrarea nu conținea vorbire clară. Țineți butonul apăsat pe toată durata întrebării și vorbiți aproape de microfon.
+  </Intrebare>
+  <Intrebare intrebare="Am ales ascultarea continuă, dar indicatorul nu apare.">
+    Ascultarea continuă funcționează doar pe un calculator cu mouse și ecran lat, nu pe telefon sau tabletă. În plus, numele asistentului trebuie să fie pregătit de echipa NeuralMed pentru recunoaștere. Dacă nu este, butonul de voce funcționează în continuare.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Răspunsuri rostite](/documentatie/asistent-ai/raspunsuri-rostite)
+- [Setările asistentului](/documentatie/asistent-ai/setari)

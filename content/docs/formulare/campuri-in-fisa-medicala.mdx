@@ -1,0 +1,77 @@
+---
+title: Câmpuri care ajung în Fișa medicală
+description: Legați o întrebare de fișa pacientului, ca răspunsul să nu fie copiat de mână.
+routes: ["/forms/[id]"]
+---
+
+Aflați cum faceți ca un răspuns al pacientului să ajungă direct în Fișa medicală, după ce medicul îl confirmă.
+
+## Pentru cine
+
+<Rol>Medic</Rol>. Este util mai ales la **Chestionar pre-consult**, completat de pacient înainte de vizită.
+
+## Ce se poate trimite în fișă
+
+| Grup | Ce puteți alege |
+|---|---|
+| Antecedente | Antecedente heredo-colaterale, Antecedente personale patologice, Antecedente personale fiziologice, Intervenții chirurgicale, Factori de risc, Imunizări |
+| Tratamente | Medicație curentă, Suplimente |
+| Date personale | Sex, Cetățenie, Tip act de identitate, Serie și număr act, Adresă, Medic de familie |
+| Asigurare | Asigurat, Casa de asigurări, Categorie de asigurat, Scutire de coplată |
+
+Lista arată doar ce se potrivește tipului de câmp:
+
+- antecedentele cu listă (heredo-colaterale, personale patologice, factori de risc, imunizări) cer un câmp **Alegeri multiple**; variantele vin din nomenclator;
+- antecedentele fiziologice, intervențiile, medicația curentă și suplimentele cer un câmp **Text lung**, câte unul pe rând;
+- datele personale și de asigurare merg pe **Text scurt**, **Text lung** sau **Alegere unică**.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Selectați câmpul">
+    În constructor, apăsați pe întrebarea din **Secțiuni formular**.
+  </Pas>
+  <Pas titlu="Verificați eticheta">
+    În **Proprietăți**, asigurați-vă că **Etichetă** spune clar ce se cere.
+  </Pas>
+  <Pas titlu="Alegeți destinația">
+    La **Se salvează în Fișa medicală**, alegeți partea din fișă. Lăsați „Nu (rămâne doar în formular)” dacă răspunsul nu trebuie să ajungă în fișă.
+  </Pas>
+  <Pas titlu="Publicați">
+    Apăsați <Buton>Publică</Buton>. Doar versiunea publicată ajunge la pacienți.
+  </Pas>
+</Pasi>
+
+<Ecran id="formulare/camp-in-fisa" alt="Panoul Proprietăți al unui câmp, cu lista Se salvează în Fișa medicală">
+  <Marcaj tinta="camp" nr={1} eticheta="Câmpul selectat." />
+  <Marcaj tinta="eticheta" nr={2} eticheta="Întrebarea afișată pacientului." />
+  <Sageata tinta="fisa-medicala" eticheta="3. Alegeți partea din fișă" pozitie="stanga" />
+</Ecran>
+
+În lista de câmpuri, un câmp legat arată mențiunea „→ Fișa medicală:” urmată de destinație.
+
+## Ce se întâmplă după
+
+- Pacientul vede sub întrebare unde ajunge răspunsul, de exemplu „Ajunge în fișa medicală după confirmarea medicului.”
+- Răspunsul **nu** devine automat parte din fișă. Apare în fișa pacientului, la **De la pacient**, ca declarație.
+- Medicul apasă <Buton>Confirmă</Buton> pe declarație. Modificările de date personale sau de asigurare apar la **Propuneri de modificare**, cu <Buton>Acceptă</Buton> și <Buton secundar>Respinge</Buton>.
+
+<Nota tip="important">
+Alergiile nu se leagă de aici. Folosiți câmpul **Alergii** din paleta cu reguli de siguranță: o alergie declarată este afișată la prescriere chiar înainte de confirmare.
+</Nota>
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Nu văd lista Se salvează în Fișa medicală.">
+    Lista apare doar la câmpurile Text scurt, Text lung, Alegere unică și Alegeri multiple, fără regulă de siguranță. Schimbați **Regulă de siguranță** la „Fără reguli speciale”.
+  </Intrebare>
+  <Intrebare intrebare="Variantele mele au dispărut după ce am ales un antecedent.">
+    Antecedentele cu listă folosesc variantele din nomenclator, nu pe ale dumneavoastră. Pacientul poate scrie și ceva ce nu este în listă.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Chestionarul pre-consultație](/documentatie/formulare/fisa-preconsultatie)
+- [Constructorul de formulare](/documentatie/formulare/constructorul)

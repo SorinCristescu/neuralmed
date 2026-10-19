@@ -1,0 +1,69 @@
+---
+title: Chestionarul pre-consultație
+description: Pregătiți întrebările la care pacientul răspunde înainte de vizită și stabiliți când îi sunt trimise.
+routes: ["/forms", "/account", "/organizations/new"]
+---
+
+Aflați cum pregătiți chestionarul pre-consultație și cum ajunge acesta la pacient, ca medicul să aibă răspunsurile înainte de consultație.
+
+## Pentru cine
+
+- <Rol>Medic</Rol> construiește și publică chestionarul.
+- <Rol>Administrator</Rol> stabilește când și pe ce canal este trimis.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Creați chestionarul">
+    În <Meniu>Formulare</Meniu>, apăsați <Buton>Formular nou</Buton>, alegeți **Din șablon** și șablonul „Chestionar pre-consult (generic)”. Puteți porni și de la zero, cu tipul **Chestionar pre-consult**.
+  </Pas>
+  <Pas titlu="Adaptați întrebările">
+    În constructor, adăugați sau scoateți întrebări. Pentru întrebările despre antecedente, medicație sau date personale, alegeți **Se salvează în Fișa medicală**, ca răspunsurile să ajungă în fișă.
+  </Pas>
+  <Pas titlu="Publicați">
+    Apăsați <Buton>Publică</Buton> și confirmați. Doar un chestionar publicat poate fi trimis.
+  </Pas>
+  <Pas titlu="Legați-l de tipul de vizită">
+    Chestionarul se trimite pentru tipurile de vizită care îl au ales la **Chestionar pre-consult**. Alegerea se face când adăugați tipurile de vizită, la crearea cabinetului.
+  </Pas>
+  <Pas titlu="Porniți trimiterea">
+    Administratorul deschide <Meniu>Organizație › Recepție</Meniu> și, în cardul **Trimiterea formularelor**, pornește comutatorul de la **Chestionar pre-consultație**.
+  </Pas>
+  <Pas titlu="Alegeți canalul și momentul">
+    Alegeți canalul (**WhatsApp**, **Email** sau ambele), apoi completați **La câte ore după programare** și **Reamintire cu ore înainte**. Setările se salvează imediat.
+  </Pas>
+</Pasi>
+
+<Ecran id="formulare/trimitere" alt="Cardul Trimiterea formularelor din Organizație › Recepție">
+  <Zona tinta="card" />
+  <Sageata tinta="comutator-chestionar" eticheta="5. Porniți trimiterea chestionarului" pozitie="stanga" />
+  <Marcaj tinta="canal-whatsapp" nr={6} eticheta="Canalul pe care pleacă linkul." />
+  <Marcaj tinta="expirare" nr={7} eticheta="După câte zile expiră linkul." />
+</Ecran>
+
+## Ce se întâmplă după
+
+- Pacientul primește un link personal cu formularele de completat înainte de consultație. Linkul expiră după numărul de zile din **Linkul expiră după (zile)**.
+- Ce nu apucă să completeze online, pacientul poate completa la cabinet, pe tabletă.
+- În consultație, medicul vede răspunsurile în **Chestionar pre-consultație**, doar pentru citire.
+- Răspunsurile legate de fișă apar în fișa pacientului la **De la pacient**, unde medicul le confirmă.
+- Un răspuns la un câmp **Semnal de alarmă** creează o sarcină pentru medicul curant.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Pacientul nu a primit chestionarul.">
+    Verificați că chestionarul este publicat, că tipul de vizită îl are ales, că trimiterea este pornită în **Trimiterea formularelor** și că pacientul are telefon sau email pentru canalul ales.
+  </Intrebare>
+  <Intrebare intrebare="Pacientul spune că linkul nu mai este valid.">
+    Linkul a expirat, a fost deja folosit sau a fost înlocuit de unul mai nou. Pacientul poate completa formularele la cabinet, pe tabletă.
+  </Intrebare>
+  <Intrebare intrebare="Nu pot opri trimiterea consimțămintelor.">
+    Consimțămintele sunt obligatorii înainte de prima consultație. Puteți schimba doar canalul și momentul.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Câmpuri care ajung în Fișa medicală](/documentatie/formulare/campuri-in-fisa-medicala)
+- [Consimțăminte](/documentatie/formulare/consimtaminte)

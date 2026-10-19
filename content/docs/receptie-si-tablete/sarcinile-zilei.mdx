@@ -1,0 +1,88 @@
+---
+title: Sarcinile zilei
+description: Ce urmăriți la recepție pe pagina Azi și în notificări.
+routes: ["/dashboard", "/notifications"]
+---
+
+Aflați unde vedeți, dimineața și pe parcursul zilei, tot ce are recepția de făcut.
+
+## Pentru cine
+
+<Rol>Recepționer</Rol> <Rol>Asistent</Rol> <Rol>Administrator</Rol>
+
+## Pagina Azi
+
+Deschideți <Meniu>Azi</Meniu>. Pentru recepție, pagina are două liste.
+
+**Programările de azi** — toate programările zilei, ale tuturor medicilor, în ordinea orei. Fiecare rând arată ora, pacientul, statusul și starea formularelor.
+
+**Formulare de completat** — doar pacienții de azi care mai au ceva de completat. Lângă fiecare pacient vedeți o etichetă:
+
+| Etichetă | Ce înseamnă | Ce faceți |
+|---|---|---|
+| ■ **Gata** | Toate formularele sunt completate. | Nimic. |
+| ▶ **În așteptare** | Formulare necompletate, pe care pacientul le poate trimite de acasă. | Amintiți-i pacientului de link sau dați-i tableta când ajunge. |
+| ▲ **La cabinet** | Un consimțământ care se ia doar la cabinet, cu pacientul de față. | Dați-i tableta când ajunge. Un telefon nu rezolvă. |
+| ○ **Fără formulare** | Nu i s-a cerut niciun formular. | Nimic. |
+
+Când toată lumea este gata, lista arată „Toți pacienții de azi au formularele complete.”
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Verificați lista dimineața">
+    Deschideți <Meniu>Azi</Meniu> și citiți **Formulare de completat**.
+  </Pas>
+  <Pas titlu="Vedeți ce lipsește">
+    Apăsați <Buton>Vezi formularele</Buton> lângă pacient. Fereastra arată fiecare formular, de ce i s-a cerut (de exemplu „Pacient nou” sau „Consimțământ lipsă”) și dacă este completat.
+  </Pas>
+  <Pas titlu="Rezolvați la sosirea pacientului">
+    Când pacientul ajunge, predați-i o tabletă din aceeași fereastră. Vedeți [Tableta la recepție](/documentatie/receptie-si-tablete/tableta-la-receptie).
+  </Pas>
+</Pasi>
+
+<Ecran id="receptie-si-tablete/formulare-de-completat" alt="Pagina Azi, lista Formulare de completat">
+  <Marcaj tinta="sectiune" nr={1} eticheta="Lista Formulare de completat." />
+  <Marcaj tinta="eticheta" nr={2} eticheta="Eticheta: În așteptare sau La cabinet, cu numărul de formulare." />
+  <Sageata tinta="buton-vezi" eticheta="2. Vezi formularele" pozitie="stanga" />
+</Ecran>
+
+## Notificările (clopoțelul)
+
+Clopoțelul din bara de sus arată câte lucruri vă așteaptă. Apăsați pe el ca să deschideți **Centrul de notificări**.
+
+| Notificare | Cine o primește | Ce faceți |
+|---|---|---|
+| **Următorul pacient peste … min** | Toată echipa | Pregătiți primirea pacientului. |
+| **Conversație WhatsApp de preluat** | Asistenții și administratorii | Sunați pacientul. Vedeți [Mesajele pe WhatsApp](/documentatie/comunicare-cu-pacientii/whatsapp). |
+| **Alertă urgență — pacient redirecționat la 112** | Asistenții și administratorii | Sunați imediat pacientul. Vedeți [Mesajele pe WhatsApp](/documentatie/comunicare-cu-pacientii/whatsapp). |
+
+Notificările urgente apar primele, pe fundal portocaliu. După ce ați rezolvat o sarcină, apăsați <Buton secundar>Închide</Buton>.
+
+<Ecran id="comunicare-cu-pacientii/conversatie-de-preluat" alt="Centrul de notificări cu o conversație WhatsApp de preluat">
+  <Marcaj tinta="notificare" nr={1} eticheta="Conversație WhatsApp de preluat: motivul și telefonul pacientului." />
+  <Sageata tinta="buton-inchide" eticheta="Închide, după ce ați rezolvat" pozitie="stanga" />
+</Ecran>
+
+<Nota tip="info">
+  Un cont cu rolul **Recepționer** vede notificările despre pacienții următori, dar nu și conversațiile WhatsApp de preluat. Acestea ajung la asistenți și la administratori.
+</Nota>
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Lista arată „Starea formularelor nu a putut fi citită.”">
+    Aplicația nu a putut verifica formularele. Nu înseamnă că totul e în regulă. Reîncărcați pagina.
+  </Intrebare>
+  <Intrebare intrebare="Un pacient nou nu are niciun formular, deși ar trebui.">
+    Apăsați <Buton>Vezi formularele</Buton>, apoi <Buton secundar>Recalculează formularele</Buton>. Aplicația verifică din nou ce formulare îi trebuie.
+  </Intrebare>
+  <Intrebare intrebare="Vreau un sunet când am ceva nou.">
+    Alegeți ce notificări primiți și dacă vreți sunet din profil, la <Meniu>Notificări</Meniu>. Vedeți [Notificările](/documentatie/primii-pasi/notificari).
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Pagina Azi](/documentatie/primii-pasi/pagina-azi)
+- [Confirmarea unei programări](/documentatie/programari/confirmare)

@@ -1,0 +1,15 @@
+{
+  "title": "Pacienți",
+  "icon": "Users",
+  "audience": ["medic", "asistent"],
+  "pages": [
+    "cautare-si-pacient-nou",
+    "fisa-medicala",
+    "propuneri-de-modificare",
+    "analize",
+    "documente-pacient",
+    "consimtaminte",
+    "partajare-intre-cabinete",
+    "medicatie"
+  ]
+}

@@ -1,0 +1,65 @@
+---
+title: Exportul și ștergerea datelor
+description: Cum exportați datele cabinetului și cum vă ștergeți contul.
+routes: ["/profile"]
+---
+
+Aflați ce date puteți exporta și cum vă ștergeți contul NeuralMed.
+
+## Pentru cine
+
+<Rol>Administrator</Rol>. Opțiunile sunt în profil, fila **Contul meu**.
+
+## Exportul datelor organizației
+
+La **Exportă datele organizației**, butonul <Buton secundar>Descarcă CSV</Buton> va descărca datele cabinetului: pacienți, programări, consultații confirmate și facturi.
+
+<Nota tip="info">
+Exportul complet este marcat **Disponibil în curând**: butonul nu funcționează încă. Până atunci, exportați rapoartele lunare din <Meniu>Rapoarte</Meniu>, fila **Export**. Vedeți [Exportul rapoartelor](/documentatie/rapoarte/export).
+</Nota>
+
+Exportul conține date medicale. Păstrați-l criptat și nu îl trimiteți pe canale nesecurizate.
+
+## Ștergerea contului
+
+<Nota tip="atentie">
+Contul dumneavoastră și accesul la **toate** cabinetele se pierd definitiv. Acțiunea nu poate fi anulată. Fișele pacienților rămân la cabinet, ca parte a evidenței medicale.
+</Nota>
+
+<Pasi>
+  <Pas titlu="Deschideți fila Contul meu">
+    Apăsați pe numele dumneavoastră, jos în meniu, apoi pe fila **Contul meu**.
+  </Pas>
+  <Pas titlu="Porniți ștergerea">
+    La **Ștergerea contului**, apăsați <Buton>Șterge cont</Buton>.
+  </Pas>
+  <Pas titlu="Confirmați">
+    Scrieți ȘTERGE în câmpul de confirmare și apăsați <Buton>Șterge contul definitiv</Buton>.
+  </Pas>
+</Pasi>
+
+<Ecran id="configurare-cabinet/stergere-cont" alt="Profil, fila Contul meu, cu exportul datelor și ștergerea contului">
+  <Marcaj tinta="export" nr={1} eticheta="Exportul datelor organizației (în curând)." />
+  <Sageata tinta="sterge" eticheta="2. Apăsați Șterge cont" pozitie="dreapta" />
+</Ecran>
+
+## Ce se întâmplă după
+
+- Sunteți deconectat și ajungeți pe prima pagină NeuralMed.
+- Nu mai puteți intra în niciun cabinet cu acest cont.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Butonul Șterge contul definitiv este gri.">
+    Scrieți exact ȘTERGE, cu majuscule și diacritice.
+  </Intrebare>
+  <Intrebare intrebare="Vreau să plece doar un coleg, nu tot contul.">
+    Eliminați-l din <Meniu>Organizație › Membri</Meniu>. Vedeți [Membri și roluri](/documentatie/configurare-cabinet/membri-si-roluri).
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Abonamentul](/documentatie/configurare-cabinet/abonament)
+- [Exportul rapoartelor](/documentatie/rapoarte/export)
