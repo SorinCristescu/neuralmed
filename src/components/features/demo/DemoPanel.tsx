@@ -42,6 +42,8 @@ export function DemoPanel() {
         return;
       }
       setData((d) => (d ? { ...d, active: key } : d));
+      // Only the admin persona keeps Organizație; the others start from home.
+      if (key !== "owner") router.push("/dashboard");
       router.refresh();
     });
   }

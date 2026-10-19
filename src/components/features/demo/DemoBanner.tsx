@@ -26,6 +26,8 @@ export function DemoBanner({ active }: { active: DemoPersonaKey }) {
         notify.error(r.error);
         return;
       }
+      // The new role may not see the current page; start from its home.
+      router.push("/dashboard");
       router.refresh();
     });
   }
