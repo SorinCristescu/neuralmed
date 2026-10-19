@@ -1,0 +1,33 @@
+# Fly.io deployment for the agent hub (docs/cnas-agent-protocol.md).
+# Deploy from the REPO ROOT (the image imports src/lib/agent/token.ts):
+#   fly deploy . --config services/agent-hub/fly.toml --dockerfile services/agent-hub/Dockerfile
+# AGENT_JWT_SECRET, AGENT_HUB_SECRET and APP_URL are Fly secrets
+# (`fly secrets set`), never committed; the two AGENT_* values match Vercel.
+
+app = "neuralmed-agent-hub"
+primary_region = "fra"
+
+[http_service]
+  internal_port = 8082
+  force_https = true
+  # Always on, one machine: agents hold long-lived WebSockets, and the hub's
+  # device → socket map lives in memory. A second machine would split it.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 800
+    hard_limit = 1000
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/healthz"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "20s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
