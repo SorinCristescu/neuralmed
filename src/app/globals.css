@@ -247,12 +247,11 @@
 }
 
 /* Calendar confirmation alert (schedule/calendar/helpers.ts confirmationAlert).
-   BORDER ONLY — the card keeps its status fill so the rest of the calendar's
-   colour language still reads. A booked, unconfirmed appointment in its last
-   30 minutes pulses its border orange↔red with a ring that swells and fades;
-   once the start time passes it settles to a still orange border. Unlayered
-   on purpose, so it outranks the status-colour utilities on the same card.
-   The ring is a box-shadow, so nothing reflows as it pulses. */
+   BORDER COLOUR ONLY — same width, same fill, same text: the card keeps its
+   status look and only its border signals. A booked, unconfirmed appointment
+   in its last 30 minutes pulses its border orange↔red; once the start time
+   passes it settles to a still orange border. Unlayered on purpose, so it
+   outranks the status-colour utilities on the same card. */
 :root {
   --nm-alert-orange: #f97316;
   --nm-alert-red: #dc2626;
@@ -266,15 +265,9 @@
   0%,
   100% {
     border-color: var(--nm-alert-orange);
-    box-shadow:
-      0 0 0 1px var(--nm-alert-orange),
-      0 0 0 1px color-mix(in srgb, var(--nm-alert-orange) 0%, transparent);
   }
   50% {
     border-color: var(--nm-alert-red);
-    box-shadow:
-      0 0 0 1px var(--nm-alert-red),
-      0 0 0 5px color-mix(in srgb, var(--nm-alert-red) 25%, transparent);
   }
 }
 
@@ -285,12 +278,10 @@
 
 .nm-confirm-missed {
   border-color: var(--nm-alert-orange);
-  box-shadow: 0 0 0 1px var(--nm-alert-orange);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .nm-confirm-call {
     animation: none;
-    box-shadow: 0 0 0 1px var(--nm-alert-red);
   }
 }
