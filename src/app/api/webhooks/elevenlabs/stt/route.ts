@@ -94,7 +94,7 @@ export async function POST(request: NextRequest) {
         values (${visitId}, ${practiceId}, ${physicianId}, '',
                 jsonb_build_object(
                   'provider', 'elevenlabs',
-                  'total', ${of},
+                  'total', ${of}::int,
                   'parts', jsonb_build_object(${chunkKey}::text, ${text}::text)
                 ))
         on conflict (visit_id) do update
