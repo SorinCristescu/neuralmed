@@ -247,11 +247,10 @@
 }
 
 /* Calendar confirmation alert (schedule/calendar/helpers.ts confirmationAlert).
-   Border and background colour only — same width, same text. A booked,
-   unconfirmed appointment in its last 30 minutes pulses border and a soft
-   background tint orange↔red; once the start time passes only a still
-   orange border remains (the card's own background comes back). The tint is a translucent mix so the card's
-   text stays legible in both themes. Unlayered on purpose, so it
+   Same border width, same layout. A booked, unconfirmed appointment in its
+   last 30 minutes pulses border and a solid background orange↔full red, with
+   white text; once the start time passes only a still orange border remains
+   (the card's own background comes back). Unlayered on purpose, so it
    outranks the status-colour utilities on the same card. */
 :root {
   --nm-alert-orange: #f97316;
@@ -266,18 +265,25 @@
   0%,
   100% {
     border-color: var(--nm-alert-orange);
-    background-color: color-mix(in srgb, var(--nm-alert-orange) 18%, transparent);
+    background-color: var(--nm-alert-orange);
   }
   50% {
     border-color: var(--nm-alert-red);
-    background-color: color-mix(in srgb, var(--nm-alert-red) 22%, transparent);
+    background-color: var(--nm-alert-red);
   }
 }
 
 .nm-confirm-call {
   border-color: var(--nm-alert-red);
-  background-color: color-mix(in srgb, var(--nm-alert-red) 22%, transparent);
+  background-color: var(--nm-alert-red);
+  /* Full-colour fill: white text so the name and time stay readable at both
+     ends of the pulse (and the status dot turns white with it). */
+  color: #fff;
   animation: nm-confirm-pulse 1.6s ease-in-out infinite;
+}
+
+.nm-confirm-call .event-dot {
+  fill: #fff;
 }
 
 .nm-confirm-missed {
