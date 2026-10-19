@@ -58,6 +58,11 @@ export async function DocsShell({ base, children }: { base: DocsBase; children: 
   );
 }
 
+// The ← / → of the neighbour links: they slide toward where the link goes on
+// hover (and keyboard focus), in indigo; still under reduced motion.
+const arrowClass =
+  "inline-block transition-transform duration-200 ease-out group-hover:text-primary group-focus-visible:text-primary";
+
 export async function DocsPageView({ base, slug }: { base: DocsBase; slug?: string[] }) {
   const { reader, tree } = await readerTree(base);
   const page = source.getPage(slug);
@@ -106,8 +111,13 @@ export async function DocsPageView({ base, slug }: { base: DocsBase; slug?: stri
             className="mt-12 grid gap-px border border-border-muted bg-border-muted sm:grid-cols-2"
           >
             {previous ? (
-              <Link href={previous.url} className="grid gap-1 bg-background p-4 hover:bg-primary-soft">
-                <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">← Înapoi</span>
+              <Link href={previous.url} className="group grid gap-1 bg-background p-4 hover:bg-primary-soft">
+                <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
+                  <span aria-hidden className={`${arrowClass} motion-safe:group-hover:-translate-x-1.5 motion-safe:group-focus-visible:-translate-x-1.5`}>
+                    ←
+                  </span>{" "}
+                  Înapoi
+                </span>
                 <span className="font-sans font-semibold text-foreground">{previous.name}</span>
               </Link>
             ) : (
@@ -116,9 +126,14 @@ export async function DocsPageView({ base, slug }: { base: DocsBase; slug?: stri
             {next ? (
               <Link
                 href={next.url}
-                className="grid gap-1 bg-background p-4 text-right hover:bg-primary-soft sm:col-start-2"
+                className="group grid gap-1 bg-background p-4 text-right hover:bg-primary-soft sm:col-start-2"
               >
-                <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">Mai departe →</span>
+                <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
+                  Mai departe{" "}
+                  <span aria-hidden className={`${arrowClass} motion-safe:group-hover:translate-x-1.5 motion-safe:group-focus-visible:translate-x-1.5`}>
+                    →
+                  </span>
+                </span>
                 <span className="font-sans font-semibold text-foreground">{next.name}</span>
               </Link>
             ) : null}
