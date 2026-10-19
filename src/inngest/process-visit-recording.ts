@@ -106,8 +106,11 @@ export const processVisitRecording = inngest.createFunction(
   {
     id: "process-visit-recording",
     retries: RETRIES,
-    // Provider batch concurrency cap (PRD § Edge Cases / task notes).
-    concurrency: [{ limit: 10 }],
+    // Provider batch concurrency cap (PRD § Edge Cases / task notes). 5 is
+    // the Inngest free-plan ceiling — a higher value fails the app sync.
+    // Runs parked in step.waitForEvent (awaiting the STT webhook) don't
+    // count against it, so this only bounds steps actually executing.
+    concurrency: [{ limit: 5 }],
     // A visit is processed once PER DISPATCH: replayed visit.ended events
     // attach to the same run instead of racing a duplicate pipeline, while a
     // physician retry (TASK-076) carries a fresh nonce so it is NOT deduped
