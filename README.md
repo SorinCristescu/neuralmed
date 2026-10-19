@@ -7,9 +7,12 @@ Romania (1–6 physicians).
 
 ## Status
 
-Phase 0 (Foundation & Two-Tier Data Layer) in progress. See
-[`docs/product-roadmap.md`](docs/product-roadmap.md) for the task-level plan
-and [`docs/prd.md`](docs/prd.md) for the full product requirements.
+Pilot-ready: 115/120 roadmap tasks done; remaining gates and gaps are listed
+in [`PRODUCT.md`](PRODUCT.md) § 11. Start with [`PRODUCT.md`](PRODUCT.md)
+(what the product is, roles, feature status) and [`DESIGN.md`](DESIGN.md)
+(the design system as shipped). Task-level plan:
+[`docs/product-roadmap.md`](docs/product-roadmap.md); full requirements:
+[`docs/prd.md`](docs/prd.md).
 
 ## Getting started
 
