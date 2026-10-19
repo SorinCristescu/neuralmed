@@ -13,6 +13,7 @@ import {
   revokeDeviceForContext,
   startProofForContext,
 } from "./core";
+import { agentDownloadsForContext } from "./releases";
 
 // Server actions for Setări → CNAS și semnătură → Stații de lucru (admin) and
 // Profil → Certificatul meu (physician). Thin: identity from the session,
@@ -53,4 +54,8 @@ export async function startCertificateProof(input: { deviceId: string; thumbprin
 export async function getAgentJobStatus(jobId: string) {
   if (!uuid.safeParse(jobId).success) return null;
   return getJobStatusForContext(await getPracticeContext(), jobId);
+}
+
+export async function getAgentDownloads() {
+  return agentDownloadsForContext(await getPracticeContext());
 }

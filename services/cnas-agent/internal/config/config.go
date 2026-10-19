@@ -19,6 +19,11 @@ const (
 	keyFile    = "device.key"
 )
 
+// DefaultApp is the App URL the tray pairs with, set at build time (§9.6):
+// -ldflags "-X github.com/neuralmed/cnas-agent/internal/config.DefaultApp=https://…".
+// Empty in dev builds; the tray then asks for the URL.
+var DefaultApp = ""
+
 // ErrNotPaired is returned when no config/key exists yet.
 var ErrNotPaired = errors.New("agentul nu este asociat; rulați: cnas-agent pair <COD> --app <url>")
 

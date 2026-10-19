@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Template for /Applications/NeuralMed Agent.app/Contents/Info.plist
+     (docs/cnas-agent-protocol.md §9.5). build-pkg.sh replaces @VERSION@. -->
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>ro.neuralmed.agent</string>
+	<key>CFBundleName</key>
+	<string>NeuralMed Agent</string>
+	<key>CFBundleDisplayName</key>
+	<string>NeuralMed Agent</string>
+	<key>CFBundleExecutable</key>
+	<string>cnas-agent</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleShortVersionString</key>
+	<string>@VERSION@</string>
+	<key>CFBundleVersion</key>
+	<string>@VERSION@</string>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>ro</string>
+	<!-- Menu-bar only: no Dock icon, no app menu. -->
+	<key>LSUIElement</key>
+	<true/>
+	<!-- Go 1.27 binaries need macOS 13 or later. -->
+	<key>LSMinimumSystemVersion</key>
+	<string>13.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>© NeuralMed</string>
+</dict>
+</plist>

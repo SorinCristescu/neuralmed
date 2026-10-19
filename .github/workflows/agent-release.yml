@@ -1,0 +1,255 @@
+# NeuralMed workstation agent release (docs/cnas-agent-protocol.md §9).
+# Builds the macOS .pkg + universal update binary and the Windows setup +
+# update exe, then signs latest.json and publishes everything to the private
+# Supabase bucket `agent-releases`. Runbook: services/cnas-agent/packaging/README.md
+name: agent-release
+
+on:
+  push:
+    tags: ["agent-v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (X.Y.Z)"
+        required: true
+        type: string
+      dry_run:
+        description: "Build and sign, but upload nothing"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-release
+  cancel-in-progress: false
+
+env:
+  AGENT_DIR: services/cnas-agent
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - id: v
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          DEFAULT_APP: ${{ vars.AGENT_DEFAULT_APP }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then v="$INPUT_VERSION"; else v="${REF_NAME#agent-v}"; fi
+          if [[ ! "$v" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::version must be X.Y.Z (tag agent-vX.Y.Z), got '$v'"; exit 1
+          fi
+          if [[ ! "$DEFAULT_APP" =~ ^https:// ]]; then
+            echo "::error::repository variable AGENT_DEFAULT_APP must be the App's https:// URL"; exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+  macos:
+    needs: version
+    # macos-14 images are unsupported from 2026-11-02 (actions/runner-images#13518).
+    runs-on: macos-15
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      DEFAULT_APP: ${{ vars.AGENT_DEFAULT_APP }}
+      APPLE_CERTIFICATES_P12: ${{ secrets.APPLE_CERTIFICATES_P12 }}
+      APPLE_CERTIFICATES_PASSWORD: ${{ secrets.APPLE_CERTIFICATES_PASSWORD }}
+      APPLE_APP_IDENTITY: ${{ secrets.APPLE_APP_IDENTITY }}
+      APPLE_INSTALLER_IDENTITY: ${{ secrets.APPLE_INSTALLER_IDENTITY }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: services/cnas-agent/go.mod
+          cache-dependency-path: services/cnas-agent/go.sum
+
+      - name: Test
+        working-directory: ${{ env.AGENT_DIR }}
+        run: go test ./...
+
+      - name: Build universal binary (arm64 + amd64, cgo)
+        run: ./$AGENT_DIR/packaging/macos/build-universal.sh "$VERSION" "$DEFAULT_APP" dist/cnas-agent-universal
+
+      - name: Import Developer ID certificates
+        if: env.APPLE_CERTIFICATES_P12 != ''
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          kc_pass=$(uuidgen)
+          echo "$APPLE_CERTIFICATES_P12" | base64 --decode > "$RUNNER_TEMP/certs.p12"
+          security create-keychain -p "$kc_pass" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$kc_pass" "$keychain"
+          security import "$RUNNER_TEMP/certs.p12" -k "$keychain" -P "$APPLE_CERTIFICATES_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/productsign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$kc_pass" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/certs.p12"
+          echo "APPLE_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+
+      - name: Build .pkg (signed + notarized when the secrets exist)
+        run: ./$AGENT_DIR/packaging/macos/build-pkg.sh "$VERSION" dist/cnas-agent-universal dist/out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: agent-darwin
+          path: |
+            dist/out/NeuralMed-Agent-${{ env.VERSION }}.pkg
+            dist/out/cnas-agent-darwin-universal
+          if-no-files-found: error
+
+      - name: Remove keychain
+        if: always() && env.APPLE_KEYCHAIN != ''
+        run: security delete-keychain "$APPLE_KEYCHAIN" || true
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      DEFAULT_APP: ${{ vars.AGENT_DEFAULT_APP }}
+      WINDOWS_CERTIFICATE_PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
+      WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+      WINDOWS_AZURE_CLIENT_SECRET: ${{ secrets.WINDOWS_AZURE_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: services/cnas-agent/go.mod
+          cache-dependency-path: services/cnas-agent/go.sum
+
+      # windows-2025 images ship mingw-w64 (UCRT, gcc 15) in C:\mingw64\bin on
+      # the machine PATH, and Inno Setup 6 via Chocolatey.
+      - name: Locate gcc (mingw-w64) and ISCC
+        run: |
+          if (-not (Get-Command gcc -ErrorAction SilentlyContinue)) {
+            if (Test-Path C:\mingw64\bin\gcc.exe) { "C:\mingw64\bin" | Out-File -Append $env:GITHUB_PATH }
+            else { throw "mingw-w64 gcc not found on the runner" }
+            $env:PATH = "C:\mingw64\bin;$env:PATH"
+          }
+          gcc --version | Select-Object -First 1
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            if (-not (Test-Path $iscc)) { throw "Inno Setup not found at $iscc" }
+          }
+          "ISCC=$iscc" | Out-File -Append $env:GITHUB_ENV
+
+      - name: Test
+        working-directory: ${{ env.AGENT_DIR }}
+        env:
+          CGO_ENABLED: "1"
+          CC: gcc
+        run: go test ./...
+
+      - name: Build cnas-agent.exe (amd64, cgo, GUI subsystem)
+        working-directory: ${{ env.AGENT_DIR }}
+        env:
+          CGO_ENABLED: "1"
+          CC: gcc
+          GOOS: windows
+          GOARCH: amd64
+        run: |
+          $ldflags = "-s -w -H=windowsgui -X main.version=$env:VERSION -X github.com/neuralmed/cnas-agent/internal/config.DefaultApp=$env:DEFAULT_APP"
+          go build -trimpath -ldflags $ldflags -o ..\..\dist\cnas-agent.exe .\cmd\cnas-agent
+          if ($LASTEXITCODE -ne 0) { throw "go build failed" }
+          # -X is silently ignored for a missing variable: check both landed.
+          $out = Join-Path $env:RUNNER_TEMP version.txt
+          Start-Process -FilePath ..\..\dist\cnas-agent.exe -ArgumentList version -NoNewWindow -Wait -RedirectStandardOutput $out
+          $got = (Get-Content $out -TotalCount 1).Trim()
+          if ($got -ne $env:VERSION) { throw "cnas-agent.exe version printed '$got', expected '$env:VERSION'" }
+          $bytes = [IO.File]::ReadAllText((Resolve-Path ..\..\dist\cnas-agent.exe), [Text.Encoding]::Latin1)
+          if (-not $bytes.Contains($env:DEFAULT_APP)) { throw "DefaultApp is not in the binary" }
+
+      - name: Sign cnas-agent.exe (Azure Trusted Signing)
+        if: env.WINDOWS_CERTIFICATE_PFX == '' && env.WINDOWS_AZURE_CLIENT_SECRET != ''
+        uses: azure/artifact-signing-action@v2.0.0
+        with:
+          azure-tenant-id: ${{ secrets.WINDOWS_AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.WINDOWS_AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.WINDOWS_AZURE_CLIENT_SECRET }}
+          endpoint: ${{ vars.WINDOWS_AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.WINDOWS_AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.WINDOWS_AZURE_CERT_PROFILE }}
+          files: ${{ github.workspace }}\dist\cnas-agent.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: NeuralMed Agent
+
+      - name: Build setup (signed with the PFX when the secrets exist)
+        run: |
+          ./$env:AGENT_DIR/packaging/windows/build-setup.ps1 -Version $env:VERSION -Exe dist\cnas-agent.exe -OutDir dist\out -Iscc $env:ISCC
+
+      - name: Sign setup (Azure Trusted Signing)
+        if: env.WINDOWS_CERTIFICATE_PFX == '' && env.WINDOWS_AZURE_CLIENT_SECRET != ''
+        uses: azure/artifact-signing-action@v2.0.0
+        with:
+          azure-tenant-id: ${{ secrets.WINDOWS_AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.WINDOWS_AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.WINDOWS_AZURE_CLIENT_SECRET }}
+          endpoint: ${{ vars.WINDOWS_AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.WINDOWS_AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.WINDOWS_AZURE_CERT_PROFILE }}
+          files: ${{ github.workspace }}\dist\out\NeuralMed-Agent-${{ env.VERSION }}-setup.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: NeuralMed Agent Setup
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: agent-windows
+          path: |
+            dist/out/NeuralMed-Agent-${{ env.VERSION }}-setup.exe
+            dist/out/cnas-agent-windows-amd64.exe
+          if-no-files-found: error
+
+  publish:
+    needs: [version, macos, windows]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: agent-*
+          path: release
+          merge-multiple: true
+
+      - name: Sign latest.json and publish to Supabase
+        env:
+          AGENT_RELEASE_SIGNING_KEY: ${{ secrets.AGENT_RELEASE_SIGNING_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          ls -l release
+          node scripts/agent-release/publish.mjs --version "$VERSION" --dir release --out release/latest.json $DRY_RUN
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: latest-json
+          path: release/latest.json

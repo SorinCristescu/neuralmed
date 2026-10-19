@@ -63,3 +63,8 @@ export async function ensureLabDocsBucket(): Promise<void> {
   if (error && !/already exists/i.test(error.message)) throw error;
   labDocsBucketReady = true;
 }
+
+// NeuralMed agent releases (docs/cnas-agent-protocol.md §9): installers,
+// update binaries and latest.json. Private; written by the release workflow
+// (scripts/agent-release), read only through the App with short signed URLs.
+export const AGENT_RELEASES_BUCKET = "agent-releases";

@@ -249,3 +249,144 @@ renew cannot get a token.
 `active` until an admin revokes it in Stații de lucru. A self-unpair endpoint
 is a later addition. Revoking a device does not revoke the physician's
 `signing_credential` rows. Those belong to the certificate, not the device.
+
+## 9. Releases, installers and self-update
+
+The repository is private, so nothing is downloaded from GitHub. Releases are
+stored in the private Supabase Storage bucket `agent-releases`, and every
+download goes through the App.
+
+### 9.1 Platforms
+
+| Platform id | Installer (humans) | Update binary (agent) |
+|---|---|---|
+| `darwin-universal` | `NeuralMed-Agent-{version}.pkg` | `cnas-agent-darwin-universal` (arm64 + amd64, cgo) |
+| `windows-amd64` | `NeuralMed-Agent-{version}-setup.exe` | `cnas-agent-windows-amd64.exe` (cgo, mingw) |
+
+### 9.2 Storage layout
+
+```
+agent-releases/
+  {version}/NeuralMed-Agent-{version}.pkg
+  {version}/NeuralMed-Agent-{version}-setup.exe
+  {version}/cnas-agent-darwin-universal
+  {version}/cnas-agent-windows-amd64.exe
+  latest.json
+```
+
+`latest.json`:
+
+```
+{ "version": "0.2.0",
+  "publishedAt": "2026-10-19T12:00:00Z",
+  "platforms": {
+    "darwin-universal": {
+      "installer": "0.2.0/NeuralMed-Agent-0.2.0.pkg",
+      "binary": "0.2.0/cnas-agent-darwin-universal",
+      "sha256": "<hex sha256 of the binary>",
+      "signature": "<base64 Ed25519 signature, see 9.3>"
+    },
+    "windows-amd64": { … same shape … }
+  } }
+```
+
+### 9.3 Release signature
+
+The release key is Ed25519. Its private half is held offline: the person
+cutting a release has it, and so does the CI secret `AGENT_RELEASE_SIGNING_KEY`
+(base64 32-byte seed). The public half is compiled into the agent:
+
+```
+bUiRc1qi6L1eM5tzv/IZ8ajyWuJ096NvSMWOTQw+OFM=
+```
+
+The signature covers the UTF-8 bytes of
+`'nm-agent-release\n' + platform + '\n' + version + '\n' + sha256hex`.
+
+The agent installs an update only when all of these hold:
+
+1. the signature verifies against the compiled-in key;
+2. the SHA-256 of the downloaded bytes equals `sha256`;
+3. `version` is semver-greater than its own version, so a downgrade is refused.
+
+The App's storage, the App itself and TLS are all considered untrusted for
+this check.
+
+### 9.4 Update check (agent → App)
+
+```
+GET {app}/api/agent/releases/latest?platform=darwin-universal
+Authorization: Bearer <session token>
+
+200 { "version", "sha256", "signature", "url": "<signed URL, 10 min>" }
+204                    // no release published yet
+401 { "error": "unauthorized" }
+```
+
+The agent checks this 2 minutes after start and then every 6 hours, with
+jitter. It never updates while a job is running.
+
+- **macOS:** the agent replaces the binary inside `NeuralMed Agent.app`,
+  writing to a temp file in the same directory and renaming it over the old
+  one, then exits with code 75. launchd restarts it (`SuccessfulExit = false`).
+- **Windows:** the agent renames the running exe to `*.old`, writes the new
+  exe, starts it, and exits. The new process deletes `*.old`.
+
+### 9.5 Installers
+
+**macOS (`.pkg`):**
+
+- Installs `/Applications/NeuralMed Agent.app`. Its `Info.plist` sets
+  `LSUIElement=true`, so there is no Dock icon, only the menu-bar icon.
+- Installs a per-user LaunchAgent, `ro.neuralmed.agent`, with `RunAtLoad` and
+  `KeepAlive = { SuccessfulExit = false }`, which runs the app's binary with no
+  arguments. Quitting from the tray exits 0 and stays down. A self-update exits
+  75, and launchd restarts it.
+- The standalone update binary is codesigned with the same Developer ID as
+  the bundle, so swapping it into the bundle keeps the signature valid.
+- The binary is signed with Developer ID and the `.pkg` is notarized when the
+  CI secrets exist. Otherwise both are unsigned. On macOS 15 and later, the
+  user then opens System Settings → Privacy & Security → Open Anyway; on
+  older macOS, right-click → Open.
+- Requires macOS 13 or later (Go 1.27 targets 13).
+- The hardened runtime carries `com.apple.security.cs.disable-library-validation`.
+  Without it the signed agent cannot load the token vendor's PKCS#11 module.
+- After a self-update the bundle's `Info.plist` still shows the old version,
+  and the bundle seal no longer matches. The binary's own signature stays
+  valid, so launchd keeps starting it.
+
+**Windows (setup):**
+
+- An Inno Setup installer, per-user, with no admin rights needed.
+- Installs to `%LOCALAPPDATA%\NeuralMed\Agent\cnas-agent.exe` and adds a
+  Start-menu shortcut.
+- Registers start at login under
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` → `NeuralMedAgent`.
+- Starts the agent at the end of setup.
+- Signed with signtool or Azure Trusted Signing when the CI secrets exist.
+  Otherwise SmartScreen warns.
+
+### 9.6 Build-time values (Go ldflags)
+
+- `main.version`, the release version, e.g. `0.2.0`.
+- Windows release builds also pass `-H=windowsgui`, so there is no console
+  window. Support then reads `agent.log` in the config dir.
+- `github.com/neuralmed/cnas-agent/internal/config.DefaultApp`, e.g.
+  `https://neuralmed-smoky.vercel.app`. This is the App the tray's pairing
+  dialog uses, so the clinic only types the code.
+
+### 9.7 Tray (no arguments = tray mode)
+
+The menu bar (macOS) or notification area (Windows) shows a status line:
+*Neasociată*, *Conectată*, *Se reconectează…*, *Deconectată de
+administrator* or *Oprită: altă instanță este conectată* (after 4409). The menu items are:
+
+- **Asociază stația…** opens a native input dialog for the code and pairs with
+  `DefaultApp`.
+- **Certificate** shows the local inventory as a dialog.
+- **Pornește la deschiderea sesiunii** is a toggle for the LaunchAgent or Run
+  key.
+- **Versiune {version}**, followed by **Caută actualizări**.
+- **Ieșire**.
+
+The CLI subcommands (`pair`, `run`, `certs`, `unpair`) stay for support use.

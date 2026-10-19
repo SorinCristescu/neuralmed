@@ -48,6 +48,19 @@ func (f HandlerFunc) Handle(ctx context.Context, job protocol.Job) protocol.Resu
 	return f(ctx, job)
 }
 
+// State is the connection state shown in the tray.
+type State int
+
+const (
+	StateConnecting State = iota // dialling or backing off
+	StateConnected
+	StateRevoked
+	StateReplaced
+)
+
+// ErrJobRunning is returned by PauseJobs while a job is executing.
+var ErrJobRunning = errors.New("un job este în curs")
+
 // Client is the hub connection loop.
 type Client struct {
 	Tokens       TokenSource
@@ -57,6 +70,8 @@ type Client struct {
 
 	// OnConnected runs (in its own goroutine) after each successful hello.
 	OnConnected func(ctx context.Context)
+	// OnState is called on every state change (from the Run goroutine).
+	OnState func(State)
 
 	// Tunables; zero means the protocol default.
 	RenewEvery  time.Duration // 45 s
@@ -68,6 +83,25 @@ type Client struct {
 	HTTPClient  *http.Client  // for the upgrade request
 
 	sleep func(ctx context.Context, d time.Duration) error // tests
+
+	jobMu sync.Mutex // held while a job runs, or while an update installs
+}
+
+// PauseJobs runs fn with job execution blocked. If a job is running it
+// returns ErrJobRunning without calling fn. Jobs that arrive meanwhile wait.
+// The self-updater uses it so it never replaces the binary mid-job.
+func (c *Client) PauseJobs(fn func() error) error {
+	if !c.jobMu.TryLock() {
+		return ErrJobRunning
+	}
+	defer c.jobMu.Unlock()
+	return fn()
+}
+
+func (c *Client) setState(s State) {
+	if c.OnState != nil {
+		c.OnState(s)
+	}
 }
 
 func (c *Client) defaults() {
@@ -104,13 +138,20 @@ func (c *Client) Run(ctx context.Context) error {
 	backoff := c.MinBackoff
 	for {
 		started := time.Now()
+		c.setState(StateConnecting)
 		err := c.session(ctx)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		if errors.Is(err, ErrRevoked) || errors.Is(err, ErrReplaced) {
+		if errors.Is(err, ErrRevoked) {
+			c.setState(StateRevoked)
 			return err
 		}
+		if errors.Is(err, ErrReplaced) {
+			c.setState(StateReplaced)
+			return err
+		}
+		c.setState(StateConnecting)
 		if time.Since(started) >= c.StableAfter {
 			backoff = c.MinBackoff
 		}
@@ -173,6 +214,7 @@ func (c *Client) session(ctx context.Context) error {
 		return fmt.Errorf("hello: %w", err)
 	}
 	c.Log.Info("hub: conectat")
+	c.setState(StateConnected)
 	if c.OnConnected != nil {
 		go c.OnConnected(sctx)
 	}
@@ -271,6 +313,8 @@ func (c *Client) renewLoop(ctx context.Context, conn *websocket.Conn) error {
 }
 
 func (c *Client) runJob(ctx context.Context, conn *websocket.Conn, j protocol.Job) {
+	c.jobMu.Lock()
+	defer c.jobMu.Unlock()
 	jctx, cancel := context.WithTimeout(ctx, c.JobTimeout)
 	defer cancel()
 	c.Log.Info("job primit", "id", j.ID, "kind", j.Kind) // never the payload

@@ -1,0 +1,72 @@
+#!/bin/bash
+# Runs as root after "/Applications/NeuralMed Agent.app" is installed.
+# Installs the per-user LaunchAgent for the console user and (re)loads it
+# (docs/cnas-agent-protocol.md §9.5).
+set -u
+LABEL="ro.neuralmed.agent"
+APP="/Applications/NeuralMed Agent.app"
+TEMPLATE="$APP/Contents/Resources/$LABEL.plist.in"
+
+log() { echo "neuralmed postinstall: $*"; }
+
+user=$(/usr/bin/stat -f %Su /dev/console 2>/dev/null || true)
+if [[ -z "$user" || "$user" == "root" || "$user" == "loginwindow" ]]; then
+  # Installed with nobody logged in (e.g. remote management). The agent can
+  # still be started from /Applications; it registers itself from the tray.
+  log "no console user; LaunchAgent not installed"
+  exit 0
+fi
+uid=$(/usr/bin/id -u "$user")
+home=$(/usr/bin/dscl . -read "/Users/$user" NFSHomeDirectory 2>/dev/null | /usr/bin/awk '{ $1=""; sub(/^ /, ""); print }')
+if [[ -z "$home" || ! -d "$home" ]]; then
+  log "cannot find the home folder of $user"
+  exit 1
+fi
+
+agents="$home/Library/LaunchAgents"
+plist="$agents/$LABEL.plist"
+if [[ ! -d "$agents" ]]; then
+  /bin/mkdir -p "$agents"
+  /usr/sbin/chown "$user":staff "$agents"
+  /bin/chmod 755 "$agents"
+fi
+
+# XML-escape the home path, then escape it for sed's replacement text.
+xml_home=$(printf '%s' "$home" | /usr/bin/sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g')
+esc_home=$(printf '%s' "$xml_home" | /usr/bin/sed -e 's/[\/&|]/\\&/g')
+tmp=$(/usr/bin/mktemp "$agents/.$LABEL.XXXXXX")
+/usr/bin/sed "s|@HOME@|$esc_home|g" "$TEMPLATE" >"$tmp"
+/usr/sbin/chown "$user":staff "$tmp"
+/bin/chmod 644 "$tmp"
+/bin/mv -f "$tmp" "$plist"
+
+# Already loaded (upgrade, or preinstall could not stop it): unload first so
+# launchd picks up the new plist and binary.
+if /bin/launchctl print "gui/$uid/$LABEL" >/dev/null 2>&1; then
+  log "$LABEL already loaded for $user; reloading"
+  /bin/launchctl bootout "gui/$uid/$LABEL" 2>/dev/null || true
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    /bin/launchctl print "gui/$uid/$LABEL" >/dev/null 2>&1 || break
+    /bin/sleep 0.5
+  done
+fi
+
+# A previous "launchctl disable" would make bootstrap fail silently.
+/bin/launchctl enable "gui/$uid/$LABEL" 2>/dev/null || true
+
+# bootstrap can return 5 (I/O error) right after a bootout; retry briefly.
+for attempt in 1 2 3; do
+  if /bin/launchctl bootstrap "gui/$uid" "$plist" 2>/dev/null; then
+    log "$LABEL loaded for $user"
+    exit 0
+  fi
+  if /bin/launchctl print "gui/$uid/$LABEL" >/dev/null 2>&1; then
+    log "$LABEL already running for $user"
+    exit 0
+  fi
+  /bin/sleep "$attempt"
+done
+
+# Do not fail the whole install: the agent starts at the next login anyway.
+log "could not load $LABEL now; it will start at the next login"
+exit 0

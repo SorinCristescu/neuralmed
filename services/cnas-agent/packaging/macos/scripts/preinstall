@@ -1,0 +1,19 @@
+#!/bin/bash
+# Runs as root before the payload is copied. Stops a running agent for the
+# console user so launchd's KeepAlive does not race the app being replaced.
+set -u
+LABEL="ro.neuralmed.agent"
+
+user=$(/usr/bin/stat -f %Su /dev/console 2>/dev/null || true)
+if [[ -z "$user" || "$user" == "root" || "$user" == "loginwindow" ]]; then
+  exit 0
+fi
+uid=$(/usr/bin/id -u "$user" 2>/dev/null) || exit 0
+
+if /bin/launchctl print "gui/$uid/$LABEL" >/dev/null 2>&1; then
+  echo "neuralmed preinstall: stopping $LABEL for $user"
+  /bin/launchctl bootout "gui/$uid/$LABEL" 2>/dev/null || true
+fi
+# An agent started by hand (not by launchd) would keep the old binary running.
+/usr/bin/pkill -u "$uid" -x cnas-agent 2>/dev/null || true
+exit 0

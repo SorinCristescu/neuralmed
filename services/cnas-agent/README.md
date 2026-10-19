@@ -12,8 +12,14 @@ inventory, and the `prove` job (proof of possession).
 
 ```sh
 go build -o cnas-agent ./cmd/cnas-agent
-go build -ldflags "-X main.Version=0.1.0" -o cnas-agent ./cmd/cnas-agent
+# Release values (protocol §9.6):
+go build -ldflags "-X main.version=0.2.0 -X github.com/neuralmed/cnas-agent/internal/config.DefaultApp=https://neuralmed-smoky.vercel.app" \
+  -o cnas-agent ./cmd/cnas-agent
 ```
+
+On Windows, add `-H=windowsgui` to the ldflags for the release build so tray
+mode opens no console window. In that build the CLI subcommands print
+nothing to a console; use `agent.log` instead.
 
 Checks:
 
@@ -52,6 +58,24 @@ NM_AGENT_DEV_P12=/path/test.p12 NM_AGENT_DEV_P12_PASSWORD=… ./cnas-agent-dev r
 ```
 
 ## Run
+
+With no arguments the agent runs in **tray mode** (§9.7). This is what the
+installers and the LaunchAgent / Run key start. The status line shows one of
+*Neasociată*, *Conectată*, *Se reconectează…* or *Deconectată de
+administrator*.
+
+The menu items are:
+- Asociază stația…
+- Certificate
+- Pornește la deschiderea sesiunii
+- Versiune …
+- Caută actualizări
+- Ieșire
+
+Logs go to `agent.log` in the config dir. Only one agent runs per user,
+enforced by an OS file lock on `agent.lock` in the config dir.
+
+The CLI is still there for support:
 
 ```sh
 # 1. Admin: Setări cabinet → CNAS și semnătură → Stații de lucru → "Adaugă stație"
@@ -132,6 +156,11 @@ internal/confirm      Confirmer + the Romanian prove text
 internal/dialog       osascript / PowerShell+WinForms / zenity / terminal
 internal/jobs         inventory, prove; unknown kinds → unsupported
 internal/allowlist    CNAS host/port allowlist (for cnas_soap)
+internal/agent        wiring shared by `run` and the tray; pairing
+internal/tray         tray mode: status, menu, icons (generated)
+internal/autostart    LaunchAgent / HKCU Run / XDG autostart
+internal/update       release check, signature verification, replace + restart
+internal/instance     single-instance lock
 internal/testpki      test certificates (tests only)
 ```
 
@@ -139,12 +168,11 @@ New job kinds go in the `jobs.Executor.Handle` switch.
 
 ## TODO
 
-- [ ] Tray icon with status: connected, revoked, last job.
-- [ ] Launch at login: a LaunchAgent plist on macOS and a Run key or
-      scheduled task on Windows.
-- [ ] Self-update. The manifest must be signed with minisign, and the binary
-      verified before swap. Windows needs Authenticode; macOS needs
-      Developer ID signing and notarization.
+- [x] Tray icon and menu (`internal/tray`, fyne.io/systray).
+- [x] Start at login toggle (`internal/autostart`).
+- [x] Self-update (`internal/update`). It checks an Ed25519-signed release
+      against the compiled-in key (§9.3–9.4). Signing and notarization
+      belong to packaging.
 - [ ] Move `device.key` into the OS keystore (Keychain, or a DPAPI/CNG key).
 - [ ] `cms_sign`: CMS/PKCS#7 for SIPE and reports (`github.com/digitorus/pkcs7`
       over `crypto.Signer`).

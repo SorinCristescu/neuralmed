@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Per-user LaunchAgent (docs/cnas-agent-protocol.md §9.5). Shipped inside
+     the app at Contents/Resources/ro.neuralmed.agent.plist.in; postinstall
+     replaces @HOME@ and writes it to ~/Library/LaunchAgents/ro.neuralmed.agent.plist.
+     No arguments = tray mode (§9.7).  -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>ro.neuralmed.agent</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/Applications/NeuralMed Agent.app/Contents/MacOS/cnas-agent</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<!-- Restart only after a non-zero exit: a self-update exits 75 and is
+	     restarted; "Ieșire" from the tray exits 0 and stays down. -->
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key>
+		<false/>
+	</dict>
+	<key>ThrottleInterval</key>
+	<integer>10</integer>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+	<key>LimitLoadToSessionType</key>
+	<string>Aqua</string>
+	<key>StandardOutPath</key>
+	<string>@HOME@/Library/Logs/NeuralMed Agent.log</string>
+	<key>StandardErrorPath</key>
+	<string>@HOME@/Library/Logs/NeuralMed Agent.log</string>
+</dict>
+</plist>

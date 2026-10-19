@@ -295,3 +295,33 @@ func TestBusyWhenQueueFull(t *testing.T) {
 		}
 	}
 }
+
+func TestPauseJobsRefusedDuringJob(t *testing.T) {
+	started, release := make(chan struct{}), make(chan struct{})
+	var c *Client
+	pauseErr := make(chan error, 1)
+	_, tok := newHub(t, func(_ int, conn *websocket.Conn) {
+		ctx := context.Background()
+		wsjson.Write(ctx, conn, map[string]any{"type": "job", "job": map[string]any{"id": "j", "kind": "slow", "payload": map[string]any{}}})
+		<-started
+		pauseErr <- c.PauseJobs(func() error { return nil })
+		close(release)
+		var r protocol.ResultMsg
+		wsjson.Read(ctx, conn, &r)
+		conn.Close(protocol.CloseRevoked, "")
+	})
+	c = newClient(tok, HandlerFunc(func(context.Context, protocol.Job) protocol.Result {
+		close(started)
+		<-release
+		return protocol.Success(nil)
+	}))
+	if err := runWithTimeout(t, c); !errors.Is(err, ErrRevoked) {
+		t.Fatalf("Run = %v", err)
+	}
+	if err := <-pauseErr; !errors.Is(err, ErrJobRunning) {
+		t.Fatalf("PauseJobs during a job = %v", err)
+	}
+	if err := c.PauseJobs(func() error { return nil }); err != nil {
+		t.Fatalf("PauseJobs when idle = %v", err)
+	}
+}

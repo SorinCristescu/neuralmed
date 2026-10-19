@@ -5,11 +5,13 @@ import * as React from "react";
 import { NMButton } from "@/components/nm/button";
 import {
   createPairingCode,
+  getAgentDownloads,
   listAgentDevices,
   refreshAgentInventory,
   revokeAgentDevice,
 } from "@/features/agent/server/actions";
 import type { DeviceSummary } from "@/features/agent/server/core";
+import type { AgentDownload } from "@/features/agent/server/releases";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -23,12 +25,17 @@ import { cn } from "@/lib/utils";
 // (AGENTS.md).
 
 const PLATFORM: Record<string, string> = { windows: "Windows", darwin: "macOS", linux: "Linux" };
+const PLATFORM_DOWNLOAD: Record<string, string> = {
+  "windows-amd64": "Descarcă pentru Windows",
+  "darwin-universal": "Descarcă pentru macOS",
+};
 
 export function AgentWorkstations() {
   const [devices, setDevices] = React.useState<DeviceSummary[] | null | undefined>(undefined);
   const [pairing, setPairing] = React.useState<{ code: string; expiresAt: string } | null>(null);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [confirmRevoke, setConfirmRevoke] = React.useState<string | null>(null);
+  const [downloads, setDownloads] = React.useState<AgentDownload[] | null>(null);
 
   const load = React.useCallback(async () => {
     setDevices(await listAgentDevices().catch(() => null));
@@ -38,6 +45,13 @@ export function AgentWorkstations() {
     // setState runs after the await inside `load`; see KioskDevicesCard.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
+    let live = true;
+    void getAgentDownloads()
+      .then((d) => live && setDownloads(d))
+      .catch(() => live && setDownloads(null));
+    return () => {
+      live = false;
+    };
   }, [load]);
 
   async function handlePair() {
@@ -95,6 +109,40 @@ export function AgentWorkstations() {
         <p className="text-sm text-muted-foreground">
           Calculatoarele din cabinet pe care rulează programul NeuralMed și la care sunt conectate
           tokenurile cu certificatele medicilor.
+        </p>
+      </div>
+
+      <div className="grid gap-2 border border-border-muted p-4">
+        <p className="text-sm">
+          <span className="font-medium">1. Instalați programul NeuralMed</span> pe calculatorul la care
+          se conectează tokenul.
+        </p>
+        {downloads && downloads.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            {downloads.map((d) => (
+              <a
+                key={d.platform}
+                href={d.url}
+                download={d.fileName}
+                className="inline-flex items-center border border-border bg-background px-4 py-2 font-mono text-xs font-medium uppercase tracking-[0.04em] hover:border-primary hover:bg-primary hover:text-white"
+              >
+                {PLATFORM_DOWNLOAD[d.platform]} · v{d.version}
+              </a>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Programul de instalare nu este publicat încă. Reveniți în curând.
+          </p>
+        )}
+        <p className="text-xs text-muted-foreground">
+          Se instalează fără drepturi de administrator, pornește singur la deschiderea sesiunii și se
+          actualizează automat. Linkul de descărcare expiră în 10 minute.
+        </p>
+        <p className="text-sm">
+          <span className="font-medium">2. Asociați stația:</span> apăsați „Adaugă stație”, apoi, în
+          programul NeuralMed (iconița din bara de sus / de lângă ceas), alegeți „Asociază stația…” și
+          introduceți codul.
         </p>
       </div>
 
