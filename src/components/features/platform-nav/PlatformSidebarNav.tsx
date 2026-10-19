@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
+  BookOpen,
   Building2,
   CreditCard,
   Database,
@@ -53,6 +54,7 @@ const PLATFORM_NAV: NavItem[] = [
     icon: Settings,
     show: (c) => c.isSuperAdmin, // staff invites live here
   },
+  { href: "/platform/documentatie", label: "Documentație", icon: BookOpen, show: () => true },
 ];
 
 export function PlatformSidebarNav({ caps }: { caps: PlatformCaps }) {

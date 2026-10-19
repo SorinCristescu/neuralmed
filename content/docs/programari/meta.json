@@ -1,0 +1,13 @@
+{
+  "title": "Programări",
+  "icon": "CalendarClock",
+  "audience": [
+    "receptie",
+    "asistent",
+    "medic",
+    "admin"
+  ],
+  "pages": [
+    "confirmare"
+  ]
+}

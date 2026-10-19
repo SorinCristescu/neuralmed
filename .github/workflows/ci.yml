@@ -66,6 +66,11 @@ jobs:
       - name: Lint (includes tier2 import boundary)
         run: npm run lint
 
+      # Documentație: screenshots, targets, quoted labels and data-doc anchors
+      # still match the app (docs/plans/documentatie.md, Step 4).
+      - name: Docs lint
+        run: npm run docs:lint
+
       - name: Unit tests
         run: npm test
 

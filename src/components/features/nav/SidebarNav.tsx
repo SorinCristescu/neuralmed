@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
+  BookOpen,
   Building2,
   CalendarClock,
   FileText,
@@ -83,6 +84,9 @@ const NAV: NavItem[] = [
     icon: Building2,
     show: (c) => c.clinical || c.manage,
   },
+  // Documentație (docs/plans/documentatie.md): everyone; the tree inside is
+  // cut to the member's role.
+  { href: "/documentatie", label: "Documentație", icon: BookOpen, show: () => true },
 ];
 
 export function SidebarNav({ caps }: { caps: NavCaps }) {

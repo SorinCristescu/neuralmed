@@ -62,3 +62,7 @@ exports/
 
 # per-machine tunnel config (holds the tunnel UUID + creds path)
 config/cloudflared.yml
+
+# Documentație capture sessions (scripts/docs/login.ts) and drift reports
+.auth/
+docs-drift-report/

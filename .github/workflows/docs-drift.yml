@@ -1,0 +1,158 @@
+# Documentație drift (docs/plans/documentatie.md, Step 4).
+#
+# Replays every documented screen (scripts/docs/shots.ts) on a deployed app
+# and compares it with the screenshots in the docs. A broken documented flow
+# (UX) or a changed screen (UI) fails the run, uploads the before/after
+# report, and opens a PR with the recaptured screenshots plus the checklist of
+# docs pages whose text needs a look. The PR is always reviewed by a human.
+#
+# Runs on every successful Vercel Preview deployment (so a UI change is caught
+# before it reaches main), nightly against production, and by hand.
+#
+# Repository secrets (added by the owner, never committed):
+#   CLERK_SECRET_KEY                  sign-in tokens for the demo users (@clerk/testing)
+#   DOCS_USER_MEDIC / _RECEPTIE / _ADMIN / _PLATFORMA
+#                                     email of each demo user (demo cabinet only)
+#   VERCEL_AUTOMATION_BYPASS_SECRET   opens protected Preview deployments
+#   DOCS_DATABASE_URL_TIER1 / _TIER2 (optional)
+#                                     reset the demo cabinet before the run
+#                                     (scripts/docs/seed-demo.ts touches only it)
+# Repository variable:
+#   DOCS_PRODUCTION_URL               e.g. https://neuralmed-smoky.vercel.app
+name: docs-drift
+
+on:
+  deployment_status:
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "App URL to check (default: production)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+  deployments: read
+
+concurrency:
+  group: docs-drift-${{ github.event.deployment.sha || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  drift:
+    if: >-
+      github.event_name != 'deployment_status' ||
+      github.event.deployment_status.state == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOCS_APP_URL: >-
+        ${{ github.event.deployment_status.environment_url
+            || inputs.url
+            || vars.DOCS_PRODUCTION_URL }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      DOCS_USER_MEDIC: ${{ secrets.DOCS_USER_MEDIC }}
+      DOCS_USER_RECEPTIE: ${{ secrets.DOCS_USER_RECEPTIE }}
+      DOCS_USER_ADMIN: ${{ secrets.DOCS_USER_ADMIN }}
+      DOCS_USER_PLATFORMA: ${{ secrets.DOCS_USER_PLATFORMA }}
+      DATABASE_URL_TIER1: ${{ secrets.DOCS_DATABASE_URL_TIER1 }}
+      DATABASE_URL_TIER2: ${{ secrets.DOCS_DATABASE_URL_TIER2 }}
+    steps:
+      # Until the owner adds the secrets above there is nothing to sign in
+      # with: skip quietly instead of failing every deployment.
+      - name: Configured?
+        id: cfg
+        run: |
+          if [ -n "$CLERK_SECRET_KEY" ] && [ -n "$DOCS_APP_URL" ] && { [ -n "$DOCS_USER_RECEPTIE" ] || [ -n "$DOCS_USER_MEDIC" ]; }; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::docs-drift not configured yet (secrets CLERK_SECRET_KEY, DOCS_USER_*, variable DOCS_PRODUCTION_URL) — skipped."
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.ok == 'true'
+        with:
+          ref: ${{ github.event.deployment.sha || github.sha }}
+
+      - uses: actions/setup-node@v4
+        if: steps.cfg.outputs.ok == 'true'
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+        if: steps.cfg.outputs.ok == 'true'
+
+      - name: Install Chromium
+        if: steps.cfg.outputs.ok == 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Reset the demo cabinet
+        if: steps.cfg.outputs.ok == 'true' && env.DATABASE_URL_TIER1 != ''
+        run: npm run docs:seed
+
+      - name: Sign in the demo users
+        if: steps.cfg.outputs.ok == 'true'
+        run: node --import tsx scripts/docs/ci-auth.ts
+
+      - name: Check the documented screens
+        if: steps.cfg.outputs.ok == 'true'
+        id: check
+        run: |
+          set +e
+          npm run docs:check
+          code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          # 1 = drift found (handled below); anything else is a broken run.
+          if [ "$code" -ne 0 ] && [ "$code" -ne 1 ]; then exit "$code"; fi
+
+      - name: Upload the drift report
+        if: always() && steps.cfg.outputs.ok == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: docs-drift-report
+          path: docs-drift-report/
+          if-no-files-found: ignore
+
+      - name: Recapture the changed screens
+        if: steps.check.outputs.code == '1'
+        run: npm run docs:update
+
+      - name: Open the documentation PR
+        if: steps.check.outputs.code == '1'
+        id: pr
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: docs/drift-${{ github.event.deployment.ref || github.ref_name }}
+          base: main
+          title: "docs: capturi actualizate după schimbări în aplicație"
+          commit-message: "docs: recapture screens changed in the app"
+          add-paths: |
+            public/docs/img/**
+            src/lib/docs/shots.generated.ts
+          body-path: docs-drift-report/summary.md
+          labels: documentatie
+
+      - name: Tell the source PR
+        if: steps.check.outputs.code == '1' && github.event_name == 'deployment_status'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.deployment.sha }}
+          DRIFT_PR: ${{ steps.pr.outputs.pull-request-url }}
+        run: |
+          pr=$(gh api "repos/${{ github.repository }}/commits/$SHA/pulls" --jq '.[0].number' || true)
+          if [ -n "$pr" ] && [ "$pr" != "null" ]; then
+            { cat docs-drift-report/summary.md; echo; echo "PR cu capturile actualizate: $DRIFT_PR"; \
+              echo "Raport complet: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"; } > comment.md
+            gh pr comment "$pr" --body-file comment.md
+          fi
+
+      - name: Fail on drift
+        if: steps.check.outputs.code == '1'
+        run: |
+          cat docs-drift-report/summary.md
+          exit 1

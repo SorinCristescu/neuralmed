@@ -1,0 +1,47 @@
+---
+title: Confirmarea unei programări
+description: Ce faceți când o programare neconfirmată începe în curând.
+routes: [/appointments]
+---
+
+Aflați cum confirmați o programare, ca pacientul să nu fie trecut la „Neprezentat”.
+
+## Când apare alerta
+
+Cu **30 de minute** înainte de ora programării, o programare care nu a fost confirmată începe să clipească între portocaliu și roșu. Este semnalul să sunați pacientul.
+
+Dacă ora a trecut și pacientul nu a fost confirmat, cardul rămâne doar cu marginea portocalie.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți programarea">
+    Apăsați pe cardul care clipește în calendar.
+  </Pas>
+  <Pas titlu="Sunați pacientul">
+    Numărul pacientului apare în dialog. Apăsați pe el ca să sunați direct de pe telefon.
+  </Pas>
+  <Pas titlu="Confirmați">
+    Dacă pacientul confirmă sau este deja la recepție, apăsați <Buton>Confirmă</Buton>. Alerta se oprește, iar statusul devine **Confirmat**.
+  </Pas>
+</Pasi>
+
+
+## Ce se întâmplă după
+
+- Cardul nu mai clipește și primește culoarea programărilor confirmate.
+- Dacă pacientul nu confirmă și ora trece, programarea devine automat **Neprezentat**, iar butoanele dispar din dialog.
+
+## Alte acțiuni din același dialog
+
+- <Buton secundar>Anulează programarea</Buton> anulează programarea. Vi se cere o a doua apăsare, ca să nu anulați din greșeală.
+- <Buton>Mută</Buton> deschide alegerea unei alte zile și ore.
+
+<Intrebari>
+  <Intrebare intrebare="Nu văd butonul Confirmă.">
+    Butonul apare doar pentru programările cu statusul **Programat**. O programare deja confirmată, finalizată, anulată sau trecută la „Neprezentat” nu mai are nevoie de confirmare.
+  </Intrebare>
+  <Intrebare intrebare="Pacientul a venit, dar programarea a trecut la Neprezentat.">
+    Programarea trece automat la „Neprezentat” când ora a trecut fără confirmare. Dacă medicul începe consultația pentru acest pacient, programarea se finalizează normal.
+  </Intrebare>
+</Intrebari>

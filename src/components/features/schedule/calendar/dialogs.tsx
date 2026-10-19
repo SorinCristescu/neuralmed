@@ -504,7 +504,8 @@ export function AppointmentDetailsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>{children}</DialogTrigger>
 
-      <DialogContent className="sm:max-w-xl">
+      {/* data-doc: anchors for the Documentație screenshots (scripts/docs). */}
+      <DialogContent className="sm:max-w-xl" data-doc="dialog-programare">
         <DialogHeader>
           <DialogTitle>{appointment.patientName}</DialogTitle>
           <DialogDescription className="flex items-center gap-2">
@@ -522,6 +523,7 @@ export function AppointmentDetailsDialog({
         {alert && (
           <div
             role="status"
+            data-doc="banner-alerta"
             className={
               alert === "call"
                 ? "nm-confirm-call border px-3 py-2 text-sm"
@@ -541,6 +543,7 @@ export function AppointmentDetailsDialog({
               <p className="text-sm font-medium">Telefon pacient</p>
               {appointment.patientPhone ? (
                 <a
+                  data-doc="telefon-pacient"
                   href={`tel:${appointment.patientPhone}`}
                   className="font-mono text-sm text-primary underline underline-offset-4"
                 >
@@ -576,7 +579,7 @@ export function AppointmentDetailsDialog({
             <CalendarDays className="mt-1 size-4 shrink-0" />
             <div>
               <p className="text-sm font-medium">Data</p>
-              <p className="text-sm capitalize text-muted-foreground">
+              <p className="text-sm capitalize text-muted-foreground" data-doc="data-programare">
                 {format(start, "EEEE, d MMMM yyyy", { locale: ro })}
               </p>
             </div>
@@ -586,7 +589,7 @@ export function AppointmentDetailsDialog({
             <Clock className="mt-1 size-4 shrink-0" />
             <div>
               <p className="text-sm font-medium">Interval</p>
-              <p className="font-mono text-sm text-muted-foreground">
+              <p className="font-mono text-sm text-muted-foreground" data-doc="interval-programare">
                 {format(start, "HH:mm")} – {format(end, "HH:mm")}
               </p>
             </div>
@@ -611,6 +614,7 @@ export function AppointmentDetailsDialog({
               <Button
                 type="button"
                 className="sm:mr-auto"
+                data-doc="buton-confirma"
                 disabled={confirming}
                 onClick={confirm}
                 title="Pacientul a confirmat sau este la recepție"
@@ -622,6 +626,7 @@ export function AppointmentDetailsDialog({
               type="button"
               variant="outline"
               className="text-destructive"
+              data-doc="buton-anuleaza"
               disabled={cancelling}
               onClick={cancel}
             >
@@ -635,7 +640,9 @@ export function AppointmentDetailsDialog({
               appointment={appointment}
               onDone={() => setOpen(false)}
             >
-              <Button type="button">Mută</Button>
+              <Button type="button" data-doc="buton-muta">
+                Mută
+              </Button>
             </RescheduleDialog>
           </DialogFooter>
         )}
