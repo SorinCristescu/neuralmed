@@ -648,8 +648,30 @@ export type VisitDraftView = {
   intake: {
     schema: FormSchema;
     values: Record<string, unknown>;
+    /** Clinical labels for the controlled-list codes among the answers. */
+    codeLabels: Record<string, string>;
   } | null;
 };
+
+// Catalogue-bound answers (allergies, record-bound history lists) are stored
+// as terminology codes; the physician reads them by their clinical label.
+async function intakeCodeLabels(
+  values: Record<string, unknown>,
+): Promise<Record<string, string>> {
+  const codes = [
+    ...new Set(
+      Object.values(values)
+        .flatMap((v) => (Array.isArray(v) ? v : []))
+        .filter((c): c is string => typeof c === "string" && !c.startsWith("free:")),
+    ),
+  ];
+  if (codes.length === 0) return {};
+  const rows = (await db1.execute(sql`
+    select code, label_clinical from tier1.terminology_item
+    where code in (${sql.join(codes.map((c) => sql`${c}`), sql`, `)})
+  `)) as unknown as { code: string; label_clinical: string }[];
+  return Object.fromEntries(rows.map((r) => [r.code, r.label_clinical]));
+}
 
 export async function getDraftForContext(
   ctx: PracticeContext,
@@ -734,7 +756,11 @@ export async function getDraftForContext(
       .limit(1);
     const parsed = ver ? parseFormSchema(ver.schema) : null;
     if (parsed?.success) {
-      intake = { schema: parsed.data, values: v.intake_responses };
+      intake = {
+        schema: parsed.data,
+        values: v.intake_responses,
+        codeLabels: await intakeCodeLabels(v.intake_responses),
+      };
     }
   }
 

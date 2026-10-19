@@ -11,6 +11,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, Lock, Trash2 } from "lucide-react";
 
 import type { FormField } from "@/features/forms/schema";
+import { recordTargetLabel } from "@/features/forms/record-targets";
 import { builderExplanationFor } from "@/features/forms/safety-types";
 import { cn } from "@/lib/utils";
 
@@ -99,6 +100,11 @@ function CanvasRow({
           <p className="mt-1 flex items-start gap-1.5 font-mono text-[11px] leading-snug text-primary">
             <Lock aria-hidden className="mt-0.5 size-3 shrink-0" />
             {builderExplanationFor(field.safetyType)}
+          </p>
+        )}
+        {field.recordTarget && (
+          <p className="mt-1 font-mono text-[11px] leading-snug text-primary">
+            → Fișa medicală: {recordTargetLabel(field.recordTarget)}
           </p>
         )}
         {issues.map((message) => (

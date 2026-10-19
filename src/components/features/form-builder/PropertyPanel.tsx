@@ -5,6 +5,12 @@ import { Lock, Plus, Trash2 } from "lucide-react";
 
 import { suggestKey, uniqueKey } from "@/features/forms/builder";
 import { FIELD_KEY_PATTERN, type FormField } from "@/features/forms/schema";
+import {
+  isCatalogueTarget,
+  recordTargetLabel,
+  targetsForType,
+  type RecordTarget,
+} from "@/features/forms/record-targets";
 import { IMPLEMENTED_SAFETY_TYPES } from "@/features/forms/safety-types";
 import { NMButton } from "@/components/nm/button";
 import { NMField, NMInput, NMLabel, NMTextarea } from "@/components/nm/input";
@@ -181,7 +187,7 @@ export function PropertyPanel({
         </NMField>
       )}
 
-      {OPTION_TYPES.has(field.type) && (
+      {OPTION_TYPES.has(field.type) && !isCatalogueTarget(field) && (
         <div className="grid gap-2">
           <NMLabel>Opțiuni</NMLabel>
           {(field.options ?? []).map((option, i) => (
@@ -288,6 +294,42 @@ export function PropertyPanel({
               </NMSelectContent>
             </NMSelect>
           </div>
+
+          {targetsForType(field.type).length > 0 && !field.safetyType && (
+            <div className="grid gap-2">
+              <NMLabel htmlFor="prop-record">Se salvează în Fișa medicală</NMLabel>
+              <NMSelect
+                value={field.recordTarget ?? "none"}
+                onValueChange={(value) => {
+                  const recordTarget =
+                    value === "none" ? undefined : (value as RecordTarget);
+                  const next: FormField = { ...field, recordTarget };
+                  // A list-bound field takes its options from the nomenclator.
+                  if (recordTarget && isCatalogueTarget(next)) delete next.options;
+                  if (!recordTarget && field.type === "multiselect" && !next.options) {
+                    next.options = [{ value: "optiunea_1", label: "Opțiunea 1" }];
+                  }
+                  onChange(next);
+                }}
+              >
+                <NMSelectTrigger id="prop-record" aria-label="Se salvează în Fișa medicală">
+                  <NMSelectValue />
+                </NMSelectTrigger>
+                <NMSelectContent>
+                  <NMSelectItem value="none">Nu (rămâne doar în formular)</NMSelectItem>
+                  {targetsForType(field.type).map((t) => (
+                    <NMSelectItem key={t} value={t}>
+                      {recordTargetLabel(t)}
+                    </NMSelectItem>
+                  ))}
+                </NMSelectContent>
+              </NMSelect>
+              <p className="text-xs text-muted-foreground">
+                Răspunsul pacientului ajunge în fișă ca declarație, pe care medicul o
+                confirmă.
+              </p>
+            </div>
+          )}
         </>
       )}
     </div>

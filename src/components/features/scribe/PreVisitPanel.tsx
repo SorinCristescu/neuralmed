@@ -10,11 +10,24 @@ function optionLabel(field: FormField, value: unknown): string {
   return match?.label ?? String(value ?? "");
 }
 
-function formatValue(field: FormField, value: unknown): string {
+function formatValue(
+  field: FormField,
+  value: unknown,
+  codeLabels: Record<string, string>,
+): string {
   if (value === true) return "Da";
   if (value === false) return "Nu";
   if (Array.isArray(value)) {
-    return value.map((v) => optionLabel(field, v)).join(", ");
+    // Controlled-list answers are codes, or `free:` "other, specify" text.
+    return value
+      .map((v) =>
+        typeof v === "string" && v.startsWith("free:")
+          ? `${v.slice(5)} (declarat liber)`
+          : typeof v === "string" && codeLabels[v]
+            ? codeLabels[v]
+            : optionLabel(field, v),
+      )
+      .join(", ");
   }
   if (field.options) return optionLabel(field, value);
   const text = String(value ?? "");
@@ -24,16 +37,21 @@ function formatValue(field: FormField, value: unknown): string {
 export function PreVisitPanel({
   schema,
   values,
+  codeLabels = {},
 }: {
   schema: FormSchema;
   values: Record<string, unknown>;
+  codeLabels?: Record<string, string>;
 }) {
-  const answered = schema.fields.filter(
-    (f) =>
+  const answered = schema.fields.filter((f) => {
+    const v = values[f.key];
+    return (
       f.type !== "section" &&
-      values[f.key] !== undefined &&
-      values[f.key] !== "",
-  );
+      v !== undefined &&
+      v !== "" &&
+      !(Array.isArray(v) && v.length === 0)
+    );
+  });
   if (answered.length === 0) return null;
 
   return (
@@ -53,7 +71,7 @@ export function PreVisitPanel({
               {f.label}
             </dt>
             <dd className="whitespace-pre-wrap text-sm text-foreground">
-              {formatValue(f, values[f.key])}
+              {formatValue(f, values[f.key], codeLabels)}
             </dd>
           </div>
         ))}

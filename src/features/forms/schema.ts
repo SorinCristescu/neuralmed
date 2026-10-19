@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+import {
+  RECORD_TARGETS,
+  recordTargetLabel,
+  recordTargetSpec,
+  typesForTarget,
+} from "@/features/forms/record-targets";
+
 // FormSchema — the JSONB extraction contract (PRD § FormSchema). This Zod
 // schema is the single validation gate: the builder validates on publish,
 // the AI form-drafting job validates Claude's output against it, and the
@@ -62,13 +69,42 @@ export const formFieldSchema = z
     // reviewed legal wording — the builder demands an explicit acknowledged
     // warning before altering them. Optional extension over PRD § FormSchema.
     legalCore: z.boolean().optional(),
+    // Which part of the Fișa medicală a patient's answer feeds (see
+    // record-targets.ts). Projected as a declaration, never confirmed record.
+    recordTarget: z.enum(RECORD_TARGETS).optional(),
   })
   .superRefine((field, ctx) => {
     // A catalogue-bound safety type draws its options from the controlled
     // terminology at render time, so it neither needs nor accepts a static
     // list — the whole point is that the practice cannot author the allowed
     // values for a safety field.
-    const catalogueBound = field.safetyType === "allergy";
+    const catalogueBound =
+      field.safetyType === "allergy" ||
+      (!!field.recordTarget &&
+        recordTargetSpec(field.recordTarget).shape === "catalogue");
+    if (field.recordTarget) {
+      if (!typesForTarget(field.recordTarget).includes(field.type)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["recordTarget"],
+          message: `„${recordTargetLabel(field.recordTarget)}” nu se poate lega de un câmp de tip „${field.type}”.`,
+        });
+      }
+      if (field.safetyType) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["recordTarget"],
+          message: "Un câmp cu regulă de siguranță nu se poate lega și de fișa medicală.",
+        });
+      }
+      if (catalogueBound && field.options) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["options"],
+          message: "Lista de opțiuni vine din nomenclator — nu se poate edita.",
+        });
+      }
+    }
     if (OPTION_TYPES.has(field.type) && !field.options && !catalogueBound) {
       ctx.addIssue({
         code: "custom",

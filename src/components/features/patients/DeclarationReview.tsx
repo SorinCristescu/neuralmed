@@ -38,6 +38,56 @@ const TARGET_LABEL: Record<string, string> = {
   supplement: "Supliment",
 };
 
+const CATEGORY_LABEL: Record<string, string> = {
+  family: "Antecedente heredo-colaterale",
+  personal_pathological: "Antecedente personale patologice",
+  personal_physiological: "Antecedente personale fiziologice",
+  surgical: "Intervenții chirurgicale",
+  risk_factor: "Factori de risc",
+  immunisation: "Imunizări",
+};
+
+// Proposal payload keys → the wording the Fișa medicală uses. Unknown keys
+// still render (label = key) so nothing a patient sent is hidden.
+const FIELD_LABEL: Record<string, string> = {
+  sex: "Sex",
+  citizenship: "Cetățenie",
+  idDocType: "Tip act de identitate",
+  idDocNumber: "Serie și număr act",
+  address: "Adresă",
+  familyDoctor: "Medic de familie",
+  insured: "Asigurat",
+  houseCode: "Casa de asigurări",
+  category: "Categorie de asigurat",
+  exemptionBasis: "Scutire de coplată",
+};
+const VALUE_LABEL: Record<string, string> = {
+  M: "Masculin",
+  F: "Feminin",
+  unspecified: "Nespecificat",
+  CI: "CI",
+  passport: "Pașaport",
+  other: "Alt act",
+  da: "Da",
+  nu: "Nu",
+};
+
+function payloadRows(payload: Record<string, unknown>): [string, string][] {
+  const rows: [string, string][] = [];
+  const add = (k: string, v: unknown) => {
+    if (v === null || v === undefined || v === "") return;
+    const text = typeof v === "string" ? (VALUE_LABEL[v] ?? v) : JSON.stringify(v);
+    rows.push([FIELD_LABEL[k] ?? k, text]);
+  };
+  for (const [k, v] of Object.entries(payload)) {
+    if (k === "source") continue;
+    if (k === "insurance" && v && typeof v === "object") {
+      for (const [ik, iv] of Object.entries(v as Record<string, unknown>)) add(ik, iv);
+    } else add(k, v);
+  }
+  return rows;
+}
+
 export function DeclarationReview({
   proposals,
   declarations,
@@ -127,7 +177,9 @@ export function DeclarationReview({
                   <span className="font-mono text-xs uppercase tracking-[0.04em] text-faint">
                     {/* Glyph + colour, never colour alone. */}
                     <span aria-hidden>▶</span> {KIND_LABEL[d.kind] ?? d.kind}
-                    {d.detail ? ` · ${d.detail}` : ""}
+                    {d.detail
+                      ? ` · ${d.kind === "history" ? (CATEGORY_LABEL[d.detail] ?? d.detail) : d.detail}`
+                      : ""}
                   </span>
                 </span>
                 <NMButton
@@ -155,10 +207,18 @@ export function DeclarationReview({
                 <span className="grid gap-0.5">
                   <span className="font-mono text-xs uppercase tracking-[0.04em] text-faint">
                     {TARGET_LABEL[p.target] ?? p.target}
+                    {p.payload.source === "intake" && " · din fișa de preconsultație"}
                   </span>
-                  <pre className="overflow-x-auto whitespace-pre-wrap font-mono text-xs">
-                    {JSON.stringify(p.payload, null, 2)}
-                  </pre>
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+                    {payloadRows(p.payload).map(([k, v]) => (
+                      <React.Fragment key={k}>
+                        <dt className="font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
+                          {k}
+                        </dt>
+                        <dd className="break-words text-foreground">{v}</dd>
+                      </React.Fragment>
+                    ))}
+                  </dl>
                 </span>
                 {/* ⚠️ Accepting records the DECISION; the physician then makes
                     the edit through the ordinary record path, which validates

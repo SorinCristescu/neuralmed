@@ -4,6 +4,10 @@ import * as React from "react";
 import { useController, type Control } from "react-hook-form";
 import { Check } from "lucide-react";
 
+import {
+  recordTargetNotice,
+  recordTargetSpec,
+} from "@/features/forms/record-targets";
 import type { FormField } from "@/features/forms/schema";
 import { safetyRenderingFor, type FormSurface } from "@/features/forms/safety-types";
 import { NMField, NMInput, NMTextarea } from "@/components/nm/input";
@@ -150,6 +154,52 @@ export function FieldInput({
           practiceId={practiceId}
         />
       </NMField>
+    );
+  }
+
+  // Record-bound fields (record-targets.ts): a catalogue target is the same
+  // controlled-list picker allergies use; the others keep their base input.
+  // Either way the person filling it is told the answer reaches the record
+  // only through the physician.
+  if (field.recordTarget) {
+    const spec = recordTargetSpec(field.recordTarget);
+    const notice = (
+      <p className="mt-1 font-mono text-[11px] leading-snug text-muted-foreground">
+        {recordTargetNotice(field.recordTarget)}
+      </p>
+    );
+    if (spec.shape === "catalogue") {
+      const codes = Array.isArray(rhf.value) ? (rhf.value as string[]) : [];
+      return (
+        <div>
+          <NMField label={label} htmlFor={id} error={errorMessage}>
+            <TerminologyPicker
+              id={id}
+              terminology={spec.terminology}
+              surface={surface}
+              value={codes}
+              onChange={rhf.onChange}
+              onBlur={rhf.onBlur}
+              disabled={disabled}
+              practiceId={practiceId}
+            />
+          </NMField>
+          {notice}
+        </div>
+      );
+    }
+    return (
+      <div>
+        <BaseInput
+          field={field}
+          rhf={rhf}
+          id={id}
+          label={label}
+          errorMessage={errorMessage}
+          disabled={disabled}
+        />
+        {notice}
+      </div>
     );
   }
 

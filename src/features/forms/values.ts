@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { isCatalogueTarget } from "@/features/forms/record-targets";
 import type { FormField, FormSchema } from "@/features/forms/schema";
 
 // Generates the *values* validator for a FormSchema (TASK-017): the runtime
@@ -35,8 +36,15 @@ function optionValues(field: FormField): [string, ...string[]] | null {
  */
 const CATALOGUE_SAFETY_TYPES = new Set(["allergy"]);
 
+function isCatalogueBound(field: FormField): boolean {
+  return (
+    (!!field.safetyType && CATALOGUE_SAFETY_TYPES.has(field.safetyType)) ||
+    isCatalogueTarget(field)
+  );
+}
+
 function fieldValueSchema(field: FormField): z.ZodType | null {
-  if (field.safetyType && CATALOGUE_SAFETY_TYPES.has(field.safetyType)) {
+  if (isCatalogueBound(field)) {
     // Codes, or a `free:`-prefixed uncoded entry from the §4.4 hatch. Both are
     // strings; the server tells them apart by prefix and logs the uncoded ones.
     const list = z.array(z.string().min(1));
@@ -104,7 +112,7 @@ export function buildDefaultValues(schema: FormSchema): Record<string, unknown> 
   const defaults: Record<string, unknown> = {};
   for (const field of schema.fields) {
     if (field.type === "section") continue;
-    if (field.safetyType && CATALOGUE_SAFETY_TYPES.has(field.safetyType)) {
+    if (isCatalogueBound(field)) {
       defaults[field.key] = [];
     } else if (field.type === "checkbox") defaults[field.key] = false;
     else if (field.type === "multiselect") defaults[field.key] = [];

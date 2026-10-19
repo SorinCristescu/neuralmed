@@ -6,6 +6,7 @@ import { escalateRedFlags } from "@/features/forms/server/escalate";
 import { buildFormValuesSchema } from "@/features/forms/values";
 import type { FormSchema } from "@/features/forms/schema";
 import { projectIntakeDeclarations } from "@/features/intake/server/declarations";
+import { projectRecordTargets } from "@/features/intake/server/record-projection";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 
 // One place a patient-filled form becomes a record.
@@ -89,6 +90,21 @@ export async function persistSubmission(input: {
   } catch (err) {
     console.error(
       `[forms] declaration projection failed for ${input.context.kind} ${input.context.refId}:`,
+      err instanceof Error ? err.message : err,
+    );
+  }
+  // Separately best-effort: an allergy that landed must not be lost because a
+  // history row did not, and vice versa.
+  try {
+    await projectRecordTargets({
+      practiceId: input.practiceId,
+      patientId: input.patientId,
+      schema: input.schema,
+      values,
+    });
+  } catch (err) {
+    console.error(
+      `[forms] record projection failed for ${input.context.kind} ${input.context.refId}:`,
       err instanceof Error ? err.message : err,
     );
   }

@@ -234,7 +234,11 @@ export async function VisitSurface({
             <BriefPanel brief={brief.data} />
           )}
           {visit.status === "in_progress" && intake && (
-            <PreVisitPanel schema={intake.schema} values={intake.values} />
+            <PreVisitPanel
+              schema={intake.schema}
+              values={intake.values}
+              codeLabels={intake.codeLabels}
+            />
           )}
 
           {visit.status === "aborted" && (
