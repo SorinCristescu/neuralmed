@@ -12,7 +12,7 @@
 //
 // Every step is idempotent: re-running skips what is already done.
 // Secrets for the app (Clerk, Anthropic, ElevenLabs, redaction) are copied
-// from the main checkout's .env.local; messaging, billing, push and
+// from the main checkout's .env and .env.local; messaging, billing, push and
 // analytics keys are never copied.
 
 import { randomBytes } from "node:crypto";
@@ -26,7 +26,8 @@ import postgres from "postgres";
 const DEMO_REF = "pbwtfqwztsqeqxikpgge";
 const PROD_REFS = ["tckhftermzbfttpnyxhx"];
 const ROOT = process.cwd();
-const MAIN_ENV = resolve(process.env.MAIN_ENV ?? join(ROOT, "..", "neuralmed", ".env.local"));
+// The real app's env, read like Next.js does: .env, then .env.local on top.
+const MAIN_DIR = resolve(process.env.MAIN_DIR ?? join(ROOT, "..", "neuralmed"));
 const INPUT = join(ROOT, ".env.demo-input");
 const OUT = join(ROOT, ".env.local");
 const POOLER_HOSTS = ["aws-1-eu-central-1.pooler.supabase.com", "aws-0-eu-central-1.pooler.supabase.com"];
@@ -105,8 +106,8 @@ async function main() {
   if (!input.SUPABASE_DB_PASSWORD || !input.SUPABASE_SECRET_KEY) {
     throw new Error(`Fill SUPABASE_DB_PASSWORD and SUPABASE_SECRET_KEY in ${INPUT}.`);
   }
-  const appEnv = readEnv(MAIN_ENV);
-  if (!appEnv.CLERK_SECRET_KEY) throw new Error(`Could not read the app keys from ${MAIN_ENV} (set MAIN_ENV=…).`);
+  const appEnv = { ...readEnv(join(MAIN_DIR, ".env")), ...readEnv(join(MAIN_DIR, ".env.local")) };
+  if (!appEnv.CLERK_SECRET_KEY) throw new Error(`Could not read the app keys from ${MAIN_DIR}/.env(.local) (set MAIN_DIR=…).`);
   const existing = readEnv(OUT);
 
   // ── 1. Database ───────────────────────────────────────────────────────────
@@ -172,14 +173,14 @@ async function main() {
   console.log(`  ${Object.keys(env).length} variables: ${Object.keys(env).sort().join(", ")}`);
 
   // ── 3. Data ───────────────────────────────────────────────────────────────
-  if (!appEnv.DATABASE_URL_ADMIN) throw new Error("The main .env.local has no DATABASE_URL_ADMIN to read reference data from.");
+  if (!appEnv.DATABASE_URL_ADMIN) throw new Error("The main env has no DATABASE_URL_ADMIN to read reference data from.");
   run("Reference data (read-only from production: ICD-10, medicines, lab tests…)", ["scripts/demo/load-reference.ts"], {
     SOURCE_DATABASE_URL: appEnv.DATABASE_URL_ADMIN,
     TARGET_DATABASE_URL: adminUrl,
   });
   const storage = { NEXT_PUBLIC_SUPABASE_URL: env.NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY: env.SUPABASE_SECRET_KEY };
   run("Demo PDFs", ["scripts/demo/upload-static-files.ts"], storage);
-  if (!appEnv.ELEVENLABS_API_KEY) throw new Error("The main .env.local has no ELEVENLABS_API_KEY for the recordings.");
+  if (!appEnv.ELEVENLABS_API_KEY) throw new Error("The main env has no ELEVENLABS_API_KEY for the recordings.");
   run("Consultation recordings (ElevenLabs)", ["scripts/demo/generate-consultations.ts", "--upload"], {
     ...storage,
     ELEVENLABS_API_KEY: appEnv.ELEVENLABS_API_KEY,
