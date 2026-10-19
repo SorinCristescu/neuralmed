@@ -44,6 +44,8 @@ export type CalendarAppointment = {
   endsAt: string;
   patientName: string;
   patientRef: string;
+  /** For the reception's confirmation call; null when the record has none. */
+  patientPhone: string | null;
   visitTypeId: string;
   visitTypeName: string;
   status: AppointmentStatus;
@@ -196,17 +198,21 @@ export async function listCalendarDataForContext(
   // only returns practice-visible patients; anything else renders masked.
   const refs = [...new Set(rows.map((r) => r.patientRef))];
   const nameByRef = new Map<string, string>();
+  const phoneByRef = new Map<string, string | null>();
   if (refs.length > 0) {
     const patients = await runWithAuditedPracticeContext(
       ctx,
       { action: "patient.read", resourceTable: "tier2.patients" },
       async (tx) =>
         (await tx.execute(sql`
-          select id, full_name from tier2.patients
+          select id, full_name, phone from tier2.patients
           where id = any(${uuidArray(refs)})
-        `)) as unknown as { id: string; full_name: string }[],
+        `)) as unknown as { id: string; full_name: string; phone: string | null }[],
     );
-    for (const p of patients) nameByRef.set(p.id, p.full_name);
+    for (const p of patients) {
+      nameByRef.set(p.id, p.full_name);
+      phoneByRef.set(p.id, p.phone);
+    }
   }
 
   const physicianById = new Map(physicians.map((p) => [p.id, p]));
@@ -221,6 +227,7 @@ export async function listCalendarDataForContext(
       endsAt: new Date(r.endsAt).toISOString(),
       patientName: nameByRef.get(r.patientRef) ?? "Pacient",
       patientRef: r.patientRef,
+      patientPhone: phoneByRef.get(r.patientRef) ?? null,
       visitTypeId: r.visitTypeId,
       visitTypeName: r.visitTypeName,
       status: r.status as AppointmentStatus,
@@ -659,4 +666,41 @@ export async function cancelAppointmentForContext(
       ),
     );
   return { ok: true };
+}
+
+// Reception confirmed the appointment (a confirmation call, or the patient is
+// already at the desk). Only a BOOKED appointment moves; anything else is
+// already decided, so a second click or a stale calendar is a no-op rather
+// than a regression of a completed or cancelled one.
+export async function confirmAppointmentForContext(
+  ctx: PracticeContext,
+  params: { appointmentId: string },
+): Promise<{ ok: true; changed: boolean } | ScheduleFailure> {
+  const [appt] = await db1
+    .select({ status: appointments.status })
+    .from(appointments)
+    .where(
+      and(
+        eq(appointments.id, params.appointmentId),
+        eq(appointments.practiceId, ctx.practiceId),
+      ),
+    );
+  if (!appt) return failure("GONE", "Programarea nu există.");
+  if (appt.status === "confirmed") return { ok: true, changed: false };
+  if (appt.status !== "booked") {
+    return failure("CONFLICT", "Doar o programare neconfirmată poate fi confirmată.");
+  }
+
+  const updated = await db1
+    .update(appointments)
+    .set({ status: "confirmed", updatedAt: new Date() })
+    .where(
+      and(
+        eq(appointments.id, params.appointmentId),
+        eq(appointments.practiceId, ctx.practiceId),
+        eq(appointments.status, "booked"),
+      ),
+    )
+    .returning({ id: appointments.id });
+  return { ok: true, changed: updated.length > 0 };
 }

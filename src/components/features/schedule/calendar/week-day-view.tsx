@@ -28,6 +28,8 @@ import { useCalendar } from "./context";
 import { DraggableAppointment, DroppableTimeBlock } from "./dnd";
 import { AppointmentDetailsDialog, QuickBookDialog } from "./dialogs";
 import { ChannelIcon, EventDot, eventColorKey, eventColorVariants } from "./event-styles";
+import { confirmationAlertClass } from "./helpers";
+import { useConfirmationAlert } from "./use-now";
 import {
   WEEK_OPTS,
   getCalendarCells,
@@ -56,6 +58,7 @@ function AppointmentBlock({ appointment }: { appointment: CalendarAppointment })
   const heightInPixels = (durationInMinutes / 60) * HOUR_PX - 8;
 
   const color = eventColorKey(STATUS_COLOR[appointment.status], badgeVariant);
+  const alert = useConfirmationAlert(appointment);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" || e.key === " ") {
@@ -75,6 +78,7 @@ function AppointmentBlock({ appointment }: { appointment: CalendarAppointment })
           className={cn(
             "flex select-none flex-col gap-0.5 truncate whitespace-nowrap border px-2 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
             eventColorVariants({ color }),
+            confirmationAlertClass(alert),
             durationInMinutes < 35 && "justify-center py-0",
           )}
         >

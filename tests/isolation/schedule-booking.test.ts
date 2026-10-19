@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import {
+  appointments,
   memberAvailability,
   members,
   practices,
@@ -15,6 +16,7 @@ import {
 import {
   bookAppointmentForContext,
   cancelAppointmentForContext,
+  confirmAppointmentForContext,
   listCalendarDataForContext,
   normalizePhone,
   rescheduleAppointmentForContext,
@@ -285,6 +287,7 @@ describe("schedule booking (patient resolution + provenance)", () => {
     expect(appt?.physician.name).toBe("Dr. Booking");
     expect(appt?.visitTypeName).toBe("Consultație");
     expect(appt?.channel).toBe("staff");
+    expect(appt?.patientPhone).toBe(phone);
 
     // A cancelled appointment disappears from the calendar read.
     if (booked.ok) {
@@ -392,5 +395,46 @@ describe("schedule booking (patient resolution + provenance)", () => {
       channel: "staff",
     });
     expect(crossVt.ok).toBe(false);
+  });
+
+  it("reception confirms a booked appointment; anything else is not regressed", async () => {
+    const { ctx, physicianId, visitTypeId } = await seedClinic();
+    const phone = `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
+    const booked = await bookAppointmentForContext(ctx, {
+      visitTypeId,
+      physicianId,
+      startsAt: TOMORROW_10,
+      patient: { name: "Ana Confirmare", phone },
+      channel: "staff",
+    });
+    expect(booked.ok).toBe(true);
+    if (!booked.ok) return;
+    const appointmentId = booked.appointmentId;
+
+    const first = await confirmAppointmentForContext(ctx, { appointmentId });
+    expect(first).toEqual({ ok: true, changed: true });
+    const [row] = await db1
+      .select({ status: appointments.status })
+      .from(appointments)
+      .where(eq(appointments.id, appointmentId));
+    expect(row.status).toBe("confirmed");
+
+    // A second click is a no-op, not an error.
+    expect(await confirmAppointmentForContext(ctx, { appointmentId })).toEqual({
+      ok: true,
+      changed: false,
+    });
+
+    // A cancelled appointment cannot be brought back by "confirm".
+    await cancelAppointmentForContext(ctx, { appointmentId });
+    const late = await confirmAppointmentForContext(ctx, { appointmentId });
+    expect(late.ok).toBe(false);
+
+    // Another practice cannot confirm it.
+    const foreign = await confirmAppointmentForContext(
+      { ...ctx, practiceId: randomUUID() },
+      { appointmentId },
+    );
+    expect(foreign.ok).toBe(false);
   });
 });

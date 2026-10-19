@@ -9,6 +9,8 @@ import { useCalendar } from "./context";
 import { DraggableAppointment, DroppableDayCell } from "./dnd";
 import { AppointmentDetailsDialog } from "./dialogs";
 import { ChannelIcon, EventDot, eventColorKey, eventColorVariants } from "./event-styles";
+import { confirmationAlertClass } from "./helpers";
+import { useConfirmationAlert } from "./use-now";
 import {
   calculateMonthEventPositions,
   getCalendarCells,
@@ -73,6 +75,7 @@ export function AppointmentBadge({
   position?: keyof typeof multiDayPositionClasses;
 }) {
   const { badgeVariant } = useCalendar();
+  const alert = useConfirmationAlert(appointment);
 
   const itemStart = startOfDay(parseISO(appointment.startsAt));
   const itemEnd = endOfDay(parseISO(appointment.endsAt));
@@ -106,6 +109,7 @@ export function AppointmentBadge({
           className={cn(
             "mx-1 flex h-6.5 select-none items-center justify-between gap-1.5 truncate whitespace-nowrap border px-2 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
             eventColorVariants({ color }),
+            confirmationAlertClass(alert),
             multiDayPositionClasses[position],
             className,
           )}

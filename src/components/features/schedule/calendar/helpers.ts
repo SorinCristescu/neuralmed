@@ -346,3 +346,34 @@ export function getMonthCellAppointments(
       return a.position - b.position;
     });
 }
+
+// ── Confirmation alert ─────────────────────────────────────────────────────
+// A BOOKED (never confirmed) appointment needs a confirmation call. From 30
+// minutes before it starts the calendar pulses it orange↔red so reception
+// sees it; once the start time passes without a confirmation it settles to a
+// still orange — "did not come / not confirmed", visible at a glance. Purely
+// visual: the status itself only changes when someone confirms.
+export const CONFIRMATION_WINDOW_MIN = 30;
+
+export type ConfirmationAlert = "call" | "missed" | null;
+
+export function confirmationAlert(
+  appointment: Pick<CalendarAppointment, "status" | "startsAt">,
+  now: Date,
+): ConfirmationAlert {
+  if (appointment.status !== "booked") return null;
+  const start = new Date(appointment.startsAt).getTime();
+  const t = now.getTime();
+  if (t >= start) return "missed";
+  if (t >= start - CONFIRMATION_WINDOW_MIN * 60_000) return "call";
+  return null;
+}
+
+/** The class that draws the alert over the status colour. */
+export function confirmationAlertClass(alert: ConfirmationAlert): string {
+  return alert === "call"
+    ? "nm-confirm-call"
+    : alert === "missed"
+      ? "nm-confirm-missed"
+      : "";
+}

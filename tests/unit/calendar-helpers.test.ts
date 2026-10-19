@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  confirmationAlert,
   getCalendarCells,
   getEventBlockStyle,
   getVisibleHours,
@@ -25,6 +26,7 @@ function appt(
     endsAt,
     patientName: "P",
     patientRef: "r",
+    patientPhone: null,
     visitTypeId: "vt",
     visitTypeName: "V",
     status: "booked",
@@ -174,5 +176,30 @@ describe("isWorkingHour / navigateDate / rangeText", () => {
     const text = rangeText("week", new Date(2026, 6, 8));
     expect(text).toMatch(/^6 iul/);
     expect(text).toMatch(/12 iul/);
+  });
+});
+
+describe("confirmationAlert", () => {
+  const start = "2026-10-19T10:00:00.000Z";
+  const at = (iso: string) => new Date(iso);
+
+  it("is quiet more than 30 minutes before a booked appointment", () => {
+    expect(confirmationAlert({ status: "booked", startsAt: start }, at("2026-10-19T09:29:59Z"))).toBeNull();
+  });
+
+  it("calls for confirmation in the 30 minutes before it starts", () => {
+    expect(confirmationAlert({ status: "booked", startsAt: start }, at("2026-10-19T09:30:00Z"))).toBe("call");
+    expect(confirmationAlert({ status: "booked", startsAt: start }, at("2026-10-19T09:59:59Z"))).toBe("call");
+  });
+
+  it("marks it missed once the start time passes unconfirmed", () => {
+    expect(confirmationAlert({ status: "booked", startsAt: start }, at("2026-10-19T10:00:00Z"))).toBe("missed");
+  });
+
+  it("never alerts on a confirmed, completed or no-show appointment", () => {
+    for (const status of ["confirmed", "completed", "no_show"] as const) {
+      expect(confirmationAlert({ status, startsAt: start }, at("2026-10-19T09:45:00Z"))).toBeNull();
+      expect(confirmationAlert({ status, startsAt: start }, at("2026-10-19T11:00:00Z"))).toBeNull();
+    }
   });
 });

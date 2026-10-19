@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
   bookAppointmentForContext,
   cancelAppointmentForContext,
+  confirmAppointmentForContext,
   listCalendarDataForContext,
   rescheduleAppointmentForContext,
 } from "@/features/schedule/server/appointments";
@@ -89,4 +90,16 @@ export async function cancelAppointment(input: z.infer<typeof cancelSchema>) {
   }
   const ctx = await getPracticeContext();
   return cancelAppointmentForContext(ctx, parsed.data);
+}
+
+export async function confirmAppointment(input: z.infer<typeof cancelSchema>) {
+  const parsed = cancelSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false as const,
+      error: { code: "VALIDATION" as const, message: "Date invalide." },
+    };
+  }
+  const ctx = await getPracticeContext();
+  return confirmAppointmentForContext(ctx, parsed.data);
 }

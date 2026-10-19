@@ -33,11 +33,13 @@ import {
 import {
   bookAppointment,
   cancelAppointment,
+  confirmAppointment,
   rescheduleAppointment,
 } from "@/features/schedule/server/actions";
 import { notify } from "@/lib/toast";
 import { useCalendar } from "./context";
 import { ChannelIcon } from "./event-styles";
+import { useConfirmationAlert } from "./use-now";
 import {
   CHANNEL_LABEL_RO,
   STATUS_LABEL_RO,
@@ -439,6 +441,8 @@ export function AppointmentDetailsDialog({
   const [open, setOpen] = React.useState(false);
   const [confirmCancel, setConfirmCancel] = React.useState(false);
   const [cancelling, setCancelling] = React.useState(false);
+  const [confirming, setConfirming] = React.useState(false);
+  const alert = useConfirmationAlert(appointment);
 
   const start = parseISO(appointment.startsAt);
   const end = parseISO(appointment.endsAt);
@@ -448,6 +452,26 @@ export function AppointmentDetailsDialog({
   const onOpenChange = (next: boolean) => {
     setOpen(next);
     if (!next) setConfirmCancel(false);
+  };
+
+  // The patient confirmed on the phone, or is already at the desk: the alert
+  // stops because the appointment is no longer "booked".
+  const confirm = async () => {
+    setConfirming(true);
+    try {
+      const result = await confirmAppointment({ appointmentId: appointment.id });
+      if (result.ok) {
+        notify.success("Programarea a fost confirmată.");
+        setOpen(false);
+        await refresh();
+      } else {
+        notify.error(result.error.message);
+      }
+    } catch {
+      notify.error("Confirmarea a eșuat — verificați conexiunea.");
+    } finally {
+      setConfirming(false);
+    }
   };
 
   const cancel = async () => {
@@ -491,7 +515,39 @@ export function AppointmentDetailsDialog({
           </DialogDescription>
         </DialogHeader>
 
+        {alert && (
+          <div
+            role="status"
+            className={
+              alert === "call"
+                ? "nm-confirm-call border px-3 py-2 text-sm"
+                : "nm-confirm-missed border px-3 py-2 text-sm"
+            }
+          >
+            {alert === "call"
+              ? "Programare neconfirmată care începe în curând — sunați pacientul pentru confirmare."
+              : "Ora programării a trecut și pacientul nu a confirmat."}
+          </div>
+        )}
+
         <div className="space-y-4">
+          <div className="flex items-start gap-2">
+            <Phone className="mt-1 size-4 shrink-0" />
+            <div>
+              <p className="text-sm font-medium">Telefon pacient</p>
+              {appointment.patientPhone ? (
+                <a
+                  href={`tel:${appointment.patientPhone}`}
+                  className="font-mono text-sm text-primary underline underline-offset-4"
+                >
+                  {appointment.patientPhone}
+                </a>
+              ) : (
+                <p className="text-sm text-muted-foreground">Fără număr în fișă</p>
+              )}
+            </div>
+          </div>
+
           <div className="flex items-start gap-2">
             <UserRound className="mt-1 size-4 shrink-0" />
             <div>
@@ -542,6 +598,19 @@ export function AppointmentDetailsDialog({
             </div>
           </div>
         </div>
+
+        {appointment.status === "booked" && (
+          <Button
+            type="button"
+            className="w-full"
+            disabled={confirming}
+            onClick={confirm}
+          >
+            {confirming
+              ? "Se confirmă…"
+              : "Confirmă — pacientul a confirmat / este la recepție"}
+          </Button>
+        )}
 
         {!finished && (
           <DialogFooter className="gap-2">

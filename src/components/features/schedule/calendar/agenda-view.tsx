@@ -16,6 +16,8 @@ import { cn } from "@/lib/utils";
 import { useCalendar } from "./context";
 import { AppointmentDetailsDialog } from "./dialogs";
 import { ChannelIcon, EventDot, eventColorKey, eventColorVariants } from "./event-styles";
+import { confirmationAlertClass } from "./helpers";
+import { useConfirmationAlert } from "./use-now";
 import {
   STATUS_COLOR,
   STATUS_LABEL_RO,
@@ -39,6 +41,7 @@ function AgendaCard({
   const start = parseISO(appointment.startsAt);
   const end = parseISO(appointment.endsAt);
   const color = eventColorKey(STATUS_COLOR[appointment.status], badgeVariant);
+  const alert = useConfirmationAlert(appointment);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" || e.key === " ") {
@@ -56,6 +59,7 @@ function AgendaCard({
         className={cn(
           "flex select-none items-center justify-between gap-3 border p-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
           eventColorVariants({ color }),
+          confirmationAlertClass(alert),
         )}
       >
         <div className="flex flex-col gap-1.5">
