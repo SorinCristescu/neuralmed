@@ -9,9 +9,9 @@ import {
   documentEntry,
   type DocumentKind,
 } from "@/features/documents/catalogue";
+import { archiveIssuedDocument } from "@/features/documents/server/archive";
 import { renderForVisit, type IssueFailure } from "@/features/documents/server/issue";
 import { documentFormKinds } from "@/features/documents/server/form-documents";
-import { signAndArchive } from "@/features/documents/server/sign-step";
 import { resolveDocumentTemplate } from "@/features/documents/server/templates";
 import { IssuedDocumentPdf } from "@/lib/pdf/issued-document";
 import type { PracticeContext } from "@/lib/auth/context";
@@ -202,16 +202,14 @@ export async function issueDocumentForContext(
     }) as React.ReactElement<DocumentProps>,
   );
 
-  const archived = await signAndArchive(ctx, {
-    documentKind: "issued_document",
+  const archived = await archiveIssuedDocument(ctx, {
     patientId: gate.context.patientId,
     visitId: input.visitId,
     title: `${entry.name} — ${issuedAt.slice(0, 10)}`,
     bytes: new Uint8Array(pdf),
-    parafa: identity["physician.parafa"],
   });
   if (!archived.ok) {
-    return { ok: false, error: { code: "GONE", message: archived.error.message } };
+    return { ok: false, error: { code: "GONE", message: archived.error } };
   }
   return { ok: true, documentId: archived.document.documentId };
 }

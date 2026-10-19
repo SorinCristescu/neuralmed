@@ -5,7 +5,7 @@ import { renderToBuffer, type DocumentProps } from "@react-pdf/renderer";
 import { and, desc, eq, gt, sql } from "drizzle-orm";
 
 import { documentEntry, type DocumentKind } from "@/features/documents/catalogue";
-import { signAndArchive } from "@/features/documents/server/sign-step";
+import { archiveIssuedDocument } from "@/features/documents/server/archive";
 import { buildVisitContext } from "@/features/documents/server/issue";
 import { parseFormSchema, type FormField, type FormSchema } from "@/features/forms/schema";
 import { buildDefaultValues, buildFormValuesSchema } from "@/features/forms/values";
@@ -368,16 +368,14 @@ export async function issueFormDocumentForContext(
     }) as React.ReactElement<DocumentProps>,
   );
 
-  const archived = await signAndArchive(ctx, {
-    documentKind: "issued_document",
+  const archived = await archiveIssuedDocument(ctx, {
     patientId: src.patientId,
     visitId: input.visitId,
     title: `${title} — ${issuedAt.slice(0, 10)}`,
     bytes: new Uint8Array(pdf),
-    parafa: header.physician.parafa,
   });
   if (!archived.ok) {
-    return { ok: false, error: { code: "GONE", message: archived.error.message } };
+    return { ok: false, error: { code: "GONE", message: archived.error } };
   }
 
   // The values, kept next to the PDF (0080). Best-effort only in the sense
