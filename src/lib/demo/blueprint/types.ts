@@ -252,7 +252,7 @@ export type BlueprintPatient = Omit<
   | "certificate"
   | "summary"
 > & {
-  /** Index 0…19 — drives the phone and the CNP serial. */
+  /** Index 0…49 — drives the phone and the CNP serial. */
   index: number;
   dob: number;
   insurance: { house: string; category: string; validFrom: number; validTo: number | null; exemption: string | null };

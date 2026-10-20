@@ -10,7 +10,7 @@ import type { CnasClass } from "@/lib/demo/blueprint/types";
 // identities are derived from (slot, patient index):
 //
 //   phone  +40 700 SSS III   SSS = slot (000–999), III = 010 + patient index.
-//          Slot 0 gives +40700000010 … +40700000029 for the 20 documented
+//          Slot 0 gives +40700000010 … +40700000059 for the 50 documented
 //          patients. +40 700 is not allocated to any Romanian operator.
 //
 //   CNP    S YY MM DD JJ NNN C   (checksum-valid, src/lib/cnp.ts)

@@ -102,10 +102,10 @@ describe("seedDemoCabinet", () => {
     }
   });
 
-  it("has the 20 documented patients (plus the calendar-only agenda patients)", async () => {
+  it("has the 50 documented patients (plus any calendar-only agenda patients)", async () => {
     for (const c of cabinets) {
       const all = await q<{ n: number }>(c, "owner", sql`select count(*)::int as n from tier2.patients`);
-      expect(all[0].n).toBe(20 + AGENDA_TOTAL);
+      expect(all[0].n).toBe(DEMO_PROFILES.length + AGENDA_TOTAL);
       const documented = await q<{ full_name: string }>(
         c,
         "owner",
@@ -140,7 +140,7 @@ describe("seedDemoCabinet", () => {
             from tier2.patients p
             where p.full_name = any(${sql.raw(`ARRAY[${DEMO_PROFILES.map((p) => `'${p.firstName} ${p.familyName}'`).join(",")}]`)})`,
       );
-      expect(rows).toHaveLength(20);
+      expect(rows).toHaveLength(DEMO_PROFILES.length);
       for (const r of rows) {
         expect(r.kinds, r.full_name).toEqual(["audio_recording", "gdpr_contact", "gdpr_health_data"]);
         expect(r.visits, r.full_name).toBeGreaterThanOrEqual(1);

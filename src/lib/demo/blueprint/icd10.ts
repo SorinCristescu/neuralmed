@@ -55,4 +55,11 @@ export const DEMO_ICD10: Record<string, string> = {
   "Z27.4": "Necesitatea imunizării ROR",
   "Z72.0": "Folosirea tutunului, în prezent",
   "Z95.5": "Prezența de implant și grefă de angioplastie coronariană",
+  "I11.0": "Cardiopatie hipertensivă cu insuficiență",
+  "I42.0": "Cardiomiopatie dilatativă",
+  "R00.1": "Bradicardie, nespecificată",
+  R73: "Nivel ridicat al glucozei în sânge",
+  "Z02.5": "Examinare pentru competiție sportivă",
+  M10: "Gută",
+  "N92.0": "Menstruație excesivă și frecventă cu ciclu menstrual regulat",
 };

@@ -264,14 +264,16 @@ export const INTAKE_ANSWERS: { patientKey: string; answers: Record<string, unkno
 // Agenda patients: calendar-only identities
 // ---------------------------------------------------------------------------
 //
-// The 20 documented patients cannot fill a 70% calendar on their own (that
-// would be every patient, every day). The rest of the calendar is booked by
+// Calendar-only patients: none today (see AGENDA_COUNT), the 50 documented
+// patients fill the calendar. The rest of the calendar is booked by
 // these: a name, a phone, a CNP, contact + health-data consents and an
 // insurance line — the shape of a patient booked by phone who has not been
 // seen yet. Their names are fixed (seed "demo-agenda-v1"), not per day.
 
-// 20 documented + 30 agenda = 50 patients in the cabinet.
-export const AGENDA_COUNT: Record<DemoPhysicianKey, number> = { owner: 13, doctor: 17 };
+// All 50 patients of the cabinet are documented (cardiology*.ts, family*.ts),
+// so no calendar-only patients are generated. Kept for a future, bigger
+// calendar.
+export const AGENDA_COUNT: Record<DemoPhysicianKey, number> = { owner: 0, doctor: 0 };
 
 const FIRST_F = ["Maria", "Elena", "Ana", "Ioana", "Gabriela", "Mihaela", "Cristina", "Adriana", "Carmen", "Laura", "Monica", "Roxana", "Alina", "Lucia", "Irina", "Georgiana", "Oana", "Diana", "Teodora", "Valentina", "Silvia", "Camelia", "Lavinia", "Florentina", "Aurelia"];
 const FIRST_M = ["Ion", "Gheorghe", "Vasile", "Mihai", "Dan", "Alexandru", "Ștefan", "Adrian", "Marius", "Bogdan", "Ovidiu", "Răzvan", "Cătălin", "Emil", "Iulian", "Tudor", "Horia", "Paul", "Victor", "Aurel", "Dorin", "Sebastian", "Liviu", "Cornel", "Silviu"];

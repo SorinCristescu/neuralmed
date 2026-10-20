@@ -36,7 +36,7 @@ It is reset to the same clean state, re-dated to today, every night.
 |---|---|
 | Isolation | **Separate demo deployment and database** (`demo.neuralmed.ro`): its own Supabase project and storage, and no WhatsApp, e-mail, billing or Twilio keys |
 | Who | **One demo cabinet per organization**, plus one per **platform staff member**, plus **temporary prospect** demos |
-| Reset | **Full reset every night**: the same 20 patients, all dates shifted to stay current |
+| Reset | **Full reset every night**: the same 50 patients, all dates shifted to stay current |
 | Role switch | You **become the demo persona**: their patients, schedule and permissions |
 | Scribe | **Real AI pipeline** (transcription, redaction, note draft), with a daily cost cap |
 | Audio | **4 Romanian consultations generated with AI voices** (doctor and patient), from scripts reviewed by you |
@@ -198,7 +198,7 @@ leaked key could still never send anything.
    - doctor 2 does not see doctor 1's notes.
    Reuse the isolation-test patterns.
 
-### Step 5: The demo blueprint and seeder (the 20 patients and the calendar)
+### Step 5: The demo blueprint and seeder (the 50 patients and the calendar)
 
 1. **`src/lib/demo/blueprint/`**: deterministic, versioned data, with every
    date stored as an **offset from "today"**:
@@ -329,7 +329,7 @@ leaked key could still never send anything.
 
 ### Step 9: Documentation and the presenter guide
 
-- Add a new Documentație page, "Cabinetul demo": personas, the 20 patients
+- Add a new Documentație page, "Cabinetul demo": personas, the 50 patients
   with their "story", the 4 recordings, and the CNAS test CNPs.
 - Update `docs/demo-script.md` to use the demo cabinet and the role switch.
 
@@ -348,7 +348,7 @@ leaked key could still never send anything.
   - one organization's demo cabinet never sees another's;
   - after a reset, every table is clean and reseeding is idempotent.
 - **End-to-end on the demo deployment (manual, Chrome):**
-  - open the demo from the real app: banner shown, 20 patients, 10 days of
+  - open the demo from the real app: banner shown, 50 patients, 10 days of
     appointments starting today;
   - switch to each persona and check the navigation and data change;
   - **CNAS:** "Verifică asigurarea" on even and odd CNPs, and a referral
@@ -373,7 +373,7 @@ leaked key could still never send anything.
    domain.
 3. Put the API keys in the demo project: Anthropic, ElevenLabs, the
    redaction token, Clerk.
-4. Review and approve the 4 consultation scripts and the 20 patient stories
+4. Review and approve the 4 consultation scripts and the 50 patient stories
    (medical plausibility).
 5. Set the cost caps.
 
@@ -402,7 +402,7 @@ left is the infrastructure, which needs a human (Step 2).
 | 1 | Scribe in demo transcribes **synchronously**, because the ElevenLabs batch webhook is per workspace and points at production | `src/lib/stt/dispatch.ts` (`demo-sync`) |
 | 3 | Cabinet per org / staff / prospect, created and seeded lazily; concurrent first visits wait for one seed | `src/lib/demo/cabinet.ts`, migration `0086_demo_cabinet.sql` |
 | 4 | 4 personas; switcher in the MOD DEMO banner and in Organizație → Demo; the demo has its own Organizație page (no real-org edits) | `src/lib/demo/personas.ts`, `src/components/features/demo/*` |
-| 5 | Blueprint: 20 documented patients plus 30 calendar-only patients (50 in all), 10 working days, 2 draft_ready visits, proposals, invoices; seeds in under 1 s | `src/lib/demo/blueprint/*`, `src/lib/demo/seed.ts` |
+| 5 | Blueprint: 50 documented patients (23 cardiology, 27 family medicine), 10 working days, 2 draft_ready visits, proposals, invoices; seeds in under 1 s | `src/lib/demo/blueprint/*`, `src/lib/demo/seed.ts` |
 | 5 | Nightly reset (TRUNCATE, reference data kept, recent cabinets rebuilt) and "Resetează acum" | `src/lib/demo/reset.ts`, `src/inngest/demo-reset.ts` |
 | 6 | CNAS simulator shared by the demo and `services/cnas-mock` | `src/lib/cnas/simulator.ts` |
 | 7 | 4 consultation scripts; audio generator; download, QR and play in Demo; daily AI cap | `scripts/demo/consultations/*`, `scripts/demo/generate-consultations.ts`, `src/lib/demo/caps.ts` |
@@ -448,8 +448,9 @@ throwaway DB.
    harmless there and keeps the schemas identical.
 
 **Deviations from the plan:**
-- **More patients:** 30 calendar-only patients (up to 3 visits each) fill about half the calendar, so the
-  20 documented patients don't appear every day.
+- **More patients:** 50 documented patients (the first 20, then 30 more
+  written later), each booked up to 3 times in the window, fill about half
+  the calendar. No calendar-only patients.
 - **Dates move in whole weeks:** stories are shifted by whole weeks, so
   weekdays stay realistic.
 - **Specialty code:** the family-doctor persona uses `medicina_familie`, the

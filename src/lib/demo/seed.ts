@@ -291,7 +291,7 @@ function isCnpCollision(err: unknown): boolean {
   return false;
 }
 
-/** Insert the 20 documented + the agenda patients; returns their identities. */
+/** Insert the documented + the agenda patients; returns their identities. */
 async function writePatients(
   bp: Blueprint,
   ctx: RecordContext,

@@ -83,6 +83,7 @@ class Ledger {
   private busy = new Map<string, [number, number][]>();
   private patientDays = new Set<string>();
   private patientCount = new Map<string, number>();
+  private patientDayList = new Map<string, number[]>();
   readonly appointments: BlueprintAppointment[] = [];
 
   free(physician: DemoPhysicianKey, day: number, start: number, duration: number): boolean {
@@ -98,6 +99,11 @@ class Ledger {
     return this.patientCount.get(refKey(p)) ?? 0;
   }
 
+  /** Bookings of the patient on day `from` or later (past visits excluded). */
+  countFrom(p: PatientRef, from: number): number {
+    return (this.patientDayList.get(refKey(p)) ?? []).filter((d) => d >= from).length;
+  }
+
   add(a: BlueprintAppointment): void {
     const k = `${a.physician}|${a.at.day}`;
     const start = minutesOf(a.at.time);
@@ -108,6 +114,7 @@ class Ledger {
     }
     this.patientDays.add(`${refKey(a.patient)}|${a.at.day}`);
     this.patientCount.set(refKey(a.patient), this.count(a.patient) + 1);
+    this.patientDayList.set(refKey(a.patient), [...(this.patientDayList.get(refKey(a.patient)) ?? []), a.at.day]);
     this.appointments.push(a);
   }
 
@@ -137,8 +144,8 @@ export type CalendarInput = {
   upcoming: { ref: string; patientKey: string; physician: DemoPhysicianKey; visitType: VisitTypeKey; minDay: number; from: string; status: AppointmentStatus }[];
   /** Documented patients who may get one routine future appointment. */
   documented: { patientKey: string; physician: DemoPhysicianKey; visitType: VisitTypeKey }[];
-  /** Calendar-only patients per physician (agenda index). */
-  agenda: Record<DemoPhysicianKey, number[]>;
+  /** Who fills the rest of each physician's calendar. */
+  fill: Record<DemoPhysicianKey, PatientRef[]>;
 };
 
 export type CalendarOutput = {
@@ -280,7 +287,7 @@ export function buildCalendar(input: CalendarInput): CalendarOutput {
     });
   }
 
-  // 5. Fill each working day to ~FILL with agenda patients (at most
+  // 5. Fill each working day to ~FILL with the cabinet's patients (at most
   //    AGENDA_MAX_VISITS each in the window, never two on one day). The pool
   //    is small, so its bookings are spread evenly over the days rather than
   //    used up by the first ones.
@@ -293,9 +300,9 @@ export function buildCalendar(input: CalendarInput): CalendarOutput {
     const step = GRID_MIN[physician];
     const grid: number[] = [];
     for (let m = minutesOf(WORK_START); m + step <= minutesOf(WORK_END); m += step) grid.push(m);
-    const pool = rng.shuffle(input.agenda[physician]);
+    const pool = rng.shuffle(input.fill[physician]);
     let cursor = 0;
-    let left = pool.length * AGENDA_MAX_VISITS;
+    let left = pool.reduce((n, p) => n + Math.max(0, AGENDA_MAX_VISITS - ledger.countFrom(p, previousWorkday)), 0);
     for (const [d, day] of days.entries()) {
       const held = grid.filter((m) => !ledger.free(physician, day, m, step)).length;
       const share = Math.ceil(left / (days.length - d));
@@ -309,8 +316,8 @@ export function buildCalendar(input: CalendarInput): CalendarOutput {
         // Next agenda patient free that day with fewer than two bookings.
         let patient: PatientRef | null = null;
         for (let tries = 0; tries < pool.length; tries++) {
-          const candidate: PatientRef = { kind: "agenda", index: pool[(cursor + tries) % pool.length] };
-          if (ledger.patientFree(candidate, day) && ledger.count(candidate) < AGENDA_MAX_VISITS) {
+          const candidate = pool[(cursor + tries) % pool.length];
+          if (ledger.patientFree(candidate, day) && ledger.countFrom(candidate, previousWorkday) < AGENDA_MAX_VISITS) {
             patient = candidate;
             cursor = (cursor + tries + 1) % pool.length;
             break;

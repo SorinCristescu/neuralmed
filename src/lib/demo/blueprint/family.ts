@@ -196,7 +196,7 @@ export const FAMILY_PROFILES: AuthoredProfile[] = [
       { category: "immunisation", description: "Vaccinare dT (rapel, 2022)", icd10: null, onset: "2022-05-01" },
     ],
     meds: [],
-    supplements: [],
+    supplements: [{ text: "Vitamina D3 2000 UI", dose: "1 capsulă pe zi, în sezonul rece", from: "2025-11-03", to: "2026-03-31", recordedAt: "2026-02-09T09:30" }],
     visits: [
       {
         date: "2026-02-09T09:20",
@@ -375,7 +375,10 @@ export const FAMILY_PROFILES: AuthoredProfile[] = [
         ],
       },
     ],
-    issued: [],
+    issued: [
+      { name: "ECG de repaus 06.04.2026.pdf", at: "2026-04-06T09:00", visit: 1 },
+      { name: "Rețetă compensată 06.07.2026.pdf", at: "2026-07-06T09:40", visit: 2 },
+    ],
     summary: {
       text: "La controlul din 6 iulie 2026 tensiunea a fost 128 cu 78, foarte bine. Continuați Enap, Tertensif și Simvastatin. Ne vedem peste 3 luni, cu analize de colesterol.",
       at: "2026-07-06T09:40",
@@ -575,8 +578,24 @@ export const FAMILY_PROFILES: AuthoredProfile[] = [
         durationMin: 20,
       },
     ],
-    labs: [],
-    issued: [{ name: "Certificat de concediu medical 28.09.2026.pdf", at: "2026-09-28T08:20", visit: 1 }],
+    labs: [
+      {
+        collected: "2026-02-26",
+        lab: "Synevo România",
+        doc: "Buletin analize Synevo 26.02.2026.pdf",
+        results: [
+          ["Hemoglobină", "15,1", "g/dL", "13,0 - 17,0"],
+          ["Leucocite", "6,8", "×10³/µL", "4,0 - 10,0"],
+          ["Glicemie à jeun", "94", "mg/dL", "70 - 99"],
+          ["Colesterol total", "204", "mg/dL", "< 200"],
+          ["Creatinină", "0,96", "mg/dL", "0,70 - 1,20"],
+        ],
+      },
+    ],
+    issued: [
+      { name: "Fișă de aptitudine — examen periodic 02.03.2026.pdf", at: "2026-03-02T15:20", visit: 0 },
+      { name: "Certificat de concediu medical 28.09.2026.pdf", at: "2026-09-28T08:20", visit: 1 },
+    ],
     certificate: {
       visit: 1,
       kind: "sick_leave",
@@ -809,7 +828,10 @@ export const FAMILY_PROFILES: AuthoredProfile[] = [
         ],
       },
     ],
-    issued: [],
+    issued: [
+      { name: "Ecografie tiroidiană 26.01.2026.pdf", at: "2026-01-26T10:00", kind: "imaging" },
+      { name: "Rețetă compensată 20.07.2026.pdf", at: "2026-07-20T12:40", visit: 1 },
+    ],
     summary: {
       text: "La controlul din 20 iulie 2026 analizele tiroidiene sunt normale. Continuați Euthyrox 75 mcg dimineața, pe nemâncate. Repetăm TSH peste 6 luni.",
       at: "2026-07-20T12:35",
@@ -927,7 +949,10 @@ export const FAMILY_PROFILES: AuthoredProfile[] = [
         ],
       },
     ],
-    issued: [],
+    issued: [
+      { name: "Plan de acțiune în astm 27.04.2026.pdf", at: "2026-04-27T14:20", visit: 0 },
+      { name: "Spirometrie 29.04.2026.pdf", at: "2026-04-29T10:00", kind: "imaging" },
+    ],
     summary: {
       text: "La controlul din 24 august 2026 astmul este bine controlat. Continuați Symbicort o inhalație dimineața și seara. Nu luați aspirină sau ibuprofen; pentru dureri folosiți paracetamol. Faceți vaccinul antigripal în toamnă.",
       at: "2026-08-24T14:00",

@@ -16,12 +16,17 @@ import {
   buildCalendar,
   VISIT_TYPES,
   type BlueprintAppointment,
+  type PatientRef,
   type DemoVisitType,
   type VisitTypeKey,
 } from "@/lib/demo/blueprint/calendar";
 import { CARDIOLOGY_PROFILES } from "@/lib/demo/blueprint/cardiology";
+import { CARDIOLOGY_PROFILES_2 } from "@/lib/demo/blueprint/cardiology-2";
+import { CARDIOLOGY_PROFILES_3 } from "@/lib/demo/blueprint/cardiology-3";
 import { bucharestNow, redater } from "@/lib/demo/blueprint/dates";
 import { FAMILY_PROFILES } from "@/lib/demo/blueprint/family";
+import { FAMILY_PROFILES_2 } from "@/lib/demo/blueprint/family-2";
+import { FAMILY_PROFILES_3 } from "@/lib/demo/blueprint/family-3";
 import { prng } from "@/lib/demo/blueprint/prng";
 import type {
   AuthoredProfile,
@@ -37,8 +42,17 @@ import type {
 
 export type { BlueprintAppointment, BlueprintPatient, DemoAt, DemoPhysicianKey, DraftVisit };
 
-/** The authored stories, in blueprint order (index 0…19). */
-export const DEMO_PROFILES: AuthoredProfile[] = [...CARDIOLOGY_PROFILES, ...FAMILY_PROFILES];
+/** The authored stories, in blueprint order. */
+export const DEMO_PROFILES: AuthoredProfile[] = [
+  ...CARDIOLOGY_PROFILES,
+  ...FAMILY_PROFILES,
+  // Added later (index 20…49), after the first 20 so their phones and CNPs
+  // stay put.
+  ...CARDIOLOGY_PROFILES_2,
+  ...CARDIOLOGY_PROFILES_3,
+  ...FAMILY_PROFILES_2,
+  ...FAMILY_PROFILES_3,
+];
 
 /** Clinical note starter per physician (src/features/forms/starters). */
 export const NOTE_STARTER: Record<DemoPhysicianKey, string> = {
@@ -200,6 +214,13 @@ export function buildBlueprint(today: Date): Blueprint {
   const fixedFuture = new Set(["f05", "f06"]);
   const draftKeys = new Set(DRAFT_VISITS.map((d) => d.patientKey));
 
+  // Every patient of the physician can fill the calendar: the documented ones
+  // and the calendar-only (agenda) ones, if any are left.
+  const fillPool = (physician: DemoPhysicianKey): PatientRef[] => [
+    ...patients.filter((p) => p.physician === physician).map((p): PatientRef => ({ kind: "profile", key: p.key })),
+    ...agenda.filter((a) => a.physician === physician).map((a): PatientRef => ({ kind: "agenda", index: a.index })),
+  ];
+
   const calendar = buildCalendar({
     todayDate: now.date,
     nowMinute: now.minute,
@@ -219,9 +240,9 @@ export function buildBlueprint(today: Date): Blueprint {
     documented: patients
       .filter((p) => !scribeKeys.has(p.key) && !fixedFuture.has(p.key) && !draftKeys.has(p.key))
       .map((p) => ({ patientKey: p.key, physician: p.physician, visitType: p.physician === "owner" ? "cardio_control" : "mf_chronic" })),
-    agenda: {
-      owner: agenda.filter((a) => a.physician === "owner").map((a) => a.index),
-      doctor: agenda.filter((a) => a.physician === "doctor").map((a) => a.index),
+    fill: {
+      owner: fillPool("owner"),
+      doctor: fillPool("doctor"),
     },
   });
 

@@ -9,7 +9,7 @@ export function DemoPreparing() {
         <p className="font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">Mod demo</p>
         <h1 className="text-xl font-medium">Pregătim cabinetul demo…</h1>
         <p className="text-sm text-muted-foreground">
-          Adăugăm 20 de pacienți fictivi, istoricul lor și programările pentru următoarele 10 zile. Durează
+          Adăugăm 50 de pacienți fictivi, istoricul lor și programările pentru următoarele 10 zile. Durează
           câteva secunde.
         </p>
       </div>

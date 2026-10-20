@@ -31,13 +31,30 @@ describe("demo blueprint", () => {
     }
   });
 
-  it("has 20 documented patients: 10 cardiology for the owner, 10 family medicine for the doctor", () => {
+  it("has 50 documented patients: 23 cardiology for the owner, 27 family medicine for the doctor", () => {
     const b = buildBlueprint(WEDNESDAY_MORNING);
-    expect(b.patients).toHaveLength(20);
-    expect(b.patients.filter((p) => p.physician === "owner")).toHaveLength(10);
-    expect(b.patients.filter((p) => p.physician === "doctor")).toHaveLength(10);
-    // 50 patients in the cabinet, every one of them in the calendar.
-    expect(b.patients.length + b.agenda.length).toBe(50);
+    expect(b.patients).toHaveLength(50);
+    expect(b.agenda).toHaveLength(0);
+    expect(b.patients.filter((p) => p.physician === "owner")).toHaveLength(23);
+    expect(b.patients.filter((p) => p.physician === "doctor")).toHaveLength(27);
+    // A complete Fișă for everyone: treatments, labs, documents, history.
+    for (const p of b.patients) {
+      // Treatments: ongoing medication, supplements, or a prescription.
+      expect(p.meds.length + p.supplements.length + p.visits.flatMap((v) => v.rx).length, p.key).toBeGreaterThanOrEqual(1);
+      expect(p.labs.length, p.key).toBeGreaterThanOrEqual(1);
+      expect(p.issued.length, p.key).toBeGreaterThanOrEqual(1);
+      expect(p.history.length, p.key).toBeGreaterThanOrEqual(3);
+    }
+    // Every patient is in the calendar, nobody more than 3 times in the window.
+    const inWindow = b.appointments.filter((a) => a.at.day >= b.previousWorkday);
+    const keys = new Set(b.appointments.map((a) => (a.patient.kind === "profile" ? a.patient.key : a.patient.index)));
+    expect(keys.size).toBe(50);
+    const perPatient = new Map<string, number>();
+    for (const a of inWindow) {
+      const k = a.patient.kind === "profile" ? a.patient.key : String(a.patient.index);
+      perPatient.set(k, (perPatient.get(k) ?? 0) + 1);
+    }
+    expect(Math.max(...perPatient.values())).toBeLessThanOrEqual(3);
     for (const p of b.patients) {
       expect(p.visits.length, p.key).toBeGreaterThanOrEqual(1);
       expect(p.visits.length, p.key).toBeLessThanOrEqual(4);
