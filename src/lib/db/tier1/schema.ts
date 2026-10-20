@@ -333,25 +333,31 @@ export const platformPushSubscriptions = tier1.table(
   (t) => [index("platform_push_user_idx").on(t.clerkUserId)],
 );
 
-export const demoBookings = tier1.table(
-  "demo_bookings",
+// 0090: demo requests from the /contact form (Campanii + Baze de date →
+// Cereri demo). Replaced demo_bookings (0045, dropped in 0091); the
+// preferred days are real dates (yyyy-mm-dd), at most 5.
+export const demoRequests = tier1.table(
+  "demo_requests",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    cabinetTargetId: uuid("cabinet_target_id"),
+    cabinetTargetId: uuid("cabinet_target_id").references(() => cabinetTargets.id, {
+      onDelete: "set null",
+    }),
     practiceName: varchar("practice_name", { length: 255 }).notNull(),
     contactName: varchar("contact_name", { length: 160 }).notNull(),
     email: varchar("email", { length: 255 }).notNull(),
     phone: varchar("phone", { length: 32 }),
     address: varchar("address", { length: 300 }),
     city: varchar("city", { length: 80 }),
-    preferredWindow: varchar("preferred_window", { length: 200 }),
+    preferredDates: date("preferred_dates").array().notNull().default(sql`'{}'::date[]`),
     message: varchar("message", { length: 2000 }),
     status: varchar("status", { length: 12 }).notNull().default("new"),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("demo_bookings_status_idx").on(t.status, t.createdAt)],
+  (t) => [
+    index("demo_requests_status_idx").on(t.status, t.createdAt),
+    index("demo_requests_email_idx").on(t.email, t.createdAt),
+  ],
 );
 
 // 0088: the newsletter list fed by the /contact form (Baze de date →

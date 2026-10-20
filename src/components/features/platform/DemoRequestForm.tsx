@@ -6,11 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
 import { requestDemo } from "@/features/platform/server/demoActions";
-import {
-  CITIES,
-  formatDatesRo,
-  isValidRoPhone,
-} from "@/features/platform/demoSchema";
+import { CITIES, isValidRoPhone } from "@/features/platform/demoSchema";
 import { NMButton } from "@/components/nm/button";
 import { NMCombobox } from "@/components/nm/combobox";
 import { NMField, NMInput, NMTextarea } from "@/components/nm/input";
@@ -91,7 +87,7 @@ export function DemoRequestForm() {
       phone: v.phone,
       address: v.address,
       city: v.city,
-      preferredWindow: formatDatesRo(v.preferredDates),
+      preferredDates: v.preferredDates,
       message: v.message || undefined,
       website: v.website || undefined,
     });

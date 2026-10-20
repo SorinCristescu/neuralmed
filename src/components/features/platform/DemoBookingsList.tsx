@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { updateDemoBookingStatus } from "@/features/platform/server/demoActions";
 import type { DemoBookingRow } from "@/features/platform/server/demo";
+import { formatDatesRo } from "@/features/platform/demoSchema";
 import { notify } from "@/lib/toast";
 
 // Demo requests inbox (TASK-116) — shown on the campaigns page.
@@ -53,7 +54,7 @@ export function DemoBookingsList({ initial }: { initial: DemoBookingRow[] }) {
               <p className="font-mono text-[11px] text-faint">
                 {r.email}
                 {r.phone ? ` · ${r.phone}` : ""}
-                {r.preferredWindow ? ` · ${r.preferredWindow}` : ""} ·{" "}
+                {r.preferredDates.length ? ` · ${formatDatesRo(r.preferredDates)}` : ""} ·{" "}
                 {new Date(r.createdAt).toLocaleDateString("ro-RO")}
               </p>
               {(r.address || r.city) && (

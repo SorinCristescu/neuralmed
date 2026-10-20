@@ -180,7 +180,7 @@ describe("platform W5", () => {
       phone: null,
       address: null,
       city: "București",
-      preferredWindow: "marți după 14",
+      preferredDates: ["2099-01-05", "2099-01-06"],
       message: null,
     });
 
@@ -188,10 +188,11 @@ describe("platform W5", () => {
     const mine = list.find((r) => r.email === email);
     expect(mine?.linkedToCampaign).toBe(true);
     expect(mine?.status).toBe("new");
+    expect(mine?.preferredDates).toEqual(["2099-01-05", "2099-01-06"]);
 
     // Flood guard: 3 requests/day per email.
-    await createDemoBooking({ practiceName: name, contactName: "X", email, phone: null, address: null, city: null, preferredWindow: null, message: null });
-    await createDemoBooking({ practiceName: name, contactName: "X", email, phone: null, address: null, city: null, preferredWindow: null, message: null });
+    await createDemoBooking({ practiceName: name, contactName: "X", email, phone: null, address: null, city: null, preferredDates: [], message: null });
+    await createDemoBooking({ practiceName: name, contactName: "X", email, phone: null, address: null, city: null, preferredDates: [], message: null });
     expect(await demoFloodCheck(email)).toBe(false);
     expect(await demoFloodCheck(`altul-${email}`)).toBe(true);
   });

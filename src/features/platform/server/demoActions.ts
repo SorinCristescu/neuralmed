@@ -10,7 +10,13 @@ import {
   setDemoBookingStatus,
   type DemoBookingRow,
 } from "@/features/platform/server/demo";
-import { CITIES, isValidRoPhone } from "@/features/platform/demoSchema";
+import {
+  CITIES,
+  isValidRoPhone,
+  MAX_DEMO_DATES,
+  todayBucharest,
+  validDemoDates,
+} from "@/features/platform/demoSchema";
 import { platformCaps } from "@/lib/auth/platform-capabilities";
 import { getPlatformContext } from "@/lib/auth/platform-context";
 
@@ -27,7 +33,8 @@ const requestSchema = z.object({
   phone: z.string().max(32).refine(isValidRoPhone, "phone"),
   address: z.string().trim().min(3).max(300),
   city: z.enum(CITIES),
-  preferredWindow: z.string().trim().min(1).max(200),
+  // yyyy-mm-dd weekdays from today on, 1–5 (checked in requestDemo).
+  preferredDates: z.array(z.string().max(10)).min(1).max(MAX_DEMO_DATES),
   message: z.string().max(2000).optional(),
   // Honeypot: rendered invisibly on the form; bots fill it, humans don't.
   website: z.string().max(0).optional(),
@@ -37,6 +44,9 @@ export async function requestDemo(input: z.infer<typeof requestSchema>) {
   const parsed = requestSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, message: "Verificați câmpurile formularului." };
+  }
+  if (!validDemoDates(parsed.data.preferredDates, todayBucharest())) {
+    return { ok: false as const, message: "Alegeți între 1 și 5 zile lucrătoare, de azi înainte." };
   }
   if (parsed.data.website) {
     // Honeypot tripped — pretend success, store nothing.
@@ -55,7 +65,7 @@ export async function requestDemo(input: z.infer<typeof requestSchema>) {
     phone: parsed.data.phone,
     address: parsed.data.address,
     city: parsed.data.city,
-    preferredWindow: parsed.data.preferredWindow,
+    preferredDates: parsed.data.preferredDates,
     message: parsed.data.message ?? null,
   });
   return { ok: true as const };

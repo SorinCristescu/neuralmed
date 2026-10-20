@@ -7,6 +7,7 @@ import { platformCaps } from "@/lib/auth/platform-capabilities";
 import { getPlatformContext } from "@/lib/auth/platform-context";
 import { db1 } from "@/lib/db/tier1/client";
 import { newsletters } from "@/lib/db/tier1/schema";
+import { listDemoBookings, type DemoBookingRow } from "@/features/platform/server/demo";
 import { inngest } from "@/inngest/client";
 
 // Platform Databases operator actions (M2a). Medicines reference data is
@@ -313,6 +314,13 @@ export async function listNewsletters(): Promise<NewsletterRow[]> {
     })
     .from(newsletters)
     .orderBy(desc(newsletters.createdAt));
+}
+
+// Baze de date → Cereri demo: every request sent through the demo form on
+// /contact (tier1.demo_requests, 0090), newest first.
+export async function listDemoRequests(): Promise<DemoBookingRow[]> {
+  if (!(await hasDatabasesCap())) return [];
+  return listDemoBookings(1000);
 }
 
 // Manual lab scrape: each source ships a `lab/sync.<source>` event trigger
