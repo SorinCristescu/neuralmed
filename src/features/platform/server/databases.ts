@@ -1,11 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { sql, type SQL } from "drizzle-orm";
+import { desc, sql, type SQL } from "drizzle-orm";
 
 import { platformCaps } from "@/lib/auth/platform-capabilities";
 import { getPlatformContext } from "@/lib/auth/platform-context";
 import { db1 } from "@/lib/db/tier1/client";
+import { newsletters } from "@/lib/db/tier1/schema";
 import { inngest } from "@/inngest/client";
 
 // Platform Databases operator actions (M2a). Medicines reference data is
@@ -287,6 +288,31 @@ export async function listLabSourceStatus(): Promise<LabSourceStatus[]> {
     FROM tier1.lab_tests GROUP BY source ORDER BY source
   `)) as unknown as { source: string; count: number; last_synced_at: Date | null }[];
   return rows.map((r) => ({ source: r.source, count: r.count, lastSyncedAt: r.last_synced_at }));
+}
+
+// Baze de date → Newslettere: every address collected by the /contact
+// newsletter form (tier1.newsletters, 0088), newest first.
+export type NewsletterRow = {
+  id: string;
+  email: string;
+  lang: string;
+  source: string;
+  createdAt: Date;
+  unsubscribedAt: Date | null;
+};
+export async function listNewsletters(): Promise<NewsletterRow[]> {
+  if (!(await hasDatabasesCap())) return [];
+  return db1
+    .select({
+      id: newsletters.id,
+      email: newsletters.email,
+      lang: newsletters.lang,
+      source: newsletters.source,
+      createdAt: newsletters.createdAt,
+      unsubscribedAt: newsletters.unsubscribedAt,
+    })
+    .from(newsletters)
+    .orderBy(desc(newsletters.createdAt));
 }
 
 // Manual lab scrape: each source ships a `lab/sync.<source>` event trigger

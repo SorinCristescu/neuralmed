@@ -354,21 +354,22 @@ export const demoBookings = tier1.table(
   (t) => [index("demo_bookings_status_idx").on(t.status, t.createdAt)],
 );
 
-// Newsletter signups from /contact (migration 0076). One row per email
-// (unique, lowercased by the action); unsubscribed_at is the opt-out marker.
-export const newsletterSubscribers = tier1.table("newsletter_subscribers", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  email: varchar("email", { length: 255 }).notNull().unique(),
-  lang: char("lang", { length: 2 }).notNull().default("ro"),
-  source: varchar("source", { length: 40 }).notNull().default("contact"),
-  consentAt: timestamp("consent_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-  unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
+// 0088: the newsletter list fed by the /contact form (Baze de date →
+// Newslettere). One row per email (unique, lowercased by the action);
+// unsubscribed_at is the opt-out marker. Replaced newsletter_subscribers
+// (0076, dropped in 0089).
+export const newsletters = tier1.table(
+  "newsletters",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: varchar("email", { length: 255 }).notNull().unique(),
+    lang: char("lang", { length: 2 }).notNull().default("ro"),
+    source: varchar("source", { length: 40 }).notNull().default("contact"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
+  },
+  (t) => [index("newsletters_created_idx").on(t.createdAt)],
+);
 
 // W3: append-only billing events (Stripe webhook side-log → financial view).
 export const billingEvents = tier1.table(

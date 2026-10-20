@@ -2,13 +2,14 @@ import Link from "next/link";
 
 import { requirePlatformCap } from "@/lib/auth/platform-context";
 import { listOpenAnomalies, listSourceStatus } from "@/features/medicines/server/anomalies";
-import { listLabSourceStatus } from "@/features/platform/server/databases";
+import { listLabSourceStatus, listNewsletters } from "@/features/platform/server/databases";
 import { ResyncButton } from "@/components/features/medicines/ResyncButton";
 import { MedicinesTable } from "@/components/features/platform/MedicinesTable";
 import { LabTestsTable } from "@/components/features/platform/LabTestsTable";
 import { LabResyncButton } from "@/components/features/platform/LabResyncButton";
 import { DefaultTemplatesTable } from "@/components/features/platform/DefaultTemplatesTable";
 import { VoicesTable } from "@/components/features/platform/VoicesTable";
+import { NewslettersTable } from "@/components/features/platform/NewslettersTable";
 import { listPlatformTemplates } from "@/features/platform/server/formTemplates";
 import { listVoicesWithUsage } from "@/features/assistant/server/voiceStore";
 import { getPlatformContext } from "@/lib/auth/platform-context";
@@ -32,7 +33,7 @@ const OUTCOME_LABEL: Record<string, string> = {
 
 export default async function PlatformDatabasesPage() {
   await requirePlatformCap("databases");
-  const [status, anomalies, labStatus, templates, voiceList, platformCtx] =
+  const [status, anomalies, labStatus, templates, voiceList, platformCtx, newsletterList] =
     await Promise.all([
       listSourceStatus(),
       listOpenAnomalies(),
@@ -40,6 +41,7 @@ export default async function PlatformDatabasesPage() {
       listPlatformTemplates(),
       listVoicesWithUsage(),
       getPlatformContext(),
+      listNewsletters(),
     ]);
   const anmdmr = status[0]; // ANMDMR is the only medicines source
   const labTotal = labStatus.reduce((sum, s) => sum + s.count, 0);
@@ -53,6 +55,7 @@ export default async function PlatformDatabasesPage() {
             <NMTabsTrigger value="lab">Lab</NMTabsTrigger>
             <NMTabsTrigger value="medicamente">Medicamente</NMTabsTrigger>
             <NMTabsTrigger value="voci">Voci</NMTabsTrigger>
+            <NMTabsTrigger value="newslettere">Newslettere</NMTabsTrigger>
           </NMTabsList>
 
           <NMTabsContent value="formulare" className="flex min-h-0 flex-1 flex-col">
@@ -127,6 +130,10 @@ export default async function PlatformDatabasesPage() {
               voices={voiceList}
               canEdit={!!platformCtx?.isSuperAdmin}
             />
+          </NMTabsContent>
+
+          <NMTabsContent value="newslettere" className="flex min-h-0 flex-1 flex-col pt-4">
+            <NewslettersTable rows={newsletterList} />
           </NMTabsContent>
         </NMTabs>
       </div>
