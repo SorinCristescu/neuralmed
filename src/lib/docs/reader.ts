@@ -6,6 +6,7 @@ import { getPracticeContext } from "@/lib/auth/context";
 import { getPlatformContext } from "@/lib/auth/platform-context";
 
 import { audiencesForMember, audiencesForPlatform, canRead, type DocAudience } from "./audience";
+import { shownInDeployment } from "./deployment";
 import { DOCS_BASE_URL, pageAudience } from "./source";
 
 // Who is reading the docs, and what they may see. The practice docs read the
@@ -22,13 +23,14 @@ export async function docsReader(base: DocsBase): Promise<Set<DocAudience> | nul
     return platform ? audiencesForPlatform() : null;
   }
   const { isAuthenticated, orgId } = await auth();
-  if (!isAuthenticated || !orgId) return null;
+  // Demo: staff and prospects have a demo cabinet without an organization.
+  if (!isAuthenticated || (!orgId && process.env.DEMO_MODE !== "1")) return null;
   const ctx = await getPracticeContext();
   return audiencesForMember(ctx);
 }
 
 export function readableUrl(reader: ReadonlySet<DocAudience>) {
-  return (url: string) => canRead(pageAudience(url), reader);
+  return (url: string) => shownInDeployment(url) && canRead(pageAudience(url), reader);
 }
 
 // The content is authored against /documentatie; the platform copy serves the

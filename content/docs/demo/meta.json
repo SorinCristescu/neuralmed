@@ -1,0 +1,8 @@
+{
+  "title": "Demo",
+  "icon": "SlidersHorizontal",
+  "pages": [
+    "configurator-demo",
+    "ce-este-simulat"
+  ]
+}

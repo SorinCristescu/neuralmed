@@ -1,5 +1,5 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 
 // The (practice) route group is Clerk-org-protected (PRD § Repository
 // Structure: "/(practice)/** requires active org membership"). Route groups
@@ -75,6 +75,22 @@ const isDemoBlockedApi = createRouteMatcher([
   "/api/voice/(.*)",
 ]);
 
+// Demo: the first page a visitor opens is the welcome page of Documentație
+// (docs/plans/documentatie-demo.md). Remembered per browser for a year.
+const DEMO_WELCOMED_COOKIE = "nm_demo_welcomed";
+const DEMO_WELCOME_PATH = "/documentatie";
+
+function demoFirstVisit(req: NextRequest) {
+  if (req.cookies.get(DEMO_WELCOMED_COOKIE)) return undefined;
+  // Real page loads only: not prefetches, RSC requests or server actions.
+  if (req.method !== "GET" || req.headers.get("sec-fetch-mode") !== "navigate") return undefined;
+  const res = req.nextUrl.pathname.startsWith(DEMO_WELCOME_PATH)
+    ? NextResponse.next()
+    : NextResponse.redirect(new URL(DEMO_WELCOME_PATH, req.url));
+  res.cookies.set(DEMO_WELCOMED_COOKIE, "1", { maxAge: 60 * 60 * 24 * 365, path: "/", sameSite: "lax" });
+  return res;
+}
+
 export default clerkMiddleware(async (auth, req) => {
   if (process.env.DEMO_MODE === "1") {
     if (isDemoBlockedApi(req)) return new NextResponse(null, { status: 404 });
@@ -106,6 +122,7 @@ export default clerkMiddleware(async (auth, req) => {
     if (!orgId && req.nextUrl.pathname !== "/dashboard" && process.env.DEMO_MODE !== "1") {
       return NextResponse.redirect(new URL("/dashboard", req.url));
     }
+    if (process.env.DEMO_MODE === "1") return demoFirstVisit(req);
   }
 });
 
