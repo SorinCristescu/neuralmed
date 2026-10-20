@@ -16,7 +16,9 @@ import type { DemoAt, DemoPhysicianKey } from "@/lib/demo/blueprint/types";
 
 export const WORK_START = "08:00";
 export const WORK_END = "16:00";
-export const FILL = 0.7;
+export const FILL = 0.5;
+/** Most bookings one agenda patient gets in the two-week window. */
+export const AGENDA_MAX_VISITS = 3;
 
 /** Grid step per physician: cardiology 30 min, family medicine 20 min. */
 export const GRID_MIN: Record<DemoPhysicianKey, number> = { owner: 30, doctor: 20 };
@@ -278,8 +280,10 @@ export function buildCalendar(input: CalendarInput): CalendarOutput {
     });
   }
 
-  // 5. Fill each working day to ~FILL with agenda patients (at most two
-  //    appointments each in the window, never two on one day).
+  // 5. Fill each working day to ~FILL with agenda patients (at most
+  //    AGENDA_MAX_VISITS each in the window, never two on one day). The pool
+  //    is small, so its bookings are spread evenly over the days rather than
+  //    used up by the first ones.
   const days = [previousWorkday, ...Array.from({ length: 10 }, (_, i) => i)].filter((d) => isWorkday(dateOf(d)));
   const AGENDA_TYPES: Record<DemoPhysicianKey, [VisitTypeKey, number][]> = {
     owner: [["cardio_consult", 50], ["cardio_control", 35], ["cardio_echo", 15]],
@@ -291,9 +295,11 @@ export function buildCalendar(input: CalendarInput): CalendarOutput {
     for (let m = minutesOf(WORK_START); m + step <= minutesOf(WORK_END); m += step) grid.push(m);
     const pool = rng.shuffle(input.agenda[physician]);
     let cursor = 0;
-    for (const day of days) {
-      const target = Math.round(FILL * grid.length);
+    let left = pool.length * AGENDA_MAX_VISITS;
+    for (const [d, day] of days.entries()) {
       const held = grid.filter((m) => !ledger.free(physician, day, m, step)).length;
+      const share = Math.ceil(left / (days.length - d));
+      const target = Math.min(Math.round(FILL * grid.length), held + share);
       const open = rng.shuffle(grid.filter((m) => ledger.free(physician, day, m, step)));
       for (let n = held, i = 0; n < target && i < open.length; i++) {
         const start = open[i];
@@ -304,7 +310,7 @@ export function buildCalendar(input: CalendarInput): CalendarOutput {
         let patient: PatientRef | null = null;
         for (let tries = 0; tries < pool.length; tries++) {
           const candidate: PatientRef = { kind: "agenda", index: pool[(cursor + tries) % pool.length] };
-          if (ledger.patientFree(candidate, day) && ledger.count(candidate) < 2) {
+          if (ledger.patientFree(candidate, day) && ledger.count(candidate) < AGENDA_MAX_VISITS) {
             patient = candidate;
             cursor = (cursor + tries + 1) % pool.length;
             break;
@@ -322,6 +328,7 @@ export function buildCalendar(input: CalendarInput): CalendarOutput {
           channel: rng.weighted(CHANNELS),
         });
         n++;
+        left--;
       }
     }
   }

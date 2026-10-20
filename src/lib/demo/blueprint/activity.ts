@@ -270,7 +270,8 @@ export const INTAKE_ANSWERS: { patientKey: string; answers: Record<string, unkno
 // insurance line — the shape of a patient booked by phone who has not been
 // seen yet. Their names are fixed (seed "demo-agenda-v1"), not per day.
 
-export const AGENDA_COUNT: Record<DemoPhysicianKey, number> = { owner: 55, doctor: 80 };
+// 20 documented + 30 agenda = 50 patients in the cabinet.
+export const AGENDA_COUNT: Record<DemoPhysicianKey, number> = { owner: 13, doctor: 17 };
 
 const FIRST_F = ["Maria", "Elena", "Ana", "Ioana", "Gabriela", "Mihaela", "Cristina", "Adriana", "Carmen", "Laura", "Monica", "Roxana", "Alina", "Lucia", "Irina", "Georgiana", "Oana", "Diana", "Teodora", "Valentina", "Silvia", "Camelia", "Lavinia", "Florentina", "Aurelia"];
 const FIRST_M = ["Ion", "Gheorghe", "Vasile", "Mihai", "Dan", "Alexandru", "Ștefan", "Adrian", "Marius", "Bogdan", "Ovidiu", "Răzvan", "Cătălin", "Emil", "Iulian", "Tudor", "Horia", "Paul", "Victor", "Aurel", "Dorin", "Sebastian", "Liviu", "Cornel", "Silviu"];

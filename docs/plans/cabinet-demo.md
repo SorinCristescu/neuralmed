@@ -228,7 +228,7 @@ leaked key could still never send anything.
    - **The 4 scribe patients** (Step 7) each have an appointment **today**
      with their doctor, so "Începe consultația" is shown.
    - **Calendar:** working hours Monday to Friday 08:00–16:00 for both
-     doctors; 10 days of appointments from today at about 70% fill, using
+     doctors; 10 days of appointments from today at about 50% fill, using
      each doctor's visit types.
      - Statuses spread realistically.
      - Today's past slots are `completed` or `confirmed`, never left as
@@ -402,7 +402,7 @@ left is the infrastructure, which needs a human (Step 2).
 | 1 | Scribe in demo transcribes **synchronously**, because the ElevenLabs batch webhook is per workspace and points at production | `src/lib/stt/dispatch.ts` (`demo-sync`) |
 | 3 | Cabinet per org / staff / prospect, created and seeded lazily; concurrent first visits wait for one seed | `src/lib/demo/cabinet.ts`, migration `0086_demo_cabinet.sql` |
 | 4 | 4 personas; switcher in the MOD DEMO banner and in Organizație → Demo; the demo has its own Organizație page (no real-org edits) | `src/lib/demo/personas.ts`, `src/components/features/demo/*` |
-| 5 | Blueprint: 20 documented patients plus 135 calendar-only patients, 10 working days, 2 draft_ready visits, proposals, invoices; seeds in under 1 s | `src/lib/demo/blueprint/*`, `src/lib/demo/seed.ts` |
+| 5 | Blueprint: 20 documented patients plus 30 calendar-only patients (50 in all), 10 working days, 2 draft_ready visits, proposals, invoices; seeds in under 1 s | `src/lib/demo/blueprint/*`, `src/lib/demo/seed.ts` |
 | 5 | Nightly reset (TRUNCATE, reference data kept, recent cabinets rebuilt) and "Resetează acum" | `src/lib/demo/reset.ts`, `src/inngest/demo-reset.ts` |
 | 6 | CNAS simulator shared by the demo and `services/cnas-mock` | `src/lib/cnas/simulator.ts` |
 | 7 | 4 consultation scripts; audio generator; download, QR and play in Demo; daily AI cap | `scripts/demo/consultations/*`, `scripts/demo/generate-consultations.ts`, `src/lib/demo/caps.ts` |
@@ -448,7 +448,7 @@ throwaway DB.
    harmless there and keeps the schemas identical.
 
 **Deviations from the plan:**
-- **More patients:** 135 calendar-only patients fill the 70% calendar, so the
+- **More patients:** 30 calendar-only patients (up to 3 visits each) fill about half the calendar, so the
   20 documented patients don't appear every day.
 - **Dates move in whole weeks:** stories are shifted by whole weeks, so
   weekdays stay realistic.

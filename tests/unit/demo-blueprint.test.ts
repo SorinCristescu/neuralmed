@@ -36,6 +36,8 @@ describe("demo blueprint", () => {
     expect(b.patients).toHaveLength(20);
     expect(b.patients.filter((p) => p.physician === "owner")).toHaveLength(10);
     expect(b.patients.filter((p) => p.physician === "doctor")).toHaveLength(10);
+    // 50 patients in the cabinet, every one of them in the calendar.
+    expect(b.patients.length + b.agenda.length).toBe(50);
     for (const p of b.patients) {
       expect(p.visits.length, p.key).toBeGreaterThanOrEqual(1);
       expect(p.visits.length, p.key).toBeLessThanOrEqual(4);
@@ -141,12 +143,12 @@ describe("demo blueprint", () => {
     }
   }, 60_000); // builds the blueprint for many days and hours
 
-  it("fills a working day to about 70%", () => {
+  it("fills a working day to about half", () => {
     const b = buildBlueprint(WEDNESDAY_MORNING);
     const ownerSlots = 16; // 08:00–16:00, 30-minute grid
     const ownerToday = b.appointments.filter((a) => a.physician === "owner" && a.at.day === 0 && a.status !== "cancelled");
-    expect(ownerToday.length / ownerSlots).toBeGreaterThan(0.55);
-    expect(ownerToday.length / ownerSlots).toBeLessThan(0.85);
+    expect(ownerToday.length / ownerSlots).toBeGreaterThan(0.3);
+    expect(ownerToday.length / ownerSlots).toBeLessThan(0.6);
   });
 
   it("re-dates dates written inside the stories", () => {
