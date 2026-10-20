@@ -113,7 +113,9 @@ export default async function PracticeLayout({
           action forbids everyone else regardless. */}
         {/* Same key: the launcher fetches its config once on mount and the
             panel holds the conversation — both belong to ONE cabinet. */}
-        {isPhysician(ctx) && <AssistantLauncher key={ctx.practiceId} />}
+        {/* Keyed on the member too: a demo persona switch is a new doctor, so the
+            chat (and its greeting) starts over. */}
+        {isPhysician(ctx) && <AssistantLauncher key={`${ctx.practiceId}:${ctx.memberId}`} />}
       </SidebarProvider>
     </TooltipProvider>
     </DemoIdentityProvider>
