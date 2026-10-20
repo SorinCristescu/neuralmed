@@ -6,7 +6,7 @@ import { isDemo } from "@/lib/demo/mode";
 // Demo deployment only (docs/plans/cabinet-demo.md): switch persona, the
 // scribe recordings, and "Resetează acum". Every persona can open it, so the
 // presenter can always switch back.
-export const metadata = { title: "Demo" };
+export const metadata = { title: "Configurator demo" };
 export const dynamic = "force-dynamic";
 
 export default function DemoPage() {

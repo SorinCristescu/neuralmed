@@ -83,6 +83,8 @@ export default async function PracticeLayout({
       <SidebarProvider
         defaultOpen={defaultOpen}
         className="h-svh overflow-hidden"
+        // The demo's extra "Configurator demo" link needs 8px more to fit.
+        style={isDemo() ? ({ "--sidebar-width": "13rem" } as React.CSSProperties) : undefined}
       >
         <Sidebar caps={caps} />
         <BreadcrumbTabProvider>

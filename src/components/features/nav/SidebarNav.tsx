@@ -8,7 +8,7 @@ import {
   Building2,
   CalendarClock,
   FileText,
-  FlaskConical,
+  SlidersHorizontal,
   LayoutDashboard,
   type LucideIcon,
   Pill,
@@ -86,7 +86,7 @@ const NAV: NavItem[] = [
   { href: "/documentatie", label: "Documentație", icon: BookOpen, show: () => true },
   // Demo deployment only: switch persona, recordings, reset. Every persona
   // sees it, so the presenter can always switch back.
-  { href: "/demo-cabinet", label: "Demo", icon: FlaskConical, show: () => IS_DEMO },
+  { href: "/demo-cabinet", label: "Configurator demo", icon: SlidersHorizontal, show: () => IS_DEMO },
 ];
 
 /** The menu a member sees, in order (exported for tests). */

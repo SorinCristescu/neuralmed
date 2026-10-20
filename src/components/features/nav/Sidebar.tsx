@@ -26,7 +26,7 @@ export function Sidebar({ caps }: { caps: NavCaps }) {
   return (
     <SidebarRoot
       collapsible="icon"
-      className="border-r border-border-muted w-50"
+      className="border-r border-border-muted w-(--sidebar-width)"
     >
       <SidebarHeader className="h-14 flex-row items-center border-b border-border-muted pl-4 group-data-[collapsible=icon]:px-1">
         {/* Wordmark expanded (440×91 source; use logo-simple.svg 392×48 at

@@ -108,3 +108,6 @@ export function splitPersonaName(displayName: string): {
 }
 
 export type DemoPersonaIds = Record<DemoPersonaKey, string>;
+
+/** Every demo cabinet is shown as "Demo", never as the visitor's real cabinet. */
+export const DEMO_CABINET_NAME = "Demo";

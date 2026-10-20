@@ -46,7 +46,7 @@ function fail(code: OnboardingErrorCode, message: string): OnboardingFailure {
 // cabinet stay allowed.
 const DEMO_CLERK_REFUSED = fail(
   "FORBIDDEN",
-  "În cabinetul demo nu se pot trimite invitații și nu se modifică echipa reală. Folosiți rolurile demo din pagina Demo.",
+  "În cabinetul demo nu se pot trimite invitații și nu se modifică echipa reală. Folosiți rolurile demo din pagina Configurator demo.",
 );
 
 async function requireAdmin() {

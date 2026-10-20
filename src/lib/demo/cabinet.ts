@@ -11,6 +11,7 @@ import type { ClinicalRole } from "@/lib/auth/capabilities";
 import { db1 } from "@/lib/db/tier1/client";
 import { members, practices } from "@/lib/db/tier1/schema";
 import {
+  DEMO_CABINET_NAME,
   DEMO_PERSONAS,
   DEMO_PERSONA_COOKIE,
   personaByKey,
@@ -59,27 +60,14 @@ const demoAccessFor = cache(async (userId: string): Promise<DemoAccess | null> =
   return access;
 });
 
-const orgNameFor = cache(async (orgId: string): Promise<string> => {
-  try {
-    const clerk = await clerkClient();
-    const org = await clerk.organizations.getOrganization({ organizationId: orgId });
-    return org.name;
-  } catch {
-    return "Cabinet";
-  }
-});
-
 /** The owner key of the caller's demo cabinet, or null when they have none. */
 export async function demoOwnerKey(): Promise<{ key: string; label: string } | null> {
   const { userId, orgId } = await auth();
   if (!userId) return null;
-  if (orgId) return { key: `org:${orgId}`, label: await orgNameFor(orgId) };
+  if (orgId) return { key: `org:${orgId}`, label: DEMO_CABINET_NAME };
   const access = await demoAccessFor(userId);
   if (!access) return null;
-  return {
-    key: `${access.kind}:${userId}`,
-    label: access.kind === "staff" ? "Cabinet demo NeuralMed" : "Cabinet demo",
-  };
+  return { key: `${access.kind}:${userId}`, label: DEMO_CABINET_NAME };
 }
 
 const SEED_CLAIM_STALE_MS = 2 * 60_000;

@@ -111,16 +111,13 @@ function useClerkOrganizationView(): OrganizationView {
 function useDemoOrganizationView(): OrganizationView {
   const identity = useDemoIdentity();
   const router = useRouter();
-  // Read-only: the real cabinet's logo, if one was uploaded, so the demo
-  // looks like the visitor's own cabinet.
-  const { organization: clerkOrg } = useOrganization();
   if (!identity) return { isLoaded: true, organization: null, invitations: null, memberships: null };
   const c = identity.cabinet;
   return {
     isLoaded: true,
     organization: {
       name: c.name,
-      imageUrl: clerkOrg?.hasImage ? clerkOrg.imageUrl : c.imageUrl,
+      imageUrl: c.imageUrl,
       async update({ name }) {
         const r = await renameDemoCabinet(name);
         if (!r.ok) throw demoRefusal(r.error);

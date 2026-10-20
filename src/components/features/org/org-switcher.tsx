@@ -22,7 +22,7 @@ const LABEL =
 // of the cabinet they belong to.
 export function OrgSwitcher({ canSwitch }: { canSwitch: boolean }) {
   const { organization } = useOrganization();
-  // Demo deployment: the demo cabinet's own (editable) name.
+  // Demo deployment: the demo cabinet's own name ("Demo").
   const demoCabinet = useDemoIdentity()?.cabinet;
   const name = (IS_DEMO ? demoCabinet?.name : organization?.name) ?? "Cabinet";
   const { isLoaded, setActive, userMemberships } = useOrganizationList({
@@ -32,10 +32,13 @@ export function OrgSwitcher({ canSwitch }: { canSwitch: boolean }) {
   const pathname = usePathname();
   const [switching, startTransition] = React.useTransition();
 
-  const others =
-    userMemberships?.data?.filter(
-      (m) => m.organization.id !== organization?.id,
-    ) ?? [];
+  // The demo shows only its own cabinet: the visitor's real cabinets are
+  // never listed (switching to one would leave the demo cabinet).
+  const others = IS_DEMO
+    ? []
+    : (userMemberships?.data?.filter(
+        (m) => m.organization.id !== organization?.id,
+      ) ?? []);
 
   // setActive rotates the Clerk session to the new org; the refresh then
   // re-runs the server tree under it and the (practice) layout's
@@ -61,7 +64,8 @@ export function OrgSwitcher({ canSwitch }: { canSwitch: boolean }) {
   // initials avatar when the cabinet never uploaded a logo. Gating on the URL
   // therefore shows that placeholder to everyone — hasImage is the only flag
   // that distinguishes a real upload.
-  const logo = organization?.hasImage && (
+  // The demo never shows the visitor's real cabinet logo.
+  const logo = !IS_DEMO && organization?.hasImage && (
     <Image
       src={organization.imageUrl}
       alt=""

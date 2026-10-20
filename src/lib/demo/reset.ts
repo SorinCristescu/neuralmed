@@ -3,6 +3,7 @@ import "server-only";
 import postgres from "postgres";
 
 import { assertDemoDatabase, isDemo } from "@/lib/demo/mode";
+import { DEMO_CABINET_NAME } from "@/lib/demo/personas";
 import { DEMO_KEEP_TABLES } from "@/lib/demo/keep-tables";
 
 // Nightly demo reset (docs/plans/cabinet-demo.md §Step 5.3). Demo database
@@ -58,7 +59,8 @@ export async function resetDemoDatabase(): Promise<ResetReport> {
       await tx`delete from tier1.practices`;
       return {
         truncated: wipe,
-        recentOwners: recent.map((r) => ({ key: r.demo_owner, label: r.name })),
+        // A rename made during the day does not survive the reset.
+        recentOwners: recent.map((r) => ({ key: r.demo_owner, label: DEMO_CABINET_NAME })),
       };
     });
   } finally {
