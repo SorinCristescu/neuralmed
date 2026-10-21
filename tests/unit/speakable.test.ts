@@ -305,3 +305,14 @@ describe("speakableRo — lab units", () => {
     expect(spoken("42 zorg/qux")).toContain("zorg/qux");
   });
 });
+
+describe("speakableRo — no doubled «ora»", () => {
+  it("a time already introduced by «ora» is not given a second one", () => {
+    expect(speakableRo("la ora 10:00")).toBe("la ora zece");
+    expect(speakableRo("Ora 10:00 este liberă.")).toBe("Ora zece este liberă.");
+    expect(speakableRo("la ora 10:30")).toBe("la ora zece și treizeci");
+  });
+  it("a bare time on the hour still gets its «ora»", () => {
+    expect(speakableRo("joi la 10:00")).toBe("joi la ora zece");
+  });
+});

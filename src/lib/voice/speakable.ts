@@ -392,8 +392,13 @@ export function speakableRo(text: string): string {
       `de la ${timeWords(h1, m1)} până la ${timeWords(h2, m2)}`,
   );
 
-  // Single clock times.
-  out = out.replace(/\b(\d{1,2}):(\d{2})\b/g, (_m, hh, mm) => timeWords(hh, mm));
+  // Single clock times. A time the text already introduces with "ora" ("la
+  // ora 10:00") must not get a second one from timeWords — callers heard
+  // "la ora ora zece".
+  out = out.replace(/\b(ora\s+)?(\d{1,2}):(\d{2})\b/gi, (_m, ora: string | undefined, hh, mm) => {
+    const words = timeWords(hh, mm);
+    return ora ? `${ora}${words.replace(/^ora\s+/, "")}` : words;
+  });
 
   // LAST: bare numeric ranges ("10-12" reads as "zece minus doisprezece").
   // It has to run after the clock rules — in "09:00–17:00" this pattern

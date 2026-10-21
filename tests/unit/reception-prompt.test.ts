@@ -126,3 +126,12 @@ describe("fixed reception copy", () => {
     }
   });
 });
+
+describe("voice addendum — one read-back only", async () => {
+  const { VOICE_SYSTEM_ADDENDUM } = await import("@/lib/ai/prompts/reception-voice");
+  it("does not ask the model for its own «Să confirm» before the system read-back", () => {
+    expect(VOICE_SYSTEM_ADDENDUM).not.toMatch(/Confirmă verbal/);
+    expect(VOICE_SYSTEM_ADDENDUM).toMatch(/NU cere tu confirmarea/);
+    expect(VOICE_SYSTEM_ADDENDUM).toMatch(/stage_reschedule/);
+  });
+});
