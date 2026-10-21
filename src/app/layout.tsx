@@ -29,6 +29,15 @@ export const metadata: Metadata = {
   },
   description:
     "NeuralMed automatizează munca din jurul actului medical — recepție, documentație clinică, follow-up pacienți și raportare CNAS — fără să automatizeze vreodată decizia clinică.",
+  // Brand icons in public/assets (favicon.ico is also src/app/favicon.ico,
+  // which Next serves at /favicon.ico).
+  icons: {
+    icon: [
+      { url: "/assets/favicon-16x16.png", sizes: "16x16", type: "image/png" },
+      { url: "/assets/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+    ],
+    apple: { url: "/assets/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+  },
 };
 
 export default function RootLayout({
