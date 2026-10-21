@@ -1,4 +1,5 @@
 import type { AssistantCard } from "@/features/assistant/server/agent";
+import type { Tour } from "@/features/assistant/navigation/spotlight";
 
 // The navigation an assistant answer asks for, read off its cards. The
 // server built the href from the screen registry; the client still opens
@@ -19,6 +20,25 @@ export function isNavigateCard(card: AssistantCard): card is AssistantCard & { d
 export function lastNavigation(cards: AssistantCard[]): Navigation | null {
   const nav = cards.filter(isNavigateCard).at(-1);
   return nav ? { href: nav.data.href, label: nav.data.label } : null;
+}
+
+/** The guided tour an answer asks for (showHelpTour), steps with in-app screens only. */
+export function lastTour(cards: AssistantCard[]): Tour | null {
+  for (const card of [...cards].reverse()) {
+    const d = card.data as { kind?: string; title?: unknown; steps?: unknown; docsHref?: unknown } | null;
+    if (card.tool !== "showHelpTour" || d?.kind !== "tour" || !Array.isArray(d.steps)) continue;
+    const steps = d.steps.filter(
+      (s): s is Tour["steps"][number] =>
+        typeof s?.target === "string" && typeof s?.text === "string" && (s.href === undefined || isInAppPath(s.href)),
+    );
+    if (steps.length === 0) continue;
+    return {
+      title: typeof d.title === "string" ? d.title : "Ghid",
+      steps,
+      docsHref: isInAppPath(d.docsHref) ? d.docsHref : undefined,
+    };
+  }
+  return null;
 }
 
 /** The cards with `from` (where the doctor was) on each navigation, for "Înapoi". */

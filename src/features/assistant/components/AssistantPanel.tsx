@@ -8,7 +8,8 @@ import { askAssistant } from "@/features/assistant/server/chatActions";
 import type { AssistantCard } from "@/features/assistant/server/agent";
 import type { AssistantConfig } from "@/features/assistant/server/config";
 import { buildGreeting } from "@/features/assistant/greeting";
-import { lastNavigation, withOrigin } from "@/features/assistant/navigation/cards";
+import { lastNavigation, lastTour, withOrigin } from "@/features/assistant/navigation/cards";
+import type { Tour } from "@/features/assistant/navigation/spotlight";
 import { useUserView } from "@/lib/identity-view";
 import { ResultCards } from "@/features/assistant/components/ResultCards";
 import { VoiceButton } from "@/features/assistant/components/VoiceButton";
@@ -41,9 +42,15 @@ type ChatMessage = {
 export function AssistantPanel({
   onClose,
   config,
+  onTour,
+  collapsed = false,
 }: {
   onClose: () => void;
   config: AssistantConfig | null;
+  /** A guided tour the answer asked for: the launcher runs the Spotlight. */
+  onTour?: (tour: Tour) => void;
+  /** While a tour runs: the panel steps aside (state kept) so it never covers a target. */
+  collapsed?: boolean;
 }) {
   // Clerk user in the app; the active persona in the demo.
   const { user } = useUserView();
@@ -237,6 +244,8 @@ export function AssistantPanel({
           cards = withOrigin(cards, `${location.pathname}${location.search}`);
           router.push(navigation.href);
         }
+        const tour = cards ? lastTour(cards) : null;
+        if (tour) onTour?.(tour);
         setMessages((prev) => [
           ...prev,
           res.ok
@@ -268,99 +277,109 @@ export function AssistantPanel({
     : "Citește răspunsurile cu voce tare";
 
   return (
-    <div className="fixed bottom-20 right-4 z-50 flex h-[calc(100vh-10rem)] w-lg max-w-[calc(100vw-2rem)] flex-col border border-border bg-background shadow-lg">
-      <div className="flex items-center justify-between border-b border-border-muted px-4 py-2">
-        {/* Speaker on the left with the title: it is the control used DURING a
-            conversation, kept well away from the ✕ that ends one. */}
-        <div className="flex items-center gap-3">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                onClick={() => setSpeak((s) => !s)}
-                aria-label={speakLabel}
-                aria-pressed={speak}
-                // Bare icon — colour alone carries the state, like the bell.
-                className={`flex size-9 shrink-0 items-center justify-center transition-colors ${
-                  speak
-                    ? "text-primary"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {speak ? (
-                  <Volume2 aria-hidden className="size-5" />
-                ) : (
-                  <VolumeX aria-hidden className="size-5" />
-                )}
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="left" sideOffset={8}>
-              {speakLabel}
-            </TooltipContent>
-          </Tooltip>
-          <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
-            Asistent · automat
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Închide asistentul"
-          className="flex size-7 items-center justify-center text-muted-foreground hover:text-foreground"
-        >
-          ✕
-        </button>
-      </div>
-
-      <div ref={scrollRef} className="flex-1 overflow-y-auto p-3">
-        {messages.length === 0 ? (
-          // Only until the config lands and the greeting takes this slot —
-          // the greeting is now what introduces the assistant.
-          <p className="p-2 font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
-            Se încarcă…
-          </p>
-        ) : (
-          <div className="grid gap-3">
-            {messages.map((m, i) => (
-              <div key={i} className="grid gap-2">
-                <div
-                  className={`max-w-[85%] whitespace-pre-wrap p-2 text-sm ${
-                    m.role === "user"
-                      ? "justify-self-end bg-primary text-white"
-                      : "justify-self-start bg-card"
+    <>
+      {collapsed && (
+        <p className="fixed bottom-20 right-4 z-50 border border-border bg-background px-3 py-2 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
+          Ghid în curs · conversația revine la final
+        </p>
+      )}
+      <div
+        hidden={collapsed}
+        className="fixed bottom-20 right-4 z-50 flex h-[calc(100vh-10rem)] w-lg max-w-[calc(100vw-2rem)] flex-col border border-border bg-background shadow-lg"
+      >
+        <div className="flex items-center justify-between border-b border-border-muted px-4 py-2">
+          {/* Speaker on the left with the title: it is the control used DURING a
+              conversation, kept well away from the ✕ that ends one. */}
+          <div className="flex items-center gap-3">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  onClick={() => setSpeak((s) => !s)}
+                  aria-label={speakLabel}
+                  aria-pressed={speak}
+                  // Bare icon — colour alone carries the state, like the bell.
+                  className={`flex size-9 shrink-0 items-center justify-center transition-colors ${
+                    speak
+                      ? "text-primary"
+                      : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  {m.content}
-                </div>
-                {m.cards && m.cards.length > 0 && (
-                  <ResultCards cards={m.cards} />
-                )}
-              </div>
-            ))}
-            {thinking && (
-              <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
-                Se gândește…
-              </p>
-            )}
+                  {speak ? (
+                    <Volume2 aria-hidden className="size-5" />
+                  ) : (
+                    <VolumeX aria-hidden className="size-5" />
+                  )}
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="left" sideOffset={8}>
+                {speakLabel}
+              </TooltipContent>
+            </Tooltip>
+            <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
+              Asistent · automat
+            </span>
           </div>
-        )}
-      </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Închide asistentul"
+            className="flex size-7 items-center justify-center text-muted-foreground hover:text-foreground"
+          >
+            ✕
+          </button>
+        </div>
 
-      <form
-        onSubmit={send}
-        className="flex gap-2 border-t border-border-muted p-3"
-      >
-        <VoiceButton onTranscript={(text) => ask(text)} disabled={thinking} />
-        <NMInput
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Ce program am azi?"
-          aria-label="Întrebare pentru asistent"
-        />
-        <NMButton type="submit" size="sm" disabled={thinking || !input.trim()}>
-          Trimite
-        </NMButton>
-      </form>
-    </div>
+        <div ref={scrollRef} className="flex-1 overflow-y-auto p-3">
+          {messages.length === 0 ? (
+            // Only until the config lands and the greeting takes this slot —
+            // the greeting is now what introduces the assistant.
+            <p className="p-2 font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
+              Se încarcă…
+            </p>
+          ) : (
+            <div className="grid gap-3">
+              {messages.map((m, i) => (
+                <div key={i} className="grid gap-2">
+                  <div
+                    className={`max-w-[85%] whitespace-pre-wrap p-2 text-sm ${
+                      m.role === "user"
+                        ? "justify-self-end bg-primary text-white"
+                        : "justify-self-start bg-card"
+                    }`}
+                  >
+                    {m.content}
+                  </div>
+                  {m.cards && m.cards.length > 0 && (
+                    <ResultCards cards={m.cards} />
+                  )}
+                </div>
+              ))}
+              {thinking && (
+                <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
+                  Se gândește…
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+
+        <form
+          onSubmit={send}
+          className="flex gap-2 border-t border-border-muted p-3"
+        >
+          <VoiceButton onTranscript={(text) => ask(text)} disabled={thinking} />
+          <NMInput
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Ce program am azi?"
+            aria-label="Întrebare pentru asistent"
+          />
+          <NMButton type="submit" size="sm" disabled={thinking || !input.trim()}>
+            Trimite
+          </NMButton>
+        </form>
+      </div>
+    </>
   );
 }

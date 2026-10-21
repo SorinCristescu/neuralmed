@@ -7,6 +7,8 @@ import { getMyAssistantConfig } from "@/features/assistant/server/configActions"
 import type { AssistantConfig } from "@/features/assistant/server/config";
 import { AssistantPanel } from "@/features/assistant/components/AssistantPanel";
 import { AssistantWake } from "@/features/assistant/components/AssistantWake";
+import { Spotlight } from "@/features/assistant/components/Spotlight";
+import type { Tour } from "@/features/assistant/navigation/spotlight";
 import {
   Tooltip,
   TooltipContent,
@@ -47,6 +49,10 @@ export function AssistantLauncher() {
   const [open, setOpen] = React.useState(false);
   const [hovered, setHovered] = React.useState(false);
   const [config, setConfig] = React.useState<AssistantConfig | null>(null);
+  // The guided tour in progress. It lives here, beside the panel, so it
+  // survives the screens its steps open; closing the panel ends it.
+  const [tour, setTour] = React.useState<Tour | null>(null);
+  const endTour = React.useCallback(() => setTour(null), []);
 
   React.useEffect(() => {
     let live = true;
@@ -75,8 +81,17 @@ export function AssistantLauncher() {
           already fetched here for the wake engine, so the panel does not pay
           a second round trip. */}
       {open && (
-        <AssistantPanel onClose={() => setOpen(false)} config={config} />
+        <AssistantPanel
+          onClose={() => {
+            setOpen(false);
+            setTour(null);
+          }}
+          config={config}
+          onTour={setTour}
+          collapsed={tour !== null}
+        />
       )}
+      {open && tour && <Spotlight key={tour.title} tour={tour} onClose={endTour} />}
       {/* The provider lives in the practice layout, one for the whole shell. */}
       <Tooltip>
         <TooltipTrigger asChild>

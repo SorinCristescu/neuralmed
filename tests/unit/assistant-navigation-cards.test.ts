@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { lastNavigation, withOrigin } from "@/features/assistant/navigation/cards";
+import { lastNavigation, lastTour, withOrigin } from "@/features/assistant/navigation/cards";
 
 // The client opens the screen an answer navigated to: only in-app paths,
 // the last navigation when there are several, and it remembers where the
@@ -30,5 +30,35 @@ describe("withOrigin", () => {
     const cards = withOrigin([nav("/patients/1"), { tool: "getSchedule", data: { items: [] } }], "/dashboard?x=1");
     expect(cards[0].data).toMatchObject({ href: "/patients/1", from: "/dashboard?x=1" });
     expect(cards[1].data).toEqual({ items: [] });
+  });
+});
+
+describe("lastTour", () => {
+  it("takes the tour, keeping only steps with in-app screens", () => {
+    const tour = lastTour([
+      {
+        tool: "showHelpTour",
+        data: {
+          kind: "tour",
+          title: "Confirmarea unei programări",
+          docsHref: "/documentatie/programari/confirmare",
+          steps: [
+            { target: "buton-confirma", text: "Apăsați Confirmă.", href: "/appointments" },
+            { target: "x", text: "Afară", href: "https://evil.example" },
+            { target: 3, text: "fără țintă" },
+          ],
+        },
+      },
+    ]);
+    expect(tour).toEqual({
+      title: "Confirmarea unei programări",
+      docsHref: "/documentatie/programari/confirmare",
+      steps: [{ target: "buton-confirma", text: "Apăsați Confirmă.", href: "/appointments" }],
+    });
+  });
+
+  it("is null without a usable tour", () => {
+    expect(lastTour([{ tool: "showHelpTour", data: { kind: "refused" } }])).toBeNull();
+    expect(lastTour([{ tool: "showHelpTour", data: { kind: "tour", title: "x", steps: [] } }])).toBeNull();
   });
 });
