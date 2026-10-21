@@ -7,6 +7,19 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/**": ["src/lib/pdf/fonts/**/*"],
   },
+  // One address for the site: www.neuralmed.io goes to neuralmed.io, path and
+  // query kept. The *.vercel.app addresses keep serving as they are: Twilio,
+  // Clerk, Stripe and ElevenLabs call their webhooks there.
+  async redirects() {
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "www.neuralmed.io" }],
+        destination: "https://neuralmed.io/:path*",
+        permanent: true,
+      },
+    ];
+  },
   experimental: {
     serverActions: {
       // Form-source uploads (TASK-021) go through a server action as
