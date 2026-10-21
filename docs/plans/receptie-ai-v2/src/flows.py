@@ -46,6 +46,10 @@ def edge_path(a, b, mode):
         top = min(a["y"], b["y"]) - 22
         d = f"M{a['cx']},{a['y']} L{a['cx']},{top} L{b['cx']},{top} L{b['cx']},{b['y']}"
         return d, ((a["cx"] + b["cx"]) / 2, top - 6)
+    if mode == "bus":  # down to just above the target, then across, then in
+        sy, by = a["y"] + a["h"], b["y"] - 16
+        d = f"M{a['cx']},{sy} L{a['cx']},{by} L{b['cx']},{by} L{b['cx']},{b['y']}"
+        return d, ((a["cx"] + b["cx"]) / 2, by - 6)
     if mode == "fan":  # source right side -> lane -> target left side
         sx, tx = a["x"] + a["w"], b["x"]
         lane = sx + 30
@@ -71,12 +75,22 @@ def edge_path(a, b, mode):
     return d, ((a["cx"] + b["cx"]) / 2, my - 6)
 
 
-def render(flow_id, title, nodes, edges, extra=""):
+def render(flow_id, title, nodes, edges, extra="", col_w=None, node_w=None, row_h=None):
+    global COL_W, NODE_W, ROW_H
+    saved = (COL_W, NODE_W, ROW_H)
+    COL_W, NODE_W, ROW_H = col_w or COL_W, node_w or NODE_W, row_h or ROW_H
+    try:
+        return _render(flow_id, title, nodes, edges, extra)
+    finally:
+        COL_W, NODE_W, ROW_H = saved
+
+
+def _render(flow_id, title, nodes, edges, extra=""):
     pos = layout(nodes)
     max_x = max(p["x"] + p["w"] for p in pos.values()) + MARGIN + 30
     max_y = max(p["y"] + p["h"] for p in pos.values()) + MARGIN
     out = [
-        f'<svg class="flow" id="{flow_id}" viewBox="0 0 {max_x:.0f} {max_y:.0f}" role="img" '
+        f'<svg class="flow{" flow-wide" if COL_W < 250 else ""}" id="{flow_id}" viewBox="0 0 {max_x:.0f} {max_y:.0f}" role="img" '
         f'aria-labelledby="{flow_id}-t"><title id="{flow_id}-t">{escape(title)}</title>',
         '<defs><marker id="arr-' + flow_id + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" '
         'markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker></defs>',
@@ -353,6 +367,118 @@ FLOWS["guard"] = render(
         E("l1", "short", "prins"),
         E("l2", "l4", "tool call"),
         E("l3", "block", "prins"),
+    ],
+)
+
+# 9. The whole conversation on one page ----------------------------------------
+_lanes = [
+    # (id, col, head label, head kind, edge label)
+    ("info", 0, "Informații\nget_clinic_info(subiect)", "tool", "informații"),
+    ("prog", 1, "Programare nouă\nidentificare C: nume,\ntelefon WhatsApp, email", "step", "programare"),
+    ("anul", 2, "Anulare\nidentificare V\n(confirm_identity)", "step", "anulare"),
+    ("mut", 3, "Reprogramare\nidentificare V\n(confirm_identity)", "step", "mutare"),
+    ("cand", 4, "„Când am programare?”\nidentificare V", "step", "„când am?”"),
+    ("msg", 5, "Rețetă, rezultate,\nîntârziere, reclamație\nidentificare C", "step", "cerere"),
+    ("om", 6, "„Vreau să vorbesc\ncu un om”", "step", "om"),
+    ("urg", 7, "Urgență (în cod)\nlinia 112 + task\nurgent pentru staff", "danger", "urgență"),
+    ("off", 8, "În afara ariei /\nmanipulare / abuz", "danger", "altceva"),
+]
+_m_nodes = [
+    N("salut", 4, 0, "Salut (fix, din cod)\no singură prezentare\n+ mențiunea AI", "code"),
+    N("router", 4, 1.2, "Ce dorește apelantul?\nneclar → „Programare,\nmodificare sau informație?”", "decision"),
+    N("anytime", 7.5, 0, "La ORICE pas (în cod):\nurgență → 112 · „om” → transfer\ntăcere → reformulează → închide\n3× neînțeles → mesaj", "code"),
+]
+_m_nodes += [N(k, c, 2.6, lab, kind) for k, c, lab, kind, _ in _lanes]
+_m_nodes += [
+    # informații
+    N("info2", 0, 3.9, "Subiectul e în date?\n(prețuri doar dacă\nsunt permise)", "decision"),
+    N("info3", 0, 5.1, "Răspuns scurt din date\nsau „Nu am informația.\nVă las un mesaj?”", "say"),
+    N("info4", 0, 6.3, "„Doriți și o\nprogramare?”\nda → Programare", "say"),
+    # programare
+    N("prog2", 1, 3.9, "Specialitate · tip ·\nmedic · zi"),
+    N("prog3", 1, 5.0, "check_availability\n→ cel mult 3 ore", "tool"),
+    N("prog4", 1, 6.0, "Ora e liberă?\nnu → 2–3 alternative\nzi plină → altă zi", "decision"),
+    N("prog5", 1, 7.3, "stage_booking\n(reverifică slotul)", "tool"),
+    N("prog6", 1, 8.3, "O singură citire:\n„… joi la zece.\nConfirmați?”", "say"),
+    N("prog7", 1, 9.6, "da → commit_action\n„Gata, v-am programat.”\n+ WhatsApp + formular", "end"),
+    # anulare
+    N("anul2", 2, 3.9, "list_my_appointments\n0 / 1 / mai multe\n(cel mult 3)", "tool"),
+    N("anul3", 2, 5.0, "Sub limita de ore?\nda → mesaj", "decision"),
+    N("anul4", 2, 6.0, "O singură ofertă:\n„O mutăm în loc\nsă o anulăm?”", "say"),
+    N("anul5", 2, 7.3, "stage_cancellation\n(fără motiv)", "tool"),
+    N("anul6", 2, 8.3, "„Anulez programarea\nde joi de la zece.\nConfirmați?”", "say"),
+    N("anul7", 2, 9.6, "da → commit_action\n„Gata, am anulat-o.”", "end"),
+    # reprogramare
+    N("mut2", 3, 3.9, "list_my_appointments\n→ alege programarea", "tool"),
+    N("mut3", 3, 5.0, "Sub limita de ore?\nda → mesaj", "decision"),
+    N("mut4", 3, 6.0, "Zi și oră nouă\ncheck_availability\n(≤3, păstrează medicul)", "tool"),
+    N("mut5", 3, 7.3, "stage_reschedule\n(reverifică slotul)", "tool"),
+    N("mut6", 3, 8.3, "„Mut programarea de\njoi pe vineri la\nunsprezece. Confirmați?”", "say"),
+    N("mut7", 3, 9.6, "da → commit_action\n„Gata, am mutat-o.”", "end"),
+    # când am
+    N("cand2", 4, 3.9, "list_my_appointments", "tool"),
+    N("cand3", 4, 5.0, "Citește cel mult 3\n(zi, oră, medic)", "say"),
+    N("cand4", 4, 6.0, "„Doriți să modificați\nvreuna?” da → Anulare\nsau Reprogramare", "decision"),
+    # mesaj
+    N("msg2", 5, 3.9, "take_message(motiv,\ndetalii, telefon\nconfirmat, urgent?)", "tool"),
+    N("msg3", 5, 5.2, "„Am transmis mesajul.\nCabinetul vă sună\n{azi | în programul de mâine}.”", "say"),
+    # om
+    N("om2", 6, 3.9, "Transfer posibil?\n(în program, telefon\ncabinet, nu în demo)", "decision"),
+    N("om3", 6, 5.2, "„Vă fac legătura.”\ntransfer_to_human\n(rezumat pentru staff)", "tool"),
+    N("om4", 6, 6.5, "A răspuns cineva\nîn ~20 de secunde?", "decision"),
+    N("om5", 6, 7.6, "✓ Conectat cu recepția\n(AI-ul iese din apel)", "end"),
+    # urgență
+    N("urg2", 7, 3.9, "Apelul se închide\nend_call", "end"),
+    # off-topic
+    N("off2", 8, 3.9, "„Vă pot ajuta doar cu\nprogramări și informații\ndespre cabinet.”", "say"),
+    N("off3", 8, 5.2, "A 3-a oară sau abuz?\nda → rămas-bun\n+ end_call", "decision"),
+    # final
+    N("mai", 4, 10.9, "„Vă mai pot ajuta\ncu ceva?”", "decision"),
+    N("end", 4, 12.0, "Rămas-bun scurt\nend_call · apelul se închide", "end"),
+]
+_m_edges = [E("salut", "router")]
+_m_edges += [E("router", k, lab) for k, _, _, _, lab in _lanes]
+_chains = {
+    "info": ["info", "info2", "info3", "info4"],
+    "prog": ["prog", "prog2", "prog3", "prog4", "prog5", "prog6", "prog7"],
+    "anul": ["anul", "anul2", "anul3", "anul4", "anul5", "anul6", "anul7"],
+    "mut": ["mut", "mut2", "mut3", "mut4", "mut5", "mut6", "mut7"],
+    "cand": ["cand", "cand2", "cand3", "cand4"],
+    "msg": ["msg", "msg2", "msg3"],
+    "om": ["om", "om2", "om3", "om4", "om5"],
+    "urg": ["urg", "urg2"],
+    "off": ["off", "off2", "off3"],
+}
+for chain in _chains.values():
+    _m_edges += [E(a, b) for a, b in zip(chain, chain[1:])]
+_m_edges += [
+    E("om2", "msg2", "nu", mode="side"),
+    E("om4", "msg2", "nu", mode="back-left", alt=True),
+]
+_m_edges += [E(k, "mai", mode="bus") for k in ("info4", "prog7", "anul7", "mut7", "cand4", "msg3")]
+_m_edges += [
+    E("mai", "end", "nu"),
+    E("mai", "router", "da", mode="back-left", alt=True),
+]
+FLOWS["master"] = render("f-tot", "Toată conversația posibilă", _m_nodes, _m_edges, col_w=212, node_w=190, row_h=92)
+
+# 10. Testing ladder ------------------------------------------------------------
+FLOWS["ladder"] = render(
+    "f-trepte",
+    "Treptele de testare",
+    [
+        N("t1", 0, 0, "1 · Chat text în configurator\naceeași cale ca la telefon\n(prompt vocal, tool-uri, guardrails)", "tool"),
+        N("t2", 1, 0, "2 · Simulator text\n~40 de scenarii + text\n„stricat” ca de STT", "tool"),
+        N("t3", 2, 0, "3 · „Ascultă”\nreplica citită cu vocea\naleasă, în browser", "tool"),
+        N("t4", 3, 0, "4 · Apel real\n0373 804 011: latență,\nîntreruperi, zgomot", "step"),
+        N("pub", 4, 0, "Publicare versiune\n(revenire dintr-un click)", "end"),
+    ],
+    [
+        E("t1", "t2", "arată bine", mode="h"),
+        E("t2", "t3", "metrici verzi", mode="h"),
+        E("t3", "t4", "sună bine", mode="h"),
+        E("t4", "pub", "ok", mode="h"),
+        E("t2", "t1", "roșu → corectează ciorna", mode="loop-top", alt=True),
     ],
 )
 

@@ -368,28 +368,49 @@ construiește pe secțiuni, cu tag-uri XML, sub ~1500 de cuvinte:
   - normalizatorul de numere;
   - `end_call`.
 
+## 8b. Testare în trepte: întâi text, apoi voce
+
+Creierul recepționerului e același pe text și pe voce. Vocea adaugă doar STT și TTS. De aceea:
+1. **Chat text în configurator** (§11): aceeași cale de cod ca la telefon (prompt vocal, tool-uri,
+   guardrails), pe ciornă. Lângă fiecare replică:
+   - textul exact cum va fi rostit;
+   - tool-urile chemate, cu parametri;
+   - guardrails declanșate;
+   - timpul de răspuns.
+2. **Simulator text:** cele ~40 de scenarii dintr-un buton. Textul e „stricat” ca de STT: fără
+   diacritice, cifre în cuvinte, „ăăă”, fraze tăiate, nume pocite. Metricile din §8 ies înainte de
+   publicare.
+3. **„Ascultă”:** replica e citită în browser cu vocea aleasă. Prinde pronunția numelor, orelor și
+   sumelor.
+4. **Apel real** pe 0373 804 011. Verifică doar ce textul nu poate prinde: transcrierea vorbirii
+   reale, latența, întreruperile, tăcerile, zgomotul.
+
 ## 9. Etapa B: ordinea implementării (cu „go” separat)
 
 1. **Igiena conversației:**
    - context nou per apel;
    - o singură prezentare;
-   - salut fără dublare („Cabinetul Cabinetul”);
+   - salut fără dublare;
    - o singură citire;
    - linii de succes scurte;
    - cel mult 3 ore;
    - fără motiv la anulare;
-   - normalizarea numerelor;
-   - clasificatorul „da, dar…”.
-2. **Închiderea și predarea:** `end_call`, `take_message`, `transfer_to_human`; după handoff nu mai
-   rămâne tăcere, iar firul se dezgheață între apeluri.
-3. **Identificarea:** `confirm_identity`, `list_my_appointments`; prompt fără nume.
-4. **Apelantul nou:** email și telefon de contact salvate; număr ascuns; S3 (familie).
-5. **`check_availability` refăcut + reverificarea slotului la `stage_*`.**
-6. **Promptul vocal nou (§7).**
-7. **Simulatorul și metricile (§8).**
+   - numere în română;
+   - „da, dar…” nu mai confirmă.
+2. **Configurator + chat text de test (§11, §8b):**
+   - promptul, frazele, politicile și listele trec în DB, cu versiuni;
+   - pagina „Recepție AI” în Platformă.
 
-Apoi etapa C: diagrama read-only în platformă (`@xyflow/react`), generată din aceeași definiție de
-flux.
+   De aici înainte, ajustările nu mai cer deploy.
+3. **Simulator + „Ascultă”**, rulate din configurator.
+4. **Închidere și predare:** `end_call`, `take_message`, `transfer_to_human`; după handoff nu mai
+   rămâne tăcere, iar firul se dezgheață între apeluri.
+5. **Identificare:** `confirm_identity`, `list_my_appointments`; prompt fără nume.
+6. **Apelant nou:** email și telefon de contact salvate; număr ascuns; familie (S3).
+7. **`check_availability` refăcut** + reverificarea slotului la `stage_*`.
+8. **Guardrails nivel 1 și 3** + log de blocări + review (§5b).
+9. **Schema conversației în platformă:** React Flow, generată din configurația activă. Apare în
+   configurator și, doar pentru vizualizare, în Setări → Recepție.
 
 ## 10. Decizii deschise (pentru review)
 
@@ -406,3 +427,37 @@ flux.
    refuze?
 6. **Numele din salut:** `greetingName` sau numele cabinetului? Propunere: `greetingName`, fără
    „cabinetului” în fața unui nume care începe deja cu „Cabinet”.
+
+## 11. Configuratorul (modificări fără redeploy)
+
+Automatizări **nu** rulează conversația: graful e fără bucle, pașii Inngest sunt lenți, nu are acces
+la tier2 și e doar pentru superadmin. Configuratorul e o pagină separată. Refolosește editorul vizual
+doar pentru schemă.
+
+**Platformă → „Recepție AI”** (doar echipa NeuralMed, bază comună pentru toate cabinetele):
+- secțiunile promptului (rol, ton, reguli, faze, exemple);
+- frazele fixe (salut, urgență, mesaj, rămas-bun);
+- politicile implicite: câte ore se oferă, motiv la anulare, scenarii active;
+- guardrails: liste de cuvinte și fraze de rezervă;
+- versiuni: ciornă → publicare → revenire;
+- chatul text de test + simulatorul, pe ciornă, pe un cabinet demo;
+- schema conversației, generată din versiunea activă.
+
+**Setări → Recepție** (fiecare cabinet):
+- salutul și vocea (există deja);
+- numărul pentru transfer;
+- scenariile active;
+- comunicarea prețurilor;
+- politica de întârziere;
+- schema, doar pentru vizualizare.
+
+Cabinetul **nu** editează promptul sau guardrails. În demo, prospectul vede pagina de cabinet, cu
+schema și cardul de test.
+
+**Fără redeploy:**
+- textul promptului;
+- frazele;
+- limitele și politicile;
+- listele de cuvinte.
+
+**Cu deploy:** tool-uri noi și verificări noi în cod.

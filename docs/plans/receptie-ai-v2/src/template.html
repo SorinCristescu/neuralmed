@@ -53,6 +53,7 @@ section{border-top:1px solid var(--border-muted);padding:34px 0 8px;margin-top:3
 .fig{border:1px solid var(--border-muted);background:var(--bg);padding:10px;margin:12px 0;overflow-x:auto}
 .fig figcaption{font-size:12px;color:var(--muted);padding:6px 4px 0}
 svg.flow{width:100%;height:auto;min-width:640px;display:block}
+svg.flow.flow-wide{min-width:1750px}
 svg.flow text{font:12px Inter,system-ui,sans-serif;fill:var(--ink)}
 svg.flow .node rect{fill:var(--surface);stroke:var(--border-muted);stroke-width:1.2}
 svg.flow .node.decision rect{fill:var(--bg);stroke:var(--primary);stroke-dasharray:5 3;stroke-width:1.5}
@@ -106,11 +107,11 @@ form.q button,.btn{font:600 12px Inter,sans-serif;background:var(--primary);colo
   regulile de siguranță și noul prompt. Adnotați orice nod, rând sau frază, iar la final răspundeți la deciziile
   deschise. Codul se scrie doar după aprobare.</p>
   <nav class="toc">
-    <a href="#probleme">Problemele de azi</a><a href="#ciclu">Ciclul apelului</a><a href="#router">Router</a>
+    <a href="#probleme">Problemele de azi</a><a href="#tot">Toată conversația</a><a href="#ciclu">Ciclul apelului</a><a href="#router">Router</a>
     <a href="#identificare">Identificare</a><a href="#programare">Programare</a><a href="#anulare">Anulare</a>
     <a href="#mutare">Reprogramare</a><a href="#mesaj">Mesaj și transfer</a><a href="#scenarii">Cele 25 de scenarii</a>
     <a href="#guardrails">Guardrails</a><a href="#tools">Tool-uri</a><a href="#prompt">Prompt</a>
-    <a href="#inainte-dupa">Înainte / după</a><a href="#evaluare">Evaluare</a><a href="#roadmap">Roadmap</a>
+    <a href="#inainte-dupa">Înainte / după</a><a href="#configurator">Configurator</a><a href="#testare">Testare în trepte</a><a href="#evaluare">Evaluare</a><a href="#roadmap">Roadmap</a>
     <a href="#decizii">Decizii deschise</a>
   </nav>
 </header>
@@ -136,6 +137,14 @@ form.q button,.btn{font:600 12px Inter,sans-serif;background:var(--primary);colo
       <p>Promptul cere emailul, dar <code>stage_booking</code> nu are câmp pentru el. Iar potrivirea numelui cu fișa e
       lăsată pe seama modelului.</p></div>
   </div>
+</section>
+
+<section id="tot">
+  <h2>Toată conversația posibilă, pe o singură schemă</h2>
+  <p class="lede">De la salut până la închidere. Routerul trimite apelul pe una din nouă căi. Fiecare cale se întoarce la
+  „Vă mai pot ajuta cu ceva?”, cu excepția urgenței, a transferului reușit și a refuzurilor repetate. Detaliile fiecărei căi sunt în
+  diagramele de mai jos. Schema e lată: derulați orizontal în chenar.</p>
+  <figure class="fig"><!--FLOW:master--><figcaption>Săgețile punctate merg înapoi: „da, mai vreau ceva” la router, păstrând identitatea · transfer fără răspuns → mesaj. Caseta galbenă din dreapta sus se aplică la orice pas.</figcaption></figure>
 </section>
 
 <section id="ciclu">
@@ -313,6 +322,49 @@ form.q button,.btn{font:600 12px Inter,sans-serif;background:var(--primary);colo
   </div>
 </section>
 
+<section id="configurator">
+  <h2>Configuratorul: modificări fără redeploy</h2>
+  <p class="lede">Textul promptului, frazele fixe, politicile și listele pentru guardrails stau în baza de date, cu ciornă, publicare și istoric
+  de versiuni. O versiune publicată se aplică de la următorul apel. Doar tool-urile noi și verificările noi în cod cer deploy.
+  Automatizări nu rulează conversația (graf fără bucle, pași Inngest lenți, fără acces la datele pacienților), dar refolosim
+  editorul vizual pentru diagramă.</p>
+  <div class="grid g2">
+    <div class="card" id="cfg-platforma"><h3>Platformă → „Recepție AI” · doar echipa NeuralMed</h3>
+      <p>· secțiunile promptului (rol, ton, reguli, faze, exemple)<br>· frazele fixe (salut, urgență, mesaj, rămas-bun)<br>
+      · politicile implicite (câte ore se oferă, motiv la anulare, scenarii active)<br>· guardrails: liste de cuvinte și fraze de rezervă<br>
+      · versiuni: ciornă → publicare → revenire<br>· <b>chat text de test + simulator</b> pe ciornă, pe un cabinet demo<br>
+      · schema conversației, generată din versiunea activă<br><br>
+      Se aplică tuturor cabinetelor, ca bază comună.</p></div>
+    <div class="card" id="cfg-cabinet"><h3>Setări → Recepție · fiecare cabinet</h3>
+      <p>· salutul și vocea (există deja)<br>· numărul pentru transfer<br>· scenarii active (de ex. mesaje pentru rețete)<br>
+      · dacă se comunică prețurile · politica de întârziere<br>· <b>schema conversației, doar pentru vizualizare</b>, mereu la zi<br><br>
+      Cabinetul <b>nu</b> poate edita promptul sau guardrails: acolo stau garanțiile medicale și de confidențialitate.<br>
+      În demo, prospectul vede aceeași pagină, cu schema și cardul „Testați recepția telefonică”.</p></div>
+  </div>
+  <div class="tbl" style="margin-top:14px"><table><thead><tr><th>Schimbare</th><th>Fără redeploy</th><th>Cu deploy</th></tr></thead><tbody>
+    <tr><td>Textul promptului, exemplele, tonul</td><td><span class="k ok">da</span></td><td></td></tr>
+    <tr><td>Frazele fixe (salut, urgență, mesaj, rămas-bun)</td><td><span class="k ok">da</span></td><td></td></tr>
+    <tr><td>Limite și politici (ore oferite, ore-limită, scenarii active)</td><td><span class="k ok">da</span></td><td></td></tr>
+    <tr><td>Liste de cuvinte pentru urgență, manipulare, abuz</td><td><span class="k ok">da</span></td><td></td></tr>
+    <tr><td>Un tool nou sau o verificare nouă în cod</td><td></td><td><span class="k chg">da</span></td></tr>
+  </tbody></table></div>
+</section>
+
+<section id="testare">
+  <h2>Testare în trepte: întâi text, apoi voce</h2>
+  <p class="lede">Creierul recepționerului e același pe text și pe voce: același prompt, aceleași tool-uri, aceleași guardrails. Vocea
+  adaugă doar transcrierea (STT) și citirea (TTS). De aceea perfecționăm întâi pe text, unde o iterație durează secunde, și sunăm abia la final.</p>
+  <figure class="fig"><!--FLOW:ladder--></figure>
+  <div class="grid g3">
+    <div class="card"><h3>1 · Chat text</h3><p>Lângă fiecare replică: textul <b>exact cum va fi rostit</b> (numere în cuvinte), tool-urile
+      chemate cu parametri, guardrails declanșate, timpul de răspuns. Se lucrează pe ciornă.</p></div>
+    <div class="card"><h3>2 · Simulator</h3><p>Un buton rulează cele ~40 de scenarii. Textul e „stricat” ca de STT: fără diacritice, cifre în
+      cuvinte, „ăăă”, fraze tăiate, nume pocite. Metricile ies înainte de publicare.</p></div>
+    <div class="card"><h3>3–4 · Ascultă, apoi sună</h3><p>„Ascultă” prinde pronunția numelor, orelor și sumelor. Apelul real verifică
+      doar ce textul nu poate prinde: transcrierea vorbirii reale, latența, întreruperile, tăcerile, zgomotul.</p></div>
+  </div>
+</section>
+
 <section id="evaluare">
   <h2>Cum măsurăm că e mai bine</h2>
   <div class="grid g3">
@@ -332,14 +384,17 @@ form.q button,.btn{font:600 12px Inter,sans-serif;background:var(--primary);colo
   <ol class="road">
     <li id="r1"><b>Igiena conversației:</b> context nou per apel · o singură prezentare · fără „Cabinetul Cabinetul” · o singură citire ·
       succes scurt · cel mult 3 ore · fără motiv la anulare · numere în română · „da, dar…” nu mai confirmă.</li>
-    <li id="r2"><b>Închidere și predare:</b> <code>end_call</code>, <code>take_message</code>, <code>transfer_to_human</code>; după
+    <li id="r2"><b>Configurator + chat text de test:</b> promptul, frazele, politicile și listele trec în baza de date, cu versiuni;
+      pagina „Recepție AI” în Platformă și chatul text pe ciornă. De aici înainte, ajustările se fac fără deploy.</li>
+    <li id="r3"><b>Simulator + „Ascultă”:</b> scenariile și metricile rulate din configurator.</li>
+    <li id="r4"><b>Închidere și predare:</b> <code>end_call</code>, <code>take_message</code>, <code>transfer_to_human</code>; după
       handoff nu mai rămâne tăcere, iar firul se dezgheață între apeluri.</li>
-    <li id="r3"><b>Identificare:</b> <code>confirm_identity</code>, <code>list_my_appointments</code>, prompt fără nume.</li>
-    <li id="r4"><b>Apelant nou:</b> email și telefon de contact salvate, număr ascuns, programare pentru familie.</li>
-    <li id="r5"><b><code>check_availability</code> refăcut</b> + reverificarea slotului la stage.</li>
-    <li id="r6"><b>Guardrails nivel 1 și 3</b> + log de blocări.</li>
-    <li id="r7"><b>Promptul vocal nou.</b></li>
-    <li id="r8"><b>Simulator și metrici.</b> Apoi etapa C: diagrama read-only în platformă (React Flow, deja folosit în Automatizări).</li>
+    <li id="r5"><b>Identificare:</b> <code>confirm_identity</code>, <code>list_my_appointments</code>, prompt fără nume.</li>
+    <li id="r6"><b>Apelant nou:</b> email și telefon de contact salvate, număr ascuns, programare pentru familie.</li>
+    <li id="r7"><b><code>check_availability</code> refăcut</b> + reverificarea slotului la stage.</li>
+    <li id="r8"><b>Guardrails nivel 1 și 3</b> + log de blocări + review.</li>
+    <li id="r9"><b>Schema în platformă:</b> diagrama de mai sus, generată din configurația activă (React Flow), în configurator
+      și, doar pentru vizualizare, în Setări → Recepție a fiecărui cabinet.</li>
   </ol>
 </section>
 
