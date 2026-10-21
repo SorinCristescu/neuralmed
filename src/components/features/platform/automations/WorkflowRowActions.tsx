@@ -6,6 +6,7 @@ import { Pause, Play, Trash2, Zap } from "lucide-react";
 
 import { NMButton } from "@/components/nm/button";
 import { NMConfirmDialog } from "@/components/nm/confirm-dialog";
+import { PulseIcon } from "@/components/features/platform/automations/StatusVisuals";
 import {
   NMDialog,
   NMDialogContent,
@@ -97,14 +98,21 @@ export function WorkflowRowActions({ id, name, status, published }: { id: string
 
   return (
     <div className="flex justify-end gap-2">
-      <NMButton variant="ghost" size="sm" onClick={toggle} disabled={busy}>
-        {status === "active" ? <Pause aria-hidden /> : <Play aria-hidden />}
+      <NMButton
+        variant="ghost"
+        size="sm"
+        className="group"
+        onClick={toggle}
+        disabled={busy}
+        aria-label={status === "active" ? `Pune pe pauză „${name}” (acum este activ)` : `Activează „${name}” (acum este pe pauză)`}
+      >
+        {status === "active" ? <PulseIcon icon={Pause} tone="warning" /> : <PulseIcon icon={Play} tone="success" />}
         {status === "active" ? "Pauză" : "Activează"}
       </NMButton>
       <NMDialog open={open} onOpenChange={setOpen}>
         <NMDialogTrigger asChild>
-          <NMButton variant="ghost" size="sm" disabled={busy}>
-            <Zap aria-hidden /> Rulează acum
+          <NMButton variant="ghost" size="sm" className="group" disabled={busy}>
+            <PulseIcon icon={Zap} tone="primary" /> Rulează acum
           </NMButton>
         </NMDialogTrigger>
         <NMDialogContent>

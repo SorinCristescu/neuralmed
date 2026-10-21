@@ -6,6 +6,7 @@ import { NewWorkflowButton } from "@/components/features/platform/automations/Ne
 import { RunsTab } from "@/components/features/platform/automations/RunsTab";
 import { WorkflowRowActions } from "@/components/features/platform/automations/WorkflowRowActions";
 import { STATUS_LABEL } from "@/components/features/platform/automations/catalog";
+import { WorkflowStatusBadge } from "@/components/features/platform/automations/StatusVisuals";
 import { listPendingApprovals } from "@/features/workflows/server/approvals";
 import { listCredentials } from "@/features/workflows/server/credentials";
 import { listWorkflows } from "@/features/workflows/server/workflows";
@@ -86,7 +87,9 @@ export default async function PlatformAutomationsPage() {
                           <span className="block text-muted-foreground">următoarea: {fmt(nextRun.get(w.id)!)}</span>
                         )}
                       </td>
-                      <td className="py-3 pr-4 text-xs uppercase">{STATUS_LABEL[w.status] ?? w.status}</td>
+                      <td className="py-3 pr-4">
+                        <WorkflowStatusBadge status={w.status} />
+                      </td>
                       <td className="py-3 pr-4 text-xs">
                         {w.lastRun
                           ? `${STATUS_LABEL[w.lastRun.status] ?? w.lastRun.status}${w.lastRun.mode === "test" ? " (test)" : ""} · ${fmt(w.lastRun.createdAt)}`

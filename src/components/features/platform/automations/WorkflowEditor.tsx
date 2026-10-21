@@ -56,6 +56,7 @@ import { cn } from "@/lib/utils";
 import { STATUS_LABEL, portsOf, type Catalog } from "./catalog";
 import { CatalogContext, NodeCard } from "./NodeCard";
 import { NodePanel } from "./NodePanel";
+import { PulseIcon, WorkflowStatusBadge } from "./StatusVisuals";
 
 // The Automatizări canvas (docs/plans/automatizari.md, step 10): drag nodes
 // from the palette, wire ports, edit settings on the right, test-run and
@@ -463,7 +464,7 @@ function Editor({ workflow, catalog }: { workflow: Workflow; catalog: Catalog })
             onBlur={rename}
             className="max-w-72 border-transparent py-1.5 text-sm hover:border-border"
           />
-          <span className="border border-border px-2 py-0.5 font-mono text-[11px] uppercase">{STATUS_LABEL[status] ?? status}</span>
+          <WorkflowStatusBadge status={status} />
           <span className="font-mono text-[11px] uppercase text-muted-foreground">
             {saveState === "saved" ? "Salvat" : saveState === "saving" ? "Se salvează…" : "Modificări nesalvate"}
           </span>
@@ -504,12 +505,18 @@ function Editor({ workflow, catalog }: { workflow: Workflow; catalog: Catalog })
                 )}
               </PopoverContent>
             </Popover>
-            <NMButton variant="ghost" size="sm" onClick={runTest} disabled={busy !== null}>
-              <Play aria-hidden /> {busy === "run" ? "Rulează…" : "Rulează test"}
+            <NMButton variant="ghost" size="sm" className="group" onClick={runTest} disabled={busy !== null}>
+              <PulseIcon icon={Play} tone="primary" pulse={busy !== "run"} /> {busy === "run" ? "Rulează…" : "Rulează test"}
             </NMButton>
             {published && (
-              <NMButton variant="ghost" size="sm" onClick={toggleStatus}>
-                {status === "active" ? <Pause aria-hidden /> : <Play aria-hidden />}
+              <NMButton
+                variant="ghost"
+                size="sm"
+                className="group"
+                onClick={toggleStatus}
+                aria-label={status === "active" ? "Pune pe pauză (acum este activ)" : "Activează (acum este pe pauză)"}
+              >
+                {status === "active" ? <PulseIcon icon={Pause} tone="warning" /> : <PulseIcon icon={Play} tone="success" />}
                 {status === "active" ? "Pauză" : "Activează"}
               </NMButton>
             )}

@@ -276,6 +276,14 @@ order for Phase B.
 
 ## Phase B: Events, webhooks, safety and outreach
 
+> **Status (2026-10-21): built.** Steps 12–17 shipped, plus a "Trimite acces
+> demo" node and the example workflow "Cerere demo → link demo pe e-mail".
+> Not built: the optional `webhook.respond` node (sync response) and newsletter
+> tags (no column; Step 17 writes cover Listă cold, Cereri demo and Activitate
+> campanii). Env: `WORKFLOW_SECRET` (webhook tokens, unsubscribe links),
+> `WORKFLOW_CREDENTIALS_KEY` (+ `_OLD_KEYS` for rotation),
+> `WORKFLOW_FROM_ADDRESSES`, `WORKFLOW_EMAIL_DAILY_CAP`.
+
 ### Step 12: Platform events and the event trigger
 - `src/lib/platform/events.ts`: `emitPlatformEvent(type, ids)`, which calls
   `inngest.send("platform/event")`. It is best-effort and never breaks the
