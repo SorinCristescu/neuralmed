@@ -68,14 +68,20 @@ export function ReceptionConfigEditor() {
     if (status !== "dirty") return;
     const t = setTimeout(async () => {
       setStatus("saving");
-      const res = await saveReceptionDraftAction(draft, updatedAt);
-      if (res.ok) {
-        setUpdatedAt(res.updatedAt);
-        setIssues(res.issues);
-        setStatus("saved");
-      } else {
+      try {
+        const res = await saveReceptionDraftAction(draft, updatedAt);
+        if (res.ok) {
+          setUpdatedAt(res.updatedAt);
+          setIssues(res.issues);
+          setStatus("saved");
+        } else {
+          setStatus("error");
+          notify.error(res.message);
+        }
+      } catch {
+        // A server failure must not leave the page on "se salvează…" forever.
         setStatus("error");
-        notify.error(res.message);
+        notify.error("Ciorna nu a putut fi salvată. Reîncercați.");
       }
     }, 1200);
     return () => clearTimeout(t);

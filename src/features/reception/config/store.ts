@@ -80,7 +80,9 @@ export async function saveReceptionDraft(
     .update(receptionConfig)
     .set({ draft: parsed.data, updatedBy: actor })
     .where(
-      sql`${receptionConfig.id} = 1 and date_trunc('milliseconds', ${receptionConfig.updatedAt}) = ${new Date(expectedUpdatedAt)}`,
+      // The timestamp goes in as ISO TEXT and is cast in SQL: postgres-js
+      // refuses a raw Date inside a sql`` fragment (every save failed).
+      sql`${receptionConfig.id} = 1 and date_trunc('milliseconds', ${receptionConfig.updatedAt}) = ${new Date(expectedUpdatedAt).toISOString()}::timestamptz`,
     )
     .returning({ updatedAt: receptionConfig.updatedAt });
   if (updated.length === 0) {
