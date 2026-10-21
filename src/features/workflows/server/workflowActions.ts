@@ -1,0 +1,215 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+
+import { CATEGORY_LABEL } from "@/features/workflows/registry";
+import { NODES } from "@/features/workflows/nodes";
+import { SOURCES } from "@/features/workflows/sources";
+import {
+  cancelRun,
+  createWorkflow,
+  getRun,
+  getWorkflow,
+  listRuns,
+  listVersions,
+  listWorkflows,
+  publishWorkflow,
+  renameWorkflow,
+  restoreVersion,
+  retryRun,
+  runNow,
+  saveDraft,
+  setWorkflowStatus,
+  testNode,
+} from "@/features/workflows/server/workflows";
+import { graphSchema, type WorkflowGraph } from "@/features/workflows/types";
+import { platformCaps } from "@/lib/auth/platform-capabilities";
+import { getPlatformContext } from "@/lib/auth/platform-context";
+import { logPlatformAction, type AuditAction } from "@/lib/db/audit/log";
+
+// Automatizări server actions (step 9). Every entry point checks the
+// `workflows` capability (superAdmin-only) BEFORE reading or writing, and
+// every change is written to audit.platform_log. Drafts are the exception:
+// they autosave every few seconds and never run unattended, so only the
+// publish that makes them live is audited.
+
+const PATH = "/platform/automations";
+const FORBIDDEN = { ok: false as const, message: "Acces doar pentru administratorii platformei." };
+const INVALID = { ok: false as const, message: "Date invalide." };
+
+const uuid = z.uuid();
+const nameSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  description: z.string().trim().max(500).optional(),
+});
+
+async function requireWorkflows(): Promise<string | null> {
+  const ctx = await getPlatformContext();
+  return ctx && platformCaps(ctx).workflows ? ctx.clerkUserId : null;
+}
+
+async function audit(actor: string, action: AuditAction, resourceType: string, resourceId?: string) {
+  await logPlatformAction({ actorClerkId: actor, action, resourceType, resourceId });
+}
+
+export async function getWorkflowList() {
+  if (!(await requireWorkflows())) return null;
+  return listWorkflows();
+}
+
+export async function getWorkflowDetail(id: string) {
+  if (!(await requireWorkflows()) || !uuid.safeParse(id).success) return null;
+  return getWorkflow(id);
+}
+
+export async function createWorkflowAction(input: z.infer<typeof nameSchema>) {
+  const actor = await requireWorkflows();
+  if (!actor) return FORBIDDEN;
+  const parsed = nameSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  const id = await createWorkflow(actor, parsed.data);
+  await audit(actor, "workflow.write", "workflow", id);
+  revalidatePath(PATH);
+  return { ok: true as const, id };
+}
+
+export async function saveDraftAction(id: string, graph: WorkflowGraph) {
+  const actor = await requireWorkflows();
+  if (!actor) return FORBIDDEN;
+  const parsed = graphSchema.safeParse(graph);
+  if (!uuid.safeParse(id).success || !parsed.success) return INVALID;
+  const issues = await saveDraft(actor, id, parsed.data);
+  return { ok: true as const, issues };
+}
+
+export async function renameWorkflowAction(id: string, input: z.infer<typeof nameSchema>) {
+  const actor = await requireWorkflows();
+  if (!actor) return FORBIDDEN;
+  const parsed = nameSchema.safeParse(input);
+  if (!uuid.safeParse(id).success || !parsed.success) return INVALID;
+  await renameWorkflow(actor, id, parsed.data);
+  await audit(actor, "workflow.write", "workflow", id);
+  revalidatePath(PATH);
+  return { ok: true as const };
+}
+
+export async function publishWorkflowAction(id: string) {
+  const actor = await requireWorkflows();
+  if (!actor) return FORBIDDEN;
+  if (!uuid.safeParse(id).success) return INVALID;
+  const res = await publishWorkflow(actor, id);
+  if (res.ok) {
+    await audit(actor, "workflow.confirm", "workflow", id);
+    revalidatePath(PATH);
+  }
+  return res;
+}
+
+export async function setWorkflowStatusAction(id: string, status: "active" | "paused") {
+  const actor = await requireWorkflows();
+  if (!actor) return FORBIDDEN;
+  if (!uuid.safeParse(id).success || !["active", "paused"].includes(status)) return INVALID;
+  const ok = await setWorkflowStatus(actor, id, status);
+  if (!ok) return { ok: false as const, message: "Publicați workflow-ul înainte de a-l activa." };
+  await audit(actor, "workflow.write", "workflow", id);
+  revalidatePath(PATH);
+  return { ok: true as const };
+}
+
+export async function getVersions(id: string) {
+  if (!(await requireWorkflows()) || !uuid.safeParse(id).success) return null;
+  return listVersions(id);
+}
+
+export async function restoreVersionAction(id: string, versionId: string) {
+  const actor = await requireWorkflows();
+  if (!actor) return FORBIDDEN;
+  if (!uuid.safeParse(id).success || !uuid.safeParse(versionId).success) return INVALID;
+  const ok = await restoreVersion(actor, id, versionId);
+  if (!ok) return { ok: false as const, message: "Versiunea nu există." };
+  await audit(actor, "workflow.write", "workflow", id);
+  return { ok: true as const };
+}
+
+export async function runWorkflowNow(id: string, mode: "live" | "test") {
+  const actor = await requireWorkflows();
+  if (!actor) return FORBIDDEN;
+  if (!uuid.safeParse(id).success || !["live", "test"].includes(mode)) return INVALID;
+  const res = await runNow(actor, id, mode);
+  if (res.ok) await audit(actor, "workflow_run.write", "workflow_run", res.runId);
+  return res;
+}
+
+const runFilter = z.object({
+  workflowId: z.uuid().optional(),
+  status: z.enum(["queued", "running", "waiting", "succeeded", "failed", "cancelled"]).optional(),
+  limit: z.number().int().min(1).max(200).optional(),
+});
+
+export async function getRuns(filter: z.infer<typeof runFilter>) {
+  if (!(await requireWorkflows())) return null;
+  const parsed = runFilter.safeParse(filter ?? {});
+  return parsed.success ? listRuns(parsed.data) : null;
+}
+
+export async function getRunDetail(runId: string) {
+  if (!(await requireWorkflows()) || !uuid.safeParse(runId).success) return null;
+  return getRun(runId);
+}
+
+export async function cancelRunAction(runId: string) {
+  const actor = await requireWorkflows();
+  if (!actor) return FORBIDDEN;
+  if (!uuid.safeParse(runId).success) return INVALID;
+  const ok = await cancelRun(runId);
+  if (ok) await audit(actor, "workflow_run.write", "workflow_run", runId);
+  return ok ? { ok: true as const } : { ok: false as const, message: "Rularea s-a încheiat deja." };
+}
+
+export async function retryRunAction(runId: string) {
+  const actor = await requireWorkflows();
+  if (!actor) return FORBIDDEN;
+  if (!uuid.safeParse(runId).success) return INVALID;
+  const res = await retryRun(actor, runId);
+  if (res.ok) await audit(actor, "workflow_run.write", "workflow_run", res.runId);
+  return res;
+}
+
+const itemsSchema = z.array(z.record(z.string(), z.unknown())).max(200);
+
+export async function testNodeAction(id: string, nodeId: string, items: unknown) {
+  if (!(await requireWorkflows())) return FORBIDDEN;
+  const parsed = itemsSchema.safeParse(items);
+  if (!uuid.safeParse(id).success || !parsed.success || !nodeId) return INVALID;
+  return testNode(id, nodeId, parsed.data);
+}
+
+/**
+ * The editor's palette + forms: node definitions without code (no execute,
+ * schemas reduced to their form hints), and the data sources' columns.
+ */
+export async function getNodeCatalog() {
+  if (!(await requireWorkflows())) return null;
+  return {
+    categories: CATEGORY_LABEL,
+    nodes: NODES.map((n) => ({
+      type: n.type,
+      label: n.label,
+      category: n.category,
+      description: n.description,
+      fields: n.fields,
+      required: n.required ?? [],
+      inputs: [...n.inputs],
+      outputs: typeof n.outputs === "function" ? null : [...n.outputs],
+      portLabels: n.portLabels ?? {},
+      sideEffect: n.sideEffect,
+    })),
+    sources: SOURCES.map((s) => ({
+      key: s.key,
+      label: s.label,
+      description: s.description,
+      columns: s.columns.map((c) => ({ key: c.key, label: c.label, type: c.type, personal: !!c.personal, options: c.options ?? [] })),
+    })),
+  };
+}

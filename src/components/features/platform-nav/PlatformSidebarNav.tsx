@@ -13,8 +13,9 @@ import {
   LineChart,
   Megaphone,
   type LucideIcon,
-  Settings,
+  UserCog,
   Users,
+  Workflow,
 } from "lucide-react";
 
 import {
@@ -35,7 +36,7 @@ type NavItem = {
 };
 
 // Platform HQ navigation, capability-scoped. Milestone 1 ships Azi / Clienți /
-// Utilizatori / Setări; later-milestone links (Campanii, Facturare, Financiar,
+// Utilizatori / Echipa; later-milestone links (Campanii, Facturare, Financiar,
 // Rapoarte, Notificări, Programări) are added here as each
 // milestone lands — no empty pages scaffolded ahead of time.
 const PLATFORM_NAV: NavItem[] = [
@@ -50,10 +51,11 @@ const PLATFORM_NAV: NavItem[] = [
   { href: "/platform/reports", label: "Rapoarte", icon: BarChart3, show: () => true },
   {
     href: "/platform/settings",
-    label: "Setări",
-    icon: Settings,
+    label: "Echipa",
+    icon: UserCog,
     show: (c) => c.isSuperAdmin, // staff invites live here
   },
+  { href: "/platform/automations", label: "Automatizări", icon: Workflow, show: (c) => c.workflows },
   { href: "/platform/documentatie", label: "Documentație", icon: BookOpen, show: () => true },
 ];
 

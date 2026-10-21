@@ -21,6 +21,7 @@ export type PlatformCaps = {
   billing: boolean; // M3
   campaigns: boolean; // M4 (CRM / marketing)
   databases: boolean; // M2 (reference-data operations)
+  workflows: boolean; // Automatizări (docs/plans/automatizari.md)
 };
 
 // Derives what a platform staffer can see from superAdmin + their single
@@ -39,5 +40,8 @@ export function platformCaps(ctx: {
     billing: sa || r === "financial",
     campaigns: sa || r === "marketer",
     databases: sa, // reference-data ops are superAdmin-only for now
+    // Workflows read client data and can send e-mail: superAdmin-only until
+    // the role mapping of plan step 26.
+    workflows: sa,
   };
 }

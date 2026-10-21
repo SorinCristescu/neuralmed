@@ -310,7 +310,7 @@ A separate application at `/today` for running NeuralMed the business. **It neve
 | **Facturare** (`/platform/billing`) | financial | Read-only per-client subscription state (tier, status, grace, Stripe link-out). Mutations happen in the Stripe dashboard, deliberately. |
 | **Financiar** (`/platform/financial`) | financial | MRR/ARR roll-ups (labeled as at-list-price estimates), tier mix, churn events from the append-only billing-events log. |
 | **Rapoarte** (`/platform/reports`) | all staff | Cross-client trends fed by a nightly counts-only rollup (practices by onboarding state, confirmed-note volume). |
-| **Setări** (`/platform/settings`) | superadmin | Platform staff management: invite staff, assign the single role. Staff can enable **web push** for operational events: new practice signup, payment failed, new demo request. |
+| **Echipa** (`/platform/settings`) | superadmin | Platform staff management: invite staff, assign the single role. Staff can enable **web push** for operational events: new practice signup, payment failed, new demo request. |
 
 ---
 
