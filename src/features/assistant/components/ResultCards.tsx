@@ -1,6 +1,9 @@
 "use client";
 
+import Link from "next/link";
+
 import type { AssistantCard } from "@/features/assistant/server/agent";
+import { isInAppPath, isNavigateCard, type NavigateCardData } from "@/features/assistant/navigation/cards";
 import type { ProposeResult } from "@/features/assistant/server/tools.write";
 import { ConfirmCard } from "@/features/assistant/components/ConfirmCard";
 
@@ -82,6 +85,28 @@ function ListCard({ title, rows }: { title: string; rows: { key: string; left: s
   );
 }
 
+// The screen the assistant opened, with the way back to where the doctor was.
+function NavigateCard({ data }: { data: NavigateCardData }) {
+  const back = data.from && isInAppPath(data.from) && data.from !== data.href ? data.from : null;
+  return (
+    <Card title="Am deschis">
+      <div className="flex items-center justify-between gap-3 text-xs">
+        <Link href={data.href} className="min-w-0 truncate font-medium text-foreground hover:text-primary">
+          {data.label}
+        </Link>
+        {back && (
+          <Link
+            href={back}
+            className="shrink-0 font-mono text-[11px] uppercase tracking-[0.04em] text-primary hover:underline"
+          >
+            ← Înapoi
+          </Link>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 export function ResultCards({ cards }: { cards: AssistantCard[] }) {
   return (
     <div className="grid gap-2">
@@ -129,6 +154,8 @@ export function ResultCards({ cards }: { cards: AssistantCard[] }) {
               />
             );
           }
+          case "openScreen":
+            return isNavigateCard(card) ? <NavigateCard key={i} data={card.data} /> : null;
           case "proposeBooking":
           case "proposeReschedule":
           case "proposeCancellation":

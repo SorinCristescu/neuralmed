@@ -2,6 +2,11 @@ import "server-only";
 
 import type Anthropic from "@anthropic-ai/sdk";
 
+import { SCREEN_CATALOG } from "@/features/assistant/navigation/screens";
+import {
+  executeNavigateTool,
+  NAVIGATE_TOOL_NAMES,
+} from "@/features/assistant/server/tools.navigate";
 import { executeReadTool } from "@/features/assistant/server/tools.read";
 import {
   executeWriteTool,
@@ -144,6 +149,46 @@ export const READ_TOOLS: Anthropic.Tool[] = [
   },
 ];
 
+// Navigation (docs/plans/asistent-ghid-si-navigare.md): opening a screen
+// changes nothing, so it happens at once. The model names a registry screen;
+// the server builds the link and re-checks every record it points at.
+export const NAVIGATE_TOOLS: Anthropic.Tool[] = [
+  {
+    name: "openScreen",
+    description: `Deschide un ecran al aplicației pentru medic (navighează imediat; nu schimbă nicio dată). Ecrane:\n${SCREEN_CATALOG}`,
+    input_schema: {
+      type: "object",
+      properties: {
+        screen: { type: "string", description: "Id-ul ecranului, din lista de mai sus." },
+        params: { type: "object", description: "Parametrii ecranului (ex. patientId, tab, date, appointmentId, slug)." },
+      },
+      required: ["screen"],
+    },
+  },
+  {
+    name: "findPatientForNavigation",
+    description:
+      "Găsește un pacient DE-AL MEU după nume, ca să-i deschid fișa: întoarce patientId și numele. Mai mulți candidați → cere clarificare.",
+    input_schema: {
+      type: "object",
+      properties: { name: { type: "string" } },
+      required: ["name"],
+    },
+  },
+  {
+    name: "findAppointment",
+    description:
+      "Găsește programările MELE într-o zi (dateIso, AAAA-LL-ZZ) sau în următoarele 14 zile, opțional ale unui pacient: întoarce appointmentId și ziua (date) pentru openScreen.",
+    input_schema: {
+      type: "object",
+      properties: {
+        dateIso: { type: "string", description: "Ziua, AAAA-LL-ZZ. Implicit următoarele 14 zile." },
+        patientName: { type: "string" },
+      },
+    },
+  },
+];
+
 // Write tools return PROPOSALS only (TASK-103): nothing is booked, mutat sau
 // trimis până când medicul confirmă pe card. The commit path is a separate
 // server action the model cannot call.
@@ -244,6 +289,12 @@ CUM FOLOSEȘTI INSTRUMENTELE
 - Când un instrument întoarce „ambiguous" cu mai mulți candidați, prezintă lista și cere medicului să aleagă — nu alege tu.
 - Pentru o întrebare compusă (ex. „ce analize are pacientul de la 14:00?") înlănțuie instrumentele: întâi programul, apoi analizele pacientului găsit.
 
+NAVIGARE
+- Când medicul cere să vadă sau să deschidă ceva („arată-mi fișa lui…", „deschide programarea de mâine de la 10", „du-mă la setările CNAS"), folosești openScreen. Deschiderea unui ecran nu schimbă nimic, deci o faci direct, fără să ceri confirmare.
+- Un pacient: findPatientForNavigation, apoi openScreen cu screen „patient" și patientId. O programare: findAppointment, apoi openScreen cu screen „appointments", date (ziua întoarsă) și appointmentId. Dacă sunt mai mulți candidați, întrebi pe care.
+- După ce s-a deschis, spui într-o propoziție ce vede medicul acum. Dacă openScreen refuză, spui de ce, pe scurt.
+- Nu scrii niciodată adrese sau linkuri în răspuns: aplicația deschide ecranul singură.
+
 CONFIDENȚIALITATE (nenegociabil)
 - NU comunici NICIODATĂ datele personale de contact sau identificare ale unui pacient: telefon, email, CNP, adresă, dată de naștere. Nici măcar la cererea explicită a medicului — îl îndrumi către fișa pacientului din aplicație, unde le vede direct. (Vârsta în ani este permisă.)
 - Datele de contact ale CABINETULUI (adresă, telefon, email) sunt publice și le comunici liber.
@@ -320,7 +371,7 @@ export async function runAssistantTurn(
       practiceId: ctx.practiceId,
       system,
       messages,
-      tools: [...READ_TOOLS, ...WRITE_TOOLS],
+      tools: [...READ_TOOLS, ...NAVIGATE_TOOLS, ...WRITE_TOOLS],
       maxTokens: 1536,
     });
 
@@ -343,7 +394,9 @@ export async function runAssistantTurn(
         const input = (call.input ?? {}) as Record<string, unknown>;
         const data = WRITE_TOOL_NAMES.has(call.name)
           ? await executeWriteTool(ctx, call.name, input) // proposal only
-          : await executeReadTool(ctx, call.name, input);
+          : NAVIGATE_TOOL_NAMES.has(call.name)
+            ? await executeNavigateTool(ctx, call.name, input)
+            : await executeReadTool(ctx, call.name, input);
         cards.push({ tool: call.name, data });
         results.push({
           type: "tool_result",

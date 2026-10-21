@@ -1,12 +1,14 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { Volume2, VolumeX } from "lucide-react";
 
 import { askAssistant } from "@/features/assistant/server/chatActions";
 import type { AssistantCard } from "@/features/assistant/server/agent";
 import type { AssistantConfig } from "@/features/assistant/server/config";
 import { buildGreeting } from "@/features/assistant/greeting";
+import { lastNavigation, withOrigin } from "@/features/assistant/navigation/cards";
 import { useUserView } from "@/lib/identity-view";
 import { ResultCards } from "@/features/assistant/components/ResultCards";
 import { VoiceButton } from "@/features/assistant/components/VoiceButton";
@@ -45,6 +47,7 @@ export function AssistantPanel({
 }) {
   // Clerk user in the app; the active persona in the demo.
   const { user } = useUserView();
+  const router = useRouter();
   const [messages, setMessages] = React.useState<ChatMessage[]>([]);
   const [input, setInput] = React.useState("");
   const [thinking, setThinking] = React.useState(false);
@@ -225,10 +228,19 @@ export function AssistantPanel({
     while (window[0]?.role === "assistant") window.shift();
     void askAssistant({ history: window })
       .then((res) => {
+        // Opening a screen changes nothing, so it happens at once. The panel
+        // lives in the layout, outside the page, and stays open across it;
+        // the card remembers where the doctor was, for "Înapoi".
+        let cards = res.ok ? res.cards : undefined;
+        const navigation = cards ? lastNavigation(cards) : null;
+        if (cards && navigation) {
+          cards = withOrigin(cards, `${location.pathname}${location.search}`);
+          router.push(navigation.href);
+        }
         setMessages((prev) => [
           ...prev,
           res.ok
-            ? { role: "assistant", content: res.text, cards: res.cards }
+            ? { role: "assistant", content: res.text, cards }
             : { role: "assistant", content: res.error },
         ]);
         if (res.ok && speak && res.text) void playAnswer(res.text);
