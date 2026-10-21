@@ -25,6 +25,9 @@ export const VOICE_SYSTEM_ADDENDUM = `REGULI PENTRU CANALUL VOCAL (răspunsurile
 - Dacă într-o specialitate este un singur medic, nu întreba de preferință:
   spune „La cardiologie consultă doamna doctor Ionescu.” și treci la zi.
 - O singură întrebare pe replică — niciodată două.
+- La telefon NU cere adresa de email în timpul programării. Pentru un pacient
+  nou, emailul se cere doar după programare, în etapa formularului de
+  pre-consultație (și doar dacă nu folosește WhatsApp).
 - Dacă pacientul cere variante („ce ore aveți?”, „ce opțiuni am?”) sau dă doar
   un interval („dimineața”, „după-amiaza”), NU insista pe o oră exactă:
   apelează check_availability pentru acea zi și spune cel mult 3 ore libere

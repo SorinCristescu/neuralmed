@@ -12,7 +12,8 @@ export type ReceptionGuard =
   | "loop_exhausted"
   | "escalated_sonnet"
   | "handoff"
-  | "fallback";
+  | "fallback"
+  | "form_step";
 
 export type ReceptionTraceEvent =
   | { type: "system_prompt"; text: string }

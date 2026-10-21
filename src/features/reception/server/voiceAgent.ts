@@ -6,6 +6,7 @@ import {
   handleConfirmationReply,
   runReceptionAgent,
 } from "@/features/reception/server/agent";
+import { handleFormStepReply } from "@/features/reception/server/formStep";
 import {
   appendAgentMessage,
   recordInboundWhatsAppMessage,
@@ -78,7 +79,7 @@ export async function openVoiceCall(
   // handoff used to freeze the caller's number for good).
   const resetState = deps.resume
     ? sql`'{"pendingTransfer": null}'::jsonb`
-    : sql`'{"transparencySent": true, "botFrozen": false, "failedTurns": 0, "pendingStaged": null, "pendingTransfer": null, "committed": []}'::jsonb`;
+    : sql`'{"transparencySent": true, "botFrozen": false, "failedTurns": 0, "pendingStaged": null, "pendingTransfer": null, "committed": [], "formStep": null}'::jsonb`;
   const openingMsg = sql`jsonb_build_array(jsonb_build_object(
     'role', 'agent', 'body', ${opening}::text, 'ts', now()
   ))`;
@@ -225,6 +226,21 @@ export async function handleVoiceUtterance(
       body: confirmed,
     });
     return { reply: confirmed, urgent: false };
+  }
+
+  // New patient's form step: a plain da/nu to its own question is decided
+  // in code too; anything else goes to the model with the step in its prompt.
+  const formReply = await handleFormStepReply(
+    { practiceId: ctx.practiceId, conversationId: recorded.conversationId, body: input.transcript },
+    deps,
+  );
+  if (formReply !== null) {
+    await appendAgentMessage({
+      practiceId: ctx.practiceId,
+      conversationId: recorded.conversationId,
+      body: formReply,
+    });
+    return { reply: formReply, urgent: false };
   }
 
   // The open session id rides into the agent so staged actions carry it and

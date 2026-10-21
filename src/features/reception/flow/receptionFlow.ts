@@ -34,6 +34,10 @@ export const FLOW_NODES: FlowNode[] = [
   n("prog6", 1, 8.3, "O singură citire:\n„… Confirmați?”", "say"),
   n("prog7", 1, 9.6, "commit_action\n„Gata, v-am programat.”", "end"),
 
+  n("form", 0, 9.6, "Pacient nou: formular\n„Folosiți WhatsApp?”", "decision"),
+  n("form2", 0, 10.9, "nu → „Adresa de email?”\nset_form_delivery", "tool"),
+  n("form3", 0, 12.0, "nici email → la cabinet,\n„veniți cu 15 min mai devreme”", "say"),
+
   n("anul", 2, 2.6, "Anulare\nidentificare V"),
   n("anul2", 2, 3.9, "list_my_appointments\n(cel mult 3)", "tool"),
   n("anul3", 2, 5.0, "Sub limita de ore?\nda → mesaj", "decision"),
@@ -97,6 +101,12 @@ export const FLOW_EDGES: FlowEdge[] = [
   ...chain("urg", "urg2"),
   ...chain("off", "off2"),
   { from: "om2", to: "msg2", label: "nu" },
+  { from: "prog7", to: "form", label: "pacient nou" },
+  { from: "form", to: "form2", label: "nu" },
+  { from: "form2", to: "form3", label: "nu" },
+  { from: "form", to: "mai", label: "WhatsApp" },
+  { from: "form2", to: "mai", label: "email" },
+  { from: "form3", to: "mai" },
   ...["info4", "prog7", "anul7", "mut7", "cand3", "msg3"].map((from) => ({ from, to: "mai" })),
   { from: "mai", to: "end", label: "nu" },
   { from: "mai", to: "router", label: "da", back: true },

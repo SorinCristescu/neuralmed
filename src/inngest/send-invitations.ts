@@ -6,6 +6,8 @@ import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { appointments, practices } from "@/lib/db/tier1/schema";
 
+import { isReceptionTestSettings } from "@/features/reception-lab/testCabinet";
+
 import { inngest } from "./client";
 
 // Deliver the form invitations that are due (W9 / 0075).
@@ -110,6 +112,9 @@ export async function sendDueInvitations(
     );
 
   for (const practice of rows) {
+    // Configurare recepție's test cabinet: an address typed in the lab must
+    // never receive a real message.
+    if (isReceptionTestSettings(practice.settings)) continue;
     // The delay is the practice's own setting. Consents lead: they gate the
     // visit, so the whole invitation follows the soonest rule rather than
     // holding the consent back for the slowest form on the link.

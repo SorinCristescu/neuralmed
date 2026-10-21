@@ -18,6 +18,15 @@ const laneOf = (node: string | null) => node?.match(/^[a-z]+/)?.[0] ?? null;
 const commitNode = (kind: unknown): string =>
   kind === "cancellation" ? "anul7" : kind === "reschedule" ? "mut7" : "prog7";
 
+// Where each form-step outcome sits on the map.
+const FORM_NODE: Record<string, string> = {
+  ask_whatsapp: "form",
+  whatsapp: "form",
+  ask_email: "form2",
+  email: "form2",
+  in_office: "form3",
+};
+
 const readBackNode = (text: string): string | null => {
   if (!/(Confirmați|Sunteți sigur)\?/.test(text)) return null;
   if (/\bMut programarea\b/i.test(text)) return "mut6";
@@ -59,6 +68,9 @@ export function nodesForTurn({ events, reply, urgent, previous }: Input): string
           if (ok) add("anul5", "anul6");
           else add("anul3");
           break;
+        case "set_form_delivery":
+          add("form", FORM_NODE[String((e.result as { channel?: unknown } | null)?.channel)] ?? "form2");
+          break;
         case "commit_action":
           if (ok) add(commitNode((e.result as { kind?: unknown } | null)?.kind));
           break;
@@ -66,7 +78,12 @@ export function nodesForTurn({ events, reply, urgent, previous }: Input): string
     } else if (e.type === "guard") {
       if (e.guard === "handoff") add("om", "om2", "om3");
       else if (e.guard === "confirm_deterministic" && e.detail === "confirm") {
-        add(commitNode(/\bMut programarea\b/i.test(reply ?? "") ? "reschedule" : /\bAnulez\b/i.test(reply ?? "") ? "cancellation" : "booking"));
+        // The line after a commit says what was done: "Gata, am mutat…",
+        // "Gata, am anulat…", "Gata, v-am programat…".
+        const r = reply ?? "";
+        add(commitNode(/\b(Mut|am mutat) programarea\b/i.test(r) ? "reschedule" : /\b(Anulez|am anulat)\b/i.test(r) ? "cancellation" : "booking"));
+      } else if (e.guard === "form_step") {
+        add(FORM_NODE[e.detail ?? ""] ?? "form");
       }
     }
   }

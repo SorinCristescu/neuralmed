@@ -55,6 +55,8 @@ import { RECEPTION_GOODBYE_RO, RECEPTION_TRANSFER_RO } from "@/lib/ai/prompts/re
 import { receptionPhoneE164 } from "@/features/reception/phone";
 import { selfServiceHours, tooCloseMessage } from "@/features/reception/selfService";
 import { usesInformalAddress } from "@/features/reception/register";
+import { formStepBlock } from "@/features/reception/formStep";
+import { finishFormStep, openFormStep } from "@/features/reception/server/formStep";
 
 // WhatsApp reception agent (TASK-051, FR-016/US-011a): Claude tool-use over
 // the calendar functions, running under the member-less SYSTEM context.
@@ -202,6 +204,19 @@ export const TOOLS: Anthropic.Tool[] = [
 // `handoff` alone.
 export const VOICE_TOOLS: Anthropic.Tool[] = [
   {
+    name: "set_form_delivery",
+    description:
+      "DOAR în etapa formularului de pre-consultație (pacient nou, după programare): cum primește pacientul linkul. whatsapp = folosește WhatsApp pe numărul de pe care sună; email = nu folosește WhatsApp și a dat o adresă (citită înapoi și confirmată); in_office = nici WhatsApp, nici email — completează la cabinet și vine cu 15 minute mai devreme. Întoarce în \"say\" fraza de spus.",
+    input_schema: {
+      type: "object",
+      properties: {
+        channel: { type: "string", enum: ["whatsapp", "email", "in_office"] },
+        email: { type: "string", description: "Adresa de email, doar pentru channel email." },
+      },
+      required: ["channel"],
+    },
+  },
+  {
     name: "take_message",
     description:
       "Lasă un mesaj pentru recepția cabinetului, care va suna pacientul înapoi. Folosește-l pentru cereri pe care nu le poți rezolva tu: rețete, rezultate, documente, întârzieri, reclamații, întrebări la care nu ai date, sau când un transfer nu e posibil ori nu a răspuns nimeni. Notează motivul într-o frază și detaliile spuse de pacient; telefonul de contact implicit este cel de pe care sună. NU îl folosi pentru programări, mutări sau anulări pe care le poți face cu celelalte instrumente. După ce l-ai apelat, spune pacientului că mesajul a fost transmis și că va fi sunat înapoi.",
@@ -276,6 +291,11 @@ const takeMessageInput = z.object({
   contactPhone: z.string().trim().max(32).optional(),
   urgent: z.boolean().optional(),
 });
+const formDeliveryInput = z.discriminatedUnion("channel", [
+  z.object({ channel: z.literal("whatsapp") }),
+  z.object({ channel: z.literal("email"), email: z.string().trim().toLowerCase().email().max(200) }),
+  z.object({ channel: z.literal("in_office") }),
+]);
 const transferInput = z.object({ summary: z.string().trim().min(3).max(300) });
 
 class ToolInputError extends Error {}
@@ -671,7 +691,33 @@ async function executeTool(
           );
         }
       }
+      if (result.ok && result.kind === "booking" && result.appointmentId && channel === "phone_ai" && hooks.conversationId) {
+        const formLine = await openFormStep(
+          { practiceId, conversationId: hooks.conversationId, appointmentId: result.appointmentId },
+          hooks,
+        );
+        if (formLine) {
+          return {
+            ...result,
+            formStep: `Pacient nou: după ce spui că programarea e făcută, spune EXACT: «${formLine}»`,
+          };
+        }
+      }
       return result;
+    }
+    case "set_form_delivery": {
+      const step = hooks.conversationId
+        ? (await loadConversation(practiceId, hooks.conversationId))?.state.formStep
+        : null;
+      if (!step || !hooks.conversationId) {
+        return { ok: false, error: "Nu există nicio etapă de formular în curs." };
+      }
+      const input = parseOrThrow(formDeliveryInput, rawInput);
+      if (input.channel === "email" && !step.email) {
+        return { ok: false, error: "Cabinetul nu trimite formularele pe email. Folosiți in_office." };
+      }
+      const say = await finishFormStep(practiceId, hooks.conversationId, step, input);
+      return { ok: true, channel: input.channel, say };
     }
     case "get_clinic_info": {
       return getCabinetInfo(practiceId);
@@ -1165,7 +1211,15 @@ export async function handleConfirmationReply(input: {
       );
     }
   }
-  return confirmedReply(result.summary, { whatsappSent: whatsappSent && !isDemo() });
+  // A new patient's phone booking goes straight on to the form step.
+  const followUp =
+    result.kind === "booking" && result.appointmentId && conversation.channel === "voice"
+      ? await openFormStep(
+          { practiceId: input.practiceId, conversationId: input.conversationId, appointmentId: result.appointmentId },
+          hooks,
+        )
+      : null;
+  return confirmedReply(result.summary, { whatsappSent: whatsappSent && !isDemo(), followUp });
 }
 
 /**
@@ -1174,7 +1228,10 @@ export async function handleConfirmationReply(input: {
  * was actually sent (bookings only; never on the demo deployment, where
  * outbound messages are simulated, nor for a cabinet without a sender).
  */
-export function confirmedReply(summary: string, opts: { whatsappSent: boolean }): string {
+export function confirmedReply(
+  summary: string,
+  opts: { whatsappSent: boolean; followUp?: string | null },
+): string {
   // The read-back templates end "…{when}. Confirmați?": drop the question AND
   // the full stop before it, or the line reads "…09:30.. Vă mai pot…".
   const what = summary
@@ -1190,6 +1247,9 @@ export function confirmedReply(summary: string, opts: { whatsappSent: boolean })
       : what.startsWith("Anulez ")
         ? `Gata, am anulat ${what.slice("Anulez ".length)}`
         : `Gata. ${what}`;
+  // The form step asks about WhatsApp next, so it replaces the WhatsApp
+  // promise and the closing question.
+  if (opts.followUp) return `${done}. ${opts.followUp}`;
   return `${done}.${whatsapp} Vă mai pot ajuta cu ceva?`;
 }
 
@@ -1249,6 +1309,8 @@ export async function buildAgentSystemPrompt(args: {
   pending: { id: string; summary: string } | null;
   /** Read-back summaries of actions already committed in this call. */
   committed?: string[];
+  /** Voice: the new-patient form step is open. */
+  formStep?: { whatsapp: boolean; email: boolean } | null;
   /** Configurare recepție: an edited reception template. */
   template?: string;
 }): Promise<string> {
@@ -1281,6 +1343,9 @@ export async function buildAgentSystemPrompt(args: {
   let system = args.systemExtra ? `${base}\n\n${args.systemExtra}` : base;
   if (args.committed?.length) {
     system += `\n\n${committedBlock(args.committed)}`;
+  }
+  if (args.formStep) {
+    system += `\n\n${formStepBlock(args.formStep)}`;
   }
   const pending = args.pending;
   if (pending) {
@@ -1345,6 +1410,7 @@ export async function runReceptionAgent(
     systemExtra: deps.systemExtra,
     pending: conversation.state.pendingStaged ?? null,
     committed: (conversation.state.committed ?? []).map((c) => c.summary),
+    formStep: conversation.channel === "voice" ? (conversation.state.formStep ?? null) : null,
     template: deps.config?.basePrompt,
   });
   const history = toModelMessages(conversation.messages);

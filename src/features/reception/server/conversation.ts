@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { FormStepState } from "@/features/reception/server/formStep";
 
 import { sql } from "drizzle-orm";
 
@@ -67,6 +68,9 @@ export type ConversationState = {
   // the model's view) looks like an unbacked claim and the model "corrects"
   // itself: "nu am făcut încă nicio programare" (lab, 2026-10-21).
   committed?: { summary: string; at: string }[];
+  // Voice, new patient: the pre-consultation form step is open (how the
+  // form link is sent). Cleared by set_form_delivery or a plain da/nu.
+  formStep?: FormStepState | null;
   // Voice: a live transfer to a person is under way (transfer_to_human). The
   // whisper and the Dial-result webhooks read it by CallSid's thread.
   pendingTransfer?: { to: string; summary: string; at: string } | null;

@@ -162,3 +162,15 @@ describe("voice webhook on the demo deployment", () => {
     expect(xml).not.toContain("<Stream");
   });
 });
+
+describe("confirmedReply with the new-patient form step", () => {
+  it("drops the WhatsApp promise and the closing question for the form question", () => {
+    const line = confirmedReply("Deci: Ion Pop, consultație, luni la 14:00. Confirmați?", {
+      whatsappSent: true,
+      followUp: "Fiind prima consultație… Folosiți WhatsApp pe numărul de pe care sunați acum?",
+    });
+    expect(line).toBe(
+      "Gata, v-am programat: Ion Pop, consultație, luni la 14:00. Fiind prima consultație… Folosiți WhatsApp pe numărul de pe care sunați acum?",
+    );
+  });
+});
