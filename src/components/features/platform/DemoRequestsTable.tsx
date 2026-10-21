@@ -225,7 +225,10 @@ function RequestDetails({ r, signals }: { r: DemoBookingRow; signals: DemoSignal
   );
 }
 
-export function DemoRequestsTable({ rows }: { rows: DemoBookingRow[] }) {
+export function DemoRequestsTable({ rows: allRows }: { rows: DemoBookingRow[] }) {
+  // Deleted here: gone at once, without waiting for the refreshed list.
+  const [removed, setRemoved] = React.useState<ReadonlySet<string>>(() => new Set());
+  const rows = React.useMemo(() => allRows.filter((r) => !removed.has(r.id)), [allRows, removed]);
   const [type, setType] = React.useState<"all" | DemoType>("all");
   const [status, setStatus] = React.useState<"all" | (typeof STATUSES)[number]>("all");
   const [signal, setSignal] = React.useState<SignalFilter>("all");
@@ -268,6 +271,7 @@ export function DemoRequestsTable({ rows }: { rows: DemoBookingRow[] }) {
     try {
       const result = await deleteDemoRequestAction({ id: r.id });
       if (!result.ok) return void notify.error(result.message);
+      setRemoved((prev) => new Set(prev).add(r.id));
       notify.warning(`Cererea ${r.practiceName} a fost ștearsă.`);
       router.refresh();
     } catch {

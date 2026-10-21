@@ -194,5 +194,8 @@ describe("DemoRequestsTable", () => {
     fireEvent.click(screen.getByRole("button", { name: "Șterge cererea Cabinet Link" }));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Șterge cererea" }));
     await waitFor(() => expect(actions.deleteDemoRequestAction).toHaveBeenCalledWith({ id: "1" }));
+    // The row goes at once, without a page refresh.
+    await waitFor(() => expect(screen.queryByText("Cabinet Link")).toBeNull());
+    expect(bodyRows()).toHaveLength(2);
   });
 });
