@@ -374,7 +374,7 @@ export function DemoRequestsTable({ rows: allRows }: { rows: DemoBookingRow[] })
                   {shown.map((r) => {
                     const s = signals.get(r.id);
                     return (
-                      <tr key={r.id} className="border-b border-dashed border-border-muted align-top">
+                      <tr key={r.id} className="border-b border-dashed border-border-muted align-middle">
                         <td className="p-3 font-mono text-sm">
                           {r.practiceName}
                           {r.linkedToCampaign && (
@@ -400,6 +400,8 @@ export function DemoRequestsTable({ rows: allRows }: { rows: DemoBookingRow[] })
                               type="button"
                               variant="ghost"
                               size="sm"
+                              // Same 20px height as the badges in the row.
+                              className="h-5 px-2 py-0 text-[10px] leading-none"
                               aria-label={`Vezi cererea ${r.practiceName}`}
                               onClick={() => setOpenId(r.id)}
                             >
@@ -409,9 +411,9 @@ export function DemoRequestsTable({ rows: allRows }: { rows: DemoBookingRow[] })
                               type="button"
                               aria-label={`Șterge cererea ${r.practiceName}`}
                               onClick={() => setDeleteId(r.id)}
-                              className="inline-flex size-[34px] items-center justify-center border border-border text-muted-foreground transition-colors duration-150 ease-out outline-none hover:border-destructive hover:bg-destructive hover:text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring"
+                              className="inline-flex size-5 items-center justify-center border border-border text-muted-foreground transition-colors duration-150 ease-out outline-none hover:border-destructive hover:bg-destructive hover:text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring"
                             >
-                              <Trash2 className="size-4" />
+                              <Trash2 className="size-3" />
                             </button>
                           </span>
                         </td>
