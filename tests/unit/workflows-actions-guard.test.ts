@@ -20,6 +20,7 @@ const data = new Proxy(
   },
 );
 vi.mock("@/features/workflows/server/workflows", () => data);
+vi.mock("@/features/workflows/server/credentials", () => data);
 
 const actions = await import("@/features/workflows/server/workflowActions");
 
@@ -42,6 +43,11 @@ const CALLS: [string, unknown[]][] = [
   ["testNodeAction", [ID, "n", []]],
   ["getNodeCatalog", []],
   ["deleteWorkflowAction", [ID]],
+  ["getCredentials", []],
+  ["createCredentialAction", [{ type: "http_header", name: "x", secret: { header: "X-Key", value: "v" } }]],
+  ["renameCredentialAction", [ID, "x"]],
+  ["deleteCredentialAction", [ID]],
+  ["testCredentialAction", [ID]],
 ];
 
 beforeEach(() => {

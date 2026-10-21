@@ -45,8 +45,11 @@ export type FieldHint = {
   options?: { value: string; label: string }[];
   /** Accepts {{ expressions }}. */
   expression?: boolean;
-  /** Options computed in the editor (the chosen source's columns). */
-  optionsFrom?: "source-columns";
+  /**
+   * Options computed in the editor: the chosen source's columns, the stored
+   * connections of one type (Conexiuni), or the other published workflows.
+   */
+  optionsFrom?: "source-columns" | "credentials:http_header" | "credentials:slack_webhook" | "workflows";
 };
 
 export type NodeContext<P> = {

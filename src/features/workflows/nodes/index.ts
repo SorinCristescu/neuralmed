@@ -1,7 +1,9 @@
 import type { NodeShape } from "@/features/workflows/graph";
 import { shapeOf, type NodeDef } from "@/features/workflows/registry";
 import { emailNode, notifyStaffNode } from "@/features/workflows/nodes/actions";
+import { httpRequestNode, slackMessageNode } from "@/features/workflows/nodes/connect";
 import { dbSelect } from "@/features/workflows/nodes/db-select";
+import { demoAccessNode } from "@/features/workflows/nodes/demo-access";
 import {
   dedupeNode,
   filterNode,
@@ -31,6 +33,9 @@ export const NODES: NodeDef<unknown>[] = [
   sortLimitNode,
   notifyStaffNode,
   emailNode,
+  demoAccessNode,
+  slackMessageNode,
+  httpRequestNode,
 ];
 
 const BY_TYPE = new Map(NODES.map((n) => [n.type, n]));

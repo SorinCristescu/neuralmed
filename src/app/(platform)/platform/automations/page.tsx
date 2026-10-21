@@ -1,9 +1,11 @@
 import Link from "next/link";
 
+import { ConnectionsTab } from "@/components/features/platform/automations/ConnectionsTab";
 import { NewWorkflowButton } from "@/components/features/platform/automations/NewWorkflowButton";
 import { RunsTab } from "@/components/features/platform/automations/RunsTab";
 import { WorkflowRowActions } from "@/components/features/platform/automations/WorkflowRowActions";
 import { STATUS_LABEL } from "@/components/features/platform/automations/catalog";
+import { listCredentials } from "@/features/workflows/server/credentials";
 import { listWorkflows } from "@/features/workflows/server/workflows";
 import { nextScheduled } from "@/features/workflows/server/scheduler";
 import { requirePlatformCap } from "@/lib/auth/platform-context";
@@ -27,7 +29,7 @@ function triggerLabel(t: { kind: string; config: unknown } | null): string {
 
 export default async function PlatformAutomationsPage() {
   await requirePlatformCap("workflows");
-  const [workflows, schedules] = await Promise.all([listWorkflows(), nextScheduled()]);
+  const [workflows, schedules, credentials] = await Promise.all([listWorkflows(), nextScheduled(), listCredentials()]);
   const nextRun = new Map(schedules.map((s) => [s.workflowId, s.nextRunAt]));
 
   return (
@@ -99,14 +101,12 @@ export default async function PlatformAutomationsPage() {
           <NMTabsContent value="runs" className="min-h-0 overflow-y-auto pt-6">
             <RunsTab workflows={workflows.map((w) => ({ id: w.id, name: w.name }))} />
           </NMTabsContent>
-          {[
-            ["approvals", "Nicio aprobare în așteptare."],
-            ["connections", "Nicio conexiune configurată."],
-          ].map(([value, empty]) => (
-            <NMTabsContent key={value} value={value} className="pt-6">
-              <p className="font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">{empty}</p>
-            </NMTabsContent>
-          ))}
+          <NMTabsContent value="approvals" className="pt-6">
+            <p className="font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">Nicio aprobare în așteptare.</p>
+          </NMTabsContent>
+          <NMTabsContent value="connections" className="min-h-0 overflow-y-auto pt-6">
+            <ConnectionsTab rows={credentials} />
+          </NMTabsContent>
         </NMTabs>
       </div>
     </main>

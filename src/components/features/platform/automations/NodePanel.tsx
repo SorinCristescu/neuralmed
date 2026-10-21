@@ -32,6 +32,8 @@ export function NodePanel({
   node,
   def,
   sources,
+  credentials = [],
+  workflows = [],
   fields,
   takenNames,
   onChange,
@@ -43,6 +45,9 @@ export function NodePanel({
   node: FlowNode;
   def: CatalogNode | undefined;
   sources: CatalogSource[];
+  /** Pickers for connections and sub-workflows (no secrets). */
+  credentials?: { id: string; type: string; name: string }[];
+  workflows?: { id: string; name: string }[];
   fields: ExpressionField[];
   takenNames: string[];
   onChange: (data: Partial<FlowNode["data"]>) => void;
@@ -115,7 +120,13 @@ export function NodePanel({
               const options =
                 f.optionsFrom === "source-columns"
                   ? (source?.columns ?? []).map((c) => ({ value: c.key, label: c.label }))
-                  : (f.options ?? []);
+                  : f.optionsFrom?.startsWith("credentials:")
+                    ? credentials
+                        .filter((c) => c.type === f.optionsFrom!.slice("credentials:".length))
+                        .map((c) => ({ value: c.id, label: c.name }))
+                    : f.optionsFrom === "workflows"
+                      ? workflows.map((w) => ({ value: w.id, label: w.name }))
+                      : (f.options ?? []);
               control = <Select id={id} value={typeof raw === "string" ? raw : undefined} onChange={(v) => setParam(f.key, v)} options={options} />;
               break;
             }

@@ -65,6 +65,8 @@ const catalog = {
     description: s.description,
     columns: s.columns.map((c) => ({ key: c.key, label: c.label, type: c.type, personal: !!c.personal, options: c.options ?? [] })),
   })),
+  credentials: [],
+  workflows: [],
 };
 
 const workflow = {

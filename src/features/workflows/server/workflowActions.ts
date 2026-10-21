@@ -25,6 +25,14 @@ import {
   testNode,
 } from "@/features/workflows/server/workflows";
 import { graphSchema, type WorkflowGraph } from "@/features/workflows/types";
+import { CREDENTIAL_TYPES, credentialNameSchema } from "@/features/workflows/credentials";
+import {
+  createCredential,
+  deleteCredential,
+  listCredentials,
+  renameCredential,
+  testCredential,
+} from "@/features/workflows/server/credentials";
 import { platformCaps } from "@/lib/auth/platform-capabilities";
 import { getPlatformContext } from "@/lib/auth/platform-context";
 import { logPlatformAction, type AuditAction } from "@/lib/db/audit/log";
@@ -213,7 +221,12 @@ export async function testNodeAction(id: string, nodeId: string, items: unknown)
  */
 export async function getNodeCatalog() {
   if (!(await requireWorkflows())) return null;
+  const [credentials, workflowList] = await Promise.all([listCredentials(), listWorkflows()]);
   return {
+    // Names and types only: the editor's pickers for connections and
+    // sub-workflows. No secret ever reaches the browser.
+    credentials: credentials.map((c) => ({ id: c.id, type: c.type, name: c.name })),
+    workflows: workflowList.filter((w) => w.activeVersionId).map((w) => ({ id: w.id, name: w.name })),
     categories: CATEGORY_LABEL,
     nodes: NODES.map((n) => ({
       type: n.type,
@@ -234,4 +247,64 @@ export async function getNodeCatalog() {
       columns: s.columns.map((c) => ({ key: c.key, label: c.label, type: c.type, personal: !!c.personal, options: c.options ?? [] })),
     })),
   };
+}
+
+// ── Conexiuni (step 14) ─────────────────────────────────────────────────
+// The secret goes in once and never comes back: list returns names and
+// types only, and no action result carries plaintext.
+
+export async function getCredentials() {
+  if (!(await requireWorkflows())) return null;
+  return listCredentials();
+}
+
+const credentialSchema = z.object({
+  type: z.enum(CREDENTIAL_TYPES),
+  name: credentialNameSchema,
+  secret: z.record(z.string(), z.unknown()),
+});
+
+export async function createCredentialAction(input: z.infer<typeof credentialSchema>) {
+  const actor = await requireWorkflows();
+  if (!actor) return FORBIDDEN;
+  const parsed = credentialSchema.safeParse(input);
+  if (!parsed.success) return { ok: false as const, message: parsed.error.issues[0]?.message ?? INVALID.message };
+  const res = await createCredential(actor, parsed.data);
+  if (!res.ok) return res;
+  await audit(actor, "workflow_credential.write", "workflow_credential", res.id);
+  revalidatePath(PATH);
+  return { ok: true as const, id: res.id };
+}
+
+export async function renameCredentialAction(id: string, name: string) {
+  const actor = await requireWorkflows();
+  if (!actor) return FORBIDDEN;
+  const parsedName = credentialNameSchema.safeParse(name);
+  if (!uuid.safeParse(id).success || !parsedName.success) return INVALID;
+  const res = await renameCredential(id, parsedName.data);
+  if (res.ok) {
+    await audit(actor, "workflow_credential.write", "workflow_credential", id);
+    revalidatePath(PATH);
+  }
+  return res;
+}
+
+export async function deleteCredentialAction(id: string) {
+  const actor = await requireWorkflows();
+  if (!actor) return FORBIDDEN;
+  if (!uuid.safeParse(id).success) return INVALID;
+  const deleted = await deleteCredential(id);
+  if (!deleted) return { ok: false as const, message: "Conexiunea nu există." };
+  await audit(actor, "workflow_credential.delete", "workflow_credential", id);
+  revalidatePath(PATH);
+  return { ok: true as const };
+}
+
+export async function testCredentialAction(id: string) {
+  const actor = await requireWorkflows();
+  if (!actor) return FORBIDDEN;
+  if (!uuid.safeParse(id).success) return INVALID;
+  const res = await testCredential(id);
+  await audit(actor, "workflow_credential.read", "workflow_credential", id);
+  return res;
 }
