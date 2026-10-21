@@ -53,6 +53,15 @@ export const formFieldSchema = z
     // Which part of the Fișa medicală a patient's answer feeds (see
     // record-targets.ts). Projected as a declaration, never confirmed record.
     recordTarget: z.enum(RECORD_TARGETS).optional(),
+    // Shown (and required, if `required`) only when an EARLIER field holds one
+    // of these values: «Casa de asigurări» only when «Sunteți asigurat?» = da.
+    // A hidden field is never required and its value is dropped (values.ts).
+    showWhen: z
+      .object({
+        key: z.string().regex(FIELD_KEY_PATTERN).max(64),
+        equals: z.array(z.string().trim().min(1).max(120)).min(1),
+      })
+      .optional(),
   })
   .superRefine((field, ctx) => {
     // A catalogue-bound safety type draws its options from the controlled
@@ -135,6 +144,17 @@ export const formSchema = z
           path: ["fields", i, "key"],
           message: `Cheia „${field.key}” se repetă — cheile trebuie să fie unice.`,
         });
+      }
+      // A condition reads a field the patient answers BEFORE this one.
+      if (field.showWhen) {
+        const source = schema.fields.slice(0, i).find((f) => f.key === field.showWhen?.key);
+        if (!source || source.type === "section") {
+          ctx.addIssue({
+            code: "custom",
+            path: ["fields", i, "showWhen"],
+            message: `Condiția trebuie să depindă de un câmp de mai sus (cheia „${field.showWhen.key}”).`,
+          });
+        }
       }
       seen.add(field.key);
     });

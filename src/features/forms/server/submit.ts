@@ -3,7 +3,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 
 import { escalateRedFlags } from "@/features/forms/server/escalate";
-import { buildFormValuesSchema } from "@/features/forms/values";
+import { buildFormValuesSchema, stripHiddenValues } from "@/features/forms/values";
 import type { FormSchema } from "@/features/forms/schema";
 import { projectIntakeDeclarations } from "@/features/intake/server/declarations";
 import { projectRecordTargets } from "@/features/intake/server/record-projection";
@@ -45,7 +45,8 @@ export async function persistSubmission(input: {
 }): Promise<SubmissionOutcome> {
   const parsed = buildFormValuesSchema(input.schema).safeParse(input.values);
   if (!parsed.success) return { ok: false, reason: "validation" };
-  const values = parsed.data as Record<string, unknown>;
+  // Answers to fields the patient could not see are not stored or projected.
+  const values = stripHiddenValues(input.schema, parsed.data as Record<string, unknown>);
 
   // The PHI write, through the audited system context (member-less; the
   // practice comes from the token/session, never from the request). The

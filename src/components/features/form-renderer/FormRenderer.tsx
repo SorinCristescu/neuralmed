@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 import { FieldInput } from "@/components/features/form-renderer/FieldInput";
@@ -10,6 +10,7 @@ import type { FormSurface } from "@/features/forms/safety-types";
 import {
   buildDefaultValues,
   buildFormValuesSchema,
+  isFieldVisible,
 } from "@/features/forms/values";
 import { NMButton } from "@/components/nm/button";
 
@@ -81,6 +82,10 @@ export function FormRenderer({
     mode: gate ? "onChange" : "onBlur",
   });
   const blocked = gate && !form.formState.isValid;
+  // Conditional fields (showWhen) follow the answers as they change.
+  const hasConditions = schema.fields.some((f) => f.showWhen);
+  const watched = useWatch({ control: form.control }) as Record<string, unknown>;
+  const visible = (field: FormField) => !hasConditions || isFieldVisible(schema, field, watched);
   const hintId = `${idPrefix ?? "form"}-submit-hint`;
 
   return (
@@ -92,7 +97,7 @@ export function FormRenderer({
       <h2 className="font-sans text-2xl font-bold tracking-tight">
         {schema.title}
       </h2>
-      {schema.fields.map((field) => {
+      {schema.fields.filter(visible).map((field) => {
         const custom = renderField?.(field);
         if (custom !== undefined) {
           return <React.Fragment key={field.key}>{custom}</React.Fragment>;

@@ -1,4 +1,5 @@
 import type { AllergyForPrescribing } from "@/features/patients/server/allergies";
+import { insuredCategoryLabel } from "@/features/forms/cnas-insured-categories";
 import type { MedicalRecord } from "@/features/patients/server/medical-record";
 import type { PreVisitBrief } from "@/features/scribe/server/brief";
 import { formatAppTime } from "@/lib/datetime";
@@ -121,7 +122,7 @@ export function CumulativeRecordPanel({
             value={insurance ? (insurance.insured ? "Da" : "Nu") : null}
           />
           <Datum label="Casa de asigurări" value={insurance?.houseCode ?? null} />
-          <Datum label="Categorie" value={insurance?.category ?? null} />
+          <Datum label="Categorie" value={insuredCategoryLabel(insurance?.category)} />
           <Datum label="Scutire" value={insurance?.exemptionBasis ?? null} />
           <Datum label="Valabilitate" value={validity} />
           <div className="col-span-2 min-w-0 md:col-span-3">

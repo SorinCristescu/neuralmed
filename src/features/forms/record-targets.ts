@@ -31,11 +31,16 @@ export const RECORD_TARGETS = [
   "identity.id_doc_type",
   "identity.id_doc_number",
   "identity.address",
+  "identity.address_line",
+  "identity.address_city",
+  "identity.address_county",
   "identity.family_doctor",
   "insurance.insured",
   "insurance.house_code",
   "insurance.category",
   "insurance.exemption_basis",
+  "insurance.valid_from",
+  "insurance.valid_to",
 ] as const;
 
 export type RecordTarget = (typeof RECORD_TARGETS)[number];
@@ -70,7 +75,14 @@ type TargetSpec =
       category?: HistoryCategory;
     }
   /** One value, proposed as a change to identity / insurance. */
-  | { shape: "value"; label: string; group: "identity" | "insurance"; column: string };
+  | {
+      shape: "value";
+      label: string;
+      group: "identity" | "insurance";
+      column: string;
+      /** Field types it binds to; text, textarea and select by default. */
+      types?: FormField["type"][];
+    };
 
 const SPECS: Record<RecordTarget, TargetSpec> = {
   "history.family": {
@@ -131,6 +143,14 @@ const SPECS: Record<RecordTarget, TargetSpec> = {
     column: "idDocNumber",
   },
   "identity.address": { shape: "value", label: "Adresă", group: "identity", column: "address" },
+  "identity.address_line": {
+    shape: "value",
+    label: "Adresă: stradă și număr",
+    group: "identity",
+    column: "addressLine",
+  },
+  "identity.address_city": { shape: "value", label: "Localitate", group: "identity", column: "addressCity" },
+  "identity.address_county": { shape: "value", label: "Județ", group: "identity", column: "addressCounty" },
   "identity.family_doctor": {
     shape: "value",
     label: "Medic de familie",
@@ -161,6 +181,20 @@ const SPECS: Record<RecordTarget, TargetSpec> = {
     group: "insurance",
     column: "exemptionBasis",
   },
+  "insurance.valid_from": {
+    shape: "value",
+    label: "Asigurat de la",
+    group: "insurance",
+    column: "validFrom",
+    types: ["date"],
+  },
+  "insurance.valid_to": {
+    shape: "value",
+    label: "Asigurat până la",
+    group: "insurance",
+    column: "validTo",
+    types: ["date"],
+  },
 };
 
 export function recordTargetSpec(target: RecordTarget): TargetSpec {
@@ -176,7 +210,7 @@ export function typesForTarget(target: RecordTarget): FormField["type"][] {
   const spec = SPECS[target];
   if (spec.shape === "catalogue") return ["multiselect"];
   if (spec.shape === "lines") return ["textarea"];
-  return ["text", "textarea", "select"];
+  return spec.types ?? ["text", "textarea", "select"];
 }
 
 /** Targets offerable in the builder for a field of this type. */

@@ -160,6 +160,7 @@ async function changedValues(
   const [p] = (await tx.execute(sql`
     select p.sex, p.citizenship, p.id_doc_type, p.id_doc_number,
            concat_ws(', ', p.address_line, p.address_city, p.address_county) as address,
+           p.address_line, p.address_city, p.address_county,
            pp.family_doctor
     from tier2.patients p
     left join tier2.practice_patient pp
@@ -168,7 +169,9 @@ async function changedValues(
   `)) as unknown as Record<string, string | null>[];
   const [ins] = (await tx.execute(sql`
     select case when insured then 'da' else 'nu' end as insured,
-           house_code, category, exemption_basis
+           house_code, category, exemption_basis,
+           to_char(valid_from, 'YYYY-MM-DD') as valid_from,
+           to_char(valid_to, 'YYYY-MM-DD') as valid_to
     from tier2.patient_insurance
     where patient_id = ${patientId} and practice_id = ${practiceId}
     order by recorded_at desc
@@ -181,6 +184,9 @@ async function changedValues(
     idDocType: p?.id_doc_type,
     idDocNumber: p?.id_doc_number,
     address: p?.address,
+    addressLine: p?.address_line,
+    addressCity: p?.address_city,
+    addressCounty: p?.address_county,
     familyDoctor: p?.family_doctor,
   };
   const currentIns: Record<string, string | null | undefined> = {
@@ -188,6 +194,8 @@ async function changedValues(
     houseCode: ins?.house_code,
     category: ins?.category,
     exemptionBasis: ins?.exemption_basis,
+    validFrom: ins?.valid_from,
+    validTo: ins?.valid_to,
   };
   const identity = Object.fromEntries(
     Object.entries(proposed.identity).filter(([k, v]) => !same(current[k], v)),

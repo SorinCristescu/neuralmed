@@ -96,13 +96,67 @@ function fieldValueSchema(field: FormField): z.ZodType | null {
   }
 }
 
+/**
+ * Is this field shown for these answers? A field with `showWhen` is shown only
+ * when the field it depends on holds one of the listed values, and that field
+ * is itself shown (conditions chain). Client-safe: the renderer, the validator
+ * and the server all ask this one function.
+ */
+export function isFieldVisible(
+  schema: FormSchema,
+  field: FormField,
+  values: Record<string, unknown>,
+  depth = 0,
+): boolean {
+  const when = field.showWhen;
+  if (!when) return true;
+  if (depth > schema.fields.length) return false;
+  const source = schema.fields.find((f) => f.key === when.key);
+  if (!source || !isFieldVisible(schema, source, values, depth + 1)) return false;
+  const v = values[when.key];
+  if (Array.isArray(v)) return v.some((x) => when.equals.includes(String(x)));
+  return when.equals.includes(String(v ?? ""));
+}
+
+/** The answers without the ones to fields that are hidden: they are not stored. */
+export function stripHiddenValues(
+  schema: FormSchema,
+  values: Record<string, unknown>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const field of schema.fields) {
+    if (!(field.key in values)) continue;
+    if (isFieldVisible(schema, field, values)) out[field.key] = values[field.key];
+  }
+  return out;
+}
+
 export function buildFormValuesSchema(schema: FormSchema) {
   const shape: Record<string, z.ZodType> = {};
+  const conditional: { field: FormField; strict: z.ZodType }[] = [];
   for (const field of schema.fields) {
     const value = fieldValueSchema(field);
-    if (value) shape[field.key] = value;
+    if (!value) continue;
+    if (field.showWhen && field.required) {
+      // Lenient in the shape; enforced below only when the field is shown.
+      const lenient = fieldValueSchema({ ...field, required: false });
+      shape[field.key] = (lenient ?? value).optional();
+      conditional.push({ field, strict: value });
+    } else {
+      shape[field.key] = field.showWhen ? value.optional() : value;
+    }
   }
-  return z.object(shape);
+  const object = z.object(shape);
+  if (conditional.length === 0) return object;
+  return object.superRefine((values, ctx) => {
+    for (const { field, strict } of conditional) {
+      if (!isFieldVisible(schema, field, values as Record<string, unknown>)) continue;
+      const result = strict.safeParse((values as Record<string, unknown>)[field.key]);
+      if (!result.success) {
+        ctx.addIssue({ code: "custom", path: [field.key], message: result.error.issues[0]?.message ?? REQUIRED_MSG });
+      }
+    }
+  });
 }
 
 export type FormValues = z.infer<ReturnType<typeof buildFormValuesSchema>>;
