@@ -16,13 +16,19 @@ export type EmailSender = (input: {
   to: string;
   subject: string;
   text: string;
+  /** Optional HTML part (Automatizări outreach); the text part stays. */
+  html?: string;
+  /** A whitelisted sender; RESEND_FROM by default. */
+  from?: string;
+  /** e.g. List-Unsubscribe for marketing mail. */
+  headers?: Record<string, string>;
 }) => Promise<boolean>;
 
 export const sendViaResend: EmailSender = async (input) => {
   // Demo deployment: never e-mail anyone (docs/plans/cabinet-demo.md).
   if (isDemo()) return true;
   const key = process.env.RESEND_API_KEY;
-  const from = process.env.RESEND_FROM ?? "NeuralMed <noreply@neuralmed.ro>";
+  const from = input.from ?? process.env.RESEND_FROM ?? "NeuralMed <noreply@neuralmed.ro>";
   if (!key) return false;
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -30,7 +36,14 @@ export const sendViaResend: EmailSender = async (input) => {
       Authorization: `Bearer ${key}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ from, to: [input.to], subject: input.subject, text: input.text }),
+    body: JSON.stringify({
+      from,
+      to: [input.to],
+      subject: input.subject,
+      text: input.text,
+      ...(input.html ? { html: input.html } : {}),
+      ...(input.headers ? { headers: input.headers } : {}),
+    }),
   });
   if (!res.ok) {
     // Status only — no body echo, no recipient in the error.
