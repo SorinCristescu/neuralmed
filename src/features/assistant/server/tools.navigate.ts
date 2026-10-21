@@ -3,7 +3,7 @@ import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 
 import { resolveScreen, type ScreenTarget } from "@/features/assistant/navigation/screens";
-import { findOwnPatient, getSchedule } from "@/features/assistant/server/tools.read";
+import { findOwnPatient, getSchedule, ownPatient } from "@/features/assistant/server/tools.read";
 import type { PracticeContext } from "@/lib/auth/context";
 import { audiencesForMember, canRead } from "@/lib/docs/audience";
 import { shownInDeployment } from "@/lib/docs/deployment";
@@ -34,10 +34,17 @@ const fold = (s: string) =>
 export async function findPatientForNavigation(
   ctx: PracticeContext,
   input: { name: string },
-): Promise<{ candidates: { patientId: string; fullName: string; lastVisitLocal: string }[] }> {
+): Promise<{
+  candidates: { patientId: string; fullName: string; lastVisitLocal: string | null; nextAppointmentLocal: string | null }[];
+}> {
   const { candidates } = await findOwnPatient(ctx, input.name);
   return {
-    candidates: candidates.map((c) => ({ patientId: c.id, fullName: c.fullName, lastVisitLocal: c.lastVisitLocal })),
+    candidates: candidates.map((c) => ({
+      patientId: c.id,
+      fullName: c.fullName,
+      lastVisitLocal: c.lastVisitLocal,
+      nextAppointmentLocal: c.nextAppointmentLocal,
+    })),
   };
 }
 
@@ -65,21 +72,6 @@ export async function findAppointment(
         visitTypeName: i.visitTypeName,
       })),
   };
-}
-
-async function ownPatientName(ctx: PracticeContext, patientId: string): Promise<string | null> {
-  const rows = await runWithAuditedPracticeContext(
-    ctx,
-    { action: "patient.read", resourceTable: "tier2.patients", patientId },
-    async (tx) =>
-      (await tx.execute(sql`
-        select p.full_name from tier2.patients p
-        where p.id = ${patientId}
-          and exists (select 1 from tier2.visits v where v.patient_id = p.id and v.physician_id = ${ctx.memberId})
-        limit 1
-      `)) as unknown as { full_name: string }[],
-  );
-  return rows[0]?.full_name ?? null;
 }
 
 async function ownVisit(ctx: PracticeContext, visitId: string): Promise<boolean> {
@@ -133,9 +125,9 @@ async function checkRecords(ctx: PracticeContext, target: ScreenTarget): Promise
   const { records } = target;
   let label = target.label;
   if (records.patientId) {
-    const name = await ownPatientName(ctx, records.patientId);
-    if (!name) return { kind: "refused", error: "Pacientul nu este printre pacienții dumneavoastră." };
-    label = `${name} · ${label}`;
+    const patient = await ownPatient(ctx, records.patientId);
+    if (!patient) return { kind: "refused", error: "Pacientul nu este printre pacienții dumneavoastră." };
+    label = `${patient.fullName} · ${label}`;
   }
   if (records.visitId && !(await ownVisit(ctx, records.visitId))) {
     return { kind: "refused", error: "Consultația nu este a dumneavoastră." };
