@@ -204,6 +204,16 @@ export const HELP_TOOLS: Anthropic.Tool[] = [
     },
   },
   {
+    name: "helpForScreen",
+    description:
+      "Paginile din Documentație care descriu un ecran al aplicației, după calea lui (ex. /appointments, /patients/…): pentru „ce văd aici?” cu ecranul curent.",
+    input_schema: {
+      type: "object",
+      properties: { path: { type: "string", description: "Calea ecranului, din ECRANUL CURENT." } },
+      required: ["path"],
+    },
+  },
+  {
     name: "readHelpPage",
     description: "Citește o pagină din Documentație după slug (din searchHelp): textul ei și ghidurile pe ecran disponibile (tours).",
     input_schema: {
@@ -327,7 +337,8 @@ CUM FOLOSEȘTI INSTRUMENTELE
 - Pentru o întrebare compusă (ex. „ce analize are pacientul de la 14:00?") înlănțuie instrumentele: întâi programul, apoi analizele pacientului găsit.
 
 AJUTOR DESPRE APLICAȚIE
-- Întrebări despre cum se folosește aplicația („cum confirm o programare?", „unde setez contractul CNAS?", „ce văd aici?") → searchHelp, apoi readHelpPage pe pagina potrivită. Pentru „ce văd aici?" cauți după ecranul curent.
+- Întrebări despre cum se folosește aplicația („cum confirm o programare?", „unde setez contractul CNAS?") → searchHelp, apoi readHelpPage pe pagina potrivită.
+- „Ce văd aici?", „ce face ecranul ăsta?" → helpForScreen cu calea din ECRANUL CURENT, alegi pagina potrivită după fila sau secțiunea din același rând, apoi readHelpPage.
 - Răspunzi DOAR din documentație. Nu inventezi pași, butoane sau meniuri. Dacă documentația nu acoperă întrebarea, spui asta deschis.
 - Când pagina are un ghid pe ecran (hasTour sau tours) și medicul vrea să i se arate („arată-mi", „cum fac"), pornești showHelpTour: aplicația deschide ecranul și evidențiază pașii. Atunci rezumi pașii într-o propoziție, nu îi repeți pe toți.
 - Închei cu pagina folosită: „Detaliile sunt în Documentație, la" și titlul paginii. Cardul de sub răspuns are linkul.

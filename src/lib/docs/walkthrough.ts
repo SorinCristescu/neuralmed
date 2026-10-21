@@ -54,3 +54,17 @@ export function extractWalkthroughs(src: string): Walkthrough[] {
   }
   return out;
 }
+
+/**
+ * Whether an app path is the screen a docs `routes:` pattern names:
+ * "[id]" stands for one segment, a trailing "/*" for everything below.
+ */
+export function routeMatches(pattern: string, path: string): boolean {
+  const clean = (p: string) => p.split(/[?#]/)[0].replace(/\/+$/, "") || "/";
+  const want = clean(pattern);
+  const have = clean(path);
+  if (want.endsWith("/*")) return have === want.slice(0, -2) || have.startsWith(want.slice(0, -1));
+  const a = want.split("/");
+  const b = have.split("/");
+  return a.length === b.length && a.every((seg, i) => (/^\[[^\]]+\]$/.test(seg) ? b[i] !== "" : seg === b[i]));
+}

@@ -7,7 +7,7 @@ import type { Tour } from "@/features/assistant/navigation/spotlight";
 import type { PracticeContext } from "@/lib/auth/context";
 import { audiencesForMember, canRead } from "@/lib/docs/audience";
 import { shownInDeployment } from "@/lib/docs/deployment";
-import { plainStepText } from "@/lib/docs/walkthrough";
+import { plainStepText, routeMatches } from "@/lib/docs/walkthrough";
 import { WALKTHROUGHS } from "@/lib/docs/walkthroughs.generated";
 
 // Help tools (docs/plans/asistent-ghid-si-navigare.md, step 7): the assistant
@@ -141,6 +141,32 @@ export async function showHelpTour(
 }
 
 /**
+ * "Ce văd aici?": the docs pages that document the screen at `path` (their
+ * `routes:` frontmatter), among those the doctor may read. The model picks
+ * among them with the breadcrumb, then reads one.
+ */
+export async function helpForScreen(
+  ctx: PracticeContext,
+  input: { path: string },
+): Promise<{ pages: { slug: string; title: string; description: string; hasTour: boolean }[] }> {
+  const path = String(input.path ?? "");
+  if (!path.startsWith("/")) return { pages: [] };
+  const [{ source }, readable] = await Promise.all([docs(), readableFor(ctx)]);
+  return {
+    pages: source
+      .getPages()
+      .filter((p) => readable(p.url) && (p.data.routes ?? []).some((r) => routeMatches(r, path)))
+      .slice(0, 12)
+      .map((p) => ({
+        slug: slugOf(p.url),
+        title: p.data.title,
+        description: p.data.description ?? "",
+        hasTour: Boolean(WALKTHROUGHS[slugOf(p.url)]),
+      })),
+  };
+}
+
+/**
  * One tour step's text, for the spoken narration: looked up here, never
  * taken from the client, so the voice can only ever read documentation.
  * Null when the page, tour or step does not exist for this doctor.
@@ -155,7 +181,7 @@ export async function tourStepText(
   return readable(`${DOCS}/${input.slug}`) ? step.text : null;
 }
 
-export const HELP_TOOL_NAMES = new Set(["searchHelp", "readHelpPage", "showHelpTour"]);
+export const HELP_TOOL_NAMES = new Set(["searchHelp", "helpForScreen", "readHelpPage", "showHelpTour"]);
 
 export async function executeHelpTool(
   ctx: PracticeContext,
@@ -165,6 +191,8 @@ export async function executeHelpTool(
   switch (name) {
     case "searchHelp":
       return searchHelp(ctx, input as { query: string });
+    case "helpForScreen":
+      return helpForScreen(ctx, input as { path: string });
     case "readHelpPage":
       return readHelpPage(ctx, input as { slug: string });
     case "showHelpTour":

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { extractWalkthroughs, plainStepText } from "@/lib/docs/walkthrough";
+import { extractWalkthroughs, plainStepText, routeMatches } from "@/lib/docs/walkthrough";
 
 // Tours come from the docs pages' own steps: a <Pasi> block whose steps name
 // their on-screen target (tinta) becomes a tour; the step text is the MDX as
@@ -60,5 +60,16 @@ describe("extractWalkthroughs", () => {
 describe("plainStepText", () => {
   it("caps a long step", () => {
     expect(plainStepText("a ".repeat(400), 20)).toHaveLength(20);
+  });
+});
+
+describe("routeMatches", () => {
+  it("matches a docs route pattern to an app path", () => {
+    expect(routeMatches("/patients/[id]", "/patients/6f1c?tab=analize")).toBe(true);
+    expect(routeMatches("/patients/[id]", "/patients")).toBe(false);
+    expect(routeMatches("/appointments", "/appointments/")).toBe(true);
+    expect(routeMatches("/reports/export/*", "/reports/export/cnas")).toBe(true);
+    expect(routeMatches("/reports/export/*", "/reports")).toBe(false);
+    expect(routeMatches("/account", "/accounts")).toBe(false);
   });
 });

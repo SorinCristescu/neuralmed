@@ -12,6 +12,8 @@ vi.mock("@/lib/docs/source", () => {
       url: "/documentatie/programari/confirmare",
       data: {
         title: "Confirmarea unei programări",
+        description: "Ce faceți când o programare neconfirmată începe în curând.",
+        routes: ["/appointments"],
         structuredData: {
           headings: [{ id: "pasi", content: "Pași" }],
           contents: [
@@ -21,7 +23,10 @@ vi.mock("@/lib/docs/source", () => {
         },
       },
     },
-    { url: "/documentatie/platforma/utilizatori", data: { title: "Utilizatori", structuredData: { headings: [], contents: [] } } },
+    {
+      url: "/documentatie/platforma/utilizatori",
+      data: { title: "Utilizatori", routes: ["/platform/users"], structuredData: { headings: [], contents: [] } },
+    },
   ];
   return {
     source: {
@@ -61,7 +66,7 @@ vi.mock("@/lib/docs/walkthroughs.generated", () => ({
   },
 }));
 
-const { readHelpPage, searchHelp, showHelpTour } = await import("@/features/assistant/server/tools.help");
+const { helpForScreen, readHelpPage, searchHelp, showHelpTour } = await import("@/features/assistant/server/tools.help");
 
 const doctor: PracticeContext = { practiceId: "p", memberId: "m", isAdmin: false, clinicalRole: "physician" };
 const owner: PracticeContext = { ...doctor, isAdmin: true };
@@ -78,6 +83,23 @@ describe("searchHelp", () => {
         },
       ],
     });
+  });
+});
+
+describe("helpForScreen", () => {
+  it("finds the pages that document the current screen, within the doctor's audience", async () => {
+    expect(await helpForScreen(doctor, { path: "/appointments?view=day" })).toEqual({
+      pages: [
+        {
+          slug: "programari/confirmare",
+          title: "Confirmarea unei programări",
+          description: "Ce faceți când o programare neconfirmată începe în curând.",
+          hasTour: true,
+        },
+      ],
+    });
+    expect(await helpForScreen(doctor, { path: "/platform/users" })).toEqual({ pages: [] });
+    expect(await helpForScreen(doctor, { path: "https://evil.example" })).toEqual({ pages: [] });
   });
 });
 
@@ -105,6 +127,7 @@ describe("showHelpTour", () => {
       kind: "tour",
       title: "Confirmarea unei programări",
       docsHref: "/documentatie/programari/confirmare",
+      doc: { slug: "programari/confirmare", index: 0 },
       steps: [
         { text: "Deschideți programarea.", target: "programare-neconfirmata", href: "/appointments" },
         { text: "Sunați pacientul." },
