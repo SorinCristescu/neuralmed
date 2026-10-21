@@ -4,8 +4,8 @@ import { NextResponse } from "next/server";
 import { getPlatformContext } from "@/lib/auth/platform-context";
 import { demoAppUrl, grantStaffDemoAccess } from "@/lib/demo/access";
 
-// Platform → "Cabinetul meu demo" and the superAdmin's Demo in the workspace
-// switcher (docs/plans/cabinet-demo.md §Step 8): marks the staff member's
+// The superAdmin's Demo in the workspace switcher (the header dropdown;
+// docs/plans/cabinet-demo.md §Step 8): marks the staff member's
 // Clerk user for a personal demo cabinet and opens the demo deployment.
 // The deployments share no Clerk session on *.vercel.app, so a 10-minute
 // sign-in ticket for the same user goes along, in the URL fragment, to

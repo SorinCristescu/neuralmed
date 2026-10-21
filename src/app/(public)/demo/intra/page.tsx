@@ -10,8 +10,9 @@ import { DEMO_PROSPECT_COOKIE } from "@/lib/demo/prospect-cookie";
 // Demo deployment: the way in from the real app. On *.vercel.app the two
 // deployments share no Clerk session, so the real app mints a 10-minute
 // sign-in ticket and sends it here in the URL fragment (never to a server):
-// /demo/acces/<token> for a prospect, /api/platform/open-demo for staff,
-// /api/demo/open for a cabinet member (who also passes the cabinet, `o`).
+// /demo/acces/<token> for a prospect, /api/platform/open-demo for the
+// superAdmin (Demo in the workspace switcher). `o`, when present, is the
+// cabinet to open.
 // Someone already signed in here is signed out first. A prospect's browser
 // (p=1) keeps a cookie, so once their access ends and Clerk signs them out,
 // the demo shows "access ended" instead of a sign-in form (src/proxy.ts).

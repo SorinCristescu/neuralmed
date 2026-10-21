@@ -24,8 +24,8 @@ export function DemoNoAccess() {
         <p className="font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">Mod demo</p>
         <h1 className="text-xl font-medium">Nu aveți încă un cabinet demo</h1>
         <p className="text-sm text-muted-foreground">
-          Cabinetul demo se deschide din aplicația NeuralMed, cu butonul „Deschide cabinetul demo”, după ce
-          alegeți cabinetul dumneavoastră. Dacă ați primit o invitație demo, folosiți linkul din e-mail.
+          Cabinetul demo se deschide cu linkul personal primit pe e-mail. Dacă nu aveți unul, cereți o
+          demonstrație din pagina Contact a NeuralMed.
         </p>
       </div>
     </main>
