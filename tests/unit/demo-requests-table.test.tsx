@@ -157,6 +157,28 @@ describe("DemoRequestsTable", () => {
     expect(within(dialog).getByRole("link", { name: "Scrie e-mailul" }).getAttribute("href")).toMatch(/^mailto:a%40x\.ro\?subject=Acces/);
   });
 
+  it("offers «Trimite oricum» when the e-mail already had 2 accesses, and sends on confirm", async () => {
+    actions.sendDemoAccess
+      .mockResolvedValueOnce({ ok: false, cap: true, message: "Adresa a primit deja 2 accesuri…" })
+      .mockResolvedValueOnce({
+        ok: true,
+        kind: "new",
+        link: "https://app.test/demo/acces/new.one",
+        expiresAt: "2026-11-04T10:00:00.000Z",
+        emailed: true,
+        email: { to: "a@x.ro", subject: "Acces", text: "Intrați aici" },
+      });
+    render(<DemoRequestsTable rows={rows} />);
+    fireEvent.click(screen.getByRole("button", { name: "Vezi cererea Cabinet Link" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Trimite acces demo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Trimite accesul" }));
+    const anyway = await screen.findByRole("button", { name: "Trimite oricum" });
+    fireEvent.click(anyway);
+    await waitFor(() => expect(within(dialog).getByText("https://app.test/demo/acces/new.one")).toBeTruthy());
+    expect(actions.sendDemoAccess).toHaveBeenLastCalledWith({ requestId: "1", override: true });
+  });
+
   it("marks an active access in the row and lets the team revoke it", async () => {
     actions.revokeDemoAccessAction.mockResolvedValue({ ok: true });
     const access = {

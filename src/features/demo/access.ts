@@ -58,13 +58,16 @@ export function decideIssue(input: {
   open: { lastSentAt: Date | null } | null;
   issuedInWindow: number;
   now: Date;
+  /** Staff chose to issue past the cap (Cereri demo → «Trimite oricum»).
+   *  It lifts the cap only: an open access is still re-sent, not doubled. */
+  override?: boolean;
 }): IssueDecision {
   const { open, issuedInWindow, now } = input;
   if (open) {
     const last = open.lastSentAt?.getTime() ?? 0;
     return now.getTime() - last < RESEND_GAP_MS ? { kind: "throttled" } : { kind: "resend" };
   }
-  if (issuedInWindow >= ACCESS_CAP) return { kind: "cap" };
+  if (issuedInWindow >= ACCESS_CAP && !input.override) return { kind: "cap" };
   return { kind: "new", expiresAt: new Date(now.getTime() + ACCESS_DAYS * DAY_MS) };
 }
 

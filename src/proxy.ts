@@ -2,7 +2,7 @@ import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { DEMO_PROSPECT_COOKIE } from "@/lib/demo/prospect-cookie";
-import { DEMO_BLOCKED_API, DEMO_BLOCKED_PAGES } from "@/lib/demo/blockedRoutes";
+import { DEMO_BLOCKED_API, DEMO_BLOCKED_PAGES, DEMO_REDIRECT_TO_MAIN, mainSiteUrl } from "@/lib/demo/blockedRoutes";
 
 // The (practice) route group is Clerk-org-protected (PRD § Repository
 // Structure: "/(practice)/** requires active org membership"). Route groups
@@ -61,6 +61,7 @@ const isKioskRoute = createRouteMatcher(["/kiosk(.*)"]);
 // practice app runs. The lists and the reasons live in src/lib/demo/blockedRoutes.ts.
 const isDemoBlockedPage = createRouteMatcher(DEMO_BLOCKED_PAGES);
 const isDemoBlockedApi = createRouteMatcher(DEMO_BLOCKED_API);
+const isDemoMainSitePage = createRouteMatcher(DEMO_REDIRECT_TO_MAIN);
 
 // Demo: the first page a visitor opens is the welcome page of Documentație
 // (docs/plans/documentatie-demo.md). Remembered per browser for a year.
@@ -82,6 +83,9 @@ export default clerkMiddleware(async (auth, req) => {
   if (process.env.DEMO_MODE === "1") {
     if (isDemoBlockedApi(req)) return new NextResponse(null, { status: 404 });
     if (isDemoBlockedPage(req)) return NextResponse.redirect(new URL("/dashboard", req.url));
+    if (isDemoMainSitePage(req)) {
+      return NextResponse.redirect(`${mainSiteUrl()}${req.nextUrl.pathname}${req.nextUrl.search}`);
+    }
   }
   // First: the kiosk never has a Clerk session, so it must not be protected.
   if (isKioskRoute(req)) return;

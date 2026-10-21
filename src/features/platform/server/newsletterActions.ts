@@ -5,6 +5,7 @@ import { count, gt } from "drizzle-orm";
 import { newsletterSchema, type NewsletterInput } from "@/features/platform/newsletterSchema";
 import { db1 } from "@/lib/db/tier1/client";
 import { newsletters } from "@/lib/db/tier1/schema";
+import { isDemo } from "@/lib/demo/mode";
 import { emitPlatformEvent } from "@/lib/platform/events";
 
 // PUBLIC action (the /contact newsletter form) → tier1.newsletters (0088).
@@ -12,6 +13,10 @@ import { emitPlatformEvent } from "@/lib/platform/events";
 // design, no IPs stored. Re-subscribing an existing address is a silent
 // success (and clears a prior opt-out).
 export async function subscribeNewsletter(input: NewsletterInput) {
+  // Demo deployment: its database is not the real list (see demoActions.ts).
+  if (isDemo()) {
+    return { ok: false as const, message: "Abonarea se face pe neuralmed.io/contact." };
+  }
   const parsed = newsletterSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, message: "Verificați adresa de email." };

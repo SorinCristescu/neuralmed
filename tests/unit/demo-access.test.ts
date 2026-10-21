@@ -72,6 +72,14 @@ describe("decideIssue", () => {
     expect(decideIssue({ open: null, issuedInWindow: 2, now: NOW })).toEqual({ kind: "cap" });
     expect(decideIssue({ open: null, issuedInWindow: 1, now: NOW }).kind).toBe("new");
   });
+
+  it("lets staff issue past the cap, but still re-sends an open access", () => {
+    expect(decideIssue({ open: null, issuedInWindow: 2, now: NOW, override: true })).toEqual({
+      kind: "new",
+      expiresAt: at(ACCESS_DAYS * day),
+    });
+    expect(decideIssue({ open, issuedInWindow: 3, now: NOW, override: true })).toEqual({ kind: "resend" });
+  });
 });
 
 describe("expiryAfterConfirm", () => {

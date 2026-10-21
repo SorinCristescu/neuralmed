@@ -28,6 +28,8 @@ import {
 } from "@/features/platform/demoSchema";
 import { platformCaps } from "@/lib/auth/platform-capabilities";
 import { getPlatformContext } from "@/lib/auth/platform-context";
+import { logPlatformAction } from "@/lib/db/audit/log";
+import { isDemo } from "@/lib/demo/mode";
 
 // Demo-booking actions (W5 — TASK-116). requestDemo is PUBLIC (the /demo
 // page): defense = strict schema, a honeypot field, and the flood guard —
@@ -51,7 +53,13 @@ const requestSchema = z.object({
   website: z.string().max(0).optional(),
 });
 
+// The demo deployment's database is not the real one: a request stored there
+// reaches nobody. /contact redirects to the real site; this is the backstop.
+const DEMO_SITE_REFUSAL =
+  "Cererea se trimite de pe neuralmed.io. Deschideți neuralmed.io/contact și trimiteți-o de acolo.";
+
 export async function requestDemo(input: z.infer<typeof requestSchema>) {
+  if (isDemo()) return { ok: false as const, message: DEMO_SITE_REFUSAL };
   const parsed = requestSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, message: "Verificați câmpurile formularului." };
@@ -131,12 +139,25 @@ export async function updateDemoBookingStatus(
 // issue the e-mail's access, or re-send the open one
 // (docs/plans/demo-lansare-si-linkuri.md). The link comes back so the team
 // can copy it when e-mail is not configured.
-export async function sendDemoAccess(input: { requestId: string }): Promise<IssueResult> {
-  if (!(await requireCampaignsCap())) return { ok: false, message: "Acces doar pentru marketing." };
-  const parsed = z.object({ requestId: z.uuid() }).safeParse(input);
+//
+// `override`: the e-mail already had 2 accesses in 90 days and a person
+// decided to give one more («Trimite oricum»). That decision is audited.
+export async function sendDemoAccess(input: { requestId: string; override?: boolean }): Promise<IssueResult> {
+  const ctx = await getPlatformContext();
+  if (!ctx || !platformCaps(ctx).campaigns) return { ok: false, message: "Acces doar pentru marketing." };
+  const parsed = z.object({ requestId: z.uuid(), override: z.boolean().optional() }).safeParse(input);
   if (!parsed.success) return { ok: false, message: "Date invalide." };
   try {
-    const result = await issueDemoAccess(parsed.data.requestId);
+    const override = parsed.data.override === true;
+    const result = await issueDemoAccess(parsed.data.requestId, new Date(), undefined, { override });
+    if (override && result.ok && result.kind === "new") {
+      await logPlatformAction({
+        actorClerkId: ctx.clerkUserId,
+        action: "demo_access.confirm",
+        resourceType: "demo_request",
+        resourceId: parsed.data.requestId,
+      });
+    }
     revalidatePath("/platform/databases");
     revalidatePath("/platform/campaigns");
     return result;

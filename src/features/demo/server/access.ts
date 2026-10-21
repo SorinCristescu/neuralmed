@@ -87,12 +87,18 @@ export type IssueResult =
       emailed: boolean;
       email: DemoAccessEmail;
     }
-  | { ok: false; message: string };
+  | {
+      ok: false;
+      message: string;
+      /** The e-mail hit the 2-in-90-days cap: staff may issue anyway. */
+      cap?: true;
+    };
 
 export async function issueDemoAccess(
   requestId: string,
   now = new Date(),
   sender: EmailSender = sendViaResend,
+  opts: { override?: boolean } = {},
 ): Promise<IssueResult> {
   const key = secret();
   if (!key) return { ok: false, message: "DEMO_ACCESS_SECRET nu este configurat." };
@@ -116,7 +122,7 @@ export async function issueDemoAccess(
       .where(
         and(eq(demoAccess.email, email), gt(demoAccess.createdAt, new Date(now.getTime() - CAP_WINDOW_DAYS * DAY_MS))),
       );
-    const decision = decideIssue({ open: open ?? null, issuedInWindow: Number(n), now });
+    const decision = decideIssue({ open: open ?? null, issuedInWindow: Number(n), now, override: opts.override });
     if (decision.kind !== "new") return { decision, row: open ?? null };
     const [row] = await tx
       .insert(demoAccess)
@@ -135,7 +141,8 @@ export async function issueDemoAccess(
   if (decided.decision.kind === "cap" || !decided.row) {
     return {
       ok: false,
-      message: `Adresa a primit deja 2 accesuri în ultimele ${CAP_WINDOW_DAYS} de zile. Decideți manual dacă îi mai dați unul.`,
+      message: `Adresa a primit deja 2 accesuri în ultimele ${CAP_WINDOW_DAYS} de zile. Decideți manual dacă îi mai dați unul (Baze de date → Cereri demo → «Trimite oricum»).`,
+      cap: true,
     };
   }
 

@@ -27,3 +27,14 @@ export const DEMO_BLOCKED_API = [
   "/api/webhooks/twilio/status(.*)",
   "/api/agent/(.*)",
 ];
+
+// Pages whose forms only work on the real site. On the demo deployment a
+// demo request or a newsletter sign-up lands in the DEMO database, where no
+// e-mail, automation or team notification ever runs — the visitor saw
+// «trimis» and nobody heard of it (2026-10-21). They open on the real site.
+export const DEMO_REDIRECT_TO_MAIN = ["/contact(.*)"];
+
+/** Where the real site lives, for the demo deployment's redirects. */
+export function mainSiteUrl(env: Record<string, string | undefined> = process.env): string {
+  return (env.MAIN_SITE_URL?.trim() || "https://neuralmed.io").replace(/\/$/, "");
+}

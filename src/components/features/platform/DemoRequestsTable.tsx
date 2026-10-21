@@ -477,15 +477,17 @@ function AccessActions({ r }: { r: DemoBookingRow }) {
   const router = useRouter();
   const [pending, setPending] = React.useState<"send" | "revoke" | null>(null);
   const [issued, setIssued] = React.useState<Extract<IssueResult, { ok: true }> | null>(null);
-  const [confirm, setConfirm] = React.useState<"send" | "revoke" | null>(null);
+  const [confirm, setConfirm] = React.useState<"send" | "revoke" | "override" | null>(null);
   const active = r.access?.state === "active";
 
-  async function send() {
+  async function send(override = false) {
     setPending("send");
     try {
-      const result = await sendDemoAccess({ requestId: r.id });
+      const result = await sendDemoAccess(override ? { requestId: r.id, override: true } : { requestId: r.id });
       if (!result.ok) {
-        notify.error(result.message);
+        // The 2-in-90-days cap: a person may still decide to give one more.
+        if (result.cap && !override) setConfirm("override");
+        else notify.error(result.message);
         return;
       }
       setIssued(result);
@@ -583,7 +585,8 @@ function AccessActions({ r }: { r: DemoBookingRow }) {
       />
       <NMConfirmDialog
         open={confirm === "send"}
-        onOpenChange={(open) => !open && setConfirm(null)}
+        // Closes only itself: a cap answer opens «Trimite oricum» meanwhile.
+        onOpenChange={(open) => !open && setConfirm((c) => (c === "send" ? null : c))}
         title={active ? "Retrimiteți linkul de acces?" : "Trimiteți accesul demo?"}
         description={
           <p>
@@ -595,7 +598,21 @@ function AccessActions({ r }: { r: DemoBookingRow }) {
         }
         confirmLabel={active ? "Retrimite linkul" : "Trimite accesul"}
         pendingLabel="Se trimite…"
-        onConfirm={send}
+        onConfirm={() => send()}
+      />
+      <NMConfirmDialog
+        open={confirm === "override"}
+        onOpenChange={(open) => !open && setConfirm(null)}
+        title="Trimiteți totuși accesul?"
+        description={
+          <p>
+            <strong className="text-foreground">{r.email}</strong> a primit deja 2 accesuri demo în ultimele 90 de
+            zile. Dacă îi dați încă unul, pleacă un link nou, valabil 14 zile. Decizia se înregistrează în jurnal.
+          </p>
+        }
+        confirmLabel="Trimite oricum"
+        pendingLabel="Se trimite…"
+        onConfirm={() => send(true)}
       />
     </>
   );

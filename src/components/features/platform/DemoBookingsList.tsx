@@ -46,7 +46,11 @@ export function DemoBookingsList({ initial }: { initial: DemoBookingRow[] }) {
     setBusy(true);
     try {
       const result = await sendDemoAccess({ requestId: id });
-      if (!result.ok) return void notify.error(result.message);
+      if (!result.ok) {
+        return void notify.error(
+          result.cap ? `${result.message} Puteți trimite oricum din Baze de date → Cereri demo.` : result.message,
+        );
+      }
       const until = new Date(result.expiresAt).toLocaleDateString("ro-RO");
       if (result.emailed) {
         notify.success(`Linkul de acces a fost trimis pe e-mail (valabil până pe ${until}).`);
