@@ -3,6 +3,7 @@ import { shapeOf, type NodeDef } from "@/features/workflows/registry";
 import { emailNode, notifyStaffNode } from "@/features/workflows/nodes/actions";
 import { httpRequestNode, slackMessageNode } from "@/features/workflows/nodes/connect";
 import { dbSelect } from "@/features/workflows/nodes/db-select";
+import { dbInsertNode, dbUpdateNode } from "@/features/workflows/nodes/db-write";
 import { demoAccessNode } from "@/features/workflows/nodes/demo-access";
 import { approvalNode, batchNode, subWorkflowNode, waitNode } from "@/features/workflows/nodes/flow";
 import {
@@ -27,6 +28,8 @@ export const NODES: NodeDef<unknown>[] = [
   triggerEvent,
   triggerWebhook,
   dbSelect,
+  dbUpdateNode,
+  dbInsertNode,
   filterNode,
   ifNode,
   switchNode,
