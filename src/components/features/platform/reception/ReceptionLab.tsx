@@ -164,21 +164,35 @@ export function ReceptionLab({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col border border-border-muted bg-card">
-      <div className="flex items-center justify-between gap-3 border-b border-border-muted px-4 py-3">
-        <p className="font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
-          {call
-            ? `Apel de test · ${call.phone} · ${callSource === "draft" ? "ciornă" : "versiunea activă"}`
-            : "Cabinet Test Recepție"}
-        </p>
-        <div className="flex items-center gap-2">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col border border-border-muted bg-card">
+      {/* Two rows so the header never outgrows the chat column: title and the
+          call buttons on top, the call options (wrapping) below. */}
+      <div className="grid gap-2 border-b border-border-muted px-4 py-3">
+        <div className="flex min-w-0 items-center justify-between gap-3">
+          <p className="min-w-0 truncate font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
+            {call
+              ? `Apel de test · ${call.phone} · ${callSource === "draft" ? "ciornă" : "versiunea activă"}`
+              : "Cabinet Test Recepție"}
+          </p>
+          <div className="flex shrink-0 gap-2">
+            {call && (
+              <NMButton size="sm" variant="ghost" onClick={end} disabled={busy}>
+                Încheie
+              </NMButton>
+            )}
+            <NMButton size="sm" onClick={start} disabled={busy}>
+              {call ? "Apel nou" : "Pornește apelul"}
+            </NMButton>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <label className="flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
             Sună
             <select
               aria-label="Cine sună"
               value={patient}
               onChange={(e) => setPatient(e.target.value as "new" | "known")}
-              className="border border-border-muted bg-background px-1 py-1 text-xs"
+              className="border border-border-muted bg-background px-1 py-1 text-xs normal-case"
             >
               <option value="new">pacient nou</option>
               <option value="known">pacient cunoscut</option>
@@ -190,20 +204,12 @@ export function ReceptionLab({
               aria-label="Configurația folosită"
               value={source}
               onChange={(e) => setSource(e.target.value as "active" | "draft")}
-              className="border border-border-muted bg-background px-1 py-1 text-xs"
+              className="border border-border-muted bg-background px-1 py-1 text-xs normal-case"
             >
               <option value="active">versiunea activă</option>
               <option value="draft">ciorna</option>
             </select>
           </label>
-          {call && (
-            <NMButton size="sm" variant="ghost" onClick={end} disabled={busy}>
-              Încheie apelul
-            </NMButton>
-          )}
-          <NMButton size="sm" onClick={start} disabled={busy}>
-            {call ? "Apel nou" : "Pornește un apel de test"}
-          </NMButton>
         </div>
       </div>
 
