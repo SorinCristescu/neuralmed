@@ -88,6 +88,18 @@ const TYPE_BADGE: Record<DemoType, string> = {
   onsite: "border-primary bg-primary text-primary-foreground",
 };
 
+// Every badge in the table, one size: type, signals and access read as one
+// family (same height, padding, type), only their colours differ.
+function Badge({ tone, children }: { tone: string; children: React.ReactNode }) {
+  return (
+    <span
+      className={`inline-flex h-5 items-center whitespace-nowrap border px-2 font-mono text-[10px] leading-none uppercase tracking-[0.04em] ${tone}`}
+    >
+      {children}
+    </span>
+  );
+}
+
 const HEADERS = ["Cabinet", "Tip demo", "Semnale", "Persoana de contact", "E-mail", "Telefon", "Oraș"];
 
 const statusLabel = (status: string) => STATUS_LABEL[status as (typeof STATUSES)[number]] ?? status;
@@ -97,11 +109,7 @@ const statusLabel = (status: string) => STATUS_LABEL[status as (typeof STATUSES)
 function TypeBadge({ type, withGets = false }: { type: DemoType; withGets?: boolean }) {
   return (
     <span className="grid justify-items-start gap-1">
-      <span
-        className={`inline-block whitespace-nowrap border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.04em] ${TYPE_BADGE[type]}`}
-      >
-        {DEMO_TYPE_LABEL[type]}
-      </span>
+      <Badge tone={TYPE_BADGE[type]}>{DEMO_TYPE_LABEL[type]}</Badge>
       {withGets && (
         <span className="whitespace-nowrap font-mono text-[10px] text-muted-foreground">{DEMO_TYPE_GETS[type]}</span>
       )}
@@ -124,9 +132,7 @@ function AccessBadge({ access }: { access: DemoAccessSummary | null }) {
   if (!access) return null;
   const tone = access.state === "active" ? "border-success text-success" : "border-border-muted text-faint";
   return (
-    <span className={`whitespace-nowrap border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.04em] ${tone}`}>
-      {access.state === "active" ? `Acces · ${fmtDay(access.expiresAt)}` : accessLabel(access)}
-    </span>
+    <Badge tone={tone}>{access.state === "active" ? `Acces · ${fmtDay(access.expiresAt)}` : accessLabel(access)}</Badge>
   );
 }
 
@@ -136,12 +142,10 @@ function SignalBadges({ signals, quiet = false }: { signals: DemoSignals | undef
   if (!signals?.repeated && !signals?.possibleDuplicate) {
     return quiet ? null : <span className="font-mono text-xs text-faint">—</span>;
   }
-  const badge =
-    "whitespace-nowrap border border-warning px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.04em] text-warning";
   return (
     <span className="grid justify-items-start gap-1">
-      {signals.repeated && <span className={badge}>Cerere repetată</span>}
-      {signals.possibleDuplicate && <span className={badge}>Posibil duplicat</span>}
+      {signals.repeated && <Badge tone="border-warning text-warning">Cerere repetată</Badge>}
+      {signals.possibleDuplicate && <Badge tone="border-warning text-warning">Posibil duplicat</Badge>}
     </span>
   );
 }
