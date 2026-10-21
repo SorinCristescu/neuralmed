@@ -21,6 +21,7 @@ const data = new Proxy(
 );
 vi.mock("@/features/workflows/server/workflows", () => data);
 vi.mock("@/features/workflows/server/credentials", () => data);
+vi.mock("@/features/workflows/server/approvals", () => data);
 
 const actions = await import("@/features/workflows/server/workflowActions");
 
@@ -49,6 +50,8 @@ const CALLS: [string, unknown[]][] = [
   ["deleteCredentialAction", [ID]],
   ["testCredentialAction", [ID]],
   ["getWebhookInfo", [ID, "n"]],
+  ["getApprovals", []],
+  ["decideApprovalAction", [{ id: ID, decision: "approved", message: null }]],
 ];
 
 beforeEach(() => {

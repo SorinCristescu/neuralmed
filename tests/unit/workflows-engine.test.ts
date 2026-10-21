@@ -62,7 +62,7 @@ function memoryStore() {
   return { store, steps };
 }
 
-const step = { run: vi.fn<StepLike["run"]>(async (_id, fn) => fn()) };
+const step = { run: vi.fn(async (_id: string, fn: () => Promise<unknown>) => fn()) as unknown as StepLike["run"] & ReturnType<typeof vi.fn> };
 
 const run = (graph: WorkflowGraph, mode: "live" | "test" = "live", store = memoryStore()) =>
   runGraph({

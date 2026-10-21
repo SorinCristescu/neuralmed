@@ -4,6 +4,7 @@ import { emailNode, notifyStaffNode } from "@/features/workflows/nodes/actions";
 import { httpRequestNode, slackMessageNode } from "@/features/workflows/nodes/connect";
 import { dbSelect } from "@/features/workflows/nodes/db-select";
 import { demoAccessNode } from "@/features/workflows/nodes/demo-access";
+import { approvalNode, batchNode, subWorkflowNode, waitNode } from "@/features/workflows/nodes/flow";
 import {
   dedupeNode,
   filterNode,
@@ -33,6 +34,10 @@ export const NODES: NodeDef<unknown>[] = [
   mergeNode,
   dedupeNode,
   sortLimitNode,
+  waitNode,
+  approvalNode,
+  subWorkflowNode,
+  batchNode,
   notifyStaffNode,
   emailNode,
   demoAccessNode,

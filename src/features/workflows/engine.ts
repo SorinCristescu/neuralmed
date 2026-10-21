@@ -1,7 +1,7 @@
 import { ConditionError } from "@/features/workflows/conditions";
 import { ExpressionError } from "@/features/workflows/expr";
 import { executionOrder, outputsOf, validateGraph } from "@/features/workflows/graph";
-import { createNodeContext, NodeError, shapeOf, type NodeDef } from "@/features/workflows/registry";
+import { createNodeContext, NodeError, shapeOf, type NodeDef, type Pause } from "@/features/workflows/registry";
 import { ERROR_PORT, type Item, type NodeResult, type WorkflowGraph } from "@/features/workflows/types";
 
 // The workflow runner (docs/plans/automatizari.md, step 8). Walks the graph
@@ -32,13 +32,50 @@ export type StepRecord = {
 export type EngineStore = {
   saveStep(step: StepRecord): Promise<void>;
   loadOutput(runId: string, nodeId: string): Promise<NodeResult | null>;
+  /** "waiting" while a flow-control node waits, "running" after. */
+  setStatus?(runId: string, status: "waiting" | "running"): Promise<void>;
+  /** Cancelled from Rulări while it waited: nothing after the wait runs. */
+  isCancelled?(runId: string): Promise<boolean>;
 };
 
 type Summary = { status: StepStatus; error?: string; stop?: boolean };
 
+/** Inngest's step tools, as far as the runner needs them. */
 export type StepLike = {
-  run(id: string, fn: () => Promise<Summary>): Promise<Summary>;
+  run<T>(id: string, fn: () => Promise<T>): Promise<T>;
+  sleepUntil?(id: string, until: string): Promise<void>;
+  /** Resolves with the matching event's data, or null on timeout. */
+  waitForEvent?(id: string, opts: { event: string; if: string; timeout: string }): Promise<unknown>;
+  /** Runs another workflow's run to its end and resolves with its result. */
+  invoke?(id: string, data: { runId: string; workflowId: string }, timeout: string): Promise<unknown>;
 };
+
+/** Waits as the pause says; resolves with what the node resumes on. */
+async function waitFor(step: StepLike, nodeId: string, pause: Pause): Promise<unknown> {
+  const id = `node:${nodeId}:wait`;
+  if (pause.kind === "sleep") {
+    if (!step.sleepUntil) throw new Error("This runner cannot wait.");
+    await step.sleepUntil(id, pause.until);
+    return { wokeAt: pause.until };
+  }
+  if (pause.kind === "event") {
+    if (!step.waitForEvent) throw new Error("This runner cannot wait for events.");
+    // The value is an id we generated (a uuid): safe inside the expression.
+    const value = pause.value.replace(/[^A-Za-z0-9-]/g, "");
+    const event = await step.waitForEvent(id, {
+      event: pause.event,
+      if: `async.data.${pause.field} == '${value}'`,
+      timeout: pause.timeout,
+    });
+    return event ? ((event as { data?: unknown }).data ?? event) : null;
+  }
+  if (!step.invoke) throw new Error("This runner cannot start other workflows.");
+  try {
+    return await step.invoke(id, { runId: pause.runId, workflowId: pause.workflowId }, pause.timeout);
+  } catch (e) {
+    return { status: "failed", error: e instanceof Error ? e.message : String(e) };
+  }
+}
 
 export type RunInput = {
   id: string;
@@ -91,7 +128,60 @@ export async function runGraph(args: {
     const items = isTrigger ? [] : Object.values(inputs).flat();
     const inputCounts = Object.fromEntries(Object.entries(inputs).map(([k, v]) => [k, v.length]));
 
-    const summary = await step.run(`node:${nodeId}`, async () => {
+    // Flow control: prepare the wait in its own step, then wait between
+    // steps. Test runs never wait.
+    let resumed: unknown = undefined;
+    if (def.pause && run.mode === "live" && (isTrigger || items.length > 0)) {
+      const prepared = await step.run(`node:${nodeId}:pause`, async () => {
+        const ctx = createNodeContext({
+          mode: run.mode,
+          runId: run.id,
+          workflowId: run.workflowId,
+          node,
+          def,
+          trigger: run.triggerData,
+          nodes: scopeNodes,
+          now: args.now(),
+        });
+        try {
+          const pause = await def.pause!(ctx, items);
+          if (pause) await store.setStatus?.(run.id, "waiting");
+          return { pause, error: null as string | null };
+        } catch (e) {
+          if (!isAuthorError(e)) throw e;
+          return { pause: null, error: e instanceof Error ? e.message : String(e) };
+        }
+      });
+      if (prepared.error) {
+        await step.run(`node:${nodeId}`, async () => {
+          const at = args.now();
+          await store.saveStep({
+            runId: run.id,
+            nodeId,
+            status: "failed",
+            input: inputCounts,
+            output: null,
+            itemCount: 0,
+            error: prepared.error,
+            startedAt: at,
+            finishedAt: new Date(),
+          });
+          return { status: "failed" as const };
+        });
+        return { status: "failed", error: prepared.error };
+      }
+      if (prepared.pause) {
+        resumed = await waitFor(step, nodeId, prepared.pause);
+        const cancelled = await step.run(`node:${nodeId}:resume`, async () => {
+          if (await store.isCancelled?.(run.id)) return true;
+          await store.setStatus?.(run.id, "running");
+          return false;
+        });
+        if (cancelled) return { status: "failed", error: "Rularea a fost anulată." };
+      }
+    }
+
+    const summary = await step.run(`node:${nodeId}`, async (): Promise<Summary> => {
       const startedAt = args.now();
       const save = (status: StepStatus, output: NodeResult | null, error: string | null) =>
         store.saveStep({
@@ -125,7 +215,7 @@ export async function runGraph(args: {
 
       let output: NodeResult;
       try {
-        output = await def.execute(ctx, items, inputs);
+        output = await def.execute(ctx, items, inputs, resumed);
         if (JSON.stringify(output).length > MAX_OUTPUT_BYTES) {
           throw new NodeError(`„${node.name}”: prea multe date într-un singur pas. Adăugați un filtru sau o limită.`);
         }

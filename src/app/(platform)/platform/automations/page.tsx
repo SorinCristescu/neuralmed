@@ -1,10 +1,12 @@
 import Link from "next/link";
 
+import { ApprovalsTab } from "@/components/features/platform/automations/ApprovalsTab";
 import { ConnectionsTab } from "@/components/features/platform/automations/ConnectionsTab";
 import { NewWorkflowButton } from "@/components/features/platform/automations/NewWorkflowButton";
 import { RunsTab } from "@/components/features/platform/automations/RunsTab";
 import { WorkflowRowActions } from "@/components/features/platform/automations/WorkflowRowActions";
 import { STATUS_LABEL } from "@/components/features/platform/automations/catalog";
+import { listPendingApprovals } from "@/features/workflows/server/approvals";
 import { listCredentials } from "@/features/workflows/server/credentials";
 import { listWorkflows } from "@/features/workflows/server/workflows";
 import { nextScheduled } from "@/features/workflows/server/scheduler";
@@ -29,7 +31,12 @@ function triggerLabel(t: { kind: string; config: unknown } | null): string {
 
 export default async function PlatformAutomationsPage() {
   await requirePlatformCap("workflows");
-  const [workflows, schedules, credentials] = await Promise.all([listWorkflows(), nextScheduled(), listCredentials()]);
+  const [workflows, schedules, credentials, approvals] = await Promise.all([
+    listWorkflows(),
+    nextScheduled(),
+    listCredentials(),
+    listPendingApprovals(),
+  ]);
   const nextRun = new Map(schedules.map((s) => [s.workflowId, s.nextRunAt]));
 
   return (
@@ -40,7 +47,7 @@ export default async function PlatformAutomationsPage() {
             <NMTabsList>
               <NMTabsTrigger value="workflows">Workflow-uri</NMTabsTrigger>
               <NMTabsTrigger value="runs">Rulări</NMTabsTrigger>
-              <NMTabsTrigger value="approvals">Aprobări</NMTabsTrigger>
+              <NMTabsTrigger value="approvals">Aprobări{approvals.length ? ` (${approvals.length})` : ""}</NMTabsTrigger>
               <NMTabsTrigger value="connections">Conexiuni</NMTabsTrigger>
             </NMTabsList>
             <NewWorkflowButton />
@@ -101,8 +108,8 @@ export default async function PlatformAutomationsPage() {
           <NMTabsContent value="runs" className="min-h-0 overflow-y-auto pt-6">
             <RunsTab workflows={workflows.map((w) => ({ id: w.id, name: w.name }))} />
           </NMTabsContent>
-          <NMTabsContent value="approvals" className="pt-6">
-            <p className="font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">Nicio aprobare în așteptare.</p>
+          <NMTabsContent value="approvals" className="min-h-0 overflow-y-auto pt-6">
+            <ApprovalsTab rows={approvals} />
           </NMTabsContent>
           <NMTabsContent value="connections" className="min-h-0 overflow-y-auto pt-6">
             <ConnectionsTab rows={credentials} />

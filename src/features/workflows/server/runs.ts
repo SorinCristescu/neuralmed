@@ -13,7 +13,7 @@ import { workflowRuns, workflowRunSteps, workflowVersions } from "@/lib/db/tier1
 
 export const RUN_REQUESTED = "workflow/run.requested";
 
-export type TriggerKind = "manual" | "schedule" | "event" | "webhook";
+export type TriggerKind = "manual" | "schedule" | "event" | "webhook" | "workflow";
 
 export async function startRun(input: {
   workflowId: string;
@@ -23,6 +23,10 @@ export async function startRun(input: {
   startedBy?: string;
   /** A published version, or the draft graph for a test run. */
   source: { versionId: string } | { draftGraph: WorkflowGraph };
+  /** The run that started this one (Lot, Sub-workflow). */
+  parentRunId?: string;
+  /** false: create the run row only; the caller starts it (step.invoke). */
+  enqueue?: boolean;
 }): Promise<string> {
   const [row] = await db1
     .insert(workflowRuns)
@@ -32,11 +36,13 @@ export async function startRun(input: {
       triggerKind: input.triggerKind,
       triggerData: input.triggerData ?? {},
       startedBy: input.startedBy ?? null,
+      parentRunId: input.parentRunId ?? null,
       ...("versionId" in input.source
         ? { versionId: input.source.versionId }
         : { draftGraph: input.source.draftGraph }),
     })
     .returning({ id: workflowRuns.id });
+  if (input.enqueue === false) return row.id;
   try {
     await inngest.send({ name: RUN_REQUESTED, data: { runId: row.id, workflowId: input.workflowId } });
   } catch (err) {
@@ -122,6 +128,16 @@ export async function finishRun(runId: string, result: RunResult): Promise<void>
 }
 
 export const dbStore: EngineStore = {
+  async setStatus(runId, status) {
+    await db1
+      .update(workflowRuns)
+      .set({ status })
+      .where(and(eq(workflowRuns.id, runId), sql`${workflowRuns.status} in ('running', 'waiting')`));
+  },
+  async isCancelled(runId) {
+    const [row] = await db1.select({ status: workflowRuns.status }).from(workflowRuns).where(eq(workflowRuns.id, runId)).limit(1);
+    return row?.status === "cancelled";
+  },
   async saveStep(s) {
     const values = {
       runId: s.runId,

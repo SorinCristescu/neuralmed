@@ -27,6 +27,7 @@ import {
 import { graphSchema, type WorkflowGraph } from "@/features/workflows/types";
 import { CREDENTIAL_TYPES, credentialNameSchema } from "@/features/workflows/credentials";
 import { webhookSigningSecret, webhookUrl } from "@/features/workflows/server/webhooks";
+import { decideApproval, listPendingApprovals } from "@/features/workflows/server/approvals";
 import {
   createCredential,
   deleteCredential,
@@ -324,4 +325,30 @@ export async function getWebhookInfo(workflowId: string, nodeId: string) {
   } catch {
     return { ok: false as const, message: "Webhook-urile nu sunt configurate pe server (WORKFLOW_SECRET)." };
   }
+}
+
+// ── Aprobări (step 15) ──────────────────────────────────────────────────
+
+export async function getApprovals() {
+  if (!(await requireWorkflows())) return null;
+  return listPendingApprovals();
+}
+
+const decisionSchema = z.object({
+  id: z.uuid(),
+  decision: z.enum(["approved", "rejected"]),
+  message: z.string().max(20_000).nullable(),
+});
+
+export async function decideApprovalAction(input: z.infer<typeof decisionSchema>) {
+  const actor = await requireWorkflows();
+  if (!actor) return FORBIDDEN;
+  const parsed = decisionSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  const res = await decideApproval(actor, parsed.data.id, parsed.data.decision, parsed.data.message);
+  if (res.ok) {
+    await audit(actor, "workflow_approval.write", "workflow_approval", parsed.data.id);
+    revalidatePath(PATH);
+  }
+  return res;
 }

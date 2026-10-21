@@ -92,11 +92,27 @@ export type NodeDef<P = Record<string, unknown>> = {
     register?(params: Record<string, unknown>, now: Date): { config?: Record<string, unknown>; nextRunAt?: Date };
   };
   /**
-   * items: everything that arrived, in input order. inputs: the same items
-   * per input port, for nodes with several inputs (Îmbină).
+   * Flow control (Așteaptă, Aprobare, Sub-workflow, step 15): what the run
+   * waits for BEFORE execute(). It runs in its own Inngest step; the wait
+   * itself happens between steps, so a run can wait for days without
+   * holding anything. Live runs only: a test run goes straight to execute()
+   * with `resumed` undefined.
    */
-  execute(ctx: NodeContext<P>, items: Item[], inputs: Record<string, Item[]>): Promise<NodeResult>;
+  pause?(ctx: NodeContext<P>, items: Item[]): Promise<Pause | null>;
+  /**
+   * items: everything that arrived, in input order. inputs: the same items
+   * per input port, for nodes with several inputs (Îmbină). resumed: what a
+   * pause() ended with — the event's data, the sub-run's result, or null
+   * when it timed out.
+   */
+  execute(ctx: NodeContext<P>, items: Item[], inputs: Record<string, Item[]>, resumed?: unknown): Promise<NodeResult>;
 };
+
+/** What a flow-control node waits for (see NodeDef.pause). */
+export type Pause =
+  | { kind: "sleep"; until: string }
+  | { kind: "event"; event: string; field: string; value: string; timeout: string }
+  | { kind: "invoke"; runId: string; workflowId: string; timeout: string };
 
 export function defineNode<P>(def: NodeDef<P>): NodeDef<P> {
   return def;

@@ -37,7 +37,18 @@ export const runWorkflow = inngest.createFunction(
     const result = await runGraph({
       run: loaded.run,
       graph: loaded.graph,
-      step: { run: (id, fn) => step.run(id, fn) },
+      step: {
+        // Inngest returns step results as JSON; everything the runner keeps
+        // across steps is JSON-safe by construction.
+        run: (id, fn) => step.run(id, fn) as never,
+        sleepUntil: async (id, until) => {
+          await step.sleepUntil(id, until);
+        },
+        waitForEvent: (id, opts) => step.waitForEvent(id, opts),
+        // Sub-workflow: the child run executes as its own invocation of
+        // this same function, and the parent resumes with its result.
+        invoke: (id, data, timeout) => step.invoke(id, { function: runWorkflow, data, timeout }),
+      },
       store: dbStore,
       getDef: getNode,
       now: () => new Date(started.startedAt),
