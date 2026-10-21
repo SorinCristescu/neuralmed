@@ -1,0 +1,177 @@
+import {
+  actionRow,
+  BODY,
+  brandedEmail,
+  C,
+  escapeHtml,
+  introRow,
+  LABEL,
+  MONO,
+  noteRow,
+  PAD,
+  SANS,
+} from "@/lib/email/branded";
+
+// The e-mail that asks a patient to fill in the forms before a visit
+// (docs/plans/formulare-pacient-e2e.md, Pas 2). One e-mail per appointment:
+// it lists what is owed, carries ONE button to /f/<key> and, for the visit
+// itself, a QR code the cabinet's tablet scans to open the same forms.
+// The reminder (T-24h) is the same message listing only what is left.
+//
+// It speaks for the CABINET (the patient knows the cabinet, not us), inside
+// the NeuralMed frame. CONTENT RULE (dispatch.ts): nothing clinical — form
+// names and the appointment time only, never a reason or a diagnosis.
+// Everything a person typed (patient, cabinet names) is escaped.
+
+export type InvitationForm = {
+  /** What the patient sees: «Consimțământ contact». */
+  title: string;
+  /** One line on what it covers, no clinical content. */
+  about?: string;
+};
+
+export type FormInvitationInput = {
+  practiceName: string;
+  patientName?: string | null;
+  /** Forms to fill in through the link, consents first. */
+  forms: InvitationForm[];
+  /** Forms that can only be signed at the cabinet (audio recording consent). */
+  inOffice?: InvitationForm[];
+  link: string;
+  appointmentAt?: Date | null;
+  expiresAt: Date;
+  /** The QR image: "cid:…" when sent, a data: URI in previews. Omitted → no QR block. */
+  qrSrc?: string;
+  /** "reminder": the T-24h nudge listing only what is left. */
+  variant?: "invitation" | "reminder";
+  assetBase?: string;
+};
+
+export type FormInvitationEmail = { subject: string; preheader: string; text: string; html: string };
+
+/** Content-ID of the inline QR attachment. */
+export const FORM_QR_CID = "formulare-qr";
+
+const TZ = "Europe/Bucharest";
+const fmtWhen = (d: Date) =>
+  `${d.toLocaleDateString("ro-RO", { weekday: "long", day: "numeric", month: "long", timeZone: TZ })}, ora ${d.toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit", timeZone: TZ })}`;
+const fmtDay = (d: Date) => d.toLocaleDateString("ro-RO", { day: "numeric", month: "long", timeZone: TZ });
+const fmtDate = (d: Date) => d.toLocaleDateString("ro-RO", { day: "numeric", month: "long", year: "numeric", timeZone: TZ });
+const formsWord = (n: number) => (n === 1 ? "un formular" : `${n} formulare`);
+
+export function formInvitationEmail(input: FormInvitationInput): FormInvitationEmail {
+  const practice = input.practiceName.trim();
+  const name = input.patientName?.trim() || null;
+  const reminder = input.variant === "reminder";
+  const forms = input.forms;
+  const inOffice = input.inOffice ?? [];
+  const when = input.appointmentAt ? fmtWhen(input.appointmentAt) : null;
+  const until = fmtDate(input.expiresAt);
+
+  const subject = reminder
+    ? `${practice}: mai aveți ${formsWord(forms.length)} de completat${input.appointmentAt ? ` înainte de ${fmtDay(input.appointmentAt)}` : ""}`
+    : `${practice}: formulare de completat înainte de ${input.appointmentAt ? `programarea din ${fmtDay(input.appointmentAt)}` : "consultație"}`;
+  const preheader = reminder
+    ? "Durează câteva minute. Le puteți completa de pe telefon sau la cabinet."
+    : "Durează câteva minute. Le puteți completa de pe telefon.";
+  const intro = reminder
+    ? `Mai aveți ${formsWord(forms.length)} de completat înainte de ${when ? `programarea de ${when}` : "consultație"} la ${practice}.`
+    : `${practice} vă roagă să completați câteva formulare înainte de ${when ? `programarea de ${when}` : "consultație"}. Durează câteva minute și ne ajută să vă primim mai repede.`;
+  const inOfficeLine = inOffice.length
+    ? `${inOffice.map((f) => f.title).join(", ")} se semnează la cabinet, înainte de consultație.`
+    : null;
+  const qrLine = "Dacă nu apucați, arătați codul QR din acest e-mail la recepție: tableta cabinetului îl scanează și deschide formularele.";
+
+  const text = [
+    name ? `Bună ziua, ${name},` : "Bună ziua,",
+    "",
+    intro,
+    "",
+    ...forms.map((f, i) => `${String(i + 1).padStart(2, "0")}. ${f.title}${f.about ? ` — ${f.about}` : ""}`),
+    "",
+    "Completați formularele aici:",
+    input.link,
+    `Link personal, valabil până pe ${until}.`,
+    ...(inOfficeLine ? ["", inOfficeLine] : []),
+    ...(input.qrSrc ? ["", qrLine] : []),
+    "",
+    "Cu stimă,",
+    practice,
+    "",
+    `Primiți acest e-mail pentru că aveți o programare la ${practice}. Linkul este personal: nu îl redirecționați.`,
+  ].join("\n");
+
+  return { subject, preheader, text, html: renderHtml({ ...input, practice, name, intro, until, inOfficeLine, qrLine, reminder }) };
+}
+
+function renderHtml(v: FormInvitationInput & {
+  practice: string;
+  name: string | null;
+  intro: string;
+  until: string;
+  inOfficeLine: string | null;
+  qrLine: string;
+  reminder: boolean;
+}): string {
+  const e = escapeHtml;
+  const link = e(v.link);
+
+  const items = v.forms
+    .map(
+      (f, i) => `
+                <tr>
+                  <td valign="top" style="${MONO}width:36px;padding:0 0 14px 0;font-size:12px;font-weight:500;letter-spacing:.04em;color:${C.primary};">${String(i + 1).padStart(2, "0")}</td>
+                  <td style="${BODY}padding:0 0 14px 0;"><strong style="font-weight:500;color:${C.foreground};">${e(f.title)}</strong>${f.about ? `<br><span style="color:${C.muted};">${e(f.about)}</span>` : ""}</td>
+                </tr>`,
+    )
+    .join("");
+
+  const qr = v.qrSrc
+    ? `
+        <tr>
+          <td style="${PAD}padding-top:32px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid ${C.borderMuted};border-collapse:collapse;">
+              <tr><td colspan="2" style="${LABEL}padding:10px 16px;background:${C.surface};border-bottom:1px solid ${C.borderMuted};">La cabinet</td></tr>
+              <tr>
+                <td valign="middle" style="padding:16px;width:152px;"><img src="${e(v.qrSrc)}" width="136" height="136" alt="Cod QR pentru formulare" style="display:block;border:0;"></td>
+                <td valign="middle" style="${BODY}padding:16px 16px 16px 0;">${e(v.qrLine)}</td>
+              </tr>
+            </table>
+          </td>
+        </tr>`
+    : "";
+
+  const rows = `${introRow({
+    eyebrow: v.reminder ? "Memento · formulare" : "Înainte de consultație",
+    title: v.name ? `Bună ziua, ${e(v.name)}` : "Bună ziua",
+    intro: e(v.intro),
+  })}
+        <tr>
+          <td style="${PAD}padding-bottom:8px;">
+            <p style="${LABEL}margin:0 0 16px 0;">${v.reminder ? "Ce mai rămâne" : "De completat"}</p>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${items}
+            </table>
+          </td>
+        </tr>${actionRow({ href: link, label: "Completează formularele", note: `Link personal · valabil până pe ${e(v.until)}`, top: 8 })}${
+          v.inOfficeLine ? noteRow(e(v.inOfficeLine), 24) : ""
+        }${qr}
+        <tr>
+          <td style="${PAD}padding-top:32px;padding-bottom:32px;">
+            <p style="${BODY}margin:0;">Cu stimă,<br><span style="${SANS}font-weight:600;color:${C.foreground};">${e(v.practice)}</span></p>
+          </td>
+        </tr>`;
+
+  return brandedEmail({
+    title: `Formulare · ${e(v.practice)}`,
+    preheader: v.reminder
+      ? "Durează câteva minute. Le puteți completa de pe telefon sau la cabinet."
+      : "Durează câteva minute. Le puteți completa de pe telefon.",
+    tag: e(v.practice),
+    rows,
+    assetBase: v.assetBase,
+    footer: [
+      `Butonul nu funcționează? <a href="${link}" target="_blank" style="color:${C.primary};text-decoration:underline;">Deschideți formularele de aici</a>.`,
+      `Primiți acest e-mail pentru că aveți o programare la ${e(v.practice)}. Linkul este personal: nu îl redirecționați. Mesaj trimis prin NeuralMed în numele cabinetului.`,
+    ],
+  });
+}

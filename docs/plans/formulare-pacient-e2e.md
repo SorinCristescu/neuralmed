@@ -147,6 +147,73 @@ Fiecare pas e livrabil separat, cu teste. Ordinea urmează prioritatea cerută: 
   - `submitIntake` închide asignarea potrivită, pentru vechile linkuri încă valabile.
 - Motorul nu mai supra-asignează (G6). „Pacient nou” înseamnă: fără vizite și fără programări efectuate anterior la cabinet, nu „fără cont”. R6 rămâne oprit cât timp nu există dată de reîmprospătare. R7 nu mai dublează consimțământul.
 
+### Pas 3b. Chestionarul standard de pre-consultație (Platformă → Șabloane, activ în toate cabinetele)
+
+**Cerința:** chestionarul completează direct fișa pacientului:
+- Date de identificare și asigurare;
+- Alergii;
+- Antecedente.
+
+**Ce există deja:**
+- Legăturile câmp → fișă (`record-targets.ts`) pentru sex, cetățenie, act, adresă, medic de familie, asigurat, casă, categorie și scutire.
+- Antecedentele: personale patologice, heredo-colaterale, chirurgicale, fiziologice, factori de risc, imunizări.
+- Medicația și suplimentele.
+- Alergiile, prin tipul de siguranță `allergy`.
+- Tot ce trimite pacientul intră ca **declarație neconfirmată** sau **propunere de modificare**. Medicul sau recepția confirmă din blocul „De la pacient”. Nimic nu devine automat dată confirmată, regulă din §10.3 pe care o păstrăm.
+
+**Ce lipsește și adaug:**
+- **Valabilitatea asigurării:** ținte noi `insurance.valid_from` și `insurance.valid_to`, câmp de tip dată. Tabelul `patient_insurance` are deja coloanele.
+- **Adresa structurată:** ținte separate pentru stradă și număr, localitate și județ. Fișa le are separat (`address_line`, `address_city`, `address_county`).
+- **Câmpuri condiționate:** `showWhen`, de exemplu „Casa”, „Categoria” și „Valabilitatea” apar și sunt obligatorii **doar dacă** „Sunteți asigurat?” = Da. Un câmp ascuns nu e obligatoriu. Schema nu are azi condiții; e o extensie mică, folosită de renderer, de validator (client și server) și de builder.
+- **Categoria de asigurat:** listă cu toate opțiunile din **nomenclatorul CNAS de categorii de asigurați**. Valoarea salvată e codul CNAS, ca să se potrivească cu verificarea în SIUI (`getInsured`).
+  - **Ce am verificat (2026-10-22).** Sursa e nomenclatorul SIUI oficial, `NomenclatoareMF_20261001.xml` (`<PersonCategories>`, 104 categorii), distribuit de CASMB (https://www.casmb.ro/casmb_nomenclatoare_siui).
+    - Codurile sunt **numerice**, de exemplu `3` = salariați, `1` = copil sub 18 ani, `314` = pensionari, `22` = femei însărcinate sau lăuze.
+    - Fiecare cod are un `personState` (SAL, PENS, COPIL, ELEV, GRAV, HAND, PNS, SOM, PLDIR…), plus `validFrom`, `validTo` și limite de vârstă.
+    - Codul `ANGAJAT` din simulator nu există.
+  - **Lista din formular:**
+    - doar categoriile **în vigoare**;
+    - **grupate pe `personState`**, cu etichete scurtate (textele oficiale sunt formulări juridice lungi);
+    - **se scot codurile expirate**: coasigurat 9 (din 2025-08-31), vechile coduri de pensionar 4, 5, 214 și altele (înlocuite de 314 și 315), PNS 23, codurile Ucraina 425 și 426.
+  - **Datele intră în repo** ca nomenclator versionat (cod, `personState`, etichetă oficială, etichetă scurtă, valabilitate), cu sursa și data fișierului. Așa îl putem actualiza când CNAS publică altul.
+  - **De verificat la integrarea SIUI:** că `category@code` din `getInsured` este codul numeric, nu `personState`. Formularul salvează oricum codul numeric.
+  - Lista extrasă se află în scratchpad: `nom/pc.txt`.
+  - Contextul legal e în nota CNAS despre Legea 141/2025 și în Legea 95/2006, art. 224–225.
+
+**Conținutul chestionarului** (* = obligatoriu):
+
+1. **Motivul vizitei***.
+2. **Date de identificare:**
+   - Sex* (Masculin / Feminin);
+   - Cetățenie* (listă, implicit „Română”);
+   - Tip act de identitate* (CI / Pașaport / Alt document);
+   - Serie și număr*;
+   - Adresă: stradă și număr*, localitate*, județ* (listă);
+   - Medic de familie.
+3. **Asigurare:**
+   - Sunteți asigurat?* (Da / Nu);
+   - dacă Da: Casa de asigurări* (listă CJAS), Categorie* (nomenclator CNAS), Valabil de la* și până la*;
+   - Scutire de coplată (opțional).
+4. **Alergii:**
+   - Aveți alergii cunoscute?* (Da / Nu / Nu știu);
+   - dacă Da: lista de alergeni (tipul `allergy`), cu reacția.
+5. **Antecedente:**
+   - personale patologice (catalog);
+   - heredo-colaterale (catalog);
+   - intervenții chirurgicale;
+   - factori de risc (catalog);
+   - imunizări;
+   - antecedente fiziologice.
+6. **Medicație curentă și suplimente.**
+
+**Activ în toate cabinetele:**
+- Șablonul de platformă primește un câmp nou, `applies_to_all` (migrare mică). Când e bifat, fiecare cabinet care nu are propria variantă primește automat o copie **publicată**:
+  - la bifare;
+  - la crearea unui cabinet nou;
+  - la fiecare versiune nouă publicată de platformă.
+- Un cabinet care și-a modificat varianta nu e suprascris. Vede doar „Există o versiune nouă a platformei” și o poate prelua.
+- Chestionarul cabinetului (pre-consultația specifică) rămâne posibil: tipul de vizită poate indica alt chestionar. Cel standard e implicit.
+- Chestionarul înlocuiește `intake_generic` ca formular de prima vizită.
+
 ### Pas 4. Baza de date și profilul
 
 - **Consimțământul dat la recepție închide asignarea** (G3):
@@ -295,6 +362,7 @@ Fiecare pas: teste unitare și de izolare, `tsc`, lint, commit pe main, deploy p
 1. Pas 1, validarea.
 2. Pas 2, emailurile: întâi previzualizare, apoi conectare după aprobarea ta.
 3. Pas 3, ecranele și sistemele unificate.
+   - Pas 3b, chestionarul standard: întâi nomenclatorul CNAS și câmpurile condiționate, apoi șablonul de platformă activ în toate cabinetele.
 4. Pas 4, datele și profilul.
 5. Pas 5, vizita.
 6. Pas 6, chioșcul și codul QR.
