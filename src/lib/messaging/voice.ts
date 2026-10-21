@@ -31,33 +31,36 @@ const escapeXml = (text: string): string =>
 
 // The relay's WS endpoint is a PUBLIC hostname (a tunnel in dev, a host in
 // prod) and Twilio cannot set headers on a Media Stream, so the only place a
-// credential fits is the URL. VOICE_STREAM_SECRET is appended here and
-// checked by the relay on upgrade (authorizeStreamRequest) — one env var,
-// one source of truth, so the URL can never be published without it.
+// credential fits is the URL — and only its PATH: <Stream url> does not
+// support query strings (Twilio drops them; a ?k= secret never reached the
+// relay and live calls failed with error 31920). VOICE_STREAM_SECRET is
+// appended as the last path segment here and checked by the relay on
+// upgrade (authorizeStreamRequest) — one env var, one source of truth.
 export function voiceStreamUrl(): string | null {
   const base = process.env.VOICE_STREAM_URL;
   if (!base) return null;
   const secret = process.env.VOICE_STREAM_SECRET;
   if (!secret) return base;
-  return `${base}${base.includes("?") ? "&" : "?"}k=${encodeURIComponent(secret)}`;
+  return `${base.replace(/\/+$/, "")}/${encodeURIComponent(secret)}`;
 }
 
-// Relay side of the same contract: does this upgrade request carry the
-// secret? FAILS CLOSED — an unset secret refuses every connection rather
-// than leaving the relay open to anyone who finds the hostname (the same
-// rule /api/voice/turn applies to VOICE_RELAY_SECRET).
+// Relay side of the same contract: is the upgrade request for
+// /stream/<secret>? FAILS CLOSED — an unset secret refuses every connection
+// rather than leaving the relay open to anyone who finds the hostname (the
+// same rule /api/voice/turn applies to VOICE_RELAY_SECRET).
 export function authorizeStreamRequest(requestUrl: string | undefined): boolean {
   const secret = process.env.VOICE_STREAM_SECRET;
   if (!secret) return false;
   if (!requestUrl) return false;
-  // `ws` gives a path-only URL; the base is irrelevant, only the query is read.
-  let provided: string | null = null;
+  // `ws` gives a path-only URL; the base is irrelevant, only the path is read.
+  let provided: string;
   try {
-    provided = new URL(requestUrl, "http://relay.invalid").searchParams.get("k");
+    const match = /^\/stream\/([^/]+)$/.exec(new URL(requestUrl, "http://relay.invalid").pathname);
+    if (!match) return false;
+    provided = decodeURIComponent(match[1]);
   } catch {
     return false;
   }
-  if (!provided) return false;
   const a = Buffer.from(provided);
   const b = Buffer.from(secret);
   // timingSafeEqual throws on length mismatch; compare lengths first.

@@ -55,9 +55,10 @@ const httpServer = createServer((req, res) => {
 // otherwise anyone who finds the hostname can open a stream and spend the
 // practice's STT/TTS/model budget. Fails closed when VOICE_STREAM_SECRET is
 // unset: refusing calls is recoverable, an open relay is not.
+// No `path` option: ws matches it exactly, and the secret is the path segment
+// after /stream (authorizeStreamRequest checks both).
 const wss = new WebSocketServer({
   server: httpServer,
-  path: "/stream",
   verifyClient: ({ req }, done) => {
     if (authorizeStreamRequest(req.url)) return done(true);
     console.warn("[voice-relay] refused stream upgrade: bad or missing secret");

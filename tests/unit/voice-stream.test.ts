@@ -19,26 +19,38 @@ describe("stream secret", () => {
     process.env = { ...env };
   });
 
-  it("appends the secret to the stream URL, escaped", () => {
+  // Twilio's <Stream url> does not support query strings (docs: "pass
+  // custom key value pairs with <Parameter>"): a ?k= secret never reached the
+  // relay and every live call failed with error 31920. The secret rides in
+  // the PATH, which Twilio keeps.
+  it("puts the secret in the stream URL path, escaped, never in a query", () => {
     process.env.VOICE_STREAM_URL = "wss://relay.example/stream";
     process.env.VOICE_STREAM_SECRET = "s3cret/value";
-    expect(voiceStreamUrl()).toBe("wss://relay.example/stream?k=s3cret%2Fvalue");
-    process.env.VOICE_STREAM_URL = "wss://relay.example/stream?x=1";
-    expect(voiceStreamUrl()).toContain("?x=1&k=");
+    expect(voiceStreamUrl()).toBe("wss://relay.example/stream/s3cret%2Fvalue");
+    process.env.VOICE_STREAM_URL = "wss://relay.example/stream/";
+    expect(voiceStreamUrl()).toBe("wss://relay.example/stream/s3cret%2Fvalue");
+    expect(voiceStreamUrl()).not.toContain("?");
   });
 
-  it("accepts only the exact secret", () => {
+  it("accepts only the exact secret, on the stream path", () => {
     process.env.VOICE_STREAM_SECRET = "abcdef";
-    expect(authorizeStreamRequest("/stream?k=abcdef")).toBe(true);
-    expect(authorizeStreamRequest("/stream?k=abcde")).toBe(false);
-    expect(authorizeStreamRequest("/stream?k=abcdeg")).toBe(false);
+    expect(authorizeStreamRequest("/stream/abcdef")).toBe(true);
+    expect(authorizeStreamRequest("/stream/abcde")).toBe(false);
+    expect(authorizeStreamRequest("/stream/abcdeg")).toBe(false);
+    expect(authorizeStreamRequest("/stream/abcdef/extra")).toBe(false);
+    expect(authorizeStreamRequest("/other/abcdef")).toBe(false);
     expect(authorizeStreamRequest("/stream")).toBe(false);
     expect(authorizeStreamRequest(undefined)).toBe(false);
   });
 
+  it("decodes an escaped secret from the path", () => {
+    process.env.VOICE_STREAM_SECRET = "s3cret/value";
+    expect(authorizeStreamRequest("/stream/s3cret%2Fvalue")).toBe(true);
+  });
+
   it("fails closed when no secret is configured", () => {
     delete process.env.VOICE_STREAM_SECRET;
-    expect(authorizeStreamRequest("/stream?k=anything")).toBe(false);
+    expect(authorizeStreamRequest("/stream/anything")).toBe(false);
   });
 });
 
