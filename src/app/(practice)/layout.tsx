@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
 
 import { BreadcrumbTabProvider } from "@/components/features/nav/breadcrumb-tabs";
@@ -19,7 +20,7 @@ import { getPracticeContext } from "@/lib/auth/context";
 import { isSuperAdmin } from "@/lib/auth/platform-capabilities";
 import { DemoIdentityProvider } from "@/components/features/demo/DemoIdentity";
 import { DemoNoAccess, DemoPreparing } from "@/components/features/demo/DemoScreens";
-import { DemoAccessError, DemoPreparingError } from "@/lib/demo/cabinet";
+import { DemoAccessError, DemoPreparingError, demoAccessEnded } from "@/lib/demo/cabinet";
 import { isDemo } from "@/lib/demo/mode";
 import { getDemoIdentity } from "@/lib/demo/identity";
 
@@ -62,7 +63,12 @@ export default async function PracticeLayout({
     ctx = await getPracticeContext();
   } catch (err) {
     if (err instanceof DemoPreparingError) return <DemoPreparing />;
-    if (err instanceof DemoAccessError) return <DemoNoAccess />;
+    if (err instanceof DemoAccessError) {
+      // A prospect whose link expired or was revoked: the page that says so
+      // and how to ask for a new one.
+      if (await demoAccessEnded()) redirect("/demo/oprit?motiv=ended");
+      return <DemoNoAccess />;
+    }
     throw err;
   }
   // Demo deployment: the persona and the demo cabinet stand in for the Clerk

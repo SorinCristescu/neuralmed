@@ -63,6 +63,25 @@ const demoAccessFor = cache(async (userId: string): Promise<DemoAccess | null> =
   return access;
 });
 
+/**
+ * True when the signed-in visitor WAS a demo prospect whose access has ended:
+ * their Clerk user was deleted (revoked, or swept after expiry) or their
+ * prospect access is past its date. They get the "access ended" page with
+ * the way to ask for a new link, instead of the generic no-access screen.
+ */
+export async function demoAccessEnded(): Promise<boolean> {
+  const { userId } = await auth({ treatPendingAsSignedOut: false });
+  if (!userId || isSuperAdmin(userId)) return false;
+  const clerk = await clerkClient();
+  try {
+    const user = await clerk.users.getUser(userId);
+    const access = (user.publicMetadata as { demoAccess?: DemoAccess } | undefined)?.demoAccess;
+    return access?.kind === "prospect" && !!access.expiresAt && new Date(access.expiresAt).getTime() < Date.now();
+  } catch (err) {
+    return (err as { status?: number }).status === 404;
+  }
+}
+
 /** The owner key of the caller's demo cabinet, or null when they have none. */
 export async function demoOwnerKey(): Promise<{ key: string; label: string } | null> {
   const { userId, orgId } = await auth();

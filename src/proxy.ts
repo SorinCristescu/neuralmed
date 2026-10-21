@@ -1,6 +1,8 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { DEMO_PROSPECT_COOKIE } from "@/lib/demo/prospect-cookie";
+
 // The (practice) route group is Clerk-org-protected (PRD § Repository
 // Structure: "/(practice)/** requires active org membership"). Route groups
 // don't appear in URLs, so protection is by path; src/app/(practice)/layout.tsx
@@ -120,7 +122,14 @@ export default clerkMiddleware(async (auth, req) => {
     const { isAuthenticated, orgId, redirectToSignIn } = await auth({
       treatPendingAsSignedOut: false,
     });
-    if (!isAuthenticated) return redirectToSignIn();
+    if (!isAuthenticated) {
+      // Demo: a prospect's browser whose access ended (their Clerk user is
+      // gone) gets the page that says so, not a sign-in form.
+      if (process.env.DEMO_MODE === "1" && req.cookies.get(DEMO_PROSPECT_COOKIE)) {
+        return NextResponse.redirect(new URL("/demo/oprit?motiv=ended", req.url));
+      }
+      return redirectToSignIn();
+    }
     // Signed in but no active practice: only /dashboard is reachable —
     // it hosts the organization selection/creation flow.
     // Demo deployment: staff and prospects have a personal demo cabinet and

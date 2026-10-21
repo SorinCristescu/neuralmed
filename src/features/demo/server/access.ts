@@ -215,7 +215,8 @@ export async function openDemoAccess(token: string, now = new Date()): Promise<O
     .where(eq(demoAccess.id, row.id));
 
   const ticket = await clerk.signInTokens.createSignInToken({ userId, expiresInSeconds: 600 });
-  return { ok: true, redirectTo: `${demo}/demo/intra#t=${encodeURIComponent(ticket.token)}` };
+  // p=1 marks the browser as a prospect's (src/app/(public)/demo/intra).
+  return { ok: true, redirectTo: `${demo}/demo/intra#t=${encodeURIComponent(ticket.token)}&p=1` };
 }
 
 // --------------------------------------------------------- extend/revoke ---
