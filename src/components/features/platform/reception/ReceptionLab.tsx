@@ -22,6 +22,9 @@ import { notify } from "@/lib/toast";
 // relay's filler before it), how long it took, and — expandable — the model
 // calls, tools and guardrails behind it.
 
+// The lab is a dense tool: smaller controls than the app's default forms.
+const COMPACT_BUTTON = "px-3 py-1.5 text-[11px]";
+
 export type LabTurnView =
   | { role: "patient"; text: string }
   | {
@@ -176,11 +179,11 @@ export function ReceptionLab({
           </p>
           <div className="flex shrink-0 gap-2">
             {call && (
-              <NMButton size="sm" variant="ghost" onClick={end} disabled={busy}>
+              <NMButton size="sm" className={COMPACT_BUTTON} variant="ghost" onClick={end} disabled={busy}>
                 Încheie
               </NMButton>
             )}
-            <NMButton size="sm" onClick={start} disabled={busy}>
+            <NMButton size="sm" className={COMPACT_BUTTON} onClick={start} disabled={busy}>
               {call ? "Apel nou" : "Pornește apelul"}
             </NMButton>
           </div>
@@ -192,7 +195,7 @@ export function ReceptionLab({
               aria-label="Cine sună"
               value={patient}
               onChange={(e) => setPatient(e.target.value as "new" | "known")}
-              className="border border-border-muted bg-background px-1 py-1 text-xs normal-case"
+              className="border border-border-muted bg-background px-1 py-0.5 text-[11px] normal-case"
             >
               <option value="new">pacient nou</option>
               <option value="known">pacient cunoscut</option>
@@ -204,7 +207,7 @@ export function ReceptionLab({
               aria-label="Configurația folosită"
               value={source}
               onChange={(e) => setSource(e.target.value as "active" | "draft")}
-              className="border border-border-muted bg-background px-1 py-1 text-xs normal-case"
+              className="border border-border-muted bg-background px-1 py-0.5 text-[11px] normal-case"
             >
               <option value="active">versiunea activă</option>
               <option value="draft">ciorna</option>
@@ -237,10 +240,10 @@ export function ReceptionLab({
               întâmplat.
             </p>
             <div className="flex gap-2">
-              <NMButton size="sm" variant="ghost" onClick={() => transferOutcome(true)}>
+              <NMButton size="sm" className={COMPACT_BUTTON} variant="ghost" onClick={() => transferOutcome(true)}>
                 A răspuns
               </NMButton>
-              <NMButton size="sm" onClick={() => transferOutcome(false)}>
+              <NMButton size="sm" className={COMPACT_BUTTON} onClick={() => transferOutcome(false)}>
                 Nu a răspuns
               </NMButton>
             </div>
@@ -256,6 +259,7 @@ export function ReceptionLab({
 
       <form onSubmit={send} className="flex gap-2 border-t border-border-muted p-3">
         <NMInput
+          className="px-2 py-1.5 text-xs"
           aria-label="Ce spune pacientul"
           placeholder={call ? "Ce spune pacientul…" : "Porniți întâi un apel de test"}
           value={text}
