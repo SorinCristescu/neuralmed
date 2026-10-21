@@ -130,11 +130,13 @@ export async function issueDemoAccess(
     demoType: request.demoType as DemoType,
     link,
     expiresAt: row.expiresAt,
+    message: request.message,
+    assetBase: appBase(),
   });
 
   let emailed = false;
   if (decided.decision.kind !== "throttled") {
-    emailed = await sender({ to: email, subject: message.subject, text: message.text }).catch(() => false);
+    emailed = await sender({ to: email, subject: message.subject, text: message.text, html: message.html }).catch(() => false);
     if (emailed) {
       await db1
         .update(demoAccess)
