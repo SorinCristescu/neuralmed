@@ -162,6 +162,30 @@ export async function setWorkflowStatus(actor: string, id: string, status: "acti
   return true;
 }
 
+// Deletes a workflow with its versions, triggers and run history (FK
+// cascades). Refused while a run is running, waiting, or freshly queued:
+// that run would lose its workflow mid-way. A run queued long ago never
+// reached the job runner and blocks nothing.
+const STALE_QUEUED_MS = 5 * 60_000;
+
+export async function deleteWorkflow(id: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  const staleBefore = new Date(Date.now() - STALE_QUEUED_MS).toISOString();
+  const [busy] = await db1
+    .select({ n: count() })
+    .from(workflowRuns)
+    .where(
+      and(
+        eq(workflowRuns.workflowId, id),
+        sql`(${workflowRuns.status} in ('running', 'waiting') or (${workflowRuns.status} = 'queued' and ${workflowRuns.createdAt} > ${staleBefore}::timestamptz))`,
+      ),
+    );
+  if (Number(busy?.n ?? 0) > 0) {
+    return { ok: false, message: "Workflow-ul are o rulare în curs. Anulați-o din Rulări, apoi ștergeți." };
+  }
+  const deleted = await db1.delete(workflows).where(eq(workflows.id, id)).returning({ id: workflows.id });
+  return deleted.length ? { ok: true } : { ok: false, message: "Workflow-ul nu există." };
+}
+
 export async function listVersions(id: string) {
   return db1
     .select({

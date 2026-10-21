@@ -9,6 +9,7 @@ import { SOURCES } from "@/features/workflows/sources";
 import {
   cancelRun,
   createWorkflow,
+  deleteWorkflow,
   getRun,
   getWorkflow,
   listRuns,
@@ -136,8 +137,29 @@ export async function runWorkflowNow(id: string, mode: "live" | "test") {
   const actor = await requireWorkflows();
   if (!actor) return FORBIDDEN;
   if (!uuid.safeParse(id).success || !["live", "test"].includes(mode)) return INVALID;
-  const res = await runNow(actor, id, mode);
+  let res: Awaited<ReturnType<typeof runNow>>;
+  try {
+    res = await runNow(actor, id, mode);
+  } catch (err) {
+    // RunNotStartedError (server/runs.ts), matched by name: importing runs.ts
+    // here would pull the job runner into every action.
+    if (!(err instanceof Error && err.name === "RunNotStartedError")) throw err;
+    return { ok: false as const, message: "Rularea nu a pornit: serviciul de execuție nu a răspuns. Încercați din nou." };
+  }
   if (res.ok) await audit(actor, "workflow_run.write", "workflow_run", res.runId);
+  return res;
+}
+
+// Workflow-uri → the bin on a row (after a confirmation).
+export async function deleteWorkflowAction(id: string) {
+  const actor = await requireWorkflows();
+  if (!actor) return FORBIDDEN;
+  if (!uuid.safeParse(id).success) return INVALID;
+  const res = await deleteWorkflow(id);
+  if (res.ok) {
+    await audit(actor, "workflow.delete", "workflow", id);
+    revalidatePath(PATH);
+  }
   return res;
 }
 

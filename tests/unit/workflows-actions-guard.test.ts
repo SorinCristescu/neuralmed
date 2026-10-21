@@ -41,6 +41,7 @@ const CALLS: [string, unknown[]][] = [
   ["retryRunAction", [ID]],
   ["testNodeAction", [ID, "n", []]],
   ["getNodeCatalog", []],
+  ["deleteWorkflowAction", [ID]],
 ];
 
 beforeEach(() => {

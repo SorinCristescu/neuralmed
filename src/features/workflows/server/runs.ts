@@ -37,8 +37,26 @@ export async function startRun(input: {
         : { draftGraph: input.source.draftGraph }),
     })
     .returning({ id: workflowRuns.id });
-  await inngest.send({ name: RUN_REQUESTED, data: { runId: row.id, workflowId: input.workflowId } });
+  try {
+    await inngest.send({ name: RUN_REQUESTED, data: { runId: row.id, workflowId: input.workflowId } });
+  } catch (err) {
+    // The run never reached the job runner: say so on the run, not just in
+    // the server log, and let the caller show it.
+    await db1
+      .update(workflowRuns)
+      .set({ status: "failed", error: "Rularea nu a pornit: serviciul de execuție nu a răspuns.", finishedAt: new Date() })
+      .where(eq(workflowRuns.id, row.id));
+    throw new RunNotStartedError(err);
+  }
   return row.id;
+}
+
+/** inngest.send failed: the run row exists, marked failed. */
+export class RunNotStartedError extends Error {
+  constructor(cause: unknown) {
+    super("Workflow run could not be queued", { cause });
+    this.name = "RunNotStartedError";
+  }
 }
 
 export type LoadedRun = {
