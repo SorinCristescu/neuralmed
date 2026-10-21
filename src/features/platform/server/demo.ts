@@ -2,7 +2,11 @@ import "server-only";
 
 import { and, count, desc, eq, gt } from "drizzle-orm";
 
-import { latestDemoAccessByEmail, type DemoAccessSummary } from "@/features/demo/server/access";
+import {
+  latestDemoAccessByEmail,
+  revokeOpenAccessForEmail,
+  type DemoAccessSummary,
+} from "@/features/demo/server/access";
 import type { DemoSlot, DemoType } from "@/features/platform/demoSchema";
 import { notifyPlatformStaff } from "@/features/platform/server/staffNotify";
 import { db1 } from "@/lib/db/tier1/client";
@@ -131,4 +135,19 @@ export async function setDemoBookingStatus(
   status: "new" | "confirmed" | "done" | "cancelled",
 ): Promise<void> {
   await db1.update(demoRequests).set({ status }).where(eq(demoRequests.id, id));
+}
+
+// Cereri demo → the bin on a row: the request goes from the database and the
+// e-mail's open demo access is revoked with it (its Clerk user too). The
+// access row stays, revoked, so the 2-per-90-days limit still counts it.
+export async function deleteDemoRequest(id: string): Promise<boolean> {
+  const [request] = await db1
+    .select({ email: demoRequests.email })
+    .from(demoRequests)
+    .where(eq(demoRequests.id, id))
+    .limit(1);
+  if (!request) return false;
+  await revokeOpenAccessForEmail(request.email);
+  await db1.delete(demoRequests).where(eq(demoRequests.id, id));
+  return true;
 }

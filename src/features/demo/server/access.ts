@@ -261,6 +261,18 @@ export async function revokeDemoAccess(accessId: string, now = new Date()): Prom
   return true;
 }
 
+/** Revokes the e-mail's open access, if it has one. */
+export async function revokeOpenAccessForEmail(email: string, now = new Date()): Promise<boolean> {
+  const [open] = await db1
+    .select({ id: demoAccess.id })
+    .from(demoAccess)
+    .where(
+      and(eq(demoAccess.email, email.trim().toLowerCase()), isNull(demoAccess.revokedAt), gt(demoAccess.expiresAt, now)),
+    )
+    .limit(1);
+  return open ? revokeDemoAccess(open.id, now) : false;
+}
+
 // ----------------------------------------------------------------- sweep ---
 
 // Daily (Inngest demo-access-expiry): every access that has ended and still

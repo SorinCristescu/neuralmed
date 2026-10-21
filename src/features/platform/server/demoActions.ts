@@ -11,6 +11,7 @@ import {
 } from "@/features/demo/server/access";
 import {
   createDemoBooking,
+  deleteDemoRequest,
   demoFloodCheck,
   listDemoBookings,
   setDemoBookingStatus,
@@ -156,4 +157,18 @@ export async function revokeDemoAccessAction(input: { accessId: string }) {
   const revoked = await revokeDemoAccess(parsed.data.accessId);
   revalidatePath("/platform/databases");
   return revoked ? { ok: true as const } : { ok: false as const, message: "Accesul era deja oprit." };
+}
+
+// Cereri demo → the bin on a row (after a confirmation): deletes the request
+// and turns off the e-mail's access link.
+export async function deleteDemoRequestAction(input: { id: string }) {
+  if (!(await requireCampaignsCap())) {
+    return { ok: false as const, message: "Acces doar pentru marketing." };
+  }
+  const parsed = z.object({ id: z.uuid() }).safeParse(input);
+  if (!parsed.success) return { ok: false as const, message: "Date invalide." };
+  const deleted = await deleteDemoRequest(parsed.data.id);
+  revalidatePath("/platform/databases");
+  revalidatePath("/platform/campaigns");
+  return deleted ? { ok: true as const } : { ok: false as const, message: "Cererea nu mai există." };
 }

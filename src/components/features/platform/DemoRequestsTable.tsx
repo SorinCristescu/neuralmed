@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { ScanSearch } from "lucide-react";
+import { Trash2 } from "lucide-react";
 
 import {
   NMDialog,
@@ -13,6 +13,7 @@ import {
   NMDialogTitle,
 } from "@/components/nm/dialog";
 import { NMButton, nmButtonVariants } from "@/components/nm/button";
+import { NMConfirmDialog } from "@/components/nm/confirm-dialog";
 import { FilterSearch, FilterSelect } from "@/components/features/platform/TableFilters";
 import {
   DEMO_TYPE_GETS,
@@ -26,7 +27,11 @@ import {
 } from "@/features/platform/demoSchema";
 import type { DemoAccessSummary, IssueResult } from "@/features/demo/server/access";
 import type { DemoBookingRow } from "@/features/platform/server/demo";
-import { revokeDemoAccessAction, sendDemoAccess } from "@/features/platform/server/demoActions";
+import {
+  deleteDemoRequestAction,
+  revokeDemoAccessAction,
+  sendDemoAccess,
+} from "@/features/platform/server/demoActions";
 import { notify } from "@/lib/toast";
 
 // Baze de date → Cereri demo (superAdmin): every request sent through the
@@ -227,6 +232,8 @@ export function DemoRequestsTable({ rows }: { rows: DemoBookingRow[] }) {
   const [sort, setSort] = React.useState<SortKey>("newest");
   const [query, setQuery] = React.useState("");
   const [openId, setOpenId] = React.useState<string | null>(null);
+  const [deleteId, setDeleteId] = React.useState<string | null>(null);
+  const router = useRouter();
 
   const signals = React.useMemo(() => demoRequestSignals(rows), [rows]);
   const fresh = rows.filter((r) => r.status === "new").length;
@@ -255,6 +262,18 @@ export function DemoRequestsTable({ rows }: { rows: DemoBookingRow[] }) {
     );
   const shown = matching({}).sort(SORTERS[sort]);
   const openRow = rows.find((r) => r.id === openId);
+  const deleteRow = rows.find((r) => r.id === deleteId);
+
+  async function deleteRequest(r: DemoBookingRow) {
+    try {
+      const result = await deleteDemoRequestAction({ id: r.id });
+      if (!result.ok) return void notify.error(result.message);
+      notify.warning(`Cererea ${r.practiceName} a fost ștearsă.`);
+      router.refresh();
+    } catch {
+      notify.error("Cererea nu s-a putut șterge. Încercați din nou.");
+    }
+  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -337,7 +356,7 @@ export function DemoRequestsTable({ rows }: { rows: DemoBookingRow[] }) {
                       </th>
                     ))}
                     <th scope="col" className="p-3">
-                      <span className="sr-only">Detalii</span>
+                      <span className="sr-only">Acțiuni</span>
                     </th>
                   </tr>
                 </thead>
@@ -365,15 +384,26 @@ export function DemoRequestsTable({ rows }: { rows: DemoBookingRow[] }) {
                         <td className="p-3 font-mono text-xs">{r.email}</td>
                         <td className="whitespace-nowrap p-3 font-mono text-xs text-muted-foreground">{r.phone ?? "—"}</td>
                         <td className="p-3 font-mono text-xs text-muted-foreground">{r.city ?? "—"}</td>
-                        <td className="p-3 text-right">
-                          <button
-                            type="button"
-                            aria-label={`Detalii cerere ${r.practiceName}`}
-                            onClick={() => setOpenId(r.id)}
-                            className="inline-flex size-8 items-center justify-center border border-border text-foreground transition-colors duration-150 ease-out outline-none hover:border-primary hover:bg-primary hover:text-primary-foreground focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring"
-                          >
-                            <ScanSearch className="size-4" />
-                          </button>
+                        <td className="p-3">
+                          <span className="flex items-center justify-end gap-2">
+                            <NMButton
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              aria-label={`Vezi cererea ${r.practiceName}`}
+                              onClick={() => setOpenId(r.id)}
+                            >
+                              Vezi
+                            </NMButton>
+                            <button
+                              type="button"
+                              aria-label={`Șterge cererea ${r.practiceName}`}
+                              onClick={() => setDeleteId(r.id)}
+                              className="inline-flex size-[34px] items-center justify-center border border-border text-muted-foreground transition-colors duration-150 ease-out outline-none hover:border-destructive hover:bg-destructive hover:text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring"
+                            >
+                              <Trash2 className="size-4" />
+                            </button>
+                          </span>
                         </td>
                       </tr>
                     );
@@ -401,6 +431,29 @@ export function DemoRequestsTable({ rows }: { rows: DemoBookingRow[] }) {
           )}
         </NMDialogContent>
       </NMDialog>
+
+      <NMConfirmDialog
+        open={deleteRow !== undefined}
+        onOpenChange={(open) => !open && setDeleteId(null)}
+        title="Ștergeți cererea?"
+        description={
+          deleteRow && (
+            <>
+              <p>
+                Cererea de la <strong className="text-foreground">{deleteRow.practiceName}</strong> ({deleteRow.email})
+                se șterge definitiv din baza de date.
+              </p>
+              {deleteRow.access?.state === "active" && (
+                <p>Linkul de acces demo al acestui e-mail se dezactivează odată cu ea.</p>
+              )}
+            </>
+          )
+        }
+        confirmLabel="Șterge cererea"
+        pendingLabel="Se șterge…"
+        tone="danger"
+        onConfirm={() => (deleteRow ? deleteRequest(deleteRow) : Promise.resolve())}
+      />
     </div>
   );
 }
@@ -412,6 +465,7 @@ function AccessActions({ r }: { r: DemoBookingRow }) {
   const router = useRouter();
   const [pending, setPending] = React.useState<"send" | "revoke" | null>(null);
   const [issued, setIssued] = React.useState<Extract<IssueResult, { ok: true }> | null>(null);
+  const [confirm, setConfirm] = React.useState<"send" | "revoke" | null>(null);
   const active = r.access?.state === "active";
 
   async function send() {
@@ -491,14 +545,46 @@ function AccessActions({ r }: { r: DemoBookingRow }) {
           variant="danger"
           size="sm"
           disabled={!active || pending !== null}
-          onClick={() => void revoke()}
+          onClick={() => setConfirm("revoke")}
         >
           {pending === "revoke" ? "Se oprește…" : "Dezactivează linkul de acces"}
         </NMButton>
-        <NMButton type="button" size="sm" disabled={pending !== null} onClick={() => void send()}>
+        <NMButton type="button" size="sm" disabled={pending !== null} onClick={() => setConfirm("send")}>
           {pending === "send" ? "Se trimite…" : active ? "Retrimite linkul" : "Trimite acces demo"}
         </NMButton>
       </NMDialogFooter>
+
+      <NMConfirmDialog
+        open={confirm === "revoke"}
+        onOpenChange={(open) => !open && setConfirm(null)}
+        title="Dezactivați linkul de acces?"
+        description={
+          <p>
+            Linkul trimis la <strong className="text-foreground">{r.email}</strong> nu va mai funcționa, iar contul demo
+            al cabinetului se șterge. Pentru acces din nou, trimiteți un link nou.
+          </p>
+        }
+        confirmLabel="Dezactivează linkul"
+        pendingLabel="Se oprește…"
+        tone="danger"
+        onConfirm={revoke}
+      />
+      <NMConfirmDialog
+        open={confirm === "send"}
+        onOpenChange={(open) => !open && setConfirm(null)}
+        title={active ? "Retrimiteți linkul de acces?" : "Trimiteți accesul demo?"}
+        description={
+          <p>
+            {active
+              ? "Același link, valabil până la data deja stabilită, pleacă din nou la "
+              : "Un link personal, valabil 14 zile, pleacă la "}
+            <strong className="text-foreground">{r.email}</strong>.
+          </p>
+        }
+        confirmLabel={active ? "Retrimite linkul" : "Trimite accesul"}
+        pendingLabel="Se trimite…"
+        onConfirm={send}
+      />
     </>
   );
 }

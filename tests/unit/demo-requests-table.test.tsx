@@ -4,7 +4,11 @@ import * as React from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-const actions = vi.hoisted(() => ({ sendDemoAccess: vi.fn(), revokeDemoAccessAction: vi.fn() }));
+const actions = vi.hoisted(() => ({
+  sendDemoAccess: vi.fn(),
+  revokeDemoAccessAction: vi.fn(),
+  deleteDemoRequestAction: vi.fn(),
+}));
 vi.mock("@/features/platform/server/demoActions", () => actions);
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/lib/toast", () => ({ notify: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
@@ -90,10 +94,10 @@ describe("DemoRequestsTable", () => {
   it("keeps the row short and shows the rest in the details dialog", () => {
     render(<DemoRequestsTable rows={rows} />);
     const headers = within(screen.getByRole("table")).getAllByRole("columnheader").map((h) => h.textContent);
-    expect(headers).toEqual(["Cabinet", "Tip demo", "Semnale", "Persoana de contact", "E-mail", "Telefon", "Oraș", "Detalii"]);
+    expect(headers).toEqual(["Cabinet", "Tip demo", "Semnale", "Persoana de contact", "E-mail", "Telefon", "Oraș", "Acțiuni"]);
     expect(screen.queryByText("Str. X 1")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Detalii cerere Cabinet Vizită" }));
+    fireEvent.click(screen.getByRole("button", { name: "Vezi cererea Cabinet Vizită" }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByRole("heading", { name: "Cabinet Vizită" })).toBeTruthy();
     expect(within(dialog).getByText("Str. X 1")).toBeTruthy();
@@ -138,13 +142,16 @@ describe("DemoRequestsTable", () => {
       email: { to: "a@x.ro", subject: "Acces", text: "Intrați aici" },
     });
     render(<DemoRequestsTable rows={rows} />);
-    fireEvent.click(screen.getByRole("button", { name: "Detalii cerere Cabinet Link" }));
+    fireEvent.click(screen.getByRole("button", { name: "Vezi cererea Cabinet Link" }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("Neemis")).toBeTruthy();
     // Nothing to revoke yet.
     expect((within(dialog).getByRole("button", { name: "Dezactivează linkul de acces" }) as HTMLButtonElement).disabled).toBe(true);
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Trimite acces demo" }));
+    // Asks first.
+    expect(actions.sendDemoAccess).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Trimite accesul" }));
     await waitFor(() => expect(within(dialog).getByText("https://app.test/demo/acces/abc.def")).toBeTruthy());
     expect(actions.sendDemoAccess).toHaveBeenCalledWith({ requestId: "1" });
     expect(within(dialog).getByRole("link", { name: "Scrie e-mailul" }).getAttribute("href")).toMatch(/^mailto:a%40x\.ro\?subject=Acces/);
@@ -163,10 +170,29 @@ describe("DemoRequestsTable", () => {
     render(<DemoRequestsTable rows={[{ ...rows[0], access }]} />);
     expect(within(screen.getByRole("table")).getByText(/^Acces · /)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Detalii cerere Cabinet Link" }));
+    fireEvent.click(screen.getByRole("button", { name: "Vezi cererea Cabinet Link" }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByRole("button", { name: "Retrimite linkul" })).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Dezactivează linkul de acces" }));
+    expect(actions.revokeDemoAccessAction).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Dezactivează linkul" }));
     await waitFor(() => expect(actions.revokeDemoAccessAction).toHaveBeenCalledWith({ accessId: "acc-1" }));
+  });
+
+  it("deletes a request from its row, after a confirmation that names it", async () => {
+    actions.deleteDemoRequestAction.mockResolvedValue({ ok: true });
+    render(<DemoRequestsTable rows={rows} />);
+    fireEvent.click(screen.getByRole("button", { name: "Șterge cererea Cabinet Link" }));
+    const confirm = screen.getByRole("dialog");
+    expect(within(confirm).getByText("Ștergeți cererea?")).toBeTruthy();
+    expect(within(confirm).getByText("Cabinet Link")).toBeTruthy();
+    expect(actions.deleteDemoRequestAction).not.toHaveBeenCalled();
+
+    fireEvent.click(within(confirm).getByRole("button", { name: "Renunță" }));
+    expect(actions.deleteDemoRequestAction).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Șterge cererea Cabinet Link" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Șterge cererea" }));
+    await waitFor(() => expect(actions.deleteDemoRequestAction).toHaveBeenCalledWith({ id: "1" }));
   });
 });
