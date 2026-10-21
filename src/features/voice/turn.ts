@@ -87,6 +87,14 @@ export async function openingTurn(
   return { reply, voiceId };
 }
 
+// The caller cut a reply short: tell the app which words were heard, so the
+// conversation record (and the next turn's model) shows only those.
+export async function reportInterrupted(ctx: VoiceTurnContext, heard: string): Promise<void> {
+  const cfg = turnConfig();
+  if (!cfg) return;
+  await post(cfg, { event: "interrupted", ...ctx, heard });
+}
+
 // The transfer line has been heard: ask the app to redirect the live call to
 // the transfer number. Twilio then ends this media stream by itself.
 export async function transferCall(ctx: VoiceTurnContext): Promise<void> {

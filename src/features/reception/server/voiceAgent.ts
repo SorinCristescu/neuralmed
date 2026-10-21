@@ -255,3 +255,26 @@ export async function handleVoiceUtterance(
   );
   return { reply, urgent: false, action };
 }
+
+// The caller talked over the receptionist (barge-in): the last agent message
+// keeps only the words that were heard, marked as cut, so the next model turn
+// knows what the caller did NOT hear (e.g. the free times it was listing).
+export const INTERRUPTED_MARK = " [întrerupt de pacient]";
+
+export async function markLastReplyInterrupted(ctx: VoiceCallContext, heard: string): Promise<void> {
+  const body = `${heard.trim()}${INTERRUPTED_MARK}`.trim();
+  await runWithAuditedSystemContext(
+    ctx.practiceId,
+    { action: "conversation.write", resourceTable: "tier2.conversations" },
+    (tx) =>
+      tx.execute(sql`
+        update tier2.conversations
+           set messages = jsonb_set(messages, array[(jsonb_array_length(messages) - 1)::text, 'body'], to_jsonb(${body}::text))
+         where practice_id = ${ctx.practiceId}
+           and patient_phone = ${ctx.callerPhone}
+           and channel = 'voice'
+           and jsonb_array_length(messages) > 0
+           and messages -> (jsonb_array_length(messages) - 1) ->> 'role' = 'agent'
+      `),
+  );
+}

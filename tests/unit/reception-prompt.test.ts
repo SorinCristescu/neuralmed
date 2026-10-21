@@ -135,3 +135,14 @@ describe("voice addendum — one read-back only", async () => {
     expect(VOICE_SYSTEM_ADDENDUM).toMatch(/stage_reschedule/);
   });
 });
+
+describe("voice addendum — titles, doctors, one question", async () => {
+  const { VOICE_SYSTEM_ADDENDUM } = await import("@/lib/ai/prompts/reception-voice");
+  it("keeps the patient's title for the patient and talks about doctors in the third person", () => {
+    expect(VOICE_SYSTEM_ADDENDUM).toMatch(/PACIENTULUI cu „domnule”/);
+    expect(VOICE_SYSTEM_ADDENDUM).toMatch(/Despre MEDICI vorbești doar la persoana a treia/);
+    expect(VOICE_SYSTEM_ADDENDUM).toMatch(/O singură întrebare pe replică/);
+    expect(VOICE_SYSTEM_ADDENDUM).toMatch(/\[întrerupt de pacient\]/);
+    expect(VOICE_SYSTEM_ADDENDUM).toMatch(/cel mult 3 ore libere/);
+  });
+});

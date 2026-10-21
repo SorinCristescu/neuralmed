@@ -11,11 +11,12 @@ vi.mock("@/features/voice/server/transfer", async (orig) => ({
   clearPendingTransfer: transfer.clear,
   startTransfer: transfer.start,
 }));
-const voice = vi.hoisted(() => ({ utterance: vi.fn(), open: vi.fn(), close: vi.fn() }));
+const voice = vi.hoisted(() => ({ utterance: vi.fn(), open: vi.fn(), close: vi.fn(), interrupted: vi.fn(async () => undefined) }));
 vi.mock("@/features/reception/server/voiceAgent", () => ({
   handleVoiceUtterance: voice.utterance,
   openVoiceCall: voice.open,
   closeVoiceCall: voice.close,
+  markLastReplyInterrupted: voice.interrupted,
 }));
 vi.mock("@/lib/voice/usage", () => ({ recordVoiceUsage: vi.fn(async () => undefined) }));
 
@@ -90,6 +91,11 @@ describe("voice turn route", () => {
     const t = await (await post({ event: "transfer", ...base })).json();
     expect(transfer.start).toHaveBeenCalledWith(base);
     expect(t).toMatchObject({ transferred: true });
+  });
+
+  it("records which words of a cut reply were heard", async () => {
+    await post({ event: "interrupted", ...base, heard: "Avem liber joi la nouă," });
+    expect(voice.interrupted).toHaveBeenCalledWith(base, "Avem liber joi la nouă,");
   });
 
   it("opens a resumed call without a new greeting", async () => {

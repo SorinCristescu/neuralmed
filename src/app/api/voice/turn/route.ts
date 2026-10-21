@@ -6,6 +6,7 @@ import { z } from "zod";
 import {
   closeVoiceCall,
   handleVoiceUtterance,
+  markLastReplyInterrupted,
   openVoiceCall,
 } from "@/features/reception/server/voiceAgent";
 import { startTransfer } from "@/features/voice/server/transfer";
@@ -27,6 +28,14 @@ const bodySchema = z.discriminatedUnion("event", [
     callerPhone: z.string().min(5).max(32),
     // Back from a transfer nobody answered: no new greeting.
     resume: z.boolean().optional(),
+  }),
+  z.object({
+    // The caller talked over the last reply: keep only the words heard.
+    event: z.literal("interrupted"),
+    practiceId: z.uuid(),
+    callSid: z.string().min(10).max(64),
+    callerPhone: z.string().min(5).max(32),
+    heard: z.string().max(4000),
   }),
   z.object({
     // The relay finished speaking "Vă fac legătura…": hand the call over.
@@ -106,6 +115,10 @@ export async function POST(request: NextRequest) {
         // The relay caches this for the whole call — see turn.ts.
         voiceId: opened?.voiceId ?? null,
       });
+    }
+    if (input.event === "interrupted") {
+      await markLastReplyInterrupted(ctx, input.heard);
+      return NextResponse.json({ reply: null });
     }
     if (input.event === "transfer") {
       const res = await startTransfer(ctx);

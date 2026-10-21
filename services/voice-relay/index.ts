@@ -13,9 +13,16 @@ import { ScribeStream } from "../../src/lib/stt/scribe-realtime";
 import { frameUlaw, synthesizeUlawStream, ttsConfigured } from "../../src/lib/messaging/tts";
 import { authorizeStreamRequest } from "../../src/lib/messaging/voice";
 import {
+  heardPortion,
+  isBackchannel,
+  isReadBackQuestion,
+  shouldCutOnPartial,
+} from "../../src/features/voice/bargeIn";
+import {
   agentTurn,
   endCall,
   openingTurn,
+  reportInterrupted,
   transferCall,
   type VoiceTurnFn,
 } from "../../src/features/voice/turn";
@@ -147,8 +154,21 @@ wss.on("connection", (ws: WebSocket) => {
   async function say(
     text: string,
     seq?: number,
+    opts: { reply?: boolean; protectedLine?: boolean } = {},
   ): Promise<{ frames: number; bytes: number; firstMs: number | null }> {
     const t0 = Date.now();
+    // What is playing, for barge-in: a protected line is never cut, and a cut
+    // reply reports the words that were actually heard. ~70 ms per character
+    // until the real length is known.
+    const startedAt = Math.max(t0, speechEndsAt);
+    const current = {
+      text,
+      startedAt,
+      endsAt: startedAt + text.length * 70,
+      reply: opts.reply === true,
+      protectedLine: opts.protectedLine === true,
+    };
+    line = current;
     let frames = 0;
     let bytes = 0;
     let firstMs: number | null = null;
@@ -172,7 +192,46 @@ wss.on("connection", (ws: WebSocket) => {
     // Queued audio plays back to back, so a new line starts where the last one
     // ends — unless that moment has already passed.
     speechEndsAt = Math.max(Date.now(), speechEndsAt) + playbackMs(bytes);
+    current.endsAt = speechEndsAt;
     return { frames, bytes, firstMs };
+  }
+
+  // ── Barge-in ───────────────────────────────────────────────────────────
+  // The line on air (or last on air), and the report of a cut reply that the
+  // next agent turn must wait for (so the record shows what was heard).
+  let line: { text: string; startedAt: number; endsAt: number; reply: boolean; protectedLine: boolean } | null = null;
+  let pendingInterrupt: Promise<void> | null = null;
+  const onAir = () => line !== null && Date.now() < line.endsAt;
+  const protectedOnAir = () => onAir() && line!.protectedLine;
+
+  // Stop talking now: Twilio drops its buffer, frames still being
+  // synthesized for the old turn are discarded (turnSeq moves on), and a cut
+  // reply is reported with only the words the caller heard.
+  function cutPlayback(): void {
+    const clear = session.clearFrame();
+    if (clear) ws.send(clear);
+    const now = Date.now();
+    const cut = line;
+    if (cut && cut.reply && now < cut.endsAt && callCtx) {
+      const fraction = (now - cut.startedAt) / Math.max(1, cut.endsAt - cut.startedAt);
+      const heard = heardPortion(cut.text, fraction);
+      const ctx = callCtx;
+      pendingInterrupt = reportInterrupted(
+        { practiceId: ctx.practiceId, callSid: ctx.callSid, callerPhone: ctx.callerPhone },
+        heard,
+      ).catch(() => undefined);
+    }
+    line = null;
+    speechEndsAt = now;
+    turnSeq++;
+    speaking = false;
+  }
+
+  // Real words in the PARTIAL transcript stop the receptionist at once,
+  // instead of after the caller's whole sentence; listening sounds do not.
+  function onPartial(partial: string): void {
+    if (closing || !onAir()) return;
+    if (shouldCutOnPartial(partial, { protectedLine: protectedOnAir() })) cutPlayback();
   }
 
   const clearSilence = () => {
@@ -214,7 +273,7 @@ wss.on("connection", (ws: WebSocket) => {
     closing = true;
     clearSilence();
     try {
-      await say(SILENCE_GOODBYE);
+      await say(SILENCE_GOODBYE, undefined, { protectedLine: true });
     } catch (err) {
       console.error("[voice-relay] goodbye failed:", (err as Error).message);
     }
@@ -236,6 +295,7 @@ wss.on("connection", (ws: WebSocket) => {
       try {
         stt = new ScribeStream({
           onTurn: (transcript) => void handleTurn(transcript),
+          onPartial: (partial) => onPartial(partial),
           onError: (err) => console.error("[voice-relay] stt error:", err.message),
         });
       } catch (err) {
@@ -267,7 +327,8 @@ wss.on("connection", (ws: WebSocket) => {
           } else {
             speaking = true;
             const t0 = Date.now();
-            const sent = await say(opening.reply);
+            // The AI disclosure is heard in full (never cut by barge-in).
+            const sent = await say(opening.reply, undefined, { reply: true, protectedLine: true });
             console.log(
               `[voice-relay] opening spoken — ${sent.frames} frames, first at ${sent.firstMs}ms, total ${Date.now() - t0}ms, ws=${ws.readyState}`,
             );
@@ -297,16 +358,20 @@ wss.on("connection", (ws: WebSocket) => {
 
   async function handleTurn(transcript: string): Promise<void> {
     if (!callCtx || closing) return;
-    const seq = ++turnSeq;
+    // "mhm", "da, da" while the receptionist is talking are listening sounds,
+    // not a turn — unless it is a "da" answering a read-back.
+    if (onAir() && isBackchannel(transcript) && !isReadBackQuestion(line?.text ?? lastReply)) return;
     // The caller spoke: the quiet stretch is over and the next one starts fresh.
     clearSilence();
     silencePrompted = false;
-    if (speaking) {
-      // Barge-in: the caller spoke over the reply — cut it. Twilio discards
-      // whatever it had buffered, so the playback estimate collapses to now.
-      const clear = session.clearFrame();
-      if (clear) ws.send(clear);
-      speechEndsAt = Date.now();
+    // Barge-in: real speech over the reply cuts it (if the partial transcript
+    // has not already). A protected line plays on; the answer queues after it.
+    if (onAir() && !protectedOnAir()) cutPlayback();
+    const seq = ++turnSeq;
+    // The record of a cut reply must be fixed before the agent reads it.
+    if (pendingInterrupt) {
+      await pendingInterrupt;
+      pendingInterrupt = null;
     }
     try {
       // Start the agent FIRST, then talk over the wait. Awaiting the filler
@@ -352,7 +417,8 @@ wss.on("connection", (ws: WebSocket) => {
       if (!reply || seq !== turnSeq || !ttsConfigured()) return;
       lastReply = reply;
       speaking = true;
-      await say(reply, seq);
+      // A goodbye, a transfer announcement or the 112 line is said in full.
+      await say(reply, seq, { reply: true, protectedLine: Boolean(result.hangup || result.transfer) });
       if (result.hangup || result.transfer) {
         // The reply is the last thing this socket says. Let it finish
         // playing, then hang up (closing the socket ends <Connect><Stream>
