@@ -8,7 +8,12 @@ import {
   isReceptionTestSettings,
   receptionTestPracticeId,
 } from "@/features/reception-lab/testCabinet";
+import {
+  buildAgentSystemPrompt,
+  receptionToolCatalog,
+} from "@/features/reception/server/agent";
 import type { ReceptionTraceEvent } from "@/features/reception/server/trace";
+import { VOICE_SYSTEM_ADDENDUM, voiceOpeningLine } from "@/lib/ai/prompts/reception-voice";
 import {
   closeVoiceCall,
   handleVoiceUtterance,
@@ -146,4 +151,41 @@ export async function labSpeak(input: { text: string }): Promise<{ ok: true; aud
   } catch {
     return { ok: false, message: "Vocea nu a putut fi generată acum." };
   }
+}
+
+export type LabPrompt =
+  | {
+      ok: true;
+      opening: string;
+      system: string;
+      tools: { name: string; description: string }[];
+    }
+  | Fail;
+
+// What the model sees on a call to the test cabinet from a new number: the
+// spoken opening line, the full system prompt of the first turn, and the tool
+// descriptions. Rendered by the same function the real turn uses.
+export async function labPrompt(): Promise<LabPrompt> {
+  if (!(await requireReception())) return FORBIDDEN;
+  const practiceId = await testPracticeId();
+  if (!practiceId) return NO_CABINET;
+  const [practice] = await db1
+    .select({ name: practices.name })
+    .from(practices)
+    .where(eq(practices.id, practiceId))
+    .limit(1);
+  if (!practice) return NO_CABINET;
+  const system = await buildAgentSystemPrompt({
+    practiceId,
+    practiceName: practice.name,
+    patientPhone: newLabCall().phone,
+    systemExtra: VOICE_SYSTEM_ADDENDUM,
+    pending: null,
+  });
+  return {
+    ok: true,
+    opening: voiceOpeningLine(practice.name),
+    system,
+    tools: receptionToolCatalog(),
+  };
 }

@@ -1074,6 +1074,63 @@ async function practiceOpenNow(practiceId: string): Promise<boolean> {
   return (row?.count ?? 0) > 0;
 }
 
+/** Name + description of every tool the model can call, for display. */
+export function receptionToolCatalog(): { name: string; description: string }[] {
+  return TOOLS.map((t) => ({ name: t.name, description: t.description ?? "" }));
+}
+
+/**
+ * The exact system prompt the model gets for one turn: the reception prompt
+ * filled with this practice's visit types, physicians, the caller's identity
+ * and upcoming appointments, opening hours, then the channel addendum and any
+ * pending staged action. Exported so Configurare recepție can show it.
+ */
+export async function buildAgentSystemPrompt(args: {
+  practiceId: string;
+  practiceName: string;
+  patientPhone: string;
+  systemExtra?: string;
+  pending: { id: string; summary: string } | null;
+}): Promise<string> {
+  const [types, providers, upcoming, openNow] = await Promise.all([
+    db1
+      .select({
+        id: visitTypes.id,
+        name: visitTypes.name,
+        specialty: visitTypes.specialty,
+        durationMin: visitTypes.durationMin,
+      })
+      .from(visitTypes)
+      .where(
+        and(eq(visitTypes.practiceId, args.practiceId), eq(visitTypes.active, true)),
+      ),
+    listProviders({ practiceId: args.practiceId }),
+    callerContextForPhone(args.practiceId, args.patientPhone),
+    practiceOpenNow(args.practiceId).catch(() => true),
+  ]);
+
+  const base = buildReceptionSystemPrompt({
+    practiceName: args.practiceName,
+    nowLocal: formatAppTime(new Date(), "EEEE, d MMMM yyyy, HH:mm"),
+    visitTypes: types,
+    providers,
+    caller: upcoming.caller,
+    upcomingAppointments: upcoming.appointments,
+    openNow,
+  });
+  let system = args.systemExtra ? `${base}\n\n${args.systemExtra}` : base;
+  const pending = args.pending;
+  if (pending) {
+    // The stage → confirm → commit gate spans turns and tool results do not
+    // survive turn boundaries, so the pending action rides in as context —
+    // otherwise the model cannot know the stagedId when the "da" arrives and
+    // loops on re-staging. A clear yes commits deterministically BEFORE the
+    // model runs (handleConfirmationReply); this covers rephrasings.
+    system += `\n\nACȚIUNE PREGĂTITĂ ÎN AȘTEPTARE (stagedId: ${pending.id}):\n"${pending.summary}"\nDacă pacientul tocmai a confirmat explicit, apelează commit_action cu acest stagedId. Dacă refuză, nu apela nimic și continuă conversația. NU pregăti aceeași acțiune a doua oară.`;
+  }
+  return system;
+}
+
 export async function runReceptionAgent(
   input: { practiceId: string; conversationId: string; sessionId?: string | null },
   deps: AgentDeps = {},
@@ -1115,42 +1172,13 @@ export async function runReceptionAgent(
     return applied ? greeting : null;
   }
 
-  const [types, providers, upcoming, openNow] = await Promise.all([
-    db1
-      .select({
-        id: visitTypes.id,
-        name: visitTypes.name,
-        specialty: visitTypes.specialty,
-        durationMin: visitTypes.durationMin,
-      })
-      .from(visitTypes)
-      .where(
-        and(eq(visitTypes.practiceId, input.practiceId), eq(visitTypes.active, true)),
-      ),
-    listProviders({ practiceId: input.practiceId }),
-    callerContextForPhone(input.practiceId, conversation.patientPhone),
-    practiceOpenNow(input.practiceId).catch(() => true),
-  ]);
-
-  const base = buildReceptionSystemPrompt({
+  const system = await buildAgentSystemPrompt({
+    practiceId: input.practiceId,
     practiceName: practice.name,
-    nowLocal: formatAppTime(new Date(), "EEEE, d MMMM yyyy, HH:mm"),
-    visitTypes: types,
-    providers,
-    caller: upcoming.caller,
-    upcomingAppointments: upcoming.appointments,
-    openNow,
+    patientPhone: conversation.patientPhone,
+    systemExtra: deps.systemExtra,
+    pending: conversation.state.pendingStaged ?? null,
   });
-  let system = deps.systemExtra ? `${base}\n\n${deps.systemExtra}` : base;
-  const pending = conversation.state.pendingStaged;
-  if (pending) {
-    // The stage → confirm → commit gate spans turns and tool results do not
-    // survive turn boundaries, so the pending action rides in as context —
-    // otherwise the model cannot know the stagedId when the "da" arrives and
-    // loops on re-staging. A clear yes commits deterministically BEFORE the
-    // model runs (handleConfirmationReply); this covers rephrasings.
-    system += `\n\nACȚIUNE PREGĂTITĂ ÎN AȘTEPTARE (stagedId: ${pending.id}):\n"${pending.summary}"\nDacă pacientul tocmai a confirmat explicit, apelează commit_action cu acest stagedId. Dacă refuză, nu apela nimic și continuă conversația. NU pregăti aceeași acțiune a doua oară.`;
-  }
   const history = toModelMessages(conversation.messages);
   if (history.length === 0) return null;
   emit(deps, { type: "system_prompt", text: system });

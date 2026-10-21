@@ -18,6 +18,7 @@ const forbidden = new Proxy(
 vi.mock("@/features/reception/server/voiceAgent", () => forbidden);
 vi.mock("@/lib/messaging/tts", () => forbidden);
 vi.mock("@/lib/db/tier1/client", () => ({ db1: forbidden }));
+vi.mock("@/features/reception/server/agent", () => forbidden);
 
 const actions = await import("@/features/reception-lab/server/labActions");
 
@@ -27,6 +28,7 @@ const CALLS: [string, unknown[]][] = [
   ["labSay", [{ call: CALL, seq: 1, text: "Bună ziua", lastReply: null }]],
   ["labEnd", [{ call: CALL }]],
   ["labSpeak", [{ text: "Bună ziua" }]],
+  ["labPrompt", []],
 ];
 
 beforeEach(() => ctx.mockReset());
