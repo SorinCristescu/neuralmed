@@ -130,9 +130,11 @@ function AccessBadge({ access }: { access: DemoAccessSummary | null }) {
   );
 }
 
-function SignalBadges({ signals }: { signals: DemoSignals | undefined }) {
+// `quiet`: render nothing when there is no signal (the row shows its access
+// badge instead); otherwise a faint dash marks the empty cell.
+function SignalBadges({ signals, quiet = false }: { signals: DemoSignals | undefined; quiet?: boolean }) {
   if (!signals?.repeated && !signals?.possibleDuplicate) {
-    return <span className="font-mono text-xs text-faint">—</span>;
+    return quiet ? null : <span className="font-mono text-xs text-faint">—</span>;
   }
   const badge =
     "whitespace-nowrap border border-warning px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.04em] text-warning";
@@ -380,7 +382,7 @@ export function DemoRequestsTable({ rows: allRows }: { rows: DemoBookingRow[] })
                         </td>
                         <td className="p-3">
                           <span className="grid justify-items-start gap-1">
-                            <SignalBadges signals={s} />
+                            <SignalBadges signals={s} quiet={r.access !== null} />
                             <AccessBadge access={r.access} />
                           </span>
                         </td>
