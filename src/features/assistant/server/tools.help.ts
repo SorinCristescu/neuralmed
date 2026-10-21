@@ -131,12 +131,28 @@ export async function showHelpTour(
     kind: "tour",
     title: entry.title,
     docsHref: `${DOCS}/${slug}`,
+    doc: { slug, index: input.index ?? 0 },
     steps: walkthrough.steps.map((s, i) => ({
       text: s.text,
       ...(s.target ? { target: s.target } : {}),
       ...(i === 0 && href ? { href } : {}),
     })),
   };
+}
+
+/**
+ * One tour step's text, for the spoken narration: looked up here, never
+ * taken from the client, so the voice can only ever read documentation.
+ * Null when the page, tour or step does not exist for this doctor.
+ */
+export async function tourStepText(
+  ctx: PracticeContext,
+  input: { slug: string; index: number; step: number },
+): Promise<string | null> {
+  const step = WALKTHROUGHS[input.slug]?.walkthroughs[input.index]?.steps[input.step];
+  if (!step) return null;
+  const readable = await readableFor(ctx);
+  return readable(`${DOCS}/${input.slug}`) ? step.text : null;
 }
 
 export const HELP_TOOL_NAMES = new Set(["searchHelp", "readHelpPage", "showHelpTour"]);

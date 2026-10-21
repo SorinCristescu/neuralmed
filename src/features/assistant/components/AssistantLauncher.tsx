@@ -51,8 +51,35 @@ export function AssistantLauncher() {
   const [config, setConfig] = React.useState<AssistantConfig | null>(null);
   // The guided tour in progress. It lives here, beside the panel, so it
   // survives the screens its steps open; closing the panel ends it.
-  const [tour, setTour] = React.useState<Tour | null>(null);
-  const endTour = React.useCallback(() => setTour(null), []);
+  const [running, setRunning] = React.useState<{ tour: Tour; narrate: boolean } | null>(null);
+  const tour = running?.tour ?? null;
+
+  // Narration: each step read from the docs by the server (GET
+  // /api/assistant/tts?doc=…), only when the doctor had the voice on. One
+  // voice at a time: a new step, closing the tour or unmounting stops it.
+  const audioRef = React.useRef<HTMLAudioElement | null>(null);
+  const stopNarration = React.useCallback(() => {
+    audioRef.current?.pause();
+    audioRef.current = null;
+  }, []);
+  React.useEffect(() => stopNarration, [stopNarration]);
+  const narrateStep = React.useCallback(
+    (index: number) => {
+      stopNarration();
+      const doc = running?.narrate ? running.tour.doc : undefined;
+      if (!doc) return;
+      const query = new URLSearchParams({ doc: doc.slug, walk: String(doc.index), step: String(index) });
+      const audio = new Audio(`/api/assistant/tts?${query}`);
+      audioRef.current = audio;
+      // A blocked autoplay or a failed synthesis leaves the step on screen.
+      void audio.play().catch(() => undefined);
+    },
+    [running, stopNarration],
+  );
+  const endTour = React.useCallback(() => {
+    stopNarration();
+    setRunning(null);
+  }, [stopNarration]);
 
   React.useEffect(() => {
     let live = true;
@@ -84,14 +111,17 @@ export function AssistantLauncher() {
         <AssistantPanel
           onClose={() => {
             setOpen(false);
-            setTour(null);
+            endTour();
           }}
           config={config}
-          onTour={setTour}
+          onTour={(t, { narrate }) => {
+            stopNarration();
+            setRunning({ tour: t, narrate });
+          }}
           collapsed={tour !== null}
         />
       )}
-      {open && tour && <Spotlight key={tour.title} tour={tour} onClose={endTour} />}
+      {open && tour && <Spotlight key={tour.title} tour={tour} onClose={endTour} onStep={narrateStep} />}
       {/* The provider lives in the practice layout, one for the whole shell. */}
       <Tooltip>
         <TooltipTrigger asChild>

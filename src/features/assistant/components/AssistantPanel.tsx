@@ -48,8 +48,9 @@ export function AssistantPanel({
 }: {
   onClose: () => void;
   config: AssistantConfig | null;
-  /** A guided tour the answer asked for: the launcher runs the Spotlight. */
-  onTour?: (tour: Tour) => void;
+  /** A guided tour the answer asked for: the launcher runs the Spotlight,
+   *  narrated when the doctor has the voice on. */
+  onTour?: (tour: Tour, opts: { narrate: boolean }) => void;
   /** While a tour runs: the panel steps aside (state kept) so it never covers a target. */
   collapsed?: boolean;
 }) {
@@ -248,7 +249,7 @@ export function AssistantPanel({
           router.push(navigation.href);
         }
         const tour = cards ? lastTour(cards) : null;
-        if (tour) onTour?.(tour);
+        if (tour) onTour?.(tour, { narrate: speakRef.current });
         setMessages((prev) => [
           ...prev,
           res.ok

@@ -34,10 +34,14 @@ export function lastTour(cards: AssistantCard[]): Tour | null {
         (s.href === undefined || isInAppPath(s.href)),
     );
     if (steps.length === 0) continue;
+    const doc = (d as { doc?: { slug?: unknown; index?: unknown } }).doc;
     return {
       title: typeof d.title === "string" ? d.title : "Ghid",
       steps,
       docsHref: isInAppPath(d.docsHref) ? d.docsHref : undefined,
+      ...(typeof doc?.slug === "string" && Number.isInteger(doc.index)
+        ? { doc: { slug: doc.slug, index: doc.index as number } }
+        : {}),
     };
   }
   return null;

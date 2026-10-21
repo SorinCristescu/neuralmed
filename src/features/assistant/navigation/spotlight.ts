@@ -11,7 +11,13 @@ export type TourStep = {
   href?: string;
 };
 
-export type Tour = { title: string; steps: TourStep[]; docsHref?: string };
+export type Tour = {
+  title: string;
+  steps: TourStep[];
+  docsHref?: string;
+  /** The docs tour it came from: the narration reads its steps by this. */
+  doc?: { slug: string; index: number };
+};
 
 /**
  * The first element not hidden with data-doc=`target`, waiting up to
