@@ -9,13 +9,14 @@ import { nodesForTurn } from "@/features/reception/flow/nodesForTurn";
 import { FLOW_NODES } from "@/features/reception/flow/receptionFlow";
 
 import { ReceptionFlowLoader } from "./ReceptionFlowLoader";
-import { ReceptionLab, SpeakButton, type LabTurnView } from "./ReceptionLab";
+import { ReceptionAppointments } from "./ReceptionAppointments";
+import { ReceptionLab, SpeakButton, touchedAppointments, type LabTurnView } from "./ReceptionLab";
 import { ReceptionPrompt } from "./ReceptionPrompt";
 import { ReceptionConfigEditor } from "./ReceptionConfigEditor";
 
 // The tabs of Configurare recepție. Each tab lands with its feature — no
 // empty tabs ahead of time (same rule as the platform nav).
-const TABS = { test: "Test", schema: "Schemă", prompt: "Prompt", config: "Configurare" } as const;
+const TABS = { test: "Test", programari: "Programări", schema: "Schemă", prompt: "Prompt", config: "Configurare" } as const;
 
 const LABEL = new Map(FLOW_NODES.map((n) => [n.id, n.label.split("\n")[0]]));
 
@@ -58,6 +59,7 @@ export function ReceptionWorkbench() {
     if (next) setSelected(next.turnIndex);
   };
 
+  const touched = React.useMemo(() => touchedAppointments(turns), [turns]);
   const atNode = focusNode ? placed.filter((p) => p.nodes.includes(focusNode)) : [];
 
   return (
@@ -143,6 +145,10 @@ export function ReceptionWorkbench() {
             </div>
           )}
         </div>
+      </NMTabsContent>
+
+      <NMTabsContent value="programari" className="flex min-h-0 flex-1 flex-col pt-4">
+        <ReceptionAppointments touched={touched} />
       </NMTabsContent>
 
       <NMTabsContent value="schema" className="flex min-h-0 flex-1 flex-col pt-4">

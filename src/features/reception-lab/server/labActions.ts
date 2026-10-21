@@ -1,9 +1,22 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { isLabCall, newLabCall, type LabCall } from "@/features/reception-lab/lab";
+import {
+  KNOWN_LAB_NAME,
+  KNOWN_LAB_PHONE,
+  isLabCall,
+  knownPatientSlots,
+  newLabCall,
+  type LabCall,
+} from "@/features/reception-lab/lab";
+import {
+  bookAppointmentForContext,
+  listCalendarDataForContext,
+} from "@/features/schedule/server/appointments";
+import { systemPracticeContext } from "@/lib/auth/context";
+import { runWithAuditedSystemContext } from "@/lib/db/session";
 import {
   isReceptionTestSettings,
   receptionTestPracticeId,
@@ -24,7 +37,7 @@ import { readReceptionConfig } from "@/features/reception/config/store";
 import { platformCaps } from "@/lib/auth/platform-capabilities";
 import { getPlatformContext } from "@/lib/auth/platform-context";
 import { db1 } from "@/lib/db/tier1/client";
-import { practices } from "@/lib/db/tier1/schema";
+import { appointments, practices, receptionSession, stagedAction, visitTypes, members } from "@/lib/db/tier1/schema";
 import { synthesizeMp3 } from "@/lib/messaging/tts";
 import { fillerForTurn } from "@/lib/voice/filler-ro";
 import { speakableRo } from "@/lib/voice/speakable";
@@ -67,13 +80,20 @@ export type LabStart = { ok: true; call: LabCall; opening: string; spoken: strin
 export type LabSource = "draft" | "active";
 const sourceSchema = z.enum(["draft", "active"]);
 
-export async function labStart(input: { source: LabSource } = { source: "active" }): Promise<LabStart> {
+export async function labStart(
+  input: { source: LabSource; known?: boolean } = { source: "active" },
+): Promise<LabStart> {
   if (!(await requireReception())) return FORBIDDEN;
   const source = sourceSchema.safeParse(input?.source);
   if (!source.success) return INVALID;
   const practiceId = await testPracticeId();
   if (!practiceId) return NO_CABINET;
-  const call = newLabCall();
+  let call = newLabCall();
+  if (input.known === true) {
+    const ready = await prepareKnownPatient(practiceId);
+    if (!ready.ok) return ready;
+    call = { callSid: call.callSid, phone: KNOWN_LAB_PHONE };
+  }
   const config = await readReceptionConfig(source.data);
   const opened = await openVoiceCall({ practiceId, callSid: call.callSid, callerPhone: call.phone }, { config });
   if (!opened) return { ok: false, message: "Apelul de test nu a putut porni." };
@@ -202,4 +222,122 @@ export async function labPrompt(input: { source: LabSource } = { source: "active
     system,
     tools: receptionToolCatalog(),
   };
+}
+
+// The known test patient: make sure they have an upcoming appointment, and
+// give them a fresh voice thread (history, pending action and freeze reset)
+// so one test never inherits another's conversation.
+async function prepareKnownPatient(practiceId: string): Promise<{ ok: true } | Fail> {
+  const ctx = systemPracticeContext(practiceId);
+  const upcoming = await listCalendarDataForContext(ctx, {
+    from: new Date(),
+    to: new Date(Date.now() + 60 * 86_400_000),
+  });
+  const hasOne =
+    upcoming.ok && upcoming.appointments.some((a) => a.patientPhone === KNOWN_LAB_PHONE && a.status !== "cancelled");
+  if (!hasOne) {
+    const [vt] = await db1
+      .select({ id: visitTypes.id })
+      .from(visitTypes)
+      .where(and(eq(visitTypes.practiceId, practiceId), eq(visitTypes.active, true)))
+      .limit(1);
+    const [doc] = await db1
+      .select({ id: members.id })
+      .from(members)
+      .where(and(eq(members.practiceId, practiceId), eq(members.role, "physician")))
+      .limit(1);
+    if (!vt || !doc) return { ok: false, message: "Cabinetul de test nu are medici sau tipuri de vizită." };
+    let booked = false;
+    for (const startsAt of knownPatientSlots(new Date())) {
+      const res = await bookAppointmentForContext(ctx, {
+        visitTypeId: vt.id,
+        physicianId: doc.id,
+        startsAt,
+        patient: { name: KNOWN_LAB_NAME, phone: KNOWN_LAB_PHONE },
+        channel: "staff",
+      });
+      if (res.ok) {
+        booked = true;
+        break;
+      }
+    }
+    if (!booked) return { ok: false, message: "Nu am găsit o oră liberă pentru pacientul de test." };
+  }
+  await runWithAuditedSystemContext(
+    practiceId,
+    { action: "conversation.write", resourceTable: "tier2.conversations" },
+    (tx) =>
+      tx.execute(sql`
+        update tier2.conversations
+           set messages = '[]'::jsonb, state = '{}'::jsonb, last_message_at = now()
+         where practice_id = ${practiceId} and patient_phone = ${KNOWN_LAB_PHONE} and channel = 'voice'
+      `),
+  );
+  return { ok: true };
+}
+
+export type LabAppointment = {
+  id: string;
+  startsAt: string;
+  status: string;
+  rescheduled: boolean;
+  channel: string;
+  physician: string;
+  visitType: string;
+  patient: string;
+  known: boolean;
+};
+
+// Configurare recepție → Programări: the test cabinet's calendar, last 7 days
+// to 60 days ahead, cancelled ones included (they are counted, not drawn, in
+// the real calendar).
+export async function labAppointments(): Promise<
+  { ok: true; appointments: LabAppointment[]; cancelled: { id: string; startsAt: string }[] } | Fail
+> {
+  if (!(await requireReception())) return FORBIDDEN;
+  const practiceId = await testPracticeId();
+  if (!practiceId) return NO_CABINET;
+  const res = await listCalendarDataForContext(systemPracticeContext(practiceId), {
+    from: new Date(Date.now() - 7 * 86_400_000),
+    to: new Date(Date.now() + 60 * 86_400_000),
+  });
+  if (!res.ok) return { ok: false, message: res.error.message };
+  return {
+    ok: true,
+    appointments: res.appointments
+      .map((a) => ({
+        id: a.id,
+        startsAt: a.startsAt,
+        status: a.status,
+        rescheduled: a.rescheduled,
+        channel: a.channel,
+        physician: a.physician.name,
+        visitType: a.visitTypeName,
+        patient: a.patientName,
+        known: a.patientPhone === KNOWN_LAB_PHONE,
+      }))
+      .sort((x, y) => x.startsAt.localeCompare(y.startsAt)),
+    cancelled: res.cancelled.map((c) => ({ id: c.id, startsAt: c.startsAt })),
+  };
+}
+
+// "Golește datele de test": every appointment, staged action and reception
+// session of the TEST cabinet — nothing else. Patient records stay: the app
+// has no right to delete patient rows (record integrity), and new lab calls
+// use new numbers anyway.
+export async function labReset(): Promise<{ ok: true; appointments: number } | Fail> {
+  const actor = await requireReception();
+  if (!actor) return FORBIDDEN;
+  const practiceId = await testPracticeId();
+  if (!practiceId) return NO_CABINET;
+  const removed = await db1.transaction(async (tx) => {
+    await tx.delete(stagedAction).where(eq(stagedAction.practiceId, practiceId));
+    await tx.delete(receptionSession).where(eq(receptionSession.practiceId, practiceId));
+    const rows = await tx
+      .delete(appointments)
+      .where(eq(appointments.practiceId, practiceId))
+      .returning({ id: appointments.id });
+    return rows.length;
+  });
+  return { ok: true, appointments: removed };
 }

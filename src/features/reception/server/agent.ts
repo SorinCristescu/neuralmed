@@ -997,12 +997,20 @@ export async function handleConfirmationReply(input: {
     return hooks.declineLine ?? RECEPTION_DECLINE_RO;
   }
 
+  const commitStarted = Date.now();
   const result = await commitStagedAction({
     ctx: systemPracticeContext(input.practiceId),
     patientPhone: input.patientPhone,
     stagedId: pending.id,
     patientConfirmed: true,
     channel: conversation.channel === "voice" ? "phone_ai" : "whatsapp",
+  });
+  emit(hooks, {
+    type: "tool",
+    name: "commit_action",
+    input: { stagedId: pending.id, decidedBy: "code" },
+    result,
+    ms: Date.now() - commitStarted,
   });
   await setPendingStaged(input.practiceId, input.conversationId, null);
   if (!result.ok) {

@@ -51,6 +51,9 @@ export function ReceptionLab({
   // Which configuration the call runs: what is live, or the draft being edited.
   const [source, setSource] = React.useState<"active" | "draft">("active");
   const [callSource, setCallSource] = React.useState<"active" | "draft">("active");
+  // New caller (fresh number) or the known test patient (Ion Test, with an
+  // upcoming appointment): identification, "când am?", cancel, reschedule.
+  const [patient, setPatient] = React.useState<"new" | "known">("new");
   const endRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
@@ -62,7 +65,7 @@ export function ReceptionLab({
     setBusy(true);
     try {
       if (call) await labEnd({ call });
-      const res = await labStart({ source });
+      const res = await labStart({ source, known: patient === "known" });
       if (!res.ok) {
         notify.error(res.message);
         return;
@@ -135,6 +138,18 @@ export function ReceptionLab({
             : "Cabinet Test Recepție"}
         </p>
         <div className="flex items-center gap-2">
+          <label className="flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
+            Sună
+            <select
+              aria-label="Cine sună"
+              value={patient}
+              onChange={(e) => setPatient(e.target.value as "new" | "known")}
+              className="border border-border-muted bg-background px-1 py-1 text-xs"
+            >
+              <option value="new">pacient nou</option>
+              <option value="known">pacient cunoscut</option>
+            </select>
+          </label>
           <label className="flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
             Rulează
             <select
@@ -228,6 +243,11 @@ function AgentTurn({
       ) : (
         <p className="font-mono text-xs text-faint">(tăcere: recepționerul nu răspunde)</p>
       )}
+      {commits(turn.events).map((c, i) => (
+        <p key={i} className="mt-1 border-l-2 border-success pl-2 font-mono text-[11px] text-success">
+          ✓ {c} — vezi tab-ul Programări
+        </p>
+      ))}
       <div className="mt-2 flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground">
         {turn.spoken && <SpeakButton text={turn.spoken} />}
         {turn.ms !== undefined && <span>{turn.ms} ms</span>}
@@ -322,4 +342,37 @@ export function SpeakButton({ text }: { text: string }) {
       {loading ? <Loader2 className="size-3 animate-spin" /> : <Volume2 className="size-3" />} Ascultă
     </button>
   );
+}
+
+const COMMIT_LABEL: Record<string, string> = {
+  booking: "Programare creată în calendar",
+  reschedule: "Programare mutată în calendar",
+  cancellation: "Programare anulată în calendar",
+};
+
+/** Calendar writes that happened in a turn (model or code-decided commit). */
+function commits(events: ReceptionTraceEvent[] | undefined): string[] {
+  return (events ?? [])
+    .filter((e): e is Extract<ReceptionTraceEvent, { type: "tool" }> => e.type === "tool" && e.name === "commit_action")
+    .map((e) => e.result as { ok?: boolean; kind?: string } | undefined)
+    .filter((r) => r?.ok === true)
+    .map((r) => COMMIT_LABEL[r?.kind ?? ""] ?? "Modificare în calendar");
+}
+
+/** Appointment ids a lab call created, moved or cancelled. */
+export function touchedAppointments(turns: LabTurnView[]): Set<string> {
+  const ids = new Set<string>();
+  for (const t of turns) {
+    if (t.role !== "agent") continue;
+    for (const e of t.events ?? []) {
+      if (e.type !== "tool") continue;
+      const r = e.result as { ok?: boolean; appointmentId?: string | null } | undefined;
+      if (e.name === "commit_action" && r?.ok && r.appointmentId) ids.add(r.appointmentId);
+      const input = e.input as { appointmentId?: string } | undefined;
+      if ((e.name === "stage_reschedule" || e.name === "stage_cancellation") && input?.appointmentId) {
+        ids.add(input.appointmentId);
+      }
+    }
+  }
+  return ids;
 }
