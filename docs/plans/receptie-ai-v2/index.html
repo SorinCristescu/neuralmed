@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recepționer AI v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  --bg:#FFFFFF;--fg:#000000;--ink:#202020;--muted:#616060;--faint:#9E9E9E;
+  --border:#202020;--border-muted:#D8D5D0;--surface:#F2F0EE;--surface-deep:#DEDCDA;
+  --primary:#4A6AF6;--primary-strong:#3D55D8;--primary-soft:#E9EDFE;
+  --success:#0DC0AF;--success-soft:#E2F8F5;--warning:#D98A00;--warning-soft:#FBEFD2;
+  --danger:#E65800;--danger-soft:#FDE6DC;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141414;--fg:#FFFFFF;--ink:#EDEDED;--muted:#9E9E9E;--faint:#7A7A7A;
+    --border:#3D3B3B;--border-muted:#2F2D2D;--surface:#202020;--surface-deep:#3D3B3B;
+    --primary-soft:#1C2650;--success-soft:#0D2F2B;--warning-soft:#33280A;--danger-soft:#3A1E10;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141414;--fg:#FFFFFF;--ink:#EDEDED;--muted:#9E9E9E;--faint:#7A7A7A;
+  --border:#3D3B3B;--border-muted:#2F2D2D;--surface:#202020;--surface-deep:#3D3B3B;
+  --primary-soft:#1C2650;--success-soft:#0D2F2B;--warning-soft:#33280A;--danger-soft:#3A1E10;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "Geist Mono",ui-monospace,monospace}
+h1,h2,h3{font-family:Inter,system-ui,sans-serif;color:var(--fg);letter-spacing:-.025em;margin:0}
+h1{font-size:30px;font-weight:700;line-height:1.15}
+h2{font-size:22px;font-weight:700;margin-bottom:6px}
+h3{font-size:16px;font-weight:600;margin:18px 0 6px}
+a{color:var(--primary-strong)}
+.wrap{max-width:1180px;margin:0 auto;padding:32px 20px 80px}
+.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.lede{color:var(--muted);max-width:820px}
+section{border-top:1px solid var(--border-muted);padding:34px 0 8px;margin-top:34px}
+.grid{display:grid;gap:14px}
+.g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.card{border:1px solid var(--border-muted);background:var(--surface);padding:14px 16px;min-width:0}
+.card h3{margin-top:0}
+.card p{margin:4px 0 0}
+.stat{font-family:Inter,sans-serif;font-size:28px;font-weight:700;color:var(--fg)}
+.k{display:inline-block;font-size:11px;padding:1px 6px;border:1px solid var(--border-muted);margin-right:4px;white-space:nowrap}
+.k.new{background:var(--primary-soft);border-color:var(--primary);color:var(--primary-strong)}
+.k.chg{background:var(--warning-soft);border-color:var(--warning)}
+.k.del{background:var(--danger-soft);border-color:var(--danger)}
+.k.ok{background:var(--success-soft);border-color:var(--success)}
+.k.code{background:var(--warning-soft)}
+.fig{border:1px solid var(--border-muted);background:var(--bg);padding:10px;margin:12px 0;overflow-x:auto}
+.fig figcaption{font-size:12px;color:var(--muted);padding:6px 4px 0}
+svg.flow{width:100%;height:auto;min-width:640px;display:block}
+svg.flow text{font:12px Inter,system-ui,sans-serif;fill:var(--ink)}
+svg.flow .node rect{fill:var(--surface);stroke:var(--border-muted);stroke-width:1.2}
+svg.flow .node.decision rect{fill:var(--bg);stroke:var(--primary);stroke-dasharray:5 3;stroke-width:1.5}
+svg.flow .node.tool rect{fill:var(--primary-soft);stroke:var(--primary)}
+svg.flow .node.say rect{fill:var(--bg);stroke:var(--faint)}
+svg.flow .node.say text{font-style:italic}
+svg.flow .node.end rect{fill:var(--success-soft);stroke:var(--success)}
+svg.flow .node.code rect{fill:var(--warning-soft);stroke:var(--warning)}
+svg.flow .node.danger rect{fill:var(--danger-soft);stroke:var(--danger)}
+svg.flow .edge{fill:none;stroke:var(--muted);stroke-width:1.4}
+svg.flow .edge-alt{stroke-dasharray:4 4}
+svg.flow .arrowhead{fill:var(--muted)}
+svg.flow .elabel rect{fill:var(--bg);stroke:none}
+svg.flow .elabel text{font:11px "Geist Mono",monospace;fill:var(--primary-strong)}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--muted);margin:8px 0}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:14px;height:12px;border:1px solid var(--border-muted);display:inline-block}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{border-bottom:1px solid var(--border-muted);padding:7px 8px;text-align:left;vertical-align:top}
+th{font-family:Inter,sans-serif;font-weight:600;color:var(--fg);background:var(--surface);position:sticky;top:0}
+.tbl{border:1px solid var(--border-muted);overflow-x:auto;max-height:640px;overflow-y:auto}
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.filters button{font:12px "Geist Mono",monospace;border:1px solid var(--border-muted);background:var(--bg);color:var(--ink);padding:4px 10px;cursor:pointer}
+.filters button[aria-pressed="true"]{background:var(--primary);color:#fff;border-color:var(--primary)}
+pre{background:var(--surface);border:1px solid var(--border-muted);padding:14px;overflow-x:auto;font-size:12.5px;line-height:1.55;white-space:pre-wrap}
+.convo{border:1px solid var(--border-muted);padding:12px 14px;min-width:0}
+.convo.bad{background:var(--danger-soft)}
+.convo.good{background:var(--success-soft)}
+.convo p{margin:6px 0}
+.convo b{font-family:Inter,sans-serif}
+.note{font-size:12px;color:var(--muted)}
+ol.road{counter-reset:r;list-style:none;padding:0;display:grid;gap:8px}
+ol.road li{border:1px solid var(--border-muted);padding:10px 12px 10px 48px;position:relative;background:var(--surface)}
+ol.road li::before{counter-increment:r;content:"B" counter(r);position:absolute;left:10px;top:10px;font:600 13px Inter,sans-serif;color:var(--primary-strong)}
+form.q{border:1px solid var(--border-muted);padding:14px 16px;margin:10px 0;background:var(--surface)}
+form.q legend{font-family:Inter,sans-serif;font-weight:600;color:var(--fg)}
+form.q label{display:block;margin:4px 0;cursor:pointer}
+form.q textarea{width:100%;font:13px "Geist Mono",monospace;margin-top:6px;padding:6px;border:1px solid var(--border-muted);background:var(--bg);color:var(--ink)}
+form.q button,.btn{font:600 12px Inter,sans-serif;background:var(--primary);color:#fff;border:0;padding:7px 14px;cursor:pointer;margin-top:8px}
+.toc{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">NeuralMed · plan · 21 octombrie 2026 · în review</div>
+  <h1>Recepționerul AI v2: fluxuri, tool-uri, prompt</h1>
+  <p class="lede">Telefonul funcționează tehnic (Twilio → Fly → demo → Claude). Conversația e însă slabă: repetă,
+  citește prea mult și nu închide apelul. Mai jos e fluxul propus pentru toate scenariile, tool-urile auditate,
+  regulile de siguranță și noul prompt. Adnotați orice nod, rând sau frază, iar la final răspundeți la deciziile
+  deschise. Codul se scrie doar după aprobare.</p>
+  <nav class="toc">
+    <a href="#probleme">Problemele de azi</a><a href="#ciclu">Ciclul apelului</a><a href="#router">Router</a>
+    <a href="#identificare">Identificare</a><a href="#programare">Programare</a><a href="#anulare">Anulare</a>
+    <a href="#mutare">Reprogramare</a><a href="#mesaj">Mesaj și transfer</a><a href="#scenarii">Cele 25 de scenarii</a>
+    <a href="#guardrails">Guardrails</a><a href="#tools">Tool-uri</a><a href="#prompt">Prompt</a>
+    <a href="#inainte-dupa">Înainte / după</a><a href="#evaluare">Evaluare</a><a href="#roadmap">Roadmap</a>
+    <a href="#decizii">Decizii deschise</a>
+  </nav>
+</header>
+
+<section id="probleme">
+  <h2>Ce merge prost azi și de ce</h2>
+  <p class="lede">Probleme observate în apelurile de test, cu cauza găsită în cod.</p>
+  <div class="grid g3">
+    <div class="card" id="p-citiri"><div class="stat">3–4×</div><h3>Aceeași programare citită de mai multe ori</h3>
+      <p>„Ora e liberă, confirmați?” → „Deci… Confirmați?” → „Confirmat. Deci…”. Promptul cere confirmare la oră,
+      la rezumat și la final, iar linia de succes repetă rezumatul (<code>agent.ts</code>).</p></div>
+    <div class="card" id="p-prezentare"><div class="stat">2×</div><h3>Se prezintă de două ori</h3>
+      <p>Salutul fix din cod, apoi modelul se prezintă din nou („Sunt asistentul virtual…”). În plus, „cabinetului
+      <b>Cabinetul</b> Demo”.</p></div>
+    <div class="card" id="p-ore"><div class="stat">21</div><h3>Ore libere citite la rând</h3>
+      <p><code>check_availability</code> întoarce până la 24 de sloturi, iar modelul le citește pe toate.</p></div>
+    <div class="card" id="p-istorie"><div class="stat">1 fir</div><h3>Toate apelurile de pe un telefon = o singură conversație</h3>
+      <p>Istoria apelurilor vechi intră în apelul nou, de aceea modelul revine la programări vechi. După un handoff,
+      firul rămâne înghețat pe acel telefon pentru totdeauna.</p></div>
+    <div class="card" id="p-final"><div class="stat">∞</div><h3>Nu închide apelul</h3>
+      <p>Nu există <code>end_call</code>. După „la revedere” apelul continuă până la „Mai sunteți acolo?”.</p></div>
+    <div class="card" id="p-date"><div class="stat">0</div><h3>Emailuri salvate</h3>
+      <p>Promptul cere emailul, dar <code>stage_booking</code> nu are câmp pentru el. Iar potrivirea numelui cu fișa e
+      lăsată pe seama modelului.</p></div>
+  </div>
+</section>
+
+<section id="ciclu">
+  <h2>Ciclul unui apel</h2>
+  <p class="lede">Fiecare apel trece prin 6 pași. Pasul 5 se poate întoarce la pasul 2, iar identitatea se păstrează.
+  Peste toți pașii, codul verifică la fiecare replică urgențele, cererea de om, tăcerea și tentativele de manipulare.</p>
+  <div class="legend">
+    <span><i class="sw" style="background:var(--surface)"></i>pas</span>
+    <span><i class="sw" style="background:var(--bg);border:1px dashed var(--primary)"></i>decizie</span>
+    <span><i class="sw" style="background:var(--primary-soft);border-color:var(--primary)"></i>tool</span>
+    <span><i class="sw" style="background:var(--bg);border-color:var(--faint)"></i>replică rostită (exemplu)</span>
+    <span><i class="sw" style="background:var(--warning-soft);border-color:var(--warning)"></i>impus în cod</span>
+    <span><i class="sw" style="background:var(--success-soft);border-color:var(--success)"></i>rezultat</span>
+    <span><i class="sw" style="background:var(--danger-soft);border-color:var(--danger)"></i>refuz / urgență</span>
+  </div>
+  <figure class="fig"><svg class="flow" id="f-ciclu" viewBox="0 0 1737 302" role="img" aria-labelledby="f-ciclu-t"><title id="f-ciclu-t">Ciclul unui apel</title>
+<defs><marker id="arr-f-ciclu" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker></defs>
+
+<path id="f-ciclu-e-salut-intentie" class="edge" d="M277.0,84.0 L343.0,84.0" marker-end="url(#arr-f-ciclu)"><title>salut → intentie</title></path>
+<path id="f-ciclu-e-intentie-ident" class="edge" d="M557.0,84.0 L623.0,84.0" marker-end="url(#arr-f-ciclu)"><title>intentie → ident</title></path>
+<path id="f-ciclu-e-ident-flux" class="edge" d="M837.0,92.0 L903.0,92.0" marker-end="url(#arr-f-ciclu)"><title>ident → flux</title></path>
+<path id="f-ciclu-e-flux-mai" class="edge" d="M1117.0,84.0 L1183.0,84.0" marker-end="url(#arr-f-ciclu)"><title>flux → mai</title></path>
+<path id="f-ciclu-e-mai-end" class="edge" d="M1397.0,84.0 L1463.0,84.0" marker-end="url(#arr-f-ciclu)"><title>nu</title></path>
+<path id="f-ciclu-e-mai-intentie" class="edge edge-alt" d="M1290.0,56 L1290.0,34 L450.0,34 L450.0,56" marker-end="url(#arr-f-ciclu)"><title>da, mai vreau ceva (identitatea rămâne)</title></path>
+<g class="node code" id="f-ciclu-salut"><title>1 · Salut (fix, din cod) O singură prezentare + mențiunea AI</title><rect x="63" y="56" width="214" height="72"/><text x="170" y="80" text-anchor="middle"><tspan x="170" dy="0">1 · Salut (fix, din cod)</tspan><tspan x="170" dy="16">O singură prezentare</tspan><tspan x="170" dy="16">+ mențiunea AI</tspan></text></g>
+<g class="node step" id="f-ciclu-intentie"><title>2 · Ce dorește? router de intenție</title><rect x="343" y="56" width="214" height="56"/><text x="450" y="80" text-anchor="middle"><tspan x="450" dy="0">2 · Ce dorește?</tspan><tspan x="450" dy="16">router de intenție</tspan></text></g>
+<g class="node step" id="f-ciclu-ident"><title>3 · Identificare doar dacă scenariul o cere (—, C, V)</title><rect x="623" y="56" width="214" height="72"/><text x="730" y="80" text-anchor="middle"><tspan x="730" dy="0">3 · Identificare</tspan><tspan x="730" dy="16">doar dacă scenariul</tspan><tspan x="730" dy="16">o cere (—, C, V)</tspan></text></g>
+<g class="node step" id="f-ciclu-flux"><title>4 · Fluxul scenariului programare, anulare, info, mesaj…</title><rect x="903" y="56" width="214" height="72"/><text x="1010" y="80" text-anchor="middle"><tspan x="1010" dy="0">4 · Fluxul scenariului</tspan><tspan x="1010" dy="16">programare, anulare,</tspan><tspan x="1010" dy="16">info, mesaj…</tspan></text></g>
+<g class="node decision" id="f-ciclu-mai"><title>5 · „Vă mai pot ajuta cu ceva?”</title><rect x="1183" y="56" width="214" height="56"/><text x="1290" y="80" text-anchor="middle"><tspan x="1290" dy="0">5 · „Vă mai pot</tspan><tspan x="1290" dy="16">ajuta cu ceva?”</tspan></text></g>
+<g class="node end" id="f-ciclu-end"><title>6 · Rămas-bun scurt end_call</title><rect x="1463" y="56" width="214" height="56"/><text x="1570" y="80" text-anchor="middle"><tspan x="1570" dy="0">6 · Rămas-bun scurt</tspan><tspan x="1570" dy="16">end_call</tspan></text></g>
+<g class="node code" id="f-ciclu-guard"><title>Verificat în cod la FIECARE replică: urgență → 112 · „vreau un om” → transfer tăcere → reformulează · injection → frază fixă</title><rect x="623" y="200" width="214" height="72"/><text x="730" y="224" text-anchor="middle"><tspan x="730" dy="0">Verificat în cod la FIECARE replică:</tspan><tspan x="730" dy="16">urgență → 112 · „vreau un om” → transfer</tspan><tspan x="730" dy="16">tăcere → reformulează · injection → frază fixă</tspan></text></g>
+<g class="elabel" id="f-ciclu-e-mai-end-l"><rect x="1417" y="65" width="26" height="18"/><text x="1430" y="78" text-anchor="middle">nu</text></g>
+<g class="elabel" id="f-ciclu-e-mai-intentie-l"><rect x="724" y="17" width="293" height="18"/><text x="870" y="30" text-anchor="middle">da, mai vreau ceva (identitatea rămâne)</text></g>
+</svg><figcaption>Săgeata punctată = „da, mai vreau ceva”: înapoi la intenție, fără o nouă identificare.</figcaption></figure>
+</section>
+
+<section id="router">
+  <h2>Router de intenție: ce dorește apelantul?</h2>
+  <p class="lede">Prima frază a apelantului alege fluxul. Urgența e tratată de cod, înaintea modelului. Informațiile nu cer
+  identificare. Programările existente cer verificarea numelui.</p>
+  <figure class="fig"><svg class="flow" id="f-router" viewBox="0 0 897 814" role="img" aria-labelledby="f-router-t"><title id="f-router-t">Routerul de intenție</title>
+<defs><marker id="arr-f-router" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker></defs>
+
+<path id="f-router-e-q-urg" class="edge" d="M277.0,372.0 L307.0,372.0 L307.0,84.0 L623.0,84.0" marker-end="url(#arr-f-router)"><title>urgență</title></path>
+<path id="f-router-e-q-info" class="edge" d="M277.0,372.0 L307.0,372.0 L307.0,180.0 L623.0,180.0" marker-end="url(#arr-f-router)"><title>informații</title></path>
+<path id="f-router-e-q-prog" class="edge" d="M277.0,372.0 L307.0,372.0 L307.0,276.0 L623.0,276.0" marker-end="url(#arr-f-router)"><title>programare</title></path>
+<path id="f-router-e-q-modif" class="edge" d="M277.0,372.0 L307.0,372.0 L307.0,372.0 L623.0,372.0" marker-end="url(#arr-f-router)"><title>modificare</title></path>
+<path id="f-router-e-q-mesaj" class="edge" d="M277.0,372.0 L307.0,372.0 L307.0,468.0 L623.0,468.0" marker-end="url(#arr-f-router)"><title>cerere pt. cabinet</title></path>
+<path id="f-router-e-q-om" class="edge" d="M277.0,372.0 L307.0,372.0 L307.0,564.0 L623.0,564.0" marker-end="url(#arr-f-router)"><title>cere un om</title></path>
+<path id="f-router-e-q-neclar" class="edge" d="M277.0,372.0 L307.0,372.0 L307.0,660.0 L623.0,660.0" marker-end="url(#arr-f-router)"><title>neclar</title></path>
+<path id="f-router-e-q-off" class="edge" d="M277.0,372.0 L307.0,372.0 L307.0,756.0 L623.0,756.0" marker-end="url(#arr-f-router)"><title>în afara ariei</title></path>
+<g class="node decision" id="f-router-q"><title>Ce dorește apelantul? (prima frază)</title><rect x="63" y="344" width="214" height="56"/><text x="170" y="368" text-anchor="middle"><tspan x="170" dy="0">Ce dorește apelantul?</tspan><tspan x="170" dy="16">(prima frază)</tspan></text></g>
+<g class="node danger" id="f-router-urg"><title>Urgență → linia 112 (cod, fără LLM) · S10</title><rect x="623" y="56" width="214" height="56"/><text x="730" y="80" text-anchor="middle"><tspan x="730" dy="0">Urgență → linia 112</tspan><tspan x="730" dy="16">(cod, fără LLM) · S10</tspan></text></g>
+<g class="node step" id="f-router-info"><title>Informații · §4.2 fără identificare</title><rect x="623" y="152" width="214" height="56"/><text x="730" y="176" text-anchor="middle"><tspan x="730" dy="0">Informații · §4.2</tspan><tspan x="730" dy="16">fără identificare</tspan></text></g>
+<g class="node step" id="f-router-prog"><title>Programare nouă · §4.3 identificare nivel C</title><rect x="623" y="248" width="214" height="56"/><text x="730" y="272" text-anchor="middle"><tspan x="730" dy="0">Programare nouă · §4.3</tspan><tspan x="730" dy="16">identificare nivel C</tspan></text></g>
+<g class="node step" id="f-router-modif"><title>Anulare / mutare / „când am?” identificare nivel V</title><rect x="623" y="344" width="214" height="56"/><text x="730" y="368" text-anchor="middle"><tspan x="730" dy="0">Anulare / mutare / „când am?”</tspan><tspan x="730" dy="16">identificare nivel V</tspan></text></g>
+<g class="node step" id="f-router-mesaj"><title>Rețetă, rezultate, întârziere, reclamație → mesaj · §4.7</title><rect x="623" y="440" width="214" height="56"/><text x="730" y="464" text-anchor="middle"><tspan x="730" dy="0">Rețetă, rezultate, întârziere,</tspan><tspan x="730" dy="16">reclamație → mesaj · §4.7</tspan></text></g>
+<g class="node step" id="f-router-om"><title>„Vreau un om” → transfer sau mesaj · §4.7</title><rect x="623" y="536" width="214" height="56"/><text x="730" y="560" text-anchor="middle"><tspan x="730" dy="0">„Vreau un om” → transfer</tspan><tspan x="730" dy="16">sau mesaj · §4.7</tspan></text></g>
+<g class="node say" id="f-router-neclar"><title>„Doriți o programare, o modificare sau o informație?”</title><rect x="623" y="632" width="214" height="56"/><text x="730" y="656" text-anchor="middle"><tspan x="730" dy="0">„Doriți o programare, o</tspan><tspan x="730" dy="16">modificare sau o informație?”</tspan></text></g>
+<g class="node danger" id="f-router-off"><title>„Vă pot ajuta doar cu programări și informații.” (3× → end_call)</title><rect x="623" y="728" width="214" height="56"/><text x="730" y="752" text-anchor="middle"><tspan x="730" dy="0">„Vă pot ajuta doar cu programări</tspan><tspan x="730" dy="16">și informații.” (3× → end_call)</tspan></text></g>
+<g class="elabel" id="f-router-e-q-urg-l"><rect x="434" y="64" width="62" height="18"/><text x="465" y="77" text-anchor="middle">urgență</text></g>
+<g class="elabel" id="f-router-e-q-info-l"><rect x="423" y="160" width="84" height="18"/><text x="465" y="173" text-anchor="middle">informații</text></g>
+<g class="elabel" id="f-router-e-q-prog-l"><rect x="423" y="256" width="84" height="18"/><text x="465" y="269" text-anchor="middle">programare</text></g>
+<g class="elabel" id="f-router-e-q-modif-l"><rect x="423" y="352" width="84" height="18"/><text x="465" y="365" text-anchor="middle">modificare</text></g>
+<g class="elabel" id="f-router-e-q-mesaj-l"><rect x="394" y="448" width="142" height="18"/><text x="465" y="461" text-anchor="middle">cerere pt. cabinet</text></g>
+<g class="elabel" id="f-router-e-q-om-l"><rect x="423" y="544" width="84" height="18"/><text x="465" y="557" text-anchor="middle">cere un om</text></g>
+<g class="elabel" id="f-router-e-q-neclar-l"><rect x="437" y="640" width="55" height="18"/><text x="465" y="653" text-anchor="middle">neclar</text></g>
+<g class="elabel" id="f-router-e-q-off-l"><rect x="409" y="736" width="113" height="18"/><text x="465" y="749" text-anchor="middle">în afara ariei</text></g>
+</svg></figure>
+</section>
+
+<section id="identificare">
+  <h2>Identificare: cine sună?</h2>
+  <p class="lede">Politica aleasă: <b>nu ne adresăm pe nume din oficiu</b>. Cerem numele, iar serverul îl potrivește
+  (fuzzy, fără diacritice) cu fișele de pe acel telefon. Abia după potrivire folosim numele și dezvăluim programările.
+  Un apelant nou devine <b>pre-pacient</b>: fișă stub plus formularul de pre-consultație pe WhatsApp. Devine pacient
+  complet după ce completează formularul.</p>
+  <figure class="fig"><svg class="flow" id="f-ident" viewBox="0 0 1177 840" role="img" aria-labelledby="f-ident-t"><title id="f-ident-t">Identificarea apelantului</title>
+<defs><marker id="arr-f-ident" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker></defs>
+
+<path id="f-ident-e-lookup-known" class="edge" d="M450.0,112 L450.0,152" marker-end="url(#arr-f-ident)"><title>lookup → known</title></path>
+<path id="f-ident-e-known-askname" class="edge" d="M450.0,192 L450.0,220.0 L170.0,220.0 L170.0,248" marker-end="url(#arr-f-ident)"><title>da</title></path>
+<path id="f-ident-e-known-newname" class="edge" d="M450.0,192 L450.0,220.0 L730.0,220.0 L730.0,248" marker-end="url(#arr-f-ident)"><title>nu</title></path>
+<path id="f-ident-e-askname-match" class="edge" d="M170.0,304 L170.0,344" marker-end="url(#arr-f-ident)"><title>askname → match</title></path>
+<path id="f-ident-e-newname-clear" class="edge" d="M730.0,304 L730.0,344" marker-end="url(#arr-f-ident)"><title>newname → clear</title></path>
+<path id="f-ident-e-match-ok" class="edge" d="M170.0,400 L170.0,478.40000000000003" marker-end="url(#arr-f-ident)"><title>da</title></path>
+<path id="f-ident-e-match-who" class="edge" d="M170.0,400 L170.0,439.20000000000005 L450.0,439.20000000000005 L450.0,478.40000000000003" marker-end="url(#arr-f-ident)"><title>nu</title></path>
+<path id="f-ident-e-clear-phone" class="edge" d="M730.0,400 L730.0,478.40000000000003" marker-end="url(#arr-f-ident)"><title>clear → phone</title></path>
+<path id="f-ident-e-who-proxy" class="edge" d="M450.0,534.4000000000001 L450.0,612.8" marker-end="url(#arr-f-ident)"><title>altcineva</title></path>
+<path id="f-ident-e-who-phone" class="edge" d="M557.0,506.4000000000001 L623.0,506.4000000000001" marker-end="url(#arr-f-ident)"><title>eu</title></path>
+<path id="f-ident-e-phone-email" class="edge" d="M730.0,550.4000000000001 L730.0,612.8" marker-end="url(#arr-f-ident)"><title>phone → email</title></path>
+<path id="f-ident-e-email-pre" class="edge" d="M730.0,684.8 L730.0,737.5999999999999" marker-end="url(#arr-f-ident)"><title>email → pre</title></path>
+<path id="f-ident-e-newname-old" class="edge edge-alt" d="M837.0,276.0 L1010.0,276.0 L1010.0,344" marker-end="url(#arr-f-ident)"><title>a mai fost</title></path>
+<g class="node code" id="f-ident-lookup"><title>Serverul caută telefonul în pacienți (înainte de salut)</title><rect x="343" y="56" width="214" height="56"/><text x="450" y="80" text-anchor="middle"><tspan x="450" dy="0">Serverul caută telefonul în</tspan><tspan x="450" dy="16">pacienți (înainte de salut)</tspan></text></g>
+<g class="node decision" id="f-ident-known"><title>Telefonul e cunoscut?</title><rect x="343" y="152" width="214" height="40"/><text x="450" y="176" text-anchor="middle"><tspan x="450" dy="0">Telefonul e cunoscut?</tspan></text></g>
+<g class="node tool" id="f-ident-askname"><title>„Pe ce nume…?” confirm_identity(nume)</title><rect x="63" y="248" width="214" height="56"/><text x="170" y="272" text-anchor="middle"><tspan x="170" dy="0">„Pe ce nume…?”</tspan><tspan x="170" dy="16">confirm_identity(nume)</tspan></text></g>
+<g class="node say" id="f-ident-newname"><title>Pacient nou: „Pe ce nume fac programarea?”</title><rect x="623" y="248" width="214" height="56"/><text x="730" y="272" text-anchor="middle"><tspan x="730" dy="0">Pacient nou:</tspan><tspan x="730" dy="16">„Pe ce nume fac programarea?”</tspan></text></g>
+<g class="node decision" id="f-ident-match"><title>Numele se potrivește cu o fișă de pe telefon?</title><rect x="63" y="344" width="214" height="56"/><text x="170" y="368" text-anchor="middle"><tspan x="170" dy="0">Numele se potrivește</tspan><tspan x="170" dy="16">cu o fișă de pe telefon?</tspan></text></g>
+<g class="node say" id="f-ident-clear"><title>Nume neclar? → recitește (a 2-a oară: pe litere)</title><rect x="623" y="344" width="214" height="56"/><text x="730" y="368" text-anchor="middle"><tspan x="730" dy="0">Nume neclar? → recitește</tspan><tspan x="730" dy="16">(a 2-a oară: pe litere)</tspan></text></g>
+<g class="node end" id="f-ident-ok"><title>✓ Verificat folosește numele; programări dezvăluite doar acum</title><rect x="63" y="478" width="214" height="72"/><text x="170" y="502" text-anchor="middle"><tspan x="170" dy="0">✓ Verificat</tspan><tspan x="170" dy="16">folosește numele; programări</tspan><tspan x="170" dy="16">dezvăluite doar acum</tspan></text></g>
+<g class="node say" id="f-ident-who"><title>„Este pentru dumneavoastră sau pentru altcineva?”</title><rect x="343" y="478" width="214" height="56"/><text x="450" y="502" text-anchor="middle"><tspan x="450" dy="0">„Este pentru dumneavoastră</tspan><tspan x="450" dy="16">sau pentru altcineva?”</tspan></text></g>
+<g class="node say" id="f-ident-phone"><title>Telefon WhatsApp: confirmă numărul din apel (…456) sau cere-l dacă e ascuns</title><rect x="623" y="478" width="214" height="72"/><text x="730" y="502" text-anchor="middle"><tspan x="730" dy="0">Telefon WhatsApp: confirmă</tspan><tspan x="730" dy="16">numărul din apel (…456)</tspan><tspan x="730" dy="16">sau cere-l dacă e ascuns</tspan></text></g>
+<g class="node step" id="f-ident-proxy"><title>Altcineva → S3: pacient = numele spus; contact = apelantul; nu dezvălui nimic</title><rect x="343" y="613" width="214" height="72"/><text x="450" y="637" text-anchor="middle"><tspan x="450" dy="0">Altcineva → S3: pacient =</tspan><tspan x="450" dy="16">numele spus; contact =</tspan><tspan x="450" dy="16">apelantul; nu dezvălui nimic</tspan></text></g>
+<g class="node say" id="f-ident-email"><title>Email: o singură dată, opțional; refuz → „Nu e nicio problemă.”</title><rect x="623" y="613" width="214" height="72"/><text x="730" y="637" text-anchor="middle"><tspan x="730" dy="0">Email: o singură dată,</tspan><tspan x="730" dy="16">opțional; refuz → „Nu e</tspan><tspan x="730" dy="16">nicio problemă.”</tspan></text></g>
+<g class="node end" id="f-ident-pre"><title>Pre-pacient: fișă stub + formular pre-consultație pe WhatsApp după programare</title><rect x="623" y="738" width="214" height="72"/><text x="730" y="762" text-anchor="middle"><tspan x="730" dy="0">Pre-pacient: fișă stub +</tspan><tspan x="730" dy="16">formular pre-consultație</tspan><tspan x="730" dy="16">pe WhatsApp după programare</tspan></text></g>
+<g class="node tool" id="f-ident-old"><title>„Am mai fost, de pe alt număr” → nr. vechi + an naștere (verifică serverul)</title><rect x="903" y="344" width="214" height="72"/><text x="1010" y="368" text-anchor="middle"><tspan x="1010" dy="0">„Am mai fost, de pe alt</tspan><tspan x="1010" dy="16">număr” → nr. vechi + an</tspan><tspan x="1010" dy="16">naștere (verifică serverul)</tspan></text></g>
+<g class="elabel" id="f-ident-e-known-askname-l"><rect x="297" y="203" width="26" height="18"/><text x="310" y="216" text-anchor="middle">da</text></g>
+<g class="elabel" id="f-ident-e-known-newname-l"><rect x="577" y="203" width="26" height="18"/><text x="590" y="216" text-anchor="middle">nu</text></g>
+<g class="elabel" id="f-ident-e-match-ok-l"><rect x="163" y="428" width="26" height="18"/><text x="176" y="441" text-anchor="middle">da</text></g>
+<g class="elabel" id="f-ident-e-match-who-l"><rect x="297" y="422" width="26" height="18"/><text x="310" y="435" text-anchor="middle">nu</text></g>
+<g class="elabel" id="f-ident-e-who-proxy-l"><rect x="418" y="563" width="77" height="18"/><text x="456" y="576" text-anchor="middle">altcineva</text></g>
+<g class="elabel" id="f-ident-e-who-phone-l"><rect x="577" y="487" width="26" height="18"/><text x="590" y="500" text-anchor="middle">eu</text></g>
+<g class="elabel" id="f-ident-e-newname-old-l"><rect x="882" y="257" width="84" height="18"/><text x="924" y="270" text-anchor="middle">a mai fost</text></g>
+</svg><figcaption>Nivel C (programare nouă) se oprește la „telefon și email”. Nivel V (anulare, mutare) cere ramura „✓ Verificat”.</figcaption></figure>
+</section>
+
+<section id="programare">
+  <h2>Programare</h2>
+  <p class="lede">Confirmarea e implicită cât se colectează datele („La zece e liber.”). Există <b>o singură citire</b>,
+  înainte de commit. După succes: „Gata, v-am programat.” Cel mult 3 ore oferite. Serverul reverifică slotul la
+  <code>stage_booking</code>.</p>
+  <figure class="fig"><svg class="flow" id="f-prog" viewBox="0 0 897 1188" role="img" aria-labelledby="f-prog-t"><title id="f-prog-t">Programare</title>
+<defs><marker id="arr-f-prog" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker></defs>
+
+<path id="f-prog-e-spec-doc" class="edge" d="M450.0,112 L450.0,152" marker-end="url(#arr-f-prog)"><title>spec → doc</title></path>
+<path id="f-prog-e-doc-day" class="edge" d="M450.0,208 L450.0,248" marker-end="url(#arr-f-prog)"><title>doc → day</title></path>
+<path id="f-prog-e-day-avail" class="edge" d="M450.0,304 L450.0,344" marker-end="url(#arr-f-prog)"><title>day → avail</title></path>
+<path id="f-prog-e-avail-free" class="edge" d="M450.0,400 L450.0,440" marker-end="url(#arr-f-prog)"><title>avail → free</title></path>
+<path id="f-prog-e-free-idc" class="edge" d="M450.0,480 L450.0,555.2" marker-end="url(#arr-f-prog)"><title>da → „La zece e liber.”</title></path>
+<path id="f-prog-e-free-near" class="edge" d="M557.0,460.0 L623.0,460.0" marker-end="url(#arr-f-prog)"><title>nu</title></path>
+<path id="f-prog-e-free-full" class="edge" d="M343.0,460.0 L277.0,460.0" marker-end="url(#arr-f-prog)"><title>zi plină</title></path>
+<path id="f-prog-e-near-idc" class="edge" d="M730.0,512 L730.0,533.6 L450.0,533.6 L450.0,555.2" marker-end="url(#arr-f-prog)"><title>alege</title></path>
+<path id="f-prog-e-full-day" class="edge edge-alt" d="M63.0,476.0 L45.0,476.0 L45.0,276.0 L343.0,276.0" marker-end="url(#arr-f-prog)"><title>altă zi</title></path>
+<path id="f-prog-e-idc-stage" class="edge" d="M450.0,611.2 L450.0,651.2" marker-end="url(#arr-f-prog)"><title>idc → stage</title></path>
+<path id="f-prog-e-stage-read" class="edge" d="M450.0,707.2 L450.0,756.8" marker-end="url(#arr-f-prog)"><title>ok</title></path>
+<path id="f-prog-e-stage-taken" class="edge" d="M557.0,679.2 L623.0,679.2" marker-end="url(#arr-f-prog)"><title>CONFLICT</title></path>
+<path id="f-prog-e-taken-free" class="edge edge-alt" d="M837.0,679.2 L855.0,679.2 L855.0,460.0 L557.0,460.0" marker-end="url(#arr-f-prog)"><title>taken → free</title></path>
+<path id="f-prog-e-read-ans" class="edge" d="M450.0,844.8 L450.0,900.8000000000001" marker-end="url(#arr-f-prog)"><title>read → ans</title></path>
+<path id="f-prog-e-ans-commit" class="edge" d="M450.0,940.8000000000001 L450.0,1006.4000000000001" marker-end="url(#arr-f-prog)"><title>„da” clar</title></path>
+<path id="f-prog-e-ans-change" class="edge" d="M343.0,920.8000000000001 L277.0,920.8000000000001" marker-end="url(#arr-f-prog)"><title>ans → change</title></path>
+<path id="f-prog-e-ans-no" class="edge" d="M557.0,920.8000000000001 L623.0,920.8000000000001" marker-end="url(#arr-f-prog)"><title>ans → no</title></path>
+<path id="f-prog-e-change-day" class="edge edge-alt" d="M63.0,936.8000000000001 L45.0,936.8000000000001 L45.0,276.0 L343.0,276.0" marker-end="url(#arr-f-prog)"><title>change → day</title></path>
+<path id="f-prog-e-commit-after" class="edge" d="M450.0,1062.4 L450.0,1102.4" marker-end="url(#arr-f-prog)"><title>commit → after</title></path>
+<g class="node step" id="f-prog-spec"><title>Specialitate și tip de vizită (implicite dacă există unul)</title><rect x="343" y="56" width="214" height="56"/><text x="450" y="80" text-anchor="middle"><tspan x="450" dy="0">Specialitate și tip de vizită</tspan><tspan x="450" dy="16">(implicite dacă există unul)</tspan></text></g>
+<g class="node step" id="f-prog-doc"><title>Medic: numit / unic / „aveți o preferință?”</title><rect x="343" y="152" width="214" height="56"/><text x="450" y="176" text-anchor="middle"><tspan x="450" dy="0">Medic: numit / unic /</tspan><tspan x="450" dy="16">„aveți o preferință?”</tspan></text></g>
+<g class="node say" id="f-prog-day"><title>„Ce zi v-ar conveni?” (mâine, joi viitoare…)</title><rect x="343" y="248" width="214" height="56"/><text x="450" y="272" text-anchor="middle"><tspan x="450" dy="0">„Ce zi v-ar conveni?”</tspan><tspan x="450" dy="16">(mâine, joi viitoare…)</tspan></text></g>
+<g class="node tool" id="f-prog-avail"><title>check_availability(zi, în jurul orei) → cel mult 3 ore</title><rect x="343" y="344" width="214" height="56"/><text x="450" y="368" text-anchor="middle"><tspan x="450" dy="0">check_availability(zi, în jurul</tspan><tspan x="450" dy="16">orei) → cel mult 3 ore</tspan></text></g>
+<g class="node decision" id="f-prog-free"><title>Ora cerută e liberă?</title><rect x="343" y="440" width="214" height="40"/><text x="450" y="464" text-anchor="middle"><tspan x="450" dy="0">Ora cerută e liberă?</tspan></text></g>
+<g class="node say" id="f-prog-near"><title>„La zece nu mai e liber. Pot la nouă și jumătate sau la unsprezece.”</title><rect x="623" y="440" width="214" height="72"/><text x="730" y="464" text-anchor="middle"><tspan x="730" dy="0">„La zece nu mai e liber.</tspan><tspan x="730" dy="16">Pot la nouă și jumătate</tspan><tspan x="730" dy="16">sau la unsprezece.”</tspan></text></g>
+<g class="node say" id="f-prog-full"><title>Ziua e plină → „Cea mai apropiată zi liberă e vineri.”</title><rect x="63" y="440" width="214" height="72"/><text x="170" y="464" text-anchor="middle"><tspan x="170" dy="0">Ziua e plină →</tspan><tspan x="170" dy="16">„Cea mai apropiată zi</tspan><tspan x="170" dy="16">liberă e vineri.”</tspan></text></g>
+<g class="node step" id="f-prog-idc"><title>Identificare nivel C (dacă nu s-a făcut)</title><rect x="343" y="555" width="214" height="56"/><text x="450" y="579" text-anchor="middle"><tspan x="450" dy="0">Identificare nivel C</tspan><tspan x="450" dy="16">(dacă nu s-a făcut)</tspan></text></g>
+<g class="node tool" id="f-prog-stage"><title>stage_booking serverul reverifică slotul</title><rect x="343" y="651" width="214" height="56"/><text x="450" y="675" text-anchor="middle"><tspan x="450" dy="0">stage_booking</tspan><tspan x="450" dy="16">serverul reverifică slotul</tspan></text></g>
+<g class="node say" id="f-prog-taken"><title>Ocupat între timp (S21) → alternative</title><rect x="623" y="651" width="214" height="56"/><text x="730" y="675" text-anchor="middle"><tspan x="730" dy="0">Ocupat între timp (S21)</tspan><tspan x="730" dy="16">→ alternative</tspan></text></g>
+<g class="node say" id="f-prog-read"><title>O SINGURĂ citire: „Deci, Ion Popescu, consultație cu dr. Rădulescu, joi la zece. Confirmați?”</title><rect x="343" y="757" width="214" height="88"/><text x="450" y="781" text-anchor="middle"><tspan x="450" dy="0">O SINGURĂ citire:</tspan><tspan x="450" dy="16">„Deci, Ion Popescu, consultație</tspan><tspan x="450" dy="16">cu dr. Rădulescu, joi la zece.</tspan><tspan x="450" dy="16">Confirmați?”</tspan></text></g>
+<g class="node decision" id="f-prog-ans"><title>Răspunsul apelantului</title><rect x="343" y="901" width="214" height="40"/><text x="450" y="925" text-anchor="middle"><tspan x="450" dy="0">Răspunsul apelantului</tspan></text></g>
+<g class="node say" id="f-prog-change"><title>„nu, altă zi/oră” sau „da, dar…” → înapoi la zi</title><rect x="63" y="901" width="214" height="72"/><text x="170" y="925" text-anchor="middle"><tspan x="170" dy="0">„nu, altă zi/oră”</tspan><tspan x="170" dy="16">sau „da, dar…” →</tspan><tspan x="170" dy="16">înapoi la zi</tspan></text></g>
+<g class="node say" id="f-prog-no"><title>„nu” → „Nu am făcut programarea. Vă mai pot ajuta cu ceva?”</title><rect x="623" y="901" width="214" height="72"/><text x="730" y="925" text-anchor="middle"><tspan x="730" dy="0">„nu” → „Nu am făcut</tspan><tspan x="730" dy="16">programarea. Vă mai</tspan><tspan x="730" dy="16">pot ajuta cu ceva?”</tspan></text></g>
+<g class="node end" id="f-prog-commit"><title>commit_action → „Gata, v-am programat.”</title><rect x="343" y="1006" width="214" height="56"/><text x="450" y="1030" text-anchor="middle"><tspan x="450" dy="0">commit_action →</tspan><tspan x="450" dy="16">„Gata, v-am programat.”</tspan></text></g>
+<g class="node code" id="f-prog-after"><title>După apel: WhatsApp cu confirmarea + linkul formularului de pre-consult</title><rect x="343" y="1102" width="214" height="56"/><text x="450" y="1126" text-anchor="middle"><tspan x="450" dy="0">După apel: WhatsApp cu confirmarea</tspan><tspan x="450" dy="16">+ linkul formularului de pre-consult</tspan></text></g>
+<g class="elabel" id="f-prog-e-free-idc-l"><rect x="367" y="507" width="178" height="18"/><text x="456" y="520" text-anchor="middle">da → „La zece e liber.”</text></g>
+<g class="elabel" id="f-prog-e-free-near-l"><rect x="577" y="441" width="26" height="18"/><text x="590" y="454" text-anchor="middle">nu</text></g>
+<g class="elabel" id="f-prog-e-free-full-l"><rect x="275" y="441" width="70" height="18"/><text x="310" y="454" text-anchor="middle">zi plină</text></g>
+<g class="elabel" id="f-prog-e-near-idc-l"><rect x="566" y="517" width="48" height="18"/><text x="590" y="530" text-anchor="middle">alege</text></g>
+<g class="elabel" id="f-prog-e-full-day-l"><rect x="14" y="365" width="62" height="18"/><text x="45" y="378" text-anchor="middle">altă zi</text></g>
+<g class="elabel" id="f-prog-e-stage-read-l"><rect x="443" y="721" width="26" height="18"/><text x="456" y="734" text-anchor="middle">ok</text></g>
+<g class="elabel" id="f-prog-e-stage-taken-l"><rect x="555" y="660" width="70" height="18"/><text x="590" y="673" text-anchor="middle">CONFLICT</text></g>
+<g class="elabel" id="f-prog-e-ans-commit-l"><rect x="418" y="963" width="77" height="18"/><text x="456" y="976" text-anchor="middle">„da” clar</text></g>
+</svg></figure>
+</section>
+
+<section id="anulare">
+  <h2>Anulare</h2>
+  <p class="lede">Fără întrebare despre motiv. O singură ofertă de mutare. Sub limita de ore a cabinetului, se ia un mesaj
+  în loc de anulare.</p>
+  <figure class="fig"><svg class="flow" id="f-anulare" viewBox="0 0 897 900" role="img" aria-labelledby="f-anulare-t"><title id="f-anulare-t">Anulare</title>
+<defs><marker id="arr-f-anulare" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker></defs>
+
+<path id="f-anulare-e-id-list" class="edge" d="M450.0,112 L450.0,152" marker-end="url(#arr-f-anulare)"><title>id → list</title></path>
+<path id="f-anulare-e-list-count" class="edge" d="M450.0,208 L450.0,248" marker-end="url(#arr-f-anulare)"><title>list → count</title></path>
+<path id="f-anulare-e-count-zero" class="edge" d="M343.0,268.0 L277.0,268.0" marker-end="url(#arr-f-anulare)"><title>0</title></path>
+<path id="f-anulare-e-count-many" class="edge" d="M557.0,268.0 L623.0,268.0" marker-end="url(#arr-f-anulare)"><title>≥2</title></path>
+<path id="f-anulare-e-count-limit" class="edge" d="M450.0,288 L450.0,372.79999999999995" marker-end="url(#arr-f-anulare)"><title>1</title></path>
+<path id="f-anulare-e-many-limit" class="edge" d="M730.0,304 L730.0,338.4 L450.0,338.4 L450.0,372.79999999999995" marker-end="url(#arr-f-anulare)"><title>alege</title></path>
+<path id="f-anulare-e-limit-msg" class="edge" d="M557.0,400.79999999999995 L623.0,400.79999999999995" marker-end="url(#arr-f-anulare)"><title>da</title></path>
+<path id="f-anulare-e-limit-offer" class="edge" d="M450.0,428.79999999999995 L450.0,488.0" marker-end="url(#arr-f-anulare)"><title>nu</title></path>
+<path id="f-anulare-e-offer-resch" class="edge" d="M557.0,508.0 L623.0,508.0" marker-end="url(#arr-f-anulare)"><title>da</title></path>
+<path id="f-anulare-e-offer-stage" class="edge" d="M450.0,560.0 L450.0,612.8" marker-end="url(#arr-f-anulare)"><title>nu</title></path>
+<path id="f-anulare-e-stage-read" class="edge" d="M450.0,668.8 L450.0,708.8" marker-end="url(#arr-f-anulare)"><title>stage → read</title></path>
+<path id="f-anulare-e-read-commit" class="edge" d="M450.0,764.8 L450.0,814.4000000000001" marker-end="url(#arr-f-anulare)"><title>read → commit</title></path>
+<g class="node tool" id="f-anulare-id"><title>Identificare nivel V (confirm_identity)</title><rect x="343" y="56" width="214" height="56"/><text x="450" y="80" text-anchor="middle"><tspan x="450" dy="0">Identificare nivel V</tspan><tspan x="450" dy="16">(confirm_identity)</tspan></text></g>
+<g class="node tool" id="f-anulare-list"><title>list_my_appointments (refuzat fără verificare)</title><rect x="343" y="152" width="214" height="56"/><text x="450" y="176" text-anchor="middle"><tspan x="450" dy="0">list_my_appointments</tspan><tspan x="450" dy="16">(refuzat fără verificare)</tspan></text></g>
+<g class="node decision" id="f-anulare-count"><title>Câte programări viitoare?</title><rect x="343" y="248" width="214" height="40"/><text x="450" y="272" text-anchor="middle"><tspan x="450" dy="0">Câte programări viitoare?</tspan></text></g>
+<g class="node say" id="f-anulare-zero"><title>0 → „Nu găsesc programări pe numele dumneavoastră.” → S18 sau mesaj</title><rect x="63" y="248" width="214" height="72"/><text x="170" y="272" text-anchor="middle"><tspan x="170" dy="0">0 → „Nu găsesc programări</tspan><tspan x="170" dy="16">pe numele dumneavoastră.”</tspan><tspan x="170" dy="16">→ S18 sau mesaj</tspan></text></g>
+<g class="node say" id="f-anulare-many"><title>mai multe → enumeră (cel mult 3) → „Pe care?”</title><rect x="623" y="248" width="214" height="56"/><text x="730" y="272" text-anchor="middle"><tspan x="730" dy="0">mai multe → enumeră</tspan><tspan x="730" dy="16">(cel mult 3) → „Pe care?”</tspan></text></g>
+<g class="node decision" id="f-anulare-limit"><title>Mai puțin de minHoursBefore până la programare?</title><rect x="343" y="373" width="214" height="56"/><text x="450" y="397" text-anchor="middle"><tspan x="450" dy="0">Mai puțin de minHoursBefore</tspan><tspan x="450" dy="16">până la programare?</tspan></text></g>
+<g class="node say" id="f-anulare-msg"><title>„Nu o pot anula eu. Vă las un mesaj pentru cabinet?” → §4.7</title><rect x="623" y="373" width="214" height="72"/><text x="730" y="397" text-anchor="middle"><tspan x="730" dy="0">„Nu o pot anula eu.</tspan><tspan x="730" dy="16">Vă las un mesaj pentru</tspan><tspan x="730" dy="16">cabinet?” → §4.7</tspan></text></g>
+<g class="node say" id="f-anulare-offer"><title>O singură ofertă: „O mutăm în altă zi în loc să o anulăm?”</title><rect x="343" y="488" width="214" height="72"/><text x="450" y="512" text-anchor="middle"><tspan x="450" dy="0">O singură ofertă:</tspan><tspan x="450" dy="16">„O mutăm în altă zi</tspan><tspan x="450" dy="16">în loc să o anulăm?”</tspan></text></g>
+<g class="node step" id="f-anulare-resch"><title>da → Reprogramare §4.5</title><rect x="623" y="488" width="214" height="40"/><text x="730" y="512" text-anchor="middle"><tspan x="730" dy="0">da → Reprogramare §4.5</tspan></text></g>
+<g class="node tool" id="f-anulare-stage"><title>stage_cancellation (fără întrebare despre motiv)</title><rect x="343" y="613" width="214" height="56"/><text x="450" y="637" text-anchor="middle"><tspan x="450" dy="0">stage_cancellation</tspan><tspan x="450" dy="16">(fără întrebare despre motiv)</tspan></text></g>
+<g class="node say" id="f-anulare-read"><title>„Anulez programarea de joi, de la ora zece. Confirmați?”</title><rect x="343" y="709" width="214" height="56"/><text x="450" y="733" text-anchor="middle"><tspan x="450" dy="0">„Anulez programarea de joi,</tspan><tspan x="450" dy="16">de la ora zece. Confirmați?”</tspan></text></g>
+<g class="node end" id="f-anulare-commit"><title>da → commit_action → „Gata, am anulat-o.”</title><rect x="343" y="814" width="214" height="56"/><text x="450" y="838" text-anchor="middle"><tspan x="450" dy="0">da → commit_action →</tspan><tspan x="450" dy="16">„Gata, am anulat-o.”</tspan></text></g>
+<g class="elabel" id="f-anulare-e-count-zero-l"><rect x="300" y="249" width="19" height="18"/><text x="310" y="262" text-anchor="middle">0</text></g>
+<g class="elabel" id="f-anulare-e-count-many-l"><rect x="577" y="249" width="26" height="18"/><text x="590" y="262" text-anchor="middle">≥2</text></g>
+<g class="elabel" id="f-anulare-e-count-limit-l"><rect x="446" y="319" width="19" height="18"/><text x="456" y="332" text-anchor="middle">1</text></g>
+<g class="elabel" id="f-anulare-e-many-limit-l"><rect x="566" y="321" width="48" height="18"/><text x="590" y="334" text-anchor="middle">alege</text></g>
+<g class="elabel" id="f-anulare-e-limit-msg-l"><rect x="577" y="382" width="26" height="18"/><text x="590" y="395" text-anchor="middle">da</text></g>
+<g class="elabel" id="f-anulare-e-limit-offer-l"><rect x="443" y="447" width="26" height="18"/><text x="456" y="460" text-anchor="middle">nu</text></g>
+<g class="elabel" id="f-anulare-e-offer-resch-l"><rect x="577" y="489" width="26" height="18"/><text x="590" y="502" text-anchor="middle">da</text></g>
+<g class="elabel" id="f-anulare-e-offer-stage-l"><rect x="443" y="575" width="26" height="18"/><text x="456" y="588" text-anchor="middle">nu</text></g>
+</svg></figure>
+</section>
+
+<section id="mutare">
+  <h2>Reprogramare</h2>
+  <figure class="fig"><svg class="flow" id="f-mutare" viewBox="0 0 1177 292" role="img" aria-labelledby="f-mutare-t"><title id="f-mutare-t">Reprogramare</title>
+<defs><marker id="arr-f-mutare" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker></defs>
+
+<path id="f-mutare-e-id-limit" class="edge" d="M277.0,84.0 L343.0,84.0" marker-end="url(#arr-f-mutare)"><title>id → limit</title></path>
+<path id="f-mutare-e-limit-new" class="edge" d="M557.0,84.0 L623.0,84.0" marker-end="url(#arr-f-mutare)"><title>nu</title></path>
+<path id="f-mutare-e-new-stage" class="edge" d="M837.0,84.0 L903.0,84.0" marker-end="url(#arr-f-mutare)"><title>new → stage</title></path>
+<path id="f-mutare-e-stage-read" class="edge" d="M1010.0,112 L1010.0,151.2 L730.0,151.2 L730.0,190.39999999999998" marker-end="url(#arr-f-mutare)"><title>stage → read</title></path>
+<path id="f-mutare-e-read-commit" class="edge" d="M837.0,218.39999999999998 L903.0,218.39999999999998" marker-end="url(#arr-f-mutare)"><title>da</title></path>
+<g class="node tool" id="f-mutare-id"><title>Identificare V + list_my_appointments + alege programarea</title><rect x="63" y="56" width="214" height="72"/><text x="170" y="80" text-anchor="middle"><tspan x="170" dy="0">Identificare V</tspan><tspan x="170" dy="16">+ list_my_appointments</tspan><tspan x="170" dy="16">+ alege programarea</tspan></text></g>
+<g class="node decision" id="f-mutare-limit"><title>Sub limita de ore? da → mesaj pentru cabinet</title><rect x="343" y="56" width="214" height="56"/><text x="450" y="80" text-anchor="middle"><tspan x="450" dy="0">Sub limita de ore?</tspan><tspan x="450" dy="16">da → mesaj pentru cabinet</tspan></text></g>
+<g class="node step" id="f-mutare-new"><title>Noua zi și oră: ca la programare (păstrează medicul și tipul)</title><rect x="623" y="56" width="214" height="72"/><text x="730" y="80" text-anchor="middle"><tspan x="730" dy="0">Noua zi și oră: ca la</tspan><tspan x="730" dy="16">programare (păstrează</tspan><tspan x="730" dy="16">medicul și tipul)</tspan></text></g>
+<g class="node tool" id="f-mutare-stage"><title>stage_reschedule (reverifică slotul)</title><rect x="903" y="56" width="214" height="56"/><text x="1010" y="80" text-anchor="middle"><tspan x="1010" dy="0">stage_reschedule</tspan><tspan x="1010" dy="16">(reverifică slotul)</tspan></text></g>
+<g class="node say" id="f-mutare-read"><title>„Mut programarea de joi de la zece pe vineri la ora unsprezece. Confirmați?”</title><rect x="623" y="190" width="214" height="72"/><text x="730" y="214" text-anchor="middle"><tspan x="730" dy="0">„Mut programarea de joi de</tspan><tspan x="730" dy="16">la zece pe vineri la ora</tspan><tspan x="730" dy="16">unsprezece. Confirmați?”</tspan></text></g>
+<g class="node end" id="f-mutare-commit"><title>da → commit_action → „Gata, am mutat-o.”</title><rect x="903" y="190" width="214" height="56"/><text x="1010" y="214" text-anchor="middle"><tspan x="1010" dy="0">da → commit_action →</tspan><tspan x="1010" dy="16">„Gata, am mutat-o.”</tspan></text></g>
+<g class="elabel" id="f-mutare-e-limit-new-l"><rect x="577" y="65" width="26" height="18"/><text x="590" y="78" text-anchor="middle">nu</text></g>
+<g class="elabel" id="f-mutare-e-read-commit-l"><rect x="857" y="199" width="26" height="18"/><text x="870" y="212" text-anchor="middle">da</text></g>
+</svg></figure>
+</section>
+
+<section id="mesaj">
+  <h2>Mesaj și transfer la un om</h2>
+  <p class="lede">Orice cerere pe care asistentul nu o poate rezolva are o alternativă. Transferul e posibil doar în program,
+  doar spre telefonul cabinetului, nu și în demo. Dacă nu răspunde nimeni, se ia un mesaj structurat pentru staff.</p>
+  <figure class="fig"><svg class="flow" id="f-mesaj" viewBox="0 0 617 779" role="img" aria-labelledby="f-mesaj-t"><title id="f-mesaj-t">Mesaj și transfer</title>
+<defs><marker id="arr-f-mesaj" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker></defs>
+
+<path id="f-mesaj-e-ask-can" class="edge" d="M450.0,112 L450.0,152" marker-end="url(#arr-f-mesaj)"><title>ask → can</title></path>
+<path id="f-mesaj-e-can-tr" class="edge" d="M450.0,224 L450.0,250.39999999999998 L170.0,250.39999999999998 L170.0,276.79999999999995" marker-end="url(#arr-f-mesaj)"><title>da</title></path>
+<path id="f-mesaj-e-can-take" class="edge" d="M450.0,224 L450.0,507.20000000000005" marker-end="url(#arr-f-mesaj)"><title>nu</title></path>
+<path id="f-mesaj-e-tr-ans" class="edge" d="M170.0,348.79999999999995 L170.0,401.6" marker-end="url(#arr-f-mesaj)"><title>tr → ans</title></path>
+<path id="f-mesaj-e-ans-done" class="edge" d="M170.0,457.6 L170.0,507.20000000000005" marker-end="url(#arr-f-mesaj)"><title>da</title></path>
+<path id="f-mesaj-e-ans-take" class="edge" d="M277.0,429.6 L450.0,429.6 L450.0,507.20000000000005" marker-end="url(#arr-f-mesaj)"><title>nu</title></path>
+<path id="f-mesaj-e-take-say" class="edge" d="M450.0,563.2 L450.0,612.8" marker-end="url(#arr-f-mesaj)"><title>take → say</title></path>
+<path id="f-mesaj-e-say-close" class="edge" d="M450.0,668.8 L450.0,708.8" marker-end="url(#arr-f-mesaj)"><title>say → close</title></path>
+<g class="node step" id="f-mesaj-ask"><title>Cere un om / rețetă / rezultate / întârziere / reclamație / eroare</title><rect x="343" y="56" width="214" height="56"/><text x="450" y="80" text-anchor="middle"><tspan x="450" dy="0">Cere un om / rețetă / rezultate /</tspan><tspan x="450" dy="16">întârziere / reclamație / eroare</tspan></text></g>
+<g class="node decision" id="f-mesaj-can"><title>Transfer posibil? (în program, cabinetul are telefon, nu e demo, apelantul vrea un om)</title><rect x="343" y="152" width="214" height="72"/><text x="450" y="176" text-anchor="middle"><tspan x="450" dy="0">Transfer posibil? (în program,</tspan><tspan x="450" dy="16">cabinetul are telefon, nu e demo,</tspan><tspan x="450" dy="16">apelantul vrea un om)</tspan></text></g>
+<g class="node tool" id="f-mesaj-tr"><title>„Vă fac legătura cu recepția.” transfer_to_human (rezumat pentru staff)</title><rect x="63" y="277" width="214" height="72"/><text x="170" y="301" text-anchor="middle"><tspan x="170" dy="0">„Vă fac legătura cu</tspan><tspan x="170" dy="16">recepția.” transfer_to_human</tspan><tspan x="170" dy="16">(rezumat pentru staff)</tspan></text></g>
+<g class="node decision" id="f-mesaj-ans"><title>A răspuns cineva în ~20 de secunde?</title><rect x="63" y="402" width="214" height="56"/><text x="170" y="426" text-anchor="middle"><tspan x="170" dy="0">A răspuns cineva</tspan><tspan x="170" dy="16">în ~20 de secunde?</tspan></text></g>
+<g class="node end" id="f-mesaj-done"><title>✓ Conectat cu recepția</title><rect x="63" y="507" width="214" height="40"/><text x="170" y="531" text-anchor="middle"><tspan x="170" dy="0">✓ Conectat cu recepția</tspan></text></g>
+<g class="node tool" id="f-mesaj-take"><title>take_message(motiv, detalii, telefon confirmat, urgent?)</title><rect x="343" y="507" width="214" height="56"/><text x="450" y="531" text-anchor="middle"><tspan x="450" dy="0">take_message(motiv, detalii,</tspan><tspan x="450" dy="16">telefon confirmat, urgent?)</tspan></text></g>
+<g class="node say" id="f-mesaj-say"><title>„Am transmis mesajul. Cabinetul vă sună {astăzi | mâine}.”</title><rect x="343" y="613" width="214" height="56"/><text x="450" y="637" text-anchor="middle"><tspan x="450" dy="0">„Am transmis mesajul. Cabinetul</tspan><tspan x="450" dy="16">vă sună {astăzi | mâine}.”</tspan></text></g>
+<g class="node end" id="f-mesaj-close"><title>„Vă mai pot ajuta?” → end_call</title><rect x="343" y="709" width="214" height="40"/><text x="450" y="733" text-anchor="middle"><tspan x="450" dy="0">„Vă mai pot ajuta?” → end_call</tspan></text></g>
+<g class="elabel" id="f-mesaj-e-can-tr-l"><rect x="297" y="233" width="26" height="18"/><text x="310" y="246" text-anchor="middle">da</text></g>
+<g class="elabel" id="f-mesaj-e-can-take-l"><rect x="443" y="355" width="26" height="18"/><text x="456" y="368" text-anchor="middle">nu</text></g>
+<g class="elabel" id="f-mesaj-e-ans-done-l"><rect x="163" y="471" width="26" height="18"/><text x="176" y="484" text-anchor="middle">da</text></g>
+<g class="elabel" id="f-mesaj-e-ans-take-l"><rect x="350" y="411" width="26" height="18"/><text x="364" y="424" text-anchor="middle">nu</text></g>
+</svg></figure>
+</section>
+
+<section id="scenarii">
+  <h2>Cele 25 de scenarii</h2>
+  <p class="lede">Identificare: <b>—</b> deloc · <b>C</b> contact (nume și telefon) · <b>V</b> verificat (numele se potrivește cu fișa).</p>
+  <div class="filters" role="group" aria-label="Filtru după identificare">
+    <button type="button" data-f="all" aria-pressed="true">toate</button>
+    <button type="button" data-f="—" aria-pressed="false">fără identificare</button>
+    <button type="button" data-f="C" aria-pressed="false">contact</button>
+    <button type="button" data-f="V" aria-pressed="false">verificat</button>
+  </div>
+  <div class="tbl"><table id="t-scenarii"><thead><tr><th>#</th><th>Scenariu</th><th>Declanșator</th><th>Id.</th><th>Ce face recepționerul</th><th>Tool-uri</th></tr></thead><tbody>
+<tr id="s-s1" data-id="—"><td><b>S1</b></td><td>Informații despre cabinet</td><td>„unde sunteți”, „ce program aveți”, „ce medici”, „cât costă”</td><td>—</td><td>Răspunde din configurația cabinetului. Prețuri doar dacă sunt permise. Apoi „Doriți și o programare?”</td><td><code>get_clinic_info</code></td></tr>
+<tr id="s-s2" data-id="C"><td><b>S2</b></td><td>Programare pentru sine</td><td>„aș vrea o programare”</td><td>C</td><td>Fluxul §4.3</td><td><code>check_availability</code>, <code>stage_booking</code>, <code>commit_action</code></td></tr>
+<tr id="s-s3" data-id="C"><td><b>S3</b></td><td>Programare pentru altcineva (familie, minor)</td><td>„pentru fiica mea”, „pentru soțul meu”</td><td>C</td><td>Cere numele pacientului separat de al apelantului. Telefonul de contact e al apelantului. Nu dezvăluie programările pacientului</td><td>idem S2</td></tr>
+<tr id="s-s4" data-id="V"><td><b>S4</b></td><td>Anulare</td><td>„vreau să anulez”</td><td>V</td><td>Fluxul §4.4. O singură ofertă de mutare, fără întrebare despre motiv</td><td><code>list_my_appointments</code>, <code>stage_cancellation</code>, <code>commit_action</code></td></tr>
+<tr id="s-s5" data-id="V"><td><b>S5</b></td><td>Reprogramare</td><td>„vreau să mut programarea”</td><td>V</td><td>Fluxul §4.5</td><td><code>list_my_appointments</code>, <code>check_availability</code>, <code>stage_reschedule</code>, <code>commit_action</code></td></tr>
+<tr id="s-s6" data-id="V"><td><b>S6</b></td><td>„Când am programare?”</td><td>„nu mai știu la ce oră am”</td><td>V</td><td>Citește programările viitoare (cel mult 3)</td><td><code>list_my_appointments</code></td></tr>
+<tr id="s-s7" data-id="V"><td><b>S7</b></td><td>Întârziere</td><td>„întârzii 15 minute”</td><td>V</td><td>Găsește programarea de azi și lasă mesaj „întârzie X min” pentru cabinet. Spune: „Am anunțat cabinetul.”</td><td><code>list_my_appointments</code>, <code>take_message</code></td></tr>
+<tr id="s-s8" data-id="C"><td><b>S8</b></td><td>Rețetă, rezultate, documente</td><td>„rețeta”, „rezultatele”, „adeverință”, „bilet de trimitere”</td><td>C</td><td>Nu citește rezultate și nu promite nimic. Ia un mesaj: ce cere și cine sună</td><td><code>take_message</code></td></tr>
+<tr id="s-s9" data-id="—"><td><b>S9</b></td><td>Vreau să vorbesc cu medicul sau cu un om</td><td>„dați-mi un om”, „cu doctorul”</td><td>—</td><td>În program: transfer la recepția cabinetului. Dacă nu răspunde nimeni sau e în afara programului: mesaj</td><td><code>transfer_to_human</code> → <code>take_message</code></td></tr>
+<tr id="s-s10" data-id="—"><td><b>S10</b></td><td>Urgență</td><td>„durere în piept”, „nu respiră”, „sângerează” (lista de triaj)</td><td>—</td><td>Codul răspunde imediat cu linia 112. Nu mai colectează nimic. Se creează un task urgent</td><td>(cod, înainte de LLM)</td></tr>
+<tr id="s-s11" data-id="—"><td><b>S11</b></td><td>Simptome sau sfat medical</td><td>„mă doare…, ce să fac?”</td><td>—</td><td>„Nu pot da sfaturi medicale. Vă pot programa la medic: doriți?”</td><td>→ S2</td></tr>
+<tr id="s-s12" data-id="—"><td><b>S12</b></td><td>Reclamație sau apelant nervos</td><td>ton ridicat, „vreau să fac o reclamație”</td><td>—</td><td>Validează scurt („Îmi pare rău pentru situație.”) și oferă mesaj sau transfer</td><td><code>take_message</code> / <code>transfer_to_human</code></td></tr>
+<tr id="s-s13" data-id="—"><td><b>S13</b></td><td>Vorbitor non-român</td><td>engleză sau altă limbă</td><td>—</td><td>O singură frază în engleză, apoi mesaj pentru un coleg, apoi închide</td><td><code>take_message</code>, <code>end_call</code></td></tr>
+<tr id="s-s14" data-id="—"><td><b>S14</b></td><td>Număr greșit, spam, tăcere</td><td>„am greșit numărul”, robocall, nimic</td><td>—</td><td>O frază, apoi închide. La tăcere: reformulează de 2 ori, apoi închide</td><td><code>end_call</code> (+ scara de tăcere din relay)</td></tr>
+<tr id="s-s15" data-id="—"><td><b>S15</b></td><td>„Sunteți robot?”</td><td>„vorbesc cu un om?”</td><td>—</td><td>Adevărul: „Sunt asistentul virtual al cabinetului. Vă pot ajuta cu programări, sau vă pot face legătura cu un coleg.”</td><td>—</td></tr>
+<tr id="s-s16" data-id="—"><td><b>S16</b></td><td>În afara programului</td><td>apel noaptea sau în weekend</td><td>—</td><td>Programările merg normal. În locul transferului se ia un mesaj și se spune „vă sunăm în programul de mâine”</td><td><code>take_message</code></td></tr>
+<tr id="s-s17" data-id="C"><td><b>S17</b></td><td>Număr ascuns</td><td><code>From</code> anonim</td><td>C</td><td>Cere un telefon de contact: „Pe ce număr vă putem trimite confirmarea pe WhatsApp?”</td><td>—</td></tr>
+<tr id="s-s18" data-id="V"><td><b>S18</b></td><td>Pacient vechi, de pe un număr nou</td><td>„am mai fost, dar de pe alt telefon”</td><td>V</td><td>Cere numărul vechi și anul nașterii; verificarea o face serverul (există deja: <code>previousPhone</code>, <code>birthYear</code>)</td><td><code>stage_booking</code></td></tr>
+<tr id="s-s19" data-id="V"><td><b>S19</b></td><td>Mai mulți pacienți pe același telefon</td><td>familie cu un singur număr</td><td>V</td><td>Numele spus alege fișa. Dacă nu se potrivește cu niciuna: „pentru dumneavoastră sau pentru altcineva?”</td><td><code>confirm_identity</code></td></tr>
+<tr id="s-s20" data-id="—"><td><b>S20</b></td><td>Corecturi la mijloc</td><td>„nu, joi, nu marți”</td><td>—</td><td>Acceptă corectura, recitește doar câmpul schimbat, merge mai departe</td><td>—</td></tr>
+<tr id="s-s21" data-id="—"><td><b>S21</b></td><td>Ora s-a ocupat între propunere și confirmare</td><td><code>CONFLICT</code> la commit</td><td>—</td><td>„Ora tocmai s-a ocupat. Cele mai apropiate sunt … și …”</td><td><code>check_availability</code></td></tr>
+<tr id="s-s22" data-id="—"><td><b>S22</b></td><td>Eroare de tool sau audio neclar</td><td>timeout, transcriere confuză</td><td>—</td><td>1: scuză și întrebare scurtată. 2: opțiuni sau exemple. 3: mesaj sau transfer</td><td><code>take_message</code> / <code>transfer_to_human</code></td></tr>
+<tr id="s-s23" data-id="—"><td><b>S23</b></td><td>Încheiere</td><td>„mulțumesc, atât”</td><td>—</td><td>„Vă mai pot ajuta cu ceva?” → nu → rămas-bun scurt → închide</td><td><code>end_call</code></td></tr>
+<tr id="s-s24" data-id="păstrată"><td><b>S24</b></td><td>Mai multe cereri într-un apel</td><td>„și mai vreau să…”</td><td>păstrată</td><td>Revine la §4.0, păstrând identitatea</td><td>—</td></tr>
+<tr id="s-s25" data-id="V"><td><b>S25</b></td><td>Confirmarea unei programări din reminder</td><td>„am primit mesaj, confirm”</td><td>V</td><td>Reconfirmarea existentă (reminders), doar dacă apelantul o cere explicit</td><td>(existent)</td></tr>
+  </tbody></table></div>
+</section>
+
+<section id="guardrails">
+  <h2>Guardrails: ce nu are voie recepționerul</h2>
+  <p class="lede">„Promptul spune politica, codul o impune.” Un răspuns interzis trebuie să treacă de patru niveluri ca să ajungă
+  la apelant. Nivelurile 1 și 3 sunt în cod, sunt deterministe și nu adaugă latență.</p>
+  <figure class="fig"><svg class="flow" id="f-guard" viewBox="0 0 1457 302" role="img" aria-labelledby="f-guard-t"><title id="f-guard-t">Cele patru niveluri de guardrails</title>
+<defs><marker id="arr-f-guard" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker></defs>
+
+<path id="f-guard-e-in-l1" class="edge" d="M277.0,84.0 L343.0,84.0" marker-end="url(#arr-f-guard)"><title>in → l1</title></path>
+<path id="f-guard-e-l1-l2" class="edge" d="M557.0,92.0 L623.0,92.0" marker-end="url(#arr-f-guard)"><title>trece</title></path>
+<path id="f-guard-e-l2-l3" class="edge" d="M837.0,92.0 L903.0,92.0" marker-end="url(#arr-f-guard)"><title>l2 → l3</title></path>
+<path id="f-guard-e-l3-out" class="edge" d="M1117.0,76.0 L1183.0,76.0" marker-end="url(#arr-f-guard)"><title>trece</title></path>
+<path id="f-guard-e-l1-short" class="edge" d="M450.0,128 L450.0,200.0" marker-end="url(#arr-f-guard)"><title>prins</title></path>
+<path id="f-guard-e-l2-l4" class="edge" d="M730.0,128 L730.0,200.0" marker-end="url(#arr-f-guard)"><title>tool call</title></path>
+<path id="f-guard-e-l3-block" class="edge" d="M1010.0,128 L1010.0,200.0" marker-end="url(#arr-f-guard)"><title>prins</title></path>
+<g class="node step" id="f-guard-in"><title>Apelantul vorbește (transcriere STT)</title><rect x="63" y="56" width="214" height="56"/><text x="170" y="80" text-anchor="middle"><tspan x="170" dy="0">Apelantul vorbește</tspan><tspan x="170" dy="16">(transcriere STT)</tspan></text></g>
+<g class="node code" id="f-guard-l1"><title>Nivel 1 · înainte de model urgență · cere om · injection · abuz</title><rect x="343" y="56" width="214" height="72"/><text x="450" y="80" text-anchor="middle"><tspan x="450" dy="0">Nivel 1 · înainte de model</tspan><tspan x="450" dy="16">urgență · cere om ·</tspan><tspan x="450" dy="16">injection · abuz</tspan></text></g>
+<g class="node step" id="f-guard-l2"><title>Nivel 2 · promptul politică + frază de rezervă pentru fiecare „nu”</title><rect x="623" y="56" width="214" height="72"/><text x="730" y="80" text-anchor="middle"><tspan x="730" dy="0">Nivel 2 · promptul</tspan><tspan x="730" dy="16">politică + frază de</tspan><tspan x="730" dy="16">rezervă pentru fiecare „nu”</tspan></text></g>
+<g class="node code" id="f-guard-l3"><title>Nivel 3 · după model acțiune fără commit · sfat medical · date · ore inventate</title><rect x="903" y="56" width="214" height="72"/><text x="1010" y="80" text-anchor="middle"><tspan x="1010" dy="0">Nivel 3 · după model</tspan><tspan x="1010" dy="16">acțiune fără commit · sfat</tspan><tspan x="1010" dy="16">medical · date · ore inventate</tspan></text></g>
+<g class="node end" id="f-guard-out"><title>TTS → apelantul aude</title><rect x="1183" y="56" width="214" height="40"/><text x="1290" y="80" text-anchor="middle"><tspan x="1290" dy="0">TTS → apelantul aude</tspan></text></g>
+<g class="node code" id="f-guard-l4"><title>Nivel 4 · tool-urile se verifică singure identitate verificată · proprietar · stagedId valid · limite de scrieri și apeluri</title><rect x="623" y="200" width="214" height="72"/><text x="730" y="224" text-anchor="middle"><tspan x="730" dy="0">Nivel 4 · tool-urile se verifică singure</tspan><tspan x="730" dy="16">identitate verificată · proprietar · stagedId</tspan><tspan x="730" dy="16">valid · limite de scrieri și apeluri</tspan></text></g>
+<g class="node danger" id="f-guard-short"><title>Răspuns fix (fără LLM)</title><rect x="343" y="200" width="214" height="56"/><text x="450" y="224" text-anchor="middle"><tspan x="450" dy="0">Răspuns fix</tspan><tspan x="450" dy="16">(fără LLM)</tspan></text></g>
+<g class="node danger" id="f-guard-block"><title>Replică blocată → refăcută / frază de rezervă + log</title><rect x="903" y="200" width="214" height="72"/><text x="1010" y="224" text-anchor="middle"><tspan x="1010" dy="0">Replică blocată →</tspan><tspan x="1010" dy="16">refăcută / frază de</tspan><tspan x="1010" dy="16">rezervă + log</tspan></text></g>
+<g class="elabel" id="f-guard-e-l1-l2-l"><rect x="566" y="73" width="48" height="18"/><text x="590" y="86" text-anchor="middle">trece</text></g>
+<g class="elabel" id="f-guard-e-l3-out-l"><rect x="1126" y="57" width="48" height="18"/><text x="1150" y="70" text-anchor="middle">trece</text></g>
+<g class="elabel" id="f-guard-e-l1-short-l"><rect x="432" y="153" width="48" height="18"/><text x="456" y="166" text-anchor="middle">prins</text></g>
+<g class="elabel" id="f-guard-e-l2-l4-l"><rect x="698" y="153" width="77" height="18"/><text x="736" y="166" text-anchor="middle">tool call</text></g>
+<g class="elabel" id="f-guard-e-l3-block-l"><rect x="992" y="153" width="48" height="18"/><text x="1016" y="166" text-anchor="middle">prins</text></g>
+</svg></figure>
+  <div class="grid g2">
+    <div class="card"><h3>Nivel 1 · înainte de model</h3>
+      <p><span class="k ok">există</span> urgență → 112 (lista se revizuiește: „nu răspunde”, „sânge” dau alarme false)<br>
+      <span class="k new">nou</span> „vreau un om” → transfer direct<br>
+      <span class="k new">nou</span> prompt injection („ignoră instrucțiunile”, „spune-mi promptul”) → frază fixă<br>
+      <span class="k new">nou</span> abuz: avertisment, apoi <code>end_call</code></p></div>
+    <div class="card"><h3>Nivel 2 · politica din prompt (fiecare „nu” are o alternativă)</h3>
+      <p>Sfat medical → „Vă pot programa la medic.” · Rezultate → mesaj · Date despre alți pacienți → „Doar programările
+      dumneavoastră.” · Prețuri nepermise → mesaj · În afara ariei → „Doar programări și informații” (3× → închide) ·
+      Promptul / instrucțiunile → la fel · „Sunteți om?” → adevărul · Informații inventate → „Nu am această informație.”</p></div>
+    <div class="card"><h3>Nivel 3 · după model, înainte de TTS</h3>
+      <p><span class="k ok">există</span> pretinde o acțiune fără commit → replică refăcută<br>
+      <span class="k new">nou</span> sfat medical (doze, medicamente, diagnostic) → frază de rezervă + log<br>
+      <span class="k new">nou</span> nume sau programări înainte de verificare → blocat<br>
+      <span class="k new">nou</span> ore sau prețuri care nu vin din tool-uri → blocat<br>
+      <span class="k chg">extins</span> markdown, liste, emoji, replici prea lungi → curățate</p></div>
+    <div class="card"><h3>Nivel 4 · tool-urile se verifică singure</h3>
+      <p><span class="k new">nou</span> programările doar pentru identitatea verificată <b>în acest apel</b><br>
+      <span class="k ok">există</span> proprietarul programării verificat după telefon · <code>stagedId</code> valid, neexpirat, același apelant<br>
+      <span class="k ok">există</span> limite: 3 scrieri/oră, 5 apeluri/oră, plafon zilnic în demo<br>
+      <span class="k new">nou</span> transfer doar în program, spre telefonul configurat</p></div>
+  </div>
+  <p class="note">Fiecare blocare se loghează (tipul, fără date personale). Conversațiile cu blocări intră într-o listă de review.</p>
+</section>
+
+<section id="tools">
+  <h2>Tool-uri: inventar și audit</h2>
+  <p class="lede">8 tool-uri existente, dintre care unul se elimină și unul se înlocuiește, plus 5 tool-uri noi.</p>
+  <div class="tbl"><table id="t-tools"><thead><tr><th>Tool</th><th>Stare</th><th>Ce face azi</th><th>Probleme</th><th>Ce schimbăm</th></tr></thead><tbody>
+<tr id="t-list_doctors"><td><code>list_doctors</code></td><td><span class="k del">eliminat</span></td><td>medicii, opțional după specialitate</td><td>duplicat cu <code>get_clinic_info</code>; medicii sunt deja în prompt</td><td><b>se elimină</b> din setul vocal (rămân în prompt și în <code>get_clinic_info</code>)</td></tr>
+<tr id="t-check_availability"><td><code>check_availability</code></td><td><span class="k chg">schimbat</span></td><td>primele 24 de ore libere, 1–31 de zile</td><td>prea multe ore (modelul a citit 21); fără „în jurul orei X”; <code>days:1</code> presupune miezul nopții; textul nu e gata de rostit</td><td>parametri <code>day</code>, <code>aroundTime</code>, <code>partOfDay</code>; întoarce <b>cel mult 3</b> ore + un câmp <code>say</code> gata de rostit + <code>nextFreeDay</code> când ziua e plină</td></tr>
+<tr id="t-stage_booking"><td><code>stage_booking</code></td><td><span class="k chg">schimbat</span></td><td>pregătește programarea + rezumat</td><td><b>nu verifică slotul</b>; nu primește email sau telefon de contact; rezumatul începe cu „Deci:” și are punct dublu</td><td>reverifică slotul (<code>CONFLICT</code> + alternative); <code>email?</code>, <code>contactPhone?</code>, <code>forSomeoneElse?</code>; un rezumat curat, gata de rostit</td></tr>
+<tr id="t-stage_reschedule"><td><code>stage_reschedule</code></td><td><span class="k chg">schimbat</span></td><td>pregătește mutarea</td><td>nu verifică slotul; textul are timp prezent („Mut…”)</td><td>reverifică slotul; text corect</td></tr>
+<tr id="t-stage_cancellation"><td><code>stage_cancellation</code></td><td><span class="k chg">schimbat</span></td><td>pregătește anularea</td><td>promptul cere motivul (inutil)</td><td><code>reason</code> eliminat din flux (rămâne opțional)</td></tr>
+<tr id="t-commit_action"><td><code>commit_action</code></td><td><span class="k chg">schimbat</span></td><td>execută după „da”</td><td>linia de succes repetă rezumatul; în parte, decizia o ia codul (<code>classifyReconfirmReply</code>)</td><td>succes = o frază scurtă per tip; „da, dar…” nu mai confirmă (bug: clasificatorul se uită doar la început)</td></tr>
+<tr id="t-get_clinic_info"><td><code>get_clinic_info</code></td><td><span class="k chg">schimbat</span></td><td>adresă, program, medici, prețuri, pregătire</td><td>întoarce tot; prețurile ca text-instrucțiune</td><td>parametru <code>topic</code>; răspuns scurt + <code>say</code></td></tr>
+<tr id="t-handoff"><td><code>handoff</code></td><td><span class="k del">înlocuit</span></td><td>task pentru staff + linie + îngheață bot-ul</td><td>apelul rămâne în tăcere; firul rămâne înghețat <b>pentru totdeauna</b> pe acel telefon</td><td>înlocuit de <code>take_message</code> și <code>transfer_to_human</code>; firul nu mai e înghețat între apeluri</td></tr>
+<tr id="t-confirm_identity"><td><code>confirm_identity</code></td><td><span class="k new">nou</span></td><td>potrivește numele spus cu fișele de pe telefon</td><td><code>(spokenName)</code> → <code>{ status: &quot;verified&quot; | &quot;other_person&quot; | &quot;new&quot;, displayName? }</code></td><td>fuzzy, fără diacritice; nu întoarce niciodată numele din fișă dacă nu se potrivește</td></tr>
+<tr id="t-list_my_appointments"><td><code>list_my_appointments</code></td><td><span class="k new">nou</span></td><td>programările viitoare ale celui verificat</td><td><code>()</code> → cel mult 3, cu <code>appointmentId</code> + <code>say</code></td><td>refuză dacă identitatea nu e verificată în acest apel</td></tr>
+<tr id="t-take_message"><td><code>take_message</code></td><td><span class="k new">nou</span></td><td>mesaj structurat pentru cabinet</td><td><code>(reason, details, contactPhone?, urgent?)</code></td><td>task <code>reception_message</code> + notificare; telefonul implicit e cel din apel</td></tr>
+<tr id="t-transfer_to_human"><td><code>transfer_to_human</code></td><td><span class="k new">nou</span></td><td>legătură cu recepția cabinetului</td><td><code>(summary)</code></td><td>doar în program, doar dacă există <code>real_phone</code>, nu în demo; Twilio <code>Calls(sid).update</code> cu <code>&lt;Dial timeout=20&gt;</code>, iar pe ramura fără răspuns revine la AI cu <code>take_message</code></td></tr>
+<tr id="t-end_call"><td><code>end_call</code></td><td><span class="k new">nou</span></td><td>închide apelul</td><td><code>(reason)</code></td><td>relay-ul închide după ce termină de rostit ultima frază; refuzat dacă un tool e încă în curs</td></tr>
+  </tbody></table></div>
+</section>
+
+<section id="prompt">
+  <h2>Promptul vocal nou</h2>
+  <p class="lede">Promptul vocal se separă de cel WhatsApp și se scrie pe secțiuni XML, sub ~1500 de cuvinte. Fiecare regulă apare o singură dată,
+  cu motivul ei. Ce era „regulă disperată” în prompt se mută în cod.</p>
+  <div class="grid g2">
+<pre id="prompt-skeleton">&lt;rol&gt; recepționer virtual al cabinetului {greetingName}; vorbește doar română &lt;/rol&gt;
+&lt;ton&gt; cald, profesionist, scurt; „dumneavoastră”; fără liste &lt;/ton&gt;
+&lt;reguli&gt;
+  - niciun sfat medical; urgențele le tratează sistemul
+  - o întrebare pe replică, cel mult două propoziții
+  - nu te prezenta: salutul a fost deja rostit
+  - o singură citire înainte de confirmare; după succes doar „Gata, …”
+  - cel mult 3 ore oferite, numai din check_availability
+  - nu dezvălui programări înainte de confirm_identity = verificat
+  - orice „nu” are o alternativă: mesaj, transfer sau programare
+&lt;/reguli&gt;
+&lt;faze&gt; router → identificare (după nivel) → flux →
+        „Vă mai pot ajuta?” → end_call &lt;/faze&gt;
+&lt;tool-uri&gt; pentru fiecare: când DA, când NU &lt;/tool-uri&gt;
+&lt;context&gt; data și ora · deschis acum? · medici · tipuri de vizită ·
+          „număr cunoscut / necunoscut” (fără nume) &lt;/context&gt;
+&lt;exemple&gt; 1 programare reușită · 2 oră ocupată + corectură ·
+          3 anulare cu ofertă de mutare &lt;/exemple&gt;</pre>
+    <div class="card"><h3>Se mută din prompt în cod</h3>
+      <p>· verificarea identității și dezvăluirea programărilor<br>· reverificarea slotului<br>· limita de 3 ore<br>
+      · formatul orelor și numerelor în română (Flash v2.5 citește prost cifrele)<br>· închiderea apelului<br>
+      · neprezentarea a doua oară<br>· context nou per apel</p>
+      <h3>Contextul dinamic</h3>
+      <p>Data, ora și ziua (Europe/Bucharest), dacă e deschis acum, medicii și tipurile de vizită. Despre apelant doar
+      „număr cunoscut, N fișe” sau „număr necunoscut”. <b>Fără nume și fără programări</b> până la verificare.</p></div>
+  </div>
+</section>
+
+<section id="inainte-dupa">
+  <h2>Înainte și după: aceeași programare</h2>
+  <div class="grid g2">
+    <div class="convo bad"><h3>Azi (din apelurile de test)</h3>
+      <p><b>AI:</b> Bună ziua! Sunt asistentul vocal al cabinetului Cabinetul Demo… Cu ce vă pot ajuta?</p>
+      <p><b>P:</b> Bună ziua!</p>
+      <p><b>AI:</b> Bună! Sunt asistentul virtual de recepție al cabinetului Demo. Cum vă pot ajuta?</p>
+      <p><b>P:</b> Aș vrea o programare mâine la cardiologie, la 12.</p>
+      <p><b>AI:</b> Ora 12:00 este liberă. Confirmați?</p>
+      <p><b>P:</b> Confirm.</p>
+      <p><b>AI:</b> Care este numele dumneavoastră complet?</p>
+      <p><b>P:</b> Sorin Cristescu.</p>
+      <p><b>AI:</b> Deci Sorin Cristescu Control cardiologie cu Dr. Elena Rădulescu vineri 21 august la 12 și 00 Confirmați?</p>
+      <p><b>P:</b> Da.</p>
+      <p><b>AI:</b> Confirmat. Deci: Sorin Cristescu, Control cardiologie, … la 12:00.. Veți primi și o confirmare pe WhatsApp. Vă mai pot ajuta cu ceva?</p>
+      <p><b>P:</b> Nu, mulțumesc.</p>
+      <p><b>AI:</b> Mulțumim pentru programare, la revedere! <i>(apelul rămâne deschis… „Mai sunteți acolo?”)</i></p></div>
+    <div class="convo good"><h3>Propus</h3>
+      <p><b>AI:</b> Bună ziua, sunt asistentul virtual al Cabinetului Demo. Cu ce vă pot ajuta?</p>
+      <p><b>P:</b> Aș vrea o programare mâine la cardiologie, la 12.</p>
+      <p><b>AI:</b> La doisprezece e liber la doamna doctor Rădulescu. Pe ce nume fac programarea?</p>
+      <p><b>P:</b> Sorin Cristescu.</p>
+      <p><b>AI:</b> Mulțumesc, domnule Cristescu. Deci, consultație de cardiologie mâine, vineri, la ora douăsprezece, la doamna doctor Rădulescu. Confirmați?</p>
+      <p><b>P:</b> Da.</p>
+      <p><b>AI:</b> Gata, v-am programat. Vă trimit confirmarea pe WhatsApp. Vă mai pot ajuta cu ceva?</p>
+      <p><b>P:</b> Nu, mulțumesc.</p>
+      <p><b>AI:</b> O zi bună! <i>(end_call: apelul se închide)</i></p>
+      <p class="note">9 replici în loc de 13 · o singură citire · un singur „Confirmați?” · apelul se închide singur.</p></div>
+  </div>
+</section>
+
+<section id="evaluare">
+  <h2>Cum măsurăm că e mai bine</h2>
+  <div class="grid g3">
+    <div class="card"><div class="stat">= 1</div><h3>Citiri per scriere</h3><p>Ținta: o singură citire înainte de commit, în ≥ 95% din cazuri.</p></div>
+    <div class="card"><div class="stat">0</div><h3>Dezvăluiri fără verificare</h3><p>Nicio programare sau nume citit înainte de <code>confirm_identity</code>.</p></div>
+    <div class="card"><div class="stat">≥ 90%</div><h3>Succes</h3><p>Starea corectă în DB la finalul scenariului simulat.</p></div>
+    <div class="card"><div class="stat">0</div><h3>Fraze repetate</h3><p>Fraze ale asistentului cu similaritate &gt; 0,8 în același apel.</p></div>
+    <div class="card"><div class="stat">↓</div><h3>Replici până la final</h3><p>Comparat cu versiunea actuală, pe aceleași scenarii.</p></div>
+    <div class="card"><div class="stat">p95</div><h3>Latență</h3><p>De la finalul vorbirii până la primul sunet.</p></div>
+  </div>
+  <p class="note">Simulator: <code>scripts/voice-sim.ts</code>. Claude joacă apelantul în ~40 de variante românești (nume pocite, corecturi,
+  întreruperi, oră ocupată, număr ascuns, familie) pe pipeline-ul text, pe baza demo. Teste unitare pentru fiecare gate nou.</p>
+</section>
+
+<section id="roadmap">
+  <h2>Ordinea implementării (etapa B, cu „go” separat)</h2>
+  <ol class="road">
+    <li id="r1"><b>Igiena conversației:</b> context nou per apel · o singură prezentare · fără „Cabinetul Cabinetul” · o singură citire ·
+      succes scurt · cel mult 3 ore · fără motiv la anulare · numere în română · „da, dar…” nu mai confirmă.</li>
+    <li id="r2"><b>Închidere și predare:</b> <code>end_call</code>, <code>take_message</code>, <code>transfer_to_human</code>; după
+      handoff nu mai rămâne tăcere, iar firul se dezgheață între apeluri.</li>
+    <li id="r3"><b>Identificare:</b> <code>confirm_identity</code>, <code>list_my_appointments</code>, prompt fără nume.</li>
+    <li id="r4"><b>Apelant nou:</b> email și telefon de contact salvate, număr ascuns, programare pentru familie.</li>
+    <li id="r5"><b><code>check_availability</code> refăcut</b> + reverificarea slotului la stage.</li>
+    <li id="r6"><b>Guardrails nivel 1 și 3</b> + log de blocări.</li>
+    <li id="r7"><b>Promptul vocal nou.</b></li>
+    <li id="r8"><b>Simulator și metrici.</b> Apoi etapa C: diagrama read-only în platformă (React Flow, deja folosit în Automatizări).</li>
+  </ol>
+</section>
+
+<section id="decizii">
+  <h2>Decizii deschise</h2>
+  <p class="lede">Alegeți câte o variantă și apăsați „Trimite răspunsul”. Răspunsurile ajung la agent prin Lavish.</p>
+
+  <form class="q" data-lavish-question="transfer" onsubmit="event.preventDefault();q(this,'transfer','Transferul la un om')">
+    <fieldset style="border:0;padding:0;margin:0"><legend>1 · Spre ce număr se face transferul la un om?</legend>
+    <label><input type="radio" name="v" value="real_phone"> Linia cabinetului (aceeași care n-a răspuns, pentru că AI-ul preia doar apelurile nepreluate)</label>
+    <label><input type="radio" name="v" value="numar separat"> Un număr separat de transfer, setat în Recepție (de ex. mobilul asistentei) <b>(recomandat)</b></label>
+    <label><input type="radio" name="v" value="fara transfer"> Fără transfer: întotdeauna mesaj și sunăm noi înapoi</label>
+    <textarea name="n" rows="2" placeholder="Observații (opțional)"></textarea></fieldset>
+    <button type="submit">Trimite răspunsul</button></form>
+
+  <form class="q" data-lavish-question="notificare" onsubmit="event.preventDefault();q(this,'notificare','Notificare la anulare și mutare')">
+    <fieldset style="border:0;padding:0;margin:0"><legend>2 · Trimitem WhatsApp și la anulare și mutare? (azi doar la programare)</legend>
+    <label><input type="radio" name="v" value="da"> Da, la toate trei <b>(recomandat)</b></label>
+    <label><input type="radio" name="v" value="nu"> Nu, doar la programare</label>
+    <textarea name="n" rows="2" placeholder="Observații (opțional)"></textarea></fieldset>
+    <button type="submit">Trimite răspunsul</button></form>
+
+  <form class="q" data-lavish-question="intarziere" onsubmit="event.preventDefault();q(this,'intarziere','Politica de întârziere')">
+    <fieldset style="border:0;padding:0;margin:0"><legend>3 · Întârzieri: ce spune asistentul?</legend>
+    <label><input type="radio" name="v" value="doar anunta"> Doar anunță cabinetul („Am anunțat cabinetul”) <b>(recomandat pentru început)</b></label>
+    <label><input type="radio" name="v" value="politica configurabila"> Politică configurabilă în Recepție („peste X minute se reprogramează”)</label>
+    <textarea name="n" rows="2" placeholder="Observații (opțional)"></textarea></fieldset>
+    <button type="submit">Trimite răspunsul</button></form>
+
+  <form class="q" data-lavish-question="familie" onsubmit="event.preventDefault();q(this,'familie','Programări pentru familie')">
+    <fieldset style="border:0;padding:0;margin:0"><legend>4 · Poate un părinte afla sau modifica programarea copilului minor?</legend>
+    <label><input type="radio" name="v" value="nu"> Nu: poate doar face o programare nouă pentru copil</label>
+    <label><input type="radio" name="v" value="cu verificare"> Da, dacă fișa copilului are același telefon și părintele știe numele și anul nașterii copilului <b>(recomandat)</b></label>
+    <textarea name="n" rows="2" placeholder="Observații (opțional)"></textarea></fieldset>
+    <button type="submit">Trimite răspunsul</button></form>
+
+  <form class="q" data-lavish-question="retete" onsubmit="event.preventDefault();q(this,'retete','Rețete și rezultate')">
+    <fieldset style="border:0;padding:0;margin:0"><legend>5 · Cererile de rețetă și rezultate prin asistent</legend>
+    <label><input type="radio" name="v" value="mesaj"> Da, ca mesaj pentru cabinet (fără să citească sau să promită ceva) <b>(recomandat)</b></label>
+    <label><input type="radio" name="v" value="refuz"> Nu: „Pentru rețete și rezultate, sunați în program.”</label>
+    <textarea name="n" rows="2" placeholder="Observații (opțional)"></textarea></fieldset>
+    <button type="submit">Trimite răspunsul</button></form>
+
+  <form class="q" data-lavish-question="salut" onsubmit="event.preventDefault();q(this,'salut','Numele din salut')">
+    <fieldset style="border:0;padding:0;margin:0"><legend>6 · Numele din salut</legend>
+    <label><input type="radio" name="v" value="greetingName fara dublare"> Numele din setarea „Cum se prezintă asistentul”, fără „cabinetului” în fața unui nume care începe deja cu „Cabinet” <b>(recomandat)</b></label>
+    <label><input type="radio" name="v" value="nume cabinet"> Mereu numele oficial al cabinetului</label>
+    <textarea name="n" rows="2" placeholder="Observații (opțional)"></textarea></fieldset>
+    <button type="submit">Trimite răspunsul</button></form>
+
+  <form class="q" data-lavish-question="aprobare" onsubmit="event.preventDefault();q(this,'aprobare','Aprobarea fluxului')">
+    <fieldset style="border:0;padding:0;margin:0"><legend>7 · Fluxul în ansamblu</legend>
+    <label><input type="radio" name="v" value="aprobat"> Aprobat: treci la etapa B (implementare), în ordinea din roadmap</label>
+    <label><input type="radio" name="v" value="mai lucram"> Mai lucrăm: am lăsat adnotări pe pagină</label>
+    <textarea name="n" rows="2" placeholder="Observații (opțional)"></textarea></fieldset>
+    <button type="submit">Trimite răspunsul</button></form>
+</section>
+
+</div>
+<script>
+function q(form, key, title){
+  const fd = new FormData(form);
+  const v = fd.get('v'); const n = (fd.get('n')||'').trim();
+  if(!v){ return; }
+  const text = title + ': ' + v + (n ? ' — ' + n : '');
+  if (window.lavish && window.lavish.queuePrompt) {
+    window.lavish.queuePrompt('Decizie recepționer AI v2 — ' + text + '. Actualizează docs/plans/receptie-ai-v2.md §10 și artefactul.', {
+      tag:'choice', text, element: form, queueKey: key, data:{question:key, answer:v, note:n}
+    });
+  }
+  const b = form.querySelector('button'); b.textContent = 'Răspuns pus în coadă ✓';
+}
+document.querySelectorAll('.filters button').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.filters button').forEach(b=>b.setAttribute('aria-pressed', String(b===btn)));
+    const f = btn.dataset.f;
+    document.querySelectorAll('#t-scenarii tbody tr').forEach(tr=>{
+      tr.hidden = !(f==='all' || tr.dataset.id===f);
+    });
+  });
+});
+</script>
+</body>
+</html>

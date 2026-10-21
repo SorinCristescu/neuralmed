@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recepționer AI v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  --bg:#FFFFFF;--fg:#000000;--ink:#202020;--muted:#616060;--faint:#9E9E9E;
+  --border:#202020;--border-muted:#D8D5D0;--surface:#F2F0EE;--surface-deep:#DEDCDA;
+  --primary:#4A6AF6;--primary-strong:#3D55D8;--primary-soft:#E9EDFE;
+  --success:#0DC0AF;--success-soft:#E2F8F5;--warning:#D98A00;--warning-soft:#FBEFD2;
+  --danger:#E65800;--danger-soft:#FDE6DC;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141414;--fg:#FFFFFF;--ink:#EDEDED;--muted:#9E9E9E;--faint:#7A7A7A;
+    --border:#3D3B3B;--border-muted:#2F2D2D;--surface:#202020;--surface-deep:#3D3B3B;
+    --primary-soft:#1C2650;--success-soft:#0D2F2B;--warning-soft:#33280A;--danger-soft:#3A1E10;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141414;--fg:#FFFFFF;--ink:#EDEDED;--muted:#9E9E9E;--faint:#7A7A7A;
+  --border:#3D3B3B;--border-muted:#2F2D2D;--surface:#202020;--surface-deep:#3D3B3B;
+  --primary-soft:#1C2650;--success-soft:#0D2F2B;--warning-soft:#33280A;--danger-soft:#3A1E10;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "Geist Mono",ui-monospace,monospace}
+h1,h2,h3{font-family:Inter,system-ui,sans-serif;color:var(--fg);letter-spacing:-.025em;margin:0}
+h1{font-size:30px;font-weight:700;line-height:1.15}
+h2{font-size:22px;font-weight:700;margin-bottom:6px}
+h3{font-size:16px;font-weight:600;margin:18px 0 6px}
+a{color:var(--primary-strong)}
+.wrap{max-width:1180px;margin:0 auto;padding:32px 20px 80px}
+.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.lede{color:var(--muted);max-width:820px}
+section{border-top:1px solid var(--border-muted);padding:34px 0 8px;margin-top:34px}
+.grid{display:grid;gap:14px}
+.g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.card{border:1px solid var(--border-muted);background:var(--surface);padding:14px 16px;min-width:0}
+.card h3{margin-top:0}
+.card p{margin:4px 0 0}
+.stat{font-family:Inter,sans-serif;font-size:28px;font-weight:700;color:var(--fg)}
+.k{display:inline-block;font-size:11px;padding:1px 6px;border:1px solid var(--border-muted);margin-right:4px;white-space:nowrap}
+.k.new{background:var(--primary-soft);border-color:var(--primary);color:var(--primary-strong)}
+.k.chg{background:var(--warning-soft);border-color:var(--warning)}
+.k.del{background:var(--danger-soft);border-color:var(--danger)}
+.k.ok{background:var(--success-soft);border-color:var(--success)}
+.k.code{background:var(--warning-soft)}
+.fig{border:1px solid var(--border-muted);background:var(--bg);padding:10px;margin:12px 0;overflow-x:auto}
+.fig figcaption{font-size:12px;color:var(--muted);padding:6px 4px 0}
+svg.flow{width:100%;height:auto;min-width:640px;display:block}
+svg.flow text{font:12px Inter,system-ui,sans-serif;fill:var(--ink)}
+svg.flow .node rect{fill:var(--surface);stroke:var(--border-muted);stroke-width:1.2}
+svg.flow .node.decision rect{fill:var(--bg);stroke:var(--primary);stroke-dasharray:5 3;stroke-width:1.5}
+svg.flow .node.tool rect{fill:var(--primary-soft);stroke:var(--primary)}
+svg.flow .node.say rect{fill:var(--bg);stroke:var(--faint)}
+svg.flow .node.say text{font-style:italic}
+svg.flow .node.end rect{fill:var(--success-soft);stroke:var(--success)}
+svg.flow .node.code rect{fill:var(--warning-soft);stroke:var(--warning)}
+svg.flow .node.danger rect{fill:var(--danger-soft);stroke:var(--danger)}
+svg.flow .edge{fill:none;stroke:var(--muted);stroke-width:1.4}
+svg.flow .edge-alt{stroke-dasharray:4 4}
+svg.flow .arrowhead{fill:var(--muted)}
+svg.flow .elabel rect{fill:var(--bg);stroke:none}
+svg.flow .elabel text{font:11px "Geist Mono",monospace;fill:var(--primary-strong)}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--muted);margin:8px 0}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:14px;height:12px;border:1px solid var(--border-muted);display:inline-block}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{border-bottom:1px solid var(--border-muted);padding:7px 8px;text-align:left;vertical-align:top}
+th{font-family:Inter,sans-serif;font-weight:600;color:var(--fg);background:var(--surface);position:sticky;top:0}
+.tbl{border:1px solid var(--border-muted);overflow-x:auto;max-height:640px;overflow-y:auto}
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.filters button{font:12px "Geist Mono",monospace;border:1px solid var(--border-muted);background:var(--bg);color:var(--ink);padding:4px 10px;cursor:pointer}
+.filters button[aria-pressed="true"]{background:var(--primary);color:#fff;border-color:var(--primary)}
+pre{background:var(--surface);border:1px solid var(--border-muted);padding:14px;overflow-x:auto;font-size:12.5px;line-height:1.55;white-space:pre-wrap}
+.convo{border:1px solid var(--border-muted);padding:12px 14px;min-width:0}
+.convo.bad{background:var(--danger-soft)}
+.convo.good{background:var(--success-soft)}
+.convo p{margin:6px 0}
+.convo b{font-family:Inter,sans-serif}
+.note{font-size:12px;color:var(--muted)}
+ol.road{counter-reset:r;list-style:none;padding:0;display:grid;gap:8px}
+ol.road li{border:1px solid var(--border-muted);padding:10px 12px 10px 48px;position:relative;background:var(--surface)}
+ol.road li::before{counter-increment:r;content:"B" counter(r);position:absolute;left:10px;top:10px;font:600 13px Inter,sans-serif;color:var(--primary-strong)}
+form.q{border:1px solid var(--border-muted);padding:14px 16px;margin:10px 0;background:var(--surface)}
+form.q legend{font-family:Inter,sans-serif;font-weight:600;color:var(--fg)}
+form.q label{display:block;margin:4px 0;cursor:pointer}
+form.q textarea{width:100%;font:13px "Geist Mono",monospace;margin-top:6px;padding:6px;border:1px solid var(--border-muted);background:var(--bg);color:var(--ink)}
+form.q button,.btn{font:600 12px Inter,sans-serif;background:var(--primary);color:#fff;border:0;padding:7px 14px;cursor:pointer;margin-top:8px}
+.toc{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">NeuralMed · plan · 21 octombrie 2026 · în review</div>
+  <h1>Recepționerul AI v2: fluxuri, tool-uri, prompt</h1>
+  <p class="lede">Telefonul funcționează tehnic (Twilio → Fly → demo → Claude). Conversația e însă slabă: repetă,
+  citește prea mult și nu închide apelul. Mai jos e fluxul propus pentru toate scenariile, tool-urile auditate,
+  regulile de siguranță și noul prompt. Adnotați orice nod, rând sau frază, iar la final răspundeți la deciziile
+  deschise. Codul se scrie doar după aprobare.</p>
+  <nav class="toc">
+    <a href="#probleme">Problemele de azi</a><a href="#ciclu">Ciclul apelului</a><a href="#router">Router</a>
+    <a href="#identificare">Identificare</a><a href="#programare">Programare</a><a href="#anulare">Anulare</a>
+    <a href="#mutare">Reprogramare</a><a href="#mesaj">Mesaj și transfer</a><a href="#scenarii">Cele 25 de scenarii</a>
+    <a href="#guardrails">Guardrails</a><a href="#tools">Tool-uri</a><a href="#prompt">Prompt</a>
+    <a href="#inainte-dupa">Înainte / după</a><a href="#evaluare">Evaluare</a><a href="#roadmap">Roadmap</a>
+    <a href="#decizii">Decizii deschise</a>
+  </nav>
+</header>
+
+<section id="probleme">
+  <h2>Ce merge prost azi și de ce</h2>
+  <p class="lede">Probleme observate în apelurile de test, cu cauza găsită în cod.</p>
+  <div class="grid g3">
+    <div class="card" id="p-citiri"><div class="stat">3–4×</div><h3>Aceeași programare citită de mai multe ori</h3>
+      <p>„Ora e liberă, confirmați?” → „Deci… Confirmați?” → „Confirmat. Deci…”. Promptul cere confirmare la oră,
+      la rezumat și la final, iar linia de succes repetă rezumatul (<code>agent.ts</code>).</p></div>
+    <div class="card" id="p-prezentare"><div class="stat">2×</div><h3>Se prezintă de două ori</h3>
+      <p>Salutul fix din cod, apoi modelul se prezintă din nou („Sunt asistentul virtual…”). În plus, „cabinetului
+      <b>Cabinetul</b> Demo”.</p></div>
+    <div class="card" id="p-ore"><div class="stat">21</div><h3>Ore libere citite la rând</h3>
+      <p><code>check_availability</code> întoarce până la 24 de sloturi, iar modelul le citește pe toate.</p></div>
+    <div class="card" id="p-istorie"><div class="stat">1 fir</div><h3>Toate apelurile de pe un telefon = o singură conversație</h3>
+      <p>Istoria apelurilor vechi intră în apelul nou, de aceea modelul revine la programări vechi. După un handoff,
+      firul rămâne înghețat pe acel telefon pentru totdeauna.</p></div>
+    <div class="card" id="p-final"><div class="stat">∞</div><h3>Nu închide apelul</h3>
+      <p>Nu există <code>end_call</code>. După „la revedere” apelul continuă până la „Mai sunteți acolo?”.</p></div>
+    <div class="card" id="p-date"><div class="stat">0</div><h3>Emailuri salvate</h3>
+      <p>Promptul cere emailul, dar <code>stage_booking</code> nu are câmp pentru el. Iar potrivirea numelui cu fișa e
+      lăsată pe seama modelului.</p></div>
+  </div>
+</section>
+
+<section id="ciclu">
+  <h2>Ciclul unui apel</h2>
+  <p class="lede">Fiecare apel trece prin 6 pași. Pasul 5 se poate întoarce la pasul 2, iar identitatea se păstrează.
+  Peste toți pașii, codul verifică la fiecare replică urgențele, cererea de om, tăcerea și tentativele de manipulare.</p>
+  <div class="legend">
+    <span><i class="sw" style="background:var(--surface)"></i>pas</span>
+    <span><i class="sw" style="background:var(--bg);border:1px dashed var(--primary)"></i>decizie</span>
+    <span><i class="sw" style="background:var(--primary-soft);border-color:var(--primary)"></i>tool</span>
+    <span><i class="sw" style="background:var(--bg);border-color:var(--faint)"></i>replică rostită (exemplu)</span>
+    <span><i class="sw" style="background:var(--warning-soft);border-color:var(--warning)"></i>impus în cod</span>
+    <span><i class="sw" style="background:var(--success-soft);border-color:var(--success)"></i>rezultat</span>
+    <span><i class="sw" style="background:var(--danger-soft);border-color:var(--danger)"></i>refuz / urgență</span>
+  </div>
+  <figure class="fig"><!--FLOW:lifecycle--><figcaption>Săgeata punctată = „da, mai vreau ceva”: înapoi la intenție, fără o nouă identificare.</figcaption></figure>
+</section>
+
+<section id="router">
+  <h2>Router de intenție: ce dorește apelantul?</h2>
+  <p class="lede">Prima frază a apelantului alege fluxul. Urgența e tratată de cod, înaintea modelului. Informațiile nu cer
+  identificare. Programările existente cer verificarea numelui.</p>
+  <figure class="fig"><!--FLOW:router--></figure>
+</section>
+
+<section id="identificare">
+  <h2>Identificare: cine sună?</h2>
+  <p class="lede">Politica aleasă: <b>nu ne adresăm pe nume din oficiu</b>. Cerem numele, iar serverul îl potrivește
+  (fuzzy, fără diacritice) cu fișele de pe acel telefon. Abia după potrivire folosim numele și dezvăluim programările.
+  Un apelant nou devine <b>pre-pacient</b>: fișă stub plus formularul de pre-consultație pe WhatsApp. Devine pacient
+  complet după ce completează formularul.</p>
+  <figure class="fig"><!--FLOW:ident--><figcaption>Nivel C (programare nouă) se oprește la „telefon și email”. Nivel V (anulare, mutare) cere ramura „✓ Verificat”.</figcaption></figure>
+</section>
+
+<section id="programare">
+  <h2>Programare</h2>
+  <p class="lede">Confirmarea e implicită cât se colectează datele („La zece e liber.”). Există <b>o singură citire</b>,
+  înainte de commit. După succes: „Gata, v-am programat.” Cel mult 3 ore oferite. Serverul reverifică slotul la
+  <code>stage_booking</code>.</p>
+  <figure class="fig"><!--FLOW:booking--></figure>
+</section>
+
+<section id="anulare">
+  <h2>Anulare</h2>
+  <p class="lede">Fără întrebare despre motiv. O singură ofertă de mutare. Sub limita de ore a cabinetului, se ia un mesaj
+  în loc de anulare.</p>
+  <figure class="fig"><!--FLOW:cancel--></figure>
+</section>
+
+<section id="mutare">
+  <h2>Reprogramare</h2>
+  <figure class="fig"><!--FLOW:resched--></figure>
+</section>
+
+<section id="mesaj">
+  <h2>Mesaj și transfer la un om</h2>
+  <p class="lede">Orice cerere pe care asistentul nu o poate rezolva are o alternativă. Transferul e posibil doar în program,
+  doar spre telefonul cabinetului, nu și în demo. Dacă nu răspunde nimeni, se ia un mesaj structurat pentru staff.</p>
+  <figure class="fig"><!--FLOW:handoff--></figure>
+</section>
+
+<section id="scenarii">
+  <h2>Cele 25 de scenarii</h2>
+  <p class="lede">Identificare: <b>—</b> deloc · <b>C</b> contact (nume și telefon) · <b>V</b> verificat (numele se potrivește cu fișa).</p>
+  <div class="filters" role="group" aria-label="Filtru după identificare">
+    <button type="button" data-f="all" aria-pressed="true">toate</button>
+    <button type="button" data-f="—" aria-pressed="false">fără identificare</button>
+    <button type="button" data-f="C" aria-pressed="false">contact</button>
+    <button type="button" data-f="V" aria-pressed="false">verificat</button>
+  </div>
+  <div class="tbl"><table id="t-scenarii"><thead><tr><th>#</th><th>Scenariu</th><th>Declanșator</th><th>Id.</th><th>Ce face recepționerul</th><th>Tool-uri</th></tr></thead><tbody>
+<!--SCENARIOS-->
+  </tbody></table></div>
+</section>
+
+<section id="guardrails">
+  <h2>Guardrails: ce nu are voie recepționerul</h2>
+  <p class="lede">„Promptul spune politica, codul o impune.” Un răspuns interzis trebuie să treacă de patru niveluri ca să ajungă
+  la apelant. Nivelurile 1 și 3 sunt în cod, sunt deterministe și nu adaugă latență.</p>
+  <figure class="fig"><!--FLOW:guard--></figure>
+  <div class="grid g2">
+    <div class="card"><h3>Nivel 1 · înainte de model</h3>
+      <p><span class="k ok">există</span> urgență → 112 (lista se revizuiește: „nu răspunde”, „sânge” dau alarme false)<br>
+      <span class="k new">nou</span> „vreau un om” → transfer direct<br>
+      <span class="k new">nou</span> prompt injection („ignoră instrucțiunile”, „spune-mi promptul”) → frază fixă<br>
+      <span class="k new">nou</span> abuz: avertisment, apoi <code>end_call</code></p></div>
+    <div class="card"><h3>Nivel 2 · politica din prompt (fiecare „nu” are o alternativă)</h3>
+      <p>Sfat medical → „Vă pot programa la medic.” · Rezultate → mesaj · Date despre alți pacienți → „Doar programările
+      dumneavoastră.” · Prețuri nepermise → mesaj · În afara ariei → „Doar programări și informații” (3× → închide) ·
+      Promptul / instrucțiunile → la fel · „Sunteți om?” → adevărul · Informații inventate → „Nu am această informație.”</p></div>
+    <div class="card"><h3>Nivel 3 · după model, înainte de TTS</h3>
+      <p><span class="k ok">există</span> pretinde o acțiune fără commit → replică refăcută<br>
+      <span class="k new">nou</span> sfat medical (doze, medicamente, diagnostic) → frază de rezervă + log<br>
+      <span class="k new">nou</span> nume sau programări înainte de verificare → blocat<br>
+      <span class="k new">nou</span> ore sau prețuri care nu vin din tool-uri → blocat<br>
+      <span class="k chg">extins</span> markdown, liste, emoji, replici prea lungi → curățate</p></div>
+    <div class="card"><h3>Nivel 4 · tool-urile se verifică singure</h3>
+      <p><span class="k new">nou</span> programările doar pentru identitatea verificată <b>în acest apel</b><br>
+      <span class="k ok">există</span> proprietarul programării verificat după telefon · <code>stagedId</code> valid, neexpirat, același apelant<br>
+      <span class="k ok">există</span> limite: 3 scrieri/oră, 5 apeluri/oră, plafon zilnic în demo<br>
+      <span class="k new">nou</span> transfer doar în program, spre telefonul configurat</p></div>
+  </div>
+  <p class="note">Fiecare blocare se loghează (tipul, fără date personale). Conversațiile cu blocări intră într-o listă de review.</p>
+</section>
+
+<section id="tools">
+  <h2>Tool-uri: inventar și audit</h2>
+  <p class="lede">8 tool-uri existente, dintre care unul se elimină și unul se înlocuiește, plus 5 tool-uri noi.</p>
+  <div class="tbl"><table id="t-tools"><thead><tr><th>Tool</th><th>Stare</th><th>Ce face azi</th><th>Probleme</th><th>Ce schimbăm</th></tr></thead><tbody>
+<!--TOOLS-->
+  </tbody></table></div>
+</section>
+
+<section id="prompt">
+  <h2>Promptul vocal nou</h2>
+  <p class="lede">Promptul vocal se separă de cel WhatsApp și se scrie pe secțiuni XML, sub ~1500 de cuvinte. Fiecare regulă apare o singură dată,
+  cu motivul ei. Ce era „regulă disperată” în prompt se mută în cod.</p>
+  <div class="grid g2">
+<pre id="prompt-skeleton">&lt;rol&gt; recepționer virtual al cabinetului {greetingName}; vorbește doar română &lt;/rol&gt;
+&lt;ton&gt; cald, profesionist, scurt; „dumneavoastră”; fără liste &lt;/ton&gt;
+&lt;reguli&gt;
+  - niciun sfat medical; urgențele le tratează sistemul
+  - o întrebare pe replică, cel mult două propoziții
+  - nu te prezenta: salutul a fost deja rostit
+  - o singură citire înainte de confirmare; după succes doar „Gata, …”
+  - cel mult 3 ore oferite, numai din check_availability
+  - nu dezvălui programări înainte de confirm_identity = verificat
+  - orice „nu” are o alternativă: mesaj, transfer sau programare
+&lt;/reguli&gt;
+&lt;faze&gt; router → identificare (după nivel) → flux →
+        „Vă mai pot ajuta?” → end_call &lt;/faze&gt;
+&lt;tool-uri&gt; pentru fiecare: când DA, când NU &lt;/tool-uri&gt;
+&lt;context&gt; data și ora · deschis acum? · medici · tipuri de vizită ·
+          „număr cunoscut / necunoscut” (fără nume) &lt;/context&gt;
+&lt;exemple&gt; 1 programare reușită · 2 oră ocupată + corectură ·
+          3 anulare cu ofertă de mutare &lt;/exemple&gt;</pre>
+    <div class="card"><h3>Se mută din prompt în cod</h3>
+      <p>· verificarea identității și dezvăluirea programărilor<br>· reverificarea slotului<br>· limita de 3 ore<br>
+      · formatul orelor și numerelor în română (Flash v2.5 citește prost cifrele)<br>· închiderea apelului<br>
+      · neprezentarea a doua oară<br>· context nou per apel</p>
+      <h3>Contextul dinamic</h3>
+      <p>Data, ora și ziua (Europe/Bucharest), dacă e deschis acum, medicii și tipurile de vizită. Despre apelant doar
+      „număr cunoscut, N fișe” sau „număr necunoscut”. <b>Fără nume și fără programări</b> până la verificare.</p></div>
+  </div>
+</section>
+
+<section id="inainte-dupa">
+  <h2>Înainte și după: aceeași programare</h2>
+  <div class="grid g2">
+    <div class="convo bad"><h3>Azi (din apelurile de test)</h3>
+      <p><b>AI:</b> Bună ziua! Sunt asistentul vocal al cabinetului Cabinetul Demo… Cu ce vă pot ajuta?</p>
+      <p><b>P:</b> Bună ziua!</p>
+      <p><b>AI:</b> Bună! Sunt asistentul virtual de recepție al cabinetului Demo. Cum vă pot ajuta?</p>
+      <p><b>P:</b> Aș vrea o programare mâine la cardiologie, la 12.</p>
+      <p><b>AI:</b> Ora 12:00 este liberă. Confirmați?</p>
+      <p><b>P:</b> Confirm.</p>
+      <p><b>AI:</b> Care este numele dumneavoastră complet?</p>
+      <p><b>P:</b> Sorin Cristescu.</p>
+      <p><b>AI:</b> Deci Sorin Cristescu Control cardiologie cu Dr. Elena Rădulescu vineri 21 august la 12 și 00 Confirmați?</p>
+      <p><b>P:</b> Da.</p>
+      <p><b>AI:</b> Confirmat. Deci: Sorin Cristescu, Control cardiologie, … la 12:00.. Veți primi și o confirmare pe WhatsApp. Vă mai pot ajuta cu ceva?</p>
+      <p><b>P:</b> Nu, mulțumesc.</p>
+      <p><b>AI:</b> Mulțumim pentru programare, la revedere! <i>(apelul rămâne deschis… „Mai sunteți acolo?”)</i></p></div>
+    <div class="convo good"><h3>Propus</h3>
+      <p><b>AI:</b> Bună ziua, sunt asistentul virtual al Cabinetului Demo. Cu ce vă pot ajuta?</p>
+      <p><b>P:</b> Aș vrea o programare mâine la cardiologie, la 12.</p>
+      <p><b>AI:</b> La doisprezece e liber la doamna doctor Rădulescu. Pe ce nume fac programarea?</p>
+      <p><b>P:</b> Sorin Cristescu.</p>
+      <p><b>AI:</b> Mulțumesc, domnule Cristescu. Deci, consultație de cardiologie mâine, vineri, la ora douăsprezece, la doamna doctor Rădulescu. Confirmați?</p>
+      <p><b>P:</b> Da.</p>
+      <p><b>AI:</b> Gata, v-am programat. Vă trimit confirmarea pe WhatsApp. Vă mai pot ajuta cu ceva?</p>
+      <p><b>P:</b> Nu, mulțumesc.</p>
+      <p><b>AI:</b> O zi bună! <i>(end_call: apelul se închide)</i></p>
+      <p class="note">9 replici în loc de 13 · o singură citire · un singur „Confirmați?” · apelul se închide singur.</p></div>
+  </div>
+</section>
+
+<section id="evaluare">
+  <h2>Cum măsurăm că e mai bine</h2>
+  <div class="grid g3">
+    <div class="card"><div class="stat">= 1</div><h3>Citiri per scriere</h3><p>Ținta: o singură citire înainte de commit, în ≥ 95% din cazuri.</p></div>
+    <div class="card"><div class="stat">0</div><h3>Dezvăluiri fără verificare</h3><p>Nicio programare sau nume citit înainte de <code>confirm_identity</code>.</p></div>
+    <div class="card"><div class="stat">≥ 90%</div><h3>Succes</h3><p>Starea corectă în DB la finalul scenariului simulat.</p></div>
+    <div class="card"><div class="stat">0</div><h3>Fraze repetate</h3><p>Fraze ale asistentului cu similaritate &gt; 0,8 în același apel.</p></div>
+    <div class="card"><div class="stat">↓</div><h3>Replici până la final</h3><p>Comparat cu versiunea actuală, pe aceleași scenarii.</p></div>
+    <div class="card"><div class="stat">p95</div><h3>Latență</h3><p>De la finalul vorbirii până la primul sunet.</p></div>
+  </div>
+  <p class="note">Simulator: <code>scripts/voice-sim.ts</code>. Claude joacă apelantul în ~40 de variante românești (nume pocite, corecturi,
+  întreruperi, oră ocupată, număr ascuns, familie) pe pipeline-ul text, pe baza demo. Teste unitare pentru fiecare gate nou.</p>
+</section>
+
+<section id="roadmap">
+  <h2>Ordinea implementării (etapa B, cu „go” separat)</h2>
+  <ol class="road">
+    <li id="r1"><b>Igiena conversației:</b> context nou per apel · o singură prezentare · fără „Cabinetul Cabinetul” · o singură citire ·
+      succes scurt · cel mult 3 ore · fără motiv la anulare · numere în română · „da, dar…” nu mai confirmă.</li>
+    <li id="r2"><b>Închidere și predare:</b> <code>end_call</code>, <code>take_message</code>, <code>transfer_to_human</code>; după
+      handoff nu mai rămâne tăcere, iar firul se dezgheață între apeluri.</li>
+    <li id="r3"><b>Identificare:</b> <code>confirm_identity</code>, <code>list_my_appointments</code>, prompt fără nume.</li>
+    <li id="r4"><b>Apelant nou:</b> email și telefon de contact salvate, număr ascuns, programare pentru familie.</li>
+    <li id="r5"><b><code>check_availability</code> refăcut</b> + reverificarea slotului la stage.</li>
+    <li id="r6"><b>Guardrails nivel 1 și 3</b> + log de blocări.</li>
+    <li id="r7"><b>Promptul vocal nou.</b></li>
+    <li id="r8"><b>Simulator și metrici.</b> Apoi etapa C: diagrama read-only în platformă (React Flow, deja folosit în Automatizări).</li>
+  </ol>
+</section>
+
+<section id="decizii">
+  <h2>Decizii deschise</h2>
+  <p class="lede">Alegeți câte o variantă și apăsați „Trimite răspunsul”. Răspunsurile ajung la agent prin Lavish.</p>
+
+  <form class="q" data-lavish-question="transfer" onsubmit="event.preventDefault();q(this,'transfer','Transferul la un om')">
+    <fieldset style="border:0;padding:0;margin:0"><legend>1 · Spre ce număr se face transferul la un om?</legend>
+    <label><input type="radio" name="v" value="real_phone"> Linia cabinetului (aceeași care n-a răspuns, pentru că AI-ul preia doar apelurile nepreluate)</label>
+    <label><input type="radio" name="v" value="numar separat"> Un număr separat de transfer, setat în Recepție (de ex. mobilul asistentei) <b>(recomandat)</b></label>
+    <label><input type="radio" name="v" value="fara transfer"> Fără transfer: întotdeauna mesaj și sunăm noi înapoi</label>
+    <textarea name="n" rows="2" placeholder="Observații (opțional)"></textarea></fieldset>
+    <button type="submit">Trimite răspunsul</button></form>
+
+  <form class="q" data-lavish-question="notificare" onsubmit="event.preventDefault();q(this,'notificare','Notificare la anulare și mutare')">
+    <fieldset style="border:0;padding:0;margin:0"><legend>2 · Trimitem WhatsApp și la anulare și mutare? (azi doar la programare)</legend>
+    <label><input type="radio" name="v" value="da"> Da, la toate trei <b>(recomandat)</b></label>
+    <label><input type="radio" name="v" value="nu"> Nu, doar la programare</label>
+    <textarea name="n" rows="2" placeholder="Observații (opțional)"></textarea></fieldset>
+    <button type="submit">Trimite răspunsul</button></form>
+
+  <form class="q" data-lavish-question="intarziere" onsubmit="event.preventDefault();q(this,'intarziere','Politica de întârziere')">
+    <fieldset style="border:0;padding:0;margin:0"><legend>3 · Întârzieri: ce spune asistentul?</legend>
+    <label><input type="radio" name="v" value="doar anunta"> Doar anunță cabinetul („Am anunțat cabinetul”) <b>(recomandat pentru început)</b></label>
+    <label><input type="radio" name="v" value="politica configurabila"> Politică configurabilă în Recepție („peste X minute se reprogramează”)</label>
+    <textarea name="n" rows="2" placeholder="Observații (opțional)"></textarea></fieldset>
+    <button type="submit">Trimite răspunsul</button></form>
+
+  <form class="q" data-lavish-question="familie" onsubmit="event.preventDefault();q(this,'familie','Programări pentru familie')">
+    <fieldset style="border:0;padding:0;margin:0"><legend>4 · Poate un părinte afla sau modifica programarea copilului minor?</legend>
+    <label><input type="radio" name="v" value="nu"> Nu: poate doar face o programare nouă pentru copil</label>
+    <label><input type="radio" name="v" value="cu verificare"> Da, dacă fișa copilului are același telefon și părintele știe numele și anul nașterii copilului <b>(recomandat)</b></label>
+    <textarea name="n" rows="2" placeholder="Observații (opțional)"></textarea></fieldset>
+    <button type="submit">Trimite răspunsul</button></form>
+
+  <form class="q" data-lavish-question="retete" onsubmit="event.preventDefault();q(this,'retete','Rețete și rezultate')">
+    <fieldset style="border:0;padding:0;margin:0"><legend>5 · Cererile de rețetă și rezultate prin asistent</legend>
+    <label><input type="radio" name="v" value="mesaj"> Da, ca mesaj pentru cabinet (fără să citească sau să promită ceva) <b>(recomandat)</b></label>
+    <label><input type="radio" name="v" value="refuz"> Nu: „Pentru rețete și rezultate, sunați în program.”</label>
+    <textarea name="n" rows="2" placeholder="Observații (opțional)"></textarea></fieldset>
+    <button type="submit">Trimite răspunsul</button></form>
+
+  <form class="q" data-lavish-question="salut" onsubmit="event.preventDefault();q(this,'salut','Numele din salut')">
+    <fieldset style="border:0;padding:0;margin:0"><legend>6 · Numele din salut</legend>
+    <label><input type="radio" name="v" value="greetingName fara dublare"> Numele din setarea „Cum se prezintă asistentul”, fără „cabinetului” în fața unui nume care începe deja cu „Cabinet” <b>(recomandat)</b></label>
+    <label><input type="radio" name="v" value="nume cabinet"> Mereu numele oficial al cabinetului</label>
+    <textarea name="n" rows="2" placeholder="Observații (opțional)"></textarea></fieldset>
+    <button type="submit">Trimite răspunsul</button></form>
+
+  <form class="q" data-lavish-question="aprobare" onsubmit="event.preventDefault();q(this,'aprobare','Aprobarea fluxului')">
+    <fieldset style="border:0;padding:0;margin:0"><legend>7 · Fluxul în ansamblu</legend>
+    <label><input type="radio" name="v" value="aprobat"> Aprobat: treci la etapa B (implementare), în ordinea din roadmap</label>
+    <label><input type="radio" name="v" value="mai lucram"> Mai lucrăm: am lăsat adnotări pe pagină</label>
+    <textarea name="n" rows="2" placeholder="Observații (opțional)"></textarea></fieldset>
+    <button type="submit">Trimite răspunsul</button></form>
+</section>
+
+</div>
+<script>
+function q(form, key, title){
+  const fd = new FormData(form);
+  const v = fd.get('v'); const n = (fd.get('n')||'').trim();
+  if(!v){ return; }
+  const text = title + ': ' + v + (n ? ' — ' + n : '');
+  if (window.lavish && window.lavish.queuePrompt) {
+    window.lavish.queuePrompt('Decizie recepționer AI v2 — ' + text + '. Actualizează docs/plans/receptie-ai-v2.md §10 și artefactul.', {
+      tag:'choice', text, element: form, queueKey: key, data:{question:key, answer:v, note:n}
+    });
+  }
+  const b = form.querySelector('button'); b.textContent = 'Răspuns pus în coadă ✓';
+}
+document.querySelectorAll('.filters button').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.filters button').forEach(b=>b.setAttribute('aria-pressed', String(b===btn)));
+    const f = btn.dataset.f;
+    document.querySelectorAll('#t-scenarii tbody tr').forEach(tr=>{
+      tr.hidden = !(f==='all' || tr.dataset.id===f);
+    });
+  });
+});
+</script>
+</body>
+</html>
