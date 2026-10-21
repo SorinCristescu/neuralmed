@@ -13,12 +13,14 @@ import {
   receptionToolCatalog,
 } from "@/features/reception/server/agent";
 import type { ReceptionTraceEvent } from "@/features/reception/server/trace";
-import { VOICE_SYSTEM_ADDENDUM, voiceOpeningLine } from "@/lib/ai/prompts/reception-voice";
+
 import {
   closeVoiceCall,
   handleVoiceUtterance,
   openVoiceCall,
 } from "@/features/reception/server/voiceAgent";
+import { renderOpeningLine, resolveReceptionConfig } from "@/features/reception/config/defaults";
+import { readReceptionConfig } from "@/features/reception/config/store";
 import { platformCaps } from "@/lib/auth/platform-capabilities";
 import { getPlatformContext } from "@/lib/auth/platform-context";
 import { db1 } from "@/lib/db/tier1/client";
@@ -62,12 +64,18 @@ async function testPracticeId(): Promise<string | null> {
 
 export type LabStart = { ok: true; call: LabCall; opening: string; spoken: string } | Fail;
 
-export async function labStart(): Promise<LabStart> {
+export type LabSource = "draft" | "active";
+const sourceSchema = z.enum(["draft", "active"]);
+
+export async function labStart(input: { source: LabSource } = { source: "active" }): Promise<LabStart> {
   if (!(await requireReception())) return FORBIDDEN;
+  const source = sourceSchema.safeParse(input?.source);
+  if (!source.success) return INVALID;
   const practiceId = await testPracticeId();
   if (!practiceId) return NO_CABINET;
   const call = newLabCall();
-  const opened = await openVoiceCall({ practiceId, callSid: call.callSid, callerPhone: call.phone });
+  const config = await readReceptionConfig(source.data);
+  const opened = await openVoiceCall({ practiceId, callSid: call.callSid, callerPhone: call.phone }, { config });
   if (!opened) return { ok: false, message: "Apelul de test nu a putut porni." };
   return { ok: true, call, opening: opened.opening, spoken: speakableRo(opened.opening) };
 }
@@ -77,6 +85,7 @@ const sayInput = z.object({
   seq: z.number().int().min(1).max(500),
   text: z.string().trim().min(1).max(1000),
   lastReply: z.string().max(4000).nullable(),
+  source: z.enum(["draft", "active"]).default("active"),
 });
 
 export type LabTurn =
@@ -97,14 +106,15 @@ export async function labSay(input: z.infer<typeof sayInput>): Promise<LabTurn> 
   if (!parsed.success || !isLabCall(parsed.data.call)) return INVALID;
   const practiceId = await testPracticeId();
   if (!practiceId) return NO_CABINET;
-  const { call, seq, text, lastReply } = parsed.data;
+  const { call, seq, text, lastReply, source } = parsed.data;
+  const config = await readReceptionConfig(source);
 
   const events: ReceptionTraceEvent[] = [];
   const started = Date.now();
   const result = await handleVoiceUtterance(
     { practiceId, callSid: call.callSid, callerPhone: call.phone },
     { transcript: text, seq },
-    { trace: (e) => events.push(e), testMode: true },
+    { trace: (e) => events.push(e), testMode: true, config },
   );
   return {
     ok: true,
@@ -165,8 +175,11 @@ export type LabPrompt =
 // What the model sees on a call to the test cabinet from a new number: the
 // spoken opening line, the full system prompt of the first turn, and the tool
 // descriptions. Rendered by the same function the real turn uses.
-export async function labPrompt(): Promise<LabPrompt> {
+export async function labPrompt(input: { source: LabSource } = { source: "active" }): Promise<LabPrompt> {
   if (!(await requireReception())) return FORBIDDEN;
+  const source = sourceSchema.safeParse(input?.source);
+  if (!source.success) return INVALID;
+  const config = resolveReceptionConfig(await readReceptionConfig(source.data));
   const practiceId = await testPracticeId();
   if (!practiceId) return NO_CABINET;
   const [practice] = await db1
@@ -179,12 +192,13 @@ export async function labPrompt(): Promise<LabPrompt> {
     practiceId,
     practiceName: practice.name,
     patientPhone: newLabCall().phone,
-    systemExtra: VOICE_SYSTEM_ADDENDUM,
+    systemExtra: config.voiceAddendum,
     pending: null,
+    template: config.basePrompt,
   });
   return {
     ok: true,
-    opening: voiceOpeningLine(practice.name),
+    opening: renderOpeningLine(config, practice.name),
     system,
     tools: receptionToolCatalog(),
   };

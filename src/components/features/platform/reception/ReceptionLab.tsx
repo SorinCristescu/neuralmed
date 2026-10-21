@@ -48,6 +48,9 @@ export function ReceptionLab({
   const [seq, setSeq] = React.useState(0);
   const [text, setText] = React.useState("");
   const [busy, setBusy] = React.useState(false);
+  // Which configuration the call runs: what is live, or the draft being edited.
+  const [source, setSource] = React.useState<"active" | "draft">("active");
+  const [callSource, setCallSource] = React.useState<"active" | "draft">("active");
   const endRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
@@ -59,12 +62,13 @@ export function ReceptionLab({
     setBusy(true);
     try {
       if (call) await labEnd({ call });
-      const res = await labStart();
+      const res = await labStart({ source });
       if (!res.ok) {
         notify.error(res.message);
         return;
       }
       setCall(res.call);
+      setCallSource(source);
       setSeq(0);
       setTurns([{ role: "agent", text: res.opening, spoken: res.spoken }]);
     } finally {
@@ -99,6 +103,7 @@ export function ReceptionLab({
         seq: nextSeq,
         text: said,
         lastReply: lastAgent && lastAgent.role === "agent" ? lastAgent.text : null,
+        source: callSource,
       });
       if (!res.ok) {
         notify.error(res.message);
@@ -125,9 +130,23 @@ export function ReceptionLab({
     <div className="flex min-h-0 flex-1 flex-col border border-border-muted bg-card">
       <div className="flex items-center justify-between gap-3 border-b border-border-muted px-4 py-3">
         <p className="font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
-          {call ? `Apel de test · ${call.phone}` : "Cabinet Test Recepție"}
+          {call
+            ? `Apel de test · ${call.phone} · ${callSource === "draft" ? "ciornă" : "versiunea activă"}`
+            : "Cabinet Test Recepție"}
         </p>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
+          <label className="flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
+            Rulează
+            <select
+              aria-label="Configurația folosită"
+              value={source}
+              onChange={(e) => setSource(e.target.value as "active" | "draft")}
+              className="border border-border-muted bg-background px-1 py-1 text-xs"
+            >
+              <option value="active">versiunea activă</option>
+              <option value="draft">ciorna</option>
+            </select>
+          </label>
           {call && (
             <NMButton size="sm" variant="ghost" onClick={end} disabled={busy}>
               Încheie apelul

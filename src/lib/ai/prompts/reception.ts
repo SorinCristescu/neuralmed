@@ -57,58 +57,39 @@ export const RECEPTION_HANDOFF_RO =
   "Am transmis conversația unui coleg de la recepție, care vă va răspunde " +
   "în cel mai scurt timp. Vă mulțumim pentru răbdare.";
 
-export function buildReceptionSystemPrompt(
-  input: ReceptionPromptInput,
-): string {
-  const visitTypes = input.visitTypes
-    .map(
-      (vt) =>
-        `- ${vt.name} (specialitate: ${vt.specialty}, ${vt.durationMin} min) — visitTypeId: ${vt.id}`,
-    )
-    .join("\n");
-  const providers = input.providers
-    .map(
-      (p) =>
-        `- ${p.name}${p.specialty ? ` (${p.specialty})` : ""} — physicianId: ${p.physicianId}`,
-    )
-    .join("\n");
-  // startsAtLocal, NOT the ISO: this line is what the model reads back when
-  // the patient asks "când am programarea?", and models reliably botch
-  // UTC→local conversion (a 09:00 appointment was announced as 06:00 on the
-  // doctor-side assistant before the same fix).
-  const appointments =
-    input.upcomingAppointments.length > 0
-      ? input.upcomingAppointments
-          .map(
-            (a) =>
-              `- ${a.visitTypeName} cu ${a.physicianName}, ${a.startsAtLocal} (status: ${a.status}) — appointmentId: ${a.appointmentId}`,
-          )
-          .join("\n")
-      : "(niciuna)";
+// The reception prompt as an editable template (Configurare recepție). Every
+// {{placeholder}} below is filled per turn by buildReceptionSystemPrompt; an
+// edited template must keep all of them (RECEPTION_TEMPLATE_PLACEHOLDERS).
+export const RECEPTION_TEMPLATE_PLACEHOLDERS = [
+  "practiceName",
+  "nowLocal",
+  "identity",
+  "hoursNote",
+  "visitTypes",
+  "providers",
+  "appointments",
+] as const;
 
-  // Identity is STATED to the model, never discovered by it. An unknown
-  // caller is announced as unknown rather than omitted: silence would leave
-  // the model free to assume, and assuming a returning patient is how a
-  // stranger gets greeted by someone else's name.
-  const identity = input.caller
-    ? `IDENTITATE: pacient CUNOSCUT — ${input.caller.givenName ?? "fără nume în fișă"}${
-        input.caller.hasEmail ? " (are email în fișă)" : " (nu are email în fișă)"
-      }`
-    : "IDENTITATE: pacient NECUNOSCUT la acest număr de telefon";
+export type ReceptionTemplateVars = Record<(typeof RECEPTION_TEMPLATE_PLACEHOLDERS)[number], string>;
 
-  // G11: out of hours the agent must not promise a colleague "shortly" —
-  // handoff still works (it files a ticket), but the promise changes.
-  const hoursNote =
-    input.openNow === false
-      ? "\nCABINETUL ESTE ACUM ÎN AFARA PROGRAMULUI. Poți face în continuare programări, reprogramări și anulări. Dacă predai conversația unui coleg (handoff), spune că cererea a fost notată și pacientul va fi contactat în programul următor de lucru — NU promite un răspuns imediat.\n"
-      : "";
+/** Fills {{name}} placeholders; unknown names are left as written. */
+export function renderReceptionTemplate(template: string, vars: Record<string, string>): string {
+  return template.replace(/\{\{(\w+)\}\}/g, (whole, name: string) =>
+    Object.prototype.hasOwnProperty.call(vars, name) ? vars[name] : whole,
+  );
+}
 
-  return `Ești asistentul virtual de recepție al cabinetului medical „${input.practiceName}" (Romania). Comunici pe WhatsApp, în limba română, cu diacritice, politicos și concis — mesaje scurte, potrivite pentru chat.
+/** Placeholders an edited template lost (empty = valid). */
+export function missingPlaceholders(template: string): string[] {
+  return RECEPTION_TEMPLATE_PLACEHOLDERS.filter((p) => !template.includes(`{{${p}}}`));
+}
 
-Data și ora curentă: ${input.nowLocal} (Europe/Bucharest).
+export const DEFAULT_RECEPTION_TEMPLATE = `Ești asistentul virtual de recepție al cabinetului medical „{{practiceName}}" (Romania). Comunici pe WhatsApp, în limba română, cu diacritice, politicos și concis — mesaje scurte, potrivite pentru chat.
 
-${identity}
-${hoursNote}
+Data și ora curentă: {{nowLocal}} (Europe/Bucharest).
+
+{{identity}}
+{{hoursNote}}
 CE FACI: programări noi, reprogramări, anulări și întrebări administrative (program, tipuri de consultații, durată). Atât.
 
 REGULI STRICTE:
@@ -223,11 +204,68 @@ informație (specialitate, medic, zi, oră, nume), sari peste pasul respectiv
 9. Datele către instrumente se trimit în format ISO 8601 (ex: 2026-07-15T10:00:00+03:00). Către pacient formulează natural.
 
 Tipuri de vizită disponibile:
-${visitTypes}
+{{visitTypes}}
 
 Medici:
-${providers}
+{{providers}}
 
 Programările viitoare ale acestui pacient la cabinet:
-${appointments}`;
+{{appointments}}`;
+
+export function buildReceptionSystemPrompt(
+  input: ReceptionPromptInput,
+  template: string = DEFAULT_RECEPTION_TEMPLATE,
+): string {
+  const visitTypes = input.visitTypes
+    .map(
+      (vt) =>
+        `- ${vt.name} (specialitate: ${vt.specialty}, ${vt.durationMin} min) — visitTypeId: ${vt.id}`,
+    )
+    .join("\n");
+  const providers = input.providers
+    .map(
+      (p) =>
+        `- ${p.name}${p.specialty ? ` (${p.specialty})` : ""} — physicianId: ${p.physicianId}`,
+    )
+    .join("\n");
+  // startsAtLocal, NOT the ISO: this line is what the model reads back when
+  // the patient asks "când am programarea?", and models reliably botch
+  // UTC→local conversion (a 09:00 appointment was announced as 06:00 on the
+  // doctor-side assistant before the same fix).
+  const appointments =
+    input.upcomingAppointments.length > 0
+      ? input.upcomingAppointments
+          .map(
+            (a) =>
+              `- ${a.visitTypeName} cu ${a.physicianName}, ${a.startsAtLocal} (status: ${a.status}) — appointmentId: ${a.appointmentId}`,
+          )
+          .join("\n")
+      : "(niciuna)";
+
+  // Identity is STATED to the model, never discovered by it. An unknown
+  // caller is announced as unknown rather than omitted: silence would leave
+  // the model free to assume, and assuming a returning patient is how a
+  // stranger gets greeted by someone else's name.
+  const identity = input.caller
+    ? `IDENTITATE: pacient CUNOSCUT — ${input.caller.givenName ?? "fără nume în fișă"}${
+        input.caller.hasEmail ? " (are email în fișă)" : " (nu are email în fișă)"
+      }`
+    : "IDENTITATE: pacient NECUNOSCUT la acest număr de telefon";
+
+  // G11: out of hours the agent must not promise a colleague "shortly" —
+  // handoff still works (it files a ticket), but the promise changes.
+  const hoursNote =
+    input.openNow === false
+      ? "\nCABINETUL ESTE ACUM ÎN AFARA PROGRAMULUI. Poți face în continuare programări, reprogramări și anulări. Dacă predai conversația unui coleg (handoff), spune că cererea a fost notată și pacientul va fi contactat în programul următor de lucru — NU promite un răspuns imediat.\n"
+      : "";
+
+  return renderReceptionTemplate(template, {
+    practiceName: input.practiceName,
+    nowLocal: input.nowLocal,
+    identity,
+    hoursNote,
+    visitTypes,
+    providers,
+    appointments,
+  });
 }

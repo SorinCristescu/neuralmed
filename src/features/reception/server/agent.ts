@@ -49,6 +49,7 @@ import {
 import { formatAppTime } from "@/lib/datetime";
 import { isDemo } from "@/lib/demo/mode";
 import { emit, type ReceptionHooks } from "@/features/reception/server/trace";
+import { RECEPTION_DECLINE_RO, type ResolvedReceptionConfig } from "@/features/reception/config/defaults";
 
 // WhatsApp reception agent (TASK-051, FR-016/US-011a): Claude tool-use over
 // the calendar functions, running under the member-less SYSTEM context.
@@ -229,6 +230,8 @@ type AgentDeps = {
   // Channel-specific system-prompt addendum (TASK-074): the voice path
   // appends spoken-style rules; the agent logic/tools stay identical.
   systemExtra?: string;
+  /** Configurare recepție (voice path only); absent = the code as written. */
+  config?: ResolvedReceptionConfig;
 } & ReceptionHooks;
 
 // Upcoming appointments for this phone at this practice — the model's
@@ -808,7 +811,7 @@ async function runTurn(
     history: Anthropic.MessageParam[];
   },
   runClaudeFn: typeof runClaude,
-  hooks: ReceptionHooks = {},
+  hooks: AgentDeps = {},
 ): Promise<TurnResult> {
   const messages: Anthropic.MessageParam[] = [...input.history];
   let invalidInputs = 0;
@@ -825,6 +828,9 @@ async function runTurn(
       messages,
       tools: TOOLS,
       maxTokens: 1024,
+      // The configured reception model replaces the default tier for the
+      // first attempt only; the escalation stays on the Sonnet tier.
+      model: task === "chat" ? hooks.config?.model : undefined,
     });
 
     const toolUses = response.content.filter(
@@ -974,7 +980,7 @@ export async function handleConfirmationReply(input: {
   conversationId: string;
   patientPhone: string;
   body: string;
-}, hooks: ReceptionHooks = {}): Promise<string | null> {
+}, hooks: ReceptionHooks & { declineLine?: string } = {}): Promise<string | null> {
   const conversation = await loadConversation(
     input.practiceId,
     input.conversationId,
@@ -988,7 +994,7 @@ export async function handleConfirmationReply(input: {
 
   if (intent === "decline") {
     await setPendingStaged(input.practiceId, input.conversationId, null);
-    return "Am înțeles, nu am făcut nicio modificare. Vă mai pot ajuta cu ceva?";
+    return hooks.declineLine ?? RECEPTION_DECLINE_RO;
   }
 
   const result = await commitStagedAction({
@@ -1091,6 +1097,8 @@ export async function buildAgentSystemPrompt(args: {
   patientPhone: string;
   systemExtra?: string;
   pending: { id: string; summary: string } | null;
+  /** Configurare recepție: an edited reception template. */
+  template?: string;
 }): Promise<string> {
   const [types, providers, upcoming, openNow] = await Promise.all([
     db1
@@ -1117,7 +1125,7 @@ export async function buildAgentSystemPrompt(args: {
     caller: upcoming.caller,
     upcomingAppointments: upcoming.appointments,
     openNow,
-  });
+  }, args.template);
   let system = args.systemExtra ? `${base}\n\n${args.systemExtra}` : base;
   const pending = args.pending;
   if (pending) {
@@ -1136,6 +1144,9 @@ export async function runReceptionAgent(
   deps: AgentDeps = {},
 ): Promise<string | null> {
   const runClaudeFn = deps.runClaudeFn ?? runClaude;
+  const handoffLine = deps.config?.phrases.handoff ?? RECEPTION_HANDOFF_RO;
+  const fallbackLine = deps.config?.phrases.fallback ?? RECEPTION_FALLBACK_RO;
+  const handoffAfter = deps.config?.failedTurnsBeforeHandoff ?? 2;
 
   const conversation = await loadConversation(
     input.practiceId,
@@ -1178,6 +1189,7 @@ export async function runReceptionAgent(
     patientPhone: conversation.patientPhone,
     systemExtra: deps.systemExtra,
     pending: conversation.state.pendingStaged ?? null,
+    template: deps.config?.basePrompt,
   });
   const history = toModelMessages(conversation.messages);
   if (history.length === 0) return null;
@@ -1294,19 +1306,19 @@ export async function runReceptionAgent(
     const applied = await appendAgentMessage({
       practiceId: input.practiceId,
       conversationId: input.conversationId,
-      body: RECEPTION_HANDOFF_RO,
+      body: handoffLine,
       stateDelta: {
         botFrozen: true,
         handoff: { reason: outcome.reason, at: new Date().toISOString() },
       },
     });
-    return applied ? RECEPTION_HANDOFF_RO : null;
+    return applied ? handoffLine : null;
   }
 
   // Failed turn (Haiku AND Sonnet): deterministic fallback; the SECOND
   // consecutive failure hands the thread to staff (US-009 edge case).
   const failedTurns = (conversation.state.failedTurns ?? 0) + 1;
-  const handingOff = failedTurns >= 2;
+  const handingOff = failedTurns >= handoffAfter;
   emit(deps, {
     type: "guard",
     guard: handingOff ? "handoff" : "fallback",
@@ -1315,7 +1327,7 @@ export async function runReceptionAgent(
   if (handingOff) {
     await createHandoffTask(`nerezolvat după ${failedTurns} încercări eșuate`);
   }
-  const reply = handingOff ? RECEPTION_HANDOFF_RO : RECEPTION_FALLBACK_RO;
+  const reply = handingOff ? handoffLine : fallbackLine;
   const applied = await appendAgentMessage({
     practiceId: input.practiceId,
     conversationId: input.conversationId,

@@ -19,6 +19,7 @@ vi.mock("@/features/reception/server/voiceAgent", () => forbidden);
 vi.mock("@/lib/messaging/tts", () => forbidden);
 vi.mock("@/lib/db/tier1/client", () => ({ db1: forbidden }));
 vi.mock("@/features/reception/server/agent", () => forbidden);
+vi.mock("@/features/reception/config/store", () => forbidden);
 
 const actions = await import("@/features/reception-lab/server/labActions");
 

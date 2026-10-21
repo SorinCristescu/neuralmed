@@ -66,6 +66,8 @@ export type RunClaudeParams = {
   tools?: Anthropic.Tool[];
   toolChoice?: Anthropic.MessageCreateParams["tool_choice"];
   maxTokens?: number;
+  /** Overrides the task's model (Configurare recepție picks the reception model). */
+  model?: string;
 };
 
 // Injectable seams for unit tests; production uses the singletons.
@@ -91,7 +93,7 @@ export async function runClaude(
 
   const anthropic = deps.anthropic ?? getClient();
   const usageDb = deps.usageDb ?? db1;
-  const model = MODEL_BY_TASK[params.task];
+  const model = params.model ?? MODEL_BY_TASK[params.task];
 
   let lastError: unknown;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {

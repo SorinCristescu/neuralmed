@@ -11,10 +11,11 @@ import { FLOW_NODES } from "@/features/reception/flow/receptionFlow";
 import { ReceptionFlowLoader } from "./ReceptionFlowLoader";
 import { ReceptionLab, SpeakButton, type LabTurnView } from "./ReceptionLab";
 import { ReceptionPrompt } from "./ReceptionPrompt";
+import { ReceptionConfigEditor } from "./ReceptionConfigEditor";
 
 // The tabs of Configurare recepție. Each tab lands with its feature — no
 // empty tabs ahead of time (same rule as the platform nav).
-const TABS = { test: "Test", schema: "Schemă", prompt: "Prompt" } as const;
+const TABS = { test: "Test", schema: "Schemă", prompt: "Prompt", config: "Configurare" } as const;
 
 const LABEL = new Map(FLOW_NODES.map((n) => [n.id, n.label.split("\n")[0]]));
 
@@ -156,6 +157,10 @@ export function ReceptionWorkbench() {
 
       <NMTabsContent value="prompt" className="flex min-h-0 flex-1 flex-col pt-4">
         <ReceptionPrompt />
+      </NMTabsContent>
+
+      <NMTabsContent value="config" className="flex min-h-0 flex-1 flex-col pt-4">
+        <ReceptionConfigEditor />
       </NMTabsContent>
     </TrailTabs>
   );

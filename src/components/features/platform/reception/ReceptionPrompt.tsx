@@ -14,21 +14,22 @@ import { SpeakButton } from "./ReceptionLab";
 export function ReceptionPrompt() {
   const [data, setData] = React.useState<LabPrompt | null>(null);
   const [loading, setLoading] = React.useState(false);
+  const [source, setSource] = React.useState<"active" | "draft">("active");
 
   React.useEffect(() => {
     let live = true;
-    labPrompt().then((d) => {
+    labPrompt({ source }).then((d) => {
       if (live) setData(d);
     });
     return () => {
       live = false;
     };
-  }, []);
+  }, [source]);
 
   async function reload() {
     setLoading(true);
     try {
-      setData(await labPrompt());
+      setData(await labPrompt({ source }));
     } finally {
       setLoading(false);
     }
@@ -47,9 +48,20 @@ export function ReceptionPrompt() {
           <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
             Promptul de sistem · {words} de cuvinte · pacient nou
           </h2>
-          <NMButton size="sm" variant="ghost" onClick={reload} disabled={loading}>
-            Reîncarcă
-          </NMButton>
+          <div className="flex items-center gap-2">
+            <select
+              aria-label="Configurația afișată"
+              value={source}
+              onChange={(e) => setSource(e.target.value as "active" | "draft")}
+              className="border border-border-muted bg-background px-1 py-1 text-xs"
+            >
+              <option value="active">versiunea activă</option>
+              <option value="draft">ciorna</option>
+            </select>
+            <NMButton size="sm" variant="ghost" onClick={reload} disabled={loading}>
+              Reîncarcă
+            </NMButton>
+          </div>
         </div>
         <pre className="min-h-0 flex-1 overflow-auto border border-border-muted bg-surface-card p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap">
           {data.system}

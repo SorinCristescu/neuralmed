@@ -1322,6 +1322,26 @@ export const agentJob = tier1.table("agent_job", {
   ...timestamps,
 });
 
+// Configurare recepție (0098_reception_config.sql): one global draft + the
+// append-only published versions. jsonb stays untyped here; the shape is
+// src/features/reception/config/schema.ts, re-validated on every read.
+export const receptionConfig = tier1.table("reception_config", {
+  id: smallint("id").primaryKey().default(1),
+  draft: jsonb("draft").notNull().default({}),
+  activeVersionId: uuid("active_version_id"),
+  updatedBy: text("updated_by"),
+  ...timestamps,
+});
+
+export const receptionConfigVersions = tier1.table("reception_config_versions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  version: integer("version").notNull().unique(),
+  config: jsonb("config").notNull(),
+  note: varchar("note", { length: 300 }),
+  createdBy: text("created_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 // Automatizări (0087_workflows.sql, docs/plans/automatizari.md). The graph
 // shape lives in src/features/workflows/types.ts; jsonb here stays untyped
 // so a stored graph is always re-validated on read.

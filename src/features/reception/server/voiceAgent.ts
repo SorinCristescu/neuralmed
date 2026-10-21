@@ -9,15 +9,7 @@ import {
   appendAgentMessage,
   recordInboundWhatsAppMessage,
 } from "@/features/reception/server/conversation";
-import {
-  EMERGENCY_RESPONSE_RO,
-  triageMessage,
-  triageSettingsFrom,
-} from "@/features/reception/triage";
-import {
-  VOICE_SYSTEM_ADDENDUM,
-  voiceOpeningLine,
-} from "@/lib/ai/prompts/reception-voice";
+import { triageMessage, triageSettingsFrom } from "@/features/reception/triage";
 import { createSystemTask } from "@/features/tasks/server/tasks";
 import {
   currentSessionId,
@@ -29,6 +21,9 @@ import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { cabinetTelephony, practices } from "@/lib/db/tier1/schema";
 import { emit, type ReceptionHooks } from "@/features/reception/server/trace";
+import { readActiveReceptionConfig } from "@/features/reception/config/store";
+import { renderOpeningLine, resolveReceptionConfig } from "@/features/reception/config/defaults";
+import type { ReceptionConfig } from "@/features/reception/config/schema";
 
 // Voice agent (TASK-074, FR-020): ONE reception implementation, three
 // channels. Each utterance runs the SAME deterministic triage as WhatsApp
@@ -49,6 +44,7 @@ export type VoiceCallContext = {
 // relay speaks BEFORE any caller words are processed.
 export async function openVoiceCall(
   ctx: VoiceCallContext,
+  deps: { config?: ReceptionConfig } = {},
 ): Promise<{ opening: string; voiceId: string | null } | null> {
   const [practice] = await db1
     .select({
@@ -67,7 +63,10 @@ export async function openVoiceCall(
     .where(eq(practices.id, ctx.practiceId));
   if (!practice) return null;
 
-  const opening = voiceOpeningLine(practice.greetingName ?? practice.name);
+  // Configurare recepție: the active (or, in the lab, the given) opening
+  // template; with no config it is exactly voiceOpeningLine().
+  const config = resolveReceptionConfig(deps.config ?? (await readActiveReceptionConfig()));
+  const opening = renderOpeningLine(config, practice.greetingName ?? practice.name);
   const openingMsg = sql`jsonb_build_array(jsonb_build_object(
     'role', 'agent', 'body', ${opening}::text, 'ts', now()
   ))`;
@@ -124,8 +123,9 @@ export type VoiceUtteranceResult = {
 export async function handleVoiceUtterance(
   ctx: VoiceCallContext,
   input: { transcript: string; seq: number },
-  deps: { runClaudeFn?: typeof runClaude } & ReceptionHooks = {},
+  deps: { runClaudeFn?: typeof runClaude; config?: ReceptionConfig } & ReceptionHooks = {},
 ): Promise<VoiceUtteranceResult> {
+  const config = resolveReceptionConfig(deps.config ?? (await readActiveReceptionConfig()));
   const practice = await db1.query.practices.findFirst({
     where: eq(practices.id, ctx.practiceId),
     columns: { id: true, settings: true },
@@ -149,7 +149,7 @@ export async function handleVoiceUtterance(
     twilioSid: `${ctx.callSid}#${input.seq}`,
     channel: "voice",
     triage: triage.urgent
-      ? { matched: triage.matched, reply: EMERGENCY_RESPONSE_RO }
+      ? { matched: triage.matched, reply: config.phrases.emergency }
       : undefined,
   });
 
@@ -187,7 +187,7 @@ export async function handleVoiceUtterance(
     } catch {
       // telemetry only
     }
-    return { reply: EMERGENCY_RESPONSE_RO, urgent: true };
+    return { reply: config.phrases.emergency, urgent: true };
   }
   if (recorded.duplicate) {
     emit(deps, { type: "guard", guard: "duplicate" });
@@ -202,7 +202,7 @@ export async function handleVoiceUtterance(
     conversationId: recorded.conversationId,
     patientPhone: ctx.callerPhone,
     body: input.transcript,
-  }, deps);
+  }, { ...deps, declineLine: config.phrases.decline });
   if (confirmed !== null) {
     await appendAgentMessage({
       practiceId: ctx.practiceId,
@@ -228,7 +228,8 @@ export async function handleVoiceUtterance(
     },
     {
       runClaudeFn: deps.runClaudeFn,
-      systemExtra: VOICE_SYSTEM_ADDENDUM,
+      systemExtra: config.voiceAddendum,
+      config,
       trace: deps.trace,
       testMode: deps.testMode,
     },
