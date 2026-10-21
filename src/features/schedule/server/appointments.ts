@@ -7,6 +7,7 @@ import { appointments, members, visitTypes } from "@/lib/db/tier1/schema";
 import { upsertUserAccountForPatient } from "@/features/accounts/server/user-accounts";
 import { assignForAppointment } from "@/features/onboarding/server/assign";
 import { listSlots, type Slot } from "@/features/schedule/server/slots";
+import { pickPatientRecord } from "@/features/schedule/patientMatch";
 import { splitPatientName } from "@/lib/patient-name";
 
 // Appointment CRUD (TASK-047, PRD § API — schedule.*). Appointments are
@@ -338,9 +339,27 @@ export function toRoE164(phone: string): string | null {
 
 // Resolve a patient by phone within the practice-visible set, creating a
 // tier2 stub for an unknown number (PRD: booking from an unknown phone).
+/** Who a receptionist booking is for, beyond the name. */
+export type BookingPatient = {
+  name: string;
+  phone: string;
+  verifiedPatientId?: string;
+  /**
+   * Receptionist bookings: the record on this phone must also carry the
+   * confirmed NAME, else a new record is made (patientMatch.ts). Staff
+   * bookings leave it unset and keep matching by phone.
+   */
+  matchName?: boolean;
+  /** Booked by someone else (a parent, a son): a new record gets these. */
+  dependent?: {
+    dateOfBirth?: string;
+    guardian?: { name: string | null; relation: string; phone: string } | null;
+  };
+};
+
 async function resolvePatient(
   ctx: PracticeContext,
-  patient: { name: string; phone: string; verifiedPatientId?: string },
+  patient: BookingPatient,
 ): Promise<{ id: string } | ScheduleFailure> {
   const raw = normalizePhone(patient.phone);
   const name = patient.name.trim();
@@ -402,7 +421,7 @@ async function resolvePatient(
         select id, full_name, clerk_user_id, cnp, date_of_birth
         from tier2.patients
         where phone in (${sql.join(variants.map((v) => sql`${v}`), sql`, `)})
-        limit 1
+        order by created_at
       `)) as unknown as {
         id: string;
         full_name: string;
@@ -410,7 +429,21 @@ async function resolvePatient(
         cnp: string | null;
         date_of_birth: string | null;
       }[];
-      if (found.length > 0) {
+      const dob = patient.dependent?.dateOfBirth ?? null;
+      if (patient.matchName) {
+        // Receptionist booking: the named person, or a new record — never
+        // someone else's record and never a rename.
+        const match = pickPatientRecord(found, name, dob);
+        if (match) {
+          if (dob) {
+            await tx.execute(sql`
+              update tier2.patients set date_of_birth = ${dob}::date
+              where id = ${match} and date_of_birth is null
+            `);
+          }
+          return { id: match, created: false };
+        }
+      } else if (found.length > 0) {
         const existing = found[0];
         // A phone matches a record whose name differs from the one the
         // patient just CONFIRMED. Two cases, deliberately different:
@@ -447,11 +480,15 @@ async function resolvePatient(
       // NULL for those, which is why the 0053 parts are nullable. Staff
       // completes the stub from the patient record.
       const parts = splitPatientName(name);
+      // A minor booked by a parent carries the parent as legal guardian.
+      const guardian = patient.dependent?.guardian ?? null;
       await tx.execute(sql`
         insert into tier2.patients
-          (id, first_name, family_name, full_name, phone, created_by_practice_id)
+          (id, first_name, family_name, full_name, phone, created_by_practice_id,
+           date_of_birth, legal_guardian)
         values (${id}, ${parts.firstName}, ${parts.familyName}, ${name}, ${phone},
-                ${ctx.practiceId})
+                ${ctx.practiceId}, ${dob}::date,
+                ${guardian ? JSON.stringify(guardian) : null}::jsonb)
       `);
       return { id, created: true };
     },
@@ -481,7 +518,7 @@ export async function bookAppointmentForContext(
     visitTypeId: string;
     physicianId: string;
     startsAt: Date | string;
-    patient: { name: string; phone: string; verifiedPatientId?: string };
+    patient: BookingPatient;
     channel: AppointmentChannel;
   },
 ): Promise<{ ok: true; appointmentId: string } | ScheduleFailure> {

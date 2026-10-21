@@ -9,6 +9,8 @@ import {
   loadConversation,
   recordCommitted,
   setPendingStaged,
+  setProxyDetails,
+  type ProxyDetails,
   type ConversationMessage,
 } from "@/features/reception/server/conversation";
 import { sendBookingConfirmation } from "@/features/reception/server/messages";
@@ -56,6 +58,8 @@ import { receptionPhoneE164 } from "@/features/reception/phone";
 import { selfServiceHours, tooCloseMessage } from "@/features/reception/selfService";
 import { usesInformalAddress } from "@/features/reception/register";
 import { formStepBlock } from "@/features/reception/formStep";
+import { isMinorOn } from "@/features/schedule/patientMatch";
+import type { BookingPatient } from "@/features/schedule/server/appointments";
 import { finishFormStep, openFormStep } from "@/features/reception/server/formStep";
 
 // WhatsApp reception agent (TASK-051, FR-016/US-011a): Claude tool-use over
@@ -134,6 +138,24 @@ export const TOOLS: Anthropic.Tool[] = [
         birthYear: {
           type: "integer",
           description: "Anul nașterii, pentru verificarea identității la previousPhone.",
+        },
+        forOther: {
+          type: "object",
+          description:
+            "DOAR când programarea NU este pentru cel care sună (își programează copilul, un părinte, soțul/soția…). patientName este atunci numele pacientului, nu al apelantului.",
+          properties: {
+            relation: {
+              type: "string",
+              enum: ["copil", "părinte", "soț/soție", "altă rudă", "altă persoană"],
+              description: "Ce este pacientul pentru cel care sună.",
+            },
+            dateOfBirth: {
+              type: "string",
+              description: "Data nașterii pacientului, YYYY-MM-DD. Obligatorie pentru un copil.",
+            },
+            callerName: { type: "string", description: "Numele complet al celui care sună, dacă l-a spus." },
+          },
+          required: ["relation"],
         },
       },
       required: ["visitTypeId", "physicianId", "startsAt", "patientName"],
@@ -269,6 +291,13 @@ const stageBookingInput = z.object({
   patientName: z.string().min(3).max(255),
   previousPhone: z.string().min(5).max(32).optional(),
   birthYear: z.number().int().min(1900).max(2100).optional(),
+  forOther: z
+    .object({
+      relation: z.enum(["copil", "părinte", "soț/soție", "altă rudă", "altă persoană"]),
+      dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      callerName: z.string().trim().min(2).max(255).optional(),
+    })
+    .optional(),
 });
 const stageRescheduleInput = z.object({
   appointmentId: z.uuid(),
@@ -326,6 +355,8 @@ export type VoiceCallAction =
 // this practice (registrar / visit / consent) can surface.
 export type CallerAppointment = {
   appointmentId: string;
+  /** Set when several patients share the phone: whose appointment it is. */
+  patientName?: string;
   startsAt: string;
   startsAtLocal: string;
   physicianName: string;
@@ -336,6 +367,8 @@ export type CallerAppointment = {
 export type CallerContext = {
   /** null when no patient of this practice carries this phone. */
   caller: { givenName: string | null; hasEmail: boolean } | null;
+  /** The other patients registered on this phone (family). */
+  sharedWith: { name: string; minor: boolean }[];
   appointments: CallerAppointment[];
 };
 
@@ -359,7 +392,9 @@ async function callerContextForPhone(
     { action: "patient.read", resourceTable: "tier2.patients" },
     async (tx) =>
       (await tx.execute(sql`
-        select id, first_name, full_name, email from tier2.patients
+        select id, first_name, full_name, email, date_of_birth,
+               legal_guardian is not null as has_guardian
+        from tier2.patients
         where phone_hash in (${sql.join(hashes.map((h) => sql`${h}`), sql`, `)})
         order by created_at
       `)) as unknown as {
@@ -367,13 +402,17 @@ async function callerContextForPhone(
         first_name: string | null;
         full_name: string;
         email: string | null;
+        date_of_birth: string | null;
+        has_guardian: boolean;
       }[],
   );
+  // A minor on the number is never the caller.
+  const minor = (p: (typeof patientRows)[number]) => p.has_guardian || isMinorOn(p.date_of_birth);
   // A phone can carry more than one patient — a family shares a number, which
   // is exactly why there is no unique constraint on it. The OLDEST row is the
   // one the agent greets; the appointment list below still spans all of them,
   // so a mother calling about her child's appointment still finds it.
-  const primary = patientRows[0];
+  const primary = patientRows.find((p) => !minor(p));
   const caller = primary
     ? {
         // The FULL name: the caller's spoken name is matched against it, and
@@ -383,11 +422,17 @@ async function callerContextForPhone(
         hasEmail: Boolean(primary.email),
       }
     : null;
-  if (patientRows.length === 0) return { caller: null, appointments: [] };
+  if (patientRows.length === 0) return { caller: null, sharedWith: [], appointments: [] };
+  const shared = patientRows.length > 1;
+  const sharedWith = patientRows
+    .filter((p) => p !== primary)
+    .map((p) => ({ name: p.full_name, minor: minor(p) }));
+  const nameOf = new Map(patientRows.map((p) => [p.id, p.full_name]));
 
   const rows = await db1
     .select({
       appointmentId: appointments.id,
+      patientRef: appointments.patientRef,
       startsAt: appointments.startsAt,
       status: appointments.status,
       physicianName: members.displayName,
@@ -411,6 +456,7 @@ async function callerContextForPhone(
 
   const appointments2 = rows.map((r) => ({
     appointmentId: r.appointmentId,
+    ...(shared && r.patientRef ? { patientName: nameOf.get(r.patientRef) } : {}),
     startsAt: new Date(r.startsAt).toISOString(),
     // The human form the model reads back — same formatter as the staged
     // read-backs, so the patient hears one style of date everywhere.
@@ -419,7 +465,7 @@ async function callerContextForPhone(
     visitTypeName: r.visitTypeName,
     status: r.status,
   }));
-  return { caller, appointments: appointments2 };
+  return { caller, sharedWith, appointments: appointments2 };
 }
 
 // Ownership boundary for mutations on EXISTING appointments (phase-3
@@ -519,6 +565,46 @@ function tooCloseError(minHours: number, channel: "whatsapp" | "phone_ai") {
   return { ok: false as const, error: tooCloseMessage(minHours, channel) };
 }
 
+/** Why a someone-else booking cannot be staged yet, or null. */
+export function forOtherProblem(
+  forOther: { relation: string; dateOfBirth?: string },
+  previousPhone: string | undefined,
+  now: Date = new Date(),
+): string | null {
+  if (previousPhone) {
+    // previousPhone MOVES a record to the calling number — never for a third party.
+    return "Pentru altă persoană nu se folosește numărul vechi. Dacă pacientul are alt număr de telefon, lăsați un mesaj cabinetului (take_message).";
+  }
+  if (forOther.relation === "copil" && !forOther.dateOfBirth) {
+    return "Cereți data nașterii copilului (zi, lună, an) și trimiteți-o în forOther.dateOfBirth.";
+  }
+  if (forOther.dateOfBirth) {
+    const born = new Date(`${forOther.dateOfBirth}T00:00:00Z`);
+    if (Number.isNaN(born.getTime()) || born > now || born.getUTCFullYear() < 1900) {
+      return "Data nașterii nu este validă. Cereți-o din nou.";
+    }
+  }
+  return null;
+}
+
+/** The patient details for a someone-else booking being committed. */
+export function dependentFor(
+  details: ProxyDetails | null | undefined,
+  stagedId: string,
+  callerPhone: string,
+): BookingPatient["dependent"] | undefined {
+  if (!details || details.stagedId !== stagedId) return undefined;
+  const minor = isMinorOn(details.dateOfBirth ?? null);
+  return {
+    ...(details.dateOfBirth ? { dateOfBirth: details.dateOfBirth } : {}),
+    // The caller is the guardian only when they are the parent of a minor.
+    guardian:
+      minor && details.relation === "copil"
+        ? { name: details.callerName ?? null, relation: "părinte", phone: callerPhone }
+        : null,
+  };
+}
+
 async function executeTool(
   practiceId: string,
   patientPhone: string,
@@ -574,6 +660,11 @@ async function executeTool(
         .where(and(eq(visitTypes.id, input.visitTypeId), eq(visitTypes.practiceId, practiceId)))
         .limit(1);
       if (!doc || !vt) return { ok: false, error: "Medic sau tip de consultație inexistent." };
+      const forOther = input.forOther;
+      if (forOther) {
+        const problem = forOtherProblem(forOther, input.previousPhone);
+        if (problem) return { ok: false, error: problem };
+      }
       let linkPatientId: string | undefined;
       if (input.previousPhone) {
         const verified = await verifyReturningPatient(practiceId, {
@@ -584,7 +675,7 @@ async function executeTool(
         if (!verified.ok) return { ok: false, error: verified.error };
         linkPatientId = verified.patientId;
       }
-      return stageAction({
+      const staged = await stageAction({
         practiceId,
         sessionId,
         patientPhone,
@@ -597,14 +688,33 @@ async function executeTool(
           startsAt: input.startsAt,
           patientName: input.patientName,
           ...(linkPatientId ? { linkPatientId } : {}),
+          ...(forOther ? { forOther: true as const } : {}),
         },
         summary: bookingSummary({
           patientName: input.patientName,
           visitTypeName: vt.name,
           physicianName: doc.name,
           startsAt: input.startsAt,
+          forOther: Boolean(forOther),
         }),
       });
+      // Who the patient is stays in the tier2 conversation until the commit.
+      const stagedId = (staged as { stagedId?: string }).stagedId;
+      if (stagedId && hooks.conversationId) {
+        await setProxyDetails(
+          practiceId,
+          hooks.conversationId,
+          forOther
+            ? {
+                stagedId,
+                relation: forOther.relation,
+                ...(forOther.dateOfBirth ? { dateOfBirth: forOther.dateOfBirth } : {}),
+                ...(forOther.callerName ? { callerName: forOther.callerName } : {}),
+              }
+            : null,
+        );
+      }
+      return staged;
     }
     case "stage_reschedule": {
       const input = parseOrThrow(stageRescheduleInput, rawInput);
@@ -663,12 +773,16 @@ async function executeTool(
     }
     case "commit_action": {
       const input = parseOrThrow(commitInput, rawInput);
+      const state = hooks.conversationId
+        ? (await loadConversation(practiceId, hooks.conversationId))?.state
+        : undefined;
       const result = await commitStagedAction({
         ctx,
         patientPhone,
         stagedId: input.stagedId,
         patientConfirmed: input.patientConfirmed,
         channel,
+        dependent: dependentFor(state?.proxyDetails, input.stagedId, patientPhone),
       });
       if (result.ok && result.appointmentId && !hooks.testMode) {
         await trackServer("booking_completed", {
@@ -1169,6 +1283,7 @@ export async function handleConfirmationReply(input: {
     stagedId: pending.id,
     patientConfirmed: true,
     channel: conversation.channel === "voice" ? "phone_ai" : "whatsapp",
+    dependent: dependentFor(conversation.state.proxyDetails, pending.id, input.patientPhone),
   });
   emit(hooks, {
     type: "tool",
@@ -1240,7 +1355,9 @@ export function confirmedReply(
     .replace(/[.\s]+$/u, "");
   const whatsapp = opts.whatsappSent ? " Veți primi și o confirmare pe WhatsApp." : "";
   // Say what was DONE, in the past tense, not the read-back again.
-  const done = what.startsWith("Deci: ")
+  const done = what.startsWith("Deci: pentru ")
+    ? `Gata, am făcut programarea pentru ${what.slice("Deci: pentru ".length)}`
+    : what.startsWith("Deci: ")
     ? `Gata, v-am programat: ${what.slice("Deci: ".length)}`
     : what.startsWith("Mut ")
       ? `Gata, am mutat ${what.slice("Mut ".length)}`
@@ -1337,6 +1454,7 @@ export async function buildAgentSystemPrompt(args: {
     visitTypes: types,
     providers,
     caller: upcoming.caller,
+    sharedWith: upcoming.sharedWith,
     upcomingAppointments: upcoming.appointments,
     openNow,
   }, args.template);

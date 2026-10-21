@@ -14,6 +14,8 @@ export type ReceptionPromptInput = {
    * becoming a way to ask the database about arbitrary names.
    */
   caller: { givenName: string | null; hasEmail: boolean } | null;
+  /** Other patients registered on the same phone (a family number). */
+  sharedWith?: { name: string; minor: boolean }[];
   /** Is the cabinet inside its working hours right now? Adjusts what the
    *  agent may promise about a human answering (G11). */
   openNow?: boolean;
@@ -31,6 +33,8 @@ export type ReceptionPromptInput = {
     physicianName: string;
     visitTypeName: string;
     status: string;
+    /** Whose appointment, when several patients share the phone. */
+    patientName?: string;
   }[];
 };
 
@@ -244,7 +248,7 @@ export function buildReceptionSystemPrompt(
       ? input.upcomingAppointments
           .map(
             (a) =>
-              `- ${a.visitTypeName} cu ${a.physicianName}, ${a.startsAtLocal} (status: ${a.status}) — appointmentId: ${a.appointmentId}`,
+              `- ${a.patientName ? `pentru ${a.patientName}: ` : ""}${a.visitTypeName} cu ${a.physicianName}, ${a.startsAtLocal} (status: ${a.status}) — appointmentId: ${a.appointmentId}`,
           )
           .join("\n")
       : "(niciuna)";
@@ -257,7 +261,15 @@ export function buildReceptionSystemPrompt(
     ? `IDENTITATE: pacient CUNOSCUT — ${input.caller.givenName ?? "fără nume în fișă"}${
         input.caller.hasEmail ? " (are email în fișă)" : " (nu are email în fișă)"
       }`
-    : "IDENTITATE: pacient NECUNOSCUT la acest număr de telefon";
+    : input.sharedWith?.length
+      ? "IDENTITATE: apelantul nu are fișă proprie la acest număr"
+      : "IDENTITATE: pacient NECUNOSCUT la acest număr de telefon";
+  // A family number: the caller may be any adult on it, or book for anyone.
+  const family = input.sharedWith?.length
+    ? `\nPe același număr ${input.caller ? "mai " : ""}sunt înregistrați: ${input.sharedWith
+        .map((p) => `${p.name}${p.minor ? " (minor)" : ""}`)
+        .join(", ")}. Nu presupune cine sună și pentru cine: întreabă pe ce nume este programarea.`
+    : "";
 
   // G11: out of hours the agent must not promise a colleague "shortly" —
   // handoff still works (it files a ticket), but the promise changes.
@@ -269,7 +281,7 @@ export function buildReceptionSystemPrompt(
   return renderReceptionTemplate(template, {
     practiceName: input.practiceName,
     nowLocal: input.nowLocal,
-    identity,
+    identity: identity + family,
     hoursNote,
     visitTypes,
     providers,

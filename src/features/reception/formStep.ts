@@ -20,8 +20,9 @@ export type FormChoice =
 
 export const ANYTHING_ELSE_RO = "Vă mai pot ajuta cu ceva?";
 
+// Neutral wording: a parent booking for a child hears it too.
 const FORM_INTRO_RO =
-  "Fiind prima dumneavoastră consultație la noi, avem un formular de pre-consultație pe care trebuie să-l completați înainte de vizită.";
+  "Fiind prima consultație la noi, avem un formular de pre-consultație care trebuie completat înainte de vizită.";
 export const FORM_ASK_WHATSAPP_RO = "Folosiți WhatsApp pe numărul de pe care sunați acum?";
 export const FORM_ASK_EMAIL_RO = "Vi-l putem trimite pe email. Îmi spuneți adresa de email?";
 export const FORM_ASK_EMAIL_AFTER_NO_RO = "Atunci vi-l putem trimite pe email. Îmi spuneți adresa de email?";
@@ -35,7 +36,7 @@ export function formChoiceLine(choice: FormChoice): string {
     case "email":
       return `Vă trimitem linkul către formular pe email. Vă rog să-l completați înainte de consultație. ${ANYTHING_ELSE_RO}`;
     case "in_office":
-      return `Nu este nicio problemă: formularul îl completați la cabinet, înainte de consultație. ${FORM_EARLY_RO} ${ANYTHING_ELSE_RO}`;
+      return `Nu este nicio problemă: formularul se completează la cabinet, înainte de consultație. ${FORM_EARLY_RO} ${ANYTHING_ELSE_RO}`;
   }
 }
 
@@ -48,7 +49,7 @@ export function formStepOpening(ch: FormChannels): { line: string; resolved?: "i
   if (ch.whatsapp) return { line: `${FORM_INTRO_RO} ${FORM_ASK_WHATSAPP_RO}` };
   if (ch.email) return { line: `${FORM_INTRO_RO} ${FORM_ASK_EMAIL_RO}` };
   return {
-    line: `Fiind prima dumneavoastră consultație la noi, veți completa un formular de pre-consultație la cabinet, înainte de consultație. ${FORM_EARLY_RO} ${ANYTHING_ELSE_RO}`,
+    line: `Fiind prima consultație la noi, formularul de pre-consultație se completează la cabinet, înainte de consultație. ${FORM_EARLY_RO} ${ANYTHING_ELSE_RO}`,
     resolved: "in_office",
   };
 }

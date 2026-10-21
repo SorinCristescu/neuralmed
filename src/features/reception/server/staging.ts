@@ -4,6 +4,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 
 import {
   bookAppointmentForContext,
+  type BookingPatient,
   cancelAppointmentForContext,
   rescheduleAppointmentForContext,
 } from "@/features/schedule/server/appointments";
@@ -44,6 +45,9 @@ export type BookingPayload = {
   /** Set only after server-side returning-patient verification (agent.ts):
    *  commit books against this existing record instead of a fresh stub. */
   linkPatientId?: string;
+  /** Booked by someone else (a parent, a son). The details that identify the
+   *  patient (birth date, caller) stay in the tier2 conversation, not here. */
+  forOther?: true;
 };
 export type ReschedulePayload = { appointmentId: string; startsAt: string };
 export type CancellationPayload = { appointmentId: string; reason?: string };
@@ -77,7 +81,12 @@ export function bookingSummary(p: {
   visitTypeName: string;
   physicianName: string;
   startsAt: string;
+  /** Someone else's appointment: the read-back says whose it is. */
+  forOther?: boolean;
 }): string {
+  if (p.forOther) {
+    return `Deci: pentru ${p.patientName}, ${p.visitTypeName}, cu ${p.physicianName}, ${formatWhen(p.startsAt)}. Confirmați?`;
+  }
   // The PATIENT NAME is part of the sentence being agreed to. A live call
   // booked under an invented "John Smith" and the old name-less read-back
   // gave the caller nothing to object to — the wrong name sailed through
@@ -144,6 +153,8 @@ export async function commitStagedAction(params: {
   patientConfirmed: boolean;
   /** Which channel this conversation runs on — recorded on the appointment. */
   channel?: "whatsapp" | "phone_ai";
+  /** forOther bookings: what the conversation knows about the patient. */
+  dependent?: BookingPatient["dependent"];
 }): Promise<CommitResult> {
   if (!params.patientConfirmed) {
     return {
@@ -254,6 +265,10 @@ export async function commitStagedAction(params: {
           name: p.patientName,
           phone: params.patientPhone,
           verifiedPatientId: p.linkPatientId,
+          // Receptionist bookings match the confirmed name too: a shared
+          // phone must not put one person's visit on another's record.
+          matchName: true,
+          ...(p.forOther ? { dependent: params.dependent ?? {} } : {}),
         },
         channel: params.channel ?? "whatsapp",
       });
