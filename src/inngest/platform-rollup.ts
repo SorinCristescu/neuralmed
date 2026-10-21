@@ -7,6 +7,7 @@ import { db1 } from "@/lib/db/tier1/client";
 import { members, platformDailyStats, practices } from "@/lib/db/tier1/schema";
 
 import { inngest } from "./client";
+import { notReceptionTestPractice } from "@/features/reception-lab/testCabinet";
 
 // Platform nightly rollup (W5 — TASK-114). Counts ONLY cross the tier
 // boundary: per practice, how many notes were confirmed on the given day.
@@ -31,7 +32,10 @@ export async function runPlatformRollup(
   const target =
     day ?? new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
 
-  const practiceRows = await db1.select({ id: practices.id }).from(practices);
+  const practiceRows = await db1
+    .select({ id: practices.id })
+    .from(practices)
+    .where(notReceptionTestPractice);
   const targets = opts.practiceIds
     ? practiceRows.filter((p) => opts.practiceIds?.includes(p.id))
     : practiceRows;

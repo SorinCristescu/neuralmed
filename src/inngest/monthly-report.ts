@@ -9,6 +9,7 @@ import { db1 } from "@/lib/db/tier1/client";
 import { practices } from "@/lib/db/tier1/schema";
 
 import { inngest } from "./client";
+import { notReceptionTestPractice } from "@/features/reception-lab/testCabinet";
 
 // Monthly practice report (TASK-071, §3.3 "Monthly activity report"). First
 // of the month, per practice: TIER1-ONLY aggregates (appointments, no-show
@@ -89,7 +90,8 @@ export async function runMonthlyReport(
   const monthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const rows = await db1
     .select({ id: practices.id, name: practices.name })
-    .from(practices);
+    .from(practices)
+    .where(notReceptionTestPractice);
   const targets = opts.practiceIds
     ? rows.filter((r) => opts.practiceIds?.includes(r.id))
     : rows;

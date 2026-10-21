@@ -3,6 +3,7 @@ import { db1 } from "@/lib/db/tier1/client";
 import { practices } from "@/lib/db/tier1/schema";
 
 import { inngest } from "./client";
+import { notReceptionTestPractice } from "@/features/reception-lab/testCabinet";
 
 // Daily invoice draft job (TASK-066, FR-026). Per practice, draft an invoice
 // for every confirmed-visit appointment that doesn't have one yet. tier2 RLS
@@ -15,7 +16,8 @@ export async function runInvoiceGeneration(
   const year = now.getUTCFullYear();
   const rows = await db1
     .select({ id: practices.id })
-    .from(practices);
+    .from(practices)
+    .where(notReceptionTestPractice);
   let created = 0;
   for (const p of rows) {
     try {

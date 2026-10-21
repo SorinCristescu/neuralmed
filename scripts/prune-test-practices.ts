@@ -17,6 +17,7 @@ const KEEP_CLERK_ORG_IDS = [
   "org_3G6MokCrUmOnjKfXCD0hma4ZLjf", // Cabinet Dr. House
   "org_3G7lXTCGf1sZL1VuyCkex2y7GGM", // Cabinet Dr. Popescu Liviu
   "org_3G6dP1k6qyeaRDJJGXnWf7BJOC5", // Cabinet Dr. House 2
+  "test:reception", // Cabinet Test Recepție — Platformă → Configurare recepție
 ];
 
 // CLINICAL RECORDS ARE NOT DELETED. tier2.notes, note_amendments and

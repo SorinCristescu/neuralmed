@@ -10,6 +10,7 @@ import {
 } from "@/features/onboarding/steps";
 import { db1 } from "@/lib/db/tier1/client";
 import { practices, userAccounts } from "@/lib/db/tier1/schema";
+import { notReceptionTestPractice } from "@/features/reception-lab/testCabinet";
 
 export type PlatformOverview = {
   kpis: {
@@ -33,7 +34,8 @@ export async function getPlatformOverview(): Promise<PlatformOverview> {
       onboarding: sql<number>`count(*) filter (where ${practices.onboardingState} <> 'active')::int`,
       newThisWeek: sql<number>`count(*) filter (where ${practices.createdAt} > now() - interval '7 days')::int`,
     })
-    .from(practices);
+    .from(practices)
+    .where(notReceptionTestPractice);
 
   const funnelRows = await db1
     .select({
@@ -41,6 +43,7 @@ export async function getPlatformOverview(): Promise<PlatformOverview> {
       count: sql<number>`count(*)::int`,
     })
     .from(practices)
+    .where(notReceptionTestPractice)
     .groupBy(practices.onboardingState);
   const funnelByState = new Map(funnelRows.map((r) => [r.state, r.count]));
 
