@@ -12,6 +12,7 @@ import { lastNavigation, lastTour, withOrigin } from "@/features/assistant/navig
 import type { Tour } from "@/features/assistant/navigation/spotlight";
 import { useUserView } from "@/lib/identity-view";
 import { ResultCards } from "@/features/assistant/components/ResultCards";
+import { useBreadcrumbTrail } from "@/components/features/nav/breadcrumb-tabs";
 import { VoiceButton } from "@/features/assistant/components/VoiceButton";
 import { NMButton } from "@/components/nm/button";
 import { NMInput } from "@/components/nm/input";
@@ -55,6 +56,8 @@ export function AssistantPanel({
   // Clerk user in the app; the active persona in the demo.
   const { user } = useUserView();
   const router = useRouter();
+  // Where the doctor is, sent with each question for "ce văd aici?".
+  const trail = useBreadcrumbTrail();
   const [messages, setMessages] = React.useState<ChatMessage[]>([]);
   const [input, setInput] = React.useState("");
   const [thinking, setThinking] = React.useState(false);
@@ -233,7 +236,7 @@ export function AssistantPanel({
       .slice(-24)
       .map(({ role, content }) => ({ role, content: content.slice(0, 4000) }));
     while (window[0]?.role === "assistant") window.shift();
-    void askAssistant({ history: window })
+    void askAssistant({ history: window, page: { path: location.pathname, trail: trail.slice(0, 5) } })
       .then((res) => {
         // Opening a screen changes nothing, so it happens at once. The panel
         // lives in the layout, outside the page, and stays open across it;

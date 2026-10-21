@@ -36,3 +36,13 @@ describe("system prompt composition", () => {
     expect(system).toContain("DOAR propuneri");
   });
 });
+
+describe("the current page in the prompt", () => {
+  it("says where the doctor is, as context, and tells the model to answer from the docs", () => {
+    const base = { physicianName: "Dr. A", assistantName: "Ana", nowLocal: "marți, 21 octombrie 2026, 14:00" };
+    const prompt = buildAssistantSystemPrompt({ ...base, page: { path: "/account", trail: ["CNAS și semnătură"] } });
+    expect(prompt).toContain("Medicul se află acum pe /account › CNAS și semnătură. Este doar context");
+    expect(prompt).toContain("Răspunzi DOAR din documentație");
+    expect(buildAssistantSystemPrompt(base)).not.toContain("ECRANUL CURENT");
+  });
+});

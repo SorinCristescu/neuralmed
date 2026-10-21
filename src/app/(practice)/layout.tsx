@@ -112,17 +112,19 @@ export default async function PracticeLayout({
             <ParafaMissingBanner ctx={ctx} />
             {children}
           </div>
+          {/* Ask NeuralMed launcher (TASK-102): physicians only — the server
+            action forbids everyone else regardless. Inside the breadcrumb
+            provider so a question carries where the doctor is ("ce văd
+            aici?"), but outside the keyed column, so it survives navigation. */}
+          {/* Same key: the launcher fetches its config once on mount and the
+              panel holds the conversation — both belong to ONE cabinet. */}
+          {/* Keyed on the member too: a demo persona switch is a new doctor, so the
+              chat (and its greeting) starts over. */}
+          {isPhysician(ctx) && <AssistantLauncher key={`${ctx.practiceId}:${ctx.memberId}`} />}
         </BreadcrumbTabProvider>
         {/* Replays offline manual notes on reconnect, from any page (physicians
           only — the server action forbids non-physicians regardless). */}
         {canClinical(ctx) && <OfflineManualNoteSync />}
-        {/* Ask NeuralMed launcher (TASK-102): physicians only — the server
-          action forbids everyone else regardless. */}
-        {/* Same key: the launcher fetches its config once on mount and the
-            panel holds the conversation — both belong to ONE cabinet. */}
-        {/* Keyed on the member too: a demo persona switch is a new doctor, so the
-            chat (and its greeting) starts over. */}
-        {isPhysician(ctx) && <AssistantLauncher key={`${ctx.practiceId}:${ctx.memberId}`} />}
       </SidebarProvider>
     </TooltipProvider>
     </DemoIdentityProvider>

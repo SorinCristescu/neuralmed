@@ -107,6 +107,19 @@ function NavigateCard({ data }: { data: NavigateCardData }) {
   );
 }
 
+// The docs page a help answer came from: the answer cites it, the card
+// links it ("Vezi: Documentație › …").
+function HelpCard({ title, href, tour }: { title: string; href: string; tour?: boolean }) {
+  if (!isInAppPath(href)) return null;
+  return (
+    <Card title={tour ? "Ghid pe ecran" : "Documentație"}>
+      <Link href={href} className="truncate text-xs font-medium text-foreground hover:text-primary">
+        {title} →
+      </Link>
+    </Card>
+  );
+}
+
 export function ResultCards({ cards }: { cards: AssistantCard[] }) {
   return (
     <div className="grid gap-2">
@@ -153,6 +166,14 @@ export function ResultCards({ cards }: { cards: AssistantCard[] }) {
                 }))}
               />
             );
+          }
+          case "readHelpPage": {
+            const d = card.data as { kind?: string; title?: string; docsHref?: string };
+            return d.kind === "page" && d.title && d.docsHref ? <HelpCard key={i} title={d.title} href={d.docsHref} /> : null;
+          }
+          case "showHelpTour": {
+            const d = card.data as { kind?: string; title?: string; docsHref?: string };
+            return d.kind === "tour" && d.title && d.docsHref ? <HelpCard key={i} title={d.title} href={d.docsHref} tour /> : null;
           }
           case "openScreen":
             return isNavigateCard(card) ? <NavigateCard key={i} data={card.data} /> : null;

@@ -24,15 +24,24 @@ const historySchema = z
   .min(1)
   .max(30);
 
+// Where the doctor is (pathname + breadcrumb), for "ce văd aici?". Context,
+// not instructions: one line, no newlines, capped.
+const oneLine = (max: number) => z.string().max(max).transform((s) => s.replace(/\s+/g, " ").trim());
+const pageSchema = z
+  .object({ path: oneLine(200).pipe(z.string().regex(/^\/[^\s]*$/)), trail: z.array(oneLine(80)).max(5) })
+  .nullish();
+
 export type AskResult =
   | { ok: true; text: string; cards: AssistantCard[] }
   | { ok: false; error: string };
 
 export async function askAssistant(input: {
   history: z.infer<typeof historySchema>;
+  page?: z.input<typeof pageSchema>;
 }): Promise<AskResult> {
   const parsed = historySchema.safeParse(input.history);
   if (!parsed.success) return { ok: false, error: "Mesaj invalid." };
+  const page = pageSchema.safeParse(input.page);
   const ctx = await getPracticeContext();
   if (!isPhysician(ctx)) {
     return { ok: false, error: "Asistentul este disponibil doar medicilor." };
@@ -47,6 +56,7 @@ export async function askAssistant(input: {
     const result = await runAssistantTurn(ctx, {
       physicianName: me?.name ?? "medic",
       history: parsed.data.map((m) => ({ role: m.role, content: m.content })),
+      page: page.success ? page.data : null,
     });
     return { ok: true, text: result.text, cards: result.cards };
   } catch (err) {
