@@ -11,6 +11,8 @@ export type StreamStart = {
   callSid: string;
   practiceId: string;
   callerPhone: string;
+  /** Back from a transfer nobody answered (the app speaks no new greeting). */
+  resume?: boolean;
 };
 
 export type SessionHooks = {
@@ -53,6 +55,7 @@ export class StreamSession {
           callSid: frame.start?.callSid ?? p.callSid ?? "",
           practiceId: p.practiceId ?? "",
           callerPhone: p.callerPhone ?? "",
+          resume: p.resume === "1",
         };
         this.hooks.onStart?.(this.start);
         break;

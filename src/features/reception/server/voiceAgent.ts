@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 
 import {
+  type VoiceCallAction,
   handleConfirmationReply,
   runReceptionAgent,
 } from "@/features/reception/server/agent";
@@ -24,6 +25,7 @@ import { emit, type ReceptionHooks } from "@/features/reception/server/trace";
 import { readActiveReceptionConfig } from "@/features/reception/config/store";
 import { renderOpeningLine, resolveReceptionConfig } from "@/features/reception/config/defaults";
 import type { ReceptionConfig } from "@/features/reception/config/schema";
+import { RECEPTION_TRANSFER_FAILED_RO } from "@/lib/ai/prompts/reception";
 
 // Voice agent (TASK-074, FR-020): ONE reception implementation, three
 // channels. Each utterance runs the SAME deterministic triage as WhatsApp
@@ -44,7 +46,7 @@ export type VoiceCallContext = {
 // relay speaks BEFORE any caller words are processed.
 export async function openVoiceCall(
   ctx: VoiceCallContext,
-  deps: { config?: ReceptionConfig } = {},
+  deps: { config?: ReceptionConfig; resume?: boolean } = {},
 ): Promise<{ opening: string; voiceId: string | null } | null> {
   const [practice] = await db1
     .select({
@@ -66,7 +68,17 @@ export async function openVoiceCall(
   // Configurare recepție: the active (or, in the lab, the given) opening
   // template; with no config it is exactly voiceOpeningLine().
   const config = resolveReceptionConfig(deps.config ?? (await readActiveReceptionConfig()));
-  const opening = renderOpeningLine(config, practice.greetingName ?? practice.name);
+  // A transfer nobody answered brings the caller back here (resume): no new
+  // greeting, the same thread, and an offer to take a message instead.
+  const opening = deps.resume
+    ? RECEPTION_TRANSFER_FAILED_RO
+    : renderOpeningLine(config, practice.greetingName ?? practice.name);
+  // Every NEW call starts clean: a freeze, a failed-turn count or a pending
+  // action from an earlier call must not silence or steer this one (a
+  // handoff used to freeze the caller's number for good).
+  const resetState = deps.resume
+    ? sql`'{"pendingTransfer": null}'::jsonb`
+    : sql`'{"transparencySent": true, "botFrozen": false, "failedTurns": 0, "pendingStaged": null, "pendingTransfer": null}'::jsonb`;
   const openingMsg = sql`jsonb_build_array(jsonb_build_object(
     'role', 'agent', 'body', ${opening}::text, 'ts', now()
   ))`;
@@ -81,7 +93,7 @@ export async function openVoiceCall(
                 ${openingMsg}, '{"transparencySent": true}'::jsonb, now())
         on conflict on constraint conversations_thread_unique do update
           set messages = tier2.conversations.messages || ${openingMsg},
-              state = tier2.conversations.state || '{"transparencySent": true}'::jsonb,
+              state = (tier2.conversations.state - 'triage' - 'handoff') || ${resetState},
               last_message_at = now()
       `),
   );
@@ -118,6 +130,8 @@ export async function closeVoiceCall(ctx: VoiceCallContext): Promise<void> {
 export type VoiceUtteranceResult = {
   reply: string | null; // what the relay speaks; null = stay silent
   urgent: boolean;
+  /** After speaking the reply: hang up, or hand the call to a person. */
+  action?: VoiceCallAction;
 };
 
 export async function handleVoiceUtterance(
@@ -187,7 +201,8 @@ export async function handleVoiceUtterance(
     } catch {
       // telemetry only
     }
-    return { reply: config.phrases.emergency, urgent: true };
+    // The 112 line is the last thing said: the call ends after it.
+    return { reply: config.phrases.emergency, urgent: true, action: { type: "hangup" } };
   }
   if (recorded.duplicate) {
     emit(deps, { type: "guard", guard: "duplicate" });
@@ -220,6 +235,7 @@ export async function handleVoiceUtterance(
     channelRef: ctx.callSid,
   }).catch(() => null);
 
+  let action: VoiceCallAction | undefined;
   const reply = await runReceptionAgent(
     {
       practiceId: ctx.practiceId,
@@ -232,7 +248,10 @@ export async function handleVoiceUtterance(
       config,
       trace: deps.trace,
       testMode: deps.testMode,
+      onCallAction: (a) => {
+        action = a;
+      },
     },
   );
-  return { reply, urgent: false };
+  return { reply, urgent: false, action };
 }

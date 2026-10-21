@@ -23,7 +23,7 @@ export const NOTIFICATION_META: Record<
   { title: string; priority: NotificationPriority; href: string }
 > = {
   reception_handoff: {
-    title: "Conversație WhatsApp de preluat",
+    title: "Pacient de preluat de la recepția AI",
     priority: "high",
     href: "/dashboard",
   },

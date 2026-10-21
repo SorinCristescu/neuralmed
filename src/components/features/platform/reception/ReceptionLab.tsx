@@ -7,6 +7,7 @@ import { NMButton } from "@/components/nm/button";
 import { NMInput } from "@/components/nm/input";
 import {
   labEnd,
+  labResumeAfterTransfer,
   labSay,
   labSpeak,
   labStart,
@@ -31,6 +32,7 @@ export type LabTurnView =
       ms?: number;
       urgent?: boolean;
       events?: ReceptionTraceEvent[];
+      action?: { type: "hangup" } | { type: "transfer"; to: string; summary: string } | null;
     };
 
 export function ReceptionLab({
@@ -54,6 +56,31 @@ export function ReceptionLab({
   // New caller (fresh number) or the known test patient (Ion Test, with an
   // upcoming appointment): identification, "când am?", cancel, reschedule.
   const [patient, setPatient] = React.useState<"new" | "known">("new");
+  // A transfer is "ringing" the colleague: the lab dials nobody, so the
+  // tester decides what happened.
+  const [transferring, setTransferring] = React.useState(false);
+
+  async function transferOutcome(answered: boolean) {
+    if (!call) return;
+    setTransferring(false);
+    if (answered) {
+      await labEnd({ call });
+      setCall(null);
+      notify.success("Simulat: colegul a răspuns și a preluat apelul.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await labResumeAfterTransfer({ call, source: callSource });
+      if (!res.ok) {
+        notify.error(res.message);
+        return;
+      }
+      setTurns((t) => [...t, { role: "agent", text: res.opening, spoken: res.spoken }]);
+    } finally {
+      setBusy(false);
+    }
+  }
   const endRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
@@ -122,8 +149,15 @@ export function ReceptionLab({
           ms: res.ms,
           urgent: res.urgent,
           events: res.events,
+          action: res.action,
         },
       ]);
+      // The receptionist hung up: the lab call is over, like the phone line.
+      if (res.action?.type === "hangup") {
+        await labEnd({ call });
+        setCall(null);
+      }
+      if (res.action?.type === "transfer") setTransferring(true);
     } finally {
       setBusy(false);
     }
@@ -190,6 +224,22 @@ export function ReceptionLab({
             <AgentTurn key={i} turn={t} active={selected === i} onSelect={() => onSelect?.(i)} />
           ),
         )}
+        {transferring && call && (
+          <div className="border border-primary bg-primary-soft p-3 font-mono text-xs">
+            <p className="mb-2">
+              ↪ Transfer în curs. Pe telefon, colegul ar suna acum (20 de secunde). În test nu sună nimeni: alegeți ce s-a
+              întâmplat.
+            </p>
+            <div className="flex gap-2">
+              <NMButton size="sm" variant="ghost" onClick={() => transferOutcome(true)}>
+                A răspuns
+              </NMButton>
+              <NMButton size="sm" onClick={() => transferOutcome(false)}>
+                Nu a răspuns
+              </NMButton>
+            </div>
+          </div>
+        )}
         {busy && call && (
           <p className="flex items-center gap-2 font-mono text-xs text-faint">
             <Loader2 className="size-3 animate-spin" /> recepționerul răspunde…
@@ -204,9 +254,9 @@ export function ReceptionLab({
           placeholder={call ? "Ce spune pacientul…" : "Porniți întâi un apel de test"}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          disabled={!call}
+          disabled={!call || transferring}
         />
-        <NMButton type="submit" size="sm" disabled={!call || busy || !text.trim()}>
+        <NMButton type="submit" size="sm" disabled={!call || busy || transferring || !text.trim()}>
           Trimite
         </NMButton>
       </form>
@@ -242,6 +292,14 @@ function AgentTurn({
         <p className="text-sm">{turn.spoken}</p>
       ) : (
         <p className="font-mono text-xs text-faint">(tăcere: recepționerul nu răspunde)</p>
+      )}
+      {turn.action?.type === "hangup" && (
+        <p className="mt-1 border-l-2 border-destructive pl-2 font-mono text-[11px]">📞 Recepționerul închide apelul după această replică.</p>
+      )}
+      {turn.action?.type === "transfer" && (
+        <p className="mt-1 border-l-2 border-primary pl-2 font-mono text-[11px]">
+          ↪ Transfer către {turn.action.to} · rezumat pentru coleg: „{turn.action.summary}”
+        </p>
       )}
       {commits(turn.events).map((c, i) => (
         <p key={i} className="mt-1 border-l-2 border-success pl-2 font-mono text-[11px] text-success">

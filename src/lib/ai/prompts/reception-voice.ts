@@ -12,7 +12,15 @@ export const VOICE_SYSTEM_ADDENDUM = `REGULI PENTRU CANALUL VOCAL (răspunsurile
   replici.
 - Datele și orele se rostesc natural: "marți, 14 mai, la ora 10 și 30".
 - Confirmă verbal detaliile înainte de a face o programare ("Să confirm: ...?").
-- Dacă nu ai înțeles, cere politicos să repete — nu ghici.`;
+- Dacă nu ai înțeles, cere politicos să repete — nu ghici.
+- Pe telefon, în locul lui handoff:
+  - pacientul cere să vorbească cu un om → transfer_to_human (cu un rezumat
+    de o frază); dacă răspunde ok:false, oferă să lași un mesaj;
+  - rețete, rezultate, documente, întârzieri, reclamații sau orice nu poți
+    rezolva cu instrumentele → take_message, apoi spune că mesajul a fost
+    transmis și că va fi sunat înapoi.
+- Când pacientul spune că nu mai dorește nimic, răspunde cu un rămas-bun scurt
+  și apelează end_call în același răspuns — apelul se închide după ce îl rostești.`;
 
 // The mandatory self-identification OPENING line, spoken at call start
 // BEFORE any caller words are processed (FR-016 transparency, voice form).

@@ -61,6 +61,9 @@ export type ConversationState = {
   // cannot know the stagedId when the "da" arrives, so it re-stages and
   // re-asks forever (live call, 2026-07-28). null summary = none pending.
   pendingStaged?: { id: string; summary: string; at: string } | null;
+  // Voice: a live transfer to a person is under way (transfer_to_human). The
+  // whisper and the Dial-result webhooks read it by CallSid's thread.
+  pendingTransfer?: { to: string; summary: string; at: string } | null;
 };
 
 export type LoadedConversation = {

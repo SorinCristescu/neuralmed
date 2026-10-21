@@ -8,6 +8,7 @@ import {
   handleVoiceUtterance,
   openVoiceCall,
 } from "@/features/reception/server/voiceAgent";
+import { startTransfer } from "@/features/voice/server/transfer";
 import { speakableRo } from "@/lib/voice/speakable";
 import { recordVoiceUsage } from "@/lib/voice/usage";
 
@@ -21,6 +22,15 @@ import { recordVoiceUsage } from "@/lib/voice/usage";
 const bodySchema = z.discriminatedUnion("event", [
   z.object({
     event: z.literal("start"),
+    practiceId: z.uuid(),
+    callSid: z.string().min(10).max(64),
+    callerPhone: z.string().min(5).max(32),
+    // Back from a transfer nobody answered: no new greeting.
+    resume: z.boolean().optional(),
+  }),
+  z.object({
+    // The relay finished speaking "Vă fac legătura…": hand the call over.
+    event: z.literal("transfer"),
     practiceId: z.uuid(),
     callSid: z.string().min(10).max(64),
     callerPhone: z.string().min(5).max(32),
@@ -88,7 +98,7 @@ export async function POST(request: NextRequest) {
     // are dictated digit by digit. The conversation record keeps the original
     // text — the transform never touches what is stored.
     if (input.event === "start") {
-      const opened = await openVoiceCall(ctx);
+      const opened = await openVoiceCall(ctx, { resume: input.resume === true });
       const reply = opened ? speakableRo(opened.opening) : null;
       await meterReply(input.practiceId, reply);
       return NextResponse.json({
@@ -96,6 +106,11 @@ export async function POST(request: NextRequest) {
         // The relay caches this for the whole call — see turn.ts.
         voiceId: opened?.voiceId ?? null,
       });
+    }
+    if (input.event === "transfer") {
+      const res = await startTransfer(ctx);
+      if (!res.ok) console.error(`[voice] transfer failed for call ${input.callSid}: ${res.reason}`);
+      return NextResponse.json({ reply: null, transferred: res.ok });
     }
     if (input.event === "end") {
       // Close the session row: ended_at, and 'abandoned' if no outcome was
@@ -109,7 +124,13 @@ export async function POST(request: NextRequest) {
     });
     const reply = result.reply ? speakableRo(result.reply) : null;
     await meterReply(input.practiceId, reply);
-    return NextResponse.json({ reply, urgent: result.urgent });
+    return NextResponse.json({
+      reply,
+      urgent: result.urgent,
+      // After the reply has played, the relay hangs up or hands the call over.
+      hangup: result.action?.type === "hangup",
+      transfer: result.action?.type === "transfer",
+    });
   } catch (err) {
     // No transcript content in logs (PHI-adjacent).
     console.error(

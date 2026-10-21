@@ -50,6 +50,8 @@ import { formatAppTime } from "@/lib/datetime";
 import { isDemo } from "@/lib/demo/mode";
 import { emit, type ReceptionHooks } from "@/features/reception/server/trace";
 import { RECEPTION_DECLINE_RO, type ResolvedReceptionConfig } from "@/features/reception/config/defaults";
+import { RECEPTION_GOODBYE_RO, RECEPTION_TRANSFER_RO } from "@/lib/ai/prompts/reception";
+import { receptionPhoneE164 } from "@/features/reception/phone";
 
 // WhatsApp reception agent (TASK-051, FR-016/US-011a): Claude tool-use over
 // the calendar functions, running under the member-less SYSTEM context.
@@ -192,6 +194,49 @@ export const TOOLS: Anthropic.Tool[] = [
   },
 ];
 
+// Voice-only tools (docs/plans/receptie-ai-v2.md §4.7): a message for the
+// cabinet, a live transfer to a person, and hanging up. WhatsApp keeps
+// `handoff` alone.
+export const VOICE_TOOLS: Anthropic.Tool[] = [
+  {
+    name: "take_message",
+    description:
+      "Lasă un mesaj pentru recepția cabinetului, care va suna pacientul înapoi. Folosește-l pentru cereri pe care nu le poți rezolva tu: rețete, rezultate, documente, întârzieri, reclamații, întrebări la care nu ai date, sau când un transfer nu e posibil ori nu a răspuns nimeni. Notează motivul într-o frază și detaliile spuse de pacient; telefonul de contact implicit este cel de pe care sună. NU îl folosi pentru programări, mutări sau anulări pe care le poți face cu celelalte instrumente. După ce l-ai apelat, spune pacientului că mesajul a fost transmis și că va fi sunat înapoi.",
+    input_schema: {
+      type: "object",
+      properties: {
+        reason: { type: "string", description: "Motivul, într-o frază (ex: „rețetă pentru tratamentul de tensiune”)." },
+        details: { type: "string", description: "Detalii utile spuse de pacient, fără date medicale în plus." },
+        contactPhone: { type: "string", description: "Doar dacă pacientul a cerut să fie sunat pe alt număr decât cel de pe care sună." },
+        urgent: { type: "boolean", description: "true doar dacă pacientul spune că e urgent (dar nu o urgență medicală — aceea merge la 112)." },
+      },
+      required: ["reason"],
+    },
+  },
+  {
+    name: "transfer_to_human",
+    description:
+      "Face legătura apelului cu un coleg de la recepție (telefonul asistentei). Folosește-l DOAR când pacientul cere explicit să vorbească cu un om sau cererea chiar are nevoie de un om acum. Dacă instrumentul răspunde ok:false, spune pe scurt că legătura nu se poate face acum și oferă să lași un mesaj (take_message). Dacă răspunde ok:true, nu mai spune nimic: sistemul anunță transferul.",
+    input_schema: {
+      type: "object",
+      properties: {
+        summary: { type: "string", description: "Rezumat de o frază pentru colegul care preia: cine sună și ce vrea." },
+      },
+      required: ["summary"],
+    },
+  },
+  {
+    name: "end_call",
+    description:
+      "Închide apelul. Folosește-l când pacientul a spus că nu mai dorește nimic (după „Vă mai pot ajuta cu ceva?”), după un număr greșit, sau după a treia cerere în afara ariei. Scrie în același răspuns o frază scurtă de rămas-bun, care se rostește înainte de închidere. Nu îl folosi cât timp aștepți un răspuns de la pacient.",
+    input_schema: {
+      type: "object",
+      properties: { reason: { type: "string" } },
+      required: [],
+    },
+  },
+];
+
 const listProvidersInput = z.object({ specialty: z.string().optional() });
 const listSlotsInput = z.object({
   visitTypeId: z.uuid(),
@@ -222,6 +267,13 @@ const commitInput = z.object({
   patientConfirmed: z.boolean(),
 });
 const handoffInput = z.object({ reason: z.string().max(500) });
+const takeMessageInput = z.object({
+  reason: z.string().trim().min(3).max(300),
+  details: z.string().trim().max(1000).optional(),
+  contactPhone: z.string().trim().max(32).optional(),
+  urgent: z.boolean().optional(),
+});
+const transferInput = z.object({ summary: z.string().trim().min(3).max(300) });
 
 class ToolInputError extends Error {}
 
@@ -232,7 +284,15 @@ type AgentDeps = {
   systemExtra?: string;
   /** Configurare recepție (voice path only); absent = the code as written. */
   config?: ResolvedReceptionConfig;
+  /** Voice: the turn asks the relay to hang up, or to transfer the call. */
+  onCallAction?: (action: VoiceCallAction) => void;
+  /** Set by runReceptionAgent for tools that file work against the thread. */
+  conversationId?: string;
 } & ReceptionHooks;
+
+export type VoiceCallAction =
+  | { type: "hangup" }
+  | { type: "transfer"; to: string; summary: string };
 
 // Upcoming appointments for this phone at this practice — the model's
 // reschedule/cancel universe AND the ownership boundary: an appointmentId
@@ -456,7 +516,7 @@ async function executeTool(
   channel: "whatsapp" | "phone_ai",
   name: string,
   rawInput: unknown,
-  hooks: ReceptionHooks = {},
+  hooks: AgentDeps = {},
 ): Promise<unknown> {
   const ctx = systemPracticeContext(practiceId);
   switch (name) {
@@ -626,6 +686,43 @@ async function executeTool(
     case "get_clinic_info": {
       return getCabinetInfo(practiceId);
     }
+    case "take_message": {
+      const input = parseOrThrow(takeMessageInput, rawInput);
+      const contact = (input.contactPhone && receptionPhoneE164(input.contactPhone)) || patientPhone;
+      await createSystemTask({
+        practiceId,
+        assigneeRole: "assistant",
+        source: "reception_handoff",
+        detail: {
+          kind: "message",
+          channel: "voice",
+          conversationId: hooks.conversationId ?? null,
+          patientPhone: contact,
+          reason: input.reason,
+          details: input.details ?? null,
+          urgent: input.urgent ?? false,
+        },
+      });
+      if (sessionId) await stampSessionOutcome({ sessionId, outcome: "escalated_human" });
+      return { ok: true, note: "Mesajul a fost transmis recepției; pacientul va fi sunat înapoi." };
+    }
+    case "transfer_to_human": {
+      const input = parseOrThrow(transferInput, rawInput);
+      const offer = "Spune pe scurt că legătura nu se poate face acum și oferă să lași un mesaj (take_message).";
+      if (isDemo()) return { ok: false, reason: "În demonstrație nu există transfer la un om.", instruction: offer };
+      const open = await practiceOpenNow(practiceId).catch(() => true);
+      if (!open) return { ok: false, reason: "Cabinetul este acum în afara programului.", instruction: offer };
+      const [tel] = await db1
+        .select({ transferPhone: cabinetTelephony.transferPhone })
+        .from(cabinetTelephony)
+        .where(eq(cabinetTelephony.practiceId, practiceId))
+        .limit(1);
+      const twilioReady = Boolean(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN);
+      if (!hooks.testMode && (!tel?.transferPhone || !twilioReady)) {
+        return { ok: false, reason: "Cabinetul nu are configurat un număr pentru transfer.", instruction: offer };
+      }
+      return { ok: true, transfer: true, to: tel?.transferPhone ?? "(test: niciun număr)", summary: input.summary };
+    }
     default:
       throw new ToolInputError(`unknown tool: ${name}`);
   }
@@ -784,6 +881,8 @@ export function claimsCompletedAction(text: string): boolean {
 type TurnOutcome =
   | { kind: "reply"; text: string }
   | { kind: "handoff"; reason: string }
+  | { kind: "end_call"; text: string }
+  | { kind: "transfer"; to: string; summary: string }
   | { kind: "low_confidence"; why: string };
 
 // `mutated` — a side-effecting tool (book/reschedule/cancel) SUCCEEDED
@@ -826,7 +925,7 @@ async function runTurn(
       practiceId: input.practiceId,
       system: input.system,
       messages,
-      tools: TOOLS,
+      tools: input.channel === "phone_ai" ? [...TOOLS, ...VOICE_TOOLS] : TOOLS,
       maxTokens: 1024,
       // The configured reception model replaces the default tier for the
       // first attempt only; the escalation stays on the Sonnet tier.
@@ -896,7 +995,19 @@ async function runTurn(
       `[reception] turn tools: ${toolUses.map((t) => t.name).join(",")} (practice=${input.practiceId})`,
     );
     const results: Anthropic.ToolResultBlockParam[] = [];
+    const spokenWithTools = response.content
+      .filter((b): b is Anthropic.TextBlock => b.type === "text")
+      .map((b) => b.text)
+      .join("")
+      .trim();
+    let transfer: { to: string; summary: string } | null = null;
+    const endCall = toolUses.some((t) => t.name === "end_call");
     for (const call of toolUses) {
+      if (call.name === "end_call") {
+        emit(hooks, { type: "tool", name: "end_call", input: call.input, result: { ok: true }, ms: 0 });
+        results.push({ type: "tool_result", tool_use_id: call.id, content: JSON.stringify({ ok: true }) });
+        continue;
+      }
       const toolStarted = Date.now();
       try {
         const result = await executeTool(
@@ -915,6 +1026,10 @@ async function runTurn(
         ) {
           mutated = true;
           staged = null; // committed — nothing pending any more
+        }
+        const asTransfer = result as { transfer?: boolean; to?: string; summary?: string } | null;
+        if (call.name === "transfer_to_human" && asTransfer?.transfer && asTransfer.to) {
+          transfer = { to: asTransfer.to, summary: asTransfer.summary ?? "" };
         }
         const asStaged = result as { stagedId?: string; summary?: string } | null;
         if (asStaged?.stagedId && asStaged.summary) {
@@ -950,6 +1065,12 @@ async function runTurn(
           is_error: true,
         });
       }
+    }
+    if (transfer) {
+      return { outcome: { kind: "transfer", ...transfer }, mutated, staged };
+    }
+    if (endCall) {
+      return { outcome: { kind: "end_call", text: spokenWithTools }, mutated, staged };
     }
     messages.push(
       { role: "assistant", content: response.content },
@@ -1222,7 +1343,8 @@ export async function runReceptionAgent(
   let turnStaged: { id: string; summary: string } | null = null;
   let turnMutated = false;
   try {
-    const first = await runTurn("chat", turnInput, runClaudeFn, deps);
+    const turnDeps: AgentDeps = { ...deps, conversationId: input.conversationId };
+    const first = await runTurn("chat", turnInput, runClaudeFn, turnDeps);
     outcome = first.outcome;
     turnStaged = first.staged;
     turnMutated = first.mutated;
@@ -1231,7 +1353,7 @@ export async function runReceptionAgent(
       // after a successful mutation (phase-3 review): replaying the turn
       // from the same history would book/cancel a second time.
       emit(deps, { type: "guard", guard: "escalated_sonnet", detail: outcome.why });
-      const second = await runTurn("chat_escalated", turnInput, runClaudeFn, deps);
+      const second = await runTurn("chat_escalated", turnInput, runClaudeFn, turnDeps);
       outcome = second.outcome;
       turnStaged = second.staged ?? turnStaged;
       turnMutated = turnMutated || second.mutated;
@@ -1260,6 +1382,39 @@ export async function runReceptionAgent(
     );
   }
 
+  if (outcome.kind === "end_call") {
+    // The model's own goodbye, else a fixed one; then the relay hangs up
+    // after it has finished playing.
+    const goodbye = outcome.text || RECEPTION_GOODBYE_RO;
+    const applied = await appendAgentMessage({
+      practiceId: input.practiceId,
+      conversationId: input.conversationId,
+      body: goodbye,
+      stateDelta: { failedTurns: 0 },
+    });
+    deps.onCallAction?.({ type: "hangup" });
+    return applied ? goodbye : null;
+  }
+
+  if (outcome.kind === "transfer") {
+    // Announce, remember what to whisper to the colleague, and let the relay
+    // hand the call to Twilio once the line has been heard.
+    const applied = await appendAgentMessage({
+      practiceId: input.practiceId,
+      conversationId: input.conversationId,
+      body: RECEPTION_TRANSFER_RO,
+      stateDelta: {
+        failedTurns: 0,
+        pendingTransfer: { to: outcome.to, summary: outcome.summary, at: new Date().toISOString() },
+      },
+    });
+    if (input.sessionId) {
+      await stampSessionOutcome({ sessionId: input.sessionId, outcome: "escalated_human" }).catch(() => undefined);
+    }
+    deps.onCallAction?.({ type: "transfer", to: outcome.to, summary: outcome.summary });
+    return applied ? RECEPTION_TRANSFER_RO : null;
+  }
+
   if (outcome.kind === "reply") {
     const applied = await appendAgentMessage({
       practiceId: input.practiceId,
@@ -1285,6 +1440,7 @@ export async function runReceptionAgent(
           conversationId: input.conversationId,
           patientPhone: conversation.patientPhone,
           reason,
+          channel: conversation.channel,
         },
       });
       if (!deps.testMode) {
@@ -1320,6 +1476,8 @@ export async function runReceptionAgent(
         handoff: { reason: outcome.reason, at: new Date().toISOString() },
       },
     });
+    // On the phone a frozen thread means silence: end the call instead.
+    deps.onCallAction?.({ type: "hangup" });
     return applied ? handoffLine : null;
   }
 
@@ -1350,5 +1508,6 @@ export async function runReceptionAgent(
         }
       : { failedTurns },
   });
+  if (handingOff) deps.onCallAction?.({ type: "hangup" });
   return applied ? reply : null;
 }

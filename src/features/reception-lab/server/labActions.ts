@@ -117,6 +117,8 @@ export type LabTurn =
       filler: string | null;
       ms: number;
       events: ReceptionTraceEvent[];
+      /** After this line the call hangs up, or is handed to a person. */
+      action: { type: "hangup" } | { type: "transfer"; to: string; summary: string } | null;
     }
   | Fail;
 
@@ -145,7 +147,30 @@ export async function labSay(input: z.infer<typeof sayInput>): Promise<LabTurn> 
     filler: fillerForTurn({ transcript: text, lastReply }),
     ms: Date.now() - started,
     events,
+    action: result.action ?? null,
   };
+}
+
+// The lab's stand-in for a transfer nobody answered: the caller comes back to
+// the receptionist on the same call (resume — no new greeting, an offer to
+// take a message). Nobody is dialled in the lab.
+export async function labResumeAfterTransfer(input: {
+  call: LabCall;
+  source: LabSource;
+}): Promise<{ ok: true; opening: string; spoken: string } | Fail> {
+  if (!(await requireReception())) return FORBIDDEN;
+  if (!isLabCall(input.call)) return INVALID;
+  const source = sourceSchema.safeParse(input.source);
+  if (!source.success) return INVALID;
+  const practiceId = await testPracticeId();
+  if (!practiceId) return NO_CABINET;
+  const config = await readReceptionConfig(source.data);
+  const opened = await openVoiceCall(
+    { practiceId, callSid: input.call.callSid, callerPhone: input.call.phone },
+    { config, resume: true },
+  );
+  if (!opened) return { ok: false, message: "Apelul nu a putut fi reluat." };
+  return { ok: true, opening: opened.opening, spoken: speakableRo(opened.opening) };
 }
 
 export async function labEnd(input: { call: LabCall }): Promise<{ ok: true } | Fail> {

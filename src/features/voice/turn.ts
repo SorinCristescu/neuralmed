@@ -10,13 +10,16 @@ export type VoiceTurnContext = {
   callerPhone: string;
 };
 
-export type VoiceTurnFn = (
-  transcript: string,
-  ctx: VoiceTurnContext,
-) => Promise<string | null>; // null → say nothing this turn
+/** What to say, and what to do once it has been heard. */
+export type VoiceTurnReply = {
+  reply: string | null; // null → say nothing this turn
+  hangup?: boolean; // end the call after the reply
+  transfer?: boolean; // hand the call to a person after the reply
+};
 
-export const echoTurn: VoiceTurnFn = async (transcript) =>
-  `Ați spus: ${transcript}`;
+export type VoiceTurnFn = (transcript: string, ctx: VoiceTurnContext) => Promise<VoiceTurnReply>;
+
+export const echoTurn: VoiceTurnFn = async (transcript) => ({ reply: `Ați spus: ${transcript}` });
 
 function turnConfig(): { url: string; secret: string } | null {
   const base = process.env.VOICE_TURN_URL ?? process.env.APP_URL;
@@ -28,7 +31,7 @@ function turnConfig(): { url: string; secret: string } | null {
 async function post(
   cfg: { url: string; secret: string },
   body: Record<string, unknown>,
-): Promise<{ reply: string | null; voiceId: string | null }> {
+): Promise<{ reply: string | null; voiceId: string | null; hangup: boolean; transfer: boolean }> {
   const res = await fetch(cfg.url, {
     method: "POST",
     headers: {
@@ -41,8 +44,15 @@ async function post(
   const data = (await res.json()) as {
     reply?: string | null;
     voiceId?: string | null;
+    hangup?: boolean;
+    transfer?: boolean;
   };
-  return { reply: data.reply ?? null, voiceId: data.voiceId ?? null };
+  return {
+    reply: data.reply ?? null,
+    voiceId: data.voiceId ?? null,
+    hangup: data.hangup === true,
+    transfer: data.transfer === true,
+  };
 }
 
 // Per-call sequence counters (utterance idempotency keys server-side).
@@ -53,13 +63,13 @@ export const agentTurn: VoiceTurnFn = async (transcript, ctx) => {
   if (!cfg) return echoTurn(transcript, ctx);
   const seq = (seqByCall.get(ctx.callSid) ?? 0) + 1;
   seqByCall.set(ctx.callSid, seq);
-  const { reply } = await post(cfg, {
+  const { reply, hangup, transfer } = await post(cfg, {
     event: "utterance",
     ...ctx,
     transcript,
     seq,
   });
-  return reply;
+  return { reply, hangup, transfer };
 };
 
 // Call start → the mandatory self-identification opening line, plus the
@@ -67,11 +77,22 @@ export const agentTurn: VoiceTurnFn = async (transcript, ctx) => {
 // The relay has no DB access, so the voice can only come from here.
 export async function openingTurn(
   ctx: VoiceTurnContext,
+  opts: { resume?: boolean } = {},
 ): Promise<{ reply: string | null; voiceId: string | null }> {
   const cfg = turnConfig();
   if (!cfg) return { reply: null, voiceId: null }; // echo mode has no greeting
-  seqByCall.set(ctx.callSid, 0);
-  return post(cfg, { event: "start", ...ctx });
+  // A resumed call keeps counting utterances (idempotency keys stay unique).
+  if (!opts.resume || !seqByCall.has(ctx.callSid)) seqByCall.set(ctx.callSid, opts.resume ? 1000 : 0);
+  const { reply, voiceId } = await post(cfg, { event: "start", ...ctx, resume: opts.resume === true });
+  return { reply, voiceId };
+}
+
+// The transfer line has been heard: ask the app to redirect the live call to
+// the transfer number. Twilio then ends this media stream by itself.
+export async function transferCall(ctx: VoiceTurnContext): Promise<void> {
+  const cfg = turnConfig();
+  if (!cfg) return;
+  await post(cfg, { event: "transfer", ...ctx });
 }
 
 // Call end: drop the seq counter and tell the app so the session row gets

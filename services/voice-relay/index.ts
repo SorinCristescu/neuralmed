@@ -16,6 +16,7 @@ import {
   agentTurn,
   endCall,
   openingTurn,
+  transferCall,
   type VoiceTurnFn,
 } from "../../src/features/voice/turn";
 
@@ -247,11 +248,14 @@ wss.on("connection", (ws: WebSocket) => {
       // (FR-016 voice form): speak the opening line at call start.
       void (async () => {
         try {
-          const opening = await openingTurn({
-            practiceId: start.practiceId,
-            callSid: start.callSid,
-            callerPhone: start.callerPhone,
-          });
+          const opening = await openingTurn(
+            {
+              practiceId: start.practiceId,
+              callSid: start.callSid,
+              callerPhone: start.callerPhone,
+            },
+            { resume: start.resume === true },
+          );
           voiceId = opening.voiceId;
           // Counts only, never words: the relay could previously finish a call
           // having spoken nothing and log exactly the same two lines as a
@@ -343,11 +347,35 @@ wss.on("connection", (ws: WebSocket) => {
         await say(FILLER_WAIT, seq);
       }
 
-      const reply = await pending;
+      const result = await pending;
+      const reply = result.reply;
       if (!reply || seq !== turnSeq || !ttsConfigured()) return;
       lastReply = reply;
       speaking = true;
       await say(reply, seq);
+      if (result.hangup || result.transfer) {
+        // The reply is the last thing this socket says. Let it finish
+        // playing, then hang up (closing the socket ends <Connect><Stream>
+        // and the call) or hand the call to a person (the app redirects the
+        // live call; Twilio stops this stream itself).
+        closing = true;
+        clearSilence();
+        const wait = remainingSpeechMs() + (result.transfer ? 300 : 500);
+        const ctx = callCtx;
+        console.log(`[voice-relay] ${result.transfer ? "transferring" : "hanging up"} in ${wait}ms`);
+        setTimeout(() => {
+          if (result.transfer && ctx) {
+            void transferCall({ practiceId: ctx.practiceId, callSid: ctx.callSid, callerPhone: ctx.callerPhone }).catch(
+              (err) => {
+                console.error("[voice-relay] transfer failed:", (err as Error).message);
+                ws.close();
+              },
+            );
+          } else {
+            ws.close();
+          }
+        }, wait);
+      }
     } catch (err) {
       console.error(
         "[voice-relay] turn failed:",

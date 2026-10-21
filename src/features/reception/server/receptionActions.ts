@@ -35,6 +35,8 @@ import { isDemo } from "@/lib/demo/mode";
 
 export type ReceptionSettings = {
   realPhone: string;
+  /** Live-transfer target (assistant's mobile), display form; "" = none. */
+  transferPhone: string;
   twilioNumber: string | null;
   carrier: Carrier | null;
   forwardingVerified: boolean;
@@ -60,6 +62,7 @@ export async function getReceptionSettings(): Promise<ReceptionSettings | null> 
   if (!row) {
     return {
       realPhone: "",
+      transferPhone: "",
       twilioNumber: null,
       carrier: null,
       forwardingVerified: false,
@@ -74,6 +77,7 @@ export async function getReceptionSettings(): Promise<ReceptionSettings | null> 
   }
   return {
     realPhone: row.realPhone ?? "",
+    transferPhone: row.transferPhone ?? "",
     twilioNumber: row.twilioNumber,
     carrier: (row.carrier as Carrier | null) ?? null,
     forwardingVerified: row.forwardingVerified,
@@ -106,6 +110,11 @@ const settingsSchema = z.object({
   carrier: z.enum(CARRIERS).nullable(),
   greetingName: z.string().trim().min(2).max(120),
   noAnswerSeconds: z.number().int().min(5).max(120),
+  transferPhone: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || isValidRoPhone(v), "Numărul pentru transfer este invalid (ex.: 0722 123 456).")
+    .optional(),
 });
 
 export async function saveReceptionSettings(
@@ -123,6 +132,12 @@ export async function saveReceptionSettings(
   // though we never dial it — the forwarding codes read better normalized.
   const realPhone = receptionPhoneE164(parsed.data.realPhone);
   if (!realPhone) return { ok: false, error: "Număr de telefon invalid." };
+  const transferPhone =
+    parsed.data.transferPhone === undefined
+      ? undefined
+      : parsed.data.transferPhone === ""
+        ? null
+        : receptionPhoneE164(parsed.data.transferPhone);
 
   await db1
     .insert(cabinetTelephony)
@@ -132,6 +147,7 @@ export async function saveReceptionSettings(
       carrier: parsed.data.carrier,
       greetingName: parsed.data.greetingName,
       noAnswerSeconds: parsed.data.noAnswerSeconds,
+      ...(transferPhone !== undefined ? { transferPhone } : {}),
     })
     .onConflictDoUpdate({
       target: cabinetTelephony.practiceId,
@@ -140,6 +156,7 @@ export async function saveReceptionSettings(
         carrier: parsed.data.carrier,
         greetingName: parsed.data.greetingName,
         noAnswerSeconds: parsed.data.noAnswerSeconds,
+        ...(transferPhone !== undefined ? { transferPhone } : {}),
         updatedAt: new Date(),
       },
     });

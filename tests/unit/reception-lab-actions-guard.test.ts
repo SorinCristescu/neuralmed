@@ -34,6 +34,7 @@ const CALLS: [string, unknown[]][] = [
   ["labPrompt", []],
   ["labAppointments", []],
   ["labReset", []],
+  ["labResumeAfterTransfer", [{ call: CALL, source: "active" }]],
 ];
 
 beforeEach(() => ctx.mockReset());

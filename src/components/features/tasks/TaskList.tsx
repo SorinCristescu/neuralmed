@@ -19,15 +19,33 @@ const SOURCE_LABEL: Record<string, string> = {
   patient_recall: "Pacient de rechemat — fără vizită recentă",
 };
 
+type TaskDetail = {
+  reason?: string;
+  details?: string | null;
+  matched?: string;
+  patientPhone?: string;
+  kind?: string;
+  channel?: string;
+  urgent?: boolean;
+};
+
+/** Reception handoffs say where they came from: a phone message to call back,
+ *  a phone call to take over, or a WhatsApp conversation. */
+export function taskLabel(task: Pick<StaffTask, "source" | "detail">): string {
+  const d = (task.detail ?? {}) as TaskDetail;
+  if (task.source === "reception_handoff") {
+    if (d.kind === "message") return `${d.urgent ? "URGENT · " : ""}Mesaj de la recepția telefonică — sunați pacientul`;
+    if (d.channel === "voice") return "Apel de preluat de la recepția telefonică";
+  }
+  return SOURCE_LABEL[task.source] ?? task.source;
+}
+
 function taskContext(task: StaffTask): string | null {
-  const d = task.detail as {
-    reason?: string;
-    matched?: string;
-    patientPhone?: string;
-  };
+  const d = (task.detail ?? {}) as TaskDetail;
   const parts = [
     d.matched ? `cuvânt-cheie: „${d.matched}"` : null,
     d.reason ?? null,
+    d.details ?? null,
     d.patientPhone ?? null,
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(" · ") : null;
@@ -51,7 +69,7 @@ function TaskRow({ task, now }: { task: StaffTask; now: Date }) {
     >
       <div className="grid gap-0.5">
         <span className="text-sm font-medium text-foreground">
-          {SOURCE_LABEL[task.source] ?? task.source}
+          {taskLabel(task)}
         </span>
         {context ? (
           <span className="text-xs text-muted-foreground">{context}</span>

@@ -22,7 +22,7 @@ import { timingSafeEqual } from "node:crypto";
 // answers with a polite RO "call back / use WhatsApp" message instead of
 // failing the call.
 
-const escapeXml = (text: string): string =>
+export const escapeXml = (text: string): string =>
   text
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -74,6 +74,8 @@ export function connectStreamTwiml(input: {
   practiceId: string;
   callSid: string;
   callerPhone: string;
+  /** Back from a transfer nobody answered: no new greeting (voiceAgent). */
+  resume?: boolean;
 }): string {
   return (
     `<?xml version="1.0" encoding="UTF-8"?><Response>` +
@@ -81,6 +83,7 @@ export function connectStreamTwiml(input: {
     `<Parameter name="practiceId" value="${escapeXml(input.practiceId)}"/>` +
     `<Parameter name="callSid" value="${escapeXml(input.callSid)}"/>` +
     `<Parameter name="callerPhone" value="${escapeXml(input.callerPhone)}"/>` +
+    (input.resume ? `<Parameter name="resume" value="1"/>` : "") +
     `</Stream></Connect></Response>`
   );
 }

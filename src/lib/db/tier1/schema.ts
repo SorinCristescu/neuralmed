@@ -1025,6 +1025,8 @@ export const cabinetTelephony = tier1.table("cabinet_telephony", {
   noAnswerSeconds: integer("no_answer_seconds").notNull().default(10),
   agentVoiceId: text("agent_voice_id"),
   greetingName: varchar("greeting_name", { length: 120 }),
+  // 0099: live transfer target (the assistant's mobile); null = take a message.
+  transferPhone: varchar("transfer_phone", { length: 32 }),
   ...timestamps,
 });
 

@@ -53,6 +53,13 @@ export const RECEPTION_FALLBACK_RO =
   "Ne pare rău, nu am putut procesa mesajul dumneavoastră chiar acum. " +
   "Vă rugăm să încercați din nou în câteva minute sau să sunați la cabinet.";
 
+// Voice-only fixed lines (take_message / transfer_to_human / end_call).
+export const RECEPTION_TRANSFER_RO =
+  "Vă fac legătura cu un coleg de la recepție. Vă rog să rămâneți la telefon.";
+export const RECEPTION_TRANSFER_FAILED_RO =
+  "Colegul meu nu a putut răspunde acum. Vă pot lăsa un mesaj, ca să vă sune înapoi. Ce doriți să-i transmit?";
+export const RECEPTION_GOODBYE_RO = "Vă mulțumim pentru apel. O zi bună!";
+
 export const RECEPTION_HANDOFF_RO =
   "Am transmis conversația unui coleg de la recepție, care vă va răspunde " +
   "în cel mai scurt timp. Vă mulțumim pentru răbdare.";

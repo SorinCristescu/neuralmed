@@ -91,6 +91,7 @@ type LineDraft = {
   carrier: Carrier | "";
   greeting: string;
   seconds: string;
+  transfer: string;
 };
 
 // ONE form for the whole reception setup — line details and voice save
@@ -112,6 +113,7 @@ function ReceptionForm({
     carrier: settings.carrier ?? "",
     greeting: settings.greetingName,
     seconds: String(settings.noAnswerSeconds),
+    transfer: receptionPhoneDisplay(settings.transferPhone),
   };
   // A stale voice id (no longer in the catalog) counts as "unset" so the
   // picker opens on a real option instead of an empty select.
@@ -133,7 +135,8 @@ function ReceptionForm({
     line.phone !== savedLine.phone ||
     line.carrier !== savedLine.carrier ||
     line.greeting !== savedLine.greeting ||
-    line.seconds !== savedLine.seconds;
+    line.seconds !== savedLine.seconds ||
+    line.transfer !== savedLine.transfer;
   const voiceDirty = voices.length > 0 && voiceId !== (savedVoice ?? "");
   const dirty = lineDirty || voiceDirty;
 
@@ -158,6 +161,7 @@ function ReceptionForm({
           carrier: line.carrier === "" ? null : (line.carrier as Carrier),
           greetingName: line.greeting,
           noAnswerSeconds: Number(line.seconds) || DEFAULT_NO_ANSWER_SECONDS,
+          transferPhone: line.transfer,
         };
         const result = await saveReceptionSettings(next);
         if (!result.ok) {
@@ -267,7 +271,8 @@ function CabinetLineFields({
   const editable = settings.canManage;
   // Demo: the line is a real cabinet's setting — shown, but locked.
   const lineEditable = editable && !settings.demo;
-  const { phone, carrier, greeting, seconds } = line;
+  const { phone, carrier, greeting, seconds, transfer } = line;
+  const setTransfer = (v: string) => onLine({ ...line, transfer: v });
   const setPhone = (v: string) => onLine({ ...line, phone: v });
   const setCarrier = (v: Carrier | "") => onLine({ ...line, carrier: v });
   const setGreeting = (v: string) => onLine({ ...line, greeting: v });
@@ -347,6 +352,22 @@ function CabinetLineFields({
             disabled={!lineEditable}
             value={seconds}
             onChange={(e) => setSeconds(e.target.value.replace(/\D/g, "").slice(0, 3))}
+          />
+        </div>
+
+        <div className="grid gap-2 sm:col-span-2">
+          <NMLabel htmlFor="transfer-phone">Transfer la un om: mobilul asistentei</NMLabel>
+          <p className="font-mono text-xs text-faint">
+            Când pacientul cere un om, în program, asistentul îl transferă pe acest număr. Dacă nu răspunde nimeni în 20
+            de secunde, ia un mesaj. Gol = fără transfer, doar mesaj.
+          </p>
+          <NMInput
+            id="transfer-phone"
+            inputMode="tel"
+            placeholder="0722 123 456"
+            disabled={!lineEditable}
+            value={transfer}
+            onChange={(e) => setTransfer(formatRoPhone(e.target.value))}
           />
         </div>
       </div>
