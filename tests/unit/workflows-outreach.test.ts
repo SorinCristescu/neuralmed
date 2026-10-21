@@ -14,8 +14,8 @@ const send = vi.hoisted(() => vi.fn(async () => true));
 const outreach = vi.hoisted(() => ({
   fromAddresses: vi.fn(() => ["NeuralMed <noreply@neuralmed.ro>", "Sorin <sorin@neuralmed.ro>"]),
   globalDailyCap: vi.fn(() => 500),
-  isOptedOut: vi.fn(async (_e: string, _l?: string) => false),
-  sentWithin: vi.fn(async (_w: string, _h: string, _d?: number) => false),
+  isOptedOut: vi.fn<(email: string, list?: string) => Promise<boolean>>(async () => false),
+  sentWithin: vi.fn<(workflowId: string, hash: string, days?: number) => Promise<boolean>>(async () => false),
   sentToday: vi.fn(async () => ({ workflow: 0, all: 0 })),
   logSend: vi.fn(async () => undefined),
   recipientHash: vi.fn((e: string) => `h:${e}`),
