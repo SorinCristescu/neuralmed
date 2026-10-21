@@ -9,6 +9,7 @@ import {
   NMTabsTrigger,
 } from "@/components/nm/tabs";
 import { getReportsSeries, type ReportsSeries } from "@/features/reports/server/actions";
+import { REPORT_TABS, tabKeys } from "@/lib/nav/tabs";
 import { useUrlTab } from "@/lib/url-tab";
 import { FilterBar, type Filters } from "./FilterBar";
 import dynamic from "next/dynamic";
@@ -40,14 +41,8 @@ const BreakdownBars = dynamic(
 // /reports — four tabs over one filter bar. Series come from one server
 // action; every chart is a reusable component from ./charts.
 
-const TABS = ["operational", "clinic", "financiar", "export"] as const;
-type Tab = (typeof TABS)[number];
-const TAB_LABELS: Record<Tab, string> = {
-  operational: "Operațional",
-  clinic: "Clinic",
-  financiar: "Financiar",
-  export: "Export",
-};
+const TABS = tabKeys(REPORT_TABS);
+const TAB_LABELS = REPORT_TABS;
 
 function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (

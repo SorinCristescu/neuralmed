@@ -38,16 +38,11 @@ import {
   NMTabsTrigger,
 } from "@/components/nm/tabs";
 import { useUserView } from "@/lib/identity-view";
+import { PROFILE_TABS } from "@/lib/nav/tabs";
 import { useUrlTab } from "@/lib/url-tab";
 import { notify } from "@/lib/toast";
 
-const TAB_LABELS: Record<string, string> = {
-  "date-personale": "Date personale",
-  preferinte: "Preferințe",
-  notificari: "Notificări",
-  asistent: "Asistent AI",
-  cont: "Contul meu",
-};
+const TAB_LABELS: Record<string, string> = PROFILE_TABS;
 
 type AssistantConfig = NonNullable<
   Awaited<ReturnType<typeof getMyAssistantConfig>>

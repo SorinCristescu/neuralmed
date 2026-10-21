@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import { useReportBreadcrumbTrail } from "@/components/features/nav/breadcrumb-tabs";
+import { PATIENT_TABS, tabKeys } from "@/lib/nav/tabs";
 import { useUrlTab } from "@/lib/url-tab";
 import {
   NMTabs,
@@ -21,18 +22,10 @@ import {
 // and a visible-but-empty tab would tell an assistant "nothing on file" when
 // the truth is "not yours to see".
 
-// Clinical first, paperwork last: Consimțăminte is administrative and sits at
-// the end, so opening a record lands on what a clinician actually came for.
-const TABS = [
-  { value: "fisa", label: "Fișa medicală" },
-  { value: "analize", label: "Analize" },
-  { value: "tratamente", label: "Tratamente" },
-  { value: "vizite", label: "Istoric vizite" },
-  // W7 — documents the practice ISSUED to this patient. Physician-scoped like
-  // the clinical tabs, so a null panel drops it for everyone else.
-  { value: "documente", label: "Documente" },
-  { value: "consimtaminte", label: "Consimțăminte" },
-] as const;
+// Order and labels: PATIENT_TABS. Documente (W7) lists the documents the
+// practice ISSUED to this patient; physician-scoped like the clinical tabs,
+// so a null panel drops it for everyone else.
+const TABS = tabKeys(PATIENT_TABS).map((value) => ({ value, label: PATIENT_TABS[value] }));
 
 export function PatientTabs({
   patientName,

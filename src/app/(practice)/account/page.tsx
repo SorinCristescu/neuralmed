@@ -66,6 +66,7 @@ import {
 import { CITIES, isValidRoPhone } from "@/features/platform/demoSchema";
 import { useOrganizationView } from "@/lib/identity-view";
 import { notify } from "@/lib/toast";
+import { ACCOUNT_TABS } from "@/lib/nav/tabs";
 import { useUrlTab } from "@/lib/url-tab";
 import { cn } from "@/lib/utils";
 
@@ -88,13 +89,7 @@ const ROLE_LABELS: Record<string, string> = {
   "org:member": "Membru",
 };
 
-const TAB_LABELS: Record<string, string> = {
-  "date-organizatie": "Date organizație",
-  membri: "Membri",
-  receptie: "Recepție",
-  facturi: "Facturi",
-  cnas: "CNAS și semnătură",
-};
+const TAB_LABELS: Record<string, string> = ACCOUNT_TABS;
 
 type Invoices = Extract<Awaited<ReturnType<typeof getInvoices>>, { ok: true }>;
 type Unbilled = Awaited<ReturnType<typeof getUnbilledVisits>>;
