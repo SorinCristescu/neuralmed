@@ -18,7 +18,7 @@ describe("AccessEndedScreen", () => {
     expect(screen.getByRole("link", { name: "Contactați-ne" }).getAttribute("href")).toBe(
       "https://app.test/contact#demo",
     );
-    expect(screen.getByRole("link", { name: "contact@neuralmed.ro" }).getAttribute("href")).toMatch(/^mailto:/);
+    expect(screen.getByRole("link", { name: "office@neuralmed.io" }).getAttribute("href")).toMatch(/^mailto:/);
   });
 
   it("has its own words for a revoked link and for an access that ended in the demo", () => {

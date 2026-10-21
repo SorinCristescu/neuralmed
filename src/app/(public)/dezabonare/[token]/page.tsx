@@ -31,7 +31,7 @@ export default async function UnsubscribePage({ params }: { params: Promise<{ to
           <div className="grid gap-3">
             <h1 className="text-2xl font-medium">Linkul nu este valid</h1>
             <p className="text-sm text-muted-foreground">
-              Deschideți linkul complet din e-mail sau scrieți-ne la contact@neuralmed.ro și vă dezabonăm noi.
+              Deschideți linkul complet din e-mail sau scrieți-ne la office@neuralmed.io și vă dezabonăm noi.
             </p>
           </div>
         )}

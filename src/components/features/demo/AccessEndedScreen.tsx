@@ -56,10 +56,10 @@ export function AccessEndedScreen({ reason, contactUrl }: { reason: AccessEndedR
             Contactați-ne
           </a>
           <a
-            href="mailto:contact@neuralmed.ro?subject=Acces%20cabinet%20demo"
+            href="mailto:office@neuralmed.io?subject=Acces%20cabinet%20demo"
             className={cn(nmButtonVariants({ variant: "link", size: "md" }), "justify-start sm:justify-center")}
           >
-            contact@neuralmed.ro
+            office@neuralmed.io
           </a>
         </div>
         <p className="border-t border-border-muted pt-4 text-xs text-muted-foreground">

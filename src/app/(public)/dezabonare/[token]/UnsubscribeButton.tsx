@@ -32,7 +32,7 @@ export function UnsubscribeButton({ token }: { token: string }) {
       </NMButton>
       {state === "error" && (
         <p role="alert" className="text-sm text-destructive">
-          Nu am putut salva. Încercați din nou sau scrieți-ne la contact@neuralmed.ro.
+          Nu am putut salva. Încercați din nou sau scrieți-ne la office@neuralmed.io.
         </p>
       )}
     </div>

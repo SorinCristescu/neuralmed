@@ -80,7 +80,7 @@ function configuredSender(): StaffPushSender | null {
   const privateKey = process.env.VAPID_PRIVATE_KEY;
   if (!publicKey || !privateKey) return null;
   webpush.setVapidDetails(
-    process.env.VAPID_SUBJECT ?? "mailto:contact@neuralmed.ro",
+    process.env.VAPID_SUBJECT ?? "mailto:office@neuralmed.io",
     publicKey,
     privateKey,
   );

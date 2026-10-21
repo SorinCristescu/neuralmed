@@ -81,7 +81,7 @@ export function StaffInvite({ staff }: { staff: StaffRow[] }) {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="coleg@neuralmed.ro"
+            placeholder="coleg@neuralmed.io"
             className="w-64"
           />
         </NMField>

@@ -22,7 +22,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   // Absolute base for OG/canonical URLs (TASK-086 SEO) — social scrapers
   // refuse relative image/url fields.
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "https://neuralmed.ro"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "https://neuralmed.io"),
   title: {
     default: "NeuralMed",
     template: "%s · NeuralMed",

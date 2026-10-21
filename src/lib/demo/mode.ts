@@ -1,5 +1,5 @@
 // Demo mode (docs/plans/cabinet-demo.md). The demo deployment
-// (demo.neuralmed.ro) runs this same codebase with DEMO_MODE=1, against its
+// (demo.neuralmed.io) runs this same codebase with DEMO_MODE=1, against its
 // own Supabase project. Three layers keep it a pure simulator:
 //
 //   1. configuration: the demo project has no Twilio / Resend / Stripe /

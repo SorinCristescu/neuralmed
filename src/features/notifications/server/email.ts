@@ -28,7 +28,7 @@ export const sendViaResend: EmailSender = async (input) => {
   // Demo deployment: never e-mail anyone (docs/plans/cabinet-demo.md).
   if (isDemo()) return true;
   const key = process.env.RESEND_API_KEY;
-  const from = input.from ?? process.env.RESEND_FROM ?? "NeuralMed <noreply@neuralmed.ro>";
+  const from = input.from ?? process.env.RESEND_FROM ?? "NeuralMed <office@neuralmed.io>";
   if (!key) return false;
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",

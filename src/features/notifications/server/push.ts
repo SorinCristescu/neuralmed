@@ -17,7 +17,7 @@ import { pushSubscriptions } from "@/lib/db/tier1/schema";
 
 const PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY ?? "";
 const PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY ?? "";
-const SUBJECT = process.env.VAPID_SUBJECT ?? "mailto:contact@neuralmed.ro";
+const SUBJECT = process.env.VAPID_SUBJECT ?? "mailto:office@neuralmed.io";
 
 let configured = false;
 function ensureConfigured(): boolean {

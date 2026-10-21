@@ -35,7 +35,7 @@ export function demoAccessEmail(input: {
     `Linkul este personal și valabil până pe ${fmtDay(input.expiresAt)}. Îl puteți deschide de câte ori doriți, de pe orice dispozitiv, fără parolă. Datele din cabinetul demo sunt fictive și se resetează în fiecare noapte.`,
     ...(meeting ? ["", meeting] : []),
     "",
-    "Dacă aveți întrebări, răspundeți la acest e-mail sau scrieți-ne la contact@neuralmed.ro.",
+    "Dacă aveți întrebări, răspundeți la acest e-mail sau scrieți-ne la office@neuralmed.io.",
     "",
     "Echipa NeuralMed",
   ].join("\n");

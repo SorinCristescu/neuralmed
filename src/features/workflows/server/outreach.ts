@@ -13,7 +13,7 @@ import { newsletters, workflowSendLog } from "@/lib/db/tier1/schema";
 // step 16): whitelisted senders, opt-outs, and the send log behind the
 // per-recipient and daily caps. Recipients are logged as sha256 hashes only.
 
-const DEFAULT_FROM = "NeuralMed <noreply@neuralmed.ro>";
+const DEFAULT_FROM = "NeuralMed <office@neuralmed.io>";
 /** Across all workflows, per day, unless WORKFLOW_EMAIL_DAILY_CAP says otherwise. */
 const DEFAULT_GLOBAL_DAILY_CAP = 500;
 

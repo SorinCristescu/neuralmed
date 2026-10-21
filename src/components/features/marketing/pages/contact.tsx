@@ -100,7 +100,7 @@ export function ContactPage() {
             <div id="talk" data-rv className="scroll-mt-24">
               <div className={CAPTION}><Bi ro="Direct" en="Direct" /></div>
               <p className={`${BODY} mt-3 text-(--lp-ink)`}>
-                <a href="mailto:contact@neuralmed.ro" className="underline underline-offset-4">contact@neuralmed.ro</a>
+                <a href="mailto:office@neuralmed.io" className="underline underline-offset-4">office@neuralmed.io</a>
               </p>
               <p className={`${SMALL} text-(--lp-soft)`}>
                 <Bi ro="WhatsApp: scrie-ne pe numărul cabinetului demo — răspunde asistentul, preia un om." en="WhatsApp: message the demo practice number — the assistant answers, a human takes over." />
@@ -110,8 +110,8 @@ export function ContactPage() {
               <div className={CAPTION}><Bi ro="Date" en="Data" /></div>
               <p className={`${SMALL} mt-3 text-(--lp-faint)`}>
                 <Bi
-                  ro="Datele din formular sunt folosite exclusiv pentru a-ți trimite accesul la demo și pentru a programa demonstrația (interes legitim). Poți cere oricând ștergerea la contact@neuralmed.ro."
-                  en="Form data is used solely to send you demo access and to schedule the demo (legitimate interest). You can request deletion any time at contact@neuralmed.ro."
+                  ro="Datele din formular sunt folosite exclusiv pentru a-ți trimite accesul la demo și pentru a programa demonstrația (interes legitim). Poți cere oricând ștergerea la office@neuralmed.io."
+                  en="Form data is used solely to send you demo access and to schedule the demo (legitimate interest). You can request deletion any time at office@neuralmed.io."
                 />
               </p>
             </div>

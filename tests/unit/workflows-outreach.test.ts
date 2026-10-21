@@ -12,7 +12,7 @@ const SECRET = "test-workflow-secret-at-least-32-characters";
 
 const send = vi.hoisted(() => vi.fn(async () => true));
 const outreach = vi.hoisted(() => ({
-  fromAddresses: vi.fn(() => ["NeuralMed <noreply@neuralmed.ro>", "Sorin <sorin@neuralmed.ro>"]),
+  fromAddresses: vi.fn(() => ["NeuralMed <office@neuralmed.io>", "Sorin <sorin@neuralmed.ro>"]),
   globalDailyCap: vi.fn(() => 500),
   isOptedOut: vi.fn<(email: string, list?: string) => Promise<boolean>>(async () => false),
   sentWithin: vi.fn<(workflowId: string, hash: string, days?: number) => Promise<boolean>>(async () => false),

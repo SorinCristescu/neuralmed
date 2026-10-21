@@ -4,7 +4,7 @@ import type { MetadataRoute } from "next";
 // here — the app itself is auth-gated and tokenized routes (intake) must
 // never be listed.
 export default function sitemap(): MetadataRoute.Sitemap {
-  const base = process.env.NEXT_PUBLIC_APP_URL ?? "https://neuralmed.ro";
+  const base = process.env.NEXT_PUBLIC_APP_URL ?? "https://neuralmed.io";
   return [
     {
       url: base,
