@@ -13,7 +13,9 @@ export type ReceptionGuard =
   | "escalated_sonnet"
   | "handoff"
   | "fallback"
-  | "form_step";
+  | "form_step"
+  | "availability_without_check"
+  | "readback_without_stage";
 
 export type ReceptionTraceEvent =
   | { type: "system_prompt"; text: string }

@@ -56,6 +56,10 @@ export async function logReceptionSession(params: {
         receptionSession.channel,
         receptionSession.channelRef,
       ],
+      // The unique index is PARTIAL (channel_ref IS NOT NULL, 0051). Without
+      // the same predicate Postgres finds no matching constraint and refuses
+      // the insert — every phone session failed to log (live, 2026-10-21).
+      targetWhere: sql`${receptionSession.channelRef} is not null`,
       set: {
         // A later turn must not blank an outcome already recorded — an
         // escalation followed by chatter is still an escalation.

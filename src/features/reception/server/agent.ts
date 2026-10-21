@@ -66,6 +66,8 @@ import {
   MESSAGE_TOPIC_RO,
 } from "@/features/reception/callMessages";
 import { formStepBlock } from "@/features/reception/formStep";
+import { calendarBlock } from "@/features/reception/calendarBlock";
+import { replyProblem } from "@/features/reception/replyGuards";
 import { isMinorOn } from "@/features/schedule/patientMatch";
 import type { BookingPatient } from "@/features/schedule/server/appointments";
 import { finishFormStep, openFormStep } from "@/features/reception/server/formStep";
@@ -1148,11 +1150,16 @@ async function runTurn(
     channel: "whatsapp" | "phone_ai";
     system: string;
     history: Anthropic.MessageParam[];
+    /** A staged action was already waiting when the turn started. */
+    hasPending?: boolean;
   },
   runClaudeFn: typeof runClaude,
   hooks: AgentDeps = {},
 ): Promise<TurnResult> {
   const messages: Anthropic.MessageParam[] = [...input.history];
+  // Tools run in THIS turn, for the reply guards (replyGuards.ts).
+  const calledTools = new Set<string>();
+  let corrected = false;
   let invalidInputs = 0;
   let mutated = false;
   let staged: { id: string; summary: string } | null = null;
@@ -1207,6 +1214,24 @@ async function runTurn(
           mutated,
           staged,
         };
+      }
+      const problem = text
+        ? replyProblem(text, { calledTools, hasPending: Boolean(input.hasPending) || staged !== null })
+        : null;
+      if (problem) {
+        emit(hooks, { type: "guard", guard: problem.guard, detail: text });
+        console.warn(`[reception] reply guard ${problem.guard} (task=${task}, practice=${input.practiceId})`);
+        if (!corrected) {
+          // One correction inside the turn: the model sees what it said and
+          // why it may not say it, and tries again (usually with the tool).
+          corrected = true;
+          messages.push({ role: "assistant", content: response.content });
+          messages.push({ role: "user", content: `[Mesaj de sistem, nu de la pacient] ${problem.correction}` });
+          continue;
+        }
+        if (!mutated) {
+          return { outcome: { kind: "low_confidence", why: problem.guard }, mutated, staged };
+        }
       }
       if (text && input.channel === "phone_ai" && usesInformalAddress(text)) {
         // "tu" instead of "dumneavoastră": retry once on the stronger model;
@@ -1268,6 +1293,7 @@ async function runTurn(
           hooks,
         );
         emit(hooks, { type: "tool", name: call.name, input: call.input, result, ms: Date.now() - toolStarted });
+        calledTools.add(call.name);
         if (
           MUTATING_TOOLS.has(call.name) &&
           (result as { ok?: boolean } | null)?.ok === true
@@ -1548,7 +1574,8 @@ export async function buildAgentSystemPrompt(args: {
     upcomingAppointments: upcoming.appointments,
     openNow,
   }, args.template);
-  let system = args.systemExtra ? `${base}\n\n${args.systemExtra}` : base;
+  let system = `${base}\n\n${calendarBlock()}`;
+  if (args.systemExtra) system += `\n\n${args.systemExtra}`;
   if (args.committed?.length) {
     system += `\n\n${committedBlock(args.committed)}`;
   }
@@ -1638,6 +1665,7 @@ export async function runReceptionAgent(
       | "phone_ai",
     system,
     history,
+    hasPending: Boolean(conversation.state.pendingStaged),
   };
 
   let outcome: TurnOutcome;

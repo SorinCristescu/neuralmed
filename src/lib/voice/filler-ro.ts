@@ -174,3 +174,22 @@ export function fillerForTurn(input: {
 
   return null;
 }
+
+// «Un moment, vă rog» is for a turn that is really slow: still running this
+// long after the caller stopped. It used to be checked the instant the turn
+// started, so with no topical filler it was said on EVERY turn (live call,
+// 2026-10-21: «a repetat întruna Un moment vă rog»).
+export const STILL_WAITING_AFTER_MS = 2500;
+
+/** True when `p` settles (either way) within `ms`. */
+export function settlesWithin(p: Promise<unknown>, ms: number): Promise<boolean> {
+  if (ms <= 0) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), ms);
+    const done = () => {
+      clearTimeout(timer);
+      resolve(true);
+    };
+    p.then(done, done);
+  });
+}

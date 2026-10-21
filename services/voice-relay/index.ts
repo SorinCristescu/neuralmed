@@ -8,6 +8,8 @@ import {
   SILENCE_GOODBYE,
   SILENCE_PROMPT,
   fillerForTurn,
+  settlesWithin,
+  STILL_WAITING_AFTER_MS,
 } from "@/lib/voice/filler-ro";
 import { ScribeStream } from "../../src/lib/stt/scribe-realtime";
 import { frameUlaw, synthesizeUlawStream, ttsConfigured } from "../../src/lib/messaging/tts";
@@ -378,6 +380,7 @@ wss.on("connection", (ws: WebSocket) => {
       // before dispatching would add its own latency to the very silence it
       // exists to fill.
       let settled = false;
+      const turnStarted = Date.now();
       const pending = turnFn(transcript, {
         practiceId: callCtx.practiceId,
         callSid: callCtx.callSid,
@@ -407,9 +410,14 @@ wss.on("connection", (ws: WebSocket) => {
       // answer does. Exactly ONE extra line, never a loop: two "un moment" in
       // a row is what a stalling machine sounds like, and callers heard it on
       // every booking turn. Past this the line stays quiet.
+      // Only for a turn still running STILL_WAITING_AFTER_MS after the caller
+      // stopped — not the instant it starts.
       if (!settled && seq === turnSeq && ttsConfigured()) {
-        speaking = true;
-        await say(FILLER_WAIT, seq);
+        const answered = await settlesWithin(pending, STILL_WAITING_AFTER_MS - (Date.now() - turnStarted));
+        if (!answered && !settled && seq === turnSeq) {
+          speaking = true;
+          await say(FILLER_WAIT, seq);
+        }
       }
 
       const result = await pending;

@@ -7,6 +7,8 @@ import {
   FILLER_HANDOFF,
   FILLER_RESCHEDULE,
   fillerForTurn,
+  settlesWithin,
+  STILL_WAITING_AFTER_MS,
 } from "@/lib/voice/filler-ro";
 
 // The relay speaks these BEFORE the agent has decided anything, so the rules
@@ -99,5 +101,15 @@ describe("fillerForTurn — what the caller hears while the agent works", () => 
     expect(fillerForTurn({ transcript: "as vrea o programare", lastReply: null })).toBe(
       FILLER_CHECKING,
     );
+  });
+});
+
+describe("the «Un moment, vă rog» wait", () => {
+  it("waits for a slow turn instead of speaking at once", async () => {
+    expect(STILL_WAITING_AFTER_MS).toBeGreaterThanOrEqual(2000);
+    expect(await settlesWithin(new Promise((r) => setTimeout(r, 5)), 200)).toBe(true);
+    expect(await settlesWithin(new Promise((r) => setTimeout(r, 300)), 20)).toBe(false);
+    expect(await settlesWithin(Promise.reject(new Error("x")), 50)).toBe(true);
+    expect(await settlesWithin(new Promise(() => undefined), 0)).toBe(false);
   });
 });
