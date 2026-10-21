@@ -9,7 +9,7 @@
 | Vendor | Service | Data reaching it | PHI? | Region / notes |
 |---|---|---|---|---|
 | Supabase | Postgres + Storage | Full tier1 + tier2 databases, audio recordings, exports | **Yes — primary store** | EU project (PRD § stack). RLS + role separation enforced in-DB. |
-| Vercel | App hosting | All request traffic incl. PHI in transit through server functions | Yes (transit) | EU function regions preferred; no PHI at rest. |
+| Vercel | App hosting | All request traffic incl. PHI in transit through server functions | Yes (transit) | EU function regions preferred; no PHI at rest. Vercel's DPA (§13.1) puts primary processing in the US (SCCs); DPA covers Pro/Enterprise plans only. |
 | Clerk | Auth & orgs | Staff identity (names, emails), patient portal identities (email/phone) | Identity only, no clinical | Patient portal accounts added in Phase 4 (TASK-059). |
 | Anthropic | LLM API | (a) redacted transcripts (extraction, summaries); (b) patient-authored reception messages; (c) ⚠️ **Phase 9: treating-physician-own-patient clinical context, un-redacted** — per `docs/decisions/assistant-phi-and-persona.md` | (a/b) minimized; (c) **Yes** | Zero-data-retention org config REQUIRED before (c) is enabled for real practices. |
 | Twilio | WhatsApp + Voice | Patient phone numbers, message bodies (may contain patient-written health info), call audio transit | Yes (patient-authored) | BAA-equivalent DPA; media streams transit only. |

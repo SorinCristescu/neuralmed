@@ -22,7 +22,7 @@ export const SUBPROCESSORS: Subprocessor[] = [
   {
     name: "Vercel",
     purpose: { ro: "Găzduirea aplicației și a site-ului", en: "Hosting of the application and website" },
-    location: { ro: "UE (procesare) — companie SUA, clauze contractuale standard", en: "EU (processing) — US company, standard contractual clauses" },
+    location: { ro: "SUA — clauze contractuale standard", en: "US — standard contractual clauses" },
   },
   {
     name: "Clerk",
