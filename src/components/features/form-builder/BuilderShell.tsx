@@ -1,5 +1,7 @@
 "use client";
 
+import dynamic from "next/dynamic";
+
 import * as React from "react";
 import {
   DndContext,
@@ -15,7 +17,6 @@ import { Plus, X } from "lucide-react";
 
 import { Canvas } from "@/components/features/form-builder/Canvas";
 import { Palette } from "@/components/features/form-builder/Palette";
-import { PreviewPane } from "@/components/features/form-builder/PreviewPane";
 import { PropertyPanel } from "@/components/features/form-builder/PropertyPanel";
 import { PublishDialog } from "@/components/features/form-builder/PublishDialog";
 import { newField, PALETTE } from "@/features/forms/builder";
@@ -36,6 +37,13 @@ import {
 import { NMButton } from "@/components/nm/button";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+
+// The preview renders the form (FormRenderer + its zod value schema): loaded
+// when the Previzualizare tab is opened, not with the builder (TASK-080).
+const PreviewPane = dynamic(
+  () => import("@/components/features/form-builder/PreviewPane").then((m) => m.PreviewPane),
+  { ssr: false },
+);
 
 // Builder shell (TASK-018/019): palette → canvas dnd with debounced
 // autosave; selecting a row opens its property editor; the right rail

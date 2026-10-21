@@ -9,7 +9,7 @@ import {
   sendPushToMembers,
 } from "@/features/notifications/server/push";
 import { filterMembersWantingPush } from "@/features/notifications/server/prefs";
-import { mergePrefs } from "@/features/notifications/types";
+import { mergePrefs } from "@/features/notifications/prefs-schema";
 import { db1 } from "@/lib/db/tier1/client";
 import {
   members,

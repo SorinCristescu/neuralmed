@@ -67,6 +67,8 @@ async function seed() {
     practiceId: practice.id,
     realPhone: "+40212000000",
     twilioNumber: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
+    // Patient messages leave from the WhatsApp sender, never the voice number.
+    whatsappSenderId: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
     forwardingVerified: true,
     aiReceptionEnabled: true,
   });

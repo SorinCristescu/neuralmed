@@ -28,6 +28,9 @@ export default defineConfig({
   test: {
     // e2e specs share the live-DB harness (mocked Twilio + mocked model).
     include: ["tests/isolation/**/*.test.ts", "tests/e2e/**/*.spec.ts"],
+    // The reference data real databases get from scripts (ICD-10,
+    // specialties, terminology): CI's postgres has only the migrations.
+    globalSetup: ["./tests/helpers/reference-data.ts"],
     env: loadEnvLocal(),
     testTimeout: 30_000,
     // DB tests share tables — no parallel files.

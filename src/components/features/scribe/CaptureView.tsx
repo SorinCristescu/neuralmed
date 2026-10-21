@@ -21,7 +21,6 @@ import {
   VISIT_RECORDINGS_BUCKET,
   type ChunkMime,
 } from "@/lib/capture/recorder";
-import { storageBrowser } from "@/lib/storage/browser";
 import { dispatchScribeRecording } from "@/features/assistant/wake/coordinator";
 import { NMButton } from "@/components/nm/button";
 import {
@@ -82,6 +81,9 @@ async function uploadWithRetry(
         if (res.error.code === "GONE") throw new UploadAbort(res.error.message);
         lastError = res.error.message;
       } else {
+        // Loaded on the first upload, not with the page: the Supabase client
+        // is ~50 KB gzip that only recording needs (bundle budget, TASK-080).
+        const { storageBrowser } = await import("@/lib/storage/browser");
         const { error } = await storageBrowser()
           .storage.from(VISIT_RECORDINGS_BUCKET)
           .uploadToSignedUrl(res.data.path, res.data.token, blob, {

@@ -1,10 +1,22 @@
 import { randomUUID } from "node:crypto";
 
-import { describe, expect, it } from "vitest";
+import { inArray } from "drizzle-orm";
+import { afterAll, describe, expect, it } from "vitest";
 
 import { listClients } from "@/features/platform/server/clients";
 import { db1 } from "@/lib/db/tier1/client";
 import { members, practices } from "@/lib/db/tier1/schema";
+
+// Platform lists show real cabinets only (src/features/platform/realPractices.ts:
+// a Clerk-issued id is "org_" + 27 alphanumerics), so the fixtures carry ids of
+// that shape — and are deleted afterwards, since such rows look real.
+const clerkShapedOrgId = () =>
+  `org_${(randomUUID() + randomUUID()).replace(/-/g, "").slice(0, 27)}`;
+const created: string[] = [];
+
+afterAll(async () => {
+  if (created.length) await db1.delete(practices).where(inArray(practices.id, created));
+});
 
 // Regression: the member count on Platform → Clienți silently read 0 for
 // every practice.
@@ -24,11 +36,12 @@ describe("listClients member count", () => {
     const [practice] = await db1
       .insert(practices)
       .values({
-        clerkOrgId: `org_clients_${suffix}`,
+        clerkOrgId: clerkShapedOrgId(),
         name: `Cabinet Count ${suffix}`,
         specialty: "cardiologie",
       })
       .returning({ id: practices.id });
+    created.push(practice.id);
 
     // Two members here, and one on a DIFFERENT practice — so a query that
     // ignored the correlation would show 3 and fail just as loudly as one
@@ -51,11 +64,12 @@ describe("listClients member count", () => {
     const [other] = await db1
       .insert(practices)
       .values({
-        clerkOrgId: `org_clients_other_${suffix}`,
+        clerkOrgId: clerkShapedOrgId(),
         name: `Cabinet Other ${suffix}`,
         specialty: "cardiologie",
       })
       .returning({ id: practices.id });
+    created.push(other.id);
     await db1.insert(members).values({
       practiceId: other.id,
       clerkUserId: `user_${randomUUID().slice(0, 12)}`,

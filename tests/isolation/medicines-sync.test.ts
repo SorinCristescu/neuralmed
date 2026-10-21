@@ -37,8 +37,6 @@ const V1: AnmdmrFixtureRow[] = [
     form: "comprimate",
     concentration: "5 mg",
     atc: "C09AA05",
-    status: "autorizat",
-    rcpUrl: `https://anm.ro/_/_RCP/RCP_${cim("001")}_2026.pdf`,
   },
   {
     cim: cim("002"),
@@ -46,13 +44,11 @@ const V1: AnmdmrFixtureRow[] = [
     dci: "testoprilum",
     form: "capsule",
     concentration: "10 mg",
-    status: "autorizat",
   },
   {
     cim: cim("003"),
     name: `Vanish ${RUN}`,
     dci: "evanescum",
-    status: "autorizat",
   },
 ];
 
@@ -98,8 +94,10 @@ describe("ANMDMR sync pipeline", () => {
       cim_code: cim("001"),
       commercial_name: `Testazol ${RUN}`,
       dci: "testazolum",
-      app_status: "autorizat",
-      rcp_url: `https://anm.ro/_/_RCP/RCP_${cim("001")}_2026.pdf`,
+      // The nomenclator has no status or RCP column: both stay null from
+      // the Excel import (RCP links come from the scraper).
+      app_status: null,
+      rcp_url: null,
       active: true,
     });
   });
@@ -124,7 +122,6 @@ describe("ANMDMR sync pipeline", () => {
     const newRow: AnmdmrFixtureRow = {
       cim: cim("004"),
       name: `Ghost ${RUN}`,
-      status: "autorizat",
     };
     const bytes = await buildAnmdmrXlsx([...V1, newRow], mutated);
     const result = await runMedicinesSync("anmdmr", deps(bytes));

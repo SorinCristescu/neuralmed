@@ -240,7 +240,7 @@ describe("seedDemoCabinet", () => {
         .where(eq(appointments.practiceId, c.practiceId));
       expect(appts[0].n).toBeGreaterThan(100);
       const patients = await q<{ n: number }>(c, "reception", sql`select count(*)::int as n from tier2.patients`);
-      expect(patients[0].n).toBe(20 + AGENDA_TOTAL);
+      expect(patients[0].n).toBe(DEMO_PROFILES.length + AGENDA_TOTAL);
       const notes = await q<{ n: number }>(c, "reception", sql`select count(*)::int as n from tier2.notes`);
       expect(notes[0].n).toBe(0);
       const labs = await q<{ n: number }>(c, "reception", sql`select count(*)::int as n from tier2.lab_results`);
@@ -298,7 +298,7 @@ describe("seedDemoCabinet", () => {
     await seedDemoCabinet({ ...cab, today: FIXED_TODAY });
     const c: Cabinet = { ...cab, today: FIXED_TODAY, ms: 0 };
     const mine = await q<{ cnp: string }>(c, "owner", sql`select cnp from tier2.patients`);
-    expect(mine).toHaveLength(20 + AGENDA_TOTAL);
+    expect(mine).toHaveLength(DEMO_PROFILES.length + AGENDA_TOTAL);
     const first = new Set((await q<{ cnp: string }>(cabinets[0], "owner", sql`select cnp from tier2.patients`)).map((r) => r.cnp));
     expect(mine.some((r) => first.has(r.cnp))).toBe(false);
   });

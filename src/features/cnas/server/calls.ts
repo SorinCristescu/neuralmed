@@ -7,7 +7,7 @@ import {
   createAndDispatchJob,
   type AuthenticatedDevice,
 } from "@/features/agent/server/core";
-import { cnasDetailsSchema } from "@/features/cnas/details";
+import { cnasDetailsSchema } from "@/features/cnas/details-schema";
 import { isPhysician } from "@/lib/auth/capabilities";
 import type { PracticeContext } from "@/lib/auth/context";
 import {

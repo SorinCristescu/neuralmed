@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { eq, sql } from "drizzle-orm";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
 import {
   abortVisitForContext,
@@ -25,6 +25,17 @@ import {
 import { runWithPracticeContext } from "@/lib/db/session";
 import { storageAdmin } from "@/lib/storage/client";
 import { VISIT_RECORDINGS_BUCKET } from "@/lib/capture/recorder";
+
+// Real Supabase Storage when it is configured (local runs with .env.local);
+// an in-memory store with the same calls where it is not (CI). The app code
+// and this test share the same `storageAdmin`, so the chunk ledger, abort and
+// switch-to-manual are exercised either way.
+vi.mock("@/lib/storage/client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/storage/client")>();
+  if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SECRET_KEY) return actual;
+  const { memoryStorage } = await import("../helpers/memory-storage");
+  return { ...actual, storageAdmin: memoryStorage() };
+});
 
 // TASK-033 verification (live DB): the consent gate blocks capture without
 // an active audio_recording consent, and the visit snapshots the note

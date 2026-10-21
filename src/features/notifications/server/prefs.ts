@@ -4,9 +4,9 @@ import { eq, inArray } from "drizzle-orm";
 
 import { db1 } from "@/lib/db/tier1/client";
 import { notificationPrefs } from "@/lib/db/tier1/schema";
+import { mergePrefs } from "@/features/notifications/prefs-schema";
 import {
   DEFAULT_PREFS,
-  mergePrefs,
   type NotificationPrefs,
   type NotificationType,
 } from "@/features/notifications/types";

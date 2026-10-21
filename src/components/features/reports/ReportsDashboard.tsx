@@ -10,15 +10,31 @@ import {
 } from "@/components/nm/tabs";
 import { getReportsSeries, type ReportsSeries } from "@/features/reports/server/actions";
 import { FilterBar, type Filters } from "./FilterBar";
-import {
-  AreaChartInteractive,
-  BarChartInteractive,
-  BreakdownBars,
-  CHART_COLORS,
-  fillGaps,
-  int,
-  ron,
-} from "./charts";
+import dynamic from "next/dynamic";
+
+import { fillGaps, int, ron } from "./charts/format";
+import { CHART_COLORS } from "./charts/palette";
+import type { AreaChartInteractive as AreaChartType } from "./charts/AreaChartInteractive";
+import type { BarChartInteractive as BarChartType } from "./charts/BarChartInteractive";
+import type { BreakdownBars as BreakdownBarsType } from "./charts/BreakdownBars";
+
+// recharts is ~110 KB gzip: the charts load after the page, not with it
+// (bundle budget, TASK-080). They draw from client-fetched series anyway.
+function ChartLoading() {
+  return <div className="h-[250px] w-full animate-pulse bg-surface-card" aria-hidden />;
+}
+const AreaChartInteractive = dynamic(
+  () => import("./charts/AreaChartInteractive").then((m) => m.AreaChartInteractive),
+  { ssr: false, loading: ChartLoading },
+) as typeof AreaChartType;
+const BarChartInteractive = dynamic(
+  () => import("./charts/BarChartInteractive").then((m) => m.BarChartInteractive),
+  { ssr: false, loading: ChartLoading },
+) as typeof BarChartType;
+const BreakdownBars = dynamic(
+  () => import("./charts/BreakdownBars").then((m) => m.BreakdownBars),
+  { ssr: false, loading: ChartLoading },
+) as typeof BreakdownBarsType;
 
 // /reports — four tabs over one filter bar. Series come from one server
 // action; every chart is a reusable component from ./charts.

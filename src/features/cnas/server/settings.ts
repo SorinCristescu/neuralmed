@@ -3,7 +3,8 @@
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { cnasDetailsSchema, type CnasDetails } from "@/features/cnas/details";
+import { type CnasDetails } from "@/features/cnas/details";
+import { cnasDetailsSchema } from "@/features/cnas/details-schema";
 import { canManage } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";

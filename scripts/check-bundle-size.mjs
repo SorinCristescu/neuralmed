@@ -23,7 +23,9 @@ import { gzipSync } from "node:zlib";
 import { join } from "node:path";
 
 const TARGET_KB = 250;
-const CEILING_KB = 520;
+// 520 → 460 (2026-10-21): Supabase, zod and recharts moved out of the first
+// load (patients/[id] 597 → 419 KB); the heaviest route is now ~440 KB.
+const CEILING_KB = 460;
 
 const NEXT_DIR = ".next";
 

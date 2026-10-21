@@ -1,4 +1,3 @@
-import { z } from "zod";
 
 import type { TaskSource } from "@/features/tasks/server/tasks";
 
@@ -90,29 +89,14 @@ export const NON_DISABLEABLE_IN_APP: NotificationType[] = [
   "red_flag_response",
 ];
 
-const channelsSchema = z.object({
-  inApp: z.boolean(),
-  push: z.boolean(),
-  spoken: z.boolean(),
-});
-
-// leadMinutes: how far ahead "următorul pacient" starts showing up.
-const apptSchema = channelsSchema.extend({
-  leadMinutes: z.number().int().min(1).max(120),
-});
-
-// Audible reminder. Unlike everything above this is NOT per type: it is one
-// switch over "is anything still open", so a doctor cannot end up with seven
-// different chimes competing for the same ear.
-const soundSchema = z.object({
-  enabled: z.boolean(),
-  // How often the reminder repeats while something is still open.
-  intervalMinutes: z.number().int().min(1).max(120),
-});
-
-export type Channels = z.infer<typeof channelsSchema>;
-export type ApptChannels = z.infer<typeof apptSchema>;
-export type SoundPrefs = z.infer<typeof soundSchema>;
+// Plain types: this module is imported by client components, so it must not
+// pull zod into the browser bundle (TASK-080). The zod schemas that sanitize
+// stored prefs live in prefs-schema.ts and are checked against these types.
+export type Channels = { inApp: boolean; push: boolean; spoken: boolean };
+// leadMinutes: how far ahead "următorul pacient" starts showing up (1–120).
+export type ApptChannels = Channels & { leadMinutes: number };
+// Audible reminder: one member-wide switch over "is anything still open".
+export type SoundPrefs = { enabled: boolean; intervalMinutes: number };
 
 // Every key is a notification type EXCEPT `sound`, which is member-wide.
 export type NotificationPrefs = Record<
@@ -149,40 +133,6 @@ export const DEFAULT_PREFS: NotificationPrefs = {
   // an update would be a support ticket, not a feature — this is opt-in.
   sound: { enabled: false, intervalMinutes: 15 },
 };
-
-// THE sanitizer. Deliberately used on BOTH sides of the DB:
-//
-//   reading — a blob written before a notification type existed falls back per
-//             key, so a new type needs no backfill and a corrupt blob cannot
-//             throw on a page load;
-//   writing — saveNotificationPrefs stores mergePrefs(input), so a client that
-//             posts urgency_triage.inApp=false, or a junk leadMinutes, is
-//             corrected rather than trusted.
-//
-// One function in both directions is what makes the safety invariant
-// unbypassable: there is no code path that persists or returns prefs without
-// passing through here.
-export function mergePrefs(raw: unknown): NotificationPrefs {
-  const stored = (
-    raw && typeof raw === "object" ? raw : {}
-  ) as Record<string, unknown>;
-
-  const types = {} as Record<NotificationType, Channels | ApptChannels>;
-  for (const type of NOTIFICATION_TYPES) {
-    const schema = type === "appointment_upcoming" ? apptSchema : channelsSchema;
-    const parsed = schema.safeParse(stored[type]);
-    types[type] = parsed.success ? parsed.data : DEFAULT_PREFS[type];
-  }
-
-  const sound = soundSchema.safeParse(stored.sound);
-  const prefs = {
-    ...types,
-    sound: sound.success ? sound.data : DEFAULT_PREFS.sound,
-  } as NotificationPrefs;
-
-  for (const type of NON_DISABLEABLE_IN_APP) prefs[type].inApp = true;
-  return prefs;
-}
 
 // Upcoming-appointment window. Pure so the boundaries are testable without a
 // database: strictly after `now` (an appointment already under way is not

@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 // tier1.practices.cnas_details (0002). The practice's CNAS contract data.
 // Older rows hold only { contractNumber, cui }; every newer key defaults, so
 // they still parse.
@@ -14,21 +12,13 @@ export const CNAS_CONTRACT_TYPES = [
   { value: "stomatologie", label: "Stomatologie" },
 ] as const;
 
-export const cnasDetailsSchema = z.object({
-  cui: z
-    .string()
-    .trim()
-    .max(20)
-    .regex(/^(RO)?\d{2,10}$|^$/i, "CUI-ul are 2–10 cifre, opțional cu prefixul RO.")
-    .default(""),
-  // County health insurance house code, e.g. "CJ", "B" (CASMB), "AOPSNAJ".
-  casCode: z.string().trim().toUpperCase().max(10).default(""),
-  contractNumber: z.string().trim().max(60).default(""),
-  contractType: z
-    .enum(CNAS_CONTRACT_TYPES.map((t) => t.value) as [string, ...string[]])
-    .or(z.literal(""))
-    .default(""),
-  environment: z.enum(["test", "prod"]).default("test"),
-});
-
-export type CnasDetails = z.infer<typeof cnasDetailsSchema>;
+// The stored shape. The zod schema that parses it lives in details-schema.ts:
+// this module is imported by client components, so it must stay zod-free
+// (bundle budget, TASK-080).
+export type CnasDetails = {
+  cui: string;
+  casCode: string;
+  contractNumber: string;
+  contractType: string;
+  environment: "test" | "prod";
+};

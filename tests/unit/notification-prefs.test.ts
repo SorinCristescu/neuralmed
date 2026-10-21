@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  DEFAULT_PREFS,
-  isUpcoming,
-  mergePrefs,
-} from "../../src/features/notifications/types";
+import { mergePrefs } from "../../src/features/notifications/prefs-schema";
+import { DEFAULT_PREFS, isUpcoming } from "../../src/features/notifications/types";
 
 // mergePrefs runs on BOTH sides of the database — every read and every write
 // passes through it (features/notifications/server/prefs.ts). These tests pin

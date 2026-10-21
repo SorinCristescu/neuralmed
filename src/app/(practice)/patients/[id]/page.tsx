@@ -13,7 +13,7 @@ import {
   TreatmentsPanel,
 } from "@/components/features/patients/ClinicalPanels";
 import { getMedicalRecordForContext } from "@/features/patients/server/medical-record";
-import { IssueDocumentDialog } from "@/components/features/documents/IssueDocumentDialog";
+import { IssueDocumentDialog } from "@/components/features/documents/LazyIssueDocumentDialog";
 import { NMButton } from "@/components/nm/button";
 import { IssuedDocumentsPanel } from "@/components/features/documents/IssuedDocumentsPanel";
 import { DeclarationReview } from "@/components/features/patients/DeclarationReview";

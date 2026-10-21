@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithPracticeContext } from "@/lib/db/session";
@@ -94,6 +94,16 @@ async function seedVisit(
   });
   return { ctx, visitId, practiceId: practice.id };
 }
+
+// Fixture medicine for an empty nomenclator (CI). Removed afterwards so the
+// medicines sync tests never see it.
+const FIXTURE_CIM = "W99SCRIBEMANUAL";
+afterAll(async () => {
+  // The confirmed line also counted it and put it on the practice formulary.
+  await db1.execute(sql`DELETE FROM tier1.practice_formulary WHERE cim_code = ${FIXTURE_CIM}`);
+  await db1.execute(sql`DELETE FROM tier1.medicine_prescription_stats WHERE cim_code = ${FIXTURE_CIM}`);
+  await db1.execute(sql`DELETE FROM tier1.medicines WHERE cim_code = ${FIXTURE_CIM}`);
+});
 
 describe("scribe manual note", () => {
   it("writes an immutable note from a valid form and flips status to manual", async () => {
@@ -203,9 +213,19 @@ describe("scribe manual note", () => {
     const [icd] = (await db1.execute(sql`
       select code, label_ro from tier1.icd10_codes limit 1
     `)) as unknown as { code: string; label_ro: string }[];
-    const [med] = (await db1.execute(sql`
+    // Medicines are reference data loaded by the ANMDMR sync, not by the
+    // migrations: on CI's empty database this test brings its own.
+    let [med] = (await db1.execute(sql`
       select cim_code, commercial_name from tier1.medicines where active = true limit 1
     `)) as unknown as { cim_code: string; commercial_name: string }[];
+    if (!med) {
+      [med] = (await db1.execute(sql`
+        insert into tier1.medicines (cim_code, commercial_name, dci, active)
+        values (${FIXTURE_CIM}, 'Preparat test scribe-manual', 'TESTUM', true)
+        on conflict (cim_code) do update set active = true
+        returning cim_code, commercial_name
+      `)) as unknown as { cim_code: string; commercial_name: string }[];
+    }
 
     const { ctx, visitId } = await seedVisit("in_progress", CODED_SCHEMA);
     const result = await manualNoteForContext(ctx, {

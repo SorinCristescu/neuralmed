@@ -243,12 +243,14 @@ describe("WhatsApp reception e2e (Flow 3, mocked Twilio + mocked model)", () => 
           slots: { physicianId: string; startsAt: string; visitTypeId: string }[];
         };
         const earliest = result.slots[0];
+        // The model only STAGES; the calendar is written once the patient
+        // says "da" to the read-back (stage → read back → explicit yes).
         return assistantMsg(
           [
             {
               type: "tool_use",
               id: "t2",
-              name: "book",
+              name: "stage_booking",
               input: {
                 visitTypeId: earliest.visitTypeId,
                 physicianId: earliest.physicianId,
@@ -260,10 +262,9 @@ describe("WhatsApp reception e2e (Flow 3, mocked Twilio + mocked model)", () => 
           "tool_use",
         );
       }
-      return assistantMsg(
-        [{ type: "text", text: "V-am programat. Pe curând!" }],
-        "end_turn",
-      );
+      // Read the staged summary back, as the prompt requires.
+      const staged = lastToolResult(params) as { summary: string };
+      return assistantMsg([{ type: "text", text: staged.summary }], "end_turn");
     });
 
     const params = inbound(
@@ -275,7 +276,21 @@ describe("WhatsApp reception e2e (Flow 3, mocked Twilio + mocked model)", () => 
     expect(res.status).toBe(200);
     const xml = await res.text();
     expect(res.headers.get("Content-Type")).toBe("text/xml");
-    expect(xml).toContain("V-am programat. Pe curând!");
+    expect(xml).toContain("Confirmați?");
+
+    // Staged only: nothing in the calendar before the patient's "da".
+    const before = (await db1.execute(sql`
+      select id from tier1.appointments where practice_id = ${clinic.practiceId}
+    `)) as unknown as unknown[];
+    expect(before).toHaveLength(0);
+
+    // The explicit yes commits the exact staged action — deterministically,
+    // without another model call.
+    const callsAtYes = runClaudeMock.mock.calls.length;
+    const yes = inbound(clinic.receptionPhone, patient, "Da");
+    const yesRes = await POST(signedPost(yes));
+    expect(await yesRes.text()).toContain("Confirmat.");
+    expect(runClaudeMock.mock.calls.length).toBe(callsAtYes);
 
     // Real appointment row, whatsapp provenance.
     const appts = (await db1.execute(sql`
@@ -294,7 +309,7 @@ describe("WhatsApp reception e2e (Flow 3, mocked Twilio + mocked model)", () => 
     // Twilio redelivery of the SAME MessageSid: no second agent turn, no
     // second appointment, empty TwiML.
     const callsBefore = runClaudeMock.mock.calls.length;
-    const replay = await POST(signedPost(params));
+    const replay = await POST(signedPost(yes));
     expect(await replay.text()).not.toContain("<Message>");
     expect(runClaudeMock.mock.calls.length).toBe(callsBefore);
     const after = (await db1.execute(sql`

@@ -4,7 +4,8 @@ import * as React from "react";
 import { Lock, Plus, Trash2 } from "lucide-react";
 
 import { suggestKey, uniqueKey } from "@/features/forms/builder";
-import { FIELD_KEY_PATTERN, type FormField } from "@/features/forms/schema";
+import { FIELD_KEY_PATTERN } from "@/features/forms/field-constants";
+import type { FormField } from "@/features/forms/schema";
 import {
   isCatalogueTarget,
   recordTargetLabel,

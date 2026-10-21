@@ -37,7 +37,6 @@ const med = (n: string, over: Partial<AnmdmrFixtureRow> = {}): AnmdmrFixtureRow 
   cim: cim(n),
   name: `Ano ${RUN} ${n}`,
   dci: "anodinum",
-  status: "autorizat",
   ...over,
 });
 

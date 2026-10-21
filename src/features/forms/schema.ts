@@ -14,30 +14,10 @@ import {
 // renderer trusts anything that passed it. SQL stores it opaquely (jsonb);
 // nothing below the app layer re-checks shape.
 
-// snake_case, starts with a letter; stable across versions once published.
-export const FIELD_KEY_PATTERN = /^[a-z][a-z0-9_]*$/;
-
-export const FIELD_TYPES = [
-  "text",
-  "textarea",
-  "number",
-  "scale",
-  "checkbox",
-  "select",
-  "multiselect",
-  "date",
-  "section",
-] as const;
-
-// A field carrying one of these has behaviour attached to the TYPE, resolved
-// per surface by src/features/forms/safety-types.ts. Adding a value here does
-// NOT make it renderable — a type with no policy renders as explicitly refused
-// rather than silently degrading to its base input (audit S-2).
-//
-// `red_flag` is retained so stored schemas that already carry it keep
-// validating, but it has no policy and is no longer offered in the builder:
-// the escalation it promised was never implemented (audit W0-1, restored in W7).
-export const SAFETY_TYPES = ["icd10", "medication", "allergy", "red_flag"] as const;
+// The plain constants live in field-constants.ts so client components can use
+// them without bundling zod (TASK-080); re-exported here for existing imports.
+import { FIELD_KEY_PATTERN, FIELD_TYPES, SAFETY_TYPES } from "@/features/forms/field-constants";
+export { FIELD_KEY_PATTERN, FIELD_TYPES, SAFETY_TYPES };
 
 // Field types whose UI/extraction need an options list.
 const OPTION_TYPES = new Set(["select", "multiselect", "scale"]);
