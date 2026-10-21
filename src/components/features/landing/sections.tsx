@@ -9,6 +9,7 @@ import {
   PaperDiagram,
   ScribeDiagram,
 } from "./diagrams";
+import { MARKETING_PLANS } from "../marketing/plans";
 import { useLandingLang } from "./lang-store";
 import { ArrowLink, Bi, DiagramFrame, SectionChip, Stat } from "./primitives";
 import { NARRATOR, type NarratedSectionId } from "./voice-lines";
@@ -538,26 +539,17 @@ export function PricingSection() {
           />
         </h2>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] border border-[#3d3b3b]">
-          <PriceCard
-            tier="Starter"
-            price="€149"
-            blurbRo="Cabinet individual. Scrib + recepție, locul medicului titular inclus."
-            blurbEn="Solo practice. Scribe + reception, owner seat included."
-          />
-          <PriceCard
-            tier="Professional"
-            price="€349"
-            featured
-            blurbRo="Nivelul obișnuinței zilnice. Recall complet + raportare CNAS."
-            blurbEn="The daily-habit tier. Full recall loop + CNAS reporting."
-          />
-          <PriceCard
-            tier="Premium"
-            price="€599"
-            last
-            blurbRo="Clinici cu mai mulți medici. Toate modulele, suport prioritar."
-            blurbEn="Multi-doctor clinics. Every module, priority support."
-          />
+          {MARKETING_PLANS.map((plan, i) => (
+            <PriceCard
+              key={plan.tier}
+              tier={plan.name}
+              price={`€${plan.monthlyEur}`}
+              featured={plan.tier === "professional"}
+              last={i === MARKETING_PLANS.length - 1}
+              blurbRo={plan.blurb.ro}
+              blurbEn={plan.blurb.en}
+            />
+          ))}
         </div>
         <p
           data-rv

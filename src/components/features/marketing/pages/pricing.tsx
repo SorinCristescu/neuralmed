@@ -1,9 +1,8 @@
 "use client";
 
-import * as React from "react";
-
 import { ArrowLink, Bi } from "@/components/features/landing/primitives";
 import { MotionRoot } from "../motion";
+import { MARKETING_PLANS, TRIAL_DAYS, type MarketingPlan } from "../plans";
 import {
   BODY,
   CAPTION,
@@ -15,121 +14,60 @@ import {
   SMALL,
 } from "../primitives";
 
-// Pricing: monthly/annual toggle, three tiers (middle featured), enterprise
-// strip, full comparison, FAQ. Prices are placeholders until billing plan
-// keys are final.
+// Pricing: the three billing plans (middle featured), extra-physician strip,
+// full comparison, FAQ. Plan facts come from ../plans, which a unit test keeps
+// in line with billing. Monthly only: billing has no annual plan.
 
-const TIERS = [
-  {
-    key: "start",
-    name: "Start",
-    monthly: 149,
-    ideal: { ro: "Cabinet individual, un medic.", en: "Solo practice, one doctor." },
-    blurb: { ro: "Recepția și Scrib AI, pentru a pleca acasă la timp.", en: "Reception and Scrib AI, to leave on time." },
-    features: [
-      { ro: "1 medic inclus", en: "1 doctor included" },
-      { ro: "Recepție WhatsApp + telefon", en: "WhatsApp + phone reception" },
-      { ro: "Scrib AI — 200 consultații/lună", en: "Scrib AI — 200 visits/month" },
-      { ro: "Asistent virtual (text)", en: "Virtual assistant (text)" },
-      { ro: "Fișa pacientului + documente", en: "Patient record + documents" },
-      { ro: "Suport pe email", en: "Email support" },
-    ],
-    cta: { href: "/sign-up", label: { ro: "Începe gratuit", en: "Start free" } },
-  },
-  {
-    key: "cabinet",
-    name: "Cabinet",
-    monthly: 349,
-    featured: true,
-    ideal: { ro: "Cabinete cu 2–5 medici.", en: "Practices with 2–5 doctors." },
-    blurb: { ro: "Toată platforma, inclusiv raportarea și recall-ul pacienților cronici.", en: "The whole platform, including reporting and chronic-patient recall." },
-    features: [
-      { ro: "3 medici incluși (+€49/medic)", en: "3 doctors included (+€49/doctor)" },
-      { ro: "Tot din Start", en: "Everything in Start" },
-      { ro: "Scrib AI — nelimitat", en: "Scrib AI — unlimited" },
-      { ro: "Asistent virtual cu voce", en: "Virtual assistant with voice" },
-      { ro: "Raportare CNAS + facturare", en: "CNAS reporting + invoicing" },
-      { ro: "Kiosk + formulare pe link", en: "Kiosk + form links" },
-    ],
-    cta: { href: "/sign-up", label: { ro: "Începe gratuit", en: "Start free" } },
-  },
-  {
-    key: "clinica",
-    name: "Clinică",
-    monthly: 599,
-    ideal: { ro: "Clinici cu mai multe specialități.", en: "Multi-specialty clinics." },
-    blurb: { ro: "Mai mulți medici, mai multe numere, roluri de recepție și manager.", en: "More doctors, more numbers, reception and manager roles." },
-    features: [
-      { ro: "8 medici incluși (+€39/medic)", en: "8 doctors included (+€39/doctor)" },
-      { ro: "Tot din Cabinet", en: "Everything in Cabinet" },
-      { ro: "Numere de telefon multiple", en: "Multiple phone numbers" },
-      { ro: "Roluri: recepție, manager, medic", en: "Roles: reception, manager, doctor" },
-      { ro: "Audit și export de date", en: "Audit and data export" },
-      { ro: "Suport prioritar + onboarding", en: "Priority support + onboarding" },
-    ],
-    cta: { href: "/contact#demo", label: { ro: "Vorbește cu noi", en: "Talk to us" } },
-  },
-];
+const FEATURED = "professional";
 
-const ANNUAL_DISCOUNT = 0.2;
-
-function PriceCard({
-  tier,
-  annual,
-}: {
-  tier: (typeof TIERS)[number];
-  annual: boolean;
-}) {
-  const price = annual ? Math.round(tier.monthly * (1 - ANNUAL_DISCOUNT)) : tier.monthly;
+function PriceCard({ plan }: { plan: MarketingPlan }) {
+  const featured = plan.tier === FEATURED;
   return (
     <div
       data-rv
       className={`relative flex flex-col bg-(--lp-surface) p-8 ${
-        tier.featured ? "border-2 border-(--lp-primary)" : "border border-(--lp-hairline)"
+        featured ? "border-2 border-(--lp-primary)" : "border border-(--lp-hairline)"
       }`}
     >
-      {tier.featured && (
+      {featured && (
         <span className="absolute -top-3 left-8 bg-(--lp-primary) px-2 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-white">
-          <Bi ro="Cel mai ales" en="Most popular" />
+          <Bi ro="Cu Scrib AI" en="With Scrib AI" />
         </span>
       )}
-      <div className={CAPTION}>{tier.name}</div>
+      <div className={CAPTION}>{plan.name}</div>
       <div className="mt-3 font-sans text-5xl font-semibold tracking-[-0.02em] text-(--lp-ink)">
-        €{price}
+        €{plan.monthlyEur}
         <span className="text-base font-normal text-(--lp-faint)">
           <Bi ro=" /lună" en=" /mo" />
         </span>
       </div>
       <p className={`${SMALL} mt-1 text-(--lp-muted)`}>
-        {annual ? (
-          <Bi ro="facturat anual" en="billed annually" />
-        ) : (
-          <Bi ro="facturat lunar, fără contract" en="billed monthly, no contract" />
-        )}
+        <Bi ro="facturat lunar, fără contract" en="billed monthly, no contract" />
       </p>
       <p className={`${SMALL} mt-5 font-semibold text-(--lp-ink)`}>
-        <Bi {...tier.ideal} />
+        <Bi {...plan.ideal} />
       </p>
       <p className={`${SMALL} mt-1 mb-6 text-(--lp-soft)`}>
-        <Bi {...tier.blurb} />
+        <Bi {...plan.blurb} />
       </p>
       <ul className="mb-8 grid gap-2.5 font-mono text-[13px] text-(--lp-ink)">
-        {tier.features.map((f, i) => (
+        {plan.features.map((f, i) => (
           <li key={i} className="flex items-start gap-2.5">
             <span className="mt-1.5 h-2 w-2 shrink-0 bg-(--lp-primary)" />
             <Bi {...f} />
           </li>
         ))}
       </ul>
-      <ArrowLink href={tier.cta.href} variant={tier.featured ? "primary" : "ghost"} block className="mt-auto h-12">
-        <Bi {...tier.cta.label} />
+      <ArrowLink href="/sign-up" variant={featured ? "primary" : "ghost"} block className="mt-auto h-12">
+        <Bi ro={`Începeți cu ${TRIAL_DAYS} zile gratuite`} en={`Start with ${TRIAL_DAYS} free days`} />
       </ArrowLink>
     </div>
   );
 }
 
+const everywhere = MARKETING_PLANS.map(() => true);
+
 export function PricingPage() {
-  const [annual, setAnnual] = React.useState(true);
   return (
     <MotionRoot>
       <PageHero
@@ -137,35 +75,15 @@ export function PricingPage() {
         chip={{ number: "01", ro: "Prețuri", en: "Pricing" }}
         title={{ ro: "Mai puțin decât o zi de recepție pe lună.", en: "Less than one day of front-desk pay per month." }}
         lead={{
-          ro: "Un preț pe cabinet, transparent, fără costuri ascunse. 14 zile gratuit, pe orice plan, fără card.",
-          en: "One price per practice, transparent, no hidden costs. 14 days free, on any plan, no card.",
+          ro: `Un abonament lunar pe cabinet, fără contract, cu locul medicului titular inclus. Primele ${TRIAL_DAYS} zile sunt gratuite, pe orice plan.`,
+          en: `One monthly subscription per practice, no contract, owner-physician seat included. The first ${TRIAL_DAYS} days are free, on any plan.`,
         }}
-        ctas={
-          <div className="flex items-center gap-3 border border-(--lp-line) p-1 font-mono text-xs uppercase tracking-[0.04em]">
-            {[
-              { v: false, ro: "Lunar", en: "Monthly" },
-              { v: true, ro: "Anual −20%", en: "Annual −20%" },
-            ].map((o) => (
-              <button
-                key={String(o.v)}
-                type="button"
-                onClick={() => setAnnual(o.v)}
-                aria-pressed={annual === o.v}
-                className={`cursor-pointer px-4 py-2 transition-colors ${
-                  annual === o.v ? "bg-ink text-white" : "text-(--lp-ink) hover:bg-(--lp-panel)"
-                }`}
-              >
-                <Bi ro={o.ro} en={o.en} />
-              </button>
-            ))}
-          </div>
-        }
       />
 
       <Section className="pt-0">
         <div className="grid gap-6 md:grid-cols-3">
-          {TIERS.map((t) => (
-            <PriceCard key={t.key} tier={t} annual={annual} />
+          {MARKETING_PLANS.map((p) => (
+            <PriceCard key={p.tier} plan={p} />
           ))}
         </div>
         <div
@@ -174,24 +92,21 @@ export function PricingPage() {
         >
           <div>
             <div className={CAPTION}>
-              <Bi ro="Rețea / Enterprise" en="Network / Enterprise" />
+              <Bi ro="Mai mulți medici" en="More physicians" />
             </div>
             <p className={`${BODY} mt-2 max-w-150 text-(--lp-ink)`}>
               <Bi
-                ro="Mai multe locații, integrare cu sistemul existent, SLA și contract de prelucrare personalizat. Ofertă în 48 de ore."
-                en="Multiple sites, integration with your existing system, SLA and a custom data-processing agreement. Quote within 48 hours."
+                ro="Fiecare medic în plus are propriul loc în abonament, la tariful planului ales. Asistenții, recepționerii și administratorii nu se plătesc separat."
+                en="Each additional physician has their own seat in the subscription, at the chosen plan's rate. Assistants, receptionists and administrators are not billed separately."
               />
             </p>
           </div>
           <ArrowLink href="/contact#demo" className="h-12 px-6">
-            <Bi ro="Contactează-ne" en="Contact us" />
+            <Bi ro="Cereți o ofertă" en="Ask for a quote" />
           </ArrowLink>
         </div>
         <p data-rv className={`${CAPTION} mt-6 normal-case`}>
-          <Bi
-            ro="Prețurile sunt fără TVA. Medicii suplimentari se adaugă oricând, proporțional cu zilele rămase din lună."
-            en="Prices exclude VAT. Extra doctors can be added any time, prorated for the remaining days of the month."
-          />
+          <Bi ro="Prețurile sunt fără TVA." en="Prices exclude VAT." />
         </p>
       </Section>
 
@@ -201,43 +116,42 @@ export function PricingPage() {
         className="bg-(--lp-panel)"
       >
         <ComparisonTable
-          tiers={["Start", "Cabinet", "Clinică"]}
+          tiers={MARKETING_PLANS.map((p) => p.name)}
           groups={[
             {
               title: { ro: "Cabinet", en: "Practice" },
               rows: [
-                { label: { ro: "Medici incluși", en: "Doctors included" }, cells: [{ ro: "1", en: "1" }, { ro: "3", en: "3" }, { ro: "8", en: "8" }] },
-                { label: { ro: "Medic suplimentar", en: "Extra doctor" }, cells: [false, { ro: "€49/lună", en: "€49/mo" }, { ro: "€39/lună", en: "€39/mo" }] },
-                { label: { ro: "Roluri recepție / manager", en: "Reception / manager roles" }, cells: [false, true, true] },
-                { label: { ro: "Locații multiple", en: "Multiple sites" }, cells: [false, false, true] },
+                { label: { ro: "Locul medicului titular", en: "Owner-physician seat" }, cells: [{ ro: "Inclus", en: "Included" }, { ro: "Inclus", en: "Included" }, { ro: "Inclus", en: "Included" }] },
+                { label: { ro: "Medici în plus", en: "Additional physicians" }, cells: [{ ro: "Loc per medic", en: "Seat per physician" }, { ro: "Loc per medic", en: "Seat per physician" }, { ro: "Loc per medic", en: "Seat per physician" }] },
+                { label: { ro: "Roluri: medic, asistent, recepționer, administrator", en: "Roles: physician, assistant, receptionist, administrator" }, cells: everywhere },
               ],
             },
             {
-              title: { ro: "Recepție", en: "Reception" },
+              title: { ro: "Programări și recepție", en: "Scheduling and reception" },
               rows: [
-                { label: { ro: "WhatsApp + telefon 24/7", en: "WhatsApp + phone 24/7" }, cells: [true, true, true] },
-                { label: { ro: "Numere de telefon", en: "Phone numbers" }, cells: [{ ro: "1", en: "1" }, { ro: "1", en: "1" }, { ro: "Multiple", en: "Multiple" }] },
-                { label: { ro: "Remindere și follow-up", en: "Reminders and follow-up" }, cells: [true, true, true] },
-                { label: { ro: "Recall pacienți cronici", en: "Chronic-patient recall" }, cells: [false, true, true] },
-                { label: { ro: "Kiosk + formulare pe link", en: "Kiosk + form links" }, cells: [false, true, true] },
+                { label: { ro: "Calendar și programări", en: "Calendar and appointments" }, cells: everywhere },
+                { label: { ro: "Recepție pe WhatsApp, cu remindere", en: "WhatsApp reception, with reminders" }, cells: everywhere },
+                { label: { ro: "Tabletă la recepție, formulare pe link", en: "Reception tablet, form links" }, cells: everywhere },
+                { label: { ro: "Recepția AI la telefon", en: "AI phone reception" }, cells: MARKETING_PLANS.map((p) => p.includesPhone) },
+                { label: { ro: "Redirecționarea apelurilor", en: "Call forwarding" }, cells: MARKETING_PLANS.map((p) => p.includesPhone) },
               ],
             },
             {
-              title: { ro: "Scrib AI și asistent", en: "Scrib AI and assistant" },
+              title: { ro: "Activitate clinică", en: "Clinical work" },
               rows: [
-                { label: { ro: "Consultații Scrib / lună", en: "Scrib visits / month" }, cells: [{ ro: "200", en: "200" }, { ro: "Nelimitat", en: "Unlimited" }, { ro: "Nelimitat", en: "Unlimited" }] },
-                { label: { ro: "Import documente (analize PDF)", en: "Document import (lab PDFs)" }, cells: [true, true, true] },
-                { label: { ro: "Asistent virtual — text", en: "Virtual assistant — text" }, cells: [true, true, true] },
-                { label: { ro: "Asistent virtual — voce", en: "Virtual assistant — voice" }, cells: [false, true, true] },
+                { label: { ro: "Fișa pacientului, analize, documente", en: "Patient record, labs, documents" }, cells: everywhere },
+                { label: { ro: "Formularele cabinetului", en: "The practice's own forms" }, cells: everywhere },
+                { label: { ro: "Scrib AI", en: "Scrib AI" }, cells: MARKETING_PLANS.map((p) => p.includesScribe) },
+                { label: { ro: "Asistentul virtual al medicului", en: "The physician's virtual assistant" }, cells: everywhere },
               ],
             },
             {
-              title: { ro: "Raportare și date", en: "Reporting and data" },
+              title: { ro: "Administrativ", en: "Administration" },
               rows: [
-                { label: { ro: "Raportare CNAS / SIUI", en: "CNAS / SIUI reporting" }, cells: [false, true, true] },
-                { label: { ro: "Facturare", en: "Invoicing" }, cells: [false, true, true] },
-                { label: { ro: "Audit și export", en: "Audit and export" }, cells: [false, false, true] },
-                { label: { ro: "Suport", en: "Support" }, cells: [{ ro: "Email", en: "Email" }, { ro: "Email + chat", en: "Email + chat" }, { ro: "Prioritar", en: "Priority" }] },
+                { label: { ro: "Mesaje de follow-up după vizită", en: "Follow-up messages after a visit" }, cells: everywhere },
+                { label: { ro: "Facturi pentru pacienți", en: "Patient invoices" }, cells: everywhere },
+                { label: { ro: "Rapoarte", en: "Reports" }, cells: everywhere },
+                { label: { ro: "Raportare SIUI către CNAS", en: "SIUI reporting to CNAS" }, cells: [{ ro: "În lucru", en: "In progress" }, { ro: "În lucru", en: "In progress" }, { ro: "În lucru", en: "In progress" }] },
               ],
             },
           ]}
@@ -247,11 +161,11 @@ export function PricingPage() {
       <Section chip={{ number: "03", ro: "Inclus peste tot", en: "Included everywhere" }} title={{ ro: "Toate planurile includ", en: "All plans include" }}>
         <ul className="grid gap-3 font-mono text-[13px] text-(--lp-ink) md:grid-cols-2 lg:grid-cols-4">
           {[
-            ["14 zile gratuit, fără card", "14 days free, no card"],
+            [`${TRIAL_DAYS} zile gratuite la început`, `${TRIAL_DAYS} free days to start`],
             ["Date stocate în UE, criptate", "Data stored in the EU, encrypted"],
-            ["Consimțământ GDPR per pacient", "GDPR consent per patient"],
-            ["Migrarea pacienților existenți", "Migration of existing patients"],
-            ["Română și engleză", "Romanian and English"],
+            ["Consimțământ înregistrat per pacient", "Consent recorded per patient"],
+            ["Interfață în limba română", "Interface in Romanian"],
+            ["Documentație în aplicație", "In-app documentation"],
             ["Actualizări incluse", "Updates included"],
             ["Anulare oricând, din cont", "Cancel any time, from your account"],
             ["Fără costuri de instalare", "No setup fees"],
@@ -267,19 +181,52 @@ export function PricingPage() {
       <Section chip={{ number: "04", ro: "Întrebări", en: "Questions" }} title={{ ro: "Întrebări despre facturare", en: "Billing questions" }} className="bg-(--lp-panel)">
         <FAQ
           items={[
-            { q: { ro: "Cum funcționează proba de 14 zile?", en: "How does the 14-day trial work?" }, a: { ro: "Creezi contul, inviți medicii, folosești totul. La final alegi planul — sau nu; nu cerem card înainte.", en: "Create the account, invite the doctors, use everything. At the end you pick a plan — or not; we don't ask for a card first." } },
-            { q: { ro: "Prețurile includ TVA?", en: "Do prices include VAT?" }, a: { ro: "Nu. Prețurile afișate sunt fără TVA; factura se emite pe cabinet/clinică, cu TVA aplicat conform legii.", en: "No. Displayed prices exclude VAT; the invoice is issued to the practice/clinic, with VAT applied as required by law." } },
-            { q: { ro: "Pot schimba planul mai târziu?", en: "Can I change plans later?" }, a: { ro: "Oricând, din cont. Trecerea la un plan superior e imediată; trecerea la unul inferior intră în vigoare la următoarea factură.", en: "Any time, from your account. Upgrades are immediate; downgrades take effect at the next invoice." } },
-            { q: { ro: "Ce se întâmplă cu datele dacă anulez?", en: "What happens to the data if I cancel?" }, a: { ro: "Le exporți în formate standard, apoi le ștergem la cerere sau după 90 de zile. Fără reținere ostatică.", en: "You export them in standard formats, then we delete them on request or after 90 days. No data hostage." } },
-            { q: { ro: "Cum se plătește?", en: "How do I pay?" }, a: { ro: "Card sau transfer bancar, cu factură automată. Planurile anuale se pot plăti și prin ordin de plată.", en: "Card or bank transfer, with an automatic invoice. Annual plans can also be paid by purchase order." } },
+            {
+              q: { ro: `Cum funcționează cele ${TRIAL_DAYS} zile gratuite?`, en: `How do the ${TRIAL_DAYS} free days work?` },
+              a: {
+                ro: `Alegeți planul și introduceți cardul la ultimul pas al configurării cabinetului. Primele ${TRIAL_DAYS} zile sunt gratuite, iar prima plată se face automat la final. Dacă anulați înainte, din cont, nu plătiți nimic.`,
+                en: `Pick a plan and enter your card at the last step of the practice setup. The first ${TRIAL_DAYS} days are free and the first payment is taken automatically at the end. Cancel before then, from your account, and you pay nothing.`,
+              },
+            },
+            {
+              q: { ro: "Prețurile includ TVA?", en: "Do prices include VAT?" },
+              a: {
+                ro: "Nu. Prețurile afișate sunt fără TVA. Factura se emite pe cabinet, cu TVA aplicat conform legii.",
+                en: "No. Displayed prices exclude VAT. The invoice is issued to the practice, with VAT applied as required by law.",
+              },
+            },
+            {
+              q: { ro: "Pot schimba planul mai târziu?", en: "Can I change plans later?" },
+              a: {
+                ro: "Da, din cont, în secțiunea Facturare. Scrib AI pornește din planul Professional, recepția AI la telefon din planul Premium.",
+                en: "Yes, from your account, under Billing. Scrib AI starts at Professional, the AI phone line at Premium.",
+              },
+            },
+            {
+              q: { ro: "Ce se întâmplă cu datele dacă anulez?", en: "What happens to the data if I cancel?" },
+              a: {
+                ro: "Contul trece în regim de citire: fișele și exporturile rămân disponibile, funcțiile AI se opresc. Fișele medicale nu se șterg, pentru că legea cere păstrarea lor.",
+                en: "The account becomes read-only: records and exports stay available, the AI features stop. Medical records are not deleted, because the law requires them to be kept.",
+              },
+            },
+            {
+              q: { ro: "Cum se plătește?", en: "How do I pay?" },
+              a: {
+                ro: "Cu cardul, lunar. Factura se emite automat.",
+                en: "By card, monthly. The invoice is issued automatically.",
+              },
+            },
           ]}
         />
       </Section>
 
       <CTABand
-        title={{ ro: "Nu ești sigur ce plan ți se potrivește?", en: "Not sure which plan fits?" }}
-        lead={{ ro: "Spune-ne câți medici aveți și cum arată o zi la recepție. Îți recomandăm planul în cinci minute.", en: "Tell us how many doctors you have and what a day at the front desk looks like. We recommend a plan in five minutes." }}
-        primary={{ href: "/contact#demo", label: { ro: "Vorbește cu noi", en: "Talk to us" } }}
+        title={{ ro: "Nu sunteți sigur ce plan vi se potrivește?", en: "Not sure which plan fits?" }}
+        lead={{
+          ro: "Spuneți-ne câți medici sunteți și cum arată o zi la recepție. Vă recomandăm planul într-o discuție scurtă.",
+          en: "Tell us how many physicians you are and what a day at the front desk looks like. We recommend a plan in a short call.",
+        }}
+        primary={{ href: "/contact#demo", label: { ro: "Vorbiți cu noi", en: "Talk to us" } }}
       />
     </MotionRoot>
   );

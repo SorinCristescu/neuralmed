@@ -21,6 +21,7 @@ import {
 import { ArrowLink, Bi, DiagramFrame } from "@/components/features/landing/primitives";
 import { PlatformDiagram } from "../diagrams";
 import { MotionRoot } from "../motion";
+import { MARKETING_PLANS } from "../plans";
 import {
   CAPTION,
   CTABand,
@@ -229,7 +230,7 @@ export function HomePage() {
         <FeatureGrid
           columns={4}
           items={[
-            { icon: <ShieldCheck />, title: { ro: "GDPR, nativ", en: "GDPR, native" }, body: { ro: "Consimțământ înregistrat per pacient, date stocate în UE, drept de ștergere onorat.", en: "Consent recorded per patient, data stored in the EU, right to erasure honoured." } },
+            { icon: <ShieldCheck />, title: { ro: "GDPR, nativ", en: "GDPR, native" }, body: { ro: "Consimțământ înregistrat per pacient, date stocate în UE, acces separat pe cabinet.", en: "Consent recorded per patient, data stored in the EU, access isolated per practice." } },
             { icon: <Lock />, title: { ro: "Nimic fără semnătură", en: "Nothing without a signature" }, body: { ro: "Niciun document nu intră în fișă și niciun mesaj nu pleacă fără confirmarea ta explicită.", en: "No document enters the record and no message leaves without your explicit confirmation." } },
             { icon: <FileCheck2 />, title: { ro: "Audit complet", en: "Full audit trail" }, body: { ro: "Cine a văzut, cine a schimbat, când. Pentru fiecare fișă și fiecare acțiune a asistentului.", en: "Who viewed, who changed, when. For every record and every assistant action." } },
             { icon: <CalendarCheck />, title: { ro: "Se prezintă ca asistent", en: "Introduces itself as an assistant" }, body: { ro: "Pacienții știu mereu că vorbesc cu un asistent automat. Urgențele ajung imediat la un om.", en: "Patients always know they are talking to an automated assistant. Emergencies reach a human at once." } },
@@ -251,19 +252,15 @@ export function HomePage() {
 
       <Section dark chip={{ number: "07", ro: "Prețuri", en: "Pricing" }} title={{ ro: "Mai puțin decât o zi de recepție pe lună.", en: "Less than one day of front-desk pay per month." }}>
         <div className="grid gap-px border border-[#3d3b3b] bg-[#3d3b3b] md:grid-cols-3">
-          {[
-            ["Start", "€149", { ro: "Cabinet individual", en: "Solo practice" }],
-            ["Cabinet", "€349", { ro: "Cel mai ales", en: "Most popular" }],
-            ["Clinică", "€599", { ro: "Mai mulți medici", en: "Multi-doctor" }],
-          ].map(([t, p, b], i) => (
-            <div key={i} data-rv className="bg-ink p-7">
-              <div className={CAPTION}>{t as string}</div>
+          {MARKETING_PLANS.map((plan) => (
+            <div key={plan.tier} data-rv className="bg-ink p-7">
+              <div className={CAPTION}>{plan.name}</div>
               <div className="mt-2 font-sans text-4xl font-semibold text-white">
-                {p as string}
+                €{plan.monthlyEur}
                 <span className="text-base font-normal text-(--lp-faint)"><Bi ro=" /lună" en=" /mo" /></span>
               </div>
               <p className={`${SMALL} mt-2 text-(--lp-faint)`}>
-                <Bi {...(b as { ro: string; en: string })} />
+                <Bi {...plan.short} />
               </p>
             </div>
           ))}
@@ -282,7 +279,7 @@ export function HomePage() {
             { q: { ro: "Cât durează până pornim?", en: "How long until we're up and running?" }, a: { ro: "Un cabinet individual pornește în aceeași zi: cont, număr de telefon/WhatsApp, formularele tale. Clinicile cu mai mulți medici — de obicei o săptămână, cu migrarea datelor.", en: "A solo practice starts the same day: account, phone/WhatsApp number, your forms. Multi-doctor clinics usually take a week, including data migration." } },
             { q: { ro: "Unde sunt stocate datele pacienților?", en: "Where is patient data stored?" }, a: { ro: "În Uniunea Europeană, criptate, cu acces separat pe cabinet. Audio-ul consultației nu se păstrează fără consimțământ explicit.", en: "In the European Union, encrypted, with per-practice isolation. Visit audio is not kept without explicit consent." } },
             { q: { ro: "Funcționează cu formularele pe care le folosim deja?", en: "Does it work with the forms we already use?" }, a: { ro: "Da. Îți încărcăm formularele existente — consimțăminte, anamneze, scrisori — și Scrib AI scrie direct pe ele.", en: "Yes. We load your existing forms — consents, intake, letters — and Scrib AI writes straight onto them." } },
-            { q: { ro: "Pot folosi doar un modul?", en: "Can I use just one module?" }, a: { ro: "Da. Multe cabinete pornesc cu Recepția sau cu Scrib AI și adaugă restul când simt nevoia.", en: "Yes. Many practices start with Reception or Scrib AI and add the rest when they feel the need." } },
+            { q: { ro: "Pot începe fără Scrib AI?", en: "Can I start without Scrib AI?" }, a: { ro: "Da. Planul Starter include programările, recepția pe WhatsApp, fișele și documentele. Treceți la Professional când doriți Scrib AI.", en: "Yes. The Starter plan includes appointments, WhatsApp reception, records and documents. Move to Professional when you want Scrib AI." } },
           ]}
         />
       </Section>
