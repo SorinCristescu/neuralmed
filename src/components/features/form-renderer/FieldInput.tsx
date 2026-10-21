@@ -71,12 +71,15 @@ function CheckRow({
   checked,
   disabled,
   onChange,
+  onBlur,
 }: {
   id: string;
   label: string;
   checked: boolean;
   disabled?: boolean;
   onChange: (checked: boolean) => void;
+  /** Marks the field touched, so its error can show before any submit. */
+  onBlur?: () => void;
 }) {
   return (
     <label
@@ -93,6 +96,7 @@ function CheckRow({
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
+        onBlur={onBlur}
       />
       <span aria-hidden className={cn(checkboxBox, checked && "border-primary bg-primary")}>
         {checked && <Check className="size-3.5 text-primary-foreground" />}
@@ -330,6 +334,7 @@ function BaseInput({
             checked={Boolean(rhf.value)}
             disabled={disabled}
             onChange={rhf.onChange}
+            onBlur={rhf.onBlur}
           />
         </NMField>
       );

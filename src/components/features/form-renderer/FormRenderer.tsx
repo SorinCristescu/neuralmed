@@ -70,11 +70,18 @@ export function FormRenderer({
     [schema, initialValues],
   );
 
+  // Patient surfaces (link, legacy intake, kiosk) keep the button off until
+  // every required field is filled: every field there lives in the form
+  // state. Cabinet surfaces may own fields outside it (renderField: ICD-10,
+  // medication pickers), so there the check stays on submit.
+  const gate = surface === "patient";
   const form = useForm<Record<string, unknown>>({
     resolver,
     defaultValues,
-    mode: "onBlur",
+    mode: gate ? "onChange" : "onBlur",
   });
+  const blocked = gate && !form.formState.isValid;
+  const hintId = `${idPrefix ?? "form"}-submit-hint`;
 
   return (
     <form
@@ -102,13 +109,20 @@ export function FormRenderer({
           />
         );
       })}
-      <div>
+      <div className="grid gap-2">
         <NMButton
           type="submit"
-          disabled={disabled || form.formState.isSubmitting}
+          className="w-fit"
+          disabled={disabled || form.formState.isSubmitting || blocked}
+          aria-describedby={blocked ? hintId : undefined}
         >
           {form.formState.isSubmitting ? "Se trimite…" : submitLabel}
         </NMButton>
+        {blocked && (
+          <p id={hintId} className="font-mono text-xs text-muted-foreground">
+            Completați câmpurile marcate cu * ca să continuați.
+          </p>
+        )}
       </div>
     </form>
   );
