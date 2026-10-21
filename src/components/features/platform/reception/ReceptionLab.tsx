@@ -58,7 +58,9 @@ export function ReceptionLab({
   const [callSource, setCallSource] = React.useState<"active" | "draft">("active");
   // New caller (fresh number) or the known test patient (Ion Test, with an
   // upcoming appointment): identification, "când am?", cancel, reschedule.
-  const [patient, setPatient] = React.useState<"new" | "known">("new");
+  const [patient, setPatient] = React.useState<"new" | "known" | "same">("new");
+  // The previous lab call's number, for "același număr" (kept after it ends).
+  const [lastPhone, setLastPhone] = React.useState<string | null>(null);
   // A transfer is "ringing" the colleague: the lab dials nobody, so the
   // tester decides what happened.
   const [transferring, setTransferring] = React.useState(false);
@@ -95,12 +97,17 @@ export function ReceptionLab({
     setBusy(true);
     try {
       if (call) await labEnd({ call });
-      const res = await labStart({ source, known: patient === "known" });
+      const res = await labStart({
+        source,
+        known: patient === "known",
+        samePhone: patient === "same" && lastPhone ? lastPhone : undefined,
+      });
       if (!res.ok) {
         notify.error(res.message);
         return;
       }
       setCall(res.call);
+      setLastPhone(res.call.phone);
       setCallSource(source);
       setSeq(0);
       setTurns([{ role: "agent", text: res.opening, spoken: res.spoken }]);
@@ -194,11 +201,14 @@ export function ReceptionLab({
             <select
               aria-label="Cine sună"
               value={patient}
-              onChange={(e) => setPatient(e.target.value as "new" | "known")}
+              onChange={(e) => setPatient(e.target.value as "new" | "known" | "same")}
               className="border border-border-muted bg-background px-1 py-0.5 text-[11px] normal-case"
             >
               <option value="new">pacient nou</option>
               <option value="known">pacient cunoscut</option>
+              <option value="same" disabled={!lastPhone}>
+                același număr ca apelul anterior
+              </option>
             </select>
           </label>
           <label className="flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">

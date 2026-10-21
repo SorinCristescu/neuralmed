@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { KNOWN_LAB_PHONE, isLabCall, knownPatientSlots, newLabCall } from "@/features/reception-lab/lab";
+import { KNOWN_LAB_PHONE, isLabCall, isLabPhone, knownPatientSlots, newLabCall } from "@/features/reception-lab/lab";
 import { formatAppTime } from "@/lib/datetime";
 
 describe("reception lab calls", () => {
@@ -31,5 +31,13 @@ describe("known lab patient", () => {
     const labels = slots.slice(0, 3).map((d) => formatAppTime(d, "EEEE HH:mm"));
     expect(labels).toEqual(["luni 11:00", "luni 12:00", "luni 14:00"]);
     expect(slots.every((d) => !["sâmbătă", "duminică"].includes(formatAppTime(d, "EEEE")))).toBe(true);
+  });
+});
+
+describe("same number as the previous lab call", () => {
+  it("accepts only lab-range numbers", () => {
+    expect(isLabPhone(newLabCall().phone)).toBe(true);
+    expect(isLabPhone("+40721111222")).toBe(false);
+    expect(isLabPhone(undefined)).toBe(false);
   });
 });

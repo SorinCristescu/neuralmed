@@ -7,6 +7,7 @@ import {
   KNOWN_LAB_NAME,
   KNOWN_LAB_PHONE,
   isLabCall,
+  isLabPhone,
   knownPatientSlots,
   newLabCall,
   type LabCall,
@@ -81,7 +82,7 @@ export type LabSource = "draft" | "active";
 const sourceSchema = z.enum(["draft", "active"]);
 
 export async function labStart(
-  input: { source: LabSource; known?: boolean } = { source: "active" },
+  input: { source: LabSource; known?: boolean; samePhone?: string } = { source: "active" },
 ): Promise<LabStart> {
   if (!(await requireReception())) return FORBIDDEN;
   const source = sourceSchema.safeParse(input?.source);
@@ -93,6 +94,12 @@ export async function labStart(
     const ready = await prepareKnownPatient(practiceId);
     if (!ready.ok) return ready;
     call = { callSid: call.callSid, phone: KNOWN_LAB_PHONE };
+  } else if (input.samePhone !== undefined) {
+    // "Același număr": a new call from the previous lab call's number, so the
+    // receptionist finds the record and appointments that call created —
+    // book, then call again to move or cancel. Lab range only.
+    if (!isLabPhone(input.samePhone)) return INVALID;
+    call = { callSid: call.callSid, phone: input.samePhone };
   }
   const config = await readReceptionConfig(source.data);
   const opened = await openVoiceCall({ practiceId, callSid: call.callSid, callerPhone: call.phone }, { config });

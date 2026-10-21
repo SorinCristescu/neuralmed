@@ -21,6 +21,11 @@ export function newLabCall(): LabCall {
   };
 }
 
+/** A phone from the lab's own range (never a real number). */
+export function isLabPhone(phone: unknown): phone is string {
+  return typeof phone === "string" && LAB_PHONE.test(phone);
+}
+
 /** Only lab-shaped calls are accepted back from the browser. */
 export function isLabCall(call: { callSid?: unknown; phone?: unknown }): call is LabCall {
   return (
