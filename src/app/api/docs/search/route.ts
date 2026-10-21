@@ -1,13 +1,7 @@
 import { createFromSource } from "fumadocs-core/search/server";
 
-import { DOCS_BASE_URL, source } from "@/lib/docs/source";
-import {
-  docsReader,
-  PLATFORM_DOCS_BASE_URL,
-  readableUrl,
-  rebaseUrl,
-  type DocsBase,
-} from "@/lib/docs/reader";
+import { source } from "@/lib/docs/source";
+import { docsReader, readableUrl } from "@/lib/docs/reader";
 
 // Documentație search (docs/plans/documentatie.md §7). Signed-in only, and the
 // results are cut to the pages the reader's tree shows: search must never
@@ -27,9 +21,7 @@ function plain(text: string): string {
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
-  const base: DocsBase =
-    params.get("base") === PLATFORM_DOCS_BASE_URL ? PLATFORM_DOCS_BASE_URL : DOCS_BASE_URL;
-  const reader = await docsReader(base);
+  const reader = await docsReader();
   if (!reader) return new Response("Unauthorized", { status: 401 });
 
   const query = params.get("query")?.trim() ?? "";
@@ -42,7 +34,6 @@ export async function GET(request: Request) {
       ...r,
       content: plain(r.content),
       breadcrumbs: r.breadcrumbs?.map(plain),
-      url: rebaseUrl(r.url, base),
     }));
   return Response.json(results);
 }

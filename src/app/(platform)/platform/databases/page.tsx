@@ -18,7 +18,8 @@ import { DemoRequestsTable } from "@/components/features/platform/DemoRequestsTa
 import { listPlatformTemplates } from "@/features/platform/server/formTemplates";
 import { listVoicesWithUsage } from "@/features/assistant/server/voiceStore";
 import { getPlatformContext } from "@/lib/auth/platform-context";
-import { NMTabs, NMTabsContent, NMTabsList, NMTabsTrigger } from "@/components/nm/tabs";
+import { NMTabsContent, NMTabsList, NMTabsTrigger } from "@/components/nm/tabs";
+import { TrailTabs } from "@/components/features/nav/TrailTabs";
 
 const LAB_SOURCE_LABEL: Record<string, string> = {
   synevo: "Synevo",
@@ -27,6 +28,16 @@ const LAB_SOURCE_LABEL: Record<string, string> = {
 
 export const metadata = { title: "Baze de date" };
 export const dynamic = "force-dynamic";
+
+// Tab labels, shared by the triggers and the top-bar breadcrumb.
+const TABS = {
+  formulare: "Formulare",
+  lab: "Lab",
+  medicamente: "Medicamente",
+  voci: "Voci",
+  newslettere: "Newslettere",
+  "cereri-demo": "Cereri demo",
+} as const;
 
 const OUTCOME_LABEL: Record<string, string> = {
   applied: "aplicat",
@@ -55,14 +66,13 @@ export default async function PlatformDatabasesPage() {
   return (
     <main className="flex h-screen flex-col overflow-hidden">
       <div className="flex min-h-0 flex-1 flex-col gap-4 p-8">
-        <NMTabs defaultValue="medicamente" className="min-h-0 flex-1">
+        <TrailTabs defaultValue="medicamente" labels={TABS} className="min-h-0 flex-1">
           <NMTabsList>
-            <NMTabsTrigger value="formulare">Formulare</NMTabsTrigger>
-            <NMTabsTrigger value="lab">Lab</NMTabsTrigger>
-            <NMTabsTrigger value="medicamente">Medicamente</NMTabsTrigger>
-            <NMTabsTrigger value="voci">Voci</NMTabsTrigger>
-            <NMTabsTrigger value="newslettere">Newslettere</NMTabsTrigger>
-            <NMTabsTrigger value="cereri-demo">Cereri demo</NMTabsTrigger>
+            {Object.entries(TABS).map(([value, label]) => (
+              <NMTabsTrigger key={value} value={value}>
+                {label}
+              </NMTabsTrigger>
+            ))}
           </NMTabsList>
 
           <NMTabsContent value="formulare" className="flex min-h-0 flex-1 flex-col">
@@ -146,7 +156,7 @@ export default async function PlatformDatabasesPage() {
           <NMTabsContent value="cereri-demo" className="flex min-h-0 flex-1 flex-col pt-4">
             <DemoRequestsTable rows={demoRequestList} />
           </NMTabsContent>
-        </NMTabs>
+        </TrailTabs>
       </div>
     </main>
   );

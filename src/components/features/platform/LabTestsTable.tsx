@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import { listLabTests, type LabTestRow } from "@/features/platform/server/databases";
+import { FilterSearch, FilterSelect } from "@/components/features/platform/TableFilters";
 import {
   NMDialog,
   NMDialogContent,
@@ -40,8 +41,8 @@ const prettyCat = (c: string | null) => (c ? c.replace(/-/g, " ") : "—");
 
 export function LabTestsTable() {
   const [q, setQ] = React.useState("");
-  const [source, setSource] = React.useState("");
-  const [category, setCategory] = React.useState("");
+  const [source, setSource] = React.useState("all");
+  const [category, setCategory] = React.useState("all");
   const [sort, setSort] = React.useState<Sort>("name");
   const [dir, setDir] = React.useState<"asc" | "desc">("asc");
   const [page, setPage] = React.useState(1);
@@ -56,8 +57,8 @@ export function LabTestsTable() {
       setLoading(true);
       void listLabTests({
         q,
-        source: source || undefined,
-        category: category || undefined,
+        source: source === "all" ? undefined : source,
+        category: category === "all" ? undefined : category,
         sort,
         dir,
         page,
@@ -93,44 +94,38 @@ export function LabTestsTable() {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <input
-          type="search"
+      {/* Same filter row as Cereri demo; sorting stays on the column heads.
+          "all" stands for no filter: a dropdown option cannot be empty. */}
+      <div className="grid shrink-0 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(2,minmax(0,1fr))_auto]">
+        <FilterSearch
+          id="lab-search"
+          placeholder="Analiză…"
           value={q}
-          onChange={(e) => onFilter(() => setQ(e.target.value))}
-          placeholder="Caută analiză…"
-          aria-label="Caută analiză"
-          className="h-9 w-full max-w-xs rounded-md border border-input bg-transparent px-3 text-sm"
+          onChange={(v) => onFilter(() => setQ(v))}
+          className="sm:col-span-2 lg:col-span-1"
         />
         {data.sources.length > 1 && (
-          <select
+          <FilterSelect
+            id="lab-source"
+            label="Sursă"
+            options={["all", ...data.sources]}
+            labels={{ all: "Toate sursele", ...Object.fromEntries(data.sources.map((s) => [s, s])) }}
             value={source}
-            aria-label="Filtrează după sursă"
-            onChange={(e) => onFilter(() => setSource(e.target.value))}
-            className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
-          >
-            <option value="">Toate sursele</option>
-            {data.sources.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
+            onChange={(v) => onFilter(() => setSource(v))}
+          />
         )}
-        <select
+        <FilterSelect
+          id="lab-category"
+          label="Categorie"
+          options={["all", ...data.categories]}
+          labels={{
+            all: "Toate categoriile",
+            ...Object.fromEntries(data.categories.map((c) => [c, prettyCat(c)])),
+          }}
           value={category}
-          aria-label="Filtrează după categorie"
-          onChange={(e) => onFilter(() => setCategory(e.target.value))}
-          className="h-9 max-w-[16rem] rounded-md border border-input bg-transparent px-2 text-sm"
-        >
-          <option value="">Toate categoriile</option>
-          {data.categories.map((c) => (
-            <option key={c} value={c}>
-              {prettyCat(c)}
-            </option>
-          ))}
-        </select>
-        <span className="ml-auto font-mono text-xs text-muted-foreground">
+          onChange={(v) => onFilter(() => setCategory(v))}
+        />
+        <span className="pb-2 font-mono text-xs text-muted-foreground lg:text-right">
           {loading ? "se încarcă…" : `${data.total} rezultate`}
         </span>
       </div>

@@ -61,7 +61,13 @@ export default clerkMiddleware(async (auth, req) => {
     return;
   }
   if (isPlatformRoute(req)) {
-    await auth.protect(); // signed-in only; staff role check lives in the layout
+    // Signed-in only; the staff check lives in the layout. Pending sessions
+    // count as signed in: platform staff are keyed on the user, not an org,
+    // and treating them as signed out bounced /start → /platform → /sign-in.
+    const { isAuthenticated, redirectToSignIn } = await auth({
+      treatPendingAsSignedOut: false,
+    });
+    if (!isAuthenticated) return redirectToSignIn();
     return; // skip the practice org-gate entirely
   }
   if (isPracticeRoute(req)) {

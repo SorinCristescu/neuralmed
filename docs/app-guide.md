@@ -304,13 +304,13 @@ A separate application at `/today` for running NeuralMed the business. **It neve
 |---|---|---|
 | **Azi** (`/today`) | all staff | KPI tiles + onboarding funnel across all client practices. |
 | **Clienți** (`/clients`, `/clients/[id]`) | sales, financial | Practice directory: onboarding state, tier, activity; client detail drill-down. |
-| **Utilizatori** (`/users`) | sales, marketer | Cross-practice user-account directory with URL-persisted filters. |
+| **Pacienți** (`/users`) | sales, marketer | Patients' portable accounts of real cabinets (appointment, invoice or portal link), with URL-persisted filters. |
 | **Baze de date** (`/platform/databases`) | superadmin | Reference-data ops: medicines (ANMDMR) and lab-test catalogues, manual resync triggers, and the **anomaly queue** (`…/anomalies`) with per-kind resolution guidance. Also the **Formulare** tab: the operator-managed default form-template catalogue — edit/publish starters (same validation as practice forms); marking one INACTIVE is a kill switch that removes it from every practice's starter list immediately. |
 | **Campanii** (`/platform/campaigns`) | marketer | GDPR-native B2B prospecting CRM: cabinet targets (CUI-validated, deduplicated), CSV import (CJAS/ONRC lists, `,` or `;`), pipeline board, per-target activity log (append-only — the database refuses edits/deletes), and the **opt-out registry** (stored as hashes, never raw contact data) which *blocks* outreach pipeline transitions for matching targets. **Demo bookings** from the public `/demo` page appear here. No automated outreach exists — contacting prospects is manual and logged. |
 | **Facturare** (`/platform/billing`) | financial | Read-only per-client subscription state (tier, status, grace, Stripe link-out). Mutations happen in the Stripe dashboard, deliberately. |
 | **Financiar** (`/platform/financial`) | financial | MRR/ARR roll-ups (labeled as at-list-price estimates), tier mix, churn events from the append-only billing-events log. |
 | **Rapoarte** (`/platform/reports`) | all staff | Cross-client trends fed by a nightly counts-only rollup (practices by onboarding state, confirmed-note volume). |
-| **Setări** (`/platform/settings`) | superadmin | Platform staff management: invite staff, assign the single role. Staff can enable **web push** for operational events: new practice signup, payment failed, new demo request. |
+| **Echipa** (`/platform/settings`) | superadmin | Platform staff management: invite staff, assign the single role. Staff can enable **web push** for operational events: new practice signup, payment failed, new demo request. |
 
 ---
 

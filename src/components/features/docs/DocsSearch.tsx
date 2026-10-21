@@ -18,13 +18,7 @@ type Result = {
   breadcrumbs?: string[];
 };
 
-export function DocsSearch({
-  basePath,
-  onNavigate,
-}: {
-  basePath: string;
-  onNavigate?: () => void;
-}) {
+export function DocsSearch({ onNavigate }: { onNavigate?: () => void }) {
   const router = useRouter();
   const [query, setQuery] = React.useState("");
   const [results, setResults] = React.useState<Result[] | null>(null);
@@ -39,7 +33,7 @@ export function DocsSearch({
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(
-          `/api/docs/search?query=${encodeURIComponent(q)}&base=${encodeURIComponent(basePath)}`,
+          `/api/docs/search?query=${encodeURIComponent(q)}`,
           { signal: controller.signal },
         );
         if (!res.ok) return;
@@ -53,7 +47,7 @@ export function DocsSearch({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, basePath]);
+  }, [query]);
 
   const go = (r: Result) => {
     setOpen(false);

@@ -4,7 +4,12 @@ import * as React from "react";
 
 import { updateDemoBookingStatus } from "@/features/platform/server/demoActions";
 import type { DemoBookingRow } from "@/features/platform/server/demo";
-import { formatDatesRo } from "@/features/platform/demoSchema";
+import {
+  DEMO_TYPE_GETS,
+  DEMO_TYPE_LABEL,
+  formatDatesRo,
+  formatSlots,
+} from "@/features/platform/demoSchema";
 import { notify } from "@/lib/toast";
 
 // Demo requests inbox (TASK-116) — shown on the campaigns page.
@@ -45,6 +50,9 @@ export function DemoBookingsList({ initial }: { initial: DemoBookingRow[] }) {
             <div className="grid gap-0.5">
               <p className="text-sm">
                 {r.practiceName} · {r.contactName}
+                <span className="ml-2 border border-primary px-1.5 py-0.5 font-mono text-[10px] uppercase text-primary">
+                  {DEMO_TYPE_LABEL[r.demoType]}
+                </span>
                 {r.linkedToCampaign && (
                   <span className="ml-2 font-mono text-[10px] uppercase text-muted-foreground">
                     în pipeline
@@ -54,8 +62,12 @@ export function DemoBookingsList({ initial }: { initial: DemoBookingRow[] }) {
               <p className="font-mono text-[11px] text-faint">
                 {r.email}
                 {r.phone ? ` · ${r.phone}` : ""}
-                {r.preferredDates.length ? ` · ${formatDatesRo(r.preferredDates)}` : ""} ·{" "}
+                {r.preferredDates.length ? ` · ${formatDatesRo(r.preferredDates)}` : ""}
+                {r.preferredSlots.length ? ` · ${formatSlots(r.preferredSlots)}` : ""} ·{" "}
                 {new Date(r.createdAt).toLocaleDateString("ro-RO")}
+              </p>
+              <p className="font-mono text-[11px] text-muted-foreground">
+                Primește: {DEMO_TYPE_GETS[r.demoType]}
               </p>
               {(r.address || r.city) && (
                 <p className="font-mono text-[11px] text-faint">

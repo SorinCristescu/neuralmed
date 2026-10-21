@@ -27,8 +27,12 @@ export type PlatformContext = {
 // Self-heals like getPracticeContext: an invite is created keyed by email
 // with a null clerk_user_id; on first sign-in we bind the id and activate the
 // row. Robust to Clerk webhook ordering.
+//
+// A pending session (signed in, Clerk's "choose organization" task not done)
+// counts as signed in: the platform does not use an org, so that task must not
+// lock staff out of it.
 export async function getPlatformContext(): Promise<PlatformContext | null> {
-  const { userId } = await auth();
+  const { userId } = await auth({ treatPendingAsSignedOut: false });
   if (!userId) return null;
 
   if (isSuperAdmin(userId)) {

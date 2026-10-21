@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
-  BookOpen,
   Building2,
   CreditCard,
   Database,
@@ -13,7 +12,7 @@ import {
   LineChart,
   Megaphone,
   type LucideIcon,
-  Settings,
+  UserCog,
   Users,
 } from "lucide-react";
 
@@ -35,13 +34,13 @@ type NavItem = {
 };
 
 // Platform HQ navigation, capability-scoped. Milestone 1 ships Azi / Clienți /
-// Utilizatori / Setări; later-milestone links (Campanii, Facturare, Financiar,
+// Pacienți / Echipa; later-milestone links (Campanii, Facturare, Financiar,
 // Rapoarte, Notificări, Programări) are added here as each
 // milestone lands — no empty pages scaffolded ahead of time.
 const PLATFORM_NAV: NavItem[] = [
   { href: "/platform/today", label: "Azi", icon: LayoutDashboard, show: () => true },
   { href: "/platform/clients", label: "Clienți", icon: Building2, show: (c) => c.clients },
-  { href: "/platform/users", label: "Utilizatori", icon: Users, show: (c) => c.users },
+  { href: "/platform/users", label: "Pacienți", icon: Users, show: (c) => c.users },
   { href: "/platform/databases", label: "Baze de date", icon: Database, show: (c) => c.databases },
   { href: "/platform/templates", label: "Șabloane", icon: FileStack, show: (c) => c.databases },
   { href: "/platform/campaigns", label: "Campanii", icon: Megaphone, show: (c) => c.campaigns },
@@ -50,12 +49,22 @@ const PLATFORM_NAV: NavItem[] = [
   { href: "/platform/reports", label: "Rapoarte", icon: BarChart3, show: () => true },
   {
     href: "/platform/settings",
-    label: "Setări",
-    icon: Settings,
+    label: "Echipa",
+    icon: UserCog,
     show: (c) => c.isSuperAdmin, // staff invites live here
   },
-  { href: "/platform/documentatie", label: "Documentație", icon: BookOpen, show: () => true },
 ];
+
+// Platform pages reached from elsewhere than this nav (the user card).
+const OTHER_PAGES = [{ href: "/platform/profile", label: "Profil" }];
+
+// The page a platform path belongs to: the top bar's section crumb.
+export function platformSection(pathname: string): { href: string; label: string } | null {
+  const item = [...PLATFORM_NAV, ...OTHER_PAGES].find(
+    (i) => pathname === i.href || pathname.startsWith(`${i.href}/`),
+  );
+  return item ? { href: item.href, label: item.label } : null;
+}
 
 export function PlatformSidebarNav({ caps }: { caps: PlatformCaps }) {
   const pathname = usePathname();

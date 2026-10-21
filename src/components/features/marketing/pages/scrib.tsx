@@ -158,7 +158,7 @@ export function ScribPage() {
       </Section>
 
       <CTABand
-        title={{ ro: "Adu un caz. Îl scriem împreună în 30 de minute.", en: "Bring a case. We write it together in 30 minutes." }}
+        title={{ ro: "Adu un caz. Îl scriem împreună, într-o oră.", en: "Bring a case. We write it together, in one hour." }}
         lead={{ ro: "Demo pe formularele tale, cu vocabularul specialității tale.", en: "A demo on your forms, with your specialty's vocabulary." }}
       />
     </MotionRoot>

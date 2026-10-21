@@ -1,5 +1,11 @@
 export type PlatformRole = "marketer" | "sales" | "financial";
 
+export const PLATFORM_ROLE_LABEL: Record<PlatformRole, string> = {
+  marketer: "Marketing",
+  sales: "Vânzări",
+  financial: "Financiar",
+};
+
 // superAdmin identity lives in an env allowlist, never in the DB. It is
 // not grantable from inside the app. Pure (env-only) so it stays testable
 // without the Clerk/DB imports platform-context.ts pulls in.

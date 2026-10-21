@@ -3,11 +3,7 @@
 import * as React from "react";
 import { Volume2 } from "lucide-react";
 
-import {
-  getPushPublicKey,
-  subscribeToPush,
-  unsubscribeFromPush,
-} from "@/features/notifications/server/actions";
+import { subscribeToPush, unsubscribeFromPush } from "@/features/notifications/server/actions";
 import { saveMyNotificationPrefs } from "@/features/notifications/server/prefsActions";
 import {
   NON_DISABLEABLE_IN_APP,
@@ -17,6 +13,7 @@ import {
   type NotificationPrefs,
   type NotificationType,
 } from "@/features/notifications/types";
+import { PushDeviceToggle, type PushEnrolment } from "@/components/features/notifications/PushDeviceToggle";
 import { NMButton } from "@/components/nm/button";
 import { NMInput, NMLabel } from "@/components/nm/input";
 import { NMSwitch } from "@/components/nm/switch";
@@ -34,122 +31,22 @@ import { notify } from "@/lib/toast";
 // They are related but not the same knob, which is why the copy says so: the
 // Push column is inert until at least one device is enrolled.
 
-function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
-  const padding = "=".repeat((4 - (base64.length % 4)) % 4);
-  const b64 = (base64 + padding).replace(/-/g, "+").replace(/_/g, "/");
-  const raw = atob(b64);
-  const out = new Uint8Array(new ArrayBuffer(raw.length));
-  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
-  return out;
-}
+// The practice audience: the subscription is recorded per member, and turning
+// it off here also cancels the browser's subscription (as before the toggle
+// was shared with the platform).
+const PRACTICE_PUSH: PushEnrolment = {
+  isEnrolled: async () => true,
+  enrol: subscribeToPush,
+  withdraw: (endpoint) => unsubscribeFromPush({ endpoint }),
+  releaseBrowser: true,
+};
 
 function PushToggle() {
-  const [state, setState] = React.useState<
-    "loading" | "unsupported" | "unavailable" | "on" | "off"
-  >("loading");
-  const [busy, setBusy] = React.useState(false);
-
-  React.useEffect(() => {
-    let live = true;
-    void (async () => {
-      if (
-        typeof window === "undefined" ||
-        !("serviceWorker" in navigator) ||
-        !("PushManager" in window)
-      ) {
-        if (live) setState("unsupported");
-        return;
-      }
-      const { key } = await getPushPublicKey();
-      if (!live) return;
-      if (!key) {
-        setState("unavailable"); // push not configured server-side
-        return;
-      }
-      const reg = await navigator.serviceWorker.getRegistration();
-      const sub = await reg?.pushManager.getSubscription();
-      if (live) setState(sub ? "on" : "off");
-    })();
-    return () => {
-      live = false;
-    };
-  }, []);
-
-  const enable = async () => {
-    setBusy(true);
-    try {
-      const { key } = await getPushPublicKey();
-      if (!key) return;
-      const reg = await navigator.serviceWorker.register("/sw.js");
-      await navigator.serviceWorker.ready;
-      const permission = await Notification.requestPermission();
-      if (permission !== "granted") {
-        notify.error("Permisiunea pentru notificări a fost refuzată.");
-        return;
-      }
-      const sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(key),
-      });
-      const json = sub.toJSON();
-      const res = await subscribeToPush({
-        endpoint: sub.endpoint,
-        p256dh: json.keys?.p256dh ?? "",
-        auth: json.keys?.auth ?? "",
-      });
-      if (res.ok) {
-        setState("on");
-        notify.success("Notificările sunt active pe acest dispozitiv.");
-      }
-    } catch {
-      notify.error("Notificările nu au putut fi activate.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const disable = async () => {
-    setBusy(true);
-    try {
-      const reg = await navigator.serviceWorker.getRegistration();
-      const sub = await reg?.pushManager.getSubscription();
-      if (sub) {
-        await unsubscribeFromPush({ endpoint: sub.endpoint });
-        await sub.unsubscribe();
-      }
-      setState("off");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (state === "loading" || state === "unsupported" || state === "unavailable") {
-    return null;
-  }
-
   return (
-    <section className="grid gap-3">
-      <div className="grid gap-1">
-        <NMLabel>Notificări push pe acest dispozitiv</NMLabel>
-        <p className="text-xs text-muted-foreground">
-          Alertele importante ajung pe acest dispozitiv chiar și când aplicația
-          este închisă. Conținutul rămâne minimal — niciun nume de pacient și
-          niciun detaliu clinic nu părăsesc aplicația.
-        </p>
-      </div>
-      <NMButton
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="w-fit"
-        disabled={busy}
-        onClick={state === "on" ? disable : enable}
-      >
-        {state === "on"
-          ? "Dezactivează pe acest dispozitiv"
-          : "Activează pe acest dispozitiv"}
-      </NMButton>
-    </section>
+    <PushDeviceToggle
+      enrolment={PRACTICE_PUSH}
+      description="Alertele importante ajung pe acest dispozitiv chiar și când aplicația este închisă. Conținutul rămâne minimal — niciun nume de pacient și niciun detaliu clinic nu părăsesc aplicația."
+    />
   );
 }
 

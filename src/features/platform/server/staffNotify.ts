@@ -1,6 +1,6 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import webpush from "web-push";
 
 import {
@@ -38,6 +38,34 @@ export async function saveStaffSubscription(
       set: { clerkUserId, p256dh: sub.p256dh, auth: sub.auth },
     });
   return { ok: true };
+}
+
+// Platform → Profil → Notificări: is THIS device enrolled for this staff
+// member, and the opt-out. Only the platform row goes: the browser keeps its
+// subscription, which the practice notifications may share.
+export async function hasStaffSubscription(clerkUserId: string, endpoint: string): Promise<boolean> {
+  const [row] = await db1
+    .select({ id: platformPushSubscriptions.id })
+    .from(platformPushSubscriptions)
+    .where(
+      and(
+        eq(platformPushSubscriptions.clerkUserId, clerkUserId),
+        eq(platformPushSubscriptions.endpoint, endpoint),
+      ),
+    )
+    .limit(1);
+  return !!row;
+}
+
+export async function deleteStaffSubscription(clerkUserId: string, endpoint: string): Promise<void> {
+  await db1
+    .delete(platformPushSubscriptions)
+    .where(
+      and(
+        eq(platformPushSubscriptions.clerkUserId, clerkUserId),
+        eq(platformPushSubscriptions.endpoint, endpoint),
+      ),
+    );
 }
 
 type StaffPushSender = (

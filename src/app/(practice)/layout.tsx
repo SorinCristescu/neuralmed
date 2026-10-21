@@ -16,6 +16,7 @@ import {
   isPhysician,
 } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
+import { isSuperAdmin } from "@/lib/auth/platform-capabilities";
 
 // Navigation is capability-driven, not role-driven, so a member who is both an
 // admin and a doctor sees the union of both. Capabilities come from the DB
@@ -31,7 +32,7 @@ export default async function PracticeLayout({
   children: React.ReactNode;
 }>) {
   // Pending sessions (org not chosen yet) are signed in — see src/proxy.ts.
-  const { isAuthenticated, redirectToSignIn, orgId } = await auth({
+  const { isAuthenticated, redirectToSignIn, orgId, userId } = await auth({
     treatPendingAsSignedOut: false,
   });
   if (!isAuthenticated) {
@@ -81,7 +82,7 @@ export default async function PracticeLayout({
             key={ctx.practiceId}
             className="flex h-svh min-w-0 flex-1 flex-col overflow-hidden"
           >
-            <Topbar />
+            <Topbar superAdmin={isSuperAdmin(userId)} />
             <ParafaMissingBanner ctx={ctx} />
             {children}
           </div>

@@ -180,7 +180,9 @@ describe("platform W5", () => {
       phone: null,
       address: null,
       city: "București",
+      demoType: "online",
       preferredDates: ["2099-01-05", "2099-01-06"],
+      preferredSlots: ["09-12"],
       message: null,
     });
 
@@ -191,8 +193,8 @@ describe("platform W5", () => {
     expect(mine?.preferredDates).toEqual(["2099-01-05", "2099-01-06"]);
 
     // Flood guard: 3 requests/day per email.
-    await createDemoBooking({ practiceName: name, contactName: "X", email, phone: null, address: null, city: null, preferredDates: [], message: null });
-    await createDemoBooking({ practiceName: name, contactName: "X", email, phone: null, address: null, city: null, preferredDates: [], message: null });
+    await createDemoBooking({ practiceName: name, contactName: "X", email, phone: null, address: null, city: null, demoType: "link", preferredDates: [], preferredSlots: [], message: null });
+    await createDemoBooking({ practiceName: name, contactName: "X", email, phone: null, address: null, city: null, demoType: "link", preferredDates: [], preferredSlots: [], message: null });
     expect(await demoFloodCheck(email)).toBe(false);
     expect(await demoFloodCheck(`altul-${email}`)).toBe(true);
   });

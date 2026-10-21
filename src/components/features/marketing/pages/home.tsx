@@ -289,7 +289,7 @@ export function HomePage() {
 
       <CTABand
         title={{ ro: "Vezi NeuralMed pe formularele cabinetului tău.", en: "See NeuralMed on your own practice forms." }}
-        lead={{ ro: "30 de minute, fără obligații. Îți arătăm recepția, scribul și asistentul pe un caz real de-al tău.", en: "30 minutes, no strings. We show you reception, the scribe and the assistant on one of your real cases." }}
+        lead={{ ro: "O oră, fără obligații. Îți arătăm recepția, scribul și asistentul pe un caz real de-al tău.", en: "One hour, no strings. We show you reception, the scribe and the assistant on one of your real cases." }}
       />
     </MotionRoot>
   );

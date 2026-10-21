@@ -350,6 +350,9 @@ export const demoRequests = tier1.table(
     address: varchar("address", { length: 300 }),
     city: varchar("city", { length: 80 }),
     preferredDates: date("preferred_dates").array().notNull().default(sql`'{}'::date[]`),
+    // 0092: link | online | onsite (DEMO_TYPES), hour slots for online.
+    demoType: varchar("demo_type", { length: 8 }).notNull().default("link"),
+    preferredSlots: text("preferred_slots").array().notNull().default(sql`'{}'::text[]`),
     message: varchar("message", { length: 2000 }),
     status: varchar("status", { length: 12 }).notNull().default("new"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

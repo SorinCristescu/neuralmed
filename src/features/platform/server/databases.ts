@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { desc, sql, type SQL } from "drizzle-orm";
+import { desc, eq, sql, type SQL } from "drizzle-orm";
+import { z } from "zod";
 
 import { platformCaps } from "@/lib/auth/platform-capabilities";
 import { getPlatformContext } from "@/lib/auth/platform-context";
@@ -314,6 +315,25 @@ export async function listNewsletters(): Promise<NewsletterRow[]> {
     })
     .from(newsletters)
     .orderBy(desc(newsletters.createdAt));
+}
+
+// Newslettere switch: manual opt-out (or undo) by the operator. Uses the same
+// unsubscribed_at marker as a real opt-out; re-subscribing on /contact still
+// clears it.
+const newsletterActiveSchema = z.object({ id: z.uuid(), active: z.boolean() });
+
+export async function setNewsletterActive(input: z.infer<typeof newsletterActiveSchema>) {
+  if (!(await hasDatabasesCap())) {
+    return { ok: false as const, message: "Acces doar pentru superadmin." };
+  }
+  const parsed = newsletterActiveSchema.safeParse(input);
+  if (!parsed.success) return { ok: false as const, message: "Date invalide." };
+  await db1
+    .update(newsletters)
+    .set({ unsubscribedAt: parsed.data.active ? null : new Date() })
+    .where(eq(newsletters.id, parsed.data.id));
+  revalidatePath("/platform/databases");
+  return { ok: true as const };
 }
 
 // Baze de date → Cereri demo: every request sent through the demo form on

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { ReportBreadcrumbTrail } from "@/components/features/nav/breadcrumb-tabs";
 import { ClientDetail } from "@/components/features/platform/ClientDetail";
 import { getClient } from "@/features/platform/server/clients";
 import { requirePlatformCap } from "@/lib/auth/platform-context";
@@ -18,6 +19,7 @@ export default async function ClientDetailPage({
 
   return (
     <main className="flex flex-1 flex-col overflow-y-auto">
+      <ReportBreadcrumbTrail labels={[data.practice.name]} />
       <div className="p-8">
         <ClientDetail data={data} />
       </div>

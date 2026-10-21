@@ -1,7 +1,7 @@
 import { StaffInvite } from "@/components/features/platform/StaffInvite";
 import { listStaff } from "@/features/platform/server/staff";
 
-export const metadata = { title: "Setări platformă" };
+export const metadata = { title: "Echipa platformei" };
 
 // superAdmin-only surface: platform staff management. listStaff() itself
 // enforces the super-admin gate; a non-superAdmin staffer who navigates here

@@ -57,3 +57,14 @@ export function useReportBreadcrumbTrail(
     return () => setTrail?.([]);
   }, [key, setTrail]);
 }
+
+// Server pages cannot call the hook: they render this instead, e.g. a record
+// page reporting the record's name.
+export function ReportBreadcrumbTrail({
+  labels,
+}: {
+  labels: (string | null | undefined)[];
+}) {
+  useReportBreadcrumbTrail(...labels);
+  return null;
+}

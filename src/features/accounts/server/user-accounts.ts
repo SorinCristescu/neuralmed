@@ -1,7 +1,8 @@
 import "server-only";
 
-import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 
+import { realPracticeIdsSql } from "@/features/platform/realPractices";
 import { db1 } from "@/lib/db/tier1/client";
 import { userAccounts } from "@/lib/db/tier1/schema";
 
@@ -42,10 +43,25 @@ export type ListUserAccountsInput = {
   sort?: "name" | "recent";
 };
 
+// Platform → Pacienți lists the accounts of real cabinets' patients
+// only. tier1 cannot see which cabinet created a patient (tier2), so an
+// account belongs to a cabinet through what tier1 does hold: an appointment,
+// an invoice or a portal link there. Test fixtures stay in the table.
+// ${userAccounts} renders "tier1"."user_accounts", so the outer columns
+// cannot be captured by the subqueries' own patient_ref / id.
+const ofRealCabinet = sql`(
+  exists (select 1 from tier1.appointments a
+          where a.patient_ref = ${userAccounts}."patient_ref" and a.practice_id in ${realPracticeIdsSql})
+  or exists (select 1 from tier1.invoices i
+             where i.patient_ref = ${userAccounts}."patient_ref" and i.practice_id in ${realPracticeIdsSql})
+  or exists (select 1 from tier1.user_account_links l
+             where l.account_id = ${userAccounts}."id" and l.practice_id in ${realPracticeIdsSql})
+)`;
+
 export async function listUserAccounts(
   input: ListUserAccountsInput = {},
 ): Promise<UserAccountRow[]> {
-  const filters = [];
+  const filters: (SQL | undefined)[] = [ofRealCabinet];
   if (input.status) filters.push(eq(userAccounts.status, input.status));
   if (input.q) {
     const term = `%${input.q}%`;
@@ -69,7 +85,7 @@ export async function listUserAccounts(
       createdAt: userAccounts.createdAt,
     })
     .from(userAccounts)
-    .where(filters.length ? and(...filters) : undefined)
+    .where(and(...filters))
     .orderBy(
       input.sort === "name"
         ? asc(userAccounts.fullName)

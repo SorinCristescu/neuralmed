@@ -13,36 +13,28 @@ import { DocsTree } from "./DocsTree";
 // Below lg the column folds into a "Cuprins" sheet so the article keeps the
 // width.
 
-function Column({
-  tree,
-  basePath,
-  onNavigate,
-}: {
-  tree: PageTree.Root;
-  basePath: string;
-  onNavigate?: () => void;
-}) {
+function Column({ tree, onNavigate }: { tree: PageTree.Root; onNavigate?: () => void }) {
   return (
     <div className="grid gap-4">
       <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
         <BookOpen aria-hidden className="size-3.5" />
         Documentație
       </p>
-      <DocsSearch basePath={basePath} onNavigate={onNavigate} />
+      <DocsSearch onNavigate={onNavigate} />
       <DocsTree tree={tree} onNavigate={onNavigate} />
     </div>
   );
 }
 
-export function DocsSidebar({ tree, basePath }: { tree: PageTree.Root; basePath: string }) {
+export function DocsSidebar({ tree }: { tree: PageTree.Root }) {
   return (
     <aside className="hidden w-72 shrink-0 overflow-y-auto border-r border-border-muted px-3 py-6 lg:block">
-      <Column tree={tree} basePath={basePath} />
+      <Column tree={tree} />
     </aside>
   );
 }
 
-export function DocsMobileNav({ tree, basePath }: { tree: PageTree.Root; basePath: string }) {
+export function DocsMobileNav({ tree }: { tree: PageTree.Root }) {
   const [open, setOpen] = React.useState(false);
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -57,7 +49,7 @@ export function DocsMobileNav({ tree, basePath }: { tree: PageTree.Root; basePat
       </SheetTrigger>
       <SheetContent side="left" className="w-80 overflow-y-auto rounded-none px-3 py-6 shadow-none">
         <SheetTitle className="sr-only">Cuprinsul documentației</SheetTitle>
-        <Column tree={tree} basePath={basePath} onNavigate={() => setOpen(false)} />
+        <Column tree={tree} onNavigate={() => setOpen(false)} />
       </SheetContent>
     </Sheet>
   );

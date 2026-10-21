@@ -12,10 +12,12 @@ import {
 } from "@/features/platform/server/demo";
 import {
   CITIES,
+  DEMO_SLOTS,
+  DEMO_TYPES,
+  demoChoiceIssue,
   isValidRoPhone,
   MAX_DEMO_DATES,
   todayBucharest,
-  validDemoDates,
 } from "@/features/platform/demoSchema";
 import { platformCaps } from "@/lib/auth/platform-capabilities";
 import { getPlatformContext } from "@/lib/auth/platform-context";
@@ -31,10 +33,12 @@ const requestSchema = z.object({
   contactName: z.string().trim().min(2).max(160),
   email: z.email().max(255),
   phone: z.string().max(32).refine(isValidRoPhone, "phone"),
-  address: z.string().trim().min(3).max(300),
   city: z.enum(CITIES),
-  // yyyy-mm-dd weekdays from today on, 1–5 (checked in requestDemo).
-  preferredDates: z.array(z.string().max(10)).min(1).max(MAX_DEMO_DATES),
+  demoType: z.enum(DEMO_TYPES),
+  // Which of these the type requires is checked by demoChoiceIssue.
+  address: z.string().trim().max(300).optional(),
+  preferredDates: z.array(z.string().max(10)).max(MAX_DEMO_DATES).optional(),
+  preferredSlots: z.array(z.enum(DEMO_SLOTS)).max(DEMO_SLOTS.length).optional(),
   message: z.string().max(2000).optional(),
   // Honeypot: rendered invisibly on the form; bots fill it, humans don't.
   website: z.string().max(0).optional(),
@@ -45,9 +49,17 @@ export async function requestDemo(input: z.infer<typeof requestSchema>) {
   if (!parsed.success) {
     return { ok: false as const, message: "Verificați câmpurile formularului." };
   }
-  if (!validDemoDates(parsed.data.preferredDates, todayBucharest())) {
-    return { ok: false as const, message: "Alegeți între 1 și 5 zile lucrătoare, de azi înainte." };
-  }
+  const { demoType } = parsed.data;
+  // Fields the chosen type does not use are dropped, not stored.
+  const choice = {
+    demoType,
+    city: parsed.data.city,
+    address: demoType === "onsite" ? (parsed.data.address ?? "") : "",
+    preferredDates: demoType === "link" ? [] : (parsed.data.preferredDates ?? []),
+    preferredSlots: demoType === "online" ? (parsed.data.preferredSlots ?? []) : [],
+  };
+  const issue = demoChoiceIssue(choice, todayBucharest());
+  if (issue) return { ok: false as const, message: issue.message };
   if (parsed.data.website) {
     // Honeypot tripped — pretend success, store nothing.
     return { ok: true as const };
@@ -63,9 +75,11 @@ export async function requestDemo(input: z.infer<typeof requestSchema>) {
     contactName: parsed.data.contactName,
     email: parsed.data.email,
     phone: parsed.data.phone,
-    address: parsed.data.address,
+    address: choice.address || null,
     city: parsed.data.city,
-    preferredDates: parsed.data.preferredDates,
+    demoType,
+    preferredDates: choice.preferredDates,
+    preferredSlots: choice.preferredSlots,
     message: parsed.data.message ?? null,
   });
   return { ok: true as const };

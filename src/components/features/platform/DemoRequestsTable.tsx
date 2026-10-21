@@ -1,35 +1,225 @@
-import { formatDatesRo } from "@/features/platform/demoSchema";
+"use client";
+
+import * as React from "react";
+import { ScanSearch } from "lucide-react";
+
+import {
+  NMDialog,
+  NMDialogContent,
+  NMDialogDescription,
+  NMDialogFooter,
+  NMDialogHeader,
+  NMDialogTitle,
+} from "@/components/nm/dialog";
+import { NMButton } from "@/components/nm/button";
+import { FilterSearch, FilterSelect } from "@/components/features/platform/TableFilters";
+import {
+  DEMO_TYPE_GETS,
+  DEMO_TYPE_LABEL,
+  DEMO_TYPES,
+  demoRequestSignals,
+  formatDatesRo,
+  formatSlots,
+  type DemoSignals,
+  type DemoType,
+} from "@/features/platform/demoSchema";
 import type { DemoBookingRow } from "@/features/platform/server/demo";
 
 // Baze de date → Cereri demo (superAdmin): every request sent through the
-// "Programează o demonstrație" form on /contact, newest first. Read-only —
-// the status is changed in Campanii.
+// "Programează o demonstrație" form on /contact, newest first. The Tip demo
+// column says what the prospect asked for (the dialog adds what they are due
+// to receive);
+// Semnale marks repeated requests and possible duplicates
+// (docs/plans/acces-demo-prospecti.md). A search box matches the practice,
+// the contact person or the email; dropdowns filter by type, status and
+// signal, and sort. Only the rows scroll; the header stays put. A row shows who and what; the button at its end opens
+// everything the form sent.
+// Read-only — the status is changed in Campanii.
 
-const STATUS_LABEL: Record<string, string> = {
+const STATUSES = ["new", "confirmed", "done", "cancelled"] as const;
+const STATUS_LABEL: Record<(typeof STATUSES)[number], string> = {
   new: "Nouă",
   confirmed: "Confirmată",
   done: "Ținută",
   cancelled: "Anulată",
 };
 
+type SignalFilter = "all" | "repeated" | "duplicate" | "none";
+const SIGNAL_LABEL: Record<SignalFilter, string> = {
+  all: "Toate",
+  repeated: "Cerere repetată",
+  duplicate: "Posibil duplicat",
+  none: "Fără semnale",
+};
+
+type SortKey = "newest" | "oldest" | "practice";
+const SORT_LABEL: Record<SortKey, string> = {
+  newest: "Cele mai noi",
+  oldest: "Cele mai vechi",
+  practice: "Cabinet A–Z",
+};
+const SORTERS: Record<SortKey, (a: DemoBookingRow, b: DemoBookingRow) => number> = {
+  newest: (a, b) => b.createdAt.localeCompare(a.createdAt),
+  oldest: (a, b) => a.createdAt.localeCompare(b.createdAt),
+  practice: (a, b) => a.practiceName.localeCompare(b.practiceName, "ro"),
+};
+
+// Case- and diacritic-insensitive, so "stefanescu" finds "Ștefănescu".
+const fold = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
 const fmt = (iso: string) =>
   new Date(iso).toLocaleString("ro-RO", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Bucharest" });
 
-const HEADERS = [
-  "Cabinet",
-  "Persoana de contact",
-  "E-mail",
-  "Telefon",
-  "Oraș",
-  "Adresa cabinetului",
-  "Zile preferate",
-  "Mesaj",
-  "Stare",
-  "Primită la",
-];
+// Badge tint per type: the more of the team's time a request needs, the
+// stronger it reads.
+const TYPE_BADGE: Record<DemoType, string> = {
+  link: "border-border-muted text-muted-foreground",
+  online: "border-primary text-primary",
+  onsite: "border-primary bg-primary text-primary-foreground",
+};
+
+const HEADERS = ["Cabinet", "Tip demo", "Semnale", "Persoana de contact", "E-mail", "Telefon", "Oraș"];
+
+const statusLabel = (status: string) => STATUS_LABEL[status as (typeof STATUSES)[number]] ?? status;
+
+// In a row the badge alone; in the details dialog, with what the prospect
+// is due to receive.
+function TypeBadge({ type, withGets = false }: { type: DemoType; withGets?: boolean }) {
+  return (
+    <span className="grid justify-items-start gap-1">
+      <span
+        className={`inline-block whitespace-nowrap border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.04em] ${TYPE_BADGE[type]}`}
+      >
+        {DEMO_TYPE_LABEL[type]}
+      </span>
+      {withGets && (
+        <span className="whitespace-nowrap font-mono text-[10px] text-muted-foreground">{DEMO_TYPE_GETS[type]}</span>
+      )}
+    </span>
+  );
+}
+
+function SignalBadges({ signals }: { signals: DemoSignals | undefined }) {
+  if (!signals?.repeated && !signals?.possibleDuplicate) {
+    return <span className="font-mono text-xs text-faint">—</span>;
+  }
+  const badge =
+    "whitespace-nowrap border border-warning px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.04em] text-warning";
+  return (
+    <span className="grid justify-items-start gap-1">
+      {signals.repeated && <span className={badge}>Cerere repetată</span>}
+      {signals.possibleDuplicate && <span className={badge}>Posibil duplicat</span>}
+    </span>
+  );
+}
+
+// Everything one request carries, grouped the way the team works it: what
+// was asked, who to reach, when, and the prospect's own words.
+function RequestDetails({ r, signals }: { r: DemoBookingRow; signals: DemoSignals | undefined }) {
+  const sections: { title: string; items: [string, React.ReactNode][] }[] = [
+    {
+      title: "Cerere",
+      items: [
+        ["Tip demo", <TypeBadge key="t" type={r.demoType} withGets />],
+        ["Semnale", <SignalBadges key="s" signals={signals} />],
+        ["Stare", statusLabel(r.status)],
+        ["Primită la", fmt(r.createdAt)],
+        ["Campanii", r.linkedToCampaign ? "În pipeline" : "Nu e în pipeline"],
+      ],
+    },
+    {
+      title: "Contact",
+      items: [
+        ["Persoana de contact", r.contactName],
+        [
+          "E-mail",
+          <a key="e" href={`mailto:${r.email}`} className="underline underline-offset-4">
+            {r.email}
+          </a>,
+        ],
+        [
+          "Telefon",
+          r.phone ? (
+            <a key="p" href={`tel:${r.phone.replace(/\s/g, "")}`} className="underline underline-offset-4">
+              {r.phone}
+            </a>
+          ) : (
+            "—"
+          ),
+        ],
+        ["Oraș", r.city ?? "—"],
+        ["Adresa cabinetului", r.address ?? "—"],
+      ],
+    },
+    {
+      title: "Programare",
+      items: [
+        ["Zile preferate", r.preferredDates.length ? formatDatesRo(r.preferredDates) : "—"],
+        ["Ore preferate", r.preferredSlots.length ? formatSlots(r.preferredSlots) : "—"],
+      ],
+    },
+  ];
+
+  return (
+    <div className="grid gap-5">
+      {sections.map((sec) => (
+        <section key={sec.title} className="grid gap-2">
+          <h3 className="font-mono text-[10px] uppercase tracking-[0.04em] text-faint">{sec.title}</h3>
+          <dl className="grid gap-x-6 gap-y-2 border-t border-border-muted pt-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
+            {sec.items.map(([label, value]) => (
+              <React.Fragment key={label}>
+                <dt className="font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">{label}</dt>
+                <dd className="min-w-0 break-words font-mono text-sm">{value}</dd>
+              </React.Fragment>
+            ))}
+          </dl>
+        </section>
+      ))}
+      <section className="grid gap-2">
+        <h3 className="font-mono text-[10px] uppercase tracking-[0.04em] text-faint">Mesaj</h3>
+        <p className="whitespace-pre-wrap break-words border-t border-border-muted pt-3 text-sm">
+          {r.message ?? <span className="font-mono text-faint">Fără mesaj.</span>}
+        </p>
+      </section>
+    </div>
+  );
+}
 
 export function DemoRequestsTable({ rows }: { rows: DemoBookingRow[] }) {
+  const [type, setType] = React.useState<"all" | DemoType>("all");
+  const [status, setStatus] = React.useState<"all" | (typeof STATUSES)[number]>("all");
+  const [signal, setSignal] = React.useState<SignalFilter>("all");
+  const [sort, setSort] = React.useState<SortKey>("newest");
+  const [query, setQuery] = React.useState("");
+  const [openId, setOpenId] = React.useState<string | null>(null);
+
+  const signals = React.useMemo(() => demoRequestSignals(rows), [rows]);
   const fresh = rows.filter((r) => r.status === "new").length;
+
+  const needle = fold(query.trim());
+  const matchQuery = (r: DemoBookingRow) =>
+    !needle || [r.practiceName, r.contactName, r.email].some((f) => fold(f).includes(needle));
+  const matchType = (r: DemoBookingRow, t: typeof type) => t === "all" || r.demoType === t;
+  const matchStatus = (r: DemoBookingRow, s: typeof status) => s === "all" || r.status === s;
+  const matchSignal = (r: DemoBookingRow, f: SignalFilter) => {
+    const s = signals.get(r.id);
+    if (f === "repeated") return !!s?.repeated;
+    if (f === "duplicate") return !!s?.possibleDuplicate;
+    if (f === "none") return !s?.repeated && !s?.possibleDuplicate;
+    return true;
+  };
+  // Rows passing the search plus the given filters; each dropdown counts
+  // with its own option swapped in.
+  const matching = (f: { type?: typeof type; status?: typeof status; signal?: SignalFilter }) =>
+    rows.filter(
+      (r) =>
+        matchQuery(r) &&
+        matchType(r, f.type ?? type) &&
+        matchStatus(r, f.status ?? status) &&
+        matchSignal(r, f.signal ?? signal),
+    );
+  const shown = matching({}).sort(SORTERS[sort]);
+  const openRow = rows.find((r) => r.id === openId);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -43,45 +233,143 @@ export function DemoRequestsTable({ rows }: { rows: DemoBookingRow[] }) {
           Cererile trimise prin formularul „Programează o demonstrație” de pe pagina Contact apar aici.
         </p>
       ) : (
-        <div className="min-h-0 flex-1 overflow-auto border border-border-muted">
-          <table className="w-full border-collapse">
-            <thead className="sticky top-0 bg-card">
-              <tr className="border-b border-border-muted text-left">
-                {HEADERS.map((h) => (
-                  <th
-                    key={h}
-                    scope="col"
-                    className="whitespace-nowrap p-3 font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground"
-                  >
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className="border-b border-dashed border-border-muted align-top">
-                  <td className="p-3 font-mono text-sm">
-                    {r.practiceName}
-                    {r.linkedToCampaign && (
-                      <span className="block font-mono text-[10px] uppercase text-muted-foreground">în pipeline</span>
-                    )}
-                  </td>
-                  <td className="p-3 font-mono text-xs">{r.contactName}</td>
-                  <td className="p-3 font-mono text-xs">{r.email}</td>
-                  <td className="whitespace-nowrap p-3 font-mono text-xs text-muted-foreground">{r.phone ?? "—"}</td>
-                  <td className="p-3 font-mono text-xs text-muted-foreground">{r.city ?? "—"}</td>
-                  <td className="p-3 font-mono text-xs text-muted-foreground">{r.address ?? "—"}</td>
-                  <td className="p-3 font-mono text-xs">{r.preferredDates.length ? formatDatesRo(r.preferredDates) : "—"}</td>
-                  <td className="max-w-64 p-3 font-mono text-xs text-muted-foreground">{r.message ?? "—"}</td>
-                  <td className="whitespace-nowrap p-3 font-mono text-xs">{STATUS_LABEL[r.status] ?? r.status}</td>
-                  <td className="whitespace-nowrap p-3 font-mono text-xs text-muted-foreground">{fmt(r.createdAt)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <>
+          {/* Search, the three filters and the sort share one row on wide
+              screens. An option's number is what picking it would show. */}
+          <div className="grid shrink-0 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]">
+            <FilterSearch
+              id="demo-search"
+              placeholder="Cabinet, persoana de contact sau e-mail…"
+              value={query}
+              onChange={setQuery}
+              className="sm:col-span-2 lg:col-span-1"
+            />
+            <FilterSelect
+              id="demo-filter-type"
+              label="Tip demo"
+              options={["all", ...DEMO_TYPES] as const}
+              labels={{ all: "Toate", ...DEMO_TYPE_LABEL }}
+              value={type}
+              onChange={setType}
+              count={(t) => matching({ type: t }).length}
+            />
+            <FilterSelect
+              id="demo-filter-status"
+              label="Stare"
+              options={["all", ...STATUSES] as const}
+              labels={{ all: "Toate", ...STATUS_LABEL }}
+              value={status}
+              onChange={setStatus}
+              count={(s) => matching({ status: s }).length}
+            />
+            <FilterSelect
+              id="demo-filter-signal"
+              label="Semnale"
+              options={["all", "repeated", "duplicate", "none"] as const}
+              labels={SIGNAL_LABEL}
+              value={signal}
+              onChange={setSignal}
+              count={(f) => matching({ signal: f }).length}
+            />
+            <FilterSelect
+              id="demo-sort"
+              label="Sortare"
+              options={["newest", "oldest", "practice"] as const}
+              labels={SORT_LABEL}
+              value={sort}
+              onChange={setSort}
+            />
+          </div>
+          {shown.length === 0 ? (
+            <p className="border border-dashed border-border-muted p-8 text-center font-mono text-xs uppercase tracking-[0.04em] text-faint">
+              {needle ? `Nicio cerere pentru „${query.trim()}” cu filtrele alese.` : "Nicio cerere pentru filtrele alese."}
+            </p>
+          ) : (
+            // The page never scrolls; this box does, under a sticky header.
+            // The header's bottom rule is an inset shadow: with
+            // border-collapse, a <tr> border scrolls away with the body.
+            <div className="min-h-0 flex-1 overflow-auto overscroll-contain border border-border-muted">
+              <table className="w-full border-collapse">
+                <thead className="sticky top-0 z-10 bg-card shadow-[inset_0_-1px_0_var(--color-border-muted)]">
+                  <tr className="border-b border-border-muted text-left">
+                    {HEADERS.map((h) => (
+                      <th
+                        key={h}
+                        scope="col"
+                        className="whitespace-nowrap p-3 font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground"
+                      >
+                        {h}
+                      </th>
+                    ))}
+                    <th scope="col" className="p-3">
+                      <span className="sr-only">Detalii</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((r) => {
+                    const s = signals.get(r.id);
+                    return (
+                      <tr key={r.id} className="border-b border-dashed border-border-muted align-top">
+                        <td className="p-3 font-mono text-sm">
+                          {r.practiceName}
+                          {r.linkedToCampaign && (
+                            <span className="block font-mono text-[10px] uppercase text-muted-foreground">în pipeline</span>
+                          )}
+                        </td>
+                        <td className="p-3">
+                          <TypeBadge type={r.demoType} />
+                        </td>
+                        <td className="p-3">
+                          <SignalBadges signals={s} />
+                        </td>
+                        <td className="p-3 font-mono text-xs">{r.contactName}</td>
+                        <td className="p-3 font-mono text-xs">{r.email}</td>
+                        <td className="whitespace-nowrap p-3 font-mono text-xs text-muted-foreground">{r.phone ?? "—"}</td>
+                        <td className="p-3 font-mono text-xs text-muted-foreground">{r.city ?? "—"}</td>
+                        <td className="p-3 text-right">
+                          <button
+                            type="button"
+                            aria-label={`Detalii cerere ${r.practiceName}`}
+                            onClick={() => setOpenId(r.id)}
+                            className="inline-flex size-8 items-center justify-center border border-border text-foreground transition-colors duration-150 ease-out outline-none hover:border-primary hover:bg-primary hover:text-primary-foreground focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring"
+                          >
+                            <ScanSearch className="size-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
       )}
+
+      <NMDialog open={openRow !== undefined} onOpenChange={(open) => !open && setOpenId(null)}>
+        <NMDialogContent className="sm:w-full sm:max-w-2xl">
+          {openRow && (
+            <>
+              <NMDialogHeader>
+                <NMDialogTitle>{openRow.practiceName}</NMDialogTitle>
+                <NMDialogDescription>
+                  {`Cerere de demo primită la ${fmt(openRow.createdAt)}`}
+                </NMDialogDescription>
+              </NMDialogHeader>
+              <RequestDetails r={openRow} signals={signals.get(openRow.id)} />
+              <NMDialogFooter>
+                {/* Placeholder: revoking a prospect's access link has no
+                    behaviour yet — access links are not issued yet
+                    (docs/plans/acces-demo-prospecti.md). */}
+                <NMButton type="button" variant="danger" size="sm">
+                  Dezactivează linkul de acces
+                </NMButton>
+              </NMDialogFooter>
+            </>
+          )}
+        </NMDialogContent>
+      </NMDialog>
     </div>
   );
 }

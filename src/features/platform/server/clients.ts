@@ -2,6 +2,7 @@ import "server-only";
 
 import { asc, desc, eq, sql } from "drizzle-orm";
 
+import { realPracticeSql } from "@/features/platform/realPractices";
 import { db1 } from "@/lib/db/tier1/client";
 import {
   cabinetTelephony,
@@ -27,6 +28,8 @@ export type ClientRow = {
   createdAt: Date;
 };
 
+// Platform → Clienți: real cabinets only — test fixtures stay in the
+// database but out of the list (realPractices.ts).
 export async function listClients(): Promise<ClientRow[]> {
   return db1
     .select({
@@ -50,6 +53,7 @@ export async function listClients(): Promise<ClientRow[]> {
       createdAt: practices.createdAt,
     })
     .from(practices)
+    .where(realPracticeSql)
     .orderBy(desc(practices.createdAt));
 }
 

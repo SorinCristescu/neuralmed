@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, count, desc, eq, gt } from "drizzle-orm";
 
+import type { DemoSlot, DemoType } from "@/features/platform/demoSchema";
 import { notifyPlatformStaff } from "@/features/platform/server/staffNotify";
 import { db1 } from "@/lib/db/tier1/client";
 import { cabinetTargets, demoRequests } from "@/lib/db/tier1/schema";
@@ -19,8 +20,10 @@ export type DemoBookingInput = {
   phone: string | null;
   address: string | null;
   city: string | null;
+  demoType: DemoType;
   /** yyyy-mm-dd, validated by the caller. */
   preferredDates: string[];
+  preferredSlots: DemoSlot[];
   message: string | null;
 };
 
@@ -45,7 +48,9 @@ export async function createDemoBooking(
       phone: input.phone?.trim() || null,
       address: input.address?.trim() || null,
       city: input.city?.trim() || null,
+      demoType: input.demoType,
       preferredDates: [...input.preferredDates].sort(),
+      preferredSlots: [...input.preferredSlots].sort(),
       message: input.message?.trim() || null,
     })
     .returning({ id: demoRequests.id });
@@ -84,8 +89,10 @@ export type DemoBookingRow = {
   phone: string | null;
   address: string | null;
   city: string | null;
+  demoType: DemoType;
   /** yyyy-mm-dd, sorted. */
   preferredDates: string[];
+  preferredSlots: DemoSlot[];
   message: string | null;
   status: string;
   createdAt: string;
@@ -106,7 +113,9 @@ export async function listDemoBookings(limit = 200): Promise<DemoBookingRow[]> {
     phone: r.phone,
     address: r.address,
     city: r.city,
+    demoType: r.demoType as DemoType,
     preferredDates: r.preferredDates ?? [],
+    preferredSlots: (r.preferredSlots ?? []) as DemoSlot[],
     message: r.message,
     status: r.status,
     createdAt: r.createdAt.toISOString(),
