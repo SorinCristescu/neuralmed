@@ -79,7 +79,7 @@ export function PriceListCard() {
   };
 
   return (
-    <section className="flex flex-col gap-5 border border-border-muted bg-card p-6">
+    <section className="flex flex-col gap-5 border border-border-muted bg-card p-6" data-doc="sectiune-preturi">
       <div className="grid gap-1">
         <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
           Prețuri comunicate de asistent

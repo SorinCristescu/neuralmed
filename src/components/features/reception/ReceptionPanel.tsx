@@ -192,6 +192,7 @@ function ReceptionForm({
             size="sm"
             disabled={!dirty || saving}
             className="w-fit"
+            data-doc="salveaza-receptie"
           >
             {saving ? "Se salvează…" : "Salvează"}
           </NMButton>
@@ -213,7 +214,7 @@ function Row({ label, value }: { label: string; value: string }) {
 function StatusCard({ settings }: { settings: ReceptionSettings }) {
   const live = settings.aiReceptionEnabled && settings.forwardingVerified;
   return (
-    <div className="grid gap-3 border border-border-muted bg-surface-card p-4">
+    <div className="grid gap-3 border border-border-muted bg-surface-card p-4" data-doc="stare-receptie">
       <div className="flex items-center justify-between gap-3">
         <NMLabel>Starea recepției AI</NMLabel>
         <span
@@ -277,6 +278,7 @@ function CabinetLineFields({
           <NMLabel htmlFor="real-phone">Telefon</NMLabel>
           <NMInput
             id="real-phone"
+            data-doc="telefon-cabinet"
             inputMode="tel"
             autoComplete="tel"
             placeholder="0722 123 456"
@@ -293,7 +295,7 @@ function CabinetLineFields({
             onValueChange={(v) => setCarrier(v as Carrier)}
             disabled={!editable}
           >
-            <NMSelectTrigger id="carrier" aria-label="Operator">
+            <NMSelectTrigger id="carrier" aria-label="Operator" data-doc="operator-receptie">
               <NMSelectValue placeholder="Alegeți operatorul" />
             </NMSelectTrigger>
             <NMSelectContent>
@@ -336,7 +338,7 @@ function CabinetLineFields({
 
 function ForwardingCard({ settings }: { settings: ReceptionSettings }) {
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-3" data-doc="coduri-redirectionare">
       <div>
         <NMLabel>Coduri de redirecționare</NMLabel>
         <p className="mt-1 font-mono text-xs text-faint">
@@ -504,6 +506,7 @@ function ReceptionVoiceFields({
             size="sm"
             disabled={previewing}
             onClick={preview}
+            data-doc="asculta-vocea-receptie"
           >
             {previewing ? (
               <Loader2 aria-hidden className="animate-spin" />

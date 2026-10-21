@@ -225,52 +225,56 @@ export function ReviewView({
           router.refresh();
         }}
       />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
-          {resolved}/{reviewable.length} câmpuri revizuite
-          <span className="ml-3 text-faint">
-            Tab/↓ următorul · Enter confirmă · E editează · R respinge
-          </span>
-        </p>
-        {!readOnly && (
-          <NMButton
-            size="sm"
-            disabled={!canConfirm}
-            onClick={submitNote}
-            title={
-              canConfirm
-                ? "Semnează și blochează nota"
-                : "Rezolvați câmpurile obligatorii și medicamentele înainte de confirmare"
-            }
-          >
-            {confirming ? "Se confirmă…" : "Confirmă nota"}
-          </NMButton>
-        )}
-      </div>
-
-      {(requiredUnresolved.length > 0 || pendingMedicationLines > 0) &&
-        !readOnly && (
-          <p className="border border-border-muted bg-surface-card p-3 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
-            {requiredUnresolved.length > 0 && (
-              <>
-                {requiredUnresolved.length}{" "}
-                {requiredUnresolved.length === 1
-                  ? "câmp obligatoriu nerezolvat"
-                  : "câmpuri obligatorii nerezolvate"}
-              </>
-            )}
-            {requiredUnresolved.length > 0 && pendingMedicationLines > 0 && " · "}
-            {pendingMedicationLines > 0 && (
-              <>
-                {pendingMedicationLines}{" "}
-                {pendingMedicationLines === 1
-                  ? "medicament neconfirmat"
-                  : "medicamente neconfirmate"}
-              </>
-            )}{" "}
-            — nota se poate confirma doar după rezolvarea lor.
+      {/* data-doc: the review bar, cropped by the Documentație capture
+          (scripts/docs/ecrane/consultatia.ts). Same gap as the parent grid. */}
+      <div className="grid gap-4" data-doc="bara-revizuire">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
+            {resolved}/{reviewable.length} câmpuri revizuite
+            <span className="ml-3 text-faint">
+              Tab/↓ următorul · Enter confirmă · E editează · R respinge
+            </span>
           </p>
-        )}
+          {!readOnly && (
+            <NMButton
+              size="sm"
+              disabled={!canConfirm}
+              onClick={submitNote}
+              title={
+                canConfirm
+                  ? "Semnează și blochează nota"
+                  : "Rezolvați câmpurile obligatorii și medicamentele înainte de confirmare"
+              }
+            >
+              {confirming ? "Se confirmă…" : "Confirmă nota"}
+            </NMButton>
+          )}
+        </div>
+
+        {(requiredUnresolved.length > 0 || pendingMedicationLines > 0) &&
+          !readOnly && (
+            <p className="border border-border-muted bg-surface-card p-3 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
+              {requiredUnresolved.length > 0 && (
+                <>
+                  {requiredUnresolved.length}{" "}
+                  {requiredUnresolved.length === 1
+                    ? "câmp obligatoriu nerezolvat"
+                    : "câmpuri obligatorii nerezolvate"}
+                </>
+              )}
+              {requiredUnresolved.length > 0 && pendingMedicationLines > 0 && " · "}
+              {pendingMedicationLines > 0 && (
+                <>
+                  {pendingMedicationLines}{" "}
+                  {pendingMedicationLines === 1
+                    ? "medicament neconfirmat"
+                    : "medicamente neconfirmate"}
+                </>
+              )}{" "}
+              — nota se poate confirma doar după rezolvarea lor.
+            </p>
+          )}
+      </div>
 
       <div className="grid gap-4 lg:h-[calc(100vh-16rem)] lg:grid-cols-2">
         <div

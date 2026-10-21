@@ -51,18 +51,20 @@ export const RECEPTIE_SI_TABLETE: ShotDef[] = [
     route: "/account",
     setup: async (page) => {
       await page.getByRole("tab", { name: "Recepție" }).click();
-      await page.getByText("Tablete la cabinet").waitFor();
-      await page.getByText("Tablete la cabinet").scrollIntoViewIfNeeded();
+      const card = page.locator('[data-doc="sectiune-tablete"]');
+      await card.waitFor();
+      // The device list loads after the card renders.
+      await card.getByText("Se încarcă…").waitFor({ state: "detached" });
+      await card.scrollIntoViewIfNeeded();
     },
-    clipTo: 'section:has-text("Tablete la cabinet")',
+    clipTo: "data-doc:sectiune-tablete",
     planned: true,
     note:
-      "Organizație › Recepție, cardul Tablete la cabinet, cu o tabletă activă în listă. Nu se apasă Înregistrează (codul de asociere nu trebuie fotografiat).",
+      "Organizație › Recepție, cardul Tablete la cabinet: numele dispozitivului și Înregistrează. Nu se apasă Înregistrează (codul de asociere nu trebuie fotografiat).",
     targets: {
-      sectiune: "text=Tablete la cabinet",
+      sectiune: "data-doc:sectiune-tablete",
       nume: "#kiosk-label",
       "buton-inregistreaza": 'role=button[name="Înregistrează"]',
-      "buton-revoca": 'role=button[name="Revocă"] >> nth=0',
     },
   },
   {

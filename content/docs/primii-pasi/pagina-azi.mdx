@@ -8,18 +8,20 @@ Pagina <Meniu>Azi</Meniu> vă arată, într-un singur loc, ce aveți de făcut a
 
 ## Pentru cine
 
-Toți utilizatorii. Conținutul diferă după rol:
+Medicii și administratorii cabinetului. Asistenții și recepționerii fără drept de administrare nu au pagina Azi: ei încep din <Meniu>Programări</Meniu>.
+
+Conținutul diferă după rol:
 
 | Rol | Ce vedeți |
 |---|---|
 | <Rol>Medic</Rol> | Programările **dumneavoastră** de azi și schițele de note care așteaptă revizuirea. |
-| <Rol>Asistent</Rol> <Rol>Recepționer</Rol> <Rol>Administrator</Rol> | Programările de azi ale **tuturor** medicilor și pacienții care mai au formulare de completat. |
+| <Rol>Administrator</Rol> care nu este medic (de exemplu un recepționer cu drept de administrare) | Programările de azi ale **tuturor** medicilor și pacienții care mai au formulare de completat. |
 
 ## Ce conține pagina
 
 - **Programările de azi** — ora, pacientul și tipul consultației. Fiecare rând are statusul programării: **Programat**, **Confirmat**, **Încheiat**, **Neprezentat** sau **Anulat**. Treceți cu mouse-ul peste un rând și apare **Vezi pacient**.
 - **Coada de revizuire** (doar medicii) — schițele de note create de Scrib AI după consultații, cele mai vechi primele. Schițele apar la aproximativ 2 minute după ce închideți o consultație.
-- **Formulare de completat** (asistent, recepționer, administrator) — doar pacienții de azi care mai au formulare necompletate.
+- **Formulare de completat** (administratorii care nu sunt medici) — doar pacienții de azi care mai au formulare necompletate.
 
 Sub numele pacientului poate apărea starea formularelor:
 
@@ -39,7 +41,7 @@ Sub numele pacientului poate apărea starea formularelor:
   <Pas titlu="Revizuiți schițele (medici)">
     Apăsați pe o schiță din coada de revizuire. Se deschide consultația, unde verificați și confirmați nota.
   </Pas>
-  <Pas titlu="Urmăriți formularele (recepție)">
+  <Pas titlu="Urmăriți formularele (administrator care nu este medic)">
     La un pacient din **Formulare de completat**, apăsați <Buton secundar>Vezi formularele</Buton> ca să vedeți ce lipsește.
   </Pas>
 </Pasi>

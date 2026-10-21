@@ -2,20 +2,31 @@ import type { Page } from "@playwright/test";
 
 import type { ShotDef } from "./types";
 
-// Opens the first patient in the list (the demo seed sorts the fictional
-// patients so the first one has a full record: allergies, history, lab
-// results, issued documents, a pending patient proposal).
-async function openFirstPatient(page: Page) {
-  await page.locator("table tbody tr").first().getByRole("link").click();
-  await page.waitForURL(/\/patients\/[^/?]+/);
-  await page.getByRole("tab").first().waitFor();
+// Opens one demo patient by name (search, then the row's link) and, if
+// given, one tab of the record. Each shot names the patient whose record has
+// the documented state; "the first row" changes with the alphabet.
+async function openPatient(page: Page, fullName: string, tab?: string) {
+  const family = fullName.split(" ").slice(-1)[0];
+  await page.getByRole("searchbox", { name: "Căutare pacienți" }).fill(family);
+  await page
+    .getByRole("row", { name: new RegExp(`^${fullName} `) })
+    .getByRole("link")
+    .first()
+    .click();
+  await page.waitForURL(/\/patients\/[^/?]+/, { timeout: 45_000 });
+  await page.getByRole("tab").first().waitFor({ timeout: 30_000 });
+  if (tab) {
+    await page.getByRole("tab", { name: tab }).click();
+    await page.getByRole("tabpanel", { name: tab }).waitFor();
+  }
 }
 
-async function openPatientTab(page: Page, tab: string) {
-  await openFirstPatient(page);
-  await page.getByRole("tab", { name: tab }).click();
-  await page.getByRole("tabpanel").waitFor();
-}
+// Demo patients of Dr. Ioana Marin (the "medic" persona) with the state each
+// shot needs (src/lib/demo/blueprint).
+const WITH_UNCONFIRMED_ALLERGY = "Carmen Țurcanu";
+const WITH_PROPOSAL = "Elisabeta Matei";
+const WITH_ISSUED_DOCUMENTS = "Ilinca Zaharia";
+const WITH_LABS = "Sofia Pârvu";
 
 export const PACIENTI: ShotDef[] = [
   {
@@ -51,9 +62,9 @@ export const PACIENTI: ShotDef[] = [
     id: "pacienti/fisa-medicala",
     persona: "medic",
     route: "/patients",
-    setup: (page) => openPatientTab(page, "Fișa medicală"),
+    setup: (page) => openPatient(page, WITH_UNCONFIRMED_ALLERGY, "Fișa medicală"),
     planned: true,
-    note: "Primul pacient demo, tabul Fișa medicală, cu date de identificare, 1–2 alergii (una neconfirmată) și antecedente.",
+    note: "Carmen Țurcanu, tabul Fișa medicală: date de identificare, o alergie declarată neconfirmată și antecedente.",
     targets: {
       "tab-fisa": 'role=tab[name="Fișa medicală"]',
       "sectiune-identificare": 'h2:has-text("Date de identificare și asigurare")',
@@ -65,12 +76,11 @@ export const PACIENTI: ShotDef[] = [
     id: "pacienti/propuneri",
     persona: "medic",
     route: "/patients",
-    setup: (page) => openPatientTab(page, "Fișa medicală"),
+    setup: (page) => openPatient(page, WITH_PROPOSAL, "Fișa medicală"),
     planned: true,
-    note: "Primul pacient demo, secțiunea De la pacient: o alergie declarată neconfirmată și o propunere de modificare a adresei din fișa de preconsultație.",
+    note: "Elisabeta Matei, secțiunea De la pacient: o propunere de modificare a adresei din fișa de preconsultație.",
     targets: {
       "sectiune-de-la-pacient": 'h2:has-text("De la pacient")',
-      "buton-confirma-declaratie": 'role=button[name="Confirmă"]',
       "camp-motiv": 'role=textbox[name="Motivul deciziei"]',
       "buton-accepta": 'role=button[name="Acceptă"]',
       "buton-respinge": 'role=button[name="Respinge"]',
@@ -80,9 +90,9 @@ export const PACIENTI: ShotDef[] = [
     id: "pacienti/analize",
     persona: "medic",
     route: "/patients",
-    setup: (page) => openPatientTab(page, "Analize"),
+    setup: (page) => openPatient(page, WITH_LABS, "Analize"),
     planned: true,
-    note: "Primul pacient demo, tabul Analize: un rezultat confirmat, unul în schiță și un buletin PDF încărcat.",
+    note: "Sofia Pârvu, tabul Analize: rezultate confirmate și cel puțin unul neconfirmat (butonul Confirmă valoarea).",
     targets: {
       "tab-analize": 'role=tab[name="Analize"]',
       "buton-adauga-rezultat": 'role=button[name="Adaugă rezultat"]',
@@ -95,9 +105,9 @@ export const PACIENTI: ShotDef[] = [
     id: "pacienti/documente",
     persona: "medic",
     route: "/patients",
-    setup: (page) => openPatientTab(page, "Documente"),
+    setup: (page) => openPatient(page, WITH_ISSUED_DOCUMENTS, "Documente"),
     planned: true,
-    note: "Primul pacient demo, tabul Documente, cu 2–3 documente emise (scrisoare medicală, scrisoare de trimitere).",
+    note: "Ilinca Zaharia, tabul Documente, cu trei documente emise.",
     targets: {
       "tab-documente": 'role=tab[name="Documente"]',
       "lista-documente": "role=tabpanel",
@@ -107,9 +117,9 @@ export const PACIENTI: ShotDef[] = [
     id: "pacienti/consimtaminte",
     persona: "medic",
     route: "/patients",
-    setup: (page) => openPatientTab(page, "Consimțăminte"),
+    setup: (page) => openPatient(page, WITH_LABS, "Consimțăminte"),
     planned: true,
-    note: "Primul pacient demo, tabul Consimțăminte: două consimțăminte active și unul Lipsă.",
+    note: "Sofia Pârvu, tabul Consimțăminte: două consimțăminte active și unul Lipsă (butonul Colectează).",
     targets: {
       "tab-consimtaminte": 'role=tab[name="Consimțăminte"]',
       "buton-colecteaza": 'role=button[name="Colectează"]',
@@ -121,7 +131,7 @@ export const PACIENTI: ShotDef[] = [
     persona: "medic",
     route: "/patients",
     setup: async (page) => {
-      await openPatientTab(page, "Consimțăminte");
+      await openPatient(page, WITH_LABS, "Consimțăminte");
       await page.getByRole("button", { name: "Colectează" }).first().click();
       await page.getByRole("dialog").waitFor();
     },
@@ -138,7 +148,7 @@ export const PACIENTI: ShotDef[] = [
     id: "pacienti/istoric-extern",
     persona: "medic",
     route: "/patients",
-    setup: (page) => openPatientTab(page, "Istoric vizite"),
+    setup: (page) => openPatient(page, WITH_LABS, "Istoric vizite"),
     planned: true,
     note: "Necesită PORTABILITY_ENABLED și un pacient demo care a acordat acces la rezumatele altui cabinet demo. Tabul Istoric vizite, secțiunea Istoric extern.",
     targets: {

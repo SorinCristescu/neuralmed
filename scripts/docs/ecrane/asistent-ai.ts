@@ -2,9 +2,10 @@ import type { Page } from "@playwright/test";
 
 import type { ShotDef } from "./types";
 
-// The launcher's accessible name is "Deschide o conversație cu <nume>"; role
-// names match by substring, so the fixed prefix is enough.
-const LAUNCHER = 'role=button[name="Deschide o conversație cu"]';
+// The launcher's accessible name is "Deschide o conversație cu <nume>" (the
+// name the member gave the assistant), so match the fixed prefix. The role
+// engine does not see this tooltip trigger; a CSS attribute prefix does.
+const LAUNCHER = 'button[aria-label^="Deschide o conversație cu"]';
 
 // Opens the assistant panel and waits for the greeting to replace "Se încarcă…".
 async function openPanel(page: Page) {
@@ -34,7 +35,8 @@ export const ASISTENT_AI: ShotDef[] = [
     planned: true,
     note: "Panoul asistentului deschis peste tabloul de bord, cu salutul inițial (vocea oprită).",
     targets: {
-      lansator: 'role=button[name="Închide asistentul"] >> nth=-1',
+      // The floating button (the panel header has its own close button).
+      lansator: 'button.fixed[aria-label="Închide asistentul"]',
       "camp-intrebare": 'role=textbox[name="Întrebare pentru asistent"]',
       "buton-trimite": 'role=button[name="Trimite"]',
       "buton-voce": 'role=button[name="Țineți apăsat pentru a vorbi"]',
@@ -58,9 +60,12 @@ export const ASISTENT_AI: ShotDef[] = [
     id: "asistent-ai/setari",
     persona: "medic",
     route: "/profile",
+    // Tall enough for Salvează under the spoken-replies checkbox.
+    viewport: { width: 1440, height: 1020 },
     setup: async (page) => {
       await page.locator('role=tab[name="Asistent AI"]').click();
-      await page.locator("text=Numele asistentului").waitFor();
+      // The form and the voice list load after the click.
+      await page.locator('role=button[name="Ascultă vocea"]').waitFor({ timeout: 30_000 });
     },
     planned: true,
     note: "Profil › fila Asistent AI, cu setările implicite și lista de voci încărcată.",
@@ -70,7 +75,8 @@ export const ASISTENT_AI: ShotDef[] = [
       adresare: 'role=combobox[name="Cum vi se adresează"]',
       "asculta-vocea": 'role=button[name="Ascultă vocea"]',
       "mod-activare": 'role=combobox[name="Mod de activare"]',
-      "raspunsuri-rostite": 'role=checkbox[name="Permite răspunsuri clinice rostite cu voce tare"]',
+      // The checkbox's accessible name also carries its hint, so target the label.
+      "raspunsuri-rostite": 'label:has(input[type="checkbox"]):has-text("Permite răspunsuri clinice rostite")',
       "buton-salveaza": 'role=button[name="Salvează"]',
     },
   },

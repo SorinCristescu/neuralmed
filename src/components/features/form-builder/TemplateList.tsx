@@ -433,7 +433,10 @@ export function TemplateList({
 
       {archived.length > 0 && (
         <details className="group grid gap-2">
-          <summary className="cursor-pointer font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground hover:text-foreground">
+          <summary
+            className="cursor-pointer font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground hover:text-foreground"
+            data-doc="formulare-arhivate"
+          >
             Arhivate ({archived.length})
           </summary>
           <div className="mt-2">

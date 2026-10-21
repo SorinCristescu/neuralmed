@@ -72,7 +72,7 @@ export function ReferralPanel({
   }
 
   return (
-    <section className="grid gap-4 border border-border-muted bg-card p-6">
+    <section className="grid gap-4 border border-border-muted bg-card p-6" data-doc="sectiune-trimitere">
       <div className="grid gap-1">
         <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
           Scrisoare de trimitere

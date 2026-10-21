@@ -87,7 +87,10 @@ export function KioskDevicesCard({ canManage }: { canManage: boolean }) {
   };
 
   return (
-    <section className="flex h-full min-h-0 flex-col gap-5 border border-border-muted bg-card p-6">
+    <section
+      className="flex h-full min-h-0 flex-col gap-5 border border-border-muted bg-card p-6"
+      data-doc="sectiune-tablete"
+    >
       <div className="grid gap-1">
         <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
           Tablete la cabinet

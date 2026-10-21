@@ -36,7 +36,7 @@ export const PRIMII_PASI: ShotDef[] = [
     targets: {
       meniu: '[data-sidebar="sidebar"]',
       "meniu-azi": 'role=link[name="Azi"]',
-      cabinet: 'role=button[name="Schimbă cabinetul"]',
+      cabinet: "data-doc:cabinet-curent",
       clopotel: 'a[href="/notifications"]',
       profil: '[data-sidebar="footer"] a[href="/profile"]',
     },
@@ -79,11 +79,16 @@ export const PRIMII_PASI: ShotDef[] = [
     id: "primii-pasi/notificari-preferinte",
     persona: "medic",
     route: "/profile",
-    setup: openProfileTab("Notificări"),
+    // Tall enough for Semnal sonor and Salvează at the bottom of the tab.
+    viewport: { width: 1440, height: 1120 },
+    setup: async (page) => {
+      await openProfileTab("Notificări")(page);
+      // The preferences load after the tab opens.
+      await page.getByText("Tipuri de notificări").waitFor();
+    },
     planned: true,
-    note: "Profil › Notificări: tabelul canalelor și semnalul sonor (push disponibil dacă e configurat).",
+    note: "Profil › Notificări: tabelul canalelor și semnalul sonor. Push nu apare în demo (fără chei VAPID).",
     targets: {
-      push: "text=Notificări push pe acest dispozitiv",
       tabel: "text=Tipuri de notificări",
       sunet: "text=Semnal sonor >> nth=0",
       salveaza: 'role=button[name="Salvează"]',
@@ -117,18 +122,20 @@ export const PRIMII_PASI: ShotDef[] = [
   },
   {
     id: "primii-pasi/schimbare-cabinet",
-    persona: "medic",
+    // The cabinet list opens for an administrator (canSwitchCabinet). The demo
+    // never lists other cabinets, so the list shows only Organizație nouă.
+    persona: "admin",
     route: "/dashboard",
     setup: async (page) => {
-      await page.getByRole("button", { name: "Schimbă cabinetul" }).click();
-      await page.getByRole("menu").waitFor();
+      await page.locator('[data-doc="cabinet-curent"]').click();
+      await page.locator('[data-doc="lista-cabinete"]').waitFor();
     },
     planned: true,
-    note: "Lista cabinetelor deschisă; persona trebuie să fie membră în cel puțin două cabinete demo.",
+    note: "Lista cabinetelor deschisă din bara de sus (administrator). În demo lista arată doar Organizație nouă.",
     targets: {
-      cabinet: 'role=button[name="Schimbă cabinetul"]',
-      lista: "role=menu",
-      "organizatie-noua": 'role=menuitem[name=/Organizație nouă/]',
+      cabinet: "data-doc:cabinet-curent",
+      lista: "data-doc:lista-cabinete",
+      "organizatie-noua": "data-doc:organizatie-noua",
     },
   },
 ];

@@ -2,13 +2,21 @@ import type { Page } from "@playwright/test";
 
 import type { ShotDef } from "./types";
 
-// Opens the first patient in the list. The demo seed must give that patient
-// an appointment TODAY with the medic persona, and an active audio-recording
-// consent — otherwise "Începe consultația" is not offered.
+// Opens the demo patient used for the consultation shots: Gheorghe Neagoe has
+// an appointment TODAY with the medic persona (Dr. Ioana Marin), an active
+// audio-recording consent and a submitted pre-consultation questionnaire —
+// without those, "Începe consultația" or the questionnaire panel is missing.
+const CONSULTATION_PATIENT = "Gheorghe Neagoe";
+
 async function openFirstPatient(page: Page) {
-  await page.locator("table tbody tr").first().getByRole("link").click();
-  await page.waitForURL(/\/patients\/[^/?]+/);
-  await page.getByRole("tab").first().waitFor();
+  await page.getByRole("searchbox", { name: "Căutare pacienți" }).fill("Neagoe");
+  await page
+    .getByRole("row", { name: new RegExp(`^${CONSULTATION_PATIENT} `) })
+    .getByRole("link")
+    .first()
+    .click();
+  await page.waitForURL(/\/patients\/[^/?]+/, { timeout: 45_000 });
+  await page.getByRole("tab").first().waitFor({ timeout: 30_000 });
 }
 
 async function openStartDialog(page: Page) {
@@ -25,6 +33,16 @@ async function openFirstDraft(page: Page) {
   await page.getByRole("list", { name: "Câmpurile notei clinice" }).waitFor();
 }
 
+// The review screen focuses (and scrolls to) the first field on load, which
+// cuts the patient header in half. Back to the top before the picture.
+async function scrollToTop(page: Page) {
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+    for (const el of document.querySelectorAll("main")) el.scrollTo(0, 0);
+  });
+  await page.waitForTimeout(200);
+}
+
 export const CONSULTATIA: ShotDef[] = [
   {
     id: "consultatia/buton-incepe",
@@ -32,7 +50,7 @@ export const CONSULTATIA: ShotDef[] = [
     route: "/patients",
     setup: openFirstPatient,
     planned: true,
-    note: "Fișa primului pacient demo, care are programare azi: butonul Începe consultația pe rândul taburilor.",
+    note: "Fișa lui Gheorghe Neagoe, care are programare azi: butonul Începe consultația pe rândul taburilor.",
     targets: {
       "buton-incepe": 'role=button[name="Începe consultația"]',
     },
@@ -94,7 +112,10 @@ export const CONSULTATIA: ShotDef[] = [
     id: "consultatia/schita",
     persona: "medic",
     route: "/dashboard",
-    setup: openFirstDraft,
+    setup: async (page) => {
+      await openFirstDraft(page);
+      await scrollToTop(page);
+    },
     planned: true,
     note: "Schiță gata (draft_ready) din seed, primul câmp selectat, transcrierea vizibilă.",
     targets: {
@@ -113,15 +134,15 @@ export const CONSULTATIA: ShotDef[] = [
     setup: async (page) => {
       await openFirstDraft(page);
       // The medication field shows its per-line buttons only while focused.
-      await page
-        .getByRole("group")
-        .filter({ hasText: /tratament|medica/i })
-        .first()
-        .click();
+      // "Plan terapeutic" also mentions "tratamentul": match the field name.
+      const field = page.getByRole("group", { name: "Tratament", exact: true });
+      await field.click();
       await page.getByRole("button", { name: "+ Adaugă medicament" }).waitFor();
+      await field.scrollIntoViewIfNeeded();
     },
+    clipTo: 'role=group[name="Tratament"]',
     planned: true,
-    note: "Aceeași schiță din seed, cu câmpul de medicamente selectat: două linii, una De confirmat.",
+    note: "Aceeași schiță din seed, cu câmpul Tratament selectat: liniile de medicamente cu Confirmă linia și + Adaugă medicament.",
     targets: {
       "buton-confirma-linia": 'role=button[name="Confirmă linia"]',
       "buton-adauga-medicament": 'role=button[name="+ Adaugă medicament"]',
@@ -131,9 +152,16 @@ export const CONSULTATIA: ShotDef[] = [
     id: "consultatia/semnare",
     persona: "medic",
     route: "/dashboard",
-    setup: openFirstDraft,
+    setup: async (page) => {
+      await openFirstDraft(page);
+      await scrollToTop(page);
+    },
+    // Only the bar above the fields: progress, the unresolved message and
+    // Confirmă nota — what this page is about (consultatia/schita shows the
+    // whole screen).
+    clipTo: "data-doc:bara-revizuire",
     planned: true,
-    note: "Schiță din seed cu cel puțin un câmp obligatoriu nerezolvat, ca mesajul de sub bara de sus să fie vizibil.",
+    note: "Bara de sus a revizuirii, pe o schiță din seed cu câmpuri obligatorii nerezolvate (mesajul vizibil).",
     targets: {
       "mesaj-nerezolvate": "text=nota se poate confirma doar după rezolvarea lor",
       "buton-confirma-nota": 'role=button[name="Confirmă nota"]',

@@ -79,6 +79,7 @@ async function contextFor(browser: Browser, def: ShotDef, theme: "light" | "dark
     colorScheme: theme,
     locale: "ro-RO",
     timezoneId: "Europe/Bucharest",
+    permissions: ["microphone"],
     extraHTTPHeaders: process.env.VERCEL_AUTOMATION_BYPASS_SECRET
       ? { "x-vercel-protection-bypass": process.env.VERCEL_AUTOMATION_BYPASS_SECRET }
       : undefined,
@@ -217,8 +218,13 @@ export const SHOTS: Record<string, Shot> = ${JSON.stringify(sorted, null, 2)};
   );
 }
 
+// A fake microphone (silence + tone) so recording screens can be captured;
+// permission is granted per context.
 export function launch(): Promise<Browser> {
-  return chromium.launch({ headless: process.env.DOCS_HEADED !== "1" });
+  return chromium.launch({
+    headless: process.env.DOCS_HEADED !== "1",
+    args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+  });
 }
 
 export type { BrowserContext };

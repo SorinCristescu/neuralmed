@@ -24,17 +24,16 @@ export const COMUNICARE: ShotDef[] = [
     route: "/account",
     setup: async (page) => {
       await page.getByRole("tab", { name: "Recepție" }).click();
-      await page.getByText("Starea recepției AI").waitFor();
+      await page.locator('[data-doc="stare-receptie"]').waitFor();
     },
     planned: true,
     note:
       "Organizație › Recepție: starea recepției AI (Activă), numărul NeuralMed, codurile de redirecționare și, în dreapta, cuvintele-cheie de urgență. Număr demo, nu unul real.",
     targets: {
-      stare: "text=Starea recepției AI",
-      numar: "text=Număr NeuralMed",
+      stare: "data-doc:stare-receptie",
       secunde: "#no-answer",
-      coduri: "text=Coduri de redirecționare",
-      "cuvinte-cheie": "text=Cuvinte-cheie de urgență",
+      coduri: "data-doc:coduri-redirectionare",
+      "cuvinte-cheie": "data-doc:sectiune-urgente",
     },
   },
   {

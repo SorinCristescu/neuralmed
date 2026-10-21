@@ -31,7 +31,7 @@ export const FORMULARE: ShotDef[] = [
     targets: {
       "buton-formular-nou": 'role=button[name="Formular nou"]',
       "buton-arhiveaza": "role=button[name=/^Arhivează /]",
-      arhivate: "text=/^Arhivate \\(/",
+      arhivate: "data-doc:formulare-arhivate",
     },
   },
   {
@@ -79,7 +79,7 @@ export const FORMULARE: ShotDef[] = [
     planned: true,
     note: "Un câmp text selectat în constructor; panoul Proprietăți arată lista Se salvează în Fișa medicală.",
     targets: {
-      camp: 'role=list[name="Câmpurile formularului"] >> role=listitem[current]',
+      camp: 'role=list[name="Câmpurile formularului"] >> li[aria-current="true"]',
       eticheta: 'role=textbox[name="Etichetă"]',
       obligatoriu: 'role=checkbox[name="Obligatoriu"]',
       "fisa-medicala": 'role=combobox[name="Se salvează în Fișa medicală"]',
@@ -109,11 +109,16 @@ export const FORMULARE: ShotDef[] = [
     route: "/forms",
     setup: async (page) => {
       await page.getByRole("link", { name: /Consimțământ prelucrare date de sănătate/ }).first().click();
-      await page
-        .getByRole("list", { name: "Câmpurile formularului" })
-        .getByRole("listitem")
-        .first()
-        .click();
+      await page.getByRole("tab", { name: "Proprietăți" }).waitFor();
+      // The first item is the section title; select the first field that
+      // carries reviewed legal text (it shows the unlock button).
+      const items = page.getByRole("list", { name: "Câmpurile formularului" }).getByRole("listitem");
+      const unlock = page.getByRole("button", { name: "Înțeleg — modific textul juridic" });
+      for (let i = 0; i < (await items.count()); i++) {
+        await items.nth(i).click();
+        if (await unlock.isVisible()) return;
+      }
+      throw new Error("niciun câmp cu text juridic în consimțământ");
     },
     planned: true,
     note: "Un consimțământ din șablon, cu un câmp de text juridic selectat (blocat până la confirmare).",
@@ -129,7 +134,7 @@ export const FORMULARE: ShotDef[] = [
     planned: true,
     note: "Lista Formulare cu secțiunea Actualizări din biblioteca platformei: o actualizare obișnuită și una obligatorie.",
     targets: {
-      actualizari: "text=Actualizări din biblioteca platformei",
+      actualizari: "data-doc:actualizari-biblioteca",
       "buton-pastrez": 'role=button[name="Păstrez versiunea mea"]',
       "buton-preiau": 'role=button[name="Preiau actualizarea"]',
       "buton-aplica": 'role=button[name="Aplică actualizarea"]',

@@ -105,12 +105,11 @@ export const DOCUMENTE: ShotDef[] = [
     route: "/patients",
     setup: openConfirmedVisit,
     planned: true,
-    note: "Consultație confirmată, secțiunea Scrisoare de trimitere, cu o scrisoare deja confirmată în listă (link Descarcă PDF).",
+    note: "Consultație confirmată, secțiunea Scrisoare de trimitere: destinatarul și butonul Generează schița.",
     targets: {
-      sectiune: 'section:has(h2:has-text("Scrisoare de trimitere"))',
+      sectiune: "data-doc:sectiune-trimitere",
       "camp-destinatar": 'role=textbox[name="Către (specialitate / medic / clinică)"]',
       "buton-genereaza-schita": 'role=button[name="Generează schița"]',
-      "link-pdf": 'role=link[name="Descarcă PDF"]',
     },
   },
   {

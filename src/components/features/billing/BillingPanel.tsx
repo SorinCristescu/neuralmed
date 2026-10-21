@@ -53,7 +53,12 @@ export function BillingPanel({ snapshot }: { snapshot: BillingSnapshot }) {
   return (
     <div className="grid gap-6">
       {!snapshot.configured && (
-        <p className="border border-border-muted bg-warning/10 p-3 font-mono text-[11px] uppercase tracking-[0.04em] text-warning">
+        // Environment notice (no Stripe keys here, e.g. local or demo): kept
+        // out of Documentație screenshots.
+        <p
+          data-doc-hide=""
+          className="border border-border-muted bg-warning/10 p-3 font-mono text-[11px] uppercase tracking-[0.04em] text-warning"
+        >
           Plățile nu sunt încă configurate pentru acest mediu.
         </p>
       )}

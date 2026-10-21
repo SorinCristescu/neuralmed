@@ -84,7 +84,7 @@ export function UpstreamUpdates({ updates }: { updates: UpstreamUpdate[] }) {
   }
 
   return (
-    <section className="grid gap-2">
+    <section className="grid gap-2" data-doc="actualizari-biblioteca">
       <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
         Actualizări din biblioteca platformei
       </h2>

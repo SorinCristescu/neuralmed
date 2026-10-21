@@ -9,6 +9,29 @@ function openTab(name: string) {
   };
 }
 
+// Opens a tab whose content loads after the click (server actions) and waits
+// until `ready` shows, so the picture never catches "Se încarcă…".
+function openTabReady(name: string, ready: string) {
+  return async (page: Page) => {
+    await page.getByRole("tab", { name }).click();
+    await page.locator(ready).first().waitFor({ timeout: 30_000 });
+  };
+}
+
+// Organizație › Recepție: the reception card, the keyword list and the
+// tablets all load on their own.
+async function openReception(page: Page) {
+  await openTabReady("Recepție", '[data-doc="stare-receptie"]')(page);
+  await page.locator('[data-doc="sectiune-urgente"]').waitFor();
+  await page.locator('[data-doc="sectiune-tablete"] >> text=Se încarcă…').waitFor({ state: "detached", timeout: 30_000 });
+}
+
+// Scrolls a block of the page column into view (the column scrolls
+// internally, so the window itself never moves), centred.
+async function centre(page: Page, selector: string) {
+  await page.locator(selector).first().evaluate((el) => el.scrollIntoView({ block: "center" }));
+}
+
 // Scrolls a section of the open tab into view (the page column scrolls
 // internally, so the window itself never moves).
 function openTabAt(name: string, section: string) {
@@ -106,13 +129,19 @@ export const CONFIGURARE_CABINET: ShotDef[] = [
     id: "configurare-cabinet/cnas",
     persona: "admin",
     route: "/account",
-    setup: openTab("CNAS și semnătură"),
+    // The whole tab in one picture: readiness, contract, computers, certificates.
+    viewport: { width: 1440, height: 1740 },
+    setup: async (page) => {
+      await openTabReady("CNAS și semnătură", 'role=heading[name="Certificate înregistrate"]')(page);
+      // Calculatoare renders once its device list has loaded.
+      await page.locator('role=heading[name="Calculatoare"]').waitFor({ timeout: 30_000 });
+    },
     planned: true,
     note: "Organizație › CNAS și semnătură, contract completat, un medic fără certificat.",
     targets: {
-      pregatire: "text=Pregătire pentru CNAS",
+      pregatire: 'role=heading[name="Pregătire pentru CNAS"]',
       contract: 'role=switch[name="Cabinet în contract cu CNAS"]',
-      salveaza: 'role=button[name="Salvează"]',
+      salveaza: 'role=tabpanel >> role=button[name="Salvează"]',
       calculatoare: 'role=heading[name="Calculatoare"]',
       certificate: 'role=heading[name="Certificate înregistrate"]',
     },
@@ -133,11 +162,17 @@ export const CONFIGURARE_CABINET: ShotDef[] = [
     id: "configurare-cabinet/tablete",
     persona: "admin",
     route: "/account",
-    setup: openTabAt("Recepție", "Tablete la cabinet"),
+    setup: async (page) => {
+      await openReception(page);
+      await centre(page, '[data-doc="sectiune-tablete"]');
+      // The section ends the page, under the floating assistant button.
+      await page.addStyleTag({ content: 'button[aria-label^="Deschide o conversație cu"]{display:none!important}' });
+    },
+    clipTo: "data-doc:sectiune-tablete",
     planned: true,
     note: "Organizație › Recepție, secțiunea Tablete la cabinet, cu o tabletă activă.",
     targets: {
-      sectiune: 'section:has-text("Tablete la cabinet")',
+      sectiune: "data-doc:sectiune-tablete",
       nume: 'role=textbox[name="Nume dispozitiv"]',
       inregistreaza: 'role=button[name="Înregistrează"]',
     },
@@ -146,27 +181,51 @@ export const CONFIGURARE_CABINET: ShotDef[] = [
     id: "configurare-cabinet/receptie",
     persona: "admin",
     route: "/account",
-    setup: openTab("Recepție"),
+    // Tall enough for the Salvează button under the voice sample.
+    viewport: { width: 1440, height: 1080 },
+    setup: openReception,
     planned: true,
     note: "Organizație › Recepție, coloana stângă: starea recepției, numărul cabinetului, vocea.",
     targets: {
-      stare: "text=Starea recepției AI",
-      telefon: 'role=textbox[name="Telefon"]',
-      operator: 'role=combobox[name="Operator"]',
-      voce: 'role=button[name="Ascultă vocea"]',
-      salveaza: 'role=button[name="Salvează"]',
+      stare: "data-doc:stare-receptie",
+      telefon: "data-doc:telefon-cabinet",
+      operator: "data-doc:operator-receptie",
+      voce: "data-doc:asculta-vocea-receptie",
+      salveaza: "data-doc:salveaza-receptie",
     },
   },
   {
     id: "configurare-cabinet/receptie-urgente",
     persona: "admin",
     route: "/account",
-    setup: openTab("Recepție"),
+    setup: openReception,
     planned: true,
-    note: "Organizație › Recepție, coloana dreaptă: cuvinte-cheie de urgență și prețuri (cel puțin un preț).",
+    note: "Organizație › Recepție, coloana dreaptă: cuvintele-cheie de urgență (câmpul de adăugare și lista implicită).",
     targets: {
-      urgente: "text=Cuvinte-cheie de urgență",
-      preturi: "text=Prețuri comunicate de asistent",
+      urgente: "data-doc:sectiune-urgente",
+      "cuvant-nou": 'role=textbox[name="Cuvânt sau expresie nouă"]',
+    },
+  },
+  {
+    id: "configurare-cabinet/receptie-preturi",
+    persona: "admin",
+    route: "/account",
+    // Prices sit far below the keyword list: scroll them into the middle and
+    // type an example service (never submitted).
+    setup: async (page) => {
+      await openReception(page);
+      await centre(page, '[data-doc="sectiune-preturi"]');
+      await page.locator("#price-label").fill("Consultație cardiologie");
+      await page.locator("#price-amount").fill("250");
+    },
+    clipTo: "data-doc:sectiune-preturi",
+    planned: true,
+    note: "Organizație › Recepție, secțiunea Prețuri comunicate de asistent, cu un serviciu completat (neadăugat).",
+    targets: {
+      sectiune: "data-doc:sectiune-preturi",
+      serviciu: "#price-label",
+      adauga: '[data-doc="sectiune-preturi"] >> role=button[name="Adaugă"]',
+      comutator: 'role=switch[name="Asistentul poate comunica prețurile"]',
     },
   },
   {

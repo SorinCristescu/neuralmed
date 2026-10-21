@@ -104,7 +104,7 @@ export function OrgSwitcher({
   const workspaceMenu = superAdmin && (!IS_DEMO || !!MAIN_APP_URL);
   if (!canSwitch && !workspaceMenu) {
     return (
-      <span className={LABEL}>
+      <span className={LABEL} data-doc="cabinet-curent">
         {logo}
         <span className="truncate">{name}</span>
       </span>
@@ -116,6 +116,7 @@ export function OrgSwitcher({
       <DropdownMenu.Trigger
         className="flex max-w-[16rem] items-center gap-1.5 text-left font-mono text-xs font-medium uppercase tracking-[0.04em] text-foreground outline-none transition-colors duration-150 ease-out hover:text-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring data-[state=open]:text-primary"
         aria-label={onPlatform ? "Schimbă spațiul de lucru" : "Schimbă cabinetul"}
+        data-doc="cabinet-curent"
         aria-busy={switching || undefined}
         data-switching={switching || undefined}
       >
@@ -132,6 +133,7 @@ export function OrgSwitcher({
           align="start"
           sideOffset={6}
           className="z-50 min-w-[14rem] border border-border bg-card"
+          data-doc="lista-cabinete"
         >
           {workspaceMenu ? (
             <>
@@ -204,6 +206,7 @@ export function OrgSwitcher({
                 }}
               >
                 <Link
+                  data-doc="organizatie-noua"
                   href={IS_DEMO ? "#" : "/organizations/new"}
                   className="flex cursor-pointer items-center gap-2 px-4 py-2.5 font-mono text-xs font-medium uppercase tracking-[0.04em] text-primary outline-none data-highlighted:bg-primary-soft"
                 >
