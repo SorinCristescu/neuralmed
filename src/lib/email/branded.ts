@@ -17,6 +17,8 @@ export const C = {
   faint: "#9E9E9E",
   surface: "#F2F0EE",
   borderMuted: "#D8D5D0",
+  warning: "#D98A00",
+  warningSoft: "#FBEFD2",
 } as const;
 
 export const SANS = "font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;";
@@ -43,6 +45,85 @@ export function introRow(v: { eyebrow: string; title: string; intro: string }): 
             <p style="${EYEBROW}margin:0 0 8px 0;">${v.eyebrow}</p>
             <h1 style="${SANS}margin:0 0 16px 0;font-size:24px;line-height:29px;font-weight:700;letter-spacing:-.025em;color:${C.foreground};">${v.title}</h1>
             <p style="${BODY}margin:0 0 24px 0;">${v.intro}</p>
+          </td>
+        </tr>`;
+}
+
+/** The single action: a full-width indigo bar, mono uppercase, with an optional eyebrow note under it. */
+export function actionRow(v: { href: string; label: string; note?: string; top?: number }): string {
+  return `
+        <tr>
+          <td style="${PAD}padding-top:${v.top ?? 0}px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td align="center" bgcolor="${C.primary}" style="background:${C.primary};border:1px solid ${C.primary};">
+                  <a href="${v.href}" target="_blank" style="${MONO}display:block;padding:20px 24px;font-size:14px;font-weight:500;letter-spacing:.04em;text-transform:uppercase;color:#FFFFFF;text-decoration:none;">${v.label}&nbsp;&rarr;</a>
+                </td>
+              </tr>
+            </table>${v.note ? `
+            <p style="${EYEBROW}margin:12px 0 0 0;text-align:center;">${v.note}</p>` : ""}
+          </td>
+        </tr>`;
+}
+
+/** A details frame: a surface heading row over LABEL / BODY rows. Values are already escaped. */
+export function detailsRow(v: { heading: string; rows: [label: string, value: string][]; top?: number }): string {
+  const cells = v.rows
+    .map(([label, value], i) => {
+      const rule = i === v.rows.length - 1 ? "" : `border-bottom:1px solid ${C.borderMuted};`;
+      return `
+              <tr>
+                <td style="${LABEL}padding:12px 16px;width:44%;${rule}">${label}</td>
+                <td style="${BODY}padding:12px 16px;font-weight:500;${rule}">${value}</td>
+              </tr>`;
+    })
+    .join("");
+  return `
+        <tr>
+          <td style="${PAD}padding-top:${v.top ?? 24}px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid ${C.borderMuted};border-collapse:collapse;">
+              <tr><td colspan="2" style="${LABEL}padding:10px 16px;background:${C.surface};border-bottom:1px solid ${C.borderMuted};">${v.heading}</td></tr>${cells}
+            </table>
+          </td>
+        </tr>`;
+}
+
+/** A soft block with a 2px left rule: indigo for guidance, amber (the app's warning) for "was this you?". */
+export function calloutRow(v: { label: string; body: string; tone?: "primary" | "warning"; top?: number }): string {
+  const [bg, rule] = v.tone === "warning" ? [C.warningSoft, C.warning] : [C.primarySoft, C.primary];
+  return `
+        <tr>
+          <td style="${PAD}padding-top:${v.top ?? 24}px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${bg};border-left:2px solid ${rule};">
+              <tr>
+                <td style="padding:16px 20px;">
+                  <p style="${LABEL}margin:0 0 8px 0;">${v.label}</p>
+                  <p style="${BODY}margin:0;">${v.body}</p>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>`;
+}
+
+/** A quiet surface note (how to sign in, when a meeting is confirmed). */
+export function noteRow(body: string, top = 24): string {
+  return `
+        <tr>
+          <td style="${PAD}padding-top:${top}px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${C.surface};">
+              <tr><td style="${BODY}padding:16px 20px;">${body}</td></tr>
+            </table>
+          </td>
+        </tr>`;
+}
+
+/** "Echipa NeuralMed" alone, for automatic notices that expect no reply. */
+export function teamSignOffRow(): string {
+  return `
+        <tr>
+          <td style="${PAD}padding-top:32px;padding-bottom:32px;">
+            <p style="${BODY}margin:0;"><span style="${SANS}font-weight:600;color:${C.foreground};">Echipa NeuralMed</span></p>
           </td>
         </tr>`;
 }

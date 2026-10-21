@@ -241,28 +241,8 @@ export async function inviteTeamMember(params: z.infer<typeof inviteSchema>) {
     );
   }
 
-  // Optional branded notification (env-gated; Clerk's own invite email is
-  // the functional path).
-  if (process.env.RESEND_API_KEY) {
-    try {
-      await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: process.env.RESEND_FROM ?? "NeuralMed <onboarding@resend.dev>",
-          to: [parsed.data.email],
-          subject: "Ați fost invitat(ă) într-un cabinet pe NeuralMed",
-          text: "Ați primit o invitație de alăturare la un cabinet pe NeuralMed. Căutați emailul de invitație (trimis separat) pentru a o accepta.",
-        }),
-      });
-    } catch {
-      // Best-effort — the Clerk invitation already went out.
-    }
-  }
-
+  // The invitation e-mail itself is ours: Clerk hands it to the email.created
+  // webhook, which sends it in Romanian (src/lib/email/clerk.ts).
   return { ok: true as const, data: { email: parsed.data.email } };
 }
 

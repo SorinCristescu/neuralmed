@@ -2,7 +2,7 @@ import { clerkClient } from "@clerk/nextjs/server";
 import { Webhook } from "svix";
 
 import { sendViaResend } from "@/features/notifications/server/email";
-import { verificationCodeEmail } from "@/lib/email/verification-code";
+import { clerkEmail } from "@/lib/email/clerk";
 import {
   removeMember,
   upsertMember,
@@ -26,27 +26,20 @@ function displayNameFrom(userData: Record<string, unknown> | undefined) {
   return full || ((userData.identifier as string) ?? "Membru");
 }
 
-// The code is in the template data (otp_code); Clerk's own subject
-// "{code} is your verification code" is the fallback.
-async function deliverVerificationCode(data: Record<string, unknown>): Promise<boolean> {
+// A Clerk e-mail left to us ("Delivered by Clerk" off), rendered by
+// clerkEmail and sent through Resend. Nothing to send (a slug we do not
+// render, a payload without its key variable) is logged and acknowledged:
+// a retry would not change it.
+async function deliverClerkEmail(data: Record<string, unknown>): Promise<boolean> {
   const to = typeof data.to_email_address === "string" ? data.to_email_address : null;
-  const vars = (data.data ?? {}) as Record<string, unknown>;
-  const code =
-    (typeof vars.otp_code === "string" && vars.otp_code) ||
-    (typeof data.subject === "string" && data.subject.match(/\b(\d{6})\b/)?.[1]) ||
-    null;
-  if (!to || !code) {
-    console.error("[clerk-webhook] email.created without recipient or code");
-    return true; // nothing to retry
-  }
-  const requestedFrom = [vars.requested_by, vars.requested_from]
-    .filter((v): v is string => typeof v === "string" && v.trim() !== "")
-    .join(", ");
-  const email = verificationCodeEmail({
-    code,
-    requestedFrom: requestedFrom || null,
+  const email = clerkEmail(data, {
     assetBase: process.env.APP_URL ?? process.env.NEXT_PUBLIC_APP_URL,
+    appUrl: process.env.APP_URL ?? process.env.NEXT_PUBLIC_APP_URL,
   });
+  if (!to || !email) {
+    console.error(`[clerk-webhook] email.created ${String(data.slug)}: nothing to send`);
+    return true;
+  }
   return sendViaResend({ to, subject: email.subject, text: email.text, html: email.html }).catch(() => false);
 }
 
@@ -142,10 +135,10 @@ export async function POST(req: Request) {
 
     case "email.created": {
       // Clerk e-mails we deliver ourselves (the template's "Delivered by
-      // Clerk" is off): the verification code, in Romanian on the NeuralMed
-      // frame, through Resend. A failed send answers 500 so Svix retries.
-      if (data.delivered_by_clerk !== false || data.slug !== "verification_code") break;
-      const delivered = await deliverVerificationCode(data);
+      // Clerk" is off), in Romanian on the NeuralMed frame, through Resend.
+      // A failed send answers 500 so Svix retries.
+      if (data.delivered_by_clerk !== false) break;
+      const delivered = await deliverClerkEmail(data);
       if (!delivered) return new Response("email not sent", { status: 500 });
       break;
     }

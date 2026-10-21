@@ -58,9 +58,25 @@ describe("Clerk webhook: email.created", () => {
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ to: "a@x.ro", subject: "123456 este codul dumneavoastră NeuralMed" }));
   });
 
-  it("leaves alone what Clerk still delivers itself, and other templates", async () => {
+  it("delivers the other Clerk e-mails left to us, in Romanian", async () => {
+    const res = await call({
+      type: "email.created",
+      data: {
+        slug: "organization_invitation",
+        delivered_by_clerk: false,
+        to_email_address: "b@x.ro",
+        data: { action_url: "https://x.test/accept", org: { name: "Cardio Plus" } },
+      },
+    });
+    expect(res.status).toBe(200);
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ to: "b@x.ro", subject: "Cardio Plus vă invită în echipă pe NeuralMed" }));
+  });
+
+  it("leaves alone what Clerk still delivers itself, and what it cannot render", async () => {
     await call({ type: "email.created", data: { slug: "verification_code", delivered_by_clerk: true, to_email_address: "a@x.ro" } });
-    await call({ type: "email.created", data: { slug: "invitation", delivered_by_clerk: false, to_email_address: "a@x.ro" } });
+    await call({ type: "email.created", data: { slug: "billing_receipt", delivered_by_clerk: false, to_email_address: "a@x.ro" } });
+    const res = await call({ type: "email.created", data: { slug: "invitation", delivered_by_clerk: false, to_email_address: "a@x.ro" } });
+    expect(res.status).toBe(200);
     expect(send).not.toHaveBeenCalled();
   });
 

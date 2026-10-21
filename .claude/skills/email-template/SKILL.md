@@ -23,12 +23,14 @@ Every e-mail NeuralMed sends wears one frame and speaks Romanian. The frame is c
 2. **Build on the frame.**
    - Call `brandedEmail({ title, preheader, tag, rows, footer, assetBase })`.
    - Open with `introRow`. Close with `signatureRow()` when replies are welcome.
-   - Every block in between is a `<tr>` copied from the approved templates:
-     - **Action:** a full-width indigo bar button, mono uppercase.
-     - **Callout:** `primarySoft` with a 2px left `primary` border.
-     - **Details:** a table with a `surface` header row and `LABEL` / `BODY` cells.
-     - **List:** numbered `01`, `02`, `03` in `primary`.
-     - **Value block:** a large mono value in a 1px ink frame.
+   - The blocks in between come from the frame's helpers:
+     - **Action** (`actionRow`): a full-width indigo bar button, mono uppercase.
+     - **Callout** (`calloutRow`): a soft block with a 2px left rule; `tone: "warning"` (amber) for "was this you?".
+     - **Details** (`detailsRow`): a table with a `surface` header row and `LABEL` / `BODY` cells.
+     - **Note** (`noteRow`): a quiet `surface` block.
+     - **List:** numbered `01`, `02`, `03` in `primary`, copied from `src/features/demo/email.ts`.
+     - **Value block:** a large mono value in a 1px ink frame, copied from `verification-code.ts`.
+   - Automatic notices close with `teamSignOffRow()` instead of the reply line.
 3. **Write the plain-text twin.** It carries the same content and the raw link. The mailto fallback reuses it, and so do clients without HTML.
 4. **Send through `sendViaResend({ to, subject, text, html })`.**
    - The sender (`RESEND_FROM`, office@neuralmed.io) and the reply-to come from the environment.
@@ -55,4 +57,4 @@ Done when the tests are green, the user has approved the preview, and the plain-
   - Indigo appears only on the action and on links.
   - Status colours keep their app meaning (success, warning).
 - **Romanian diacritics everywhere** (ș ț ă î â), subject included.
-- **Clerk e-mails** (sign-in codes) reach us through the `email.created` webhook in `src/app/api/webhooks/clerk/route.ts`, once a template's "Delivered by Clerk" is off. A Clerk template follows this skill like any other.
+- **Clerk e-mails** live in `src/lib/email/clerk.ts`, one renderer per slug (`CLERK_SLUGS`). They reach us through the `email.created` webhook in `src/app/api/webhooks/clerk/route.ts` once a template's "Delivered by Clerk" is off. Turn that off only for a slug `clerkEmail` renders: Clerk sends nothing for it after that. The template variables arrive nested in `data.data` (`org.name` as `{ org: { name } }`), with dates and durations in English; `ro()` translates them.
