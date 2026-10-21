@@ -57,6 +57,14 @@ import { RECEPTION_GOODBYE_RO, RECEPTION_TRANSFER_RO } from "@/lib/ai/prompts/re
 import { receptionPhoneE164 } from "@/features/reception/phone";
 import { selfServiceHours, tooCloseMessage } from "@/features/reception/selfService";
 import { usesInformalAddress } from "@/features/reception/register";
+import {
+  COMPLAINT_LINE,
+  lateLine,
+  lateToleranceMinutes,
+  MESSAGE_KINDS,
+  MESSAGE_LINE,
+  MESSAGE_TOPIC_RO,
+} from "@/features/reception/callMessages";
 import { formStepBlock } from "@/features/reception/formStep";
 import { isMinorOn } from "@/features/schedule/patientMatch";
 import type { BookingPatient } from "@/features/schedule/server/appointments";
@@ -241,10 +249,20 @@ export const VOICE_TOOLS: Anthropic.Tool[] = [
   {
     name: "take_message",
     description:
-      "Lasă un mesaj pentru recepția cabinetului, care va suna pacientul înapoi. Folosește-l pentru cereri pe care nu le poți rezolva tu: rețete, rezultate, documente, întârzieri, reclamații, întrebări la care nu ai date, sau când un transfer nu e posibil ori nu a răspuns nimeni. Notează motivul într-o frază și detaliile spuse de pacient; telefonul de contact implicit este cel de pe care sună. NU îl folosi pentru programări, mutări sau anulări pe care le poți face cu celelalte instrumente. După ce l-ai apelat, spune pacientului că mesajul a fost transmis și că va fi sunat înapoi.",
+      "Lasă un mesaj pentru cabinet. Folosește-l pentru cereri pe care nu le poți rezolva tu: întârzieri (kind intarziere, cu minutesLate), reclamații (reclamatie), rezultate, rețete, documente, întrebări la care nu ai date, sau când un transfer nu e posibil ori nu a răspuns nimeni (altele). Notează motivul într-o frază și detaliile spuse de pacient; telefonul de contact implicit este cel de pe care sună. NU îl folosi pentru programări, mutări sau anulări pe care le poți face cu celelalte instrumente. După ce l-ai apelat, spune EXACT fraza din câmpul \"say\" al rezultatului.",
     input_schema: {
       type: "object",
       properties: {
+        kind: {
+          type: "string",
+          enum: ["intarziere", "reclamatie", "rezultate", "reteta", "documente", "altele"],
+          description: "Tipul cererii.",
+        },
+        minutesLate: { type: "integer", description: "Doar pentru intarziere: cu câte minute întârzie pacientul." },
+        appointmentId: {
+          type: "string",
+          description: "Doar pentru intarziere, când pacientul are mai multe programări azi: la care întârzie.",
+        },
         reason: { type: "string", description: "Motivul, într-o frază (ex: „rețetă pentru tratamentul de tensiune”)." },
         details: { type: "string", description: "Detalii utile spuse de pacient, fără date medicale în plus." },
         contactPhone: { type: "string", description: "Doar dacă pacientul a cerut să fie sunat pe alt număr decât cel de pe care sună." },
@@ -315,6 +333,9 @@ const commitInput = z.object({
 });
 const handoffInput = z.object({ reason: z.string().max(500) });
 const takeMessageInput = z.object({
+  kind: z.enum(MESSAGE_KINDS).default("altele"),
+  minutesLate: z.number().int().min(1).max(240).optional(),
+  appointmentId: z.uuid().optional(),
   reason: z.string().trim().min(3).max(300),
   details: z.string().trim().max(1000).optional(),
   contactPhone: z.string().trim().max(32).optional(),
@@ -383,6 +404,8 @@ export type CallerContext = {
 async function callerContextForPhone(
   practiceId: string,
   phone: string,
+  /** Appointments starting after this instant (default: now). */
+  opts: { since?: Date } = {},
 ): Promise<CallerContext> {
   const hashes = roPhoneVariants(phone).map((v) =>
     createHash("sha256").update(v).digest("hex"),
@@ -449,7 +472,7 @@ async function callerContextForPhone(
           patientRows.map((p) => p.id),
         ),
         inArray(appointments.status, ["booked", "confirmed"]),
-        gt(appointments.startsAt, new Date()),
+        gt(appointments.startsAt, opts.since ?? new Date()),
       ),
     )
     .orderBy(appointments.startsAt);
@@ -563,6 +586,69 @@ async function minHoursBeforeFor(practiceId: string): Promise<number> {
 
 function tooCloseError(minHours: number, channel: "whatsapp" | "phone_ai") {
   return { ok: false as const, error: tooCloseMessage(minHours, channel) };
+}
+
+/**
+ * A late arrival: tell the cabinet which of today's appointments, by how
+ * much. Within the cabinet's tolerance it is only announced; beyond it the
+ * task is urgent and the caller hears that a colleague will call back.
+ */
+async function announceLate(
+  practiceId: string,
+  patientPhone: string,
+  contact: string,
+  input: { minutesLate?: number; appointmentId?: string; reason: string; details?: string },
+  conversationId: string | null,
+): Promise<unknown> {
+  if (!input.minutesLate) {
+    return { ok: false, error: "Întreabă cu câte minute întârzie pacientul și trimite minutesLate." };
+  }
+  // An appointment that already started still counts: people call late.
+  const now = new Date();
+  const todayKey = formatAppTime(now, "yyyy-MM-dd");
+  const { appointments: upcoming } = await callerContextForPhone(practiceId, patientPhone, {
+    since: new Date(now.getTime() - 3 * 3_600_000),
+  });
+  const today = upcoming.filter((a) => formatAppTime(new Date(a.startsAt), "yyyy-MM-dd") === todayKey);
+  const appt = input.appointmentId
+    ? today.find((a) => a.appointmentId === input.appointmentId)
+    : today.length === 1
+      ? today[0]
+      : undefined;
+  if (!appt) {
+    return {
+      ok: false,
+      error:
+        today.length > 1
+          ? `Pe acest număr sunt ${today.length} programări azi: întreabă la care întârzie și trimite appointmentId.`
+          : "Nu există nicio programare azi pe acest număr. Întreabă dacă programarea este pe alt nume sau alt număr; dacă nu o găsești, lasă un mesaj cu kind altele.",
+    };
+  }
+  const practice = await db1.query.practices.findFirst({
+    where: eq(practices.id, practiceId),
+    columns: { settings: true },
+  });
+  const { say, overTolerance } = lateLine(input.minutesLate, lateToleranceMinutes(practice?.settings));
+  await createSystemTask({
+    practiceId,
+    assigneeRole: "assistant",
+    source: "reception_handoff",
+    detail: {
+      kind: "late",
+      channel: "voice",
+      conversationId,
+      patientPhone: contact,
+      minutesLate: input.minutesLate,
+      appointmentId: appt.appointmentId,
+      startsAtLocal: appt.startsAtLocal,
+      physicianName: appt.physicianName,
+      patientName: appt.patientName ?? null,
+      reason: input.reason,
+      details: input.details ?? null,
+      urgent: overTolerance,
+    },
+  });
+  return { ok: true, say };
 }
 
 /** Why a someone-else booking cannot be staged yet, or null. */
@@ -839,12 +925,16 @@ async function executeTool(
     case "take_message": {
       const input = parseOrThrow(takeMessageInput, rawInput);
       const contact = (input.contactPhone && receptionPhoneE164(input.contactPhone)) || patientPhone;
+      if (input.kind === "intarziere") {
+        return announceLate(practiceId, patientPhone, contact, input, hooks.conversationId ?? null);
+      }
       await createSystemTask({
         practiceId,
         assigneeRole: "assistant",
         source: "reception_handoff",
         detail: {
-          kind: "message",
+          kind: input.kind === "reclamatie" ? "complaint" : "message",
+          topic: MESSAGE_TOPIC_RO[input.kind] ?? null,
           channel: "voice",
           conversationId: hooks.conversationId ?? null,
           patientPhone: contact,
@@ -854,7 +944,7 @@ async function executeTool(
         },
       });
       if (sessionId) await stampSessionOutcome({ sessionId, outcome: "escalated_human" });
-      return { ok: true, note: "Mesajul a fost transmis recepției; pacientul va fi sunat înapoi." };
+      return { ok: true, say: input.kind === "reclamatie" ? COMPLAINT_LINE : MESSAGE_LINE };
     }
     case "transfer_to_human": {
       const input = parseOrThrow(transferInput, rawInput);

@@ -60,7 +60,7 @@ export const FLOW_NODES: FlowNode[] = [
 
   n("msg", 5, 2.6, "Rețetă, rezultate,\nîntârziere, reclamație"),
   n("msg2", 5, 3.9, "take_message", "tool"),
-  n("msg3", 5, 5.2, "„Am transmis mesajul.”", "say"),
+  n("msg3", 5, 5.2, "Fraza pe tip: întârziere\n(peste limită: vă sunăm) ·\nreclamație · mesaj", "say"),
 
   n("om", 6, 2.6, "„Vreau un om”"),
   n("om2", 6, 3.9, "Transfer posibil?", "decision"),

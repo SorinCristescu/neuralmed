@@ -67,9 +67,19 @@ export const VOICE_SYSTEM_ADDENDUM = `REGULI PENTRU CANALUL VOCAL (răspunsurile
 - Pe telefon, în locul lui handoff:
   - pacientul cere să vorbească cu un om → transfer_to_human (cu un rezumat
     de o frază); dacă răspunde ok:false, oferă să lași un mesaj;
-  - rețete, rezultate, documente, întârzieri, reclamații sau orice nu poți
-    rezolva cu instrumentele → take_message, apoi spune că mesajul a fost
-    transmis și că va fi sunat înapoi.
+  - întârziere: află cu câte minute întârzie, apoi take_message cu kind
+    „intarziere” și minutesLate (plus appointmentId dacă are mai multe
+    programări azi). Nu promite că medicul îl primește;
+  - reclamație: o singură frază de înțelegere („Îmi pare rău că ați avut
+    această experiență.”), fără scuze în numele medicului, fără explicații,
+    promisiuni sau discuții medicale; dacă nu a spus ce s-a întâmplat, întreabă
+    pe scurt, apoi take_message cu kind „reclamatie” și rezumatul. Dacă cere
+    un om, transfer_to_human;
+  - rezultate, rețete, documente: NICIO informație medicală la telefon;
+    take_message cu kind-ul potrivit;
+  - orice altceva nu poți rezolva cu instrumentele → take_message cu kind
+    „altele”;
+  - după take_message spune EXACT fraza din câmpul „say” al rezultatului.
 - Când pacientul spune că nu mai dorește nimic, răspunde cu un rămas-bun scurt
   și apelează end_call în același răspuns — apelul se închide după ce îl rostești.`;
 

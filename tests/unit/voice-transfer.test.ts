@@ -155,4 +155,19 @@ describe("task label for reception handoffs", async () => {
     expect(taskLabel({ source: "reception_handoff", detail: { channel: "voice" } })).toBe("Apel de preluat de la recepția telefonică");
     expect(taskLabel({ source: "reception_handoff", detail: { channel: "whatsapp" } })).toBe("Conversație WhatsApp de preluat");
   });
+
+  it("names late arrivals, complaints and message topics", () => {
+    expect(
+      taskLabel({
+        source: "reception_handoff",
+        detail: { kind: "late", minutesLate: 20, startsAtLocal: "azi la 14:00", physicianName: "Dr. Ionescu", urgent: true },
+      }),
+    ).toBe("URGENT · Pacientul întârzie 20 min — azi la 14:00, Dr. Ionescu");
+    expect(taskLabel({ source: "reception_handoff", detail: { kind: "complaint", channel: "voice" } })).toBe(
+      "Reclamație de la recepția telefonică — sunați pacientul",
+    );
+    expect(taskLabel({ source: "reception_handoff", detail: { kind: "message", topic: "rețetă" } })).toBe(
+      "Mesaj (rețetă) de la recepția telefonică — sunați pacientul",
+    );
+  });
 });

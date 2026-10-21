@@ -27,6 +27,13 @@ type TaskDetail = {
   kind?: string;
   channel?: string;
   urgent?: boolean;
+  /** Phone message subject: «rețetă», «rezultate», «documente». */
+  topic?: string | null;
+  /** Late arrival announced by phone. */
+  minutesLate?: number;
+  startsAtLocal?: string;
+  physicianName?: string;
+  patientName?: string | null;
 };
 
 /** Reception handoffs say where they came from: a phone message to call back,
@@ -34,7 +41,15 @@ type TaskDetail = {
 export function taskLabel(task: Pick<StaffTask, "source" | "detail">): string {
   const d = (task.detail ?? {}) as TaskDetail;
   if (task.source === "reception_handoff") {
-    if (d.kind === "message") return `${d.urgent ? "URGENT · " : ""}Mesaj de la recepția telefonică — sunați pacientul`;
+    const urgent = d.urgent ? "URGENT · " : "";
+    if (d.kind === "late") {
+      const who = d.patientName ? `${d.patientName} întârzie` : "Pacientul întârzie";
+      return `${urgent}${who} ${d.minutesLate ?? "?"} min — ${d.startsAtLocal ?? ""}${d.physicianName ? `, ${d.physicianName}` : ""}`;
+    }
+    if (d.kind === "complaint") return `${urgent}Reclamație de la recepția telefonică — sunați pacientul`;
+    if (d.kind === "message") {
+      return `${urgent}Mesaj${d.topic ? ` (${d.topic})` : ""} de la recepția telefonică — sunați pacientul`;
+    }
     if (d.channel === "voice") return "Apel de preluat de la recepția telefonică";
   }
   return SOURCE_LABEL[task.source] ?? task.source;

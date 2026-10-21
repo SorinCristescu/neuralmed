@@ -18,6 +18,7 @@ import { getPracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
 import { cabinetTelephony, practices } from "@/lib/db/tier1/schema";
 import { SELF_SERVICE_MAX_HOURS, selfServiceHours } from "@/features/reception/selfService";
+import { lateToleranceMinutes } from "@/features/reception/callMessages";
 import { isDemo } from "@/lib/demo/mode";
 
 // Reception settings (Organizație → Recepție).
@@ -248,6 +249,39 @@ export async function saveSelfServiceWindow(
     .update(practices)
     .set({
       settings: sql`jsonb_set(coalesce(${practices.settings}, '{}'::jsonb), '{minHoursBefore}', to_jsonb(${parsed.data.hours}::int))`,
+    })
+    .where(eq(practices.id, ctx.practiceId));
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Late arrivals (callMessages.ts): up to this many minutes late, the phone
+// receptionist only announces it; beyond, the cabinet calls the patient back
+// to decide. Read by any member; changed by the administrator only.
+// ---------------------------------------------------------------------------
+
+export async function getLateTolerance(): Promise<{ minutes: number; canManage: boolean }> {
+  const ctx = await getPracticeContext();
+  const row = await db1.query.practices.findFirst({
+    where: eq(practices.id, ctx.practiceId),
+    columns: { settings: true },
+  });
+  return { minutes: lateToleranceMinutes(row?.settings), canManage: canManage(ctx) };
+}
+
+const lateSchema = z.object({ minutes: z.number().int().min(1).max(120) });
+
+export async function saveLateTolerance(
+  input: z.infer<typeof lateSchema>,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const parsed = lateSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Valoare invalidă." };
+  const ctx = await getPracticeContext();
+  if (!canManage(ctx)) return { ok: false, error: "Doar administratorul poate schimba setările." };
+  await db1
+    .update(practices)
+    .set({
+      settings: sql`jsonb_set(coalesce(${practices.settings}, '{}'::jsonb), '{lateToleranceMinutes}', to_jsonb(${parsed.data.minutes}::int))`,
     })
     .where(eq(practices.id, ctx.practiceId));
   return { ok: true };
