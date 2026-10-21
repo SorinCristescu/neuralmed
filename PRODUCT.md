@@ -147,7 +147,7 @@ Roadmap: 115/120 tasks done (`docs/product-roadmap.md`).
 | Reports: operational, clinical, financial, export; dashboard | Shipped (`/reports/dashboard` has no entry link) | `src/app/(practice)/reports` |
 | Patient invoices | Shipped | `src/app/(practice)/invoices` |
 | Platform HQ: Azi, Clienți, Utilizatori, Baze de date, Șabloane, Campanii, Facturare, Financiar, Rapoarte, Setări | Shipped | `src/app/(platform)` |
-| **Documentație** — in-app docs, role-filtered, annotated screenshots, drift CI | Shipped (screenshots pending the demo cabinet) | `content/docs`, `docs/plans/documentatie.md` |
+| **Documentație** — in-app docs, role-filtered, annotated screenshots, drift CI | Shipped, with annotated screenshots | `content/docs`, `docs/plans/documentatie.md` |
 | Multi-location practices, live in-office voice rescheduling | Planned (deferred) | roadmap TASK-093/095 |
 
 ## 6. Plans and business model

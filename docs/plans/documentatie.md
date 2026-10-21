@@ -3,7 +3,7 @@
 ## Status (2026-10-19)
 - **Step 1 — done.** `/documentatie` (practice shell) and `/platform/documentatie`; role-filtered tree, search, TOC, DS-styled MDX components, annotated `<Ecran>`; sidebar links. Cards to sections the reader cannot open are not drawn.
 - **Steps 2–3 — done (text).** 96 pages in 13 sections, every app screen covered by a page's `routes`. Authoring rules: `docs/documentatie-ghid-autor.md`.
-- **Screenshots — planned, not captured.** Every screenshot is a defined shot (`scripts/docs/ecrane/*.ts`, `planned: true`); pages show a placeholder that lists the markers and arrows. Captured once the demo cabinet exists: `npm run docs:seed`, `npm run docs:login <persona>`, `npm run docs:capture`. Selectors of planned shots are best guesses, confirmed on first capture.
+- **Screenshots — captured (2026-10-21).** 87 shots, light and dark, in `public/docs/img/` (registry `src/lib/docs/shots.generated.ts`). Cabinet shots come from the demo app run locally (demo DB, fictional patients; the persona is picked per shot), platform shots from platform mode on fictional platform data (`scripts/docs/seed-platform.ts`). Extra screen states: `scripts/docs/prepare-cabinet.ts`. Three screens that cannot exist in the demo (external history, the onboarding wizard steps) stay text-only. How to recapture: `docs/documentatie-ghid-autor.md` § Checks; the work log: `docs/plans/documentatie-capturi.md`.
 - **Step 4 tooling — done, not yet live.** `docs:lint` (blocking in ci.yml: frontmatter, icons, shots, targets, quoted labels, internal links, data-doc anchors, route coverage), `docs:login`, `docs:capture`, `docs:check`, `docs:update`, `docs:seed`, `.github/workflows/docs-drift.yml` (skips itself until its secrets exist).
 - Deviations: no `fumadocs-ui` at all; the folder audience lives in `meta.json`; dialog screenshots are cropped to the dialog (`clipTo`).
 
@@ -196,7 +196,7 @@ Annotations are drawn **by the docs page over the screenshot**, not baked into t
   - **Arrows** (`Sageata`): a curved arrow from the label to the target. Numbered when the steps follow an order.
   - **Markers** (`Marcaj`): a primary-colour square with a number, linked to a numbered `<Pas>` in the text.
   - **Highlights** (`Zona`): an outlined rectangle, with the rest of the image dimmed.
-- **Target positions** are not hand-typed. `tinta` names a target recorded by the capture script, read from `public/docs/img/<id>.json`.
+- **Target positions** are not hand-typed. `tinta` names a target recorded by the capture script, read from the generated registry `src/lib/docs/shots.generated.ts` (image pixels of the capture).
 
 **2. Capture script** (`scripts/docs/capture.ts`, local only, using Playwright as a dev dependency):
 - Takes a list of **shots** in `scripts/docs/shots.ts`. Each shot has an `id`, a route, setup actions (open the dialog, hover, choose a tab), the viewport (1440×900, plus a mobile one where useful), and its **targets**. A target is a name mapped to a selector: a `data-doc="..."` attribute or a text locator.

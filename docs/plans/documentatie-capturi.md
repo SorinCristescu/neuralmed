@@ -1,6 +1,6 @@
 # Documentație: capture the 90 planned screenshots
 
-> Status: plan only, not started. All work happens in the worktree
+> Status: done (2026-10-21): 87 shots captured, light and dark. All work happened in the worktree
 > `../neuralmed-docs` (branch `docs/capturi`), never in the main checkout,
 > where another session is working.
 
