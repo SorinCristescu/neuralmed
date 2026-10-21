@@ -436,9 +436,12 @@ export function AppointmentDetailsDialog({
   appointment: CalendarAppointment;
   children: React.ReactNode;
 }) {
-  const { refresh } = useCalendar();
+  const { refresh, focusedAppointmentId, clearFocus } = useCalendar();
 
-  const [open, setOpen] = React.useState(false);
+  // Opened by a link (?appointment=) as well as by a click.
+  const [openState, setOpen] = React.useState(false);
+  const linked = focusedAppointmentId === appointment.id;
+  const open = openState || linked;
   const [confirmCancel, setConfirmCancel] = React.useState(false);
   const [cancelling, setCancelling] = React.useState(false);
   const [confirming, setConfirming] = React.useState(false);
@@ -455,7 +458,10 @@ export function AppointmentDetailsDialog({
 
   const onOpenChange = (next: boolean) => {
     setOpen(next);
-    if (!next) setConfirmCancel(false);
+    if (!next) {
+      setConfirmCancel(false);
+      if (linked) clearFocus();
+    }
   };
 
   // The patient confirmed on the phone, or is already at the desk: the alert
@@ -466,7 +472,7 @@ export function AppointmentDetailsDialog({
       const result = await confirmAppointment({ appointmentId: appointment.id });
       if (result.ok) {
         notify.success("Programarea a fost confirmată.");
-        setOpen(false);
+        onOpenChange(false);
         await refresh();
       } else {
         notify.error(result.error.message);
@@ -488,7 +494,7 @@ export function AppointmentDetailsDialog({
       const result = await cancelAppointment({ appointmentId: appointment.id });
       if (result.ok) {
         notify.success("Programarea a fost anulată.");
-        setOpen(false);
+        onOpenChange(false);
         await refresh();
       } else {
         notify.error(result.error.message);
@@ -638,7 +644,7 @@ export function AppointmentDetailsDialog({
             </Button>
             <RescheduleDialog
               appointment={appointment}
-              onDone={() => setOpen(false)}
+              onDone={() => onOpenChange(false)}
             >
               <Button type="button" data-doc="buton-muta">
                 Mută

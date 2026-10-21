@@ -66,6 +66,7 @@ import {
 import { CITIES, isValidRoPhone } from "@/features/platform/demoSchema";
 import { useOrganizationView } from "@/lib/identity-view";
 import { notify } from "@/lib/toast";
+import { useUrlTab } from "@/lib/url-tab";
 import { cn } from "@/lib/utils";
 
 // Non-`org:`-prefixed values — these go to inviteTeamMember (the server
@@ -577,7 +578,6 @@ export default function OrganizationPage() {
     void refreshTeam();
   }, [refreshTeam]);
 
-  const [tab, setTab] = React.useState("date-organizatie");
   // Recepție lives here (it is how the practice answers). This page is a
   // client component, so the keyword list comes through the same server
   // action the settings hub used; null simply drops the keyword column.
@@ -629,6 +629,19 @@ export default function OrganizationPage() {
   } | null>(null);
   const [inviteOpen, setInviteOpen] = React.useState(false);
   const logoInputRef = React.useRef<HTMLInputElement>(null);
+
+  // /account?tab=… opens a tab (the assistant's navigation, help links,
+  // e-mails). Facturi and CNAS exist only once their gate says so.
+  const [tab, setTab] = useUrlTab(
+    [
+      "date-organizatie",
+      "membri",
+      "receptie",
+      ...(invoices ? (["facturi"] as const) : []),
+      ...(canManage ? (["cnas"] as const) : []),
+    ],
+    "date-organizatie",
+  );
 
   useReportBreadcrumbTrail(TAB_LABELS[tab]);
 

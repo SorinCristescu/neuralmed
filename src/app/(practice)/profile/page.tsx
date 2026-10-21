@@ -38,6 +38,7 @@ import {
   NMTabsTrigger,
 } from "@/components/nm/tabs";
 import { useUserView } from "@/lib/identity-view";
+import { useUrlTab } from "@/lib/url-tab";
 import { notify } from "@/lib/toast";
 
 const TAB_LABELS: Record<string, string> = {
@@ -65,7 +66,6 @@ export default function ProfilePage() {
   // Clerk in the real app; the active persona in the demo deployment.
   const { isLoaded, user } = useUserView();
 
-  const [tab, setTab] = React.useState("date-personale");
   const [pending, setPending] = React.useState(false);
   const [deleteConfirm, setDeleteConfirm] = React.useState("");
   const [deleteOpen, setDeleteOpen] = React.useState(false);
@@ -114,6 +114,20 @@ export default function ProfilePage() {
       live = false;
     };
   }, []);
+
+  // /profile?tab=… opens a tab (the assistant's navigation, help links). The
+  // assistant and account tabs exist only once their data says so, so a link
+  // to them lands on the default until then.
+  const [tab, setTab] = useUrlTab(
+    [
+      "date-personale",
+      "preferinte",
+      "notificari",
+      ...(assistant ? (["asistent"] as const) : []),
+      ...(billing ? (["cont"] as const) : []),
+    ],
+    "date-personale",
+  );
 
   useReportBreadcrumbTrail(TAB_LABELS[tab]);
 

@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import { useReportBreadcrumbTrail } from "@/components/features/nav/breadcrumb-tabs";
+import { useUrlTab } from "@/lib/url-tab";
 import {
   NMTabs,
   NMTabsContent,
@@ -70,10 +71,11 @@ export function PatientTabs({
 
   // Open on the first tab this viewer actually has — an assistant, who sees
   // neither Fișa medicală nor Analize nor Tratamente, lands on Istoric vizite.
-  // Explicitly string: TABS is `as const`, so inference would narrow this to
-  // the literal union and reject Radix's plain-string onValueChange.
-  const [tab, setTab] = React.useState<string>(
-    visitLabel ? "vizite" : (available[0]?.value ?? "consimtaminte"),
+  // ?tab=… opens another one (the assistant's navigation, help links); a tab
+  // this viewer does not have falls back to that first one.
+  const [tab, setTab] = useUrlTab(
+    available.map((t) => t.value),
+    available[0]?.value ?? "consimtaminte",
   );
 
   // An open consultation IS the history tab — switching away from it while it

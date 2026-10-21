@@ -9,6 +9,7 @@ import {
   NMTabsTrigger,
 } from "@/components/nm/tabs";
 import { getReportsSeries, type ReportsSeries } from "@/features/reports/server/actions";
+import { useUrlTab } from "@/lib/url-tab";
 import { FilterBar, type Filters } from "./FilterBar";
 import dynamic from "next/dynamic";
 
@@ -79,7 +80,8 @@ export function ReportsDashboard({
   const [filters, setFilters] = React.useState<Filters>(initialFilters);
   const [data, setData] = React.useState<ReportsSeries>(initial);
   const [pending, startTransition] = React.useTransition();
-  const [tab, setTab] = React.useState<Tab>("operational");
+  // /reports?tab=… opens a tab (the assistant's navigation, help links).
+  const [tab, setTab] = useUrlTab(TABS, "operational");
 
   const apply = (f: Filters) => {
     setFilters(f);
@@ -130,7 +132,7 @@ export function ReportsDashboard({
 
       <NMTabs
         value={tab}
-        onValueChange={(v) => setTab(v as Tab)}
+        onValueChange={setTab}
         className="min-h-0 flex-1"
       >
         <NMTabsList className="shrink-0">

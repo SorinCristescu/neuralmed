@@ -1,6 +1,6 @@
 import { CalendarContainer } from "@/components/features/schedule/calendar/container";
 import { CalendarProvider } from "@/components/features/schedule/calendar/context";
-import { rangeForView } from "@/components/features/schedule/calendar/helpers";
+import { dateFromDay, dayParam, rangeForView } from "@/components/features/schedule/calendar/helpers";
 import type { TCalendarView } from "@/components/features/schedule/calendar/types";
 import { listCalendarDataForContext } from "@/features/schedule/server/appointments";
 import { canSchedule } from "@/lib/auth/capabilities";
@@ -21,9 +21,14 @@ const VALID_VIEWS = ["day", "week", "month", "year", "agenda"] as const;
 export default async function AppointmentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string }>;
+  searchParams: Promise<{ view?: string; date?: string; appointment?: string }>;
 }) {
-  const { view: rawView } = await searchParams;
+  const { view: rawView, date: rawDate, appointment } = await searchParams;
+  // ?date=YYYY-MM-DD&appointment=<id> opens that day with that appointment's
+  // dialog (the assistant's navigation, links in notifications). An id that
+  // is not in the calendar simply opens nothing: the RLS-scoped fetch below
+  // decides what exists.
+  const day = dayParam(rawDate);
   const view = (VALID_VIEWS as readonly string[]).includes(rawView ?? "")
     ? (rawView as TCalendarView)
     : "week";
@@ -44,7 +49,7 @@ export default async function AppointmentsPage({
     );
   }
 
-  const initialRange = rangeForView(view === "year" ? "year" : "month", new Date());
+  const initialRange = rangeForView(view === "year" ? "year" : "month", day ? dateFromDay(day) : new Date());
   const result = await listCalendarDataForContext(ctx, initialRange);
 
   if (!result.ok) {
@@ -72,6 +77,8 @@ export default async function AppointmentsPage({
             from: initialRange.from.toISOString(),
             to: initialRange.to.toISOString(),
           }}
+          initialDate={day}
+          focusAppointmentId={appointment ?? null}
         >
           <CalendarContainer initialView={view} />
         </CalendarProvider>

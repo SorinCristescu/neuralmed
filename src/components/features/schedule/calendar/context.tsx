@@ -7,7 +7,8 @@ import {
   rescheduleAppointment,
 } from "@/features/schedule/server/actions";
 import { notify } from "@/lib/toast";
-import { rangeForView } from "./helpers";
+import { searchWithParam } from "@/lib/url-tab";
+import { dateFromDay, rangeForView } from "./helpers";
 import type {
   CalendarAppointment,
   CalendarPhysician,
@@ -126,6 +127,9 @@ interface ICalendarContext {
   refresh: () => Promise<void>;
   // Optimistic drag-reschedule with rollback + conflict toast.
   moveAppointment: (appointment: CalendarAppointment, newStart: Date) => void;
+  /** The appointment a link opened (?appointment=), until its dialog closes. */
+  focusedAppointmentId: string | null;
+  clearFocus: () => void;
 }
 
 const CalendarContext = React.createContext<ICalendarContext | null>(null);
@@ -137,6 +141,8 @@ export function CalendarProvider({
   initialAppointments,
   initialCancelled = [],
   initialRange,
+  initialDate = null,
+  focusAppointmentId = null,
 }: {
   children: React.ReactNode;
   physicians: CalendarPhysician[];
@@ -144,8 +150,29 @@ export function CalendarProvider({
   initialAppointments: CalendarAppointment[];
   initialCancelled?: CancelledAppointment[];
   initialRange: { from: string; to: string };
+  /** ?date= (a dayParam day): the day the calendar opens on. */
+  initialDate?: string | null;
+  /** ?appointment=: the appointment whose dialog opens. */
+  focusAppointmentId?: string | null;
 }) {
-  const [selectedDate, setSelectedDateState] = React.useState(() => new Date());
+  const [selectedDate, setSelectedDateState] = React.useState(() =>
+    initialDate ? dateFromDay(initialDate) : new Date(),
+  );
+  // A link that opens one appointment (the assistant's navigation). A new
+  // link while the calendar is already open moves it there too; the dialog
+  // clears the focus when it closes.
+  const [focusedAppointmentId, setFocusedAppointmentId] = React.useState(focusAppointmentId ?? null);
+  const [linked, setLinked] = React.useState({ day: initialDate ?? null, id: focusAppointmentId ?? null });
+  if (focusAppointmentId && (linked.id !== focusAppointmentId || linked.day !== (initialDate ?? null))) {
+    setLinked({ day: initialDate ?? null, id: focusAppointmentId });
+    setFocusedAppointmentId(focusAppointmentId);
+    if (initialDate) setSelectedDateState(dateFromDay(initialDate));
+  }
+  const clearFocus = React.useCallback(() => {
+    setFocusedAppointmentId(null);
+    const search = searchWithParam(window.location.search, "appointment", "", "");
+    window.history.replaceState(null, "", `${window.location.pathname}${search}`);
+  }, []);
   const [selectedPhysicianId, setSelectedPhysicianId] = React.useState<
     string | "all"
   >("all");
@@ -336,6 +363,8 @@ export function CalendarProvider({
         ensureRange,
         refresh,
         moveAppointment,
+        focusedAppointmentId,
+        clearFocus,
       }}
     >
       {children}

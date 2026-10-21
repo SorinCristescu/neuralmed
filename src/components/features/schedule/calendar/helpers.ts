@@ -45,6 +45,20 @@ export const WEEK_OPTS = { weekStartsOn: 1 as const };
 // (initial fetch) and the client provider (ensureRange) — it lives HERE, in
 // a directive-free module, because a "use client" export is a client
 // REFERENCE on the server and cannot be called there.
+/** ?date= as "YYYY-MM-DD" when it names a real day, else null. */
+export function dayParam(value: string | null | undefined): string | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const [y, m, d] = value.split("-").map(Number);
+  const day = new Date(y, m - 1, d);
+  return day.getFullYear() === y && day.getMonth() === m - 1 && day.getDate() === d ? value : null;
+}
+
+/** A dayParam day as a Date at local noon (clear of any midnight edge). */
+export function dateFromDay(day: string): Date {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y, m - 1, d, 12);
+}
+
 export function rangeForView(view: TCalendarView, date: Date) {
   switch (view) {
     case "year":
