@@ -19,20 +19,22 @@ async function askForBooking(page: Page) {
   await openPanel(page);
   await page
     .locator('role=textbox[name="Întrebare pentru asistent"]')
-    .fill("Programează-l pe pacientul demo Andrei Ionescu mâine la ora 10.");
+    .fill("Programeaz-o pe Elisabeta Suciu la o consultație de medicină de familie, în primul interval liber de săptămâna viitoare.");
   await page.locator('role=button[name="Trimite"]').click();
+  // One real AI call per theme (the demo has a daily AI cap).
   await page
     .locator("text=necesită confirmarea dumneavoastră")
-    .waitFor({ timeout: 60_000 });
+    .first()
+    .waitFor({ timeout: 90_000 });
 }
 
 export const ASISTENT_AI: ShotDef[] = [
   {
     id: "asistent-ai/panou",
+    showAssistant: true,
     persona: "medic",
     route: "/dashboard",
     setup: openPanel,
-    planned: true,
     note: "Panoul asistentului deschis peste tabloul de bord, cu salutul inițial (vocea oprită).",
     targets: {
       // The floating button (the panel header has its own close button).
@@ -45,10 +47,10 @@ export const ASISTENT_AI: ShotDef[] = [
   },
   {
     id: "asistent-ai/card-confirmare",
+    showAssistant: true,
     persona: "medic",
     route: "/dashboard",
     setup: askForBooking,
-    planned: true,
     note: "Răspunsul asistentului la o cerere de programare: cardul „Programare propusă”, încă neconfirmat. Pacient fictiv din cabinetul demo; necesită asistentul activ.",
     targets: {
       card: "text=necesită confirmarea dumneavoastră",
@@ -67,7 +69,6 @@ export const ASISTENT_AI: ShotDef[] = [
       // The form and the voice list load after the click.
       await page.locator('role=button[name="Ascultă vocea"]').waitFor({ timeout: 30_000 });
     },
-    planned: true,
     note: "Profil › fila Asistent AI, cu setările implicite și lista de voci încărcată.",
     targets: {
       "fila-asistent": 'role=tab[name="Asistent AI"]',

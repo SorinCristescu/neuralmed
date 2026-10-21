@@ -10,7 +10,6 @@ export const COMUNICARE: ShotDef[] = [
     // Handoff tasks go to assistants and admins, never to receptionists.
     persona: "admin",
     route: "/notifications",
-    planned: true,
     note:
       "Centrul de notificări cu o notificare „Conversație WhatsApp de preluat” (motiv + telefon fictiv) deasupra unei „Următorul pacient peste … min”. Seed-demo: o sarcină reception_handoff deschisă.",
     targets: {
@@ -26,7 +25,6 @@ export const COMUNICARE: ShotDef[] = [
       await page.getByRole("tab", { name: "Recepție" }).click();
       await page.locator('[data-doc="stare-receptie"]').waitFor();
     },
-    planned: true,
     note:
       "Organizație › Recepție: starea recepției AI (Activă), numărul NeuralMed, codurile de redirecționare și, în dreapta, cuvintele-cheie de urgență. Număr demo, nu unul real.",
     targets: {
@@ -34,28 +32,6 @@ export const COMUNICARE: ShotDef[] = [
       secunde: "#no-answer",
       coduri: "data-doc:coduri-redirectionare",
       "cuvinte-cheie": "data-doc:sectiune-urgente",
-    },
-  },
-  {
-    id: "comunicare-cu-pacientii/follow-up",
-    persona: "medic",
-    route: "/dashboard",
-    setup: async (page) => {
-      // The dialog opens only right after a note is confirmed. Seed-demo keeps
-      // a visit whose review is complete; open it and confirm.
-      await page.locator('a[href^="/visits/"]').first().click();
-      await page.getByRole("button", { name: /Confirm/ }).first().click();
-      await page.getByRole("dialog", { name: "Programați un follow-up?" }).waitFor();
-    },
-    clipTo: 'role=dialog[name="Programați un follow-up?"]',
-    planned: true,
-    note:
-      "Fereastra „Programați un follow-up?” după confirmarea notei unei vizite demo; cabinetul demo are un formular de follow-up publicat. Captura confirmă nota — rulați doar pe cabinetul demo, după docs:seed.",
-    targets: {
-      formular: "#followup-template",
-      zile: "#followup-days",
-      "buton-programeaza": 'role=button[name="Programează follow-up"]',
-      "buton-sari": 'role=button[name="Sări peste"]',
     },
   },
 ];

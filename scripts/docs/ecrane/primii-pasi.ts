@@ -19,7 +19,6 @@ export const PRIMII_PASI: ShotDef[] = [
     setup: async (page) => {
       await page.getByRole("button", { name: "Continuă cu email" }).waitFor();
     },
-    planned: true,
     note: "Pagina Autentificare, deconectat, câmpul Email gol.",
     targets: {
       google: 'role=button[name="Continuă cu Google"]',
@@ -31,7 +30,6 @@ export const PRIMII_PASI: ShotDef[] = [
     id: "primii-pasi/meniu",
     persona: "medic",
     route: "/dashboard",
-    planned: true,
     note: "Pagina Azi a unui medic, meniul deschis; clopoțelul cu cel puțin o notificare.",
     targets: {
       meniu: '[data-sidebar="sidebar"]',
@@ -45,7 +43,6 @@ export const PRIMII_PASI: ShotDef[] = [
     id: "primii-pasi/azi",
     persona: "medic",
     route: "/dashboard",
-    planned: true,
     note: "Azi pentru un medic cu 3–4 programări azi și cel puțin o schiță în coada de revizuire.",
     targets: {
       programari: "text=Programările de azi",
@@ -54,9 +51,10 @@ export const PRIMII_PASI: ShotDef[] = [
   },
   {
     id: "primii-pasi/azi-receptie",
-    persona: "receptie",
+    // A non-physician admin (the demo assistant, made admin by
+    // scripts/docs/prepare-cabinet.ts): the only role with this list.
+    persona: "asistent",
     route: "/dashboard",
-    planned: true,
     note: "Azi pentru recepție: cel puțin un pacient cu formulare necompletate (În așteptare).",
     targets: {
       formulare: "text=Formulare de completat",
@@ -67,7 +65,6 @@ export const PRIMII_PASI: ShotDef[] = [
     id: "primii-pasi/notificari",
     persona: "medic",
     route: "/notifications",
-    planned: true,
     note: "Centrul de notificări cu 2–3 notificări, dintre care una cu prioritate ridicată și una cu butonul Închide.",
     targets: {
       clopotel: 'a[href="/notifications"]',
@@ -86,7 +83,6 @@ export const PRIMII_PASI: ShotDef[] = [
       // The preferences load after the tab opens.
       await page.getByText("Tipuri de notificări").waitFor();
     },
-    planned: true,
     note: "Profil › Notificări: tabelul canalelor și semnalul sonor. Push nu apare în demo (fără chei VAPID).",
     targets: {
       tabel: "text=Tipuri de notificări",
@@ -98,7 +94,6 @@ export const PRIMII_PASI: ShotDef[] = [
     id: "primii-pasi/profil",
     persona: "medic",
     route: "/profile",
-    planned: true,
     note: "Profil › Date personale al unui medic, cu parafa completată.",
     targets: {
       fotografie: 'role=button[name="Schimbă fotografia"]',
@@ -112,7 +107,6 @@ export const PRIMII_PASI: ShotDef[] = [
     persona: "medic",
     route: "/profile",
     setup: openProfileTab("Preferințe"),
-    planned: true,
     note: "Profil › Preferințe: temă, limbă, sfaturi contextuale.",
     targets: {
       tema: 'role=radiogroup[name="Temă"]',
@@ -130,7 +124,6 @@ export const PRIMII_PASI: ShotDef[] = [
       await page.locator('[data-doc="cabinet-curent"]').click();
       await page.locator('[data-doc="lista-cabinete"]').waitFor();
     },
-    planned: true,
     note: "Lista cabinetelor deschisă din bara de sus (administrator). În demo lista arată doar Organizație nouă.",
     targets: {
       cabinet: "data-doc:cabinet-curent",

@@ -97,7 +97,7 @@ Each `id` must be defined in `scripts/docs/ecrane/<section>.ts`:
 ```ts
 {
   id: "programari/confirmare",       // "<section>/<what>"
-  persona: "receptie",               // medic | receptie | admin | platforma
+  persona: "receptie",               // medic | asistent | receptie | admin | platforma
   route: "/appointments",
   planned: true,                     // until first captured
   note: "Dialogul unei programări Programat care începe în ~20 min.",
@@ -109,19 +109,45 @@ Each `id` must be defined in `scripts/docs/ecrane/<section>.ts`:
   },
 }
 ```
-- Targets are Playwright selectors (`role=button[name="…"]`, `text=…`,
-  CSS) or `data-doc:<name>` for elements carrying `data-doc="<name>"`.
+- Targets: prefer `data-doc:<name>` for an element carrying
+  `data-doc="<name>"` (add the attribute in the component; it is stable and
+  also lint-checked). Otherwise a Playwright selector (`role=button[name="…"]`,
+  CSS). Quoted role names match the whole accessible name, not a part of it.
+- Open a named demo patient (the search box), never "the first row": the
+  state you document must exist on that patient.
 - Every `tinta` used in MDX must be a key of `targets` (lint-checked).
-- Only the demo cabinet, only fictional patients. `persona` decides whose
-  saved sign-in captures it.
+- Only fictional data. Cabinet shots run in the demo app: `persona` picks the
+  demo person (medic → Dr. Ioana Marin, admin → Dr. Andrei Pop, asistent →
+  Elena Dobre, receptie → Maria Ilie). `platforma` shots run in platform mode
+  on fictional platform data (`scripts/docs/seed-platform.ts`).
+- Setups only open and fill: they never submit, delete or cancel. A shot that
+  must change data (confirming a note, starting a recording) says so in its
+  `note` and is captured last; the capture cabinet is reset afterwards.
+- Demo-only or environment-only elements carry `data-doc-hide` and never
+  appear in a picture. The floating AI assistant button is hidden unless the
+  shot sets `showAssistant: true`.
 - Until captured, the page shows a placeholder listing the markers and arrows,
   so the text must make sense without the image.
 
 ## Checks
 - `npm run docs:lint` — static: shots, targets, quoted labels, data-doc
   anchors, route coverage. Blocking in CI.
-- `npm run docs:capture [id…]` — capture (demo cabinet, after
-  `npm run docs:seed` and `npm run docs:login <persona>`).
+- `npm run docs:capture [id…]` — capture. One-time setup and order:
+  1. Run the demo app locally: a worktree whose `.env.local` is the
+     `neuralmed-demo` env (demo Supabase, Clerk development keys), then
+     `npm run docs:dev` (port 3100).
+  2. `npm run docs:auth demo`: signs in the capture user
+     (`documentatie+clerk_test@example.com`, demo staff access) and seeds its
+     demo cabinet. Development Clerk instance only.
+  3. `node --env-file-if-exists=.env.local --import tsx scripts/docs/prepare-cabinet.ts`:
+     the extra states some shots need (`--retire` first for a fresh cabinet).
+  4. `npm run docs:capture <ids…>` (one broken shot no longer stops the run;
+     `DOCS_DRY_DIR=<dir>` writes trial images there and leaves the registry
+     alone).
+  5. Platform shots: `node --env-file-if-exists=.env.local --import tsx scripts/docs/seed-platform.ts`,
+     `DOCS_CAPTURE_USER_ID=<capture user id> npm run docs:dev:platform`
+     (port 3200), `DOCS_APP_URL=http://localhost:3200 npm run docs:auth platforma`,
+     then `DOCS_APP_URL=http://localhost:3200 npm run docs:capture <platforma ids…>`.
 - `npm run docs:check` — replays every captured screen, reports UI/UX drift.
 - `npm run docs:update` — recaptures what drifted and lists the pages to
   re-read.

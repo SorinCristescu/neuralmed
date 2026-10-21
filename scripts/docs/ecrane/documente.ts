@@ -30,7 +30,6 @@ export const DOCUMENTE: ShotDef[] = [
     persona: "medic",
     route: "/patients",
     setup: openConfirmedVisit,
-    planned: true,
     note: "Consultație confirmată deschisă în Istoric vizite; pacientul are o alergie, ca alerta Alergii cunoscute să apară lângă buton.",
     targets: {
       "tab-istoric": 'role=tab[name="Istoric vizite"]',
@@ -47,7 +46,6 @@ export const DOCUMENTE: ShotDef[] = [
       await chooseKind(page, "Adeverință medicală");
     },
     clipTo: "role=dialog",
-    planned: true,
     note: "Dialogul Emite document, pasul de alegere, cu „Adeverință medicală” selectată (document cu text).",
     targets: {
       dialog: "role=dialog",
@@ -70,7 +68,6 @@ export const DOCUMENTE: ShotDef[] = [
       await page.getByRole("textbox", { name: "Text document" }).waitFor();
     },
     clipTo: "role=dialog",
-    planned: true,
     note: "Pasul de verificare a textului pentru o Adeverință medicală (nu se emite).",
     targets: {
       dialog: "role=dialog",
@@ -90,7 +87,6 @@ export const DOCUMENTE: ShotDef[] = [
       await page.getByRole("button", { name: "Emite documentul" }).waitFor();
     },
     clipTo: "role=dialog",
-    planned: true,
     note: "Cabinetul demo are publicat formularul „Scrisoare medicală (Anexa 43)”. Pasul de formular, precompletat cu diagnosticele și medicamentele consultației.",
     targets: {
       dialog: "role=dialog",
@@ -104,7 +100,6 @@ export const DOCUMENTE: ShotDef[] = [
     persona: "medic",
     route: "/patients",
     setup: openConfirmedVisit,
-    planned: true,
     note: "Consultație confirmată, secțiunea Scrisoare de trimitere: destinatarul și butonul Generează schița.",
     targets: {
       sectiune: "data-doc:sectiune-trimitere",
@@ -124,7 +119,6 @@ export const DOCUMENTE: ShotDef[] = [
       await page.getByRole("button", { name: "Generează schița" }).click();
       await page.getByRole("button", { name: "Confirm scrisoarea" }).waitFor({ timeout: 60_000 });
     },
-    planned: true,
     note: "Schița scrisorii de trimitere generată de AI (apel real la model; creează o schiță în demo). Nu se confirmă.",
     targets: {
       "text-scrisoare": 'role=textbox[name="Textul scrisorii — editați înainte de confirmare"]',

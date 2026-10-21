@@ -4,6 +4,126 @@
 import type { Shot } from "./annotations";
 
 export const SHOTS: Record<string, Shot> = {
+  "asistent-ai/card-confirmare": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "card": {
+        "x": 939,
+        "y": 578,
+        "w": 460,
+        "h": 15
+      },
+      "buton-confirma": {
+        "x": 939,
+        "y": 649,
+        "w": 95,
+        "h": 34
+      },
+      "buton-renunta": {
+        "x": 1042,
+        "y": 649,
+        "w": 88,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "asistent-ai/panou": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "lansator": {
+        "x": 1376,
+        "y": 836,
+        "w": 48,
+        "h": 48
+      },
+      "camp-intrebare": {
+        "x": 981,
+        "y": 759,
+        "w": 334,
+        "h": 48
+      },
+      "buton-trimite": {
+        "x": 1323,
+        "y": 759,
+        "w": 88,
+        "h": 48
+      },
+      "buton-voce": {
+        "x": 925,
+        "y": 759,
+        "w": 48,
+        "h": 48
+      },
+      "buton-difuzor": {
+        "x": 929,
+        "y": 89,
+        "w": 36,
+        "h": 36
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "asistent-ai/setari": {
+    "width": 1440,
+    "height": 1020,
+    "targets": {
+      "fila-asistent": {
+        "x": 597,
+        "y": 80,
+        "w": 92,
+        "h": 42
+      },
+      "nume-asistent": {
+        "x": 240,
+        "y": 234,
+        "w": 576,
+        "h": 46
+      },
+      "adresare": {
+        "x": 240,
+        "y": 348,
+        "w": 576,
+        "h": 46
+      },
+      "asculta-vocea": {
+        "x": 641,
+        "y": 633,
+        "w": 158,
+        "h": 34
+      },
+      "mod-activare": {
+        "x": 240,
+        "y": 795,
+        "w": 576,
+        "h": 46
+      },
+      "raspunsuri-rostite": {
+        "x": 240,
+        "y": 861,
+        "w": 576,
+        "h": 52
+      },
+      "buton-salveaza": {
+        "x": 240,
+        "y": 933,
+        "w": 95,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
   "comunicare-cu-pacientii/conversatie-de-preluat": {
     "width": 1440,
     "height": 900,
@@ -18,6 +138,68 @@ export const SHOTS: Record<string, Shot> = {
         "x": 839,
         "y": 214,
         "w": 88,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "comunicare-cu-pacientii/receptie-ai": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "stare": {
+        "x": 240,
+        "y": 146,
+        "w": 564,
+        "h": 98
+      },
+      "secunde": {
+        "x": 530,
+        "y": 462,
+        "w": 274,
+        "h": 46
+      },
+      "coduri": {
+        "x": 240,
+        "y": 540,
+        "w": 564,
+        "h": 425
+      },
+      "cuvinte-cheie": {
+        "x": 840,
+        "y": 146,
+        "w": 564,
+        "h": 1439
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "configurare-cabinet/abonament": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "plan": {
+        "x": 240,
+        "y": 216,
+        "w": 353,
+        "h": 20
+      },
+      "alege": {
+        "x": 265,
+        "y": 368,
+        "w": 198,
+        "h": 44
+      },
+      "gestioneaza": {
+        "x": 797,
+        "y": 210,
+        "w": 211,
         "h": 34
       }
     },
@@ -41,6 +223,74 @@ export const SHOTS: Record<string, Shot> = {
         "y": 752,
         "w": 165,
         "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "configurare-cabinet/cnas": {
+    "width": 1440,
+    "height": 1740,
+    "targets": {
+      "pregatire": {
+        "x": 265,
+        "y": 171,
+        "w": 718,
+        "h": 16
+      },
+      "contract": {
+        "x": 265,
+        "y": 682,
+        "w": 36,
+        "h": 20
+      },
+      "salveaza": {
+        "x": 265,
+        "y": 1032,
+        "w": 95,
+        "h": 34
+      },
+      "calculatoare": {
+        "x": 265,
+        "y": 1140,
+        "w": 718,
+        "h": 16
+      },
+      "certificate": {
+        "x": 265,
+        "y": 1566,
+        "w": 718,
+        "h": 16
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "configurare-cabinet/creare-cabinet": {
+    "width": 432,
+    "height": 474,
+    "targets": {
+      "sigla": {
+        "x": 49,
+        "y": 197,
+        "w": 64,
+        "h": 64
+      },
+      "nume": {
+        "x": 49,
+        "y": 301,
+        "w": 334,
+        "h": 46
+      },
+      "creeaza": {
+        "x": 49,
+        "y": 363,
+        "w": 334,
+        "h": 62
       }
     },
     "themes": [
@@ -172,19 +422,115 @@ export const SHOTS: Record<string, Shot> = {
       "dark"
     ]
   },
+  "configurare-cabinet/receptie": {
+    "width": 1440,
+    "height": 1080,
+    "targets": {
+      "stare": {
+        "x": 240,
+        "y": 146,
+        "w": 564,
+        "h": 98
+      },
+      "telefon": {
+        "x": 240,
+        "y": 376,
+        "w": 274,
+        "h": 46
+      },
+      "operator": {
+        "x": 530,
+        "y": 376,
+        "w": 274,
+        "h": 46
+      },
+      "voce": {
+        "x": 629,
+        "y": 1208,
+        "w": 158,
+        "h": 34
+      },
+      "salveaza": {
+        "x": 240,
+        "y": 1358,
+        "w": 95,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "configurare-cabinet/receptie-preturi": {
+    "width": 612,
+    "height": 345,
+    "targets": {
+      "sectiune": {
+        "x": 24,
+        "y": 25,
+        "w": 564,
+        "h": 297
+      },
+      "serviciu": {
+        "x": 49,
+        "y": 210,
+        "w": 298,
+        "h": 46
+      },
+      "adauga": {
+        "x": 483,
+        "y": 222,
+        "w": 80,
+        "h": 34
+      },
+      "comutator": {
+        "x": 49,
+        "y": 150,
+        "w": 36,
+        "h": 20
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "configurare-cabinet/receptie-urgente": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "urgente": {
+        "x": 840,
+        "y": 146,
+        "w": 564,
+        "h": 1439
+      },
+      "cuvant-nou": {
+        "x": 865,
+        "y": 384,
+        "w": 410,
+        "h": 46
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
   "configurare-cabinet/stergere-cont": {
     "width": 1440,
     "height": 900,
     "targets": {
       "export": {
         "x": 240,
-        "y": 630,
+        "y": 578,
         "w": 150,
         "h": 34
       },
       "sterge": {
         "x": 240,
-        "y": 825,
+        "y": 773,
         "w": 118,
         "h": 34
       }
@@ -195,24 +541,24 @@ export const SHOTS: Record<string, Shot> = {
     ]
   },
   "configurare-cabinet/tablete": {
-    "width": 1440,
-    "height": 900,
+    "width": 612,
+    "height": 350,
     "targets": {
       "sectiune": {
-        "x": 840,
-        "y": 612,
+        "x": 24,
+        "y": 25,
         "w": 564,
-        "h": 257
+        "h": 301
       },
       "nume": {
-        "x": 865,
-        "y": 757,
+        "x": 49,
+        "y": 170,
         "w": 368,
         "h": 46
       },
       "inregistreaza": {
-        "x": 1245,
-        "y": 769,
+        "x": 429,
+        "y": 182,
         "w": 134,
         "h": 34
       }
@@ -266,6 +612,34 @@ export const SHOTS: Record<string, Shot> = {
       "dark"
     ]
   },
+  "consultatia/chestionar": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "panou-istoric": {
+        "x": 265,
+        "y": 280,
+        "w": 1118,
+        "h": 16
+      },
+      "panou-chestionar": {
+        "x": 273,
+        "y": 626,
+        "w": 1102,
+        "h": 16
+      },
+      "buton-porneste-inregistrarea": {
+        "x": 273,
+        "y": 1046,
+        "w": 239,
+        "h": 46
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
   "consultatia/dialog-incepe": {
     "width": 594,
     "height": 320,
@@ -300,26 +674,128 @@ export const SHOTS: Record<string, Shot> = {
       "dark"
     ]
   },
+  "consultatia/follow-up": {
+    "width": 560,
+    "height": 418,
+    "targets": {
+      "dialog": {
+        "x": 24,
+        "y": 24,
+        "w": 512,
+        "h": 370
+      },
+      "formular": {
+        "x": 49,
+        "y": 187,
+        "w": 462,
+        "h": 46
+      },
+      "zile": {
+        "x": 49,
+        "y": 273,
+        "w": 462,
+        "h": 46
+      },
+      "buton-programeaza": {
+        "x": 316,
+        "y": 335,
+        "w": 195,
+        "h": 34
+      },
+      "buton-sari": {
+        "x": 197,
+        "y": 335,
+        "w": 111,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "consultatia/inregistrare": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "status-inregistrare": {
+        "x": 403,
+        "y": 675,
+        "w": 134,
+        "h": 17
+      },
+      "buton-pauza": {
+        "x": 273,
+        "y": 725,
+        "w": 87,
+        "h": 46
+      },
+      "buton-incheie": {
+        "x": 372,
+        "y": 725,
+        "w": 212,
+        "h": 46
+      },
+      "buton-anuleaza": {
+        "x": 1136,
+        "y": 725,
+        "w": 239,
+        "h": 46
+      },
+      "buton-fara-inregistrare": {
+        "x": 1151,
+        "y": 831,
+        "w": 257,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
   "consultatia/manuala": {
     "width": 1440,
     "height": 900,
     "targets": {
       "titlu-nota-manuala": {
         "x": 240,
-        "y": 357,
+        "y": 255,
         "w": 1168,
         "h": 16
       },
       "buton-salveaza-nota": {
         "x": 240,
-        "y": 2110,
+        "y": 2008,
         "w": 158,
         "h": 46
       },
       "buton-renunta": {
         "x": 240,
-        "y": 2168,
+        "y": 2066,
         "w": 203,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "consultatia/medicamente": {
+    "width": 622,
+    "height": 481,
+    "targets": {
+      "buton-confirma-linia": {
+        "x": 56,
+        "y": 112,
+        "w": 142,
+        "h": 34
+      },
+      "buton-adauga-medicament": {
+        "x": 42,
+        "y": 365,
+        "w": 180,
         "h": 34
       }
     },
@@ -334,37 +810,37 @@ export const SHOTS: Record<string, Shot> = {
     "targets": {
       "progres": {
         "x": 240,
-        "y": 309,
+        "y": 366,
         "w": 626,
         "h": 16
       },
       "buton-confirma-camp": {
         "x": 259,
-        "y": 540,
+        "y": 597,
         "w": 157,
         "h": 34
       },
       "buton-editeaza-camp": {
         "x": 424,
-        "y": 540,
+        "y": 597,
         "w": 126,
         "h": 34
       },
       "buton-respinge-camp": {
         "x": 558,
-        "y": 540,
+        "y": 597,
         "w": 126,
         "h": 34
       },
       "transcriere": {
         "x": 833,
-        "y": 410,
+        "y": 467,
         "w": 574,
         "h": 41
       },
       "buton-confirma-nota": {
         "x": 1274,
-        "y": 300,
+        "y": 357,
         "w": 134,
         "h": 34
       }
@@ -375,18 +851,18 @@ export const SHOTS: Record<string, Shot> = {
     ]
   },
   "consultatia/semnare": {
-    "width": 1440,
-    "height": 900,
+    "width": 1216,
+    "height": 141,
     "targets": {
       "mesaj-nerezolvate": {
-        "x": 240,
-        "y": 350,
+        "x": 24,
+        "y": 74,
         "w": 1168,
         "h": 43
       },
       "buton-confirma-nota": {
-        "x": 1274,
-        "y": 300,
+        "x": 1058,
+        "y": 24,
         "w": 134,
         "h": 34
       }
@@ -458,6 +934,68 @@ export const SHOTS: Record<string, Shot> = {
       "dark"
     ]
   },
+  "documente/scrisoare-medicala": {
+    "width": 560,
+    "height": 900,
+    "targets": {
+      "dialog": {
+        "x": 24,
+        "y": 16,
+        "w": 512,
+        "h": 868
+      },
+      "camp-diagnostic": {
+        "x": 49,
+        "y": 686,
+        "w": 462,
+        "h": 46
+      },
+      "camp-tratament": {
+        "x": 49,
+        "y": 2555,
+        "w": 180,
+        "h": 34
+      },
+      "buton-emite-documentul": {
+        "x": 49,
+        "y": 3520,
+        "w": 185,
+        "h": 46
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "documente/scrisoare-trimitere": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "sectiune": {
+        "x": 240,
+        "y": 415,
+        "w": 1168,
+        "h": 172
+      },
+      "camp-destinatar": {
+        "x": 265,
+        "y": 516,
+        "w": 925,
+        "h": 46
+      },
+      "buton-genereaza-schita": {
+        "x": 1198,
+        "y": 516,
+        "w": 185,
+        "h": 46
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
   "documente/text-document": {
     "width": 560,
     "height": 616,
@@ -520,6 +1058,40 @@ export const SHOTS: Record<string, Shot> = {
       "dark"
     ]
   },
+  "formulare/actualizari": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "actualizari": {
+        "x": 240,
+        "y": 88,
+        "w": 1168,
+        "h": 351
+      },
+      "buton-pastrez": {
+        "x": 1008,
+        "y": 181,
+        "w": 195,
+        "h": 34
+      },
+      "buton-preiau": {
+        "x": 1211,
+        "y": 181,
+        "w": 180,
+        "h": 34
+      },
+      "buton-aplica": {
+        "x": 1211,
+        "y": 388,
+        "w": 180,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
   "formulare/arhivare": {
     "width": 560,
     "height": 258,
@@ -540,6 +1112,40 @@ export const SHOTS: Record<string, Shot> = {
         "x": 276,
         "y": 163,
         "w": 105,
+        "h": 46
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "formulare/camp-in-fisa": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "camp": {
+        "x": 253,
+        "y": 285,
+        "w": 502,
+        "h": 63
+      },
+      "eticheta": {
+        "x": 824,
+        "y": 225,
+        "w": 528,
+        "h": 46
+      },
+      "obligatoriu": {
+        "x": 824,
+        "y": 397,
+        "w": 16,
+        "h": 16
+      },
+      "fisa-medicala": {
+        "x": 824,
+        "y": 671,
+        "w": 528,
         "h": 46
       }
     },
@@ -628,6 +1234,34 @@ export const SHOTS: Record<string, Shot> = {
       "dark"
     ]
   },
+  "formulare/lista": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "buton-formular-nou": {
+        "x": 858,
+        "y": 88,
+        "w": 150,
+        "h": 34
+      },
+      "buton-arhiveaza": {
+        "x": 896,
+        "y": 188,
+        "w": 103,
+        "h": 34
+      },
+      "arhivate": {
+        "x": 240,
+        "y": 829,
+        "w": 768,
+        "h": 16
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
   "formulare/publicare": {
     "width": 560,
     "height": 266,
@@ -649,6 +1283,28 @@ export const SHOTS: Record<string, Shot> = {
         "y": 183,
         "w": 95,
         "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "formulare/text-juridic": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "buton-inteleg": {
+        "x": 837,
+        "y": 252,
+        "w": 280,
+        "h": 34
+      },
+      "eticheta": {
+        "x": 824,
+        "y": 339,
+        "w": 528,
+        "h": 46
       }
     },
     "themes": [
@@ -690,6 +1346,102 @@ export const SHOTS: Record<string, Shot> = {
       "dark"
     ]
   },
+  "pacienti/analize": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "tab-analize": {
+        "x": 372,
+        "y": 149,
+        "w": 62,
+        "h": 42
+      },
+      "buton-adauga-rezultat": {
+        "x": 638,
+        "y": 240,
+        "w": 149,
+        "h": 34
+      },
+      "buton-confirma-valoare": {
+        "x": 278,
+        "y": 750,
+        "w": 165,
+        "h": 34
+      },
+      "optiune-whatsapp": {
+        "x": 265,
+        "y": 369,
+        "w": 13,
+        "h": 13
+      },
+      "buton-incarca-document": {
+        "x": 1202,
+        "y": 240,
+        "w": 181,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "pacienti/colectare-consimtamant": {
+    "width": 560,
+    "height": 320,
+    "targets": {
+      "dialog": {
+        "x": 24,
+        "y": 24,
+        "w": 512,
+        "h": 272
+      },
+      "text-consimtamant": {
+        "x": 49,
+        "y": 167,
+        "w": 507,
+        "h": 46
+      },
+      "buton-confirm": {
+        "x": 155,
+        "y": 225,
+        "w": 356,
+        "h": 46
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "pacienti/consimtaminte": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "tab-consimtaminte": {
+        "x": 807,
+        "y": 149,
+        "w": 108,
+        "h": 42
+      },
+      "buton-colecteaza": {
+        "x": 1280,
+        "y": 372,
+        "w": 111,
+        "h": 34
+      },
+      "buton-revoca": {
+        "x": 1311,
+        "y": 233,
+        "w": 80,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
   "pacienti/documente": {
     "width": 1440,
     "height": 900,
@@ -704,7 +1456,7 @@ export const SHOTS: Record<string, Shot> = {
         "x": 240,
         "y": 215,
         "w": 1168,
-        "h": 82
+        "h": 220
       }
     },
     "themes": [
@@ -724,19 +1476,19 @@ export const SHOTS: Record<string, Shot> = {
       },
       "sectiune-identificare": {
         "x": 240,
-        "y": 215,
+        "y": 359,
         "w": 1168,
         "h": 16
       },
       "sectiune-alergii": {
         "x": 240,
-        "y": 479,
+        "y": 623,
         "w": 1168,
         "h": 16
       },
       "sectiune-antecedente": {
         "x": 240,
-        "y": 581,
+        "y": 725,
         "w": 1168,
         "h": 16
       }
@@ -823,6 +1575,40 @@ export const SHOTS: Record<string, Shot> = {
         "y": 471,
         "w": 248,
         "h": 46
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "pacienti/propuneri": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "sectiune-de-la-pacient": {
+        "x": 240,
+        "y": 215,
+        "w": 1168,
+        "h": 16
+      },
+      "camp-motiv": {
+        "x": 257,
+        "y": 358,
+        "w": 1134,
+        "h": 46
+      },
+      "buton-accepta": {
+        "x": 1303,
+        "y": 416,
+        "w": 88,
+        "h": 34
+      },
+      "buton-respinge": {
+        "x": 1200,
+        "y": 416,
+        "w": 95,
+        "h": 34
       }
     },
     "themes": [
@@ -1280,6 +2066,68 @@ export const SHOTS: Record<string, Shot> = {
       "dark"
     ]
   },
+  "primii-pasi/azi-receptie": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "formulare": {
+        "x": 240,
+        "y": 1942,
+        "w": 704,
+        "h": 16
+      },
+      "vezi-formularele": {
+        "x": 770,
+        "y": 1988,
+        "w": 157,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "primii-pasi/meniu": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "meniu": {
+        "x": 0,
+        "y": 0,
+        "w": 207,
+        "h": 900
+      },
+      "meniu-azi": {
+        "x": 16,
+        "y": 88,
+        "w": 175,
+        "h": 32
+      },
+      "cabinet": {
+        "x": 248,
+        "y": 20,
+        "w": 31,
+        "h": 16
+      },
+      "clopotel": {
+        "x": 1192,
+        "y": 10,
+        "w": 36,
+        "h": 36
+      },
+      "profil": {
+        "x": 8,
+        "y": 848,
+        "w": 191,
+        "h": 44
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
   "primii-pasi/notificari": {
     "width": 1440,
     "height": 900,
@@ -1298,8 +2146,36 @@ export const SHOTS: Record<string, Shot> = {
       },
       "buton-inchide": {
         "x": 839,
-        "y": 393,
+        "y": 303,
         "w": 88,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "primii-pasi/notificari-preferinte": {
+    "width": 1440,
+    "height": 1120,
+    "targets": {
+      "tabel": {
+        "x": 240,
+        "y": 146,
+        "w": 552,
+        "h": 16
+      },
+      "sunet": {
+        "x": 240,
+        "y": 858,
+        "w": 552,
+        "h": 16
+      },
+      "salveaza": {
+        "x": 240,
+        "y": 1036,
+        "w": 95,
         "h": 34
       }
     },
@@ -1363,6 +2239,34 @@ export const SHOTS: Record<string, Shot> = {
         "y": 84,
         "w": 142,
         "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "primii-pasi/schimbare-cabinet": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "cabinet": {
+        "x": 248,
+        "y": 20,
+        "w": 44,
+        "h": 16
+      },
+      "lista": {
+        "x": 248,
+        "y": 42,
+        "w": 224,
+        "h": 38
+      },
+      "organizatie-noua": {
+        "x": 249,
+        "y": 43,
+        "w": 222,
+        "h": 36
       }
     },
     "themes": [
@@ -1675,6 +2579,118 @@ export const SHOTS: Record<string, Shot> = {
         "y": 639,
         "w": 782,
         "h": 16
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "receptie-si-tablete/colectare-in-fisa": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "fila": {
+        "x": 807,
+        "y": 149,
+        "w": 108,
+        "h": 42
+      },
+      "buton-colecteaza": {
+        "x": 1280,
+        "y": 372,
+        "w": 111,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "receptie-si-tablete/formulare-de-completat": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "sectiune": {
+        "x": 240,
+        "y": 1942,
+        "w": 704,
+        "h": 16
+      },
+      "eticheta": {
+        "x": 329,
+        "y": 732,
+        "w": 123,
+        "h": 16
+      },
+      "buton-vezi": {
+        "x": 770,
+        "y": 1988,
+        "w": 157,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "receptie-si-tablete/inregistrare-tableta": {
+    "width": 612,
+    "height": 350,
+    "targets": {
+      "sectiune": {
+        "x": 24,
+        "y": 25,
+        "w": 564,
+        "h": 301
+      },
+      "nume": {
+        "x": 49,
+        "y": 170,
+        "w": 368,
+        "h": 46
+      },
+      "buton-inregistreaza": {
+        "x": 429,
+        "y": 182,
+        "w": 134,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "receptie-si-tablete/predare-tableta": {
+    "width": 560,
+    "height": 510,
+    "targets": {
+      "lista": {
+        "x": 49,
+        "y": 143,
+        "w": 462,
+        "h": 147
+      },
+      "selector-tableta": {
+        "x": 239,
+        "y": 323,
+        "w": 272,
+        "h": 46
+      },
+      "buton-preda": {
+        "x": 239,
+        "y": 377,
+        "w": 72,
+        "h": 34
+      },
+      "buton-recalculeaza": {
+        "x": 293,
+        "y": 427,
+        "w": 218,
+        "h": 34
       }
     },
     "themes": [

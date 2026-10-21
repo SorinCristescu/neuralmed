@@ -46,6 +46,9 @@ export type ShotDef = {
   planned?: boolean;
   // Captured signed out (the sign-in page itself).
   signedOut?: boolean;
+  // Keep the floating AI assistant button in the picture (hidden otherwise:
+  // it covers the bottom-right corner of every doctor's screen).
+  showAssistant?: boolean;
   // What the screen must show, for whoever captures it.
   note?: string;
 };

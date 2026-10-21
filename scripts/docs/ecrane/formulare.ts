@@ -26,7 +26,6 @@ export const FORMULARE: ShotDef[] = [
     id: "formulare/lista",
     persona: "medic",
     route: "/forms",
-    planned: true,
     note: "Lista Formulare a cabinetului demo: câteva formulare active pe tipuri și cel puțin unul arhivat (secțiunea Arhivate închisă).",
     targets: {
       "buton-formular-nou": 'role=button[name="Formular nou"]',
@@ -43,7 +42,6 @@ export const FORMULARE: ShotDef[] = [
       await page.getByRole("radio", { name: "Din șablon" }).click();
     },
     clipTo: "role=dialog",
-    planned: true,
     note: "Dialogul Formular nou cu punctul de pornire Din șablon ales și lista de șabloane vizibilă.",
     targets: {
       "punct-de-pornire": 'role=radiogroup[name="Punct de pornire"]',
@@ -60,7 +58,6 @@ export const FORMULARE: ShotDef[] = [
       await openIntakeBuilder(page);
       await page.getByRole("button", { name: "Adaugă secțiune" }).click();
     },
-    planned: true,
     note: "Constructorul unui chestionar pre-consult, cu paleta Câmpuri deschisă în dreapta.",
     targets: {
       "buton-adauga-sectiune": 'role=button[name="Adaugă secțiune"]',
@@ -76,7 +73,6 @@ export const FORMULARE: ShotDef[] = [
     persona: "medic",
     route: "/forms",
     setup: selectIntakeField,
-    planned: true,
     note: "Un câmp text selectat în constructor; panoul Proprietăți arată lista Se salvează în Fișa medicală.",
     targets: {
       camp: 'role=list[name="Câmpurile formularului"] >> li[aria-current="true"]',
@@ -95,7 +91,6 @@ export const FORMULARE: ShotDef[] = [
       await page.getByRole("dialog").waitFor();
     },
     clipTo: "role=dialog",
-    planned: true,
     note: "Dialogul de confirmare a publicării unei versiuni noi.",
     targets: {
       dialog: "role=dialog",
@@ -120,7 +115,6 @@ export const FORMULARE: ShotDef[] = [
       }
       throw new Error("niciun câmp cu text juridic în consimțământ");
     },
-    planned: true,
     note: "Un consimțământ din șablon, cu un câmp de text juridic selectat (blocat până la confirmare).",
     targets: {
       "buton-inteleg": 'role=button[name="Înțeleg — modific textul juridic"]',
@@ -131,7 +125,6 @@ export const FORMULARE: ShotDef[] = [
     id: "formulare/actualizari",
     persona: "admin",
     route: "/forms",
-    planned: true,
     note: "Lista Formulare cu secțiunea Actualizări din biblioteca platformei: o actualizare obișnuită și una obligatorie.",
     targets: {
       actualizari: "data-doc:actualizari-biblioteca",
@@ -149,7 +142,6 @@ export const FORMULARE: ShotDef[] = [
       await page.getByRole("dialog").waitFor();
     },
     clipTo: "role=dialog",
-    planned: true,
     note: "Dialogul Arhivați formularul? pentru un formular care nu este folosit de niciun tip de vizită.",
     targets: {
       dialog: "role=dialog",
@@ -165,7 +157,6 @@ export const FORMULARE: ShotDef[] = [
       await page.getByRole("tab", { name: "Recepție" }).click();
       await page.getByText("Trimiterea formularelor").scrollIntoViewIfNeeded();
     },
-    planned: true,
     note: "Organizație › Recepție, cardul Trimiterea formularelor, cu chestionarul pre-consultație pornit.",
     targets: {
       card: "text=Trimiterea formularelor",

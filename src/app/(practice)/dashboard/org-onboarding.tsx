@@ -45,7 +45,7 @@ export function OrgOnboarding() {
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center bg-background p-8">
-      <NMCard className="w-full max-w-sm">
+      <NMCard className="w-full max-w-sm" data-doc="cabinet-nou">
         <NMCardHeader className="text-center">
           <NMCardTitle className="text-3xl">Cabinetul dumneavoastră</NMCardTitle>
           <NMCardDescription>

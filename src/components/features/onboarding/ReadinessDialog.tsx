@@ -96,7 +96,9 @@ export function ReadinessDialog({
               Se încarcă…
             </p>
           ) : (
-            <OutstandingFormList forms={forms} />
+            <div data-doc="formulare-pacient">
+              <OutstandingFormList forms={forms} />
+            </div>
           )}
 
           {/* W11 — the kiosk hand-over. It belongs HERE because this is where

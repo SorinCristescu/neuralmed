@@ -101,11 +101,14 @@ async function contextFor(browser: Browser, def: ShotDef, theme: "light" | "dark
   return { context, viewport };
 }
 
-async function settle(page: Page) {
+const ASSISTANT_BUTTON_CSS =
+  'button.fixed[aria-label^="Deschide o conversație cu"]{display:none!important}';
+
+async function settle(page: Page, def?: ShotDef) {
   await page.waitForLoadState("networkidle").catch(() => {});
   await page.evaluate(() => document.fonts.ready);
   // No caret blink, no transitions mid-flight.
-  await page.addStyleTag({ content: CAPTURE_CSS });
+  await page.addStyleTag({ content: CAPTURE_CSS + (def?.showAssistant ? "" : ASSISTANT_BUTTON_CSS) });
   await page.waitForTimeout(300);
 }
 
@@ -127,14 +130,14 @@ export async function captureShot(
       const session = sessionFor(def.persona);
       throw new Error(`Autentificarea „${session}” a expirat. Rulați: npm run docs:auth ${session}`);
     }
-    await settle(page);
+    await settle(page, def);
     if (def.setup) {
       try {
         await def.setup(page);
       } catch (err) {
         throw new FlowError(def.id, `pașii documentați nu mai funcționează: ${(err as Error).message.split("\n")[0]}`);
       }
-      await settle(page);
+      await settle(page, def);
     }
 
     // The picture's frame: the whole window, or the clipTo element plus a

@@ -33,6 +33,51 @@ async function openFirstDraft(page: Page) {
   await page.getByRole("list", { name: "Câmpurile notei clinice" }).waitFor();
 }
 
+// Resolves a draft the way a doctor would: walks the fields (the focused one
+// shows its buttons), confirms what can be confirmed, fills a field that
+// cannot be confirmed as proposed (an ICD-10 diagnostic gets I10, an empty
+// text a short note), and confirms every medication line. Never rejects: a
+// rejected required field blocks the note. Only for the follow-up shot, which
+// must confirm the note (it changes the demo data: reset the capture cabinet
+// afterwards).
+async function resolveDraft(page: Page) {
+  const note = page.getByRole("button", { name: "Confirmă nota" });
+  const list = page.locator('[aria-label="Câmpurile notei clinice"]');
+  const rows = list.locator(":scope > div > div");
+  const visible = (l: ReturnType<Page["locator"]>) => l.isVisible().catch(() => false);
+  const n = await rows.count();
+  // A pass can leave a field behind (focus moves on after each action):
+  // walk the list again until the note can be confirmed.
+  for (let pass = 0; pass < 3 && (await note.isDisabled()); pass++)
+  for (let i = 0; i < n && (await note.isDisabled()); i++) {
+    const row = rows.nth(i);
+    try {
+      // Section headings carry no buttons; a click focuses a field row.
+      await row.click({ position: { x: 8, y: 8 }, timeout: 5_000 });
+      await page.waitForTimeout(200);
+      const inRow = (name: string) => row.getByRole("button", { name, exact: true }).first();
+      const icd = row.getByRole("combobox", { name: "Căutare ICD-10" });
+      if ((await visible(icd)) && !(await visible(row.locator('button[aria-label^="Elimină "]')))) {
+        await icd.fill("I10");
+        await page.getByRole("option").first().waitFor({ timeout: 10_000 });
+        await icd.press("Enter");
+        const save = inRow("Salvează diagnosticul");
+        if (await visible(save)) await save.click({ timeout: 5_000 });
+        continue;
+      }
+      for (let k = 0; k < 10 && (await visible(inRow("Confirmă linia"))); k++) {
+        await inRow("Confirmă linia").click({ timeout: 5_000 });
+        await page.waitForTimeout(300);
+      }
+      const confirm = inRow("Confirmă (Enter)");
+      if ((await visible(confirm)) && (await confirm.isEnabled())) await confirm.click({ timeout: 5_000 });
+      await page.waitForTimeout(200);
+    } catch (err) {
+      console.log(`  resolveDraft: rândul ${i}: ${(err as Error).message.split("\n")[0]}`);
+    }
+  }
+}
+
 // The review screen focuses (and scrolls to) the first field on load, which
 // cuts the patient header in half. Back to the top before the picture.
 async function scrollToTop(page: Page) {
@@ -49,7 +94,6 @@ export const CONSULTATIA: ShotDef[] = [
     persona: "medic",
     route: "/patients",
     setup: openFirstPatient,
-    planned: true,
     note: "Fișa lui Gheorghe Neagoe, care are programare azi: butonul Începe consultația pe rândul taburilor.",
     targets: {
       "buton-incepe": 'role=button[name="Începe consultația"]',
@@ -61,7 +105,6 @@ export const CONSULTATIA: ShotDef[] = [
     route: "/patients",
     setup: openStartDialog,
     clipTo: "role=dialog",
-    planned: true,
     note: "Dialogul Începe consultația, pacient cu consimțământ audio activ, cel puțin un tip de vizită.",
     targets: {
       dialog: "role=dialog",
@@ -79,7 +122,6 @@ export const CONSULTATIA: ShotDef[] = [
       await page.getByRole("button", { name: "Pornește captura" }).click();
       await page.getByRole("button", { name: "Pornește înregistrarea" }).waitFor();
     },
-    planned: true,
     note: "Consultație nou pornită (captură, încă neînregistrată) pentru un pacient cu chestionar pre-consultație completat și cel puțin o notă confirmată anterior. Creează o vizită: rulați pe demo, apoi reseed.",
     targets: {
       "panou-istoric": 'h2:has-text("Pe scurt")',
@@ -98,7 +140,6 @@ export const CONSULTATIA: ShotDef[] = [
       await page.getByRole("button", { name: "Pauză" }).waitFor();
     },
     mask: ["text=/^\\d{2}:\\d{2}$/"],
-    planned: true,
     note: "Înregistrare activă. Necesită microfon fals în Chromium (--use-fake-device-for-media-stream) și permisiunea de microfon. Creează o vizită: reseed după captură.",
     targets: {
       "status-inregistrare": "text=Înregistrare activă",
@@ -116,7 +157,6 @@ export const CONSULTATIA: ShotDef[] = [
       await openFirstDraft(page);
       await scrollToTop(page);
     },
-    planned: true,
     note: "Schiță gata (draft_ready) din seed, primul câmp selectat, transcrierea vizibilă.",
     targets: {
       progres: "text=câmpuri revizuite",
@@ -141,7 +181,6 @@ export const CONSULTATIA: ShotDef[] = [
       await field.scrollIntoViewIfNeeded();
     },
     clipTo: 'role=group[name="Tratament"]',
-    planned: true,
     note: "Aceeași schiță din seed, cu câmpul Tratament selectat: liniile de medicamente cu Confirmă linia și + Adaugă medicament.",
     targets: {
       "buton-confirma-linia": 'role=button[name="Confirmă linia"]',
@@ -160,7 +199,6 @@ export const CONSULTATIA: ShotDef[] = [
     // Confirmă nota — what this page is about (consultatia/schita shows the
     // whole screen).
     clipTo: "data-doc:bara-revizuire",
-    planned: true,
     note: "Bara de sus a revizuirii, pe o schiță din seed cu câmpuri obligatorii nerezolvate (mesajul vizibil).",
     targets: {
       "mesaj-nerezolvate": "text=nota se poate confirma doar după rezolvarea lor",
@@ -172,13 +210,23 @@ export const CONSULTATIA: ShotDef[] = [
     persona: "medic",
     route: "/dashboard",
     setup: async (page) => {
+      // Confirming consumes the draft, and the demo keeps one per doctor:
+      // the light picture uses Dr. Ioana Marin's, the dark one Dr. Andrei
+      // Pop's (same dialog).
+      const dark = await page.evaluate(() => localStorage.getItem("nm-theme") === "dark");
+      if (dark) {
+        await page.context().addCookies([{ name: "nm_demo_persona", value: "owner", url: page.url() }]);
+        await page.reload({ waitUntil: "domcontentloaded" });
+      }
       await openFirstDraft(page);
+      await resolveDraft(page);
       await page.getByRole("button", { name: "Confirmă nota" }).click();
-      await page.getByRole("dialog").waitFor();
+      await page.getByRole("dialog", { name: "Programați un follow-up?" }).waitFor({ timeout: 30_000 });
+      // The dialog loads the cabinet's follow-up forms after it opens.
+      await page.locator("#followup-template").waitFor({ timeout: 30_000 });
     },
     clipTo: "role=dialog",
-    planned: true,
-    note: "Necesită o schiță din seed cu toate câmpurile deja rezolvate și un formular de follow-up publicat. Confirmă nota (modifică datele demo): reseed după captură.",
+    note: "Fereastra Programați un follow-up? după confirmarea unei schițe demo (setup-ul rezolvă câmpurile). Confirmă nota: se rulează ultima, apoi se resetează cabinetul de capturi. Folosită și de Comunicare › Follow-up.",
     targets: {
       dialog: "role=dialog",
       formular: "#followup-template",
@@ -196,7 +244,6 @@ export const CONSULTATIA: ShotDef[] = [
       await page.getByRole("button", { name: "Consultație fără înregistrare" }).click();
       await page.getByRole("button", { name: "Salvează nota" }).waitFor();
     },
-    planned: true,
     note: "Consultație fără înregistrare nou pornită, formularul notei manuale gol. Creează o vizită: reseed după captură.",
     targets: {
       "titlu-nota-manuala": 'h2:has-text("Notă manuală")',

@@ -33,7 +33,6 @@ export const PACIENTI: ShotDef[] = [
     id: "pacienti/lista",
     persona: "medic",
     route: "/patients",
-    planned: true,
     note: "Lista pacienților din cabinetul demo, cu cel puțin 5 pacienți fictivi.",
     targets: {
       cautare: 'role=searchbox[name="Căutare pacienți"]',
@@ -50,7 +49,6 @@ export const PACIENTI: ShotDef[] = [
       await page.getByRole("dialog").waitFor();
     },
     clipTo: "role=dialog",
-    planned: true,
     note: "Dialogul Pacient nou, gol.",
     targets: {
       dialog: "role=dialog",
@@ -63,7 +61,6 @@ export const PACIENTI: ShotDef[] = [
     persona: "medic",
     route: "/patients",
     setup: (page) => openPatient(page, WITH_UNCONFIRMED_ALLERGY, "Fișa medicală"),
-    planned: true,
     note: "Carmen Țurcanu, tabul Fișa medicală: date de identificare, o alergie declarată neconfirmată și antecedente.",
     targets: {
       "tab-fisa": 'role=tab[name="Fișa medicală"]',
@@ -77,7 +74,6 @@ export const PACIENTI: ShotDef[] = [
     persona: "medic",
     route: "/patients",
     setup: (page) => openPatient(page, WITH_PROPOSAL, "Fișa medicală"),
-    planned: true,
     note: "Elisabeta Matei, secțiunea De la pacient: o propunere de modificare a adresei din fișa de preconsultație.",
     targets: {
       "sectiune-de-la-pacient": 'h2:has-text("De la pacient")',
@@ -91,7 +87,6 @@ export const PACIENTI: ShotDef[] = [
     persona: "medic",
     route: "/patients",
     setup: (page) => openPatient(page, WITH_LABS, "Analize"),
-    planned: true,
     note: "Sofia Pârvu, tabul Analize: rezultate confirmate și cel puțin unul neconfirmat (butonul Confirmă valoarea).",
     targets: {
       "tab-analize": 'role=tab[name="Analize"]',
@@ -106,7 +101,6 @@ export const PACIENTI: ShotDef[] = [
     persona: "medic",
     route: "/patients",
     setup: (page) => openPatient(page, WITH_ISSUED_DOCUMENTS, "Documente"),
-    planned: true,
     note: "Ilinca Zaharia, tabul Documente, cu trei documente emise.",
     targets: {
       "tab-documente": 'role=tab[name="Documente"]',
@@ -118,7 +112,6 @@ export const PACIENTI: ShotDef[] = [
     persona: "medic",
     route: "/patients",
     setup: (page) => openPatient(page, WITH_LABS, "Consimțăminte"),
-    planned: true,
     note: "Sofia Pârvu, tabul Consimțăminte: două consimțăminte active și unul Lipsă (butonul Colectează).",
     targets: {
       "tab-consimtaminte": 'role=tab[name="Consimțăminte"]',
@@ -136,23 +129,11 @@ export const PACIENTI: ShotDef[] = [
       await page.getByRole("dialog").waitFor();
     },
     clipTo: "role=dialog",
-    planned: true,
     note: "Dialogul Colectare consimțământ, cu un formular de consimțământ publicat preselectat.",
     targets: {
       dialog: "role=dialog",
       "text-consimtamant": 'role=combobox[name="Text consimțământ"]',
       "buton-confirm": 'role=button[name="Confirm — pacientul a fost de acord"]',
-    },
-  },
-  {
-    id: "pacienti/istoric-extern",
-    persona: "medic",
-    route: "/patients",
-    setup: (page) => openPatient(page, WITH_LABS, "Istoric vizite"),
-    planned: true,
-    note: "Necesită PORTABILITY_ENABLED și un pacient demo care a acordat acces la rezumatele altui cabinet demo. Tabul Istoric vizite, secțiunea Istoric extern.",
-    targets: {
-      "istoric-extern": 'section:has(h2:has-text("Istoric extern"))',
     },
   },
   {
@@ -167,7 +148,6 @@ export const PACIENTI: ShotDef[] = [
       await first.waitFor();
       await first.click();
     },
-    planned: true,
     note: "Pagina Medicație, căutare „paracetamol”, primul rezultat deschis (linkul RCP vizibil).",
     targets: {
       cautare: 'role=searchbox[name="Caută medicament sau substanță"]',

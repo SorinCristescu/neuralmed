@@ -44,48 +44,26 @@ function openTabAt(name: string, section: string) {
 export const CONFIGURARE_CABINET: ShotDef[] = [
   {
     id: "configurare-cabinet/creare-cabinet",
-    persona: "admin",
-    route: "/organizations/new",
-    planned: true,
-    note: "Formularul Organizație nouă, gol.",
-    targets: {
-      sigla: 'role=button[name="Încărcați sigla"]',
-      nume: 'role=textbox[name="Numele cabinetului"]',
-      creeaza: 'role=button[name="Creează cabinetul"]',
+    // The demo app never creates organizations: captured in platform mode
+    // (npm run docs:dev:platform) as the capture user, who has no cabinet,
+    // so /dashboard shows the first-cabinet form. Nothing is submitted.
+    persona: "platforma",
+    route: "/dashboard",
+    setup: async (page) => {
+      await page.locator("#org-name").fill("Cabinet Dr. Popescu");
     },
-  },
-  {
-    id: "configurare-cabinet/asistent-pas-1",
-    persona: "admin",
-    route: "/onboarding",
-    planned: true,
-    note: "Asistentul de configurare la pasul Date cabinet. Cere un cabinet demo încă neactivat (cel activ arată doar ecranul final).",
+    clipTo: "data-doc:cabinet-nou",
+    note: "Ecranul Cabinetul dumneavoastră al unui cont fără cabinet, cu numele completat (fără a apăsa Creează).",
     targets: {
-      pasi: 'role=list[name="Pașii configurării"]',
-      nume: 'role=textbox[name="Numele cabinetului"]',
-      specialitate: 'role=combobox[name="Specialitate"]',
-      continua: 'role=button[name="Continuă"]',
-    },
-  },
-  {
-    id: "configurare-cabinet/program",
-    persona: "admin",
-    route: "/onboarding",
-    planned: true,
-    note: "Pasul Program și servicii: un medic cu program salvat, două tipuri de vizită, CNAS bifat. Cere un cabinet demo neactivat, ajuns la pasul 4.",
-    targets: {
-      program: "text=Programul fiecărui medic",
-      "salveaza-program": 'role=button[name=/Salvează programul|Salvat/] >> nth=0',
-      tipuri: "text=Tipuri de vizită",
-      cnas: "text=Cabinet în contract cu CNAS",
-      creeaza: 'role=button[name="Creează cabinetul"]',
+      sigla: 'button[aria-label="Încărcați sigla"]',
+      nume: "#org-name",
+      creeaza: 'button[type="submit"]',
     },
   },
   {
     id: "configurare-cabinet/organizatie",
     persona: "admin",
     route: "/account",
-    planned: true,
     note: "Organizație › Date organizație, cu sigla demo și toate câmpurile completate.",
     targets: {
       sigla: 'role=button[name="Schimbă sigla"]',
@@ -98,7 +76,6 @@ export const CONFIGURARE_CABINET: ShotDef[] = [
     persona: "admin",
     route: "/account",
     setup: openTab("Membri"),
-    planned: true,
     note: "Organizație › Membri: proprietar, un medic, un asistent, un recepționer și o invitație În așteptare.",
     targets: {
       adauga: 'role=button[name="Adaugă membru"]',
@@ -117,7 +94,6 @@ export const CONFIGURARE_CABINET: ShotDef[] = [
       await page.getByRole("dialog").waitFor();
     },
     clipTo: "role=dialog",
-    planned: true,
     note: "Dialogul Invită un coleg, rolul Medic ales (apare și specialitatea).",
     targets: {
       email: 'role=textbox[name="Email"]',
@@ -136,7 +112,6 @@ export const CONFIGURARE_CABINET: ShotDef[] = [
       // Calculatoare renders once its device list has loaded.
       await page.locator('role=heading[name="Calculatoare"]').waitFor({ timeout: 30_000 });
     },
-    planned: true,
     note: "Organizație › CNAS și semnătură, contract completat, un medic fără certificat.",
     targets: {
       pregatire: 'role=heading[name="Pregătire pentru CNAS"]',
@@ -151,7 +126,6 @@ export const CONFIGURARE_CABINET: ShotDef[] = [
     persona: "admin",
     route: "/account",
     setup: openTabAt("CNAS și semnătură", "Calculatoare"),
-    planned: true,
     note: "Secțiunea Calculatoare, cu un calculator demo asociat (pornit).",
     targets: {
       sectiune: 'section:has(h2:text-is("Calculatoare"))',
@@ -166,10 +140,8 @@ export const CONFIGURARE_CABINET: ShotDef[] = [
       await openReception(page);
       await centre(page, '[data-doc="sectiune-tablete"]');
       // The section ends the page, under the floating assistant button.
-      await page.addStyleTag({ content: 'button[aria-label^="Deschide o conversație cu"]{display:none!important}' });
     },
     clipTo: "data-doc:sectiune-tablete",
-    planned: true,
     note: "Organizație › Recepție, secțiunea Tablete la cabinet, cu o tabletă activă.",
     targets: {
       sectiune: "data-doc:sectiune-tablete",
@@ -184,7 +156,6 @@ export const CONFIGURARE_CABINET: ShotDef[] = [
     // Tall enough for the Salvează button under the voice sample.
     viewport: { width: 1440, height: 1080 },
     setup: openReception,
-    planned: true,
     note: "Organizație › Recepție, coloana stângă: starea recepției, numărul cabinetului, vocea.",
     targets: {
       stare: "data-doc:stare-receptie",
@@ -199,7 +170,6 @@ export const CONFIGURARE_CABINET: ShotDef[] = [
     persona: "admin",
     route: "/account",
     setup: openReception,
-    planned: true,
     note: "Organizație › Recepție, coloana dreaptă: cuvintele-cheie de urgență (câmpul de adăugare și lista implicită).",
     targets: {
       urgente: "data-doc:sectiune-urgente",
@@ -219,7 +189,6 @@ export const CONFIGURARE_CABINET: ShotDef[] = [
       await page.locator("#price-amount").fill("250");
     },
     clipTo: "data-doc:sectiune-preturi",
-    planned: true,
     note: "Organizație › Recepție, secțiunea Prețuri comunicate de asistent, cu un serviciu completat (neadăugat).",
     targets: {
       sectiune: "data-doc:sectiune-preturi",
@@ -233,7 +202,6 @@ export const CONFIGURARE_CABINET: ShotDef[] = [
     persona: "admin",
     route: "/account",
     setup: openTabAt("Recepție", "Trimiterea formularelor"),
-    planned: true,
     note: "Secțiunea Trimiterea formularelor, cu setările implicite.",
     targets: {
       sectiune: 'section:has-text("Trimiterea formularelor")',
@@ -246,7 +214,6 @@ export const CONFIGURARE_CABINET: ShotDef[] = [
     persona: "admin",
     route: "/account",
     setup: openTab("Facturi"),
-    planned: true,
     note: "Organizație › Facturi, cu o ciornă, o factură emisă și una plătită.",
     targets: {
       filtre: 'role=button[name="Toate"]',
@@ -260,7 +227,6 @@ export const CONFIGURARE_CABINET: ShotDef[] = [
     persona: "admin",
     route: "/profile",
     setup: openTab("Contul meu"),
-    planned: true,
     note: "Profil › Contul meu, planul Professional curent, cu abonament existent.",
     targets: {
       plan: "text=Plan curent:",
@@ -273,7 +239,6 @@ export const CONFIGURARE_CABINET: ShotDef[] = [
     persona: "admin",
     route: "/profile",
     setup: openTabAt("Contul meu", "Ștergerea contului"),
-    planned: true,
     note: "Profil › Contul meu, partea de jos: exportul datelor (în curând) și ștergerea contului. Nu apăsați Șterge cont.",
     targets: {
       export: 'role=button[name="Descarcă CSV"]',
