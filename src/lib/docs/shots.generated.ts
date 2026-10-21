@@ -830,6 +830,406 @@ export const SHOTS: Record<string, Shot> = {
       "dark"
     ]
   },
+  "platforma/anomalii": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "explicatie": {
+        "x": 232,
+        "y": 132,
+        "w": 672,
+        "h": 60
+      },
+      "aplica": {
+        "x": 246,
+        "y": 728,
+        "w": 153,
+        "h": 28
+      },
+      "respinge": {
+        "x": 407,
+        "y": 728,
+        "w": 83,
+        "h": 28
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "platforma/azi": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "meniu": {
+        "x": 16,
+        "y": 88,
+        "w": 167,
+        "h": 32
+      },
+      "cifre": {
+        "x": 248,
+        "y": 144,
+        "w": 154,
+        "h": 16
+      },
+      "onboarding": {
+        "x": 644,
+        "y": 144,
+        "w": 154,
+        "h": 16
+      },
+      "de-facut": {
+        "x": 844,
+        "y": 216,
+        "w": 548,
+        "h": 16
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "platforma/baze-de-date": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "taburi": {
+        "x": 232,
+        "y": 88,
+        "w": 1176,
+        "h": 42
+      },
+      "tab-medicamente": {
+        "x": 388,
+        "y": 88,
+        "w": 92,
+        "h": 42
+      },
+      "resincronizeaza": {
+        "x": 617,
+        "y": 159,
+        "w": 149,
+        "h": 30
+      },
+      "anomalii": {
+        "x": 1179,
+        "y": 164,
+        "w": 212,
+        "h": 20
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "platforma/campanii": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "cabinet-nou": {
+        "x": 232,
+        "y": 603,
+        "w": 118,
+        "h": 34
+      },
+      "import": {
+        "x": 358,
+        "y": 603,
+        "w": 111,
+        "h": 34
+      },
+      "opt-out": {
+        "x": 477,
+        "y": 603,
+        "w": 157,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "platforma/client-receptie-ai": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "date": {
+        "x": 248,
+        "y": 148,
+        "w": 371,
+        "h": 16
+      },
+      "pas-1": {
+        "x": 248,
+        "y": 352,
+        "w": 195,
+        "h": 34
+      },
+      "pas-2": {
+        "x": 451,
+        "y": 352,
+        "w": 203,
+        "h": 34
+      },
+      "pas-3": {
+        "x": 662,
+        "y": 352,
+        "w": 211,
+        "h": 34
+      },
+      "membri": {
+        "x": 232,
+        "y": 426,
+        "w": 1176,
+        "h": 16
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "platforma/clienti": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "meniu": {
+        "x": 16,
+        "y": 128,
+        "w": 167,
+        "h": 32
+      },
+      "tabel": {
+        "x": 233,
+        "y": 199,
+        "w": 1174,
+        "h": 446
+      },
+      "detalii": {
+        "x": 1363,
+        "y": 253,
+        "w": 32,
+        "h": 32
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "platforma/editor-sablon": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "sectiuni": {
+        "x": 232,
+        "y": 155,
+        "w": 131,
+        "h": 16
+      },
+      "proprietati": {
+        "x": 820,
+        "y": 142,
+        "w": 92,
+        "h": 42
+      },
+      "previzualizare": {
+        "x": 936,
+        "y": 142,
+        "w": 116,
+        "h": 42
+      },
+      "adauga-sectiune": {
+        "x": 1131,
+        "y": 91,
+        "w": 173,
+        "h": 34
+      },
+      "publica": {
+        "x": 1320,
+        "y": 91,
+        "w": 88,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "platforma/facturare": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "meniu": {
+        "x": 16,
+        "y": 328,
+        "w": 167,
+        "h": 32
+      },
+      "stripe": {
+        "x": 1328,
+        "y": 211,
+        "w": 67,
+        "h": 20
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "platforma/publicare-sablon": {
+    "width": 560,
+    "height": 448,
+    "targets": {
+      "nota": {
+        "x": 49,
+        "y": 207,
+        "w": 462,
+        "h": 66
+      },
+      "impusa-legal": {
+        "x": 49,
+        "y": 289,
+        "w": 13,
+        "h": 13
+      },
+      "confirma": {
+        "x": 400,
+        "y": 365,
+        "w": 111,
+        "h": 34
+      },
+      "anuleaza": {
+        "x": 297,
+        "y": 365,
+        "w": 95,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "platforma/sabloane": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "sablon-nou": {
+        "x": 232,
+        "y": 180,
+        "w": 135,
+        "h": 34
+      },
+      "grup": {
+        "x": 232,
+        "y": 1137,
+        "w": 832,
+        "h": 16
+      },
+      "stare": {
+        "x": 975,
+        "y": 295,
+        "w": 72,
+        "h": 21
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "platforma/sablon-nou": {
+    "width": 560,
+    "height": 476,
+    "targets": {
+      "tip": {
+        "x": 49,
+        "y": 167,
+        "w": 462,
+        "h": 36
+      },
+      "document": {
+        "x": 49,
+        "y": 243,
+        "w": 462,
+        "h": 36
+      },
+      "nume": {
+        "x": 49,
+        "y": 319,
+        "w": 462,
+        "h": 46
+      },
+      "creeaza": {
+        "x": 299,
+        "y": 381,
+        "w": 212,
+        "h": 46
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "platforma/setari": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "email": {
+        "x": 232,
+        "y": 148,
+        "w": 256,
+        "h": 46
+      },
+      "invita": {
+        "x": 688,
+        "y": 148,
+        "w": 96,
+        "h": 46
+      },
+      "tabel": {
+        "x": 232,
+        "y": 218,
+        "w": 1176,
+        "h": 355
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "platforma/utilizatori": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "cautare": {
+        "x": 232,
+        "y": 148,
+        "w": 576,
+        "h": 34
+      },
+      "tabel": {
+        "x": 233,
+        "y": 199,
+        "w": 1174,
+        "h": 628
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
   "primii-pasi/autentificare": {
     "width": 1440,
     "height": 900,

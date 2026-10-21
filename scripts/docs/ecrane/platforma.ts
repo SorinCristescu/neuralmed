@@ -14,7 +14,7 @@ async function openFirstClient(page: Page) {
 // Opens the first template of the library in the builder.
 async function openFirstTemplate(page: Page) {
   await page.locator('a[href^="/platform/templates/"]').first().click();
-  await page.getByText("Secțiuni formular").waitFor();
+  await page.getByText("Secțiuni formular").first().waitFor();
 }
 
 export const PLATFORMA: ShotDef[] = [
@@ -22,7 +22,6 @@ export const PLATFORMA: ShotDef[] = [
     id: "platforma/azi",
     persona: "platforma",
     route: "/platform/today",
-    planned: true,
     note: "Pagina Azi: cele șase cifre de sus, Onboarding și De făcut.",
     targets: {
       meniu: 'role=link[name="Azi"]',
@@ -35,7 +34,6 @@ export const PLATFORMA: ShotDef[] = [
     id: "platforma/clienti",
     persona: "platforma",
     route: "/platform/clients",
-    planned: true,
     note: "Lista Clienți, cu cel puțin cabinetul demo. Săgeata arată spre butonul de detalii al primului rând.",
     targets: {
       meniu: 'role=link[name="Clienți"]',
@@ -48,7 +46,6 @@ export const PLATFORMA: ShotDef[] = [
     persona: "platforma",
     route: "/platform/clients",
     setup: openFirstClient,
-    planned: true,
     note: "Fișa cabinetului demo: datele, blocul Recepție AI cu cei trei pași și lista de membri.",
     targets: {
       date: "text=Specialitate",
@@ -62,12 +59,10 @@ export const PLATFORMA: ShotDef[] = [
     id: "platforma/utilizatori",
     persona: "platforma",
     route: "/platform/users",
-    planned: true,
-    note: "Lista Utilizatori cu căutarea, filtrul de status, sortarea și butonul Filtrează.",
+    note: "Lista Utilizatori (conturile pacienților) cu căutarea, filtrele și tabelul.",
     mask: ["role=table"],
     targets: {
       cautare: 'role=searchbox',
-      filtreaza: 'role=button[name="Filtrează"]',
       tabel: "role=table",
     },
   },
@@ -75,7 +70,6 @@ export const PLATFORMA: ShotDef[] = [
     id: "platforma/baze-de-date",
     persona: "platforma",
     route: "/platform/databases",
-    planned: true,
     note: "Baze de date, tabul Medicamente: Nomenclator ANMDMR cu Re-sincronizează și lista medicamentelor.",
     targets: {
       taburi: "role=tablist",
@@ -88,7 +82,6 @@ export const PLATFORMA: ShotDef[] = [
     id: "platforma/anomalii",
     persona: "platforma",
     route: "/platform/databases/anomalies",
-    planned: true,
     note: "Anomalii de sincronizare cu cel puțin o anomalie deschisă (Aplică snapshotul / Respinge).",
     targets: {
       explicatie: "text=/O anomalie blocă/",
@@ -100,7 +93,6 @@ export const PLATFORMA: ShotDef[] = [
     id: "platforma/sabloane",
     persona: "platforma",
     route: "/platform/templates",
-    planned: true,
     note: "Biblioteca Șabloane, grupată pe tipuri, cu etichetele Publicat / Nepublicat și butonul Șablon nou.",
     targets: {
       "sablon-nou": 'role=button[name="Șablon nou"]',
@@ -117,7 +109,6 @@ export const PLATFORMA: ShotDef[] = [
       await page.getByRole("dialog").waitFor();
     },
     clipTo: "role=dialog",
-    planned: true,
     note: "Dialogul Șablon nou, cu tipul Document medical ales (apare și Documentul produs).",
     targets: {
       tip: "#pt-kind",
@@ -131,7 +122,6 @@ export const PLATFORMA: ShotDef[] = [
     persona: "platforma",
     route: "/platform/templates",
     setup: openFirstTemplate,
-    planned: true,
     note: "Editorul unui șablon publicat: Secțiuni formular, Proprietăți / Previzualizare, starea salvării și Publică.",
     targets: {
       sectiuni: "text=Secțiuni formular",
@@ -151,7 +141,6 @@ export const PLATFORMA: ShotDef[] = [
       await page.getByRole("dialog").waitFor();
     },
     clipTo: "role=dialog",
-    planned: true,
     note: "Dialogul de publicare al unui șablon: nota pentru cabinete și bifa Modificare impusă legal.",
     targets: {
       nota: "#pt-note",
@@ -164,7 +153,6 @@ export const PLATFORMA: ShotDef[] = [
     id: "platforma/campanii",
     persona: "platforma",
     route: "/platform/campaigns",
-    planned: true,
     note: "Campanii: cererile de demo (dacă există) și cabinetele țintă grupate pe etape.",
     targets: {
       "cabinet-nou": 'role=button[name="Cabinet nou"]',
@@ -176,7 +164,6 @@ export const PLATFORMA: ShotDef[] = [
     id: "platforma/facturare",
     persona: "platforma",
     route: "/platform/billing",
-    planned: true,
     note: "Abonamente clienți: un rând pe cabinet, cu planul, starea și linkul Stripe.",
     targets: {
       meniu: 'role=link[name="Facturare"]',
@@ -187,7 +174,6 @@ export const PLATFORMA: ShotDef[] = [
     id: "platforma/setari",
     persona: "platforma",
     route: "/platform/settings",
-    planned: true,
     note: "Echipa platformei: formularul de invitație (Email, rol, Invită) și lista echipei.",
     targets: {
       email: "#staff-email",

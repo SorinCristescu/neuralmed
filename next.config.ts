@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 import { createMDX } from "fumadocs-mdx/next";
 
 const nextConfig: NextConfig = {
+  // A second local server (Documentație platform captures, npm run
+  // docs:dev:platform) builds into its own folder.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   // PDF fonts are read from disk at render time (src/lib/pdf/fonts.ts), which
   // the tracer cannot see — include them in every server bundle.
   outputFileTracingIncludes: {

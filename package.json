@@ -20,6 +20,7 @@
     "db:studio": "node --env-file=.env.local ./node_modules/drizzle-kit/bin.cjs studio",
     "docs:lint": "node --import tsx scripts/docs/lint.ts",
     "docs:dev": "DEMO_MODE=1 NEXT_PUBLIC_DEMO_MODE=1 NEXT_PUBLIC_APP_URL=http://localhost:3100 next dev -p 3100",
+    "docs:dev:platform": "DEMO_MODE=0 NEXT_PUBLIC_DEMO_MODE=0 NEXT_DIST_DIR=.next-platform NEXT_PUBLIC_APP_URL=http://localhost:3200 SUPERADMIN_CLERK_IDS=${DOCS_CAPTURE_USER_ID:?set DOCS_CAPTURE_USER_ID} next dev -p 3200",
     "docs:auth": "DOCS_APP_URL=${DOCS_APP_URL:-http://localhost:3100} node --env-file-if-exists=.env.local --import tsx scripts/docs/auth.ts",
     "docs:login": "node --env-file-if-exists=.env --import tsx scripts/docs/login.ts",
     "docs:capture": "DOCS_APP_URL=${DOCS_APP_URL:-http://localhost:3100} node --env-file-if-exists=.env --import tsx scripts/docs/capture.ts",
