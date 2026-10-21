@@ -53,6 +53,8 @@ export type ResolvedInvitation = {
   patientId: string;
   appointmentRef: string | null;
   assignments: InvitationAssignment[];
+  /** Titles of the forms that are signed only at the cabinet (recording consent). */
+  inOffice: string[];
 };
 
 export type InvitationFailure = {
@@ -188,13 +190,15 @@ export async function resolveInvitation(
             updated_at = now()
         where id = ${row.id}
       `);
+      // Only THIS appointment's forms: a patient with two future visits must
+      // not see the same consent twice, nor answer for the wrong visit.
       return (await tx.execute(sql`
-        select id, form_template_ref, form_template_version, is_consent, required
+        select id, form_template_ref, form_template_version, is_consent, required, in_office_only
         from tier2.form_assignment
         where patient_id = ${row.patient_id}
           and practice_id = ${row.practice_id}
           and status in ('pending', 'in_progress')
-          and not in_office_only
+          and (${row.appointment_ref}::uuid is null or appointment_ref = ${row.appointment_ref}::uuid)
         order by is_consent desc, assigned_at
       `)) as unknown as {
         id: string;
@@ -202,6 +206,7 @@ export async function resolveInvitation(
         form_template_version: number;
         is_consent: boolean;
         required: boolean;
+        in_office_only: boolean;
       }[];
     },
   );
@@ -210,6 +215,7 @@ export async function resolveInvitation(
   // signs the exact text that was current when the form was assigned, not
   // whatever the practice has published since.
   const resolved: InvitationAssignment[] = [];
+  const inOffice: string[] = [];
   for (const a of assignments) {
     const [version] = await db1
       .select({
@@ -230,6 +236,11 @@ export async function resolveInvitation(
     // failing the whole page.
     if (!parsedSchema.success) continue;
     const schema = parsedSchema.data;
+    // Signed only at the cabinet (Law 46/2003): named on the page, not fillable here.
+    if (a.in_office_only) {
+      inOffice.push(schema.title);
+      continue;
+    }
     resolved.push({
       assignmentId: a.id,
       templateName: schema.title,
@@ -246,6 +257,7 @@ export async function resolveInvitation(
     patientId: row.patient_id,
     appointmentRef: row.appointment_ref,
     assignments: resolved,
+    inOffice,
   };
 }
 
@@ -395,6 +407,7 @@ export async function submitViaLink(
         select count(*)::int as n from tier2.form_assignment
         where patient_id = ${row.patient_id} and practice_id = ${row.practice_id}
           and status in ('pending', 'in_progress') and not in_office_only
+          and (${row.appointment_ref}::uuid is null or appointment_ref = ${row.appointment_ref}::uuid)
       `)) as unknown as { n: number }[];
       const n = left[0]?.n ?? 0;
       if (n === 0) {

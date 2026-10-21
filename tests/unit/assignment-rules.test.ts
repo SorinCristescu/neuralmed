@@ -180,6 +180,25 @@ describe("§6.4 — the remaining rules", () => {
     );
   });
 
+  it("a RETURNING patient without a portal account is not handed the intake again", () => {
+    // Almost nobody has a portal account, so «no account» alone sent the
+    // questionnaire at every booking.
+    expect(reasons({ ...RETURNING, hasAccount: false })).not.toContain("new_patient");
+  });
+
+  it("an unknown refresh date asks for nothing (it is never computed yet)", () => {
+    expect(reasons({ ...RETURNING, daysSinceCumulativeRefresh: null })).not.toContain("periodic_update");
+  });
+
+  it("a minor missing the data consent is asked for it ONCE", () => {
+    const assignments = computeAssignments({
+      ...RETURNING,
+      isMinor: true,
+      consents: { ...RETURNING.consents, gdpr_health_data: { kind: "missing" } },
+    }).assignments;
+    expect(assignments.filter((a) => a.templateKey === "consent_gdpr_health_data")).toHaveLength(1);
+  });
+
   it("a minor gets a guardian declaration", () => {
     expect(reasons({ ...RETURNING, isMinor: true })).toContain(
       "guardian_declaration",

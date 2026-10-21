@@ -10,6 +10,7 @@ import { parseFormSchema, type FormSchema } from "@/features/forms/schema";
 import { buildFormValuesSchema } from "@/features/forms/values";
 import { persistSubmission } from "@/features/forms/server/submit";
 import { intakeUrl } from "@/features/intake/url";
+import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import {
   appointments,
@@ -186,7 +187,42 @@ export async function submitIntake(
     .set({ usedAt: new Date() })
     .where(eq(intakeTokens.token, token));
 
+  await closeMatchingAssignment(appt.practiceId, claimed.appointmentId, claimed.templateVersionId);
+
   return { ok: true };
+}
+
+/**
+ * A legacy /intake link answered the same questionnaire the appointment's
+ * invitation asks for: close that assignment too, or readiness keeps saying
+ * "de completat" and the invitation asks the patient a second time.
+ * Best-effort: the answers are already stored.
+ */
+async function closeMatchingAssignment(practiceId: string, appointmentId: string, templateVersionId: string) {
+  try {
+    const [version] = await db1
+      .select({ templateId: formTemplateVersions.templateId })
+      .from(formTemplateVersions)
+      .where(eq(formTemplateVersions.id, templateVersionId))
+      .limit(1);
+    if (!version) return;
+    await runWithAuditedSystemContext(
+      practiceId,
+      { action: "form_assignment.write", resourceTable: "tier2.form_assignment", resourceId: appointmentId },
+      (tx) =>
+        tx.execute(sql`
+          update tier2.form_assignment
+          set status = 'completed', completed_at = now(), completed_by = 'patient',
+              channel = 'link', updated_at = now()
+          where appointment_ref = ${appointmentId}
+            and form_template_ref = ${version.templateId}
+            and status in ('pending', 'in_progress')
+            and not in_office_only
+        `),
+    );
+  } catch (err) {
+    console.error("[intake] closing the matching assignment failed:", err instanceof Error ? err.message : err);
+  }
 }
 
 // The intake link for an appointment IF a token exists and is still fillable

@@ -28,10 +28,13 @@ export function InvitationForms({
   token,
   practiceName,
   forms,
+  inOffice = [],
 }: {
   token: string;
   practiceName: string;
   forms: InvitationForm[];
+  /** Signed only at the cabinet: listed, never fillable from a link. */
+  inOffice?: string[];
 }) {
   const [done, setDone] = React.useState<string[]>([]);
   const [active, setActive] = React.useState<InvitationForm | null>(null);
@@ -40,16 +43,31 @@ export function InvitationForms({
 
   const remaining = forms.filter((f) => !done.includes(f.assignmentId));
 
+  const atCabinet =
+    inOffice.length > 0 ? (
+      <div className="grid gap-1 border border-border-muted bg-surface p-4">
+        <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">La cabinet</span>
+        <p className="text-sm">
+          {inOffice.join(", ")} se semnează la cabinet, înainte de consultație.
+        </p>
+      </div>
+    ) : null;
+
   if (remaining.length === 0) {
     return (
-      <div className="grid gap-2">
-        <h1 className="font-mono text-sm font-medium uppercase tracking-[0.04em]">
-          Mulțumim
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Ați completat tot ce era necesar înainte de consultație. Nu mai trebuie
-          să faceți nimic.
-        </p>
+      <div className="grid gap-4">
+        <div className="grid gap-2">
+          <h1 className="font-mono text-sm font-medium uppercase tracking-[0.04em]">Mulțumim</h1>
+          <p className="text-sm text-muted-foreground">
+            {done.length > 0
+              ? `Am primit ${done.length === 1 ? "formularul" : `cele ${done.length} formulare`}. `
+              : ""}
+            {inOffice.length > 0
+              ? "Online nu mai aveți nimic de completat."
+              : "Ați completat tot ce era necesar înainte de consultație. Nu mai trebuie să faceți nimic."}
+          </p>
+        </div>
+        {atCabinet}
       </div>
     );
   }
@@ -138,6 +156,8 @@ export function InvitationForms({
           </li>
         ))}
       </ul>
+
+      {atCabinet}
 
       {done.length > 0 && (
         <p className="text-xs text-muted-foreground">

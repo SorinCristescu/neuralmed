@@ -166,6 +166,52 @@ describe("W9 — form assignment", () => {
   // 🔴 X-4
   // -------------------------------------------------------------------------
 
+  it("a questionnaire the cabinet BUILT (no starter) is assigned through the link", async () => {
+    // Before, only the legacy /intake link carried it, and only on the agent path.
+    const [own] = await db1
+      .insert(formTemplates)
+      .values({
+        practiceId,
+        kind: "previsit_intake",
+        name: "Chestionar cardiologie",
+        status: "active",
+        currentVersion: 1,
+        source: "builder",
+      })
+      .returning({ id: formTemplates.id });
+    await db1.insert(formTemplateVersions).values({
+      templateId: own.id,
+      version: 1,
+      schema: {
+        title: "Chestionar cardiologie",
+        locale: "ro",
+        fields: [{ key: "motiv", label: "Motivul vizitei", type: "text", required: true }],
+      },
+      publishedAt: new Date(),
+    });
+    const [vt] = await db1
+      .insert(visitTypes)
+      .values({ practiceId, name: "Consult cardio", specialty: "cardiologie", durationMin: 30, intakeTemplateId: own.id })
+      .returning({ id: visitTypes.id });
+
+    const booked = await bookAppointmentForContext(ctx, {
+      visitTypeId: vt.id,
+      physicianId,
+      startsAt: new Date(Date.now() + 9 * 86_400_000),
+      patient: { name: "Petra Builder", phone: "+40740111999" },
+      channel: "staff",
+    });
+    expect(booked.ok).toBe(true);
+    if (!booked.ok) return;
+    const rows = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select form_template_ref from tier2.form_assignment
+        where appointment_ref = ${booked.appointmentId} and reason = 'visit_type'
+      `)) as unknown as { form_template_ref: string }[],
+    );
+    expect(rows.map((r) => r.form_template_ref)).toEqual([own.id]);
+  });
+
   it("🔴 X-4: a STAFF booking produces assignments — the path that was silent", async () => {
     const booked = await bookAppointmentForContext(ctx, {
       visitTypeId,
@@ -493,6 +539,8 @@ describe("W9 — form assignment", () => {
       `)) as unknown as { in_office_only: boolean }[],
     );
     expect(offered.every((o) => !o.in_office_only)).toBe(true);
+    // It is still NAMED, so the patient knows to sign it at the cabinet.
+    expect(opened.inOffice.length).toBeGreaterThan(0);
   });
 
   it("🔴 answering a consent writes a REAL consent row, not just a status", async () => {

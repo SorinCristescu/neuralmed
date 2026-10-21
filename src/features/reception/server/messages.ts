@@ -1,8 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 
-import { createIntakeToken } from "@/features/intake/server/tokens";
-import { intakeUrl } from "@/features/intake/url";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import {
@@ -429,18 +427,15 @@ export async function sendBookingConfirmation(
 ): Promise<boolean> {
   const details = await appointmentDetails(input.practiceId, input.appointmentId);
   if (!details?.receptionPhone) return false;
-  // Issue the pre-visit intake token now so the confirmation carries the real
-  // link (null when the visit type has no published intake form).
-  const intake = await createIntakeToken(input.appointmentId);
+  // No legacy /intake link any more: the forms (consents and questionnaires,
+  // the cabinet's own included) reach the patient through ONE invitation link
+  // (send-invitations.ts), so the confirmation stays the appointment only.
   return sendPracticeWhatsApp(
     {
       practiceId: input.practiceId,
       fromNumber: details.receptionPhone,
       patientPhone: input.patientPhone,
-      body: bookingConfirmationBody({
-        ...details,
-        intakeUrl: intake ? intakeUrl(intake.token) : undefined,
-      }),
+      body: bookingConfirmationBody(details),
       // Approved-template path (spec §15.2). Variable order is the contract
       // with the registered template: 1 visit type, 2 physician, 3 when,
       // 4 practice name. Falls back to the freeform body when unregistered.

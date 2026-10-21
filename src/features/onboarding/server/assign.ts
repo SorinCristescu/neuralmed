@@ -203,9 +203,21 @@ async function gatherFacts(input: {
     },
   );
 
+  // «Seen before» = a visit recorded by the scribe OR an earlier appointment
+  // that was not cancelled. Visits alone made every patient of a cabinet that
+  // does not use the scribe look new at every booking.
+  const [earlier] = (await db1.execute(sql`
+    select count(*)::int as n from tier1.appointments
+    where practice_id = ${input.practiceId}
+      and patient_ref = ${input.patientId}
+      and id <> ${input.appointmentId}
+      and starts_at < now()
+      and status not in ('cancelled')
+  `)) as unknown as { n: number }[];
+
   return {
     hasAccount: Boolean(clinical?.patient?.clerk_user_id),
-    firstVisitAtPractice: (clinical?.visitCount ?? 0) === 0,
+    firstVisitAtPractice: (clinical?.visitCount ?? 0) === 0 && (earlier?.n ?? 0) === 0,
     consents: foldConsents(clinical?.consents ?? []),
     visitTypeIntakeKey,
     // [UNKNOWN — needs verification] The periodic refresh interval is a
@@ -285,8 +297,15 @@ async function intakeKeyForVisitType(
     .from(formTemplates)
     .where(eq(formTemplates.id, row.intakeTemplateId))
     .limit(1);
-  return tpl?.sourceStarterKey ?? null;
+  if (!tpl) return null;
+  // A questionnaire the cabinet built itself has no starter key; before
+  // this it was never assigned and only the legacy /intake link carried it.
+  return tpl.sourceStarterKey ?? templateKey(row.intakeTemplateId);
 }
+
+/** A rule key that names one practice template directly (no starter). */
+const TEMPLATE_KEY_PREFIX = "template:";
+const templateKey = (templateId: string) => `${TEMPLATE_KEY_PREFIX}${templateId}`;
 
 /**
  * The practice's own active template for a starter key.
@@ -300,6 +319,20 @@ async function resolvePracticeTemplate(
   practiceId: string,
   starterKey: string,
 ): Promise<{ id: string; version: number; kind: string } | null> {
+  if (starterKey.startsWith(TEMPLATE_KEY_PREFIX)) {
+    const [own] = await db1
+      .select({ id: formTemplates.id, version: formTemplates.currentVersion, kind: formTemplates.kind })
+      .from(formTemplates)
+      .where(
+        and(
+          eq(formTemplates.id, starterKey.slice(TEMPLATE_KEY_PREFIX.length)),
+          eq(formTemplates.practiceId, practiceId),
+          eq(formTemplates.status, "active"),
+        ),
+      )
+      .limit(1);
+    return own && own.version > 0 ? own : null;
+  }
   const [fork] = await db1
     .select({
       id: formTemplates.id,

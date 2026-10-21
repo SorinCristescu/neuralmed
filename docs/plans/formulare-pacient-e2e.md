@@ -273,6 +273,8 @@ Fiecare pas e livrabil separat, cu teste. Ordinea urmează prioritatea cerută: 
 - Gmail nu afișează SVG sau `data:`, iar un URL public de imagine ar expune cheia în logurile serverelor de imagini;
 - sub el scrie „La cabinet, arătați acest cod la recepție: tableta îl scanează și deschide formularele”.
 
+**Mementoul pe email (T-24 h)** se leagă tot aici, după cheile multiple. Azi fiecare trimitere rotește singurul token. Un memento pe WhatsApp urmat de unul pe email ar invalida primul link.
+
 **Scalabil:** orice scenariu nou e o cheie cu alt scop, fără alt flux. Exemple:
 - SMS;
 - o retrimitere manuală din profil;

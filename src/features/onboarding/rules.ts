@@ -131,7 +131,9 @@ export function computeAssignments(facts: EngineFacts): EngineResult {
 
   // Rule 1 — "Patient has no account → account initialisation + identity/
   // contact + insurance."
-  if (!facts.hasAccount) {
+  // Only for someone new to the practice: almost no patient has a portal
+  // account, so «no account» alone re-sent the questionnaire at every booking.
+  if (!facts.hasAccount && facts.firstVisitAtPractice) {
     add("new_patient", "intake_generic");
   }
 
@@ -180,13 +182,16 @@ export function computeAssignments(facts: EngineFacts): EngineResult {
   // asking them to confirm data they have not yet given would be nonsense.
   if (!facts.firstVisitAtPractice) {
     const days = facts.daysSinceCumulativeRefresh;
-    if (days === null || days > facts.refreshIntervalDays) {
+    // null = not known. The refresh date is not computed yet (assign.ts),
+    // and treating «unknown» as «stale» asked every returning patient again.
+    if (days !== null && days > facts.refreshIntervalDays) {
       add("periodic_update", "intake_generic", { required: false });
     }
   }
 
   // Rule 7 — "Minor patient → guardian declaration."
-  if (facts.isMinor) {
+  // Once: when the data consent is already owed, the guardian signs that one.
+  if (facts.isMinor && !assignments.some((a) => a.templateKey === "consent_gdpr_health_data")) {
     add("guardian_declaration", "consent_gdpr_health_data");
   }
 

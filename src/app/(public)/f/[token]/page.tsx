@@ -51,6 +51,7 @@ export default async function InvitationPage({
             required: a.required,
             schema: a.schema,
           }))}
+          inOffice={result.inOffice}
         />
       )}
     </main>

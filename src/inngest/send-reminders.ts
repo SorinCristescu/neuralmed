@@ -5,7 +5,6 @@ import {
   sendPracticeWhatsApp,
   type OutboundTransport,
 } from "@/features/reception/server/messages";
-import { pendingIntakeUrl } from "@/features/intake/server/tokens";
 import { pendingInvitationUrl } from "@/features/onboarding/server/dispatch";
 import { toRoE164 } from "@/features/schedule/server/appointments";
 import { formatAppTime } from "@/lib/datetime";
@@ -153,11 +152,9 @@ export async function sendDueReminders(
       // one questionnaire and knows nothing about consent. The old token
       // remains the fallback for appointments that predate the assignment
       // engine and therefore have no invitation.
+      // The invitation only: the legacy intake link is no longer issued.
       const intakeUrl =
-        kind === "t24"
-          ? ((await pendingInvitationUrl(claimed.practice_id, claimed.id)) ??
-            (await pendingIntakeUrl(claimed.id)))
-          : null;
+        kind === "t24" ? await pendingInvitationUrl(claimed.practice_id, claimed.id) : null;
       try {
         const when = formatAppTime(
           new Date(claimed.starts_at),
