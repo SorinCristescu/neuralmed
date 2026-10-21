@@ -157,15 +157,15 @@ export default function ProfilePage() {
       >
         <div className="sticky top-0 z-10 flex items-center justify-between gap-4 bg-background px-8 pt-6">
           <NMTabsList>
-            <NMTabsTrigger value="date-personale">Date personale</NMTabsTrigger>
-            <NMTabsTrigger value="preferinte">Preferințe</NMTabsTrigger>
+            <NMTabsTrigger value="date-personale" data-doc="tab-date-personale">Date personale</NMTabsTrigger>
+            <NMTabsTrigger value="preferinte" data-doc="tab-preferinte">Preferințe</NMTabsTrigger>
             {/* Unconditional: every member has notification prefs, and a tab
                 that appeared a beat late would be worse than one that waits. */}
-            <NMTabsTrigger value="notificari">Notificări</NMTabsTrigger>
+            <NMTabsTrigger value="notificari" data-doc="tab-notificari">Notificări</NMTabsTrigger>
             {assistant && (
-              <NMTabsTrigger value="asistent">Asistent AI</NMTabsTrigger>
+              <NMTabsTrigger value="asistent" data-doc="tab-asistent">Asistent AI</NMTabsTrigger>
             )}
-            {billing && <NMTabsTrigger value="cont">Contul meu</NMTabsTrigger>}
+            {billing && <NMTabsTrigger value="cont" data-doc="tab-cont">Contul meu</NMTabsTrigger>}
           </NMTabsList>
           <SignOutButton />
         </div>

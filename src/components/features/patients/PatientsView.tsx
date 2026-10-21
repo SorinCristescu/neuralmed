@@ -77,7 +77,7 @@ function NewPatientDialog() {
   return (
     <NMDialog open={open} onOpenChange={setOpen}>
       <NMDialogTrigger asChild>
-        <NMButton className="shrink-0 whitespace-nowrap">
+        <NMButton className="shrink-0 whitespace-nowrap" data-doc="buton-pacient-nou">
           <Plus aria-hidden /> Pacient nou
         </NMButton>
       </NMDialogTrigger>
@@ -158,7 +158,7 @@ function NewPatientDialog() {
             </NMField>
           </div>
           <NMDialogFooter>
-            <NMButton type="submit" disabled={pending}>
+            <NMButton type="submit" disabled={pending} data-doc="salveaza-pacient">
               {pending ? "Se salvează…" : "Înregistrează pacientul"}
             </NMButton>
           </NMDialogFooter>
@@ -226,6 +226,7 @@ export function PatientsView({
             <NMInput
               type="search"
               aria-label="Căutare pacienți"
+              data-doc="cautare-pacienti"
               placeholder="Căutați după nume, telefon, email sau CNP…"
               className="pl-9"
               value={query}
@@ -244,7 +245,7 @@ export function PatientsView({
         </p>
       ) : (
         <div className="min-h-0 flex-1 overflow-auto border border-border-muted bg-card">
-          <table className="w-full text-left font-mono text-sm">
+          <table className="w-full text-left font-mono text-sm" data-doc="lista-pacienti">
             {/* The background sits on the th cells, not the thead: a
                 background painted on thead/tr is not reliably rendered, and
                 the rows scrolling underneath show through the sticky row. */}

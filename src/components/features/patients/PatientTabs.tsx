@@ -87,7 +87,7 @@ export function PatientTabs({
       <div className="flex items-center justify-between gap-4">
         <NMTabsList>
           {available.map((t) => (
-            <NMTabsTrigger key={t.value} value={t.value}>
+            <NMTabsTrigger key={t.value} value={t.value} data-doc={`tab-${t.value}`}>
               {t.label}
             </NMTabsTrigger>
           ))}

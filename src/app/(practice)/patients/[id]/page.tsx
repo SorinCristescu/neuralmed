@@ -323,7 +323,7 @@ export default async function PatientPage({
             visitId={selectedVisit.id}
             options={documentOptions}
             trigger={
-              <NMButton type="button" variant="ghost" size="sm">
+              <NMButton type="button" variant="ghost" size="sm" data-doc="buton-emite-document">
                 Emite document
               </NMButton>
             }

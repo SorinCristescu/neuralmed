@@ -162,7 +162,7 @@ export function CnasSigningSettings() {
         </div>
         <form onSubmit={handleSave} className="grid gap-4">
           <label className="flex items-center gap-3 text-sm">
-            <NMSwitch checked={contracted} onCheckedChange={setContracted} aria-label="Cabinet în contract cu CNAS" />
+            <NMSwitch checked={contracted} onCheckedChange={setContracted} aria-label="Cabinet în contract cu CNAS" data-doc="contract-cnas" />
             Cabinetul are contract cu casa de asigurări
           </label>
 
@@ -232,7 +232,7 @@ export function CnasSigningSettings() {
           )}
 
           <div>
-            <NMButton type="submit" size="sm" disabled={pending} className="w-fit">
+            <NMButton type="submit" size="sm" disabled={pending} className="w-fit" data-doc="salveaza-cnas">
               Salvează
             </NMButton>
           </div>

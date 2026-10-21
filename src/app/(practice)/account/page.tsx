@@ -763,16 +763,16 @@ export default function OrganizationPage() {
       >
         <div className="sticky top-0 z-10 bg-background px-8 pt-6">
           <NMTabsList>
-            <NMTabsTrigger value="date-organizatie">
+            <NMTabsTrigger value="date-organizatie" data-doc="tab-date-organizatie">
               Date organizație
             </NMTabsTrigger>
-            <NMTabsTrigger value="membri">Membri</NMTabsTrigger>
-            <NMTabsTrigger value="receptie">Recepție</NMTabsTrigger>
+            <NMTabsTrigger value="membri" data-doc="tab-membri">Membri</NMTabsTrigger>
+            <NMTabsTrigger value="receptie" data-doc="tab-receptie">Recepție</NMTabsTrigger>
             {invoices && (
-              <NMTabsTrigger value="facturi">Facturi</NMTabsTrigger>
+              <NMTabsTrigger value="facturi" data-doc="tab-facturi">Facturi</NMTabsTrigger>
             )}
             {canManage && (
-              <NMTabsTrigger value="cnas">CNAS și semnătură</NMTabsTrigger>
+              <NMTabsTrigger value="cnas" data-doc="tab-cnas">CNAS și semnătură</NMTabsTrigger>
             )}
           </NMTabsList>
         </div>

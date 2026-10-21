@@ -173,7 +173,7 @@ export function IssueDocumentDialog({
             <div className="grid gap-2">
               <NMLabel htmlFor="doc-kind">Tip document</NMLabel>
               <NMSelect value={kind} onValueChange={setKind}>
-                <NMSelectTrigger id="doc-kind" aria-label="Tip document">
+                <NMSelectTrigger id="doc-kind" aria-label="Tip document" data-doc="tip-document">
                   <NMSelectValue placeholder="Alegeți documentul" />
                 </NMSelectTrigger>
                 {/* Pinned to the trigger's width: document names are long, and an
@@ -218,6 +218,7 @@ export function IssueDocumentDialog({
             <NMDialogFooter>
               <NMButton
                 type="button"
+                data-doc="buton-genereaza-document"
                 onClick={handlePreview}
                 disabled={pending || !kind || Boolean(selected?.unavailable)}
               >
@@ -271,7 +272,7 @@ export function IssueDocumentDialog({
               >
                 Înapoi
               </NMButton>
-              <NMButton type="button" onClick={handleIssue} disabled={pending}>
+              <NMButton type="button" onClick={handleIssue} disabled={pending} data-doc="buton-emite-documentul">
                 {pending ? "Se emite…" : "Emite documentul"}
               </NMButton>
             </NMDialogFooter>
