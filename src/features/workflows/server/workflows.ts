@@ -6,6 +6,7 @@ import { validateGraph, type GraphIssue } from "@/features/workflows/graph";
 import { createNodeContext } from "@/features/workflows/registry";
 import { describeNode, getNode } from "@/features/workflows/nodes";
 import { startRun } from "@/features/workflows/server/runs";
+import { hashToken, webhookToken } from "@/features/workflows/server/webhooks";
 import { parseGraph, type Item, type NodeResult, type WorkflowGraph } from "@/features/workflows/types";
 import { db1 } from "@/lib/db/tier1/client";
 import {
@@ -138,6 +139,8 @@ export async function publishWorkflow(actor: string, id: string): Promise<Publis
         kind: def.trigger.kind,
         config: { nodeId: node.id, ...(extra.config ?? {}) },
         nextRunAt: extra.nextRunAt ?? null,
+        // The address is derived, so it survives every republish.
+        webhookTokenHash: def.trigger.kind === "webhook" ? hashToken(webhookToken(id, node.id)) : null,
       });
     }
     await tx

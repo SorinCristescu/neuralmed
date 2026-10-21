@@ -13,6 +13,7 @@ import type { NodeResult, OnError } from "@/features/workflows/types";
 import type { CatalogNode, CatalogSource } from "./catalog";
 import { ConditionsField, CronField, KeyValueField, ListField, Select, TextField } from "./fields";
 import { OutputView } from "./OutputView";
+import { WebhookAddress } from "./WebhookAddress";
 
 // Right-hand panel (step 10): the selected node's settings, generated from
 // its field hints, and the items it produced in the last run.
@@ -32,6 +33,7 @@ export function NodePanel({
   node,
   def,
   sources,
+  workflowId,
   credentials = [],
   workflows = [],
   fields,
@@ -45,6 +47,7 @@ export function NodePanel({
   node: FlowNode;
   def: CatalogNode | undefined;
   sources: CatalogSource[];
+  workflowId: string;
   /** Pickers for connections and sub-workflows (no secrets). */
   credentials?: { id: string; type: string; name: string }[];
   workflows?: { id: string; name: string }[];
@@ -161,6 +164,9 @@ export function NodePanel({
                   presets={f.options ?? []}
                 />
               );
+              break;
+            case "webhook":
+              control = <WebhookAddress workflowId={workflowId} nodeId={node.id} />;
               break;
             case "list":
               control = <ListField value={Array.isArray(raw) ? (raw as string[]) : []} onChange={(v) => setParam(f.key, v)} />;

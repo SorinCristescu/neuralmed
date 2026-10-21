@@ -612,6 +612,7 @@ function Editor({ workflow, catalog }: { workflow: Workflow; catalog: Catalog })
                 node={selected}
                 def={defs.get(selected.data.type)}
                 sources={catalog.sources}
+                workflowId={workflow.id}
                 credentials={catalog.credentials}
                 workflows={catalog.workflows.filter((w) => w.id !== workflow.id)}
                 fields={expressionFields(graph, selected.id, outputs)}

@@ -39,7 +39,9 @@ export type FieldHint = {
     | "keyvalue"
     | "cron"
     | "source"
-    | "list";
+    | "list"
+    /** Read-only: the webhook node's address and signing secret. */
+    | "webhook";
   help?: string;
   placeholder?: string;
   options?: { value: string; label: string }[];

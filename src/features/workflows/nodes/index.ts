@@ -16,6 +16,7 @@ import {
 import { triggerManual } from "@/features/workflows/nodes/trigger-manual";
 import { triggerEvent } from "@/features/workflows/nodes/trigger-event";
 import { triggerSchedule } from "@/features/workflows/nodes/trigger-schedule";
+import { triggerWebhook } from "@/features/workflows/nodes/trigger-webhook";
 
 // Every node type Automatizări offers. Adding a capability = adding a file
 // in this folder and one line here.
@@ -23,6 +24,7 @@ export const NODES: NodeDef<unknown>[] = [
   triggerManual,
   triggerSchedule,
   triggerEvent,
+  triggerWebhook,
   dbSelect,
   filterNode,
   ifNode,

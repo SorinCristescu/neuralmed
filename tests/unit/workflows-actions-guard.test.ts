@@ -48,6 +48,7 @@ const CALLS: [string, unknown[]][] = [
   ["renameCredentialAction", [ID, "x"]],
   ["deleteCredentialAction", [ID]],
   ["testCredentialAction", [ID]],
+  ["getWebhookInfo", [ID, "n"]],
 ];
 
 beforeEach(() => {

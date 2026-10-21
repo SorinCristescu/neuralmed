@@ -22,7 +22,8 @@ describe("node registry", () => {
       }
       // Every form field maps to a real setting.
       const keys = Object.keys((n.params as unknown as z.ZodObject<z.ZodRawShape>).shape);
-      for (const f of n.fields) expect(keys, `${n.type}.${f.key}`).toContain(f.key);
+      // "webhook" fields only display the node's address; they hold no setting.
+      for (const f of n.fields) if (f.kind !== "webhook") expect(keys, `${n.type}.${f.key}`).toContain(f.key);
       for (const r of n.required ?? []) expect(keys, `${n.type} required ${r}`).toContain(r);
     }
   });

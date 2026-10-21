@@ -26,6 +26,7 @@ import {
 } from "@/features/workflows/server/workflows";
 import { graphSchema, type WorkflowGraph } from "@/features/workflows/types";
 import { CREDENTIAL_TYPES, credentialNameSchema } from "@/features/workflows/credentials";
+import { webhookSigningSecret, webhookUrl } from "@/features/workflows/server/webhooks";
 import {
   createCredential,
   deleteCredential,
@@ -307,4 +308,20 @@ export async function testCredentialAction(id: string) {
   const res = await testCredential(id);
   await audit(actor, "workflow_credential.read", "workflow_credential", id);
   return res;
+}
+
+// The Webhook node's address and signing secret (step 13), for its panel.
+// Both are derived (server/webhooks.ts), so they are the same before and
+// after every publish.
+export async function getWebhookInfo(workflowId: string, nodeId: string) {
+  const actor = await requireWorkflows();
+  if (!actor) return FORBIDDEN;
+  if (!uuid.safeParse(workflowId).success || !/^[A-Za-z0-9_-]{1,64}$/.test(nodeId)) return INVALID;
+  try {
+    const info = { url: webhookUrl(workflowId, nodeId), secret: webhookSigningSecret(workflowId, nodeId) };
+    await audit(actor, "workflow_webhook.read", "workflow", workflowId);
+    return { ok: true as const, ...info };
+  } catch {
+    return { ok: false as const, message: "Webhook-urile nu sunt configurate pe server (WORKFLOW_SECRET)." };
+  }
 }
