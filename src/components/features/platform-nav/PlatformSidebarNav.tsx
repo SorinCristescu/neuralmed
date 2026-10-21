@@ -8,6 +8,7 @@ import {
   CreditCard,
   Database,
   FileStack,
+  Headset,
   LayoutDashboard,
   LineChart,
   Megaphone,
@@ -55,6 +56,7 @@ const PLATFORM_NAV: NavItem[] = [
     show: (c) => c.isSuperAdmin, // staff invites live here
   },
   { href: "/platform/automations", label: "Automatizări", icon: Workflow, show: (c) => c.workflows },
+  { href: "/platform/reception", label: "Configurare recepție", icon: Headset, show: (c) => c.reception },
 ];
 
 // Platform pages reached from elsewhere than this nav (the user card).

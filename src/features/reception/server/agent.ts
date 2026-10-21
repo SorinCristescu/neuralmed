@@ -48,6 +48,7 @@ import {
 } from "@/lib/db/tier1/schema";
 import { formatAppTime } from "@/lib/datetime";
 import { isDemo } from "@/lib/demo/mode";
+import { emit, type ReceptionHooks } from "@/features/reception/server/trace";
 
 // WhatsApp reception agent (TASK-051, FR-016/US-011a): Claude tool-use over
 // the calendar functions, running under the member-less SYSTEM context.
@@ -228,7 +229,7 @@ type AgentDeps = {
   // Channel-specific system-prompt addendum (TASK-074): the voice path
   // appends spoken-style rules; the agent logic/tools stay identical.
   systemExtra?: string;
-};
+} & ReceptionHooks;
 
 // Upcoming appointments for this phone at this practice — the model's
 // reschedule/cancel universe AND the ownership boundary: an appointmentId
@@ -452,6 +453,7 @@ async function executeTool(
   channel: "whatsapp" | "phone_ai",
   name: string,
   rawInput: unknown,
+  hooks: ReceptionHooks = {},
 ): Promise<unknown> {
   const ctx = systemPracticeContext(practiceId);
   switch (name) {
@@ -595,7 +597,7 @@ async function executeTool(
         patientConfirmed: input.patientConfirmed,
         channel,
       });
-      if (result.ok && result.appointmentId) {
+      if (result.ok && result.appointmentId && !hooks.testMode) {
         await trackServer("booking_completed", {
           practiceId,
           appointmentId: result.appointmentId,
@@ -806,6 +808,7 @@ async function runTurn(
     history: Anthropic.MessageParam[];
   },
   runClaudeFn: typeof runClaude,
+  hooks: ReceptionHooks = {},
 ): Promise<TurnResult> {
   const messages: Anthropic.MessageParam[] = [...input.history];
   let invalidInputs = 0;
@@ -813,6 +816,7 @@ async function runTurn(
   let staged: { id: string; summary: string } | null = null;
 
   for (let step = 0; step < MAX_STEPS; step++) {
+    const llmStarted = Date.now();
     const response = await runClaudeFn({
       task,
       source: "patient_direct",
@@ -826,6 +830,19 @@ async function runTurn(
     const toolUses = response.content.filter(
       (b): b is Anthropic.ToolUseBlock => b.type === "tool_use",
     );
+    emit(hooks, {
+      type: "llm",
+      task,
+      model: response.model ?? "",
+      ms: Date.now() - llmStarted,
+      inputTokens: response.usage?.input_tokens ?? 0,
+      outputTokens: response.usage?.output_tokens ?? 0,
+      stopReason: response.stop_reason ?? null,
+      text: response.content
+        .filter((b): b is Anthropic.TextBlock => b.type === "text")
+        .map((b) => b.text)
+        .join(""),
+    });
     if (toolUses.length === 0) {
       const text = response.content
         .filter((b): b is Anthropic.TextBlock => b.type === "text")
@@ -839,6 +856,7 @@ async function runTurn(
         console.error(
           `[reception] refused fabricated success claim (task=${task}, practice=${input.practiceId})`,
         );
+        emit(hooks, { type: "guard", guard: "claims_without_commit", detail: text });
         return {
           outcome: { kind: "low_confidence", why: "success claim without mutation" },
           mutated,
@@ -873,6 +891,7 @@ async function runTurn(
     );
     const results: Anthropic.ToolResultBlockParam[] = [];
     for (const call of toolUses) {
+      const toolStarted = Date.now();
       try {
         const result = await executeTool(
           input.practiceId,
@@ -881,7 +900,9 @@ async function runTurn(
           input.channel,
           call.name,
           call.input,
+          hooks,
         );
+        emit(hooks, { type: "tool", name: call.name, input: call.input, result, ms: Date.now() - toolStarted });
         if (
           MUTATING_TOOLS.has(call.name) &&
           (result as { ok?: boolean } | null)?.ok === true
@@ -900,6 +921,14 @@ async function runTurn(
         });
       } catch (err) {
         if (!(err instanceof ToolInputError)) throw err;
+        emit(hooks, {
+          type: "tool",
+          name: call.name,
+          input: call.input,
+          error: err.message,
+          ms: Date.now() - toolStarted,
+        });
+        emit(hooks, { type: "guard", guard: "invalid_tool_input", detail: err.message });
         invalidInputs++;
         if (invalidInputs >= 2) {
           return {
@@ -921,6 +950,7 @@ async function runTurn(
       { role: "user", content: results },
     );
   }
+  emit(hooks, { type: "guard", guard: "loop_exhausted" });
   return { outcome: { kind: "low_confidence", why: "tool loop exhausted" }, mutated, staged };
 }
 
@@ -944,7 +974,7 @@ export async function handleConfirmationReply(input: {
   conversationId: string;
   patientPhone: string;
   body: string;
-}): Promise<string | null> {
+}, hooks: ReceptionHooks = {}): Promise<string | null> {
   const conversation = await loadConversation(
     input.practiceId,
     input.conversationId,
@@ -954,6 +984,7 @@ export async function handleConfirmationReply(input: {
 
   const intent = classifyReconfirmReply(input.body);
   if (intent === "unclear") return null; // the model handles rephrasings
+  emit(hooks, { type: "guard", guard: "confirm_deterministic", detail: intent });
 
   if (intent === "decline") {
     await setPendingStaged(input.practiceId, input.conversationId, null);
@@ -977,14 +1008,15 @@ export async function handleConfirmationReply(input: {
   // The WhatsApp confirmation with the intake link is a BOOKING artefact —
   // sending it after a cancellation would tell the patient the opposite of
   // what just happened.
-  if (result.appointmentId && result.kind === "booking") {
+  let whatsappSent = false;
+  if (result.appointmentId && result.kind === "booking" && !hooks.testMode) {
     await trackServer("booking_completed", {
       practiceId: input.practiceId,
       appointmentId: result.appointmentId,
       channel: "whatsapp",
     });
     try {
-      await sendBookingConfirmation({
+      whatsappSent = await sendBookingConfirmation({
         practiceId: input.practiceId,
         appointmentId: result.appointmentId,
         patientPhone: input.patientPhone,
@@ -996,24 +1028,23 @@ export async function handleConfirmationReply(input: {
       );
     }
   }
-  return confirmedReply(result.summary, { kind: result.kind, demo: isDemo() });
+  return confirmedReply(result.summary, { whatsappSent: whatsappSent && !isDemo() });
 }
 
 /**
  * The spoken/written line after a committed action: the summary without its
- * trailing question. The WhatsApp promise is made only when one is actually
- * sent — after a booking, and never on the demo deployment, where outbound
- * messages are simulated.
+ * trailing question. The WhatsApp promise is made only when a confirmation
+ * was actually sent (bookings only; never on the demo deployment, where
+ * outbound messages are simulated, nor for a cabinet without a sender).
  */
-export function confirmedReply(summary: string, opts: { kind?: string; demo: boolean }): string {
+export function confirmedReply(summary: string, opts: { whatsappSent: boolean }): string {
   // The read-back templates end "…{when}. Confirmați?": drop the question AND
   // the full stop before it, or the line reads "…09:30.. Vă mai pot…".
   const what = summary
     .replace(/\s*(Confirmați|Sunteți sigur)\?$/u, "")
     .trim()
     .replace(/[.\s]+$/u, "");
-  const whatsapp =
-    opts.kind === "booking" && !opts.demo ? " Veți primi și o confirmare pe WhatsApp." : "";
+  const whatsapp = opts.whatsappSent ? " Veți primi și o confirmare pe WhatsApp." : "";
   return `Confirmat. ${what}.${whatsapp} Vă mai pot ajuta cu ceva?`;
 }
 
@@ -1122,6 +1153,7 @@ export async function runReceptionAgent(
   }
   const history = toModelMessages(conversation.messages);
   if (history.length === 0) return null;
+  emit(deps, { type: "system_prompt", text: system });
 
   const turnInput = {
     practiceId: input.practiceId,
@@ -1142,7 +1174,7 @@ export async function runReceptionAgent(
   let turnStaged: { id: string; summary: string } | null = null;
   let turnMutated = false;
   try {
-    const first = await runTurn("chat", turnInput, runClaudeFn);
+    const first = await runTurn("chat", turnInput, runClaudeFn, deps);
     outcome = first.outcome;
     turnStaged = first.staged;
     turnMutated = first.mutated;
@@ -1150,7 +1182,8 @@ export async function runReceptionAgent(
       // FR-016: one Sonnet retry before giving up on the turn — but NEVER
       // after a successful mutation (phase-3 review): replaying the turn
       // from the same history would book/cancel a second time.
-      const second = await runTurn("chat_escalated", turnInput, runClaudeFn);
+      emit(deps, { type: "guard", guard: "escalated_sonnet", detail: outcome.why });
+      const second = await runTurn("chat_escalated", turnInput, runClaudeFn, deps);
       outcome = second.outcome;
       turnStaged = second.staged ?? turnStaged;
       turnMutated = turnMutated || second.mutated;
@@ -1206,11 +1239,13 @@ export async function runReceptionAgent(
           reason,
         },
       });
-      await trackServer("handoff_created", {
-        practiceId: input.practiceId,
-        conversationId: input.conversationId,
-        taskId,
-      });
+      if (!deps.testMode) {
+        await trackServer("handoff_created", {
+          practiceId: input.practiceId,
+          conversationId: input.conversationId,
+          taskId,
+        });
+      }
       if (input.sessionId) {
         await stampSessionOutcome({
           sessionId: input.sessionId,
@@ -1226,6 +1261,7 @@ export async function runReceptionAgent(
   };
 
   if (outcome.kind === "handoff") {
+    emit(deps, { type: "guard", guard: "handoff", detail: outcome.reason });
     await createHandoffTask(outcome.reason);
     const applied = await appendAgentMessage({
       practiceId: input.practiceId,
@@ -1243,6 +1279,11 @@ export async function runReceptionAgent(
   // consecutive failure hands the thread to staff (US-009 edge case).
   const failedTurns = (conversation.state.failedTurns ?? 0) + 1;
   const handingOff = failedTurns >= 2;
+  emit(deps, {
+    type: "guard",
+    guard: handingOff ? "handoff" : "fallback",
+    detail: outcome.kind === "low_confidence" ? outcome.why : undefined,
+  });
   if (handingOff) {
     await createHandoffTask(`nerezolvat după ${failedTurns} încercări eșuate`);
   }

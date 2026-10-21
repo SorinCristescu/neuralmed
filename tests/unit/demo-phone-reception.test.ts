@@ -71,15 +71,15 @@ describe("demoVoiceDailyCalls", () => {
 describe("confirmedReply", () => {
   const summary = "Deci: Ion Pop, consultație, cu Dr. Ionescu, marți la 09:30. Confirmați?";
 
-  it("promises WhatsApp only after a real booking", () => {
-    expect(confirmedReply(summary, { kind: "booking", demo: false })).toBe(
+  it("promises WhatsApp only when a confirmation was actually sent", () => {
+    expect(confirmedReply(summary, { whatsappSent: true })).toBe(
       "Confirmat. Deci: Ion Pop, consultație, cu Dr. Ionescu, marți la 09:30. Veți primi și o confirmare pe WhatsApp. Vă mai pot ajuta cu ceva?",
     );
   });
 
-  it("does not promise WhatsApp in the demo or after a cancellation", () => {
-    expect(confirmedReply(summary, { kind: "booking", demo: true })).not.toContain("WhatsApp");
-    expect(confirmedReply("Anulez programarea. Sunteți sigur?", { kind: "cancellation", demo: false })).toBe(
+  it("makes no WhatsApp promise when nothing was sent (demo, cancellation, no sender)", () => {
+    expect(confirmedReply(summary, { whatsappSent: false })).not.toContain("WhatsApp");
+    expect(confirmedReply("Anulez programarea. Sunteți sigur?", { whatsappSent: false })).toBe(
       "Confirmat. Anulez programarea. Vă mai pot ajuta cu ceva?",
     );
   });

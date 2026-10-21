@@ -13,7 +13,14 @@ describe("platformCaps", () => {
       campaigns: true,
       databases: true,
       workflows: true,
+      reception: true,
     });
+  });
+
+  it("the reception lab (Configurare recepție) is superAdmin-only", () => {
+    for (const platformRole of ["marketer", "sales", "financial"] as const) {
+      expect(platformCaps({ isSuperAdmin: false, platformRole }).reception).toBe(false);
+    }
   });
 
   it("workflows (Automatizări) are superAdmin-only", () => {

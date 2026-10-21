@@ -74,7 +74,7 @@ export async function synthesizeUlawStream(
 // error discipline; injectable fetch.
 export async function synthesizeMp3(
   text: string,
-  opts: { voiceId?: string | null } = {},
+  opts: { voiceId?: string | null; modelId?: string } = {},
   fetchFn: FetchLike = fetch,
 ): Promise<Buffer> {
   const apiKey = process.env.ELEVENLABS_API_KEY;
@@ -87,7 +87,7 @@ export async function synthesizeMp3(
       headers: { "xi-api-key": apiKey, "Content-Type": "application/json" },
       body: JSON.stringify({
         text,
-        model_id: process.env.ELEVENLABS_MODEL ?? "eleven_multilingual_v2",
+        model_id: opts.modelId ?? process.env.ELEVENLABS_MODEL ?? "eleven_multilingual_v2",
         // Spoken assistant answers quote the clinical record — same zero
         // retention rule as every other path carrying patient text.
         enable_logging: loggingEnabled(),

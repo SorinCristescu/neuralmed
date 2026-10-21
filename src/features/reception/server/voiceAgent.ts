@@ -28,6 +28,7 @@ import type { runClaude } from "@/lib/ai/client";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { cabinetTelephony, practices } from "@/lib/db/tier1/schema";
+import { emit, type ReceptionHooks } from "@/features/reception/server/trace";
 
 // Voice agent (TASK-074, FR-020): ONE reception implementation, three
 // channels. Each utterance runs the SAME deterministic triage as WhatsApp
@@ -123,7 +124,7 @@ export type VoiceUtteranceResult = {
 export async function handleVoiceUtterance(
   ctx: VoiceCallContext,
   input: { transcript: string; seq: number },
-  deps: { runClaudeFn?: typeof runClaude } = {},
+  deps: { runClaudeFn?: typeof runClaude } & ReceptionHooks = {},
 ): Promise<VoiceUtteranceResult> {
   const practice = await db1.query.practices.findFirst({
     where: eq(practices.id, ctx.practiceId),
@@ -153,6 +154,7 @@ export async function handleVoiceUtterance(
   });
 
   if (triage.urgent) {
+    emit(deps, { type: "guard", guard: "triage", detail: triage.matched });
     if (!recorded.duplicate) {
       try {
         await createSystemTask({
@@ -187,7 +189,10 @@ export async function handleVoiceUtterance(
     }
     return { reply: EMERGENCY_RESPONSE_RO, urgent: true };
   }
-  if (recorded.duplicate) return { reply: null, urgent: false };
+  if (recorded.duplicate) {
+    emit(deps, { type: "guard", guard: "duplicate" });
+    return { reply: null, urgent: false };
+  }
 
   // Deterministic commit gate: an explicit yes/no on a pending staged action
   // is decided by CODE, never by the model (Invariant #3). Falls through on
@@ -197,7 +202,7 @@ export async function handleVoiceUtterance(
     conversationId: recorded.conversationId,
     patientPhone: ctx.callerPhone,
     body: input.transcript,
-  });
+  }, deps);
   if (confirmed !== null) {
     await appendAgentMessage({
       practiceId: ctx.practiceId,
@@ -221,7 +226,12 @@ export async function handleVoiceUtterance(
       conversationId: recorded.conversationId,
       sessionId,
     },
-    { runClaudeFn: deps.runClaudeFn, systemExtra: VOICE_SYSTEM_ADDENDUM },
+    {
+      runClaudeFn: deps.runClaudeFn,
+      systemExtra: VOICE_SYSTEM_ADDENDUM,
+      trace: deps.trace,
+      testMode: deps.testMode,
+    },
   );
   return { reply, urgent: false };
 }

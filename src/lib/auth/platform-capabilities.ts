@@ -28,6 +28,7 @@ export type PlatformCaps = {
   campaigns: boolean; // M4 (CRM / marketing)
   databases: boolean; // M2 (reference-data operations)
   workflows: boolean; // Automatizări (docs/plans/automatizari.md)
+  reception: boolean; // Configurare recepție (docs/plans/receptie-ai-v2.md §11)
 };
 
 // Derives what a platform staffer can see from superAdmin + their single
@@ -49,5 +50,8 @@ export function platformCaps(ctx: {
     // Workflows read client data and can send e-mail: superAdmin-only until
     // the role mapping of plan step 26.
     workflows: sa,
+    // The reception lab writes to the test cabinet and will edit the prompt
+    // every cabinet's receptionist runs on: superAdmin-only.
+    reception: sa,
   };
 }
