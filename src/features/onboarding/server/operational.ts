@@ -15,6 +15,7 @@ import {
   practices,
   visitTypes,
 } from "@/lib/db/tier1/schema";
+import { emitPlatformEvent } from "@/lib/platform/events";
 
 // Operational-step server actions (TASK-027, FR-001): per-physician weekly
 // hours (the slot engine's input, FR-018), physician specialties, visit
@@ -307,9 +308,15 @@ export async function completeOnboarding() {
     return fail("CONFLICT", "Adăugați cel puțin un tip de vizită.");
   }
 
+  const [before] = await db1
+    .select({ state: practices.onboardingState })
+    .from(practices)
+    .where(eq(practices.id, ctx.practiceId))
+    .limit(1);
   await db1
     .update(practices)
     .set({ onboardingState: "active" })
     .where(eq(practices.id, ctx.practiceId));
+  if (before?.state !== "active") await emitPlatformEvent("onboarding.completed", { id: ctx.practiceId });
   return { ok: true as const };
 }

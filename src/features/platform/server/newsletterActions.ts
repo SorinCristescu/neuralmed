@@ -5,6 +5,7 @@ import { count, gt } from "drizzle-orm";
 import { newsletterSchema, type NewsletterInput } from "@/features/platform/newsletterSchema";
 import { db1 } from "@/lib/db/tier1/client";
 import { newsletters } from "@/lib/db/tier1/schema";
+import { emitPlatformEvent } from "@/lib/platform/events";
 
 // PUBLIC action (the /contact newsletter form) → tier1.newsletters (0088).
 // Defense = strict schema, honeypot, a per-hour global cap — no auth by
@@ -25,12 +26,14 @@ export async function subscribeNewsletter(input: NewsletterInput) {
     return { ok: false as const, message: "Prea multe cereri — reveniți mai târziu." };
   }
 
-  await db1
+  const [row] = await db1
     .insert(newsletters)
     .values({ email: parsed.data.email.trim().toLowerCase(), lang: parsed.data.lang, source: "contact" })
     .onConflictDoUpdate({
       target: newsletters.email,
       set: { unsubscribedAt: null, lang: parsed.data.lang },
-    });
+    })
+    .returning({ id: newsletters.id });
+  if (row) await emitPlatformEvent("newsletter.subscribed", { id: row.id });
   return { ok: true as const };
 }

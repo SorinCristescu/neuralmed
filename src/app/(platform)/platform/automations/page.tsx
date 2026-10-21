@@ -21,6 +21,7 @@ const fmt = (d: Date) => d.toLocaleString("ro-RO", { dateStyle: "short", timeSty
 function triggerLabel(t: { kind: string; config: unknown } | null): string {
   if (!t) return "—";
   if (t.kind === "schedule") return String((t.config as { label?: string }).label ?? "Programare");
+  if (t.kind === "event") return `Eveniment: ${String((t.config as { label?: string }).label ?? "")}`;
   return { manual: "Manual", event: "Eveniment", webhook: "Webhook" }[t.kind] ?? t.kind;
 }
 

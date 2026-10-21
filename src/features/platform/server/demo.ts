@@ -11,6 +11,7 @@ import type { DemoSlot, DemoType } from "@/features/platform/demoSchema";
 import { notifyPlatformStaff } from "@/features/platform/server/staffNotify";
 import { db1 } from "@/lib/db/tier1/client";
 import { cabinetTargets, demoRequests } from "@/lib/db/tier1/schema";
+import { emitPlatformEvent } from "@/lib/platform/events";
 
 // Prospect demo requests (W5 — TASK-116; table 0090 tier1.demo_requests).
 // Deliberately NOT the patient booking engine (that one is patient/RLS-
@@ -60,6 +61,7 @@ export async function createDemoBooking(
     })
     .returning({ id: demoRequests.id });
 
+  await emitPlatformEvent("demo.requested", { id: row.id });
   await notifyPlatformStaff({
     title: "NeuralMed HQ",
     body: "Cerere nouă de demo — vezi Campanii.",
@@ -134,7 +136,15 @@ export async function setDemoBookingStatus(
   id: string,
   status: "new" | "confirmed" | "done" | "cancelled",
 ): Promise<void> {
+  const [before] = await db1
+    .select({ status: demoRequests.status })
+    .from(demoRequests)
+    .where(eq(demoRequests.id, id))
+    .limit(1);
   await db1.update(demoRequests).set({ status }).where(eq(demoRequests.id, id));
+  if (before && before.status !== status) {
+    await emitPlatformEvent("demo.status_changed", { id, status, previousStatus: before.status });
+  }
 }
 
 // Cereri demo → the bin on a row: the request goes from the database and the

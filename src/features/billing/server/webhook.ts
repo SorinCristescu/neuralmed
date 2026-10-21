@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { db1 } from "@/lib/db/tier1/client";
 import { billingEvents, practices } from "@/lib/db/tier1/schema";
 import { TIER_CONFIG, TIER_ORDER, type Tier } from "@/features/billing/server/stripe";
+import { emitPlatformEvent } from "@/lib/platform/events";
 
 // Stripe webhook interpretation (TASK-065, PRD §10 Webhook Handling). The
 // event → practice-state mapping is a PURE function (interpretStripeEvent) so
@@ -151,5 +152,9 @@ export async function applyBillingOutcome(
       err instanceof Error ? err.message : err,
     );
   }
+  // Automatizări (platform events): activation, failed payment, cancellation.
+  if (outcome.paymentFailed) await emitPlatformEvent("billing.payment_failed", { id: practiceId });
+  else if (outcome.patch.billingStatus === "active") await emitPlatformEvent("billing.activated", { id: practiceId });
+  else if (outcome.patch.billingStatus === "grace") await emitPlatformEvent("billing.cancelled", { id: practiceId });
   return practiceId;
 }

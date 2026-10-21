@@ -12,6 +12,7 @@ import {
   switchNode,
 } from "@/features/workflows/nodes/logic";
 import { triggerManual } from "@/features/workflows/nodes/trigger-manual";
+import { triggerEvent } from "@/features/workflows/nodes/trigger-event";
 import { triggerSchedule } from "@/features/workflows/nodes/trigger-schedule";
 
 // Every node type Automatizări offers. Adding a capability = adding a file
@@ -19,6 +20,7 @@ import { triggerSchedule } from "@/features/workflows/nodes/trigger-schedule";
 export const NODES: NodeDef<unknown>[] = [
   triggerManual,
   triggerSchedule,
+  triggerEvent,
   dbSelect,
   filterNode,
   ifNode,

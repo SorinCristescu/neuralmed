@@ -1384,6 +1384,8 @@ export const workflowRuns = tier1.table(
     status: varchar("status", { length: 10 }).notNull().default("queued"),
     error: text("error"),
     startedBy: text("started_by"),
+    // 0095: the run that started this one ("Lot", "Sub-workflow").
+    parentRunId: uuid("parent_run_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     startedAt: timestamp("started_at", { withTimezone: true }),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
@@ -1409,4 +1411,57 @@ export const workflowRunSteps = tier1.table(
     finishedAt: timestamp("finished_at", { withTimezone: true }),
   },
   (t) => [unique().on(t.runId, t.nodeId)],
+);
+
+// 0095 (Automatizări, Phase B): encrypted connection secrets, approvals and
+// the outreach send log.
+export const workflowCredentials = tier1.table("workflow_credentials", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  type: varchar("type", { length: 20 }).notNull(),
+  name: varchar("name", { length: 80 }).notNull().unique(),
+  ciphertext: text("ciphertext").notNull(),
+  iv: varchar("iv", { length: 32 }).notNull(),
+  keyId: varchar("key_id", { length: 16 }).notNull(),
+  createdBy: text("created_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const workflowApprovals = tier1.table(
+  "workflow_approvals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workflowId: uuid("workflow_id")
+      .notNull()
+      .references(() => workflows.id, { onDelete: "cascade" }),
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => workflowRuns.id, { onDelete: "cascade" }),
+    nodeId: varchar("node_id", { length: 64 }).notNull(),
+    title: varchar("title", { length: 200 }).notNull(),
+    message: text("message"),
+    items: jsonb("items").notNull().default([]),
+    itemCount: integer("item_count").notNull().default(0),
+    status: varchar("status", { length: 10 }).notNull().default("pending"),
+    decidedBy: text("decided_by"),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique().on(t.runId, t.nodeId)],
+);
+
+export const workflowSendLog = tier1.table(
+  "workflow_send_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    channel: varchar("channel", { length: 10 }).notNull(),
+    recipientHash: char("recipient_hash", { length: 64 }).notNull(),
+    workflowId: uuid("workflow_id")
+      .notNull()
+      .references(() => workflows.id, { onDelete: "cascade" }),
+    runId: uuid("run_id").references(() => workflowRuns.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("workflow_send_log_recipient_idx").on(t.workflowId, t.recipientHash, t.createdAt)],
 );

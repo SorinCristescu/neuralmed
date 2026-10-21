@@ -26,6 +26,7 @@ import { extractLabDocument } from "@/inngest/extract-lab-document";
 import { signingCredentialExpiry } from "@/inngest/signing-credential-expiry";
 import { runWorkflow } from "@/inngest/run-workflow";
 import { workflowScheduler } from "@/inngest/workflow-scheduler";
+import { workflowDispatch } from "@/inngest/workflow-dispatch";
 import { demoAccessExpiry } from "@/inngest/demo-access-expiry";
 
 // Inngest serve endpoint. Requests are verified with INNGEST_SIGNING_KEY in
@@ -56,6 +57,7 @@ const ALL_FUNCTIONS = [
     signingCredentialExpiry,
     runWorkflow,
     workflowScheduler,
+    workflowDispatch,
     demoAccessExpiry,
   ];
 

@@ -10,6 +10,7 @@ import {
   type CabinetTarget,
   type PipelineStatus,
 } from "@/features/platform/campaigns-shared";
+import { emitPlatformEvent } from "@/lib/platform/events";
 
 // Campaigns/CRM core (W4 — TASK-112, per docs/playbook-prospectare-conforma.md).
 // Plain module (testable); campaignActions.ts wraps with the `campaigns`
@@ -205,6 +206,9 @@ export async function setTargetStatus(
     update tier1.cabinet_targets set status = ${status} where id = ${id}
   `);
   await addActivity(id, "status", `Status: ${found.target.status} → ${status}`, actor);
+  if (found.target.status !== status) {
+    await emitPlatformEvent("cold.status_changed", { id, status, previousStatus: found.target.status });
+  }
   return { ok: true };
 }
 

@@ -3,6 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db1 } from "@/lib/db/tier1/client";
 import { members, practices } from "@/lib/db/tier1/schema";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
+import { emitPlatformEvent } from "@/lib/platform/events";
 
 // Clerk → tier1 sync (TASK-008). Clerk is the identity source of truth;
 // tier1.practices/members are the operational mirror every other table
@@ -44,6 +45,7 @@ export async function upsertPractice(params: {
   // this call ⇒ created_at is seconds old. Best-effort, never blocks sync.
   const created = rows[0] && Date.now() - rows[0].createdAt.getTime() < 30_000;
   if (created) {
+    await emitPlatformEvent("cabinet.created", { id: rows[0].id });
     try {
       const { notifyPlatformStaff } = await import(
         "@/features/platform/server/staffNotify"
