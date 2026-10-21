@@ -33,7 +33,7 @@ export default async function PlatformAutomationsPage() {
   const nextRun = new Map(schedules.map((s) => [s.workflowId, s.nextRunAt]));
 
   return (
-    <main className="flex h-screen flex-col overflow-hidden">
+    <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="flex min-h-0 flex-1 flex-col gap-4 p-8">
         <NMTabs defaultValue="workflows" className="min-h-0 flex-1">
           <div className="flex items-center justify-between gap-4">

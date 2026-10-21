@@ -16,7 +16,7 @@ export default async function WorkflowEditorPage({ params }: { params: Promise<{
   if (!workflow || !catalog) notFound();
 
   return (
-    <main className="min-w-0 flex-1">
+    <main className="flex min-h-0 min-w-0 flex-1 flex-col">
       <EditorLoader
         catalog={catalog}
         workflow={{

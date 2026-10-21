@@ -448,7 +448,10 @@ function Editor({ workflow, catalog }: { workflow: Workflow; catalog: Catalog })
 
   return (
     <CatalogContext.Provider value={defs}>
-      <div className="flex h-screen flex-col overflow-hidden">
+      {/* Fills the page column under the platform top bar (not the whole
+          screen, which pushed the bottom out of reach); each side panel
+          scrolls on its own. */}
+      <div className="flex h-full min-h-0 flex-col overflow-hidden">
         <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4">
           <Link href="/platform/automations" aria-label="Înapoi la Automatizări" className="text-muted-foreground hover:text-foreground">
             <ArrowLeft className="size-4" />
@@ -600,7 +603,7 @@ function Editor({ workflow, catalog }: { workflow: Workflow; catalog: Catalog })
           </div>
 
           <aside
-            className={cn("w-96 shrink-0 border-l border-border bg-card", !selected && "hidden lg:block")}
+            className={cn("min-h-0 w-96 shrink-0 overflow-y-auto overscroll-contain border-l border-border bg-card", !selected && "hidden lg:block")}
             aria-label="Setările pasului"
           >
             {selected ? (

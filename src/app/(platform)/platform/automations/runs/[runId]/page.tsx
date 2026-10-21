@@ -33,7 +33,7 @@ export default async function RunPage({ params }: { params: Promise<{ runId: str
   }
 
   return (
-    <main className="flex h-screen flex-col overflow-hidden">
+    <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-8">
         <Link href="/platform/automations" className="flex w-fit items-center gap-2 font-mono text-xs uppercase text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-4" aria-hidden /> Automatizări

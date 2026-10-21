@@ -76,8 +76,8 @@ export function NodePanel({
   }
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="grid gap-4 overflow-y-auto p-4">
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto overscroll-contain p-4">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">{def.label}</p>
           <p className="mt-1 font-mono text-xs text-muted-foreground">{def.description}</p>
