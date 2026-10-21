@@ -1,10 +1,12 @@
 ---
-title: Utilizatori
-description: Toate conturile de pe platformă, cu căutare, filtru de status și sortare.
+title: Pacienți
+description: Conturile pacienților cabinetelor reale, cu căutare, filtru de status și sortare.
 routes: ["/platform/users"]
 ---
 
-Aflați cum găsiți rapid contul unei persoane.
+Aflați cum găsiți rapid contul unui pacient.
+
+Fiecare pacient nou primește automat un cont: doar numele, telefonul și, dacă există, emailul. Datele medicale nu apar aici. Lista arată conturile pacienților care au o programare, o factură sau o legătură de portal la un cabinet real; conturile create de testele automate nu apar. Angajații platformei sunt în <Meniu>Echipa</Meniu>, iar membrii unui cabinet în fișa cabinetului, la <Meniu>Clienți</Meniu>.
 
 ## Pentru cine
 
@@ -14,22 +16,18 @@ Super-admin, <Rol>Vânzări</Rol> și <Rol>Marketing</Rol>.
 
 <Pasi>
   <Pas titlu="Deschideți lista">
-    Apăsați <Meniu>Utilizatori</Meniu>. Titlul arată câte conturi sunt în listă.
+    Apăsați <Meniu>Pacienți</Meniu>. Titlul arată câte conturi sunt în listă.
   </Pas>
   <Pas titlu="Căutați">
-    Scrieți în caseta **Caută nume, email, telefon…**.
+    Scrieți în caseta **Căutare** un nume, un email sau un telefon. Lista se actualizează când vă opriți din scris.
   </Pas>
   <Pas titlu="Alegeți statusul și ordinea">
-    Alegeți un status (implicit **Toate statusurile**) și ordinea: **Cele mai noi** sau **Nume (A–Z)**.
-  </Pas>
-  <Pas titlu="Aplicați">
-    Apăsați <Buton>Filtrează</Buton>.
+    Alegeți din lista **Status** (implicit **Toate**) și din **Sortare**: **Cele mai noi** sau **Nume (A–Z)**. Lista se actualizează imediat.
   </Pas>
 </Pasi>
 
-<Ecran id="platforma/utilizatori" alt="Lista utilizatorilor, cu căutarea și filtrele">
+<Ecran id="platforma/utilizatori" alt="Lista conturilor pacienților, cu căutarea și filtrele">
   <Marcaj tinta="cautare" nr={2} eticheta="Căutare după nume, email sau telefon." />
-  <Sageata tinta="filtreaza" eticheta="4. Apăsați Filtrează" pozitie="jos" />
   <Zona tinta="tabel" />
 </Ecran>
 
@@ -42,13 +40,13 @@ Super-admin, <Rol>Vânzări</Rol> și <Rol>Marketing</Rol>.
 
 ## Ce se întâmplă după
 
-Lista este doar pentru consultare. Din acest ecran nu se modifică și nu se suspendă conturi.
+Titlul și filtrele rămân pe loc; se derulează doar rândurile tabelului. Lista este doar pentru consultare. Din acest ecran nu se modifică și nu se suspendă conturi.
 
 ## Probleme frecvente
 
 <Intrebari>
-  <Intrebare intrebare="Apare „Niciun utilizator găsit.”">
-    Căutarea sau statusul ales nu se potrivesc cu niciun cont. Goliți caseta de căutare, alegeți **Toate statusurile** și apăsați din nou <Buton>Filtrează</Buton>.
+  <Intrebare intrebare="Apare „Niciun pacient găsit.”">
+    Căutarea sau statusul ales nu se potrivesc cu niciun cont. Goliți caseta de căutare și alegeți **Toate** la **Status**.
   </Intrebare>
 </Intrebari>
 

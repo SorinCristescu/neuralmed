@@ -2,8 +2,17 @@
 
 import * as React from "react";
 
-import { updateDemoBookingStatus } from "@/features/platform/server/demoActions";
+import {
+  sendDemoAccess,
+  updateDemoBookingStatus,
+} from "@/features/platform/server/demoActions";
 import type { DemoBookingRow } from "@/features/platform/server/demo";
+import {
+  DEMO_TYPE_GETS,
+  DEMO_TYPE_LABEL,
+  formatDatesRo,
+  formatSlots,
+} from "@/features/platform/demoSchema";
 import { notify } from "@/lib/toast";
 
 // Demo requests inbox (TASK-116) — shown on the campaigns page.
@@ -32,6 +41,25 @@ export function DemoBookingsList({ initial }: { initial: DemoBookingRow[] }) {
     }
   }
 
+  async function handleGrant(id: string) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await sendDemoAccess({ requestId: id });
+      if (!result.ok) return void notify.error(result.message);
+      const until = new Date(result.expiresAt).toLocaleDateString("ro-RO");
+      if (result.emailed) {
+        notify.success(`Linkul de acces a fost trimis pe e-mail (valabil până pe ${until}).`);
+      } else {
+        // No Resend (or re-sent within the hour): the team sends it by hand.
+        await navigator.clipboard?.writeText(result.link).catch(() => undefined);
+        notify.warning(`Linkul de acces (valabil până pe ${until}) a fost copiat. Trimiteți-l pe e-mail.`);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (rows.length === 0) return null;
   return (
     <section className="grid gap-2">
@@ -44,6 +72,9 @@ export function DemoBookingsList({ initial }: { initial: DemoBookingRow[] }) {
             <div className="grid gap-0.5">
               <p className="text-sm">
                 {r.practiceName} · {r.contactName}
+                <span className="ml-2 border border-primary px-1.5 py-0.5 font-mono text-[10px] uppercase text-primary">
+                  {DEMO_TYPE_LABEL[r.demoType]}
+                </span>
                 {r.linkedToCampaign && (
                   <span className="ml-2 font-mono text-[10px] uppercase text-muted-foreground">
                     în pipeline
@@ -53,8 +84,12 @@ export function DemoBookingsList({ initial }: { initial: DemoBookingRow[] }) {
               <p className="font-mono text-[11px] text-faint">
                 {r.email}
                 {r.phone ? ` · ${r.phone}` : ""}
-                {r.preferredWindow ? ` · ${r.preferredWindow}` : ""} ·{" "}
+                {r.preferredDates.length ? ` · ${formatDatesRo(r.preferredDates)}` : ""}
+                {r.preferredSlots.length ? ` · ${formatSlots(r.preferredSlots)}` : ""} ·{" "}
                 {new Date(r.createdAt).toLocaleDateString("ro-RO")}
+              </p>
+              <p className="font-mono text-[11px] text-muted-foreground">
+                Primește: {DEMO_TYPE_GETS[r.demoType]}
               </p>
               {(r.address || r.city) && (
                 <p className="font-mono text-[11px] text-faint">
@@ -63,7 +98,15 @@ export function DemoBookingsList({ initial }: { initial: DemoBookingRow[] }) {
               )}
               {r.message && <p className="text-sm text-muted-foreground">{r.message}</p>}
             </div>
-            <div className="flex gap-1">
+            <div className="flex flex-wrap gap-1">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleGrant(r.id)}
+                className="border border-primary px-2 py-1 font-mono text-[10px] uppercase text-primary hover:bg-primary hover:text-white"
+              >
+                Trimite acces demo
+              </button>
               {STATUSES.map((s) => (
                 <button
                   key={s}

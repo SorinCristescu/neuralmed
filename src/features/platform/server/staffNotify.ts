@@ -1,6 +1,7 @@
 import "server-only";
+import { isDemo } from "@/lib/demo/mode";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import webpush from "web-push";
 
 import {
@@ -40,12 +41,41 @@ export async function saveStaffSubscription(
   return { ok: true };
 }
 
+// Platform → Profil → Notificări: is THIS device enrolled for this staff
+// member, and the opt-out. Only the platform row goes: the browser keeps its
+// subscription, which the practice notifications may share.
+export async function hasStaffSubscription(clerkUserId: string, endpoint: string): Promise<boolean> {
+  const [row] = await db1
+    .select({ id: platformPushSubscriptions.id })
+    .from(platformPushSubscriptions)
+    .where(
+      and(
+        eq(platformPushSubscriptions.clerkUserId, clerkUserId),
+        eq(platformPushSubscriptions.endpoint, endpoint),
+      ),
+    )
+    .limit(1);
+  return !!row;
+}
+
+export async function deleteStaffSubscription(clerkUserId: string, endpoint: string): Promise<void> {
+  await db1
+    .delete(platformPushSubscriptions)
+    .where(
+      and(
+        eq(platformPushSubscriptions.clerkUserId, clerkUserId),
+        eq(platformPushSubscriptions.endpoint, endpoint),
+      ),
+    );
+}
+
 type StaffPushSender = (
   sub: { endpoint: string; keys: { p256dh: string; auth: string } },
   payload: string,
 ) => Promise<unknown>;
 
 function configuredSender(): StaffPushSender | null {
+  if (isDemo()) return null; // demo deployment: no staff push
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
   if (!publicKey || !privateKey) return null;

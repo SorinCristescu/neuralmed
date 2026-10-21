@@ -1,13 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { useUser } from "@clerk/nextjs";
 import { Volume2, VolumeX } from "lucide-react";
 
 import { askAssistant } from "@/features/assistant/server/chatActions";
 import type { AssistantCard } from "@/features/assistant/server/agent";
 import type { AssistantConfig } from "@/features/assistant/server/config";
 import { buildGreeting } from "@/features/assistant/greeting";
+import { useUserView } from "@/lib/identity-view";
 import { ResultCards } from "@/features/assistant/components/ResultCards";
 import { VoiceButton } from "@/features/assistant/components/VoiceButton";
 import { NMButton } from "@/components/nm/button";
@@ -43,7 +43,8 @@ export function AssistantPanel({
   onClose: () => void;
   config: AssistantConfig | null;
 }) {
-  const { user } = useUser();
+  // Clerk user in the app; the active persona in the demo.
+  const { user } = useUserView();
   const [messages, setMessages] = React.useState<ChatMessage[]>([]);
   const [input, setInput] = React.useState("");
   const [thinking, setThinking] = React.useState(false);

@@ -1,0 +1,54 @@
+---
+title: Configurator demo
+description: Alegeți rolul cu care vedeți aplicația, luați înregistrările pentru scrib și resetați cabinetul.
+routes: ["/demo-cabinet"]
+---
+
+**Configurator demo** este singura pagină în plus față de aplicația reală. O găsiți în meniu, sub Documentație, oricare ar fi rolul ales.
+
+## Vedeți aplicația ca altcineva
+
+Alegeți un membru al echipei demo. Aplicația se schimbă imediat: meniul, pacienții și butoanele sunt exact cele pe care le-ar vedea persoana aleasă.
+
+| Rol | Persoana | Ce vede |
+|---|---|---|
+| Administrator + medic | Dr. Andrei Pop, cardiolog | Tot: pacienții lui, rapoartele, formularele și Organizație |
+| Medic | Dr. Ioana Marin, medic de familie | Pacienții și consultațiile proprii; fără Organizație |
+| Asistent | Elena Dobre | Programări, Pacienți și Documentație; nu semnează note |
+| Recepție | Maria Ilie | Programări și Documentație; nu vede fișele medicale |
+
+Numele și telefonul rolului ales se pot schimba din **Profil**, ca în aplicația reală.
+
+## Înregistrări pentru scrib
+
+Doar pentru **Administrator + medic** și **Medic**. Fiecare card are o consultație înregistrată, pacientul ei și medicul:
+
+<Pasi>
+  <Pas titlu="Luați înregistrarea">
+    Scanați codul QR cu telefonul ca să o deschideți direct pe el, sau apăsați **Descarcă**. Linkurile expiră după o oră; reîncărcați pagina pentru linkuri noi.
+  </Pas>
+  <Pas titlu="Deschideți pacientul">
+    Fiecare pacient al unei înregistrări are programare azi. Deschideți-i fișa și apăsați **Începe consultația**.
+  </Pas>
+  <Pas titlu="Redați înregistrarea lângă microfon">
+    Porniți înregistrarea pe telefon, lângă microfonul calculatorului, apoi apăsați **Încheie**.
+  </Pas>
+  <Pas titlu="Revizuiți nota">
+    După câteva minute, nota scrisă de AI apare pentru revizuire, ca într-o consultație reală.
+  </Pas>
+</Pasi>
+
+<Nota titlu="Limită zilnică">
+Scribul folosește AI real, așa că un cabinet demo poate înregistra un număr limitat de consultații pe zi.
+</Nota>
+
+## Simulatorul CNAS
+
+Pe fișa unui pacient, cartonașul **CNAS** funcționează fără token și fără program instalat:
+
+- **Verifică asigurarea**: un CNP terminat într-o cifră pară apare *asigurat*, unul terminat într-o cifră impară *neasigurat*, iar un CNP terminat în 0 simulează o eroare CNAS.
+- **Verifică bilet de trimitere**: seria **CJCAS** este găsită; orice altă serie apare ca bilet inexistent.
+
+## Resetare
+
+Cabinetul revine singur la starea inițială în fiecare noapte, cu programările mutate pe zilele următoare. Înainte de o prezentare îl puteți reseta oricând din **Resetează acum**: tot ce s-a modificat se pierde.

@@ -6,6 +6,8 @@ import {
   upsertPractice,
 } from "@/features/onboarding/server/sync";
 import type { ClinicalRole } from "@/lib/auth/capabilities";
+import { getDemoPracticeContext } from "@/lib/demo/cabinet";
+import { isDemo } from "@/lib/demo/mode";
 import { db1 } from "@/lib/db/tier1/client";
 import { members, practices } from "@/lib/db/tier1/schema";
 
@@ -48,6 +50,9 @@ export function systemPracticeContext(practiceId: string): PracticeContext {
 // idempotent upserts the webhook uses. Throws only when unauthenticated or
 // when Clerk itself doesn't know the org/user.
 export async function getPracticeContext(): Promise<PracticeContext> {
+  // Demo deployment: the caller acts as a persona of their demo cabinet
+  // (docs/plans/cabinet-demo.md). Never reached in production.
+  if (isDemo()) return getDemoPracticeContext();
   const { userId, orgId, orgRole } = await auth();
   if (!userId || !orgId) {
     throw new Error("Unauthenticated or no active practice");

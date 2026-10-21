@@ -1,4 +1,5 @@
-import { auth } from "@clerk/nextjs/server";
+import { auth, currentUser } from "@clerk/nextjs/server";
+import { redirect } from "next/navigation";
 
 import { ReviewQueue } from "@/components/features/dashboard/ReviewQueue";
 import { TodayAppointments } from "@/components/features/dashboard/TodayAppointments";
@@ -8,8 +9,14 @@ import { ReadinessPanel } from "@/components/features/onboarding/ReadinessPanel"
 import { readinessForAppointments } from "@/features/onboarding/server/assign";
 import { listCalendarDataForContext } from "@/features/schedule/server/appointments";
 import { getReviewQueue } from "@/features/scribe/server/actions";
-import { isPhysician as isPhysicianCtx } from "@/lib/auth/capabilities";
+import {
+  canOpen,
+  homeFor,
+  isPhysician as isPhysicianCtx,
+} from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
+import { isDemo } from "@/lib/demo/mode";
+import { demoAppUrl, isDemoProspect } from "@/lib/demo/access";
 
 import { OrgOnboarding } from "./org-onboarding";
 
@@ -24,12 +31,21 @@ export const metadata = { title: "Azi" };
 // content for them) in place of the review queue.
 export default async function DashboardPage() {
   const { orgId } = await auth();
-  if (!orgId) {
+  // The demo deployment has no cabinet creation: staff and prospects get a
+  // personal demo cabinet instead (docs/plans/cabinet-demo.md).
+  if (!orgId && !isDemo()) {
+    // A demo prospect has no business in the real app: send them to the demo.
+    const base = demoAppUrl();
+    if (base && isDemoProspect((await currentUser())?.publicMetadata)) {
+      redirect(`${base}/dashboard`);
+    }
     return <OrgOnboarding />;
   }
 
   const now = new Date();
   const ctx = await getPracticeContext();
+  // Assistants and receptionists start on Programări (see canOpen).
+  if (!canOpen(ctx, "today")) redirect(homeFor(ctx));
 
   // Today only: midnight to midnight in the server's zone, the same window
   // the calendar's day view uses.

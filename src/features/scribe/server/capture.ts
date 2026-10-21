@@ -11,6 +11,7 @@ import {
 } from "@/lib/db/tier1/schema";
 import { readNoteFields } from "@/features/scribe/server/note-fields";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
+import { demoScribeAllowed } from "@/lib/demo/caps";
 import { requireTier } from "@/lib/auth/requireTier";
 import { storageAdmin } from "@/lib/storage/client";
 import { inngest } from "@/inngest/client";
@@ -176,6 +177,10 @@ export async function startCaptureForContext(
       },
     };
   }
+
+  // Demo deployment: daily cap on real AI consultations (cost).
+  const cap = await demoScribeAllowed(ctx.practiceId);
+  if (!cap.ok) return { ok: false, error: { code: "VALIDATION", message: cap.message } };
 
   const resolved = await resolveNoteTemplateVersion(
     ctx.practiceId,

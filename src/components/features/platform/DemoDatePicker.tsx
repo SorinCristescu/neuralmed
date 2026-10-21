@@ -4,6 +4,7 @@ import * as React from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 
 import { getCalendarCells } from "@/components/features/schedule/calendar/helpers";
+import { MAX_DEMO_DATES } from "@/features/platform/demoSchema";
 import { cn } from "@/lib/utils";
 
 // Multi-date preferred-day picker for the demo form. Reuses the app's own
@@ -13,7 +14,7 @@ import { cn } from "@/lib/utils";
 // MAX_DATES days can be picked.
 
 const WEEK_DAYS_RO = ["Lun", "Mar", "Mie", "Joi", "Vin", "Sâm", "Dum"];
-export const MAX_DATES = 5;
+export const MAX_DATES = MAX_DEMO_DATES;
 
 // Local yyyy-mm-dd (NOT toISOString — that shifts by timezone).
 function isoOf(d: Date): string {

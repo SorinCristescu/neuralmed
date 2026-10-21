@@ -26,13 +26,9 @@ import {
   setStaffSuspended,
   type StaffRow,
 } from "@/features/platform/server/staff";
+import { PLATFORM_ROLE_LABEL } from "@/lib/auth/platform-capabilities";
 import { notify } from "@/lib/toast";
 
-const ROLE_LABELS: Record<string, string> = {
-  marketer: "Marketing",
-  sales: "Vânzări",
-  financial: "Financiar",
-};
 const ROLES = ["marketer", "sales", "financial"] as const;
 
 export function StaffInvite({ staff }: { staff: StaffRow[] }) {
@@ -96,7 +92,7 @@ export function StaffInvite({ staff }: { staff: StaffRow[] }) {
           <NMSelectContent>
             {ROLES.map((r) => (
               <NMSelectItem key={r} value={r}>
-                {ROLE_LABELS[r]}
+                {PLATFORM_ROLE_LABEL[r]}
               </NMSelectItem>
             ))}
           </NMSelectContent>
@@ -130,7 +126,7 @@ export function StaffInvite({ staff }: { staff: StaffRow[] }) {
                   <NMSelectContent>
                     {ROLES.map((r) => (
                       <NMSelectItem key={r} value={r}>
-                        {ROLE_LABELS[r]}
+                        {PLATFORM_ROLE_LABEL[r]}
                       </NMSelectItem>
                     ))}
                   </NMSelectContent>

@@ -24,3 +24,47 @@ export const canSchedule = (c: MemberCaps) => c.clinicalRole !== "none";
 
 // Signing clinical content: scribe capture/review/confirm, prescriptions.
 export const isPhysician = (c: MemberCaps) => c.clinicalRole === "physician";
+
+// Which pages a member opens. The sidebar and the page guards both use
+// these, so the menu and direct URLs always agree.
+//
+//   Administrator + medic   everything
+//   Medic                    everything except Organizație
+//   Asistent                 Programări, Pacienți, Documentație, Profil
+//   Recepție                 Programări, Documentație, Profil
+//   Administrator (no role)  Azi, Formulare, Rapoarte, Organizație, Documentație, Profil
+//
+// Documentație and Profil are open to everyone.
+export type AppPage =
+  | "today"
+  | "appointments"
+  | "patients"
+  | "medications"
+  | "forms"
+  | "reports"
+  | "organization";
+
+export function canOpen(c: MemberCaps, page: AppPage): boolean {
+  switch (page) {
+    case "today":
+    case "reports":
+      return isPhysician(c) || canManage(c);
+    case "appointments":
+      return canSchedule(c);
+    case "patients":
+      return canClinical(c);
+    case "medications":
+      return isPhysician(c) || (canClinical(c) && canManage(c));
+    case "forms":
+      return isPhysician(c) || canManage(c);
+    case "organization":
+      return canManage(c);
+  }
+}
+
+/** Where a member lands: Azi when they have it, else their first page. */
+export function homeFor(c: MemberCaps): string {
+  if (canOpen(c, "today")) return "/dashboard";
+  if (canOpen(c, "appointments")) return "/appointments";
+  return "/documentatie";
+}

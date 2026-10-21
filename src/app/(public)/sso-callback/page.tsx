@@ -12,7 +12,7 @@ export default function SSOCallbackPage() {
         Se finalizează autentificarea…
       </p>
       <AuthenticateWithRedirectCallback
-        signInForceRedirectUrl="/dashboard"
+        signInForceRedirectUrl="/start"
         signUpForceRedirectUrl="/dashboard"
         continueSignUpUrl="/sign-up"
       />

@@ -36,7 +36,7 @@ export default function SignInPage() {
   // go where the session can continue.
   const { isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
   React.useEffect(() => {
-    if (isSignedIn) router.replace("/dashboard");
+    if (isSignedIn) router.replace("/start");
   }, [isSignedIn, router]);
 
   async function handleGoogle() {
@@ -45,7 +45,7 @@ export default function SignInPage() {
     setError(null);
     const { error: ssoError } = await signIn.sso({
       strategy: "oauth_google",
-      redirectUrl: "/dashboard",
+      redirectUrl: "/start",
       redirectCallbackUrl: "/sso-callback",
     });
     // On success the browser navigates to Google; we only return on failure.
@@ -100,7 +100,7 @@ export default function SignInPage() {
           setPending(false);
           return;
         }
-        router.push("/dashboard");
+        router.push("/start");
         return;
       }
       setError("Verificarea nu s-a putut finaliza.");

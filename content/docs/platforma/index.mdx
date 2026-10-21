@@ -1,7 +1,7 @@
 ---
 title: Administrare platformă
 description: Ecranele echipei NeuralMed — clienți, utilizatori, baze de date, șabloane, campanii și facturare.
-routes: ["/platform/today"]
+routes: ["/platform/today", "/platform/profile"]
 ---
 
 Această secțiune este doar pentru echipa NeuralMed. Cabinetele nu o văd.
@@ -14,7 +14,7 @@ Meniul din stânga arată doar ecranele permise rolului dumneavoastră. Rolul se
 |---|---|---|---|---|
 | Azi, Rapoarte | da | da | da | da |
 | Clienți | da | da | — | da |
-| Utilizatori | da | da | da | — |
+| Pacienți | da | da | da | — |
 | Baze de date, Șabloane | da | — | — | — |
 | Campanii | da | — | da | — |
 | Facturare, Financiar | da | — | — | da |
@@ -24,6 +24,13 @@ Meniul din stânga arată doar ecranele permise rolului dumneavoastră. Rolul se
 Super-adminii nu se numesc din aplicație. Lista lor este configurată tehnic, în afara platformei.
 </Nota>
 
+## Intrare, profil și navigare
+
+- După autentificare, echipa platformei ajunge direct pe <Meniu>Azi</Meniu> din platformă.
+- Numele dumneavoastră, jos în meniul din stânga, deschide **Profilul**: datele personale și rolul pe platformă, preferințele și notificările push pentru cererile noi de demo.
+- Super-adminii au sus, la începutul barei, meniul **Platformă**. Din el deschid un cabinet în aplicație sau aplicația demo. În aplicație, același meniu duce înapoi la **Platformă**.
+- Documentația, inclusiv această secțiune, se citește din aplicația unui cabinet, la <Meniu>Documentație</Meniu>.
+
 <Carduri>
   <Card titlu="Azi" href="/documentatie/platforma/azi">
     Cifrele zilei și ce este de făcut.
@@ -31,8 +38,8 @@ Super-adminii nu se numesc din aplicație. Lista lor este configurată tehnic, �
   <Card titlu="Clienți" href="/documentatie/platforma/clienti">
     Cabinetele, membrii lor și pornirea recepției AI.
   </Card>
-  <Card titlu="Utilizatori" href="/documentatie/platforma/utilizatori">
-    Toate conturile, cu căutare și filtre.
+  <Card titlu="Pacienți" href="/documentatie/platforma/utilizatori">
+    Conturile pacienților, cu căutare și filtre.
   </Card>
   <Card titlu="Baze de date" href="/documentatie/platforma/baze-de-date">
     Nomenclatorul de medicamente, analizele, vocile și anomaliile.

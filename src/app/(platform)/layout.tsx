@@ -21,7 +21,8 @@ export default async function PlatformLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const { isAuthenticated, redirectToSignIn } = await auth();
+  // Pending sessions count as signed in, as in getPlatformContext.
+  const { isAuthenticated, redirectToSignIn } = await auth({ treatPendingAsSignedOut: false });
   if (!isAuthenticated) {
     return redirectToSignIn();
   }
@@ -48,7 +49,7 @@ export default async function PlatformLayout({
         <PlatformSidebar caps={caps} />
         <BreadcrumbTabProvider>
           <div className="flex h-svh min-w-0 flex-1 flex-col overflow-hidden">
-            <Topbar />
+            <Topbar plane="platform" superAdmin={ctx.isSuperAdmin} />
             {children}
           </div>
         </BreadcrumbTabProvider>

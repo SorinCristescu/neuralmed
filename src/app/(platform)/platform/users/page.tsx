@@ -1,13 +1,14 @@
+import { UserAccountFilters } from "@/components/features/platform/UserAccountFilters";
 import { UserAccountsTable } from "@/components/features/platform/UserAccountsTable";
+import { ACCOUNT_STATUSES } from "@/features/accounts/statuses";
 import { listUserAccounts } from "@/features/accounts/server/user-accounts";
 import { requirePlatformCap } from "@/lib/auth/platform-context";
 
-export const metadata = { title: "Utilizatori" };
+export const metadata = { title: "Pacienți" };
 
-const STATUSES = ["active", "invited", "suspended", "deactivated"] as const;
-
-// Server-rendered filter/sort/search via a GET form — the URL is the state, no
-// client JS needed. Reads the tier1 account directory only (no PHI/tier2).
+// Filter/sort/search are server-side with the URL as the state; the filter
+// row only rewrites the URL. Reads the tier1 account directory only (no
+// PHI/tier2).
 export default async function UsersPage({
   searchParams,
 }: {
@@ -15,54 +16,20 @@ export default async function UsersPage({
 }) {
   await requirePlatformCap("users");
   const { q, status, sort } = await searchParams;
-  const users = await listUserAccounts({
-    q: q || undefined,
-    status: status || undefined,
-    sort: sort === "name" ? "name" : "recent",
-  });
+  const statusFilter = ACCOUNT_STATUSES.find((s) => s === status);
+  const sortKey = sort === "name" ? "name" : "recent";
+  const users = await listUserAccounts({ q: q || undefined, status: statusFilter, sort: sortKey });
 
   return (
-    <main className="flex flex-1 flex-col overflow-y-auto">
-      <div className="flex flex-col gap-4 p-8">
-        <h1 className="font-mono text-sm font-medium uppercase tracking-[0.04em]">
-          Utilizatori ({users.length})
+    // The page never scrolls: the title and filters stay, the table's rows
+    // scroll under its own header.
+    <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 p-8">
+        <h1 className="shrink-0 font-mono text-sm font-medium uppercase tracking-[0.04em]">
+          Pacienți ({users.length})
         </h1>
 
-        <form className="flex flex-wrap items-end gap-3" method="GET">
-          <input
-            type="search"
-            name="q"
-            defaultValue={q ?? ""}
-            placeholder="Caută nume, email, telefon…"
-            className="h-9 w-64 rounded-md border border-input bg-transparent px-3 text-sm"
-          />
-          <select
-            name="status"
-            defaultValue={status ?? ""}
-            className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
-          >
-            <option value="">Toate statusurile</option>
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-          <select
-            name="sort"
-            defaultValue={sort ?? "recent"}
-            className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
-          >
-            <option value="recent">Cele mai noi</option>
-            <option value="name">Nume (A–Z)</option>
-          </select>
-          <button
-            type="submit"
-            className="h-9 rounded-md bg-primary px-4 font-mono text-xs uppercase tracking-[0.04em] text-white"
-          >
-            Filtrează
-          </button>
-        </form>
+        <UserAccountFilters q={q ?? ""} status={statusFilter ?? "all"} sort={sortKey} />
 
         <UserAccountsTable users={users} />
       </div>

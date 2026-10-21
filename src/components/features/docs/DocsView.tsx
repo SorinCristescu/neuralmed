@@ -1,56 +1,33 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { findNeighbour } from "fumadocs-core/page-tree";
-import type * as PageTree from "fumadocs-core/page-tree";
 
 import { AUDIENCE_LABEL, filterTree } from "@/lib/docs/audience";
-import {
-  docsReader,
-  readableUrl,
-  rebaseUrl,
-  type DocsBase,
-} from "@/lib/docs/reader";
+import { docsReader, readableUrl } from "@/lib/docs/reader";
+import { docsHomeSlug } from "@/lib/docs/deployment";
 import { DOCS_BASE_URL, pageAudience, source } from "@/lib/docs/source";
 
 import { DocsMobileNav, DocsSidebar } from "./DocsNav";
 import { DocsToc } from "./DocsToc";
 import { docsMdxComponents } from "./mdx-components";
 
-// Shared by /documentatie (practice shell) and /platform/documentatie: the
-// reader's filtered tree, rebased onto the URL prefix being served.
+// The reader's filtered tree, for /documentatie in the practice shell.
 
-function rebaseTree(tree: PageTree.Root, base: DocsBase): PageTree.Root {
-  if (base === DOCS_BASE_URL) return tree;
-  const walk = (nodes: PageTree.Node[]): PageTree.Node[] =>
-    nodes.map((n) => {
-      if (n.type === "page") return { ...n, url: rebaseUrl(n.url, base) };
-      if (n.type === "folder") {
-        return {
-          ...n,
-          index: n.index ? { ...n.index, url: rebaseUrl(n.index.url, base) } : undefined,
-          children: walk(n.children),
-        };
-      }
-      return n;
-    });
-  return { ...tree, children: walk(tree.children) };
-}
-
-async function readerTree(base: DocsBase) {
-  const reader = await docsReader(base);
+async function readerTree() {
+  const reader = await docsReader();
   if (!reader) notFound();
-  const tree = rebaseTree(filterTree(source.getPageTree(), readableUrl(reader)), base);
+  const tree = filterTree(source.getPageTree(), readableUrl(reader));
   return { reader, tree };
 }
 
-export async function DocsShell({ base, children }: { base: DocsBase; children: React.ReactNode }) {
-  const { tree } = await readerTree(base);
+export async function DocsShell({ children }: { children: React.ReactNode }) {
+  const { tree } = await readerTree();
   return (
     <main className="flex min-h-0 flex-1 overflow-hidden">
-      <DocsSidebar tree={tree} basePath={base} />
+      <DocsSidebar tree={tree} />
       <div className="min-w-0 flex-1 overflow-y-auto" data-docs-scroll>
         <div className="border-b border-border-muted px-4 py-2 lg:hidden">
-          <DocsMobileNav tree={tree} basePath={base} />
+          <DocsMobileNav tree={tree} />
         </div>
         {children}
       </div>
@@ -64,13 +41,12 @@ export async function DocsShell({ base, children }: { base: DocsBase; children: 
 const arrowClass =
   "inline-block group-hover:text-primary group-focus-visible:text-primary";
 
-export async function DocsPageView({ base, slug }: { base: DocsBase; slug?: string[] }) {
-  const { reader, tree } = await readerTree(base);
-  const page = source.getPage(slug);
+export async function DocsPageView({ slug }: { slug?: string[] }) {
+  const { reader, tree } = await readerTree();
+  const page = source.getPage(docsHomeSlug(slug));
   if (!page || !readableUrl(reader)(page.url)) notFound();
 
-  const url = rebaseUrl(page.url, base);
-  const { previous, next } = findNeighbour(tree, url);
+  const { previous, next } = findNeighbour(tree, page.url);
   const audience = pageAudience(page.url).filter((a) => a !== "all");
   const Body = page.data.body;
 
@@ -100,7 +76,6 @@ export async function DocsPageView({ base, slug }: { base: DocsBase; slug?: stri
         <div className="nm-docs-prose pt-6">
           <Body
             components={docsMdxComponents(
-              (href) => rebaseUrl(href, base),
               (href) => !href.startsWith(DOCS_BASE_URL) || readableUrl(reader)(href.split("#")[0]),
             )}
           />
@@ -152,7 +127,7 @@ export async function DocsPageView({ base, slug }: { base: DocsBase; slug?: stri
 }
 
 export async function docsPageMetadata(slug?: string[]) {
-  const page = source.getPage(slug);
+  const page = source.getPage(docsHomeSlug(slug));
   if (!page) return {};
   return { title: `${page.data.title} · Documentație`, description: page.data.description };
 }

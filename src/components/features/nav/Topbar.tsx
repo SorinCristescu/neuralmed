@@ -8,6 +8,7 @@ import { useBreadcrumbTrail } from "@/components/features/nav/breadcrumb-tabs";
 import { Clock } from "@/components/features/nav/Clock";
 import { NotificationBell } from "@/components/features/nav/NotificationBell";
 import { OrgSwitcher } from "@/components/features/org/org-switcher";
+import { platformSection } from "@/components/features/platform-nav/PlatformSidebarNav";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -33,6 +34,7 @@ const PAGE_LABELS: Record<string, string> = {
   "/schedule": "Program",
   "/forms": "Formulare",
   "/documentatie": "Documentație",
+  "/demo-cabinet": "Configurator demo",
   "/organizations/new": "Organizație nouă",
 };
 
@@ -52,14 +54,29 @@ function sectionHref(pathname: string): string {
   return `/${pathname.split("/")[1] ?? ""}`;
 }
 
-// Top bar of the practice shell. Sits on the same level as the NeuralMed
-// wordmark in the sidebar and hosts the breadcrumb: organization switcher ›
-// current page › (future) sections/tabs. Sign-out lives on /profile, beside
-// that page's tabs — it is an account action, not a per-page one.
-export function Topbar() {
+// Top bar of the practice and platform shells. Sits on the same level as the
+// NeuralMed wordmark in the sidebar and hosts the breadcrumb: root › current
+// page › whatever the page reports (record, tab). The practice root is the
+// organization switcher (a menu for admins, the name for everyone else); the
+// platform has no cabinet, so its root reads "Platformă" and the page labels
+// come from the platform nav. For the superAdmin that root is a switcher on
+// both planes (Platformă / cabinets / Demo); everyone else on the platform
+// sees plain text. Sign-out lives on /profile, beside that page's tabs — it
+// is an account action, not a per-page one.
+export function Topbar({
+  plane = "practice",
+  superAdmin = false,
+  canSwitchCabinet = true,
+}: {
+  plane?: "practice" | "platform";
+  superAdmin?: boolean;
+  canSwitchCabinet?: boolean;
+}) {
   const pathname = usePathname();
-  const label = pageLabel(pathname);
   const trail = useBreadcrumbTrail();
+  const platform = plane === "platform" ? platformSection(pathname) : null;
+  const label = plane === "platform" ? (platform?.label ?? "Platformă") : pageLabel(pathname);
+  const href = plane === "platform" ? (platform?.href ?? "/platform/today") : sectionHref(pathname);
 
   return (
     <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border-muted bg-background pl-2 pr-4">
@@ -68,7 +85,13 @@ export function Topbar() {
         <Breadcrumb>
           <BreadcrumbList className="font-mono text-xs uppercase tracking-[0.04em]">
             <BreadcrumbItem>
-              <OrgSwitcher />
+              {plane === "platform" && !superAdmin ? (
+                <BreadcrumbLink asChild>
+                  <Link href="/platform/today">Platformă</Link>
+                </BreadcrumbLink>
+              ) : (
+                <OrgSwitcher plane={plane} superAdmin={superAdmin} canSwitch={canSwitchCabinet} />
+              )}
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
@@ -77,7 +100,7 @@ export function Topbar() {
                 // (/patients/<id>) the "Pacienți" crumb must go back to the
                 // list, not to the record you are already looking at.
                 <BreadcrumbLink asChild className="truncate">
-                  <Link href={sectionHref(pathname)}>{label}</Link>
+                  <Link href={href}>{label}</Link>
                 </BreadcrumbLink>
               ) : (
                 <BreadcrumbPage className="truncate">{label}</BreadcrumbPage>

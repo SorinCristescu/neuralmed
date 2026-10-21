@@ -1,5 +1,7 @@
 import "server-only";
 
+import { DEMO_BLUEPRINT_PREFIX } from "@/lib/demo/storage";
+
 import { randomUUID } from "node:crypto";
 
 import { sql } from "drizzle-orm";
@@ -216,7 +218,11 @@ export async function deleteLabDocumentForContext(
   if (rows.length === 0) return { ok: false };
 
   try {
-    await store.remove(rows[0].storage_path);
+    // Demo cabinets share the blueprint files (docs/plans/cabinet-demo.md):
+    // deleting the row must never delete a file other cabinets still use.
+    if (!rows[0].storage_path.startsWith(`${DEMO_BLUEPRINT_PREFIX}/`)) {
+      await store.remove(rows[0].storage_path);
+    }
   } catch (err) {
     console.error(
       "[labs] blob removal failed (row deleted, blob orphaned):",

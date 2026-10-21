@@ -1,11 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { sql, type SQL } from "drizzle-orm";
+import { desc, eq, sql, type SQL } from "drizzle-orm";
+import { z } from "zod";
 
 import { platformCaps } from "@/lib/auth/platform-capabilities";
 import { getPlatformContext } from "@/lib/auth/platform-context";
 import { db1 } from "@/lib/db/tier1/client";
+import { newsletters } from "@/lib/db/tier1/schema";
+import { listDemoBookings, type DemoBookingRow } from "@/features/platform/server/demo";
 import { inngest } from "@/inngest/client";
 
 // Platform Databases operator actions (M2a). Medicines reference data is
@@ -287,6 +290,57 @@ export async function listLabSourceStatus(): Promise<LabSourceStatus[]> {
     FROM tier1.lab_tests GROUP BY source ORDER BY source
   `)) as unknown as { source: string; count: number; last_synced_at: Date | null }[];
   return rows.map((r) => ({ source: r.source, count: r.count, lastSyncedAt: r.last_synced_at }));
+}
+
+// Baze de date → Newslettere: every address collected by the /contact
+// newsletter form (tier1.newsletters, 0088), newest first.
+export type NewsletterRow = {
+  id: string;
+  email: string;
+  lang: string;
+  source: string;
+  createdAt: Date;
+  unsubscribedAt: Date | null;
+};
+export async function listNewsletters(): Promise<NewsletterRow[]> {
+  if (!(await hasDatabasesCap())) return [];
+  return db1
+    .select({
+      id: newsletters.id,
+      email: newsletters.email,
+      lang: newsletters.lang,
+      source: newsletters.source,
+      createdAt: newsletters.createdAt,
+      unsubscribedAt: newsletters.unsubscribedAt,
+    })
+    .from(newsletters)
+    .orderBy(desc(newsletters.createdAt));
+}
+
+// Newslettere switch: manual opt-out (or undo) by the operator. Uses the same
+// unsubscribed_at marker as a real opt-out; re-subscribing on /contact still
+// clears it.
+const newsletterActiveSchema = z.object({ id: z.uuid(), active: z.boolean() });
+
+export async function setNewsletterActive(input: z.infer<typeof newsletterActiveSchema>) {
+  if (!(await hasDatabasesCap())) {
+    return { ok: false as const, message: "Acces doar pentru superadmin." };
+  }
+  const parsed = newsletterActiveSchema.safeParse(input);
+  if (!parsed.success) return { ok: false as const, message: "Date invalide." };
+  await db1
+    .update(newsletters)
+    .set({ unsubscribedAt: parsed.data.active ? null : new Date() })
+    .where(eq(newsletters.id, parsed.data.id));
+  revalidatePath("/platform/databases");
+  return { ok: true as const };
+}
+
+// Baze de date → Cereri demo: every request sent through the demo form on
+// /contact (tier1.demo_requests, 0090), newest first.
+export async function listDemoRequests(): Promise<DemoBookingRow[]> {
+  if (!(await hasDatabasesCap())) return [];
+  return listDemoBookings(1000);
 }
 
 // Manual lab scrape: each source ships a `lab/sync.<source>` event trigger

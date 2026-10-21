@@ -1,0 +1,76 @@
+---
+title: Cabinetul demo
+description: Un cabinet fictiv, complet funcțional, pentru prezentări și exersare, fără niciun risc pentru datele reale.
+routes: ["/account"]
+---
+
+Cabinetul demo este o copie fictivă a NeuralMed în care puteți arăta aplicația colegilor sau partenerilor și puteți exersa orice, fără să atingeți pacienți, programări sau mesaje reale.
+
+<Nota titlu="Nimic nu ajunge la oameni reali">
+Cabinetul demo rulează separat de aplicația reală, cu propria bază de date. Nu trimite mesaje WhatsApp, e-mailuri sau notificări și nu emite facturi. Datele sunt fictive și se resetează în fiecare noapte.
+</Nota>
+
+## Ce conține
+
+- **50 de pacienți fictivi** cu fișă completă: istoric, alergii, tratamente, analize, documente, consimțăminte și consultații anterioare. 23 sunt pacienți de cardiologie, 27 de medicină de familie.
+- **Programări pentru următoarele 10 zile**, începând cu ziua de azi.
+- **O echipă de patru persoane**: Dr. Andrei Pop (cardiolog și administrator), Dr. Ioana Marin (medic de familie), Elena Dobre (asistent) și Maria Ilie (recepție).
+- **Scribul AI real**, cu patru înregistrări de consultație pregătite.
+- **Un simulator CNAS** pentru verificarea asigurării și a biletelor de trimitere.
+
+## Cum îl deschideți
+
+<Pasi>
+  <Pas titlu="Deschideți linkul personal din e-mail">
+    Linkul vine de la echipa NeuralMed, după ce cereți o demonstrație din pagina Contact. Este valabil 14 zile și vă autentifică direct, fără parolă, de pe orice dispozitiv.
+  </Pas>
+  <Pas titlu="Așteptați câteva secunde prima dată">
+    La prima deschidere din zi, aplicația pregătește cabinetul. Apoi se deschide instant.
+  </Pas>
+  <Pas titlu="Recunoașteți pagina „Configurator demo”">
+    Cabinetul demo arată exact ca aplicația, cu un singur element în plus: pagina **Configurator demo** din meniu. Cât timp o vedeți în meniu, lucrați pe date fictive.
+  </Pas>
+</Pasi>
+
+## Vedeți aplicația ca altcineva
+
+Din pagina **Configurator demo** alegeți cine sunteți:
+
+- **Administrator + medic**: vede tot ce ține de pacienții lui și configurează cabinetul.
+- **Medic**: vede doar pacienții și consultațiile proprii; nu are acces la Organizație.
+- **Asistent**: programări, pacienți și documentație; nu semnează note.
+- **Recepție**: programările și documentația; nu vede fișele medicale.
+
+Aplicația se schimbă imediat: meniul, pacienții și butoanele sunt exact cele pe care le-ar vedea persoana aleasă.
+
+## Încercați scribul AI
+
+<Pasi>
+  <Pas titlu="Luați o înregistrare">
+    Ca **Administrator + medic** sau **Medic**, în **Configurator demo → Înregistrări pentru scrib** scanați codul QR cu telefonul sau descărcați fișierul.
+  </Pas>
+  <Pas titlu="Deschideți pacientul">
+    Fiecare înregistrare are un pacient cu programare azi. Deschideți fișa lui și apăsați **Începe consultația**.
+  </Pas>
+  <Pas titlu="Redați înregistrarea lângă microfon">
+    Porniți înregistrarea pe telefon, lângă microfonul calculatorului, apoi apăsați **Încheie**.
+  </Pas>
+  <Pas titlu="Revizuiți nota">
+    După câteva minute, nota scrisă de AI apare pentru revizuire, ca într-o consultație reală.
+  </Pas>
+</Pasi>
+
+<Nota titlu="Limită zilnică">
+Fiecare consultație demo folosește AI real, așa că un cabinet demo poate înregistra un număr limitat de consultații pe zi.
+</Nota>
+
+## Verificarea CNAS în demo
+
+Pe fișa unui pacient, cartonașul **CNAS** funcționează fără token și fără program instalat:
+
+- **Verifică asigurarea**: pacienții al căror CNP se termină într-o cifră pară apar *asigurați*, cei cu cifră impară *neasigurați*, iar un CNP terminat în 0 simulează o eroare CNAS.
+- **Verifică bilet de trimitere**: seria **CJCAS** este găsită; orice altă serie apare ca bilet inexistent.
+
+## Resetare
+
+Cabinetul revine singur la starea inițială în fiecare noapte. Înainte de o prezentare îl puteți reseta din **Configurator demo → Resetează acum**.

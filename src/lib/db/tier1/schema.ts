@@ -39,6 +39,11 @@ const timestamps = {
 export const practices = tier1.table("practices", {
   id: uuid("id").primaryKey().defaultRandom(),
   clerkOrgId: text("clerk_org_id").notNull().unique(),
+  // 0086: demo cabinets (docs/plans/cabinet-demo.md); NULL in production.
+  demoOwner: text("demo_owner"),
+  demoSeedVersion: integer("demo_seed_version"),
+  demoSeedClaimedAt: timestamp("demo_seed_claimed_at", { withTimezone: true }),
+  demoSeededAt: timestamp("demo_seeded_at", { withTimezone: true }),
   name: varchar("name", { length: 255 }).notNull(),
   specialty: varchar("specialty", { length: 100 }).notNull(),
   // Telephony lives in tier1.cabinet_telephony (0051) — the cabinet's own
@@ -141,6 +146,8 @@ export const members = tier1.table(
     // Physician stamp code (0072). Required on every issued document
     // (spec §5.4); NULL for assistants and receptionists, who have none.
     parafa: varchar("parafa", { length: 32 }),
+    // 0086: one of the four demo personas (demo cabinets only).
+    demoPersona: varchar("demo_persona", { length: 12 }),
     ...timestamps,
   },
   (t) => [
@@ -346,42 +353,76 @@ export const platformPushSubscriptions = tier1.table(
   (t) => [index("platform_push_user_idx").on(t.clerkUserId)],
 );
 
-export const demoBookings = tier1.table(
-  "demo_bookings",
+// 0090: demo requests from the /contact form (Campanii + Baze de date →
+// Cereri demo). Replaced demo_bookings (0045, dropped in 0091); the
+// preferred days are real dates (yyyy-mm-dd), at most 5.
+export const demoRequests = tier1.table(
+  "demo_requests",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    cabinetTargetId: uuid("cabinet_target_id"),
+    cabinetTargetId: uuid("cabinet_target_id").references(() => cabinetTargets.id, {
+      onDelete: "set null",
+    }),
     practiceName: varchar("practice_name", { length: 255 }).notNull(),
     contactName: varchar("contact_name", { length: 160 }).notNull(),
     email: varchar("email", { length: 255 }).notNull(),
     phone: varchar("phone", { length: 32 }),
     address: varchar("address", { length: 300 }),
     city: varchar("city", { length: 80 }),
-    preferredWindow: varchar("preferred_window", { length: 200 }),
+    preferredDates: date("preferred_dates").array().notNull().default(sql`'{}'::date[]`),
+    // 0092: link | online | onsite (DEMO_TYPES), hour slots for online.
+    demoType: varchar("demo_type", { length: 8 }).notNull().default("link"),
+    preferredSlots: text("preferred_slots").array().notNull().default(sql`'{}'::text[]`),
     message: varchar("message", { length: 2000 }),
     status: varchar("status", { length: 12 }).notNull().default("new"),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("demo_bookings_status_idx").on(t.status, t.createdAt)],
+  (t) => [
+    index("demo_requests_status_idx").on(t.status, t.createdAt),
+    index("demo_requests_email_idx").on(t.email, t.createdAt),
+  ],
 );
 
-// Newsletter signups from /contact (migration 0076). One row per email
-// (unique, lowercased by the action); unsubscribed_at is the opt-out marker.
-export const newsletterSubscribers = tier1.table("newsletter_subscribers", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  email: varchar("email", { length: 255 }).notNull().unique(),
-  lang: char("lang", { length: 2 }).notNull().default("ro"),
-  source: varchar("source", { length: 40 }).notNull().default("contact"),
-  consentAt: timestamp("consent_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-  unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
+// 0093: prospect access to the demo app, issued from Cereri demo. The link
+// is <id>.<hmac(id)> (features/demo/access.ts); nothing secret is stored.
+export const demoAccess = tier1.table(
+  "demo_access",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: varchar("email", { length: 255 }).notNull(),
+    requestId: uuid("request_id").references(() => demoRequests.id, { onDelete: "set null" }),
+    practiceName: varchar("practice_name", { length: 255 }).notNull(),
+    contactName: varchar("contact_name", { length: 160 }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    clerkUserId: varchar("clerk_user_id", { length: 64 }),
+    clerkUserOwned: boolean("clerk_user_owned").notNull().default(false),
+    cleanedAt: timestamp("cleaned_at", { withTimezone: true }),
+    sentCount: integer("sent_count").notNull().default(0),
+    lastSentAt: timestamp("last_sent_at", { withTimezone: true }),
+    firstUsedAt: timestamp("first_used_at", { withTimezone: true }),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("demo_access_email_idx").on(t.email, t.createdAt)],
+);
+
+// 0088: the newsletter list fed by the /contact form (Baze de date →
+// Newslettere). One row per email (unique, lowercased by the action);
+// unsubscribed_at is the opt-out marker. Replaced newsletter_subscribers
+// (0076, dropped in 0089).
+export const newsletters = tier1.table(
+  "newsletters",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: varchar("email", { length: 255 }).notNull().unique(),
+    lang: char("lang", { length: 2 }).notNull().default("ro"),
+    source: varchar("source", { length: 40 }).notNull().default("contact"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
+  },
+  (t) => [index("newsletters_created_idx").on(t.createdAt)],
+);
 
 // W3: append-only billing events (Stripe webhook side-log → financial view).
 export const billingEvents = tier1.table(

@@ -1,8 +1,9 @@
 import * as React from "react";
 import Link from "next/link";
 import type { MDXComponents } from "mdx/types";
-import { AlertTriangle, Info, OctagonAlert } from "lucide-react";
+import { AlertTriangle, Info, OctagonAlert, SlidersHorizontal } from "lucide-react";
 
+import { DOCS_IS_DEMO } from "@/lib/docs/deployment";
 import { cn } from "@/lib/utils";
 
 import { Ecran, Marcaj, Sageata, Zona } from "./Ecran";
@@ -163,18 +164,30 @@ function Anchor({ href = "", ...props }: React.ComponentProps<"a">) {
   return <a href={href} target="_blank" rel="noreferrer" {...props} />;
 }
 
-// `rebase` maps a /documentatie link onto the prefix being served; `canSee`
-// answers whether the reader may open a docs URL — cards to sections hidden
-// from their role are not drawn (a card must never lead to "not found").
-export function docsMdxComponents(
-  rebase: (href: string) => string,
-  canSee: (href: string) => boolean = () => true,
-): MDXComponents {
+// "În demo: …" — how the page's feature behaves in the demo cabinet
+// (docs/plans/documentatie-demo.md). Renders nothing in the main app.
+function InDemo({ children }: { children: React.ReactNode }) {
+  if (!DOCS_IS_DEMO) return null;
+  return (
+    <aside className="not-prose my-6 grid gap-1 border-l-4 border-primary bg-primary-soft px-4 py-3">
+      <p className="flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.04em] text-primary">
+        <SlidersHorizontal aria-hidden className="size-3.5" />
+        În demo
+      </p>
+      <div className="nm-docs-prose text-sm text-foreground">{children}</div>
+    </aside>
+  );
+}
+
+// `canSee` answers whether the reader may open a docs URL — cards to sections
+// hidden from their role are not drawn (a card must never lead to "not
+// found").
+export function docsMdxComponents(canSee: (href: string) => boolean = () => true): MDXComponents {
   return {
     h2: (p) => <Heading as="h2" {...p} />,
     h3: (p) => <Heading as="h3" {...p} />,
     h4: (p) => <Heading as="h4" {...p} />,
-    a: ({ href, ...p }) => <Anchor href={href ? rebase(href) : href} {...p} />,
+    a: ({ href, ...p }) => <Anchor href={href} {...p} />,
     table: (p) => (
       <div className="my-6 overflow-x-auto">
         <table {...p} />
@@ -183,12 +196,13 @@ export function docsMdxComponents(
     Pasi,
     Pas,
     Nota,
+    InDemo,
     Buton,
     Meniu,
     Rol,
     Carduri,
     Card: (p: React.ComponentProps<typeof Card>) =>
-      canSee(p.href) ? <Card {...p} href={rebase(p.href)} /> : null,
+      canSee(p.href) ? <Card {...p} /> : null,
     Taburi,
     Tab,
     Intrebari,

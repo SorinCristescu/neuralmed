@@ -1,6 +1,6 @@
 ---
 title: Baze de date
-description: Nomenclatorul de medicamente, catalogul de analize, vocile asistentului și anomaliile de sincronizare.
+description: Nomenclatorul de medicamente, catalogul de analize, vocile asistentului, lista de newsletter, cererile de demo și anomaliile de sincronizare.
 routes: ["/platform/databases", "/platform/databases/anomalies"]
 ---
 
@@ -10,7 +10,7 @@ Aflați cum țineți la zi datele de referință pe care le folosesc toate cabin
 
 Doar super-admin.
 
-## Cele patru taburi
+## Cele șase taburi
 
 Apăsați <Meniu>Baze de date</Meniu>. Pagina se deschide pe tabul **Medicamente**.
 
@@ -20,6 +20,8 @@ Apăsați <Meniu>Baze de date</Meniu>. Pagina se deschide pe tabul **Medicamente
 | **Lab** | **Catalog analize** — analizele Synevo și MedLife, cu preț și categorie. |
 | **Medicamente** | **Nomenclator ANMDMR** — toate medicamentele autorizate. |
 | **Voci** | Vocile pe care medicii le pot alege pentru asistentul AI. |
+| **Newslettere** | Adresele de e-mail trimise prin formularul de newsletter de pe pagina Contact. |
+| **Cereri demo** | Cererile trimise prin formularul „Programează o demonstrație” de pe pagina Contact. |
 
 ## Pași: sincronizarea nomenclatorului
 
@@ -63,10 +65,57 @@ O anomalie oprește aplicarea întregii sincronizări până decideți. Regula: 
   <Sageata tinta="respinge" eticheta="3. Respinge" pozitie="jos" />
 </Ecran>
 
-## Analize și voci
+## Analize, voci, newslettere și cereri demo
 
 - **Lab**: apăsați <Buton>Sincronizează tot</Buton> pentru ambele laboratoare, sau doar **Synevo** ori **MedLife**.
 - **Voci**: completați **Nume**, **ElevenLabs voice id**, **Gen** și **Descriere**, apoi apăsați <Buton>Adaugă</Buton>. Coloana **Utilizatori** arată câți medici folosesc fiecare voce. O voce se scoate cu <Buton>Elimină vocea</Buton>, după confirmare.
+- **Newslettere**: lista adreselor înscrise la newsletter, cu limba, sursa, data înscrierii și starea (activ sau dezabonat). Deasupra tabelului: **Căutare** după e-mail, listele **Stare** și **Limbă** și **Sortare** (cele mai noi, cele mai vechi, e-mail A–Z). Comutatorul din coloana **Activ** dezactivează manual o adresă, care nu mai primește newsletterul; apăsați-l din nou ca să o reactivați.
+- **Cereri demo**: toate cererile de demonstrație, cele mai noi primele. Fiecare rând arată cabinetul, tipul de demo, semnalele, persoana de contact, emailul, telefonul și orașul. Apăsați <Buton>Vezi</Buton> de la capătul rândului ca să vedeți tot ce a trimis cabinetul: starea, data, adresa, zilele și orele preferate, mesajul și accesul demo. Starea cererii se schimbă în <Meniu>Campanii</Meniu>.
+
+  Butonul cu coș de lângă <Buton>Vezi</Buton> șterge cererea definitiv, după confirmare. Dacă e-mailul are un acces demo activ, linkul se dezactivează odată cu cererea.
+
+  Coloana **Tip demo** arată ce a cerut cabinetul și ce trebuie să primească:
+
+  | Tip | Ce a completat | Ce primește |
+  |---|---|---|
+  | **Doar link** | Datele de contact și orașul | Linkul de acces la cabinetul demo |
+  | **Online** | În plus, zilele și intervalele orare | Linkul de acces și linkul pentru call |
+  | **La cabinet** | În plus, adresa și zilele (doar București) | Linkul de acces și o vizită la cabinet |
+
+  Coloana **Semnale** marchează cererile care cer atenție:
+
+  - **Cerere repetată**: același e-mail a trimis mai multe cereri.
+  - **Posibil duplicat**: un alt e-mail are același telefon sau același nume de cabinet.
+
+  Sub semnale, eticheta **Acces · 4 nov.** (de exemplu) arată că e-mailul are un acces demo activ și până când.
+
+  Deasupra tabelului, pe un singur rând: **Căutare** după numele cabinetului, persoana de contact sau e-mail, apoi listele **Tip demo**, **Stare** și **Semnale**, și **Sortare** (cele mai noi, cele mai vechi sau cabinet A–Z). Fiecare opțiune din liste arată câte cereri ar rămâne dacă o alegeți. Capul tabelului rămâne pe loc; se derulează doar rândurile.
+
+## Pași: accesul demo al unui cabinet
+
+Accesul demo este un link personal, valabil 14 zile. Cabinetul îl deschide de câte ori vrea, de pe orice dispozitiv, fără parolă, și intră direct în propriul cabinet demo, cu pacienți și programări fictive.
+
+<Pasi>
+  <Pas titlu="Deschideți cererea">
+    În tabul **Cereri demo**, apăsați <Buton>Vezi</Buton> pe rândul cererii. Secțiunea **Acces demo** arată dacă linkul a fost emis, până când este valabil și când a intrat cabinetul prima dată.
+  </Pas>
+  <Pas titlu="Trimiteți accesul">
+    Apăsați <Buton>Trimite acces demo</Buton> și confirmați. Linkul pleacă pe e-mail și apare în fereastră. Dacă e-mailul nu este configurat, apăsați <Buton>Copiază linkul</Buton> sau <Buton>Scrie e-mailul</Buton> și trimiteți-l din căsuța dumneavoastră.
+  </Pas>
+  <Pas titlu="Retrimiteți, dacă e nevoie">
+    Dacă e-mailul are deja un acces activ, butonul devine <Buton>Retrimite linkul</Buton> și trimite **același** link, cel mult o dată pe oră. Nu se emite un al doilea acces.
+  </Pas>
+  <Pas titlu="Opriți accesul, la nevoie">
+    Pentru spam sau un acces care nu mai trebuie să meargă, apăsați <Buton>Dezactivează linkul de acces</Buton> și confirmați. Linkul nu mai funcționează, iar contul demo al cabinetului este șters.
+  </Pas>
+</Pasi>
+
+Reguli:
+
+- **Un singur acces activ pe e-mail.** O cerere nouă de la același e-mail nu emite un link nou.
+- **Cel mult 2 accesuri în 90 de zile** pe același e-mail. Peste limită, decideți dumneavoastră.
+- **O întâlnire confirmată prelungește accesul.** Când treceți o cerere online sau la cabinet pe **Confirmată** în <Meniu>Campanii</Meniu>, accesul ține până la ziua întâlnirii plus 14 zile.
+- **După expirare**, linkul duce la o pagină care spune că accesul a expirat, iar contul demo se șterge în noaptea următoare.
 
 ## Ce se întâmplă după
 

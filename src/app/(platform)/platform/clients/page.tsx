@@ -9,9 +9,10 @@ export default async function ClientsPage() {
   const clients = await listClients();
 
   return (
-    <main className="flex flex-1 flex-col overflow-y-auto">
-      <div className="flex flex-col gap-4 p-8">
-        <h1 className="font-mono text-sm font-medium uppercase tracking-[0.04em]">
+    // The page never scrolls: title and filters stay, the rows scroll.
+    <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 p-8">
+        <h1 className="shrink-0 font-mono text-sm font-medium uppercase tracking-[0.04em]">
           Clienți ({clients.length})
         </h1>
         <ClientsTable clients={clients} />

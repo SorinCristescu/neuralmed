@@ -1,7 +1,7 @@
 import { Workbook } from "exceljs";
 import { NextResponse } from "next/server";
 
-import { canClinical, canManage, isPhysician } from "@/lib/auth/capabilities";
+import { canClinical, canManage, canOpen, isPhysician } from "@/lib/auth/capabilities";
 import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
 import {
   clinicalActivity,
@@ -280,7 +280,8 @@ export async function GET(
 ) {
   const { key } = await params;
   const ctx = await getPracticeContext().catch(() => null);
-  if (!ctx) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  // Same rule as the Rapoarte page (canOpen).
+  if (!ctx || !canOpen(ctx, "reports")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
 
   const result = await buildExport(key, ctx);
   if (result === null) return NextResponse.json({ error: "unknown report" }, { status: 404 });

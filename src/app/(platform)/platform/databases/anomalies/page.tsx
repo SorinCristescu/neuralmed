@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { ReportBreadcrumbTrail } from "@/components/features/nav/breadcrumb-tabs";
 import { requirePlatformCap } from "@/lib/auth/platform-context";
 import { listOpenAnomalies } from "@/features/medicines/server/anomalies";
 import { AnomalyRow } from "@/components/features/medicines/AnomalyQueue";
@@ -50,6 +51,7 @@ export default async function AnomaliesPage() {
 
   return (
     <main className="flex flex-1 flex-col overflow-y-auto">
+      <ReportBreadcrumbTrail labels={["Anomalii de sincronizare"]} />
       <div className="flex flex-col gap-6 p-8">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h1 className="font-mono text-sm font-medium uppercase tracking-[0.04em]">

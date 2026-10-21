@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import { listMedicines, type MedicineRow } from "@/features/platform/server/databases";
+import { FilterSearch, FilterSelect } from "@/components/features/platform/TableFilters";
 import {
   NMDialog,
   NMDialogContent,
@@ -19,6 +20,20 @@ import {
 const PAGE_SIZE = 25;
 type Sort = "name" | "dci" | "atc";
 type Active = "all" | "active" | "inactive";
+const ACTIVE_LABEL: Record<Active, string> = {
+  all: "Active și inactive",
+  active: "Doar active",
+  inactive: "Doar inactive",
+};
+// "all" stands for no filter: a dropdown option cannot have an empty value.
+const APP_STATUSES = ["all", "authorised", "suspended", "withdrawn"] as const;
+type AppStatus = (typeof APP_STATUSES)[number];
+const APP_STATUS_LABEL: Record<AppStatus, string> = {
+  all: "Toate statusurile",
+  authorised: "Autorizat",
+  suspended: "Suspendat",
+  withdrawn: "Retras",
+};
 
 const COLUMNS: { key: Sort | null; label: string }[] = [
   { key: "name", label: "Denumire" },
@@ -68,7 +83,7 @@ function presentSymbols(m: MedicineRow): { sym: string; desc: string }[] {
 
 export function MedicinesTable() {
   const [q, setQ] = React.useState("");
-  const [appStatus, setAppStatus] = React.useState("");
+  const [appStatus, setAppStatus] = React.useState<AppStatus>("all");
   const [active, setActive] = React.useState<Active>("all");
   const [sort, setSort] = React.useState<Sort>("name");
   const [dir, setDir] = React.useState<"asc" | "desc">("asc");
@@ -84,7 +99,7 @@ export function MedicinesTable() {
       setLoading(true);
       void listMedicines({
         q,
-        appStatus: appStatus || undefined,
+        appStatus: appStatus === "all" ? undefined : appStatus,
         active,
         sort,
         dir,
@@ -122,37 +137,32 @@ export function MedicinesTable() {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <input
-          type="search"
+      {/* Same filter row as Cereri demo; sorting stays on the column heads. */}
+      <div className="grid shrink-0 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(2,minmax(0,1fr))_auto]">
+        <FilterSearch
+          id="medicines-search"
+          placeholder="Denumire sau substanță…"
           value={q}
-          onChange={(e) => onFilter(() => setQ(e.target.value))}
-          placeholder="Caută denumire sau substanță…"
-          aria-label="Caută denumire sau substanță"
-          className="h-9 w-full max-w-xs rounded-md border border-input bg-transparent px-3 text-sm"
+          onChange={(v) => onFilter(() => setQ(v))}
+          className="sm:col-span-2 lg:col-span-1"
         />
-        <select
-          aria-label="Filtrează după status de autorizare"
+        <FilterSelect
+          id="medicines-status"
+          label="Status de autorizare"
+          options={APP_STATUSES}
+          labels={APP_STATUS_LABEL}
           value={appStatus}
-          onChange={(e) => onFilter(() => setAppStatus(e.target.value))}
-          className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
-        >
-          <option value="">Toate statusurile</option>
-          <option value="authorised">Autorizat</option>
-          <option value="suspended">Suspendat</option>
-          <option value="withdrawn">Retras</option>
-        </select>
-        <select
-          aria-label="Filtrează după activitate"
+          onChange={(v) => onFilter(() => setAppStatus(v))}
+        />
+        <FilterSelect
+          id="medicines-active"
+          label="Activitate"
+          options={["all", "active", "inactive"] as const}
+          labels={ACTIVE_LABEL}
           value={active}
-          onChange={(e) => onFilter(() => setActive(e.target.value as Active))}
-          className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
-        >
-          <option value="all">Active și inactive</option>
-          <option value="active">Doar active</option>
-          <option value="inactive">Doar inactive</option>
-        </select>
-        <span className="ml-auto font-mono text-xs text-muted-foreground">
+          onChange={(v) => onFilter(() => setActive(v))}
+        />
+        <span className="pb-2 font-mono text-xs text-muted-foreground lg:text-right">
           {loading ? "se încarcă…" : `${data.total} rezultate`}
         </span>
       </div>
