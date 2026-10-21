@@ -354,7 +354,10 @@ async function callerContextForPhone(
   const primary = patientRows[0];
   const caller = primary
     ? {
-        givenName: primary.first_name ?? primary.full_name ?? null,
+        // The FULL name: the caller's spoken name is matched against it, and
+        // the agent addresses them by surname ("domnule Test"), never by a
+        // first name after "domnul" ("domnul Ion").
+        givenName: primary.full_name ?? primary.first_name ?? null,
         hasEmail: Boolean(primary.email),
       }
     : null;
