@@ -52,6 +52,7 @@ import { emit, type ReceptionHooks } from "@/features/reception/server/trace";
 import { RECEPTION_DECLINE_RO, type ResolvedReceptionConfig } from "@/features/reception/config/defaults";
 import { RECEPTION_GOODBYE_RO, RECEPTION_TRANSFER_RO } from "@/lib/ai/prompts/reception";
 import { receptionPhoneE164 } from "@/features/reception/phone";
+import { selfServiceHours, tooCloseMessage } from "@/features/reception/selfService";
 
 // WhatsApp reception agent (TASK-051, FR-016/US-011a): Claude tool-use over
 // the calendar functions, running under the member-less SYSTEM context.
@@ -479,34 +480,18 @@ async function verifyReturningPatient(
 
 // Per-cabinet policy: changes closer than this to the appointment are a
 // human decision (no-show fees, squeezing someone in) — the agent refuses
-// server-side; prompt text alone is not an enforcement (spec §5/§6).
-const MIN_HOURS_BEFORE_DEFAULT = 24;
+// server-side; prompt text alone is not an enforcement (spec §5/§6). Set in
+// Organizație › Recepție (selfService.ts).
 async function minHoursBeforeFor(practiceId: string): Promise<number> {
   const row = await db1.query.practices.findFirst({
     where: eq(practices.id, practiceId),
     columns: { settings: true },
   });
-  const raw = (row?.settings as { minHoursBefore?: unknown } | null)
-    ?.minHoursBefore;
-  const n =
-    typeof raw === "number" && Number.isFinite(raw)
-      ? Math.round(raw)
-      : MIN_HOURS_BEFORE_DEFAULT;
-  return Math.min(Math.max(n, 0), 168);
+  return selfServiceHours(row?.settings);
 }
 
-function hoursRo(n: number): string {
-  return `${n} ${n === 1 ? "oră" : n < 20 ? "ore" : "de ore"}`;
-}
-
-function tooCloseError(minHours: number) {
-  return {
-    ok: false as const,
-    error:
-      `Programarea este în mai puțin de ${hoursRo(minHours)}. Modificările atât ` +
-      `de aproape de termen se fac doar cu un coleg de la recepție — anunțați ` +
-      `pacientul și apelați handoff.`,
-  };
+function tooCloseError(minHours: number, channel: "whatsapp" | "phone_ai") {
+  return { ok: false as const, error: tooCloseMessage(minHours, channel) };
 }
 
 async function executeTool(
@@ -609,7 +594,7 @@ async function executeTool(
       if (!appt) return NOT_YOUR_APPOINTMENT;
       const minHours = await minHoursBeforeFor(practiceId);
       if (appt.startsAt.getTime() - Date.now() < minHours * 3_600_000) {
-        return tooCloseError(minHours);
+        return tooCloseError(minHours, channel);
       }
       return stageAction({
         practiceId,
@@ -637,7 +622,7 @@ async function executeTool(
       if (!appt) return NOT_YOUR_APPOINTMENT;
       const minHours = await minHoursBeforeFor(practiceId);
       if (appt.startsAt.getTime() - Date.now() < minHours * 3_600_000) {
-        return tooCloseError(minHours);
+        return tooCloseError(minHours, channel);
       }
       return stageAction({
         practiceId,

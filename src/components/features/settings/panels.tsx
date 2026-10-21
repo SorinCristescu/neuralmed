@@ -1,5 +1,6 @@
 import type { FormDispatchSettings } from "@/features/onboarding/dispatch-settings";
 import { DemoCallCard } from "@/components/features/demo/DemoCallCard";
+import { SelfServiceWindowCard } from "@/components/features/reception/SelfServiceWindowCard";
 import { AssistantConfigForm } from "@/features/assistant/components/AssistantConfigForm";
 import { BillingPanel } from "@/components/features/billing/BillingPanel";
 import { InvoiceTable } from "@/components/features/billing/InvoiceTable";
@@ -94,6 +95,9 @@ export function ReceptionSettings({
         {dispatch && <FormDispatchCard initial={dispatch} />}
         {/* What the assistant may say about money — self-gating (renders
             only for admins, like the kiosk card below). */}
+        {/* How close to the appointment patients may still change it
+            themselves — the assistant enforces it server-side. */}
+        <SelfServiceWindowCard />
         <PriceListCard />
         {/* The in-office half of the same story: what the patient could not
             complete online, they complete on one of these. */}

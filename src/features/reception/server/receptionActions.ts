@@ -1,6 +1,6 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { listVoices } from "@/features/assistant/server/voiceStore";
@@ -16,7 +16,8 @@ import { receptionPhoneE164 } from "@/features/reception/phone";
 import { canManage } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
-import { cabinetTelephony } from "@/lib/db/tier1/schema";
+import { cabinetTelephony, practices } from "@/lib/db/tier1/schema";
+import { SELF_SERVICE_MAX_HOURS, selfServiceHours } from "@/features/reception/selfService";
 import { isDemo } from "@/lib/demo/mode";
 
 // Reception settings (Organizație → Recepție).
@@ -213,5 +214,41 @@ export async function saveReceptionVoice(
     // page load and the save.
     return { ok: false, error: "Vocea selectată nu mai este disponibilă." };
   }
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Self-service window (selfService.ts): how close to an appointment a patient
+// may still move or cancel it through the assistant. Read by any member;
+// changed by the administrator only.
+// ---------------------------------------------------------------------------
+
+export async function getSelfServiceWindow(): Promise<{ hours: number; canManage: boolean }> {
+  const ctx = await getPracticeContext();
+  const row = await db1.query.practices.findFirst({
+    where: eq(practices.id, ctx.practiceId),
+    columns: { settings: true },
+  });
+  return { hours: selfServiceHours(row?.settings), canManage: canManage(ctx) };
+}
+
+const windowSchema = z.object({
+  hours: z.number().int().min(0).max(SELF_SERVICE_MAX_HOURS),
+});
+
+export async function saveSelfServiceWindow(
+  input: z.infer<typeof windowSchema>,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const parsed = windowSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Valoare invalidă." };
+  const ctx = await getPracticeContext();
+  if (!canManage(ctx)) return { ok: false, error: "Doar administratorul poate schimba setările." };
+  // Merge into settings without touching the other keys (prices, triage…).
+  await db1
+    .update(practices)
+    .set({
+      settings: sql`jsonb_set(coalesce(${practices.settings}, '{}'::jsonb), '{minHoursBefore}', to_jsonb(${parsed.data.hours}::int))`,
+    })
+    .where(eq(practices.id, ctx.practiceId));
   return { ok: true };
 }
