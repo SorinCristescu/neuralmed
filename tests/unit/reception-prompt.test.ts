@@ -143,6 +143,7 @@ describe("voice addendum — titles, doctors, one question", async () => {
     expect(VOICE_SYSTEM_ADDENDUM).toMatch(/Despre MEDICI vorbești doar la persoana a treia/);
     expect(VOICE_SYSTEM_ADDENDUM).toMatch(/O singură întrebare pe replică/);
     expect(VOICE_SYSTEM_ADDENDUM).toMatch(/\[întrerupt de pacient\]/);
-    expect(VOICE_SYSTEM_ADDENDUM).toMatch(/cel mult 3 ore libere/);
+    expect(VOICE_SYSTEM_ADDENDUM).toMatch(/2–3 ore libere/);
+    expect(VOICE_SYSTEM_ADDENDUM).toMatch(/dimineața, la prânz sau după-amiaza/);
   });
 });
