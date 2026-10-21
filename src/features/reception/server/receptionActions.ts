@@ -17,6 +17,7 @@ import { canManage } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
 import { cabinetTelephony } from "@/lib/db/tier1/schema";
+import { isDemo } from "@/lib/demo/mode";
 
 // Reception settings (Organizație → Recepție).
 //
@@ -43,6 +44,8 @@ export type ReceptionSettings = {
   voiceId: string | null;
   forwarding: ForwardingCode[];
   canManage: boolean;
+  /** Demo deployment: the cabinet line is a real cabinet's setting, shown locked. */
+  demo: boolean;
 };
 
 export async function getReceptionSettings(): Promise<ReceptionSettings | null> {
@@ -66,6 +69,7 @@ export async function getReceptionSettings(): Promise<ReceptionSettings | null> 
       voiceId: null,
       forwarding: [],
       canManage: manage,
+      demo: isDemo(),
     };
   }
   return {
@@ -84,6 +88,7 @@ export async function getReceptionSettings(): Promise<ReceptionSettings | null> 
       ? forwardingCodes(row.twilioNumber, (row.carrier as Carrier | null) ?? undefined)
       : [],
     canManage: manage,
+    demo: isDemo(),
   };
 }
 
@@ -137,6 +142,32 @@ export async function saveReceptionSettings(
         noAnswerSeconds: parsed.data.noAnswerSeconds,
         updatedAt: new Date(),
       },
+    });
+  return { ok: true };
+}
+
+const greetingSchema = z.object({ greetingName: z.string().trim().min(2).max(120) });
+
+/**
+ * The greeting alone — what the demo cabinet can change, since its line
+ * (phone, carrier, ring time) only makes sense for a real cabinet. Never
+ * touches the phone, the Twilio number or the on/off switch.
+ */
+export async function saveReceptionGreeting(
+  input: z.infer<typeof greetingSchema>,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const parsed = greetingSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Numele trebuie să aibă între 2 și 120 de caractere." };
+  const ctx = await getPracticeContext();
+  if (!canManage(ctx)) {
+    return { ok: false, error: "Doar administratorul poate schimba setările." };
+  }
+  await db1
+    .insert(cabinetTelephony)
+    .values({ practiceId: ctx.practiceId, greetingName: parsed.data.greetingName })
+    .onConflictDoUpdate({
+      target: cabinetTelephony.practiceId,
+      set: { greetingName: parsed.data.greetingName, updatedAt: new Date() },
     });
   return { ok: true };
 }

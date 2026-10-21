@@ -23,6 +23,7 @@ import {
 import {
   getReceptionSettings,
   getReceptionVoices,
+  saveReceptionGreeting,
   saveReceptionSettings,
   saveReceptionVoice,
   type ReceptionSettings,
@@ -143,7 +144,15 @@ function ReceptionForm({
     try {
       // Only what actually changed is written, so saving a voice cannot
       // re-submit (and re-validate) an untouched phone number.
-      if (lineDirty) {
+      if (lineDirty && settings.demo) {
+        // Demo: only the greeting is editable; the line stays untouched.
+        const result = await saveReceptionGreeting({ greetingName: line.greeting });
+        if (!result.ok) {
+          notify.error(result.error);
+          return;
+        }
+        onSaved({ ...settings, greetingName: line.greeting.trim() });
+      } else if (lineDirty) {
         const next = {
           realPhone: line.phone,
           carrier: line.carrier === "" ? null : (line.carrier as Carrier),
@@ -256,6 +265,8 @@ function CabinetLineFields({
   onLine: (next: LineDraft) => void;
 }) {
   const editable = settings.canManage;
+  // Demo: the line is a real cabinet's setting — shown, but locked.
+  const lineEditable = editable && !settings.demo;
   const { phone, carrier, greeting, seconds } = line;
   const setPhone = (v: string) => onLine({ ...line, phone: v });
   const setCarrier = (v: Carrier | "") => onLine({ ...line, carrier: v });
@@ -271,6 +282,14 @@ function CabinetLineFields({
           niciodată — îl folosim doar ca să generăm codurile de redirecționare
           potrivite.
         </p>
+        {settings.demo && (
+          <p className="mt-2 font-mono text-xs leading-relaxed text-amber-600 dark:text-amber-400">
+            În cabinetul demo, telefonul, operatorul și secundele fac parte din
+            setările unui cabinet real și nu pot fi modificate. Puteți schimba
+            numele cu care se prezintă asistentul și vocea lui — le veți auzi
+            când sunați la recepția demo.
+          </p>
+        )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -282,7 +301,7 @@ function CabinetLineFields({
             inputMode="tel"
             autoComplete="tel"
             placeholder="0722 123 456"
-            disabled={!editable}
+            disabled={!lineEditable}
             value={phone}
             onChange={(e) => setPhone(formatRoPhone(e.target.value))}
           />
@@ -293,7 +312,7 @@ function CabinetLineFields({
           <NMSelect
             value={carrier}
             onValueChange={(v) => setCarrier(v as Carrier)}
-            disabled={!editable}
+            disabled={!lineEditable}
           >
             <NMSelectTrigger id="carrier" aria-label="Operator" data-doc="operator-receptie">
               <NMSelectValue placeholder="Alegeți operatorul" />
@@ -325,7 +344,7 @@ function CabinetLineFields({
           <NMInput
             id="no-answer"
             inputMode="numeric"
-            disabled={!editable}
+            disabled={!lineEditable}
             value={seconds}
             onChange={(e) => setSeconds(e.target.value.replace(/\D/g, "").slice(0, 3))}
           />
