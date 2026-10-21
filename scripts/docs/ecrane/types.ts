@@ -44,6 +44,8 @@ export type ShotDef = {
   // cabinet exists and `npm run docs:capture <id>` is run. Selectors of a
   // planned shot are best guesses, confirmed on the first capture.
   planned?: boolean;
+  // Captured signed out (the sign-in page itself).
+  signedOut?: boolean;
   // What the screen must show, for whoever captures it.
   note?: string;
 };

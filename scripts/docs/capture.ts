@@ -12,6 +12,10 @@ export type CaptureFailure = { id: string; reason: string };
 // Each shot is captured on its own: a broken shot is reported and skipped,
 // the others still land, and the registry is saved after every success so a
 // late failure never orphans images already written.
+// DOCS_DRY_DIR=<dir>: trial run — images go to <dir>, the registry is not
+// touched. Lets several people fix shot definitions side by side.
+const DRY_DIR = process.env.DOCS_DRY_DIR;
+
 export async function capture(
   defs: ShotDef[],
 ): Promise<{ captured: Captured[]; failed: CaptureFailure[] }> {
@@ -33,7 +37,12 @@ export async function capture(
         if (/Lipsește autentificarea|a expirat/.test(reason)) break;
         continue;
       }
-      for (const c of shots) await writeImage(c);
+      for (const c of shots) await writeImage(c, DRY_DIR);
+      if (DRY_DIR) {
+        captured.push(...shots);
+        console.log(`✓ ${def.id} (încercare: ${DRY_DIR})`);
+        continue;
+      }
       // Target boxes come from the light capture; layout is theme-independent.
       const first = shots[0];
       registry[def.id] = {

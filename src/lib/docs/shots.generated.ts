@@ -4,6 +4,972 @@
 import type { Shot } from "./annotations";
 
 export const SHOTS: Record<string, Shot> = {
+  "comunicare-cu-pacientii/conversatie-de-preluat": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "notificare": {
+        "x": 259,
+        "y": 214,
+        "w": 568,
+        "h": 20
+      },
+      "buton-inchide": {
+        "x": 839,
+        "y": 214,
+        "w": 88,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "configurare-cabinet/calculatoare": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "sectiune": {
+        "x": 240,
+        "y": 445,
+        "w": 768,
+        "h": 402
+      },
+      "adauga": {
+        "x": 265,
+        "y": 752,
+        "w": 165,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "configurare-cabinet/facturi": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "filtre": {
+        "x": 240,
+        "y": 596,
+        "w": 59,
+        "h": 29
+      },
+      "emite": {
+        "x": 892,
+        "y": 690,
+        "w": 72,
+        "h": 34
+      },
+      "pdf": {
+        "x": 1075,
+        "y": 690,
+        "w": 48,
+        "h": 34
+      },
+      "tabel": {
+        "x": 241,
+        "y": 638,
+        "w": 894,
+        "h": 394
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "configurare-cabinet/invitatie": {
+    "width": 560,
+    "height": 464,
+    "targets": {
+      "email": {
+        "x": 49,
+        "y": 147,
+        "w": 462,
+        "h": 46
+      },
+      "rol": {
+        "x": 49,
+        "y": 229,
+        "w": 462,
+        "h": 46
+      },
+      "trimite": {
+        "x": 317,
+        "y": 369,
+        "w": 194,
+        "h": 46
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "configurare-cabinet/membri": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "adauga": {
+        "x": 1250,
+        "y": 146,
+        "w": 158,
+        "h": 34
+      },
+      "rol-clinic": {
+        "x": 635,
+        "y": 231,
+        "w": 160,
+        "h": 34
+      },
+      "admin": {
+        "x": 1031,
+        "y": 196,
+        "w": 167,
+        "h": 25
+      },
+      "tabel": {
+        "x": 240,
+        "y": 196,
+        "w": 1168,
+        "h": 245
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "configurare-cabinet/organizatie": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "sigla": {
+        "x": 240,
+        "y": 146,
+        "w": 64,
+        "h": 64
+      },
+      "nume": {
+        "x": 240,
+        "y": 250,
+        "w": 672,
+        "h": 46
+      },
+      "salveaza": {
+        "x": 240,
+        "y": 656,
+        "w": 95,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "configurare-cabinet/stergere-cont": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "export": {
+        "x": 240,
+        "y": 630,
+        "w": 150,
+        "h": 34
+      },
+      "sterge": {
+        "x": 240,
+        "y": 825,
+        "w": 118,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "configurare-cabinet/tablete": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "sectiune": {
+        "x": 840,
+        "y": 612,
+        "w": 564,
+        "h": 257
+      },
+      "nume": {
+        "x": 865,
+        "y": 757,
+        "w": 368,
+        "h": 46
+      },
+      "inregistreaza": {
+        "x": 1245,
+        "y": 769,
+        "w": 134,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "configurare-cabinet/trimiterea-formularelor": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "sectiune": {
+        "x": 840,
+        "y": 445,
+        "w": 564,
+        "h": 679
+      },
+      "canale": {
+        "x": 865,
+        "y": 655,
+        "w": 251,
+        "h": 29
+      },
+      "expirare": {
+        "x": 865,
+        "y": 1053,
+        "w": 256,
+        "h": 46
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "consultatia/buton-incepe": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "buton-incepe": {
+        "x": 1236,
+        "y": 153,
+        "w": 172,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "consultatia/dialog-incepe": {
+    "width": 594,
+    "height": 320,
+    "targets": {
+      "dialog": {
+        "x": 24,
+        "y": 24,
+        "w": 545,
+        "h": 272
+      },
+      "tip-vizita": {
+        "x": 49,
+        "y": 167,
+        "w": 495,
+        "h": 46
+      },
+      "buton-porneste-captura": {
+        "x": 359,
+        "y": 225,
+        "w": 185,
+        "h": 46
+      },
+      "buton-fara-inregistrare": {
+        "x": 49,
+        "y": 225,
+        "w": 302,
+        "h": 46
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "consultatia/manuala": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "titlu-nota-manuala": {
+        "x": 240,
+        "y": 357,
+        "w": 1168,
+        "h": 16
+      },
+      "buton-salveaza-nota": {
+        "x": 240,
+        "y": 2110,
+        "w": 158,
+        "h": 46
+      },
+      "buton-renunta": {
+        "x": 240,
+        "y": 2168,
+        "w": 203,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "consultatia/schita": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "progres": {
+        "x": 240,
+        "y": 309,
+        "w": 626,
+        "h": 16
+      },
+      "buton-confirma-camp": {
+        "x": 259,
+        "y": 540,
+        "w": 157,
+        "h": 34
+      },
+      "buton-editeaza-camp": {
+        "x": 424,
+        "y": 540,
+        "w": 126,
+        "h": 34
+      },
+      "buton-respinge-camp": {
+        "x": 558,
+        "y": 540,
+        "w": 126,
+        "h": 34
+      },
+      "transcriere": {
+        "x": 833,
+        "y": 410,
+        "w": 574,
+        "h": 41
+      },
+      "buton-confirma-nota": {
+        "x": 1274,
+        "y": 300,
+        "w": 134,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "consultatia/semnare": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "mesaj-nerezolvate": {
+        "x": 240,
+        "y": 350,
+        "w": 1168,
+        "h": 43
+      },
+      "buton-confirma-nota": {
+        "x": 1274,
+        "y": 300,
+        "w": 134,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "documente/buton-emite": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "tab-istoric": {
+        "x": 566,
+        "y": 149,
+        "w": 116,
+        "h": 42
+      },
+      "buton-emite": {
+        "x": 1266,
+        "y": 317,
+        "w": 142,
+        "h": 34
+      },
+      "alerta-alergii": {
+        "x": 240,
+        "y": 215,
+        "w": 1168,
+        "h": 78
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "documente/dialog-emite": {
+    "width": 560,
+    "height": 500,
+    "targets": {
+      "dialog": {
+        "x": 24,
+        "y": 24,
+        "w": 512,
+        "h": 452
+      },
+      "tip-document": {
+        "x": 49,
+        "y": 167,
+        "w": 462,
+        "h": 46
+      },
+      "intrebare": {
+        "x": 49,
+        "y": 253,
+        "w": 462,
+        "h": 96
+      },
+      "buton-genereaza": {
+        "x": 388,
+        "y": 405,
+        "w": 123,
+        "h": 46
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "documente/text-document": {
+    "width": 560,
+    "height": 616,
+    "targets": {
+      "dialog": {
+        "x": 24,
+        "y": 24,
+        "w": 512,
+        "h": 568
+      },
+      "text-document": {
+        "x": 49,
+        "y": 167,
+        "w": 462,
+        "h": 338
+      },
+      "buton-emite-documentul": {
+        "x": 326,
+        "y": 521,
+        "w": 185,
+        "h": 46
+      },
+      "buton-inapoi": {
+        "x": 49,
+        "y": 527,
+        "w": 80,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "documente/trimitere-text": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "text-scrisoare": {
+        "x": 265,
+        "y": 516,
+        "w": 1118,
+        "h": 266
+      },
+      "buton-confirm-scrisoarea": {
+        "x": 265,
+        "y": 794,
+        "w": 203,
+        "h": 46
+      },
+      "buton-renunta": {
+        "x": 476,
+        "y": 794,
+        "w": 105,
+        "h": 46
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "formulare/arhivare": {
+    "width": 560,
+    "height": 258,
+    "targets": {
+      "dialog": {
+        "x": 24,
+        "y": 24,
+        "w": 512,
+        "h": 210
+      },
+      "buton-arhiveaza": {
+        "x": 388,
+        "y": 163,
+        "w": 123,
+        "h": 46
+      },
+      "buton-renunta": {
+        "x": 276,
+        "y": 163,
+        "w": 105,
+        "h": 46
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "formulare/constructor": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "buton-adauga-sectiune": {
+        "x": 1131,
+        "y": 91,
+        "w": 173,
+        "h": 34
+      },
+      "paleta": {
+        "x": 1168,
+        "y": 141,
+        "w": 240,
+        "h": 743
+      },
+      "sectiuni": {
+        "x": 240,
+        "y": 201,
+        "w": 408,
+        "h": 439
+      },
+      "tab-proprietati": {
+        "x": 704,
+        "y": 142,
+        "w": 92,
+        "h": 42
+      },
+      "tab-previzualizare": {
+        "x": 820,
+        "y": 142,
+        "w": 116,
+        "h": 42
+      },
+      "buton-publica": {
+        "x": 1320,
+        "y": 91,
+        "w": 88,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "formulare/formular-nou": {
+    "width": 560,
+    "height": 418,
+    "targets": {
+      "punct-de-pornire": {
+        "x": 49,
+        "y": 187,
+        "w": 290,
+        "h": 34
+      },
+      "din-sablon": {
+        "x": 105,
+        "y": 188,
+        "w": 109,
+        "h": 32
+      },
+      "sablon": {
+        "x": 49,
+        "y": 261,
+        "w": 462,
+        "h": 46
+      },
+      "buton-creeaza": {
+        "x": 308,
+        "y": 323,
+        "w": 203,
+        "h": 46
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "formulare/publicare": {
+    "width": 560,
+    "height": 266,
+    "targets": {
+      "dialog": {
+        "x": 24,
+        "y": 24,
+        "w": 512,
+        "h": 218
+      },
+      "buton-publica-versiunea": {
+        "x": 400,
+        "y": 183,
+        "w": 111,
+        "h": 34
+      },
+      "buton-anuleaza": {
+        "x": 297,
+        "y": 183,
+        "w": 95,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "formulare/trimitere": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "card": {
+        "x": 865,
+        "y": 470,
+        "w": 514,
+        "h": 16
+      },
+      "comutator-chestionar": {
+        "x": 1343,
+        "y": 771,
+        "w": 36,
+        "h": 20
+      },
+      "canal-whatsapp": {
+        "x": 865,
+        "y": 876,
+        "w": 95,
+        "h": 46
+      },
+      "expirare": {
+        "x": 865,
+        "y": 1053,
+        "w": 256,
+        "h": 46
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "pacienti/documente": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "tab-documente": {
+        "x": 706,
+        "y": 149,
+        "w": 77,
+        "h": 42
+      },
+      "lista-documente": {
+        "x": 240,
+        "y": 215,
+        "w": 1168,
+        "h": 82
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "pacienti/fisa-medicala": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "tab-fisa": {
+        "x": 240,
+        "y": 149,
+        "w": 108,
+        "h": 42
+      },
+      "sectiune-identificare": {
+        "x": 240,
+        "y": 215,
+        "w": 1168,
+        "h": 16
+      },
+      "sectiune-alergii": {
+        "x": 240,
+        "y": 479,
+        "w": 1168,
+        "h": 16
+      },
+      "sectiune-antecedente": {
+        "x": 240,
+        "y": 581,
+        "w": 1168,
+        "h": 16
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "pacienti/lista": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "cautare": {
+        "x": 240,
+        "y": 144,
+        "w": 991,
+        "h": 46
+      },
+      "buton-pacient-nou": {
+        "x": 1243,
+        "y": 144,
+        "w": 165,
+        "h": 46
+      },
+      "primul-pacient": {
+        "x": 241,
+        "y": 247,
+        "w": 1166,
+        "h": 37
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "pacienti/medicatie": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "cautare": {
+        "x": 240,
+        "y": 156,
+        "w": 448,
+        "h": 36
+      },
+      "primul-rezultat": {
+        "x": 240,
+        "y": 204,
+        "w": 1168,
+        "h": 98
+      },
+      "link-rcp": {
+        "x": 253,
+        "y": 267,
+        "w": 529,
+        "h": 20
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "pacienti/pacient-nou": {
+    "width": 560,
+    "height": 566,
+    "targets": {
+      "dialog": {
+        "x": 24,
+        "y": 24,
+        "w": 512,
+        "h": 518
+      },
+      "camp-prenume": {
+        "x": 49,
+        "y": 167,
+        "w": 225,
+        "h": 46
+      },
+      "buton-inregistreaza": {
+        "x": 263,
+        "y": 471,
+        "w": 248,
+        "h": 46
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "primii-pasi/autentificare": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "google": {
+        "x": 553,
+        "y": 393,
+        "w": 334,
+        "h": 46
+      },
+      "email": {
+        "x": 553,
+        "y": 511,
+        "w": 334,
+        "h": 46
+      },
+      "continua-email": {
+        "x": 553,
+        "y": 581,
+        "w": 334,
+        "h": 62
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "primii-pasi/azi": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "programari": {
+        "x": 240,
+        "y": 88,
+        "w": 704,
+        "h": 16
+      },
+      "coada": {
+        "x": 264,
+        "y": 1064,
+        "w": 154,
+        "h": 16
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "primii-pasi/notificari": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "clopotel": {
+        "x": 1192,
+        "y": 10,
+        "w": 36,
+        "h": 36
+      },
+      "lista": {
+        "x": 240,
+        "y": 109,
+        "w": 704,
+        "h": 32
+      },
+      "buton-inchide": {
+        "x": 839,
+        "y": 393,
+        "w": 88,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "primii-pasi/preferinte": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "tema": {
+        "x": 240,
+        "y": 170,
+        "w": 98,
+        "h": 34
+      },
+      "limba": {
+        "x": 240,
+        "y": 244,
+        "w": 97,
+        "h": 34
+      },
+      "sfaturi": {
+        "x": 240,
+        "y": 319,
+        "w": 60,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "primii-pasi/profil": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "fotografie": {
+        "x": 240,
+        "y": 146,
+        "w": 64,
+        "h": 64
+      },
+      "prenume": {
+        "x": 240,
+        "y": 250,
+        "w": 576,
+        "h": 46
+      },
+      "parafa": {
+        "x": 240,
+        "y": 689,
+        "w": 576,
+        "h": 46
+      },
+      "deconectare": {
+        "x": 1266,
+        "y": 84,
+        "w": 142,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
   "programari/anulare": {
     "width": 624,
     "height": 600,
@@ -225,6 +1191,90 @@ export const SHOTS: Record<string, Shot> = {
         "y": 508,
         "w": 114,
         "h": 32
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "rapoarte/activitate": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "perioada": {
+        "x": 258,
+        "y": 230,
+        "w": 70,
+        "h": 32
+      },
+      "medic": {
+        "x": 610,
+        "y": 237,
+        "w": 92,
+        "h": 16
+      },
+      "taburi": {
+        "x": 240,
+        "y": 304,
+        "w": 1088,
+        "h": 42
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "rapoarte/export": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "tab-export": {
+        "x": 536,
+        "y": 304,
+        "w": 54,
+        "h": 42
+      },
+      "programari": {
+        "x": 240,
+        "y": 442,
+        "w": 148,
+        "h": 30
+      },
+      "lista": {
+        "x": 240,
+        "y": 346,
+        "w": 1088,
+        "h": 372
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "rapoarte/tendinte": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "programari": {
+        "x": 265,
+        "y": 222,
+        "w": 782,
+        "h": 16
+      },
+      "venituri": {
+        "x": 265,
+        "y": 477,
+        "w": 782,
+        "h": 16
+      },
+      "ore": {
+        "x": 265,
+        "y": 639,
+        "w": 782,
+        "h": 16
       }
     },
     "themes": [

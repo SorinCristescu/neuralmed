@@ -14,11 +14,9 @@ export const PRIMII_PASI: ShotDef[] = [
     id: "primii-pasi/autentificare",
     persona: "medic",
     route: "/sign-in",
-    // The sign-in page redirects a signed-in visitor to /dashboard: drop the
-    // persona's session for this capture only.
+    // The sign-in page redirects a signed-in visitor: captured signed out.
+    signedOut: true,
     setup: async (page) => {
-      await page.context().clearCookies();
-      await page.goto("/sign-in");
       await page.getByRole("button", { name: "Continuă cu email" }).waitFor();
     },
     planned: true,

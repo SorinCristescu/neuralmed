@@ -67,12 +67,12 @@ function selectorFor(target: string): string {
 async function contextFor(browser: Browser, def: ShotDef, theme: "light" | "dark") {
   const session = sessionFor(def.persona);
   const file = authFile(session);
-  if (!existsSync(file)) {
+  if (!def.signedOut && !existsSync(file)) {
     throw new Error(`Lipsește autentificarea „${session}”. Rulați: npm run docs:auth ${session}`);
   }
   const viewport = def.viewport ?? DEFAULT_VIEWPORT;
   const context = await browser.newContext({
-    storageState: file,
+    storageState: def.signedOut ? undefined : file,
     viewport,
     deviceScaleFactor: 2,
     reducedMotion: "reduce",
@@ -116,12 +116,13 @@ export async function captureShot(
   const { context, viewport } = await contextFor(browser, def, theme);
   try {
     const page = await context.newPage();
+    page.setDefaultTimeout(15_000);
     if (FROZEN_TIME) await page.clock.setFixedTime(new Date(FROZEN_TIME));
     const response = await page.goto(APP_URL + def.route, { waitUntil: "domcontentloaded" });
     if (!response || response.status() >= 400) {
       throw new FlowError(def.id, `pagina ${def.route} a răspuns ${response?.status() ?? "fără răspuns"}`);
     }
-    if (new URL(page.url()).pathname.startsWith("/sign-in")) {
+    if (!def.signedOut && new URL(page.url()).pathname.startsWith("/sign-in")) {
       const session = sessionFor(def.persona);
       throw new Error(`Autentificarea „${session}” a expirat. Rulați: npm run docs:auth ${session}`);
     }
