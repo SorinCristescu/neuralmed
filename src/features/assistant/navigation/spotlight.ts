@@ -3,8 +3,8 @@
 // on the live page, and placing the popover beside it.
 
 export type TourStep = {
-  /** The data-doc anchor the step points at. */
-  target: string;
+  /** The data-doc anchor the step points at; none: a step said in words only. */
+  target?: string;
   /** What to do, shown (and spoken) for the step. */
   text: string;
   /** In-app path to open first, when the step lives on another screen. */

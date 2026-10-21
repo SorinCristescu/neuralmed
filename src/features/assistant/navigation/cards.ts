@@ -29,7 +29,9 @@ export function lastTour(cards: AssistantCard[]): Tour | null {
     if (card.tool !== "showHelpTour" || d?.kind !== "tour" || !Array.isArray(d.steps)) continue;
     const steps = d.steps.filter(
       (s): s is Tour["steps"][number] =>
-        typeof s?.target === "string" && typeof s?.text === "string" && (s.href === undefined || isInAppPath(s.href)),
+        (s?.target === undefined || typeof s.target === "string") &&
+        typeof s?.text === "string" &&
+        (s.href === undefined || isInAppPath(s.href)),
     );
     if (steps.length === 0) continue;
     return {

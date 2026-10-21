@@ -55,7 +55,7 @@ export function Spotlight({
   const router = useRouter();
   const reducedMotion = useReducedMotion();
   const [index, setIndex] = React.useState(0);
-  const [state, setState] = React.useState<{ index: number; status: "seeking" | "found" | "missing" }>({
+  const [state, setState] = React.useState<{ index: number; status: "seeking" | "found" | "missing" | "text" }>({
     index: 0,
     status: "seeking",
   });
@@ -65,7 +65,7 @@ export function Spotlight({
   const popoverRef = React.useRef<HTMLDivElement | null>(null);
 
   const step = tour.steps[index];
-  const status = state.index === index ? state.status : "seeking";
+  const status = !step?.target ? "text" : state.index === index ? state.status : "seeking";
   const last = index === tour.steps.length - 1;
 
   const measure = React.useCallback(() => {
@@ -84,6 +84,7 @@ export function Spotlight({
       router.push(step.href);
     }
     onStep?.(index, step);
+    if (!step.target) return measure();
     void waitForTarget(step.target, seekTimeoutMs).then((el) => {
       if (!live) return;
       targetRef.current = el;

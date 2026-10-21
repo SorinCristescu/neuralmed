@@ -8,6 +8,8 @@ import { readDocs } from "./content";
 import { COVERAGE_IGNORE } from "./coverage-ignore";
 import { imagePath, readRegistry, ROOT } from "./engine";
 import { SHOTS } from "./shots";
+import { collectWalkthroughs, renderWalkthroughs, WALKTHROUGHS_FILE } from "./walkthroughs";
+import { resolveScreen } from "../../src/features/assistant/navigation/screens";
 
 // npm run docs:lint — fast, static, no browser. Blocking in CI on every PR.
 //
@@ -143,6 +145,34 @@ for (const shot of SHOTS) {
     const anchor = target.slice(9);
     if (!appSource.includes(`data-doc="${anchor}"`)) {
       errors.push(`captura „${shot.id}”, ținta „${name}”: data-doc="${anchor}" nu mai există în src/`);
+    }
+  }
+}
+
+// 3b. guided tours (<Pasi ecran> / <Pas tinta>): the generated file is
+// current, every screen is a registry screen, every target an anchor in src.
+const walkthroughs = collectWalkthroughs();
+if (!existsSync(WALKTHROUGHS_FILE) || readFileSync(WALKTHROUGHS_FILE, "utf8") !== renderWalkthroughs(walkthroughs)) {
+  errors.push("src/lib/docs/walkthroughs.generated.ts nu corespunde paginilor — rulați npm run docs:walkthroughs");
+}
+// Anchors written as templates (data-doc={`tab-${value}`}) cover every
+// target with that prefix.
+const anchorPrefixes = [...appSource.matchAll(/data-doc=\{`([a-z0-9-]+)\$\{/g)].map((m) => m[1]);
+const anchorExists = (t: string) =>
+  appSource.includes(`data-doc="${t}"`) ||
+  new RegExp(`data-doc=\\{[^}\\n]*"${t}"`).test(appSource) ||
+  anchorPrefixes.some((p) => t.startsWith(p));
+const owner = { isAdmin: true, clinicalRole: "physician" as const };
+for (const [slug, page] of Object.entries(walkthroughs)) {
+  for (const w of page.walkthroughs) {
+    if (w.screen) {
+      const r = resolveScreen(owner, w.screen, w.tab ? { tab: w.tab } : {});
+      if (!r.ok) errors.push(`${slug}: <Pasi ecran="${w.screen}"${w.tab ? ` tab="${w.tab}"` : ""}> — ${r.error}`);
+    }
+    for (const step of w.steps) {
+      if (step.target && !anchorExists(step.target)) {
+        errors.push(`${slug}: pasul „${step.title}” arată ținta „${step.target}”, dar data-doc="${step.target}" nu există în src/`);
+      }
     }
   }
 }

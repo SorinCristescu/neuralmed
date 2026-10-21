@@ -15,11 +15,14 @@ import { Tab, Taburi } from "./Taburi";
 // labels, flat, no radius, borders over shadows — so the docs read as part of
 // the app. Component names are Romanian because the authors write Romanian.
 
-function Pasi({ children }: { children: React.ReactNode }) {
+// `ecran` / `tab` on Pasi and `tinta` on Pas make the steps a guided tour
+// for the assistant (src/lib/docs/walkthrough.ts); the page itself draws the
+// steps the same either way.
+function Pasi({ children }: { children: React.ReactNode; ecran?: string; tab?: string }) {
   return <ol className="nm-docs-steps not-prose my-6 grid gap-6">{children}</ol>;
 }
 
-function Pas({ titlu, children }: { titlu: string; children?: React.ReactNode }) {
+function Pas({ titlu, children }: { titlu: string; tinta?: string; children?: React.ReactNode }) {
   return (
     <li className="nm-docs-step relative grid gap-2 pl-11">
       <p className="font-sans text-base font-semibold leading-7 text-foreground">{titlu}</p>

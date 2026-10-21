@@ -54,6 +54,12 @@ describe("Spotlight", () => {
     expect(screen.getByRole("dialog").textContent).toContain("Pasul 1 din 2");
   });
 
+  it("says a step without a target in words, without searching", () => {
+    render(<Spotlight tour={{ title: "T", steps: [{ text: "Completați datele." }] }} onClose={vi.fn()} />);
+    expect(screen.getByText("Completați datele.")).toBeTruthy();
+    expect(screen.queryByText(/Caut pe ecran|Nu găsesc/)).toBeNull();
+  });
+
   it("closes on Esc and on Gata", async () => {
     const onClose = vi.fn();
     render(<Spotlight tour={{ ...tour, steps: [tour.steps[0]] }} onClose={onClose} />);
