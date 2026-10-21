@@ -1,0 +1,114 @@
+---
+title: Automatizări
+description: Fluxuri de lucru care rulează singure, pe date ale platformei, construite din pași legați pe un canvas.
+routes: ["/platform/automations", "/platform/automations/[id]", "/platform/automations/runs/[runId]"]
+---
+
+Aflați cum construiți un workflow, cum îl porniți și cum urmăriți ce a făcut.
+
+## Pentru cine
+
+Super-admin.
+
+<Nota tip="info">
+Automatizările lucrează doar cu date ale platformei (cereri de demo, abonați, Listă cold, cabinete). Datele pacienților nu sunt accesibile. O **rulare de test** nu trimite nimic și nu modifică nimic: doar arată ce s-ar întâmpla.
+</Nota>
+
+## Cum arată un workflow
+
+Un workflow este un șir de **pași** legați între ei. Primul pas îl pornește:
+
+- **Pornire manuală**: îl porniți cu <Buton>Rulează acum</Buton>.
+- **Programare**: la o oră fixă, zilnic sau săptămânal (ora României).
+- **Eveniment**: când se întâmplă ceva pe platformă, de exemplu o cerere de demo nouă, o abonare la newsletter, o plată eșuată sau un cabinet nou.
+- **Webhook**: când alt sistem apelează adresa workflow-ului.
+
+Pașii următori citesc date (**Caută în baza de date**), le filtrează și le împart (**Filtru**, **Dacă / Altfel**, **Comutator**), așteaptă (**Așteaptă**, **Aprobare**) și trimit (**Trimite e-mail**, **Notifică echipa**, **Mesaj Slack**, **Cerere HTTP**, **Trimite acces demo**) sau scriu (**Actualizează în baza de date**, **Adaugă în baza de date**).
+
+## Pași: un workflow nou
+
+<Pasi>
+  <Pas titlu="Creați-l">
+    Apăsați <Buton>Workflow nou</Buton>, dați-i un nume și apăsați <Buton>Creează și deschide editorul</Buton>.
+  </Pas>
+  <Pas titlu="Adăugați pașii">
+    Trageți pașii din stânga pe canvas. Legați ieșirea unui pas (dreapta) de intrarea următorului (stânga).
+  </Pas>
+  <Pas titlu="Completați setările">
+    Apăsați pe un pas. În panoul din dreapta completați setările. În câmpurile cu `{{ }}` puteți folosi datele pasului anterior, de exemplu `{{ $json.email }}`.
+  </Pas>
+  <Pas titlu="Testați">
+    Apăsați <Buton secundar>Rulează test</Buton>. Fiecare pas arată ce a primit și ce a produs. Nimic nu pleacă în afara platformei.
+  </Pas>
+  <Pas titlu="Publicați">
+    Apăsați <Buton>Publică</Buton>. Workflow-ul devine **Activ** și pornește singur la declanșatorul ales.
+  </Pas>
+</Pasi>
+
+## Exemplul gata făcut
+
+**Cerere demo → link demo pe e-mail** rulează la fiecare cerere de demo nouă:
+
+1. **Cerere demo nouă** (Eveniment) pornește workflow-ul cu cererea primită.
+2. **Trimite linkul demo** emite accesul de 14 zile și îl trimite pe e-mail, cu aceleași reguli ca butonul din <Meniu>Baze de date</Meniu> → **Cereri demo**.
+3. **E-mailul a plecat?** (Dacă / Altfel) verifică dacă e-mailul a fost trimis.
+4. Echipa primește o notificare: **Anunță echipa** dacă a plecat, **Trimiteți linkul manual** dacă nu.
+
+Deschideți-l din lista **Workflow-uri** ca model pentru workflow-urile dumneavoastră.
+
+## Starea unui workflow
+
+- **Activ** (verde, cu punct care pulsează): pornește singur.
+- **Pe pauză** (portocaliu): nu pornește. Apăsați <Buton secundar>Activează</Buton> ca să-l reporniți.
+- **Ciornă** (gri): nepublicat încă.
+
+<Buton secundar>Pauză</Buton> oprește pornirile noi; rulările deja începute continuă.
+
+## Tab-urile
+
+- **Rulări**: fiecare rulare, cu starea și, la deschidere, fiecare pas cu intrarea, ieșirea și eroarea lui. O rulare în așteptare se poate anula.
+- **Aprobări**: rulările oprite la un pas **Aprobare**. Vedeți ce urmează să plece, puteți modifica mesajul, apoi apăsați <Buton>Aprobă</Buton> sau <Buton secundar>Respinge</Buton>. Fără răspuns până la expirare, rularea continuă pe ramura **respins**.
+- **Conexiuni**: cheile pentru **Cerere HTTP** (o cheie API trimisă ca antet) și **Mesaj Slack** (adresa unui webhook Slack). Se salvează criptat și nu mai pot fi afișate, doar folosite, testate, redenumite sau șterse.
+
+## E-mailuri către clienți
+
+Pasul **Trimite e-mail** are trei tipuri:
+
+- **Echipa platformei**: doar către colegi.
+- **Tranzacțional**: răspunsul la o cerere a cuiva, de exemplu confirmarea unei demonstrații.
+- **Marketing**: prospectare sau newsletter. Adresele dezabonate sunt sărite, iar fiecare e-mail are un link de **Dezabonare**.
+
+Pentru tranzacțional și marketing:
+
+- aceeași adresă primește cel mult un e-mail în intervalul ales (implicit 30 de zile);
+- fiecare workflow are un plafon zilnic, iar platforma unul total;
+- adresa de expeditor se alege dintr-o listă aprobată.
+
+Un e-mail sărit apare în rulare, cu motivul.
+
+## Ce se întâmplă după
+
+- Fiecare modificare, publicare, rulare, aprobare și conexiune este înregistrată în jurnalul de audit.
+- Pașii care scriu în baza de date trec prin aceleași reguli ca paginile platformei: un cabinet din registrul de opt-out nu poate fi trecut în **Contactat**, iar o cerere de demo confirmată prelungește accesul demo.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Workflow-ul publicat nu a pornit.">
+    Verificați că starea este **Activ**. La un **Eveniment**, workflow-ul pornește doar pentru evenimentele de după publicare.
+  </Intrebare>
+  <Intrebare intrebare="Rularea de test nu a trimis e-mailul.">
+    Așa este gândită: o rulare de test doar simulează trimiterile. Publicați workflow-ul și porniți o rulare reală.
+  </Intrebare>
+  <Intrebare intrebare="Un e-mail a fost sărit.">
+    Deschideți rularea și pasul **Trimite e-mail**: motivul apare la element (dezabonat, trimis deja recent sau plafon zilnic atins).
+  </Intrebare>
+  <Intrebare intrebare="Nu pot șterge un workflow.">
+    Are o rulare în curs sau în așteptare. Anulați-o din **Rulări**, apoi ștergeți workflow-ul.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Baze de date](/documentatie/platforma/baze-de-date)
+- [Campanii](/documentatie/platforma/campanii)
