@@ -61,6 +61,12 @@ export type ConversationState = {
   // cannot know the stagedId when the "da" arrives, so it re-stages and
   // re-asks forever (live call, 2026-07-28). null summary = none pending.
   pendingStaged?: { id: string; summary: string; at: string } | null;
+  // Actions committed in THIS call (newest last, at most 5). The model only
+  // sees text history, never an earlier turn's tool calls, so without this a
+  // booking committed on the patient's "da" (by code, no commit_action in
+  // the model's view) looks like an unbacked claim and the model "corrects"
+  // itself: "nu am făcut încă nicio programare" (lab, 2026-10-21).
+  committed?: { summary: string; at: string }[];
   // Voice: a live transfer to a person is under way (transfer_to_human). The
   // whisper and the Dial-result webhooks read it by CallSid's thread.
   pendingTransfer?: { to: string; summary: string; at: string } | null;
@@ -128,6 +134,34 @@ export async function setPendingStaged(
         update tier2.conversations
         set state = jsonb_set(coalesce(state, '{}'::jsonb),
                               '{pendingStaged}', ${value}::jsonb)
+        where id = ${conversationId} and practice_id = ${practiceId}
+      `),
+  );
+}
+
+/** A staged action was committed: nothing is pending, and the model is told it is done. */
+export async function recordCommitted(
+  practiceId: string,
+  conversationId: string,
+  summary: string,
+): Promise<void> {
+  const entry = JSON.stringify([{ summary, at: new Date().toISOString() }]);
+  await runWithAuditedSystemContext(
+    practiceId,
+    { action: "conversation.write", resourceTable: "tier2.conversations" },
+    (tx) =>
+      tx.execute(sql`
+        update tier2.conversations
+        set state = jsonb_set(
+              jsonb_set(coalesce(state, '{}'::jsonb), '{pendingStaged}', 'null'::jsonb),
+              '{committed}',
+              (select coalesce(jsonb_agg(e order by n), '[]'::jsonb) from (
+                 select e, n from jsonb_array_elements(
+                   coalesce(state->'committed', '[]'::jsonb) || ${entry}::jsonb
+                 ) with ordinality as t(e, n)
+                 order by n desc limit 5
+               ) last5)
+            )
         where id = ${conversationId} and practice_id = ${practiceId}
       `),
   );

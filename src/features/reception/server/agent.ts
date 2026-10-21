@@ -7,6 +7,7 @@ import { z } from "zod";
 import {
   appendAgentMessage,
   loadConversation,
+  recordCommitted,
   setPendingStaged,
   type ConversationMessage,
 } from "@/features/reception/server/conversation";
@@ -1130,7 +1131,11 @@ export async function handleConfirmationReply(input: {
     result,
     ms: Date.now() - commitStarted,
   });
-  await setPendingStaged(input.practiceId, input.conversationId, null);
+  if (result.ok) {
+    await recordCommitted(input.practiceId, input.conversationId, result.summary);
+  } else {
+    await setPendingStaged(input.practiceId, input.conversationId, null);
+  }
   if (!result.ok) {
     // Expired or already used — say so honestly; the next model turn will
     // re-stage from scratch with the pending context gone.
@@ -1177,7 +1182,15 @@ export function confirmedReply(summary: string, opts: { whatsappSent: boolean })
     .trim()
     .replace(/[.\s]+$/u, "");
   const whatsapp = opts.whatsappSent ? " Veți primi și o confirmare pe WhatsApp." : "";
-  return `Confirmat. ${what}.${whatsapp} Vă mai pot ajuta cu ceva?`;
+  // Say what was DONE, in the past tense, not the read-back again.
+  const done = what.startsWith("Deci: ")
+    ? `Gata, v-am programat: ${what.slice("Deci: ".length)}`
+    : what.startsWith("Mut ")
+      ? `Gata, am mutat ${what.slice("Mut ".length)}`
+      : what.startsWith("Anulez ")
+        ? `Gata, am anulat ${what.slice("Anulez ".length)}`
+        : `Gata. ${what}`;
+  return `${done}.${whatsapp} Vă mai pot ajuta cu ceva?`;
 }
 
 // Out-of-hours awareness (G11): "open" = some physician has an availability
@@ -1212,6 +1225,17 @@ export function receptionToolCatalog(): { name: string; description: string }[] 
 }
 
 /**
+ * Actions committed earlier in this call. A clear "da" commits in code
+ * (handleConfirmationReply), so the model's history shows "Gata…" with no
+ * commit_action behind it; P10 then made it deny the booking. This block is
+ * the proof it needs.
+ */
+export function committedBlock(summaries: string[]): string {
+  const lines = summaries.map((s) => `- ${s.replace(/\s*(Confirmați|Sunteți sigur)\?$/u, "").trim()}`);
+  return `ACȚIUNI DEJA FINALIZATE ÎN ACEST APEL (commit_action a întors ok:true — sistemul le confirmă singur când pacientul spune „da”, de aceea apelul nu apare în istoric):\n${lines.join("\n")}\nSunt făcute și reale. Nu spune că nu s-au făcut, nu le pregăti din nou și nu cere iar confirmarea. Programările corespunzătoare din lista pacientului sunt cele făcute acum.`;
+}
+
+/**
  * The exact system prompt the model gets for one turn: the reception prompt
  * filled with this practice's visit types, physicians, the caller's identity
  * and upcoming appointments, opening hours, then the channel addendum and any
@@ -1223,6 +1247,8 @@ export async function buildAgentSystemPrompt(args: {
   patientPhone: string;
   systemExtra?: string;
   pending: { id: string; summary: string } | null;
+  /** Read-back summaries of actions already committed in this call. */
+  committed?: string[];
   /** Configurare recepție: an edited reception template. */
   template?: string;
 }): Promise<string> {
@@ -1253,6 +1279,9 @@ export async function buildAgentSystemPrompt(args: {
     openNow,
   }, args.template);
   let system = args.systemExtra ? `${base}\n\n${args.systemExtra}` : base;
+  if (args.committed?.length) {
+    system += `\n\n${committedBlock(args.committed)}`;
+  }
   const pending = args.pending;
   if (pending) {
     // The stage → confirm → commit gate spans turns and tool results do not
@@ -1315,6 +1344,7 @@ export async function runReceptionAgent(
     patientPhone: conversation.patientPhone,
     systemExtra: deps.systemExtra,
     pending: conversation.state.pendingStaged ?? null,
+    committed: (conversation.state.committed ?? []).map((c) => c.summary),
     template: deps.config?.basePrompt,
   });
   const history = toModelMessages(conversation.messages);
@@ -1368,7 +1398,10 @@ export async function runReceptionAgent(
   // re-staging next turn, which is the old behaviour, not a new break.
   try {
     if (turnMutated) {
-      await setPendingStaged(input.practiceId, input.conversationId, null);
+      // The model committed the action that was pending (P10).
+      const done = conversation.state.pendingStaged?.summary ?? turnStaged?.summary;
+      if (done) await recordCommitted(input.practiceId, input.conversationId, done);
+      else await setPendingStaged(input.practiceId, input.conversationId, null);
     } else if (turnStaged) {
       await setPendingStaged(input.practiceId, input.conversationId, turnStaged);
     }

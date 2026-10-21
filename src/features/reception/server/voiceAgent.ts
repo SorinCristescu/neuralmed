@@ -78,7 +78,7 @@ export async function openVoiceCall(
   // handoff used to freeze the caller's number for good).
   const resetState = deps.resume
     ? sql`'{"pendingTransfer": null}'::jsonb`
-    : sql`'{"transparencySent": true, "botFrozen": false, "failedTurns": 0, "pendingStaged": null, "pendingTransfer": null}'::jsonb`;
+    : sql`'{"transparencySent": true, "botFrozen": false, "failedTurns": 0, "pendingStaged": null, "pendingTransfer": null, "committed": []}'::jsonb`;
   const openingMsg = sql`jsonb_build_array(jsonb_build_object(
     'role', 'agent', 'body', ${opening}::text, 'ts', now()
   ))`;

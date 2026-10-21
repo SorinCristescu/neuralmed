@@ -19,7 +19,7 @@ vi.mock("@/lib/demo/mode", async (orig) => ({
 
 import { pickDemoCabinet } from "@/features/demo/server/callerRouting";
 import { prospectMeta } from "@/features/demo/server/access";
-import { confirmedReply } from "@/features/reception/server/agent";
+import { committedBlock, confirmedReply } from "@/features/reception/server/agent";
 import { demoVoiceDailyCalls } from "@/lib/demo/voiceCap";
 import { DEMO_UNKNOWN_CALLER_RO } from "@/lib/messaging/voice";
 import { POST } from "@/app/api/webhooks/twilio/voice/route";
@@ -68,19 +68,34 @@ describe("demoVoiceDailyCalls", () => {
   });
 });
 
+describe("committedBlock", () => {
+  it("tells the model a code-committed action is real, without the question", () => {
+    const block = committedBlock(["Deci: Ion Pop, consultație, cu Dr. Ionescu, luni la 14:00. Confirmați?"]);
+    expect(block).toContain("- Deci: Ion Pop, consultație, cu Dr. Ionescu, luni la 14:00");
+    expect(block).not.toContain("Confirmați?");
+    expect(block).toMatch(/Nu spune că nu s-au făcut/);
+  });
+});
+
 describe("confirmedReply", () => {
+  it("says a reschedule was done in the past tense", () => {
+    expect(confirmedReply("Mut programarea de la luni la marți. Confirmați?", { whatsappSent: false })).toBe(
+      "Gata, am mutat programarea de la luni la marți. Vă mai pot ajuta cu ceva?",
+    );
+  });
+
   const summary = "Deci: Ion Pop, consultație, cu Dr. Ionescu, marți la 09:30. Confirmați?";
 
   it("promises WhatsApp only when a confirmation was actually sent", () => {
     expect(confirmedReply(summary, { whatsappSent: true })).toBe(
-      "Confirmat. Deci: Ion Pop, consultație, cu Dr. Ionescu, marți la 09:30. Veți primi și o confirmare pe WhatsApp. Vă mai pot ajuta cu ceva?",
+      "Gata, v-am programat: Ion Pop, consultație, cu Dr. Ionescu, marți la 09:30. Veți primi și o confirmare pe WhatsApp. Vă mai pot ajuta cu ceva?",
     );
   });
 
   it("makes no WhatsApp promise when nothing was sent (demo, cancellation, no sender)", () => {
     expect(confirmedReply(summary, { whatsappSent: false })).not.toContain("WhatsApp");
     expect(confirmedReply("Anulez programarea. Sunteți sigur?", { whatsappSent: false })).toBe(
-      "Confirmat. Anulez programarea. Vă mai pot ajuta cu ceva?",
+      "Gata, am anulat programarea. Vă mai pot ajuta cu ceva?",
     );
   });
 });
