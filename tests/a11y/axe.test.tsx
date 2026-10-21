@@ -32,6 +32,8 @@ import {
   ScreenshotPlaceholder,
   StepFlow,
 } from "@/components/features/marketing/primitives";
+import { LegalPage } from "@/components/features/marketing/pages/legal";
+import { LEGAL_DOCS } from "@/components/features/marketing/legal-content";
 
 // TASK-079 (WCAG 2.1 AA) — the axe-core CI check. Renders representative
 // interactive surfaces under jsdom and fails on any WCAG-A/AA violation.
@@ -514,4 +516,15 @@ describe("axe: W8 merge log", () => {
     );
     await expectNoViolations(container);
   });
+
+  it.each(LEGAL_DOCS.map((d) => [d.slug, d] as const))("legal page %s (public site)", async (_slug, doc) => {
+    // The hero's reveal motion asks for reduced motion; jsdom has no matchMedia.
+    window.matchMedia ??= (() => ({ matches: true, addEventListener() {}, removeEventListener() {} })) as never;
+    const { container } = render(
+      <div id="nm-root" data-lang="ro">
+        <LegalPage doc={doc} />
+      </div>,
+    );
+    await expectNoViolations(container);
+  }, 30_000); // long pages: axe under jsdom takes ~10s on a cold run
 });

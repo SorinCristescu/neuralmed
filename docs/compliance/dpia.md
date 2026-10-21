@@ -52,7 +52,7 @@ identity, practice business data.
 | Risk | Mitigation (built) | Residual |
 |---|---|---|
 | Cross-tenant / cross-physician access | RLS ENABLE+FORCE on every tier2 table; role-shaped policies (clinical rows physician-scoped, "not even the owner-admin"); isolation test suite is CI-blocking | Low — structural |
-| PHI to a processor without safeguards | Redaction gate; zero-retention configs (Anthropic, Deepgram); EU processing; DPA register | Medium until zero-retention verified on live accounts (register checklist) |
+| PHI to a processor without safeguards | Redaction gate; zero-retention configs (Anthropic, ElevenLabs ZRM); EU processing; DPA register | Medium until zero-retention verified on live accounts (register checklist) |
 | Un-audited PHI access | Audit-first fail-closed write-through (`audit.access_log` before any PHI tx); INSERT-only audit role | Low |
 | AI output entering the record unreviewed | "No AI output saved without an explicit physician click" — per-field confirmation, per-line prescription confirmation, ICD-10 from nomenclature only | Low — HITL invariant |
 | Patient unaware of automation | Deterministic transparency line before any model turn; automated-drafted marking on outbound content | Low |

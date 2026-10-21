@@ -13,7 +13,10 @@ degraded path is available, communicate, recover.
    (`tags.ops` signals — see docs/runbooks/alerting.md).
 2. Is PHI at risk? (Data loss ≠ downtime. Supabase down = downtime; a bad
    deploy writing wrong rows = incident with data implications → stop
-   deploys, note the time window for a possible PITR.)
+   deploys, note the time window for a possible PITR.) If personal data
+   was lost, altered or exposed, it is also a breach: start
+   `docs/runbooks/data-breach.md` now, because the 48h/72h clocks run from
+   this moment.
 3. Communicate to affected practices ONLY if the practice-facing surface is
    down (see templates at the bottom).
 

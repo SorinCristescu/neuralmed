@@ -28,7 +28,9 @@ function ensureInit(): boolean {
         process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "https://eu.posthog.com",
       autocapture: false, // allowlist means allowlist — no DOM capture
       capture_pageview: false,
-      persistence: "localStorage",
+      // Nothing stored on the device: a localStorage/cookie id would need
+      // consent (Law 506/2004) and a cookie banner. See /confidentialitate.
+      persistence: "memory",
     });
     initialized = true;
   }

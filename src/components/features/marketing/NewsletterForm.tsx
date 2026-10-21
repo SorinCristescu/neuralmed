@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 
 import { useLandingLang } from "@/components/features/landing/lang-store";
 import { Bi } from "@/components/features/landing/primitives";
@@ -77,7 +78,10 @@ export function NewsletterForm() {
         <Bi
           ro="Noutăți despre produs, o dată pe lună. Te dezabonezi oricând, dintr-un click."
           en="Product news, once a month. Unsubscribe any time, with one click."
-        />
+        />{" "}
+        <Link href="/confidentialitate" className="underline underline-offset-4">
+          <Bi ro="Politica de confidențialitate" en="Privacy policy" />
+        </Link>
       </p>
     </form>
   );

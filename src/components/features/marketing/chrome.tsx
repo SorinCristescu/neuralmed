@@ -10,6 +10,7 @@ import { BrandLock } from "@/components/brand/brand-lock";
 import { useTheme, type Theme } from "@/components/theme-provider";
 import { setLandingLang, useLandingLang } from "@/components/features/landing/lang-store";
 import { ArrowLink, Bi } from "@/components/features/landing/primitives";
+import { LEGAL_LINKS } from "./legal-content";
 
 // Marketing chrome shared by every public page: fixed nav (desktop links +
 // mobile sheet), footer with the theme/language toggles. Active route gets
@@ -250,6 +251,14 @@ export function LandingFooter() {
               <Link href="/sign-in" className="text-white hover:underline">
                 <Bi ro="Autentificare" en="Sign in" />
               </Link>
+            </div>
+            <div className="flex flex-col gap-2.5">
+              <span className="text-(--lp-muted)">Legal</span>
+              {LEGAL_LINKS.map((l) => (
+                <Link key={l.href} href={l.href} className="text-white hover:underline">
+                  <Bi ro={l.ro} en={l.en} />
+                </Link>
+              ))}
             </div>
           </div>
         </div>

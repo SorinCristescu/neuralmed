@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { CalendarCheck, Mail, MessageCircle } from "lucide-react";
 
 import { DemoRequestForm } from "@/components/features/platform/DemoRequestForm";
@@ -112,7 +113,10 @@ export function ContactPage() {
                 <Bi
                   ro="Datele din formular sunt folosite exclusiv pentru a-ți trimite accesul la demo și pentru a programa demonstrația (interes legitim). Poți cere oricând ștergerea la office@neuralmed.io."
                   en="Form data is used solely to send you demo access and to schedule the demo (legitimate interest). You can request deletion any time at office@neuralmed.io."
-                />
+                />{" "}
+                <Link href="/confidentialitate" className="underline underline-offset-4">
+                  <Bi ro="Politica de confidențialitate" en="Privacy policy" />
+                </Link>
               </p>
             </div>
           </aside>

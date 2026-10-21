@@ -12,9 +12,8 @@
 | Vercel | App hosting | All request traffic incl. PHI in transit through server functions | Yes (transit) | EU function regions preferred; no PHI at rest. |
 | Clerk | Auth & orgs | Staff identity (names, emails), patient portal identities (email/phone) | Identity only, no clinical | Patient portal accounts added in Phase 4 (TASK-059). |
 | Anthropic | LLM API | (a) redacted transcripts (extraction, summaries); (b) patient-authored reception messages; (c) ⚠️ **Phase 9: treating-physician-own-patient clinical context, un-redacted** — per `docs/decisions/assistant-phi-and-persona.md` | (a/b) minimized; (c) **Yes** | Zero-data-retention org config REQUIRED before (c) is enabled for real practices. |
-| Deepgram | STT (batch + streaming) | Consultation audio (Scribe), voice-call audio (Phase 6), ⚠️ assistant voice queries (Phase 9 — may name patients) | **Yes — raw audio** | EU endpoint + zero retention: account-level, deploy-checklist item (TASK-035 note). |
 | Twilio | WhatsApp + Voice | Patient phone numbers, message bodies (may contain patient-written health info), call audio transit | Yes (patient-authored) | BAA-equivalent DPA; media streams transit only. |
-| ElevenLabs | TTS | Text to synthesize: reception/assistant replies; ⚠️ spoken-PHI opt-in answers (Phase 9) | Normally no; opt-in path yes | RO voices; no long-term retention setting confirmed at review. |
+| ElevenLabs | STT (Scribe batch + realtime) and TTS | Consultation audio (Scribe), voice-call audio, assistant voice queries (may name patients); text to synthesize incl. ⚠️ spoken-PHI opt-in answers | **Yes — raw audio** | Replaced Deepgram (2026). Zero Retention Mode: Enterprise-only, attested by `ELEVENLABS_ZRM_CONFIRMED=1` + `enable_logging=false` per request (`src/lib/messaging/zrm.ts`). |
 | Inngest | Job orchestration | Event payloads — **IDs only, never PHI** (repo-wide convention, `src/inngest/client.ts`) | No | Convention enforced in code review; payloads carry practice/visit ids. |
 | Stripe | Billing | Practice business data (name, CUI, card via Stripe-hosted fields) | No | Patients never touch Stripe; invoices to patients are in-app (tier1). |
 | PostHog | Product analytics | Event names + entity IDs only (`trackServer` convention — no message bodies) | No | PHI-free by convention; verify on each new event. |
@@ -29,7 +28,7 @@
 
 ## Founder sign-off checklist
 - [ ] Vendor list matches production config (no unlisted service receives data).
-- [ ] Anthropic zero-retention + Deepgram EU/zero-retention verified on the
+- [ ] Anthropic zero-retention + ElevenLabs Zero Retention Mode verified on the
       live accounts (screenshots/date noted here when done).
 - [ ] Practice-facing DPA template updated to list these sub-processors,
       including the ⚠️ Phase 9 purpose change.
