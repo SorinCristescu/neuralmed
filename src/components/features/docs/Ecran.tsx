@@ -43,6 +43,21 @@ export function Zona(props: ZonaProps) {
   return null;
 }
 
+// A label is centred on its arrow's start, except near an image edge: there
+// it extends inward, so it is never cut off by the frame.
+function labelTransform(fx: number, fy: number): string {
+  const x = fx < 0.3 ? "-6px" : fx > 0.7 ? "calc(-100% + 6px)" : "-50%";
+  const y = fy < 0.08 ? "-10%" : fy > 0.92 ? "-90%" : "-50%";
+  return `translate(${x}, ${y})`;
+}
+
+// A numbered marker sits just left of its target, centred on it, so it does
+// not cover the target's text; a target against the left image edge gets it
+// just inside its left end instead.
+function markerTransform(fx: number): string {
+  return fx < 0.04 ? "translate(2px, -50%)" : "translate(calc(-100% - 3px), -50%)";
+}
+
 type Annotation =
   | { kind: "arrow"; box: Box; props: SageataProps }
   | { kind: "marker"; box: Box; props: MarcajProps }
@@ -159,8 +174,12 @@ export function Ecran({
       {arrows.map(({ a, geo }, i) => (
         <span
           key={i}
-          className="pointer-events-none absolute max-w-[40%] -translate-x-1/2 -translate-y-1/2 border border-primary bg-primary px-2 py-1 text-center font-mono text-[11px] font-medium leading-tight text-white sm:text-xs"
-          style={{ left: pct(geo.from.x, W), top: pct(geo.from.y, H) }}
+          className="pointer-events-none absolute max-w-[40%] border border-primary bg-primary px-2 py-1 text-center font-mono text-[11px] font-medium leading-tight text-white sm:text-xs"
+          style={{
+            left: pct(geo.from.x, W),
+            top: pct(geo.from.y, H),
+            transform: labelTransform(geo.from.x / W, geo.from.y / H),
+          }}
         >
           {a.props.eticheta}
         </span>
@@ -168,8 +187,12 @@ export function Ecran({
       {markers.map((m, i) => (
         <span
           key={i}
-          className="pointer-events-none absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center border-2 border-white bg-primary font-mono text-xs font-bold text-white sm:size-7"
-          style={{ left: pct(m.box.x, W), top: pct(m.box.y, H) }}
+          className="pointer-events-none absolute flex size-6 items-center justify-center border-2 border-white bg-primary font-mono text-xs font-bold text-white sm:size-7"
+          style={{
+            left: pct(m.box.x, W),
+            top: pct(m.box.y + m.box.h / 2, H),
+            transform: markerTransform(m.box.x / W),
+          }}
         >
           {m.props.nr}
         </span>

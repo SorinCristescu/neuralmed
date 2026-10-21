@@ -13,7 +13,18 @@ import type { Page } from "@playwright/test";
 //  - mask: regions that change on their own (dates, clocks, counters) — they
 //    are blanked before comparing, never in the published image.
 
-export type Persona = "medic" | "receptie" | "admin" | "platforma";
+// Who the screen is captured as. Cabinet personas are the demo cabinet's
+// people (src/lib/demo/personas.ts), chosen per shot with the persona cookie;
+// "platforma" is NeuralMed staff on the platform plane.
+export type Persona = "medic" | "asistent" | "receptie" | "admin" | "platforma";
+
+// Docs persona → demo persona key (nm_demo_persona cookie).
+export const DEMO_PERSONA_FOR: Record<Exclude<Persona, "platforma">, string> = {
+  admin: "owner",
+  medic: "doctor",
+  asistent: "assistant",
+  receptie: "reception",
+};
 
 export type ShotDef = {
   id: string;

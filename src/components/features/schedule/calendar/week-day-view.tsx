@@ -74,6 +74,10 @@ function AppointmentBlock({ appointment }: { appointment: CalendarAppointment })
           role="button"
           tabIndex={0}
           onKeyDown={onKeyDown}
+          // Read by the Documentație capture (scripts/docs/ecrane/programari.ts)
+          // to find a booked appointment and set the clock around it.
+          data-doc-status={appointment.status}
+          data-doc-start={appointment.startsAt}
           style={{ height: `${heightInPixels}px` }}
           className={cn(
             "flex select-none flex-col gap-0.5 truncate whitespace-nowrap border px-2 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",

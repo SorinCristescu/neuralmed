@@ -3,18 +3,15 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "@playwright/test";
 import { clerk, clerkSetup } from "@clerk/testing/playwright";
 
-import { APP_URL, AUTH_DIR, authFile } from "./engine";
-import type { Persona } from "./shots";
+import { APP_URL, AUTH_DIR, authFile, type Session } from "./engine";
 
-// CI sign-in for docs:check (docs-drift.yml). Each persona is a demo user of
-// the demo cabinet, signed in with a Clerk sign-in token minted from
-// CLERK_SECRET_KEY — no password, no CAPTCHA. The session is saved where
-// docs:capture/docs:check expect it. Locally, use npm run docs:login.
+// CI sign-in for docs:check (docs-drift.yml). Two sessions: "demo", a user
+// with demo staff access (the engine picks the persona per shot), and
+// "platforma". Signed in with a Clerk sign-in token minted from
+// CLERK_SECRET_KEY: no password, no CAPTCHA. Locally, use npm run docs:auth.
 
-const EMAIL: Record<Persona, string | undefined> = {
-  medic: process.env.DOCS_USER_MEDIC,
-  receptie: process.env.DOCS_USER_RECEPTIE,
-  admin: process.env.DOCS_USER_ADMIN,
+const EMAIL: Record<Session, string | undefined> = {
+  demo: process.env.DOCS_USER_DEMO,
   platforma: process.env.DOCS_USER_PLATFORMA,
 };
 
@@ -23,7 +20,7 @@ async function main() {
   mkdirSync(AUTH_DIR, { recursive: true });
   const browser = await chromium.launch();
   try {
-    for (const [persona, emailAddress] of Object.entries(EMAIL) as [Persona, string | undefined][]) {
+    for (const [persona, emailAddress] of Object.entries(EMAIL) as [Session, string | undefined][]) {
       if (!emailAddress) {
         console.log(`- ${persona}: fără utilizator demo (DOCS_USER_${persona.toUpperCase()}), sărit`);
         continue;
@@ -36,18 +33,8 @@ async function main() {
       const page = await context.newPage();
       await page.goto(`${APP_URL}/sign-in`);
       await clerk.signIn({ page, emailAddress });
-      // Cabinet members work inside an active organization: pick the demo
-      // cabinet (the demo users belong to it alone).
-      if (persona !== "platforma") {
-        await page.evaluate(async () => {
-          type ClerkLike = {
-            user?: { organizationMemberships?: { organization: { id: string } }[] };
-            setActive: (p: { organization: string }) => Promise<void>;
-          };
-          const c = (window as unknown as { Clerk: ClerkLike }).Clerk;
-          const membership = c.user?.organizationMemberships?.[0];
-          if (membership) await c.setActive({ organization: membership.organization.id });
-        });
+      if (persona === "demo") {
+        await context.addCookies([{ name: "nm_demo_welcomed", value: "1", url: APP_URL }]);
       }
       await page.goto(`${APP_URL}${persona === "platforma" ? "/platform/today" : "/dashboard"}`);
       await page.waitForLoadState("networkidle").catch(() => {});

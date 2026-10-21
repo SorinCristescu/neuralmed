@@ -7,20 +7,33 @@ import { SHOTS, type ShotDef } from "./shots";
 //                               docs:check reported as changed.
 // Writes public/docs/img/<id>.<theme>.webp and src/lib/docs/shots.generated.ts.
 
-export async function capture(defs: ShotDef[]): Promise<Captured[]> {
+export type CaptureFailure = { id: string; reason: string };
+
+// Each shot is captured on its own: a broken shot is reported and skipped,
+// the others still land, and the registry is saved after every success so a
+// late failure never orphans images already written.
+export async function capture(
+  defs: ShotDef[],
+): Promise<{ captured: Captured[]; failed: CaptureFailure[] }> {
   const browser = await launch();
   const registry = readRegistry();
-  const out: Captured[] = [];
+  const captured: Captured[] = [];
+  const failed: CaptureFailure[] = [];
   try {
     for (const def of defs) {
       const themes = def.themes ?? ["light", "dark"];
       const shots: Captured[] = [];
-      for (const theme of themes) {
-        const c = await captureShot(browser, def, theme);
-        await writeImage(c);
-        shots.push(c);
-        console.log(`✓ ${def.id} (${theme})`);
+      try {
+        for (const theme of themes) shots.push(await captureShot(browser, def, theme));
+      } catch (err) {
+        const reason = (err instanceof Error ? err.message : String(err)).split("\n")[0];
+        failed.push({ id: def.id, reason });
+        console.log(`✗ ${def.id}: ${reason}`);
+        // A missing or expired sign-in fails every shot alike: stop early.
+        if (/Lipsește autentificarea|a expirat/.test(reason)) break;
+        continue;
       }
+      for (const c of shots) await writeImage(c);
       // Target boxes come from the light capture; layout is theme-independent.
       const first = shots[0];
       registry[def.id] = {
@@ -29,13 +42,17 @@ export async function capture(defs: ShotDef[]): Promise<Captured[]> {
         targets: first.targets,
         themes: shots.map((s) => s.theme),
       };
-      out.push(...shots);
+      writeRegistry(registry);
+      captured.push(...shots);
+      console.log(`✓ ${def.id} (${shots.map((s) => s.theme).join(", ")})`);
     }
   } finally {
     await browser.close();
   }
-  writeRegistry(registry);
-  return out;
+  const ok = new Set(captured.map((c) => c.def.id)).size;
+  console.log(`\n${ok} capturi reușite, ${failed.length} eșuate.`);
+  for (const f of failed) console.log(`  ✗ ${f.id}: ${f.reason}`);
+  return { captured, failed };
 }
 
 export function selectShots(ids: string[]): ShotDef[] {
@@ -59,7 +76,7 @@ async function main() {
       return;
     }
   }
-  const captured = await capture(selectShots(ids));
+  const { captured, failed } = await capture(selectShots(ids));
   if (update) {
     const pages = pagesByShot();
     const affected = new Map<string, string>();
@@ -69,6 +86,7 @@ async function main() {
     console.log("\nCapturile au fost actualizate. Verificați textul acestor pagini:");
     for (const [file, url] of affected) console.log(`  - [ ] content/docs/${file}  (${url})`);
   }
+  if (failed.length) process.exitCode = 1;
 }
 
 if (process.argv[1]?.endsWith("capture.ts")) {

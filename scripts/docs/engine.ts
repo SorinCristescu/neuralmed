@@ -6,6 +6,7 @@ import sharp from "sharp";
 
 import type { Box, Shot } from "../../src/lib/docs/annotations";
 
+import { DEMO_PERSONA_FOR } from "./ecrane/types";
 import { DEFAULT_VIEWPORT, type Persona, type ShotDef } from "./shots";
 
 // The capture engine shared by docs:capture, docs:check and docs:update.
@@ -24,7 +25,21 @@ export const APP_URL = (process.env.DOCS_APP_URL ?? "http://localhost:3000").rep
 // appointments relative to the real now; masks cover what still moves.
 export const FROZEN_TIME = process.env.DOCS_FROZEN_TIME;
 
-export const authFile = (persona: Persona) => join(AUTH_DIR, `${persona}.json`);
+// Cabinet shots run in the demo app (DEMO_MODE=1): one signed-in staff
+// session, and the persona is picked per shot with the demo persona cookie.
+// Platform shots run with their own session (docs/plans/documentatie-capturi.md).
+export type Session = "demo" | "platforma";
+export const sessionFor = (persona: Persona): Session =>
+  persona === "platforma" ? "platforma" : "demo";
+export const authFile = (session: Session) => join(AUTH_DIR, `${session}.json`);
+
+// Demo-only chrome (e.g. the "Configurator demo" menu item) carries
+// data-doc-hide and never appears in a picture.
+const CAPTURE_CSS =
+  "*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}" +
+  "[data-doc-hide]{display:none!important}" +
+  // Dev-only overlays (Next.js dev indicator, Inngest, React Query…).
+  "nextjs-portal{display:none!important}";
 
 export type Captured = {
   def: ShotDef;
@@ -50,11 +65,10 @@ function selectorFor(target: string): string {
 }
 
 async function contextFor(browser: Browser, def: ShotDef, theme: "light" | "dark") {
-  const file = authFile(def.persona);
+  const session = sessionFor(def.persona);
+  const file = authFile(session);
   if (!existsSync(file)) {
-    throw new Error(
-      `Lipsește autentificarea pentru „${def.persona}”. Rulați: npm run docs:login ${def.persona}`,
-    );
+    throw new Error(`Lipsește autentificarea „${session}”. Rulați: npm run docs:auth ${session}`);
   }
   const viewport = def.viewport ?? DEFAULT_VIEWPORT;
   const context = await browser.newContext({
@@ -69,6 +83,14 @@ async function contextFor(browser: Browser, def: ShotDef, theme: "light" | "dark
       ? { "x-vercel-protection-bypass": process.env.VERCEL_AUTOMATION_BYPASS_SECRET }
       : undefined,
   });
+  if (def.persona !== "platforma") {
+    const url = APP_URL;
+    await context.addCookies([
+      { name: "nm_demo_persona", value: DEMO_PERSONA_FOR[def.persona], url },
+      // Past the demo's first-visit redirect to Documentație (src/proxy.ts).
+      { name: "nm_demo_welcomed", value: "1", url },
+    ]);
+  }
   // The app's theme store (src/components/theme-provider.tsx).
   await context.addInitScript((t) => {
     try {
@@ -82,9 +104,7 @@ async function settle(page: Page) {
   await page.waitForLoadState("networkidle").catch(() => {});
   await page.evaluate(() => document.fonts.ready);
   // No caret blink, no transitions mid-flight.
-  await page.addStyleTag({
-    content: "*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}",
-  });
+  await page.addStyleTag({ content: CAPTURE_CSS });
   await page.waitForTimeout(300);
 }
 
@@ -102,7 +122,8 @@ export async function captureShot(
       throw new FlowError(def.id, `pagina ${def.route} a răspuns ${response?.status() ?? "fără răspuns"}`);
     }
     if (new URL(page.url()).pathname.startsWith("/sign-in")) {
-      throw new Error(`Autentificarea „${def.persona}” a expirat. Rulați: npm run docs:login ${def.persona}`);
+      const session = sessionFor(def.persona);
+      throw new Error(`Autentificarea „${session}” a expirat. Rulați: npm run docs:auth ${session}`);
     }
     await settle(page);
     if (def.setup) {

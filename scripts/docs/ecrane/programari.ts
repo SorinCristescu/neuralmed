@@ -2,17 +2,46 @@ import type { Page } from "@playwright/test";
 
 import type { ShotDef } from "./types";
 
-// Opens the first appointment that is still waiting for confirmation (the
-// demo seed keeps one, starting within 30 minutes).
+// The confirmation alert is drawn by the browser from its own clock
+// (calendar/helpers.ts confirmationAlert): orange↔red from 30 min before a
+// booked appointment, a still orange border once its start has passed. The
+// demo data keeps booked appointments only in the future, so the shot sets
+// the browser clock around the first upcoming one and reloads.
+async function clockAroundBooked(page: Page, offsetMin: number) {
+  // Cards render after hydration.
+  await page.locator("[data-doc-status]").first().waitFor({ timeout: 30_000 });
+  const starts = await page
+    .locator('[data-doc-status="booked"]')
+    .evaluateAll((els) => els.map((e) => e.getAttribute("data-doc-start") ?? ""));
+  const now = Date.now();
+  const next = starts
+    .map((s) => new Date(s).getTime())
+    .filter((t) => Number.isFinite(t) && t > now)
+    .sort((a, b) => a - b)[0];
+  if (!next) throw new Error("nicio programare neconfirmată (Programat) în săptămâna afișată");
+  await page.clock.setFixedTime(new Date(next + offsetMin * 60_000));
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForLoadState("networkidle").catch(() => {});
+  await page.locator("[data-doc-status]").first().waitFor({ timeout: 30_000 });
+}
+
+// Opens an appointment still waiting for confirmation, 20 minutes before it
+// starts: the calendar shows the confirmation alert on it.
 async function openUnconfirmedAppointment(page: Page) {
+  await clockAroundBooked(page, -20);
+  await page.locator(".nm-confirm-call").first().waitFor({ timeout: 30_000 });
   await page.locator(".nm-confirm-call").first().click();
   await page.locator('[data-doc="dialog-programare"]').waitFor();
 }
 
-// Opens the first appointment already marked Neprezentat (no_show) — the demo
-// seed keeps one earlier today, so its card carries the still orange border.
+// Opens an appointment that was never confirmed and whose time has passed:
+// the still orange border and "Ora programării a trecut…".
 async function openNoShowAppointment(page: Page) {
-  await page.locator(".nm-confirm-missed").first().click();
+  await clockAroundBooked(page, 30);
+  await page.locator(".nm-confirm-missed").first().waitFor({ timeout: 30_000 });
+  // Past cards cannot be dragged, so the drag wrapper marks them
+  // aria-disabled; a person can still open them with a click.
+  await page.locator(".nm-confirm-missed").first().click({ force: true });
   await page.locator('[data-doc="dialog-programare"]').waitFor();
 }
 
@@ -24,7 +53,6 @@ export const PROGRAMARI: ShotDef[] = [
     setup: openUnconfirmedAppointment,
     clipTo: "data-doc:dialog-programare",
     mask: ["data-doc:data-programare", "data-doc:interval-programare"],
-    planned: true,
     note: "Dialogul unei programări Programat care începe în ~20 min (seed-demo).",
     targets: {
       dialog: "data-doc:dialog-programare",
@@ -40,7 +68,6 @@ export const PROGRAMARI: ShotDef[] = [
     persona: "receptie",
     route: "/appointments",
     mask: ['text=/\\d+ (de )?programări/'],
-    planned: true,
     note:
       "Calendarul în vederea Săptămână, săptămâna curentă, cu programări ale cel puțin doi medici (ca să apară filtrul) și statusuri diferite.",
     targets: {
@@ -66,7 +93,6 @@ export const PROGRAMARI: ShotDef[] = [
     },
     clipTo: 'role=dialog[name="Programare nouă"]',
     mask: ["#qb-date"],
-    planned: true,
     note:
       "Fereastra Programare nouă deschisă din butonul din antet, cu un pacient fictiv completat (nume și telefon), înainte de a apăsa Programează.",
     targets: {
@@ -90,13 +116,11 @@ export const PROGRAMARI: ShotDef[] = [
     },
     clipTo: 'role=dialog[name="Mută programarea"]',
     mask: ["#rs-date", "#rs-time"],
-    planned: true,
     note:
-      "Fereastra Mută programarea, deschisă din dialogul unei programări. Cabinetul demo are doi medici cu aceeași specialitate, ca să apară câmpul Medic.",
+      "Fereastra Mută programarea, deschisă din dialogul unei programări. Medicii cabinetului demo au specialități diferite, deci câmpul Medic nu apare (pagina o spune în legendă).",
     targets: {
       data: "#rs-date",
       ora: "#rs-time",
-      medic: 'role=dialog[name="Mută programarea"] >> role=combobox[name="Medic"]',
       "buton-muta": 'role=dialog[name="Mută programarea"] >> role=button[name="Mută"]',
     },
   },
@@ -113,7 +137,6 @@ export const PROGRAMARI: ShotDef[] = [
     },
     clipTo: "data-doc:dialog-programare",
     mask: ["data-doc:data-programare", "data-doc:interval-programare"],
-    planned: true,
     note:
       "Dialogul unei programări după PRIMA apăsare pe Anulează programarea: butonul arată „Sigur anulați?”. Nu se apasă a doua oară.",
     targets: {
@@ -128,7 +151,6 @@ export const PROGRAMARI: ShotDef[] = [
     setup: openNoShowAppointment,
     clipTo: "data-doc:dialog-programare",
     mask: ["data-doc:data-programare", "data-doc:interval-programare"],
-    planned: true,
     note:
       "Dialogul unei programări Neprezentat (seed-demo: o programare neconfirmată de azi, cu ora trecută): mesajul „Ora programării a trecut…” și fără butoane.",
     targets: {

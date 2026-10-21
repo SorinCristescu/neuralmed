@@ -11,7 +11,7 @@
 #
 # Repository secrets (added by the owner, never committed):
 #   CLERK_SECRET_KEY                  sign-in tokens for the demo users (@clerk/testing)
-#   DOCS_USER_MEDIC / _RECEPTIE / _ADMIN / _PLATFORMA
+#   DOCS_USER_DEMO (demo staff access) / DOCS_USER_PLATFORMA
 #                                     email of each demo user (demo cabinet only)
 #   VERCEL_AUTOMATION_BYPASS_SECRET   opens protected Preview deployments
 #   DOCS_DATABASE_URL_TIER1 / _TIER2 (optional)
@@ -55,9 +55,7 @@ jobs:
             || vars.DOCS_PRODUCTION_URL }}
       CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
       VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
-      DOCS_USER_MEDIC: ${{ secrets.DOCS_USER_MEDIC }}
-      DOCS_USER_RECEPTIE: ${{ secrets.DOCS_USER_RECEPTIE }}
-      DOCS_USER_ADMIN: ${{ secrets.DOCS_USER_ADMIN }}
+      DOCS_USER_DEMO: ${{ secrets.DOCS_USER_DEMO }}
       DOCS_USER_PLATFORMA: ${{ secrets.DOCS_USER_PLATFORMA }}
       DATABASE_URL_TIER1: ${{ secrets.DOCS_DATABASE_URL_TIER1 }}
       DATABASE_URL_TIER2: ${{ secrets.DOCS_DATABASE_URL_TIER2 }}
@@ -67,7 +65,7 @@ jobs:
       - name: Configured?
         id: cfg
         run: |
-          if [ -n "$CLERK_SECRET_KEY" ] && [ -n "$DOCS_APP_URL" ] && { [ -n "$DOCS_USER_RECEPTIE" ] || [ -n "$DOCS_USER_MEDIC" ]; }; then
+          if [ -n "$CLERK_SECRET_KEY" ] && [ -n "$DOCS_APP_URL" ] && [ -n "$DOCS_USER_DEMO" ]; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
           else
             echo "::notice::docs-drift not configured yet (secrets CLERK_SECRET_KEY, DOCS_USER_*, variable DOCS_PRODUCTION_URL) — skipped."

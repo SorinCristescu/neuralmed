@@ -39,6 +39,8 @@ type NavItem = {
   label: string;
   icon: LucideIcon;
   show: (caps: NavCaps) => boolean;
+  /** Demo-only chrome: kept out of Documentație screenshots. */
+  docHide?: boolean;
 };
 
 // Fixed top→bottom order (TASK-014); each member sees this order filtered to
@@ -86,7 +88,13 @@ const NAV: NavItem[] = [
   { href: "/documentatie", label: "Documentație", icon: BookOpen, show: () => true },
   // Demo deployment only: switch persona, recordings, reset. Every persona
   // sees it, so the presenter can always switch back.
-  { href: "/demo-cabinet", label: "Configurator demo", icon: SlidersHorizontal, show: () => IS_DEMO },
+  {
+    href: "/demo-cabinet",
+    label: "Configurator demo",
+    icon: SlidersHorizontal,
+    show: () => IS_DEMO,
+    docHide: true,
+  },
 ];
 
 /** The menu a member sees, in order (exported for tests). */
@@ -109,7 +117,7 @@ export function SidebarNav({ caps }: { caps: NavCaps }) {
             const active =
               pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
-              <SidebarMenuItem key={item.href}>
+              <SidebarMenuItem key={item.href} data-doc-hide={item.docHide ? "" : undefined}>
                 <SidebarMenuButton
                   asChild
                   isActive={active}

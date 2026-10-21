@@ -19,8 +19,10 @@
     "tunnel": "cloudflared tunnel --config config/cloudflared.yml run",
     "db:studio": "node --env-file=.env.local ./node_modules/drizzle-kit/bin.cjs studio",
     "docs:lint": "node --import tsx scripts/docs/lint.ts",
+    "docs:dev": "DEMO_MODE=1 NEXT_PUBLIC_DEMO_MODE=1 NEXT_PUBLIC_APP_URL=http://localhost:3100 next dev -p 3100",
+    "docs:auth": "DOCS_APP_URL=${DOCS_APP_URL:-http://localhost:3100} node --env-file-if-exists=.env.local --import tsx scripts/docs/auth.ts",
     "docs:login": "node --env-file-if-exists=.env --import tsx scripts/docs/login.ts",
-    "docs:capture": "node --env-file-if-exists=.env --import tsx scripts/docs/capture.ts",
+    "docs:capture": "DOCS_APP_URL=${DOCS_APP_URL:-http://localhost:3100} node --env-file-if-exists=.env --import tsx scripts/docs/capture.ts",
     "docs:check": "node --env-file-if-exists=.env --import tsx scripts/docs/check.ts",
     "docs:update": "node --env-file-if-exists=.env --import tsx scripts/docs/capture.ts --update",
     "docs:seed": "node --env-file-if-exists=.env --import tsx scripts/docs/seed-demo.ts"
