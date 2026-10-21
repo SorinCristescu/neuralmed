@@ -53,7 +53,10 @@ type DemoAccess = { kind: "staff" | "prospect"; expiresAt?: string };
 const demoAccessFor = cache(async (userId: string): Promise<DemoAccess | null> => {
   if (isSuperAdmin(userId)) return { kind: "staff" };
   const clerk = await clerkClient();
-  const user = await clerk.users.getUser(userId);
+  // A revoked or expired prospect's Clerk user is deleted while their
+  // session token may still be valid for a minute: no user, no access.
+  const user = await clerk.users.getUser(userId).catch(() => null);
+  if (!user) return null;
   const access = (user.publicMetadata as { demoAccess?: DemoAccess } | undefined)?.demoAccess;
   if (!access || (access.kind !== "staff" && access.kind !== "prospect")) return null;
   if (access.expiresAt && new Date(access.expiresAt).getTime() < Date.now()) return null;
