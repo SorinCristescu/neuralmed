@@ -92,14 +92,22 @@ export default async function DashboardPage() {
       : new Map();
   return (
     <main className="flex flex-1 flex-col overflow-y-auto">
-      {/* One column when the rail is empty: a half-width work column beside
-          dead space reads as a page that failed to load. */}
-      <div
-        className={`grid max-w-6xl gap-8 p-8 ${
-          feedbackMilestone ? "lg:grid-cols-2" : "lg:max-w-3xl"
-        }`}
-      >
-        <div className="grid content-start gap-4">
+      <div className="grid gap-8 p-8">
+        {/* What is asked OF the user rather than owed BY them — today only
+            the 30/90-day feedback prompt (TASK-097). Rare, so it heads the
+            page instead of holding a rail open beside the lists. */}
+        {feedbackMilestone && (
+          <div className="max-w-xl">
+            <FeedbackCard milestone={feedbackMilestone} />
+          </div>
+        )}
+
+        {/* The day's lists side by side on a desktop, one under the other on
+            a tablet or a phone, where a third of the width is too narrow for
+            an appointment row. */}
+        <div
+          className={`grid items-start gap-8 [&>*]:min-w-0 ${isPhysician ? "xl:grid-cols-2" : "xl:grid-cols-3"}`}
+        >
           {/* Today's schedule leads the page: it is what the practice is
               actually doing right now, and every card opens the record the
               consultation starts from. */}
@@ -121,9 +129,7 @@ export default async function DashboardPage() {
             )}
           </section>
 
-          {/* Drafts owed after clinic, directly under the day that produced
-              them — the two halves of "what do I still have to do today"
-              read as one column instead of facing each other. */}
+          {/* Drafts owed after clinic, next to the day that produced them. */}
           {!queue.ok ? (
             <div className="border border-warning bg-warning/10 p-4 text-sm text-foreground">
               {queue.error.message} Reîncărcați pagina pentru a reîncerca.
@@ -159,13 +165,6 @@ export default async function DashboardPage() {
             </section>
           )}
         </div>
-
-        {/* The rail carries what is asked OF the user rather than owed BY
-            them — today only the 30/90-day feedback prompt (TASK-097), so
-            the rail is empty until a milestone comes due. */}
-        <aside className="grid content-start gap-4">
-          {feedbackMilestone && <FeedbackCard milestone={feedbackMilestone} />}
-        </aside>
       </div>
     </main>
   );
