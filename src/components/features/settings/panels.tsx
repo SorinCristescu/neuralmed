@@ -1,4 +1,5 @@
 import type { FormDispatchSettings } from "@/features/onboarding/dispatch-settings";
+import { DemoCallCard } from "@/components/features/demo/DemoCallCard";
 import { AssistantConfigForm } from "@/features/assistant/components/AssistantConfigForm";
 import { BillingPanel } from "@/components/features/billing/BillingPanel";
 import { InvoiceTable } from "@/components/features/billing/InvoiceTable";
@@ -76,6 +77,8 @@ export function ReceptionSettings({
     <div className="grid h-full min-h-0 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       {/* The panel fetches and gates itself. */}
       <div className="min-h-0 overflow-y-auto pr-1">
+        {/* Demo only — renders nothing in the real app. */}
+        <DemoCallCard />
         <ReceptionPanel />
       </div>
       <div className="grid min-h-0 gap-8 overflow-y-auto pr-1">

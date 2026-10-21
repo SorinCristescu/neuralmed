@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { demoOwnerKey, getDemoPracticeContext, retireDemoCabinet } from "@/lib/demo/cabinet";
 import { isDemo } from "@/lib/demo/mode";
+import { receptionPhoneE164 } from "@/features/reception/phone";
 import { and, eq } from "drizzle-orm";
 
 import { db1 } from "@/lib/db/tier1/client";
@@ -153,4 +154,37 @@ async function loadScribeCases(): Promise<{ script: string; patientName: string 
     script: c.script.replace(/\.md$/, "").replace(/^.*\//, ""),
     patientName: c.fullName,
   }));
+}
+
+// ------------------------------------------------- demo phone reception ---
+// One shared Twilio number answers every demo cabinet; a call reaches THIS
+// cabinet when it comes from the phone stored here (docs/plans/
+// demo-receptie-vocala.md). Prospects start with the phone from their demo
+// request; anyone can change it to the phone they will call from.
+
+export type DemoCallSetup = { receptionNumber: string; callerPhone: string | null };
+
+/** Null outside the demo or when the demo has no reception number. */
+export async function getDemoCallSetup(): Promise<DemoCallSetup | null> {
+  const receptionNumber = process.env.DEMO_RECEPTION_NUMBER?.trim();
+  if (!isDemo() || !receptionNumber) return null;
+  const ctx = await getDemoPracticeContext();
+  const [row] = await db1
+    .select({ phone: practices.demoCallerPhone })
+    .from(practices)
+    .where(eq(practices.id, ctx.practiceId))
+    .limit(1);
+  return { receptionNumber, callerPhone: row?.phone ?? null };
+}
+
+export async function setDemoCallerPhone(input: string) {
+  if (!isDemo()) return { ok: false as const, error: "Disponibil doar în cabinetul demo." };
+  const phone = receptionPhoneE164(input);
+  if (!phone) return { ok: false as const, error: "Introduceți un număr de telefon românesc valid." };
+  const ctx = await getDemoPracticeContext();
+  await db1
+    .update(practices)
+    .set({ demoCallerPhone: phone, demoCallerPhoneAt: new Date() })
+    .where(eq(practices.id, ctx.practiceId));
+  return { ok: true as const, callerPhone: phone };
 }

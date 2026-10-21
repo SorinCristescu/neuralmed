@@ -47,6 +47,7 @@ import {
   visitTypes,
 } from "@/lib/db/tier1/schema";
 import { formatAppTime } from "@/lib/datetime";
+import { isDemo } from "@/lib/demo/mode";
 
 // WhatsApp reception agent (TASK-051, FR-016/US-011a): Claude tool-use over
 // the calendar functions, running under the member-less SYSTEM context.
@@ -995,9 +996,25 @@ export async function handleConfirmationReply(input: {
       );
     }
   }
-  // Speak the committed summary back, minus its trailing question.
-  const what = result.summary.replace(/\s*(Confirmați|Sunteți sigur)\?$/u, "").trim();
-  return `Confirmat. ${what}. Veți primi și o confirmare pe WhatsApp. Vă mai pot ajuta cu ceva?`;
+  return confirmedReply(result.summary, { kind: result.kind, demo: isDemo() });
+}
+
+/**
+ * The spoken/written line after a committed action: the summary without its
+ * trailing question. The WhatsApp promise is made only when one is actually
+ * sent — after a booking, and never on the demo deployment, where outbound
+ * messages are simulated.
+ */
+export function confirmedReply(summary: string, opts: { kind?: string; demo: boolean }): string {
+  // The read-back templates end "…{when}. Confirmați?": drop the question AND
+  // the full stop before it, or the line reads "…09:30.. Vă mai pot…".
+  const what = summary
+    .replace(/\s*(Confirmați|Sunteți sigur)\?$/u, "")
+    .trim()
+    .replace(/[.\s]+$/u, "");
+  const whatsapp =
+    opts.kind === "booking" && !opts.demo ? " Veți primi și o confirmare pe WhatsApp." : "";
+  return `Confirmat. ${what}.${whatsapp} Vă mai pot ajuta cu ceva?`;
 }
 
 // Out-of-hours awareness (G11): "open" = some physician has an availability

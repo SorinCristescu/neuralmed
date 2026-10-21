@@ -9,7 +9,15 @@ import { clerkClient } from "@clerk/nextjs/server";
 // they open their organization's demo cabinet. Prospects get theirs through
 // a 14-day access link (src/features/demo/server/access.ts).
 
-export type DemoAccessMetadata = { kind: "staff" | "prospect"; expiresAt?: string; grantedAt: string };
+// `phone` (E.164, prospects only) is the number from their demo request: the
+// demo deployment routes calls to its shared reception number by the caller's
+// phone (docs/plans/demo-receptie-vocala.md).
+export type DemoAccessMetadata = {
+  kind: "staff" | "prospect";
+  expiresAt?: string;
+  grantedAt: string;
+  phone?: string;
+};
 
 /** The demo deployment's base URL, or null when not configured. */
 export function demoAppUrl(): string | null {

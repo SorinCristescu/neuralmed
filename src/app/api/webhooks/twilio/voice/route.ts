@@ -2,8 +2,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { requireTier } from "@/lib/auth/requireTier";
+import { isDemo } from "@/lib/demo/mode";
+import { demoVoiceDailyCalls } from "@/lib/demo/voiceCap";
 import {
   connectStreamTwiml,
+  sayDemoUnknownCallerTwiml,
   sayUnavailableTwiml,
   voiceStreamUrl,
 } from "@/lib/messaging/voice";
@@ -13,6 +16,7 @@ import {
 } from "@/lib/messaging/twilio";
 import { and, eq, sql } from "drizzle-orm";
 
+import { resolveDemoCabinetByCaller } from "@/features/demo/server/callerRouting";
 import { normalizePhone } from "@/features/schedule/server/appointments";
 import { hashCaller } from "@/features/reception/server/telephony";
 import { db1 } from "@/lib/db/tier1/client";
@@ -83,12 +87,37 @@ export async function POST(request: NextRequest) {
   // carriers deliver reliably on a forwarded call. A cabinet resolves only
   // while AI reception is switched on, so a provisioned-but-not-launched
   // number can never capture traffic.
-  const cabinet = await resolveCabinetByNumber(normalizePhone(To));
-  if (!cabinet) {
-    console.error("[twilio] inbound call for unknown number");
-    return NextResponse.json({ error: "unknown number" }, { status: 404 });
+  //
+  // Demo deployment: one shared number for every demo cabinet, so the
+  // cabinet comes from the CALLER's phone instead (docs/plans/
+  // demo-receptie-vocala.md), and a daily cap bounds what prospects can spend.
+  let practiceId: string;
+  if (isDemo()) {
+    const demoPracticeId = await resolveDemoCabinetByCaller(From);
+    if (!demoPracticeId) return twiml(sayDemoUnknownCallerTwiml());
+    const [today] = await db1
+      .select({ count: sql<number>`count(*)::int` })
+      .from(receptionSession)
+      .where(
+        and(
+          eq(receptionSession.channel, "voice"),
+          sql`${receptionSession.startedAt} > now() - interval '24 hours'`,
+        ),
+      );
+    if ((today?.count ?? 0) >= demoVoiceDailyCalls()) {
+      console.warn("[voice] demo daily call cap reached — refusing call");
+      return twiml(sayUnavailableTwiml());
+    }
+    practiceId = demoPracticeId;
+  } else {
+    const cabinet = await resolveCabinetByNumber(normalizePhone(To));
+    if (!cabinet) {
+      console.error("[twilio] inbound call for unknown number");
+      return NextResponse.json({ error: "unknown number" }, { status: 404 });
+    }
+    practiceId = cabinet.practiceId;
   }
-  const practice = { id: cabinet.practiceId };
+  const practice = { id: practiceId };
 
   // ZRM GATE (Invariant #6) — patient audio is PHI and ElevenLabs may only
   // process it under Zero Retention Mode, which is Enterprise-only and
@@ -98,7 +127,7 @@ export async function POST(request: NextRequest) {
   if (!zrmConfirmed()) {
     console.error("[voice] ZRM unconfirmed — refusing to start the voice pipeline");
     await logReceptionSession({
-      practiceId: cabinet.practiceId,
+      practiceId: practice.id,
       channel: "voice",
       fromPhone: From,
       channelRef: CallSid,

@@ -42,6 +42,9 @@ export const practices = tier1.table("practices", {
   // 0086: demo cabinets (docs/plans/cabinet-demo.md); NULL in production.
   demoOwner: text("demo_owner"),
   demoSeedVersion: integer("demo_seed_version"),
+  // 0097: demo only — the phone the cabinet's owner calls the demo number from.
+  demoCallerPhone: varchar("demo_caller_phone", { length: 32 }),
+  demoCallerPhoneAt: timestamp("demo_caller_phone_at", { withTimezone: true }),
   demoSeedClaimedAt: timestamp("demo_seed_claimed_at", { withTimezone: true }),
   demoSeededAt: timestamp("demo_seeded_at", { withTimezone: true }),
   name: varchar("name", { length: 255 }).notNull(),

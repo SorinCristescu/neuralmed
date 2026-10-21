@@ -18,6 +18,7 @@ import { sendViaResend, type EmailSender } from "@/features/notifications/server
 import { db1 } from "@/lib/db/tier1/client";
 import { demoAccess, demoRequests } from "@/lib/db/tier1/schema";
 import { demoAppUrl, type DemoAccessMetadata } from "@/lib/demo/access";
+import { receptionPhoneE164 } from "@/features/reception/phone";
 
 // Prospect access to the demo app, in the REAL app (prod DB + Clerk):
 // issue or re-send from Cereri demo, open on click (sign the prospect in on
@@ -30,12 +31,28 @@ import { demoAppUrl, type DemoAccessMetadata } from "@/lib/demo/access";
 
 type ProspectMeta = DemoAccessMetadata & { accessId: string };
 
-const prospectMeta = (row: { id: string; expiresAt: Date }, grantedAt: Date): ProspectMeta => ({
+export const prospectMeta = (
+  row: { id: string; expiresAt: Date },
+  grantedAt: Date,
+  phone: string | null = null,
+): ProspectMeta => ({
   kind: "prospect",
   accessId: row.id,
   expiresAt: row.expiresAt.toISOString(),
   grantedAt: grantedAt.toISOString(),
+  ...(phone ? { phone } : {}),
 });
+
+/** The E.164 phone from the demo request behind an access, or null. */
+async function requestPhone(requestId: string | null): Promise<string | null> {
+  if (!requestId) return null;
+  const [request] = await db1
+    .select({ phone: demoRequests.phone })
+    .from(demoRequests)
+    .where(eq(demoRequests.id, requestId))
+    .limit(1);
+  return request?.phone ? receptionPhoneE164(request.phone) : null;
+}
 
 /** Staff keep their own (permanent) demo access; never downgrade it. */
 const isStaff = (publicMetadata: unknown) =>
@@ -178,7 +195,7 @@ export async function openDemoAccess(token: string, now = new Date()): Promise<O
   if (!demo) return { ok: false, reason: "unavailable" };
 
   const clerk = await clerkClient();
-  const meta = prospectMeta(row, row.firstUsedAt ?? now);
+  const meta = prospectMeta(row, row.firstUsedAt ?? now, await requestPhone(row.requestId));
 
   let userId = row.clerkUserId;
   let owned = row.clerkUserOwned;
@@ -244,7 +261,9 @@ export async function extendDemoAccessOnConfirm(requestId: string, now = new Dat
     if (user && !isStaff(user.publicMetadata)) {
       await clerk.users
         .updateUserMetadata(open.clerkUserId, {
-          publicMetadata: { demoAccess: prospectMeta({ id: open.id, expiresAt }, open.firstUsedAt ?? now) },
+          publicMetadata: {
+            demoAccess: prospectMeta({ id: open.id, expiresAt }, open.firstUsedAt ?? now, await requestPhone(open.requestId)),
+          },
         })
         .catch(() => undefined);
     }

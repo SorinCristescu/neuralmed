@@ -47,10 +47,12 @@ export class DemoPreparingError extends Error {
   }
 }
 
-type DemoAccess = { kind: "staff" | "prospect"; expiresAt?: string };
+type DemoAccess = { kind: "staff" | "prospect"; expiresAt?: string; phone?: string };
 
 /** Clerk user metadata `demoAccess`, written by the real app. */
-const demoAccessFor = cache(async (userId: string): Promise<DemoAccess | null> => {
+const demoAccessFor = cache((userId: string) => readDemoAccess(userId));
+
+async function readDemoAccess(userId: string): Promise<DemoAccess | null> {
   if (isSuperAdmin(userId)) return { kind: "staff" };
   const clerk = await clerkClient();
   // A revoked or expired prospect's Clerk user is deleted while their
@@ -61,7 +63,7 @@ const demoAccessFor = cache(async (userId: string): Promise<DemoAccess | null> =
   if (!access || (access.kind !== "staff" && access.kind !== "prospect")) return null;
   if (access.expiresAt && new Date(access.expiresAt).getTime() < Date.now()) return null;
   return access;
-});
+}
 
 /**
  * True when the signed-in visitor WAS a demo prospect whose access has ended:
@@ -83,13 +85,32 @@ export async function demoAccessEnded(): Promise<boolean> {
 }
 
 /** The owner key of the caller's demo cabinet, or null when they have none. */
-export async function demoOwnerKey(): Promise<{ key: string; label: string } | null> {
+export async function demoOwnerKey(): Promise<DemoOwner | null> {
   const { userId, orgId } = await auth();
   if (!userId) return null;
   if (orgId) return { key: `org:${orgId}`, label: DEMO_CABINET_NAME };
   const access = await demoAccessFor(userId);
   if (!access) return null;
-  return { key: `${access.kind}:${userId}`, label: DEMO_CABINET_NAME };
+  return { key: `${access.kind}:${userId}`, label: DEMO_CABINET_NAME, callerPhone: access.phone ?? null };
+}
+
+/**
+ * The owner of a demo cabinet, with the phone they call the demo reception
+ * number from when we know it (a prospect's demo request).
+ */
+export type DemoOwner = { key: string; label: string; callerPhone?: string | null };
+
+/**
+ * Is the cabinet's owner still allowed in the demo? A call to the shared demo
+ * number must not land in the cabinet of a prospect whose access has ended.
+ * Organization cabinets have no expiry; retired cabinets never qualify.
+ */
+export async function demoOwnerActive(ownerKey: string): Promise<boolean> {
+  const [kind, id] = [ownerKey.slice(0, ownerKey.indexOf(":")), ownerKey.slice(ownerKey.indexOf(":") + 1)];
+  if (kind === "org") return true;
+  if ((kind !== "staff" && kind !== "prospect") || !id) return false;
+  const access = await readDemoAccess(id);
+  return access?.kind === kind;
 }
 
 const SEED_CLAIM_STALE_MS = 2 * 60_000;
@@ -98,12 +119,17 @@ const SEED_CLAIM_STALE_MS = 2 * 60_000;
  * Find or create the cabinet and make sure it is seeded. Exactly one request
  * seeds (it takes the claim); concurrent ones get DemoPreparingError.
  */
-export async function ensureDemoCabinet(owner: { key: string; label: string }): Promise<{
+export async function ensureDemoCabinet(owner: DemoOwner): Promise<{
   practiceId: string;
   personas: DemoPersonaIds;
 }> {
   let [practice] = await db1
-    .select({ id: practices.id, seededAt: practices.demoSeededAt, version: practices.demoSeedVersion })
+    .select({
+      id: practices.id,
+      seededAt: practices.demoSeededAt,
+      version: practices.demoSeedVersion,
+      callerPhone: practices.demoCallerPhone,
+    })
     .from(practices)
     .where(eq(practices.demoOwner, owner.key))
     .limit(1);
@@ -116,6 +142,8 @@ export async function ensureDemoCabinet(owner: { key: string; label: string }): 
         name: owner.label,
         specialty: "cardiologie",
         demoOwner: owner.key,
+        demoCallerPhone: owner.callerPhone ?? null,
+        demoCallerPhoneAt: owner.callerPhone ? new Date() : null,
         subscriptionTier: "premium",
         billingStatus: "active",
         onboardingState: "active",
@@ -136,7 +164,12 @@ export async function ensureDemoCabinet(owner: { key: string; label: string }): 
       })
       .onConflictDoNothing();
     [practice] = await db1
-      .select({ id: practices.id, seededAt: practices.demoSeededAt, version: practices.demoSeedVersion })
+      .select({
+        id: practices.id,
+        seededAt: practices.demoSeededAt,
+        version: practices.demoSeedVersion,
+        callerPhone: practices.demoCallerPhone,
+      })
       .from(practices)
       .where(eq(practices.demoOwner, owner.key))
       .limit(1);
@@ -147,7 +180,17 @@ export async function ensureDemoCabinet(owner: { key: string; label: string }): 
   // on top would duplicate everything; the nightly reset sweeps the old one).
   if (practice.seededAt && practice.version !== DEMO_SEED_VERSION) {
     await retireDemoCabinet(practice.id, owner.key);
-    return ensureDemoCabinet(owner);
+    // The fresh cabinet keeps the phone the owner calls from.
+    return ensureDemoCabinet({ ...owner, callerPhone: practice.callerPhone ?? owner.callerPhone });
+  }
+
+  // A cabinet created before its owner's phone was known (or before this
+  // column existed) picks it up once. A phone the owner set by hand wins.
+  if (!practice.callerPhone && owner.callerPhone) {
+    await db1
+      .update(practices)
+      .set({ demoCallerPhone: owner.callerPhone, demoCallerPhoneAt: new Date() })
+      .where(and(eq(practices.id, practice.id), isNull(practices.demoCallerPhone)));
   }
 
   const personas = await ensurePersonas(practice.id);

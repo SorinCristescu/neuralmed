@@ -1,0 +1,149 @@
+import { createHmac } from "node:crypto";
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Demo phone reception (docs/plans/demo-receptie-vocala.md): one shared
+// Twilio number, the cabinet chosen by the CALLER's phone.
+
+const routing = vi.hoisted(() => ({ resolve: vi.fn<(from: string) => Promise<string | null>>() }));
+const demo = vi.hoisted(() => ({ on: true }));
+
+vi.mock("@/features/demo/server/callerRouting", async (orig) => ({
+  ...(await orig<typeof import("@/features/demo/server/callerRouting")>()),
+  resolveDemoCabinetByCaller: routing.resolve,
+}));
+vi.mock("@/lib/demo/mode", async (orig) => ({
+  ...(await orig<typeof import("@/lib/demo/mode")>()),
+  isDemo: () => demo.on,
+}));
+
+import { pickDemoCabinet } from "@/features/demo/server/callerRouting";
+import { prospectMeta } from "@/features/demo/server/access";
+import { confirmedReply } from "@/features/reception/server/agent";
+import { demoVoiceDailyCalls } from "@/lib/demo/voiceCap";
+import { DEMO_UNKNOWN_CALLER_RO } from "@/lib/messaging/voice";
+import { POST } from "@/app/api/webhooks/twilio/voice/route";
+
+describe("pickDemoCabinet", () => {
+  const active = (keys: string[]) => async (k: string) => keys.includes(k);
+
+  it("routes to the newest cabinet whose owner is still active", async () => {
+    const id = await pickDemoCabinet(
+      [
+        { practiceId: "expired", ownerKey: "prospect:user_old" },
+        { practiceId: "live", ownerKey: "prospect:user_new" },
+      ],
+      active(["prospect:user_new"]),
+    );
+    expect(id).toBe("live");
+  });
+
+  it("never routes into a retired or ownerless cabinet", async () => {
+    const id = await pickDemoCabinet(
+      [
+        { practiceId: "retired", ownerKey: "retired:abc" },
+        { practiceId: "orphan", ownerKey: null },
+      ],
+      async () => true,
+    );
+    expect(id).toBeNull();
+  });
+
+  it("returns null when no owner is active", async () => {
+    expect(await pickDemoCabinet([{ practiceId: "p", ownerKey: "prospect:u" }], async () => false)).toBeNull();
+  });
+});
+
+describe("demoVoiceDailyCalls", () => {
+  it("defaults to 20 and honours a valid override", () => {
+    expect(demoVoiceDailyCalls({})).toBe(20);
+    expect(demoVoiceDailyCalls({ DEMO_VOICE_DAILY_CALLS: "5" })).toBe(5);
+    expect(demoVoiceDailyCalls({ DEMO_VOICE_DAILY_CALLS: "0" })).toBe(0);
+  });
+
+  it("ignores garbage", () => {
+    expect(demoVoiceDailyCalls({ DEMO_VOICE_DAILY_CALLS: "lots" })).toBe(20);
+    expect(demoVoiceDailyCalls({ DEMO_VOICE_DAILY_CALLS: "-3" })).toBe(20);
+    expect(demoVoiceDailyCalls({ DEMO_VOICE_DAILY_CALLS: " " })).toBe(20);
+  });
+});
+
+describe("confirmedReply", () => {
+  const summary = "Deci: Ion Pop, consultație, cu Dr. Ionescu, marți la 09:30. Confirmați?";
+
+  it("promises WhatsApp only after a real booking", () => {
+    expect(confirmedReply(summary, { kind: "booking", demo: false })).toBe(
+      "Confirmat. Deci: Ion Pop, consultație, cu Dr. Ionescu, marți la 09:30. Veți primi și o confirmare pe WhatsApp. Vă mai pot ajuta cu ceva?",
+    );
+  });
+
+  it("does not promise WhatsApp in the demo or after a cancellation", () => {
+    expect(confirmedReply(summary, { kind: "booking", demo: true })).not.toContain("WhatsApp");
+    expect(confirmedReply("Anulez programarea. Sunteți sigur?", { kind: "cancellation", demo: false })).toBe(
+      "Confirmat. Anulez programarea. Vă mai pot ajuta cu ceva?",
+    );
+  });
+});
+
+describe("prospectMeta", () => {
+  const row = { id: "acc-1", expiresAt: new Date("2026-11-04T00:00:00Z") };
+  const granted = new Date("2026-10-21T00:00:00Z");
+
+  it("carries the request phone for the demo's call routing", () => {
+    expect(prospectMeta(row, granted, "+40721111222")).toEqual({
+      kind: "prospect",
+      accessId: "acc-1",
+      expiresAt: "2026-11-04T00:00:00.000Z",
+      grantedAt: "2026-10-21T00:00:00.000Z",
+      phone: "+40721111222",
+    });
+  });
+
+  it("omits the phone when there is none", () => {
+    expect(prospectMeta(row, granted)).not.toHaveProperty("phone");
+  });
+});
+
+describe("voice webhook on the demo deployment", () => {
+  const TOKEN = "test-auth-token";
+  const URL_ = "https://demo.neuralmed.io/api/webhooks/twilio/voice";
+
+  function signedCall(params: Record<string, string>) {
+    const data = URL_ + Object.keys(params).sort().map((k) => k + params[k]).join("");
+    const signature = createHmac("sha1", TOKEN).update(data, "utf8").digest("base64");
+    const body = new URLSearchParams(params);
+    return new Request(URL_, {
+      method: "POST",
+      headers: { "x-twilio-signature": signature, "content-type": "application/x-www-form-urlencoded" },
+      body,
+    });
+  }
+
+  const call = {
+    CallSid: "CA" + "a".repeat(32),
+    From: "+40799999999",
+    To: "+40373804011",
+  };
+
+  beforeEach(() => {
+    vi.stubEnv("TWILIO_AUTH_TOKEN", TOKEN);
+    demo.on = true;
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    routing.resolve.mockReset();
+  });
+
+  it("tells an unknown caller how to join and hangs up, without touching any cabinet", async () => {
+    routing.resolve.mockResolvedValue(null);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const res = await POST(signedCall(call) as any);
+    const xml = await res.text();
+    expect(res.status).toBe(200);
+    expect(routing.resolve).toHaveBeenCalledWith("+40799999999");
+    expect(xml).toContain("Acest număr este pentru demonstrația NeuralMed");
+    expect(xml).toContain(DEMO_UNKNOWN_CALLER_RO.slice(0, 40));
+    expect(xml).toContain("<Hangup/>");
+    expect(xml).not.toContain("<Stream");
+  });
+});

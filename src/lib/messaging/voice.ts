@@ -89,6 +89,22 @@ export const VOICE_UNAVAILABLE_RO =
   "Bună ziua. Asistentul vocal nu este disponibil momentan. " +
   "Vă rugăm să reveniți sau să ne scrieți pe WhatsApp. Mulțumim.";
 
+// Demo deployment: the caller's phone is not tied to any open demo cabinet
+// (unknown, hidden, or the access ended). Say how to fix it and hang up —
+// never route the call into someone else's cabinet.
+export const DEMO_UNKNOWN_CALLER_RO =
+  "Bună ziua. Acest număr este pentru demonstrația NeuralMed. " +
+  "Nu am găsit un cabinet demo pentru numărul de pe care sunați. " +
+  "Adăugați numărul dumneavoastră în cabinetul demo, la Recepție, apoi sunați din nou. Mulțumim.";
+
+export function sayDemoUnknownCallerTwiml(): string {
+  return (
+    `<?xml version="1.0" encoding="UTF-8"?><Response>` +
+    `<Say language="ro-RO">${escapeXml(DEMO_UNKNOWN_CALLER_RO)}</Say>` +
+    `<Hangup/></Response>`
+  );
+}
+
 export function sayUnavailableTwiml(): string {
   return (
     `<?xml version="1.0" encoding="UTF-8"?><Response>` +

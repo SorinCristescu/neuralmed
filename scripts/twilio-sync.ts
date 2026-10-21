@@ -132,6 +132,13 @@ async function main() {
     const needsVoice = n.voice_url !== voiceUrl || n.voice_method !== "POST";
     const needsSms = n.sms_url !== smsUrl || n.sms_method !== "POST";
     console.log(`\n  ${n.phone_number}  ${n.friendly_name}`);
+    // The demo deployment's shared reception number points at demo.neuralmed.io
+    // (docs/plans/demo-receptie-vocala.md); re-pointing it would send prospects'
+    // calls into production.
+    if (n.friendly_name.startsWith("NeuralMed demo")) {
+      console.log("    demo number — left alone");
+      continue;
+    }
     if (!needsVoice && !needsSms) {
       console.log("    already current");
       continue;
