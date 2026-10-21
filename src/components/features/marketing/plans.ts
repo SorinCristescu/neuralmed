@@ -20,9 +20,9 @@ export type MarketingPlan = {
   features: BiText[];
 };
 
-// Free trial on every plan, card required at sign-up. Matches
-// ONBOARDING_TRIAL_DAYS on feat/stripe-onboarding (docs/plans/stripe-onboarding.md).
-export const TRIAL_DAYS = 7;
+// No trial is advertised yet: the 7-day trial with the card at sign-up arrives
+// with feat/stripe-onboarding (docs/plans/stripe-onboarding.md). Add it to the
+// pricing page when that ships.
 
 export const MARKETING_PLANS: MarketingPlan[] = [
   {

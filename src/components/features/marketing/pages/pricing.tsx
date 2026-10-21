@@ -2,7 +2,7 @@
 
 import { ArrowLink, Bi } from "@/components/features/landing/primitives";
 import { MotionRoot } from "../motion";
-import { MARKETING_PLANS, TRIAL_DAYS, type MarketingPlan } from "../plans";
+import { MARKETING_PLANS, type MarketingPlan } from "../plans";
 import {
   BODY,
   CAPTION,
@@ -59,7 +59,7 @@ function PriceCard({ plan }: { plan: MarketingPlan }) {
         ))}
       </ul>
       <ArrowLink href="/sign-up" variant={featured ? "primary" : "ghost"} block className="mt-auto h-12">
-        <Bi ro={`Începeți cu ${TRIAL_DAYS} zile gratuite`} en={`Start with ${TRIAL_DAYS} free days`} />
+        <Bi ro="Creați contul" en="Create your account" />
       </ArrowLink>
     </div>
   );
@@ -75,8 +75,8 @@ export function PricingPage() {
         chip={{ number: "01", ro: "Prețuri", en: "Pricing" }}
         title={{ ro: "Mai puțin decât o zi de recepție pe lună.", en: "Less than one day of front-desk pay per month." }}
         lead={{
-          ro: `Un abonament lunar pe cabinet, fără contract, cu locul medicului titular inclus. Primele ${TRIAL_DAYS} zile sunt gratuite, pe orice plan.`,
-          en: `One monthly subscription per practice, no contract, owner-physician seat included. The first ${TRIAL_DAYS} days are free, on any plan.`,
+          ro: "Un abonament lunar pe cabinet, fără contract, cu locul medicului titular inclus.",
+          en: "One monthly subscription per practice, no contract, owner-physician seat included.",
         }}
       />
 
@@ -161,7 +161,7 @@ export function PricingPage() {
       <Section chip={{ number: "03", ro: "Inclus peste tot", en: "Included everywhere" }} title={{ ro: "Toate planurile includ", en: "All plans include" }}>
         <ul className="grid gap-3 font-mono text-[13px] text-(--lp-ink) md:grid-cols-2 lg:grid-cols-4">
           {[
-            [`${TRIAL_DAYS} zile gratuite la început`, `${TRIAL_DAYS} free days to start`],
+            ["Asistenți și recepționeri fără cost", "Assistants and receptionists at no cost"],
             ["Date stocate în UE, criptate", "Data stored in the EU, encrypted"],
             ["Consimțământ înregistrat per pacient", "Consent recorded per patient"],
             ["Interfață în limba română", "Interface in Romanian"],
@@ -181,13 +181,6 @@ export function PricingPage() {
       <Section chip={{ number: "04", ro: "Întrebări", en: "Questions" }} title={{ ro: "Întrebări despre facturare", en: "Billing questions" }} className="bg-(--lp-panel)">
         <FAQ
           items={[
-            {
-              q: { ro: `Cum funcționează cele ${TRIAL_DAYS} zile gratuite?`, en: `How do the ${TRIAL_DAYS} free days work?` },
-              a: {
-                ro: `Alegeți planul și introduceți cardul la ultimul pas al configurării cabinetului. Primele ${TRIAL_DAYS} zile sunt gratuite, iar prima plată se face automat la final. Dacă anulați înainte, din cont, nu plătiți nimic.`,
-                en: `Pick a plan and enter your card at the last step of the practice setup. The first ${TRIAL_DAYS} days are free and the first payment is taken automatically at the end. Cancel before then, from your account, and you pay nothing.`,
-              },
-            },
             {
               q: { ro: "Prețurile includ TVA?", en: "Do prices include VAT?" },
               a: {
