@@ -41,6 +41,8 @@ export const sendViaResend: EmailSender = async (input) => {
       to: [input.to],
       subject: input.subject,
       text: input.text,
+      // Replies land in a real mailbox even when the sending address has none.
+      ...(process.env.RESEND_REPLY_TO ? { reply_to: process.env.RESEND_REPLY_TO } : {}),
       ...(input.html ? { html: input.html } : {}),
       ...(input.headers ? { headers: input.headers } : {}),
     }),
