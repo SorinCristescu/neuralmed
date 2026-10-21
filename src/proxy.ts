@@ -1,5 +1,5 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 
 // The (practice) route group is Clerk-org-protected (PRD § Repository
 // Structure: "/(practice)/** requires active org membership"). Route groups
@@ -23,6 +23,7 @@ const isPracticeRoute = createRouteMatcher([
   "/organizations(.*)",
   "/onboarding(.*)",
   "/documentatie(.*)",
+  "/demo-cabinet(.*)",
 ]);
 
 // The (platform) route group — NeuralMed's own staff control-plane. Platform
@@ -53,7 +54,48 @@ const isPortalRoute = createRouteMatcher(["/portal(.*)"]);
 // `/kiosk(.*)` is disjoint from every existing matcher, so it widens nothing.
 const isKioskRoute = createRouteMatcher(["/kiosk(.*)"]);
 
+// Demo deployment (DEMO_MODE=1, docs/plans/cabinet-demo.md): only the
+// practice app runs. The platform control plane, the patient portal, the
+// kiosk and every inbound webhook that would mirror or act on REAL
+// accounts (Clerk org sync, Stripe, Twilio) are switched off. The
+// ElevenLabs STT webhook stays: the demo scribe needs it.
+const isDemoBlockedPage = createRouteMatcher([
+  "/platform(.*)",
+  "/portal(.*)",
+  "/kiosk(.*)",
+  "/onboarding(.*)",
+  // Creating a cabinet would create a REAL Clerk organization.
+  "/organizations(.*)",
+]);
+const isDemoBlockedApi = createRouteMatcher([
+  "/api/webhooks/clerk(.*)",
+  "/api/webhooks/stripe(.*)",
+  "/api/webhooks/twilio(.*)",
+  "/api/agent/(.*)",
+  "/api/voice/(.*)",
+]);
+
+// Demo: the first page a visitor opens is the welcome page of Documentație
+// (docs/plans/documentatie-demo.md). Remembered per browser for a year.
+const DEMO_WELCOMED_COOKIE = "nm_demo_welcomed";
+const DEMO_WELCOME_PATH = "/documentatie";
+
+function demoFirstVisit(req: NextRequest) {
+  if (req.cookies.get(DEMO_WELCOMED_COOKIE)) return undefined;
+  // Real page loads only: not prefetches, RSC requests or server actions.
+  if (req.method !== "GET" || req.headers.get("sec-fetch-mode") !== "navigate") return undefined;
+  const res = req.nextUrl.pathname.startsWith(DEMO_WELCOME_PATH)
+    ? NextResponse.next()
+    : NextResponse.redirect(new URL(DEMO_WELCOME_PATH, req.url));
+  res.cookies.set(DEMO_WELCOMED_COOKIE, "1", { maxAge: 60 * 60 * 24 * 365, path: "/", sameSite: "lax" });
+  return res;
+}
+
 export default clerkMiddleware(async (auth, req) => {
+  if (process.env.DEMO_MODE === "1") {
+    if (isDemoBlockedApi(req)) return new NextResponse(null, { status: 404 });
+    if (isDemoBlockedPage(req)) return NextResponse.redirect(new URL("/dashboard", req.url));
+  }
   // First: the kiosk never has a Clerk session, so it must not be protected.
   if (isKioskRoute(req)) return;
   if (isPortalRoute(req)) {
@@ -81,9 +123,12 @@ export default clerkMiddleware(async (auth, req) => {
     if (!isAuthenticated) return redirectToSignIn();
     // Signed in but no active practice: only /dashboard is reachable —
     // it hosts the organization selection/creation flow.
-    if (!orgId && req.nextUrl.pathname !== "/dashboard") {
+    // Demo deployment: staff and prospects have a personal demo cabinet and
+    // no organization, so the org gate does not apply there.
+    if (!orgId && req.nextUrl.pathname !== "/dashboard" && process.env.DEMO_MODE !== "1") {
       return NextResponse.redirect(new URL("/dashboard", req.url));
     }
+    if (process.env.DEMO_MODE === "1") return demoFirstVisit(req);
   }
 });
 

@@ -13,6 +13,7 @@ import {
   visitTypes,
 } from "@/lib/db/tier1/schema";
 import { formatAppTime } from "@/lib/datetime";
+import { isDemo, simulatedId } from "@/lib/demo/mode";
 
 // Outbound WhatsApp (TASK-052, FR-019). All business-initiated copy here is
 // FIXED templates — reminders and confirmations are never model-generated.
@@ -63,6 +64,9 @@ const TWILIO_WINDOW_CLOSED_CODE = 63016;
 const TWILIO_PERMANENT_CODES = new Set([63007, 21211]);
 
 export const sendTwilioWhatsApp: OutboundTransport = async (input) => {
+  // Demo deployment: pretend it was sent (it shows in the conversation as
+  // usual) but nothing leaves. docs/plans/cabinet-demo.md.
+  if (isDemo()) return { sid: simulatedId("SM") };
   const accountSid = process.env.TWILIO_ACCOUNT_SID;
   const authToken = process.env.TWILIO_AUTH_TOKEN;
   if (!accountSid || !authToken) {

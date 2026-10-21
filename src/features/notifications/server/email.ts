@@ -1,5 +1,7 @@
 import "server-only";
 
+import { isDemo } from "@/lib/demo/mode";
+
 import { eq } from "drizzle-orm";
 
 import { db1 } from "@/lib/db/tier1/client";
@@ -17,6 +19,8 @@ export type EmailSender = (input: {
 }) => Promise<boolean>;
 
 export const sendViaResend: EmailSender = async (input) => {
+  // Demo deployment: never e-mail anyone (docs/plans/cabinet-demo.md).
+  if (isDemo()) return true;
   const key = process.env.RESEND_API_KEY;
   const from = process.env.RESEND_FROM ?? "NeuralMed <noreply@neuralmed.ro>";
   if (!key) return false;

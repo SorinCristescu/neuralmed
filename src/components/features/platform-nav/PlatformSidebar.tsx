@@ -1,4 +1,5 @@
 import { SidebarBrand } from "@/components/brand/sidebar-brand";
+import { OpenDemoLink } from "@/components/features/demo/OpenDemoLink";
 import { PlatformSidebarNav } from "@/components/features/platform-nav/PlatformSidebarNav";
 import { UserCard } from "@/components/features/user/user-card";
 import {
@@ -22,6 +23,7 @@ export function PlatformSidebar({ caps }: { caps: PlatformCaps }) {
         <PlatformSidebarNav caps={caps} />
       </SidebarContent>
       <SidebarFooter className="px-2 group-data-[collapsible=icon]:px-1">
+        <OpenDemoLink variant="platform" />
         <UserCard href="/platform/profile" />
       </SidebarFooter>
     </SidebarRoot>

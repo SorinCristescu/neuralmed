@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { ScanSearch } from "lucide-react";
 
 import {
@@ -11,7 +12,7 @@ import {
   NMDialogHeader,
   NMDialogTitle,
 } from "@/components/nm/dialog";
-import { NMButton } from "@/components/nm/button";
+import { NMButton, nmButtonVariants } from "@/components/nm/button";
 import { FilterSearch, FilterSelect } from "@/components/features/platform/TableFilters";
 import {
   DEMO_TYPE_GETS,
@@ -23,7 +24,10 @@ import {
   type DemoSignals,
   type DemoType,
 } from "@/features/platform/demoSchema";
+import type { DemoAccessSummary, IssueResult } from "@/features/demo/server/access";
 import type { DemoBookingRow } from "@/features/platform/server/demo";
+import { revokeDemoAccessAction, sendDemoAccess } from "@/features/platform/server/demoActions";
+import { notify } from "@/lib/toast";
 
 // Baze de date → Cereri demo (superAdmin): every request sent through the
 // "Programează o demonstrație" form on /contact, newest first. The Tip demo
@@ -34,7 +38,8 @@ import type { DemoBookingRow } from "@/features/platform/server/demo";
 // the contact person or the email; dropdowns filter by type, status and
 // signal, and sort. Only the rows scroll; the header stays put. A row shows who and what; the button at its end opens
 // everything the form sent.
-// Read-only — the status is changed in Campanii.
+// The status is changed in Campanii; the dialog issues, re-sends and revokes
+// the e-mail's demo access (docs/plans/demo-lansare-si-linkuri.md).
 
 const STATUSES = ["new", "confirmed", "done", "cancelled"] as const;
 const STATUS_LABEL: Record<(typeof STATUSES)[number], string> = {
@@ -99,6 +104,27 @@ function TypeBadge({ type, withGets = false }: { type: DemoType; withGets?: bool
   );
 }
 
+const fmtDay = (iso: string) =>
+  new Date(iso).toLocaleDateString("ro-RO", { day: "numeric", month: "short", timeZone: "Europe/Bucharest" });
+
+// The e-mail's latest demo access, in a word.
+function accessLabel(a: DemoAccessSummary | null): string {
+  if (!a) return "Neemis";
+  if (a.state === "active") return `Activ · expiră ${fmtDay(a.expiresAt)}`;
+  if (a.state === "revoked") return "Oprit";
+  return `Expirat ${fmtDay(a.expiresAt)}`;
+}
+
+function AccessBadge({ access }: { access: DemoAccessSummary | null }) {
+  if (!access) return null;
+  const tone = access.state === "active" ? "border-success text-success" : "border-border-muted text-faint";
+  return (
+    <span className={`whitespace-nowrap border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.04em] ${tone}`}>
+      {access.state === "active" ? `Acces · ${fmtDay(access.expiresAt)}` : accessLabel(access)}
+    </span>
+  );
+}
+
 function SignalBadges({ signals }: { signals: DemoSignals | undefined }) {
   if (!signals?.repeated && !signals?.possibleDuplicate) {
     return <span className="font-mono text-xs text-faint">—</span>;
@@ -149,6 +175,15 @@ function RequestDetails({ r, signals }: { r: DemoBookingRow; signals: DemoSignal
         ],
         ["Oraș", r.city ?? "—"],
         ["Adresa cabinetului", r.address ?? "—"],
+      ],
+    },
+    {
+      title: "Acces demo",
+      items: [
+        ["Stare", accessLabel(r.access)],
+        ["Emis la", r.access ? fmt(r.access.createdAt) : "—"],
+        ["Prima intrare", r.access?.firstUsedAt ? fmt(r.access.firstUsedAt) : "—"],
+        ["Trimis pe e-mail", r.access ? `${r.access.sentCount} ${r.access.sentCount === 1 ? "dată" : "ori"}` : "—"],
       ],
     },
     {
@@ -321,7 +356,10 @@ export function DemoRequestsTable({ rows }: { rows: DemoBookingRow[] }) {
                           <TypeBadge type={r.demoType} />
                         </td>
                         <td className="p-3">
-                          <SignalBadges signals={s} />
+                          <span className="grid justify-items-start gap-1">
+                            <SignalBadges signals={s} />
+                            <AccessBadge access={r.access} />
+                          </span>
                         </td>
                         <td className="p-3 font-mono text-xs">{r.contactName}</td>
                         <td className="p-3 font-mono text-xs">{r.email}</td>
@@ -358,18 +396,109 @@ export function DemoRequestsTable({ rows }: { rows: DemoBookingRow[] }) {
                 </NMDialogDescription>
               </NMDialogHeader>
               <RequestDetails r={openRow} signals={signals.get(openRow.id)} />
-              <NMDialogFooter>
-                {/* Placeholder: revoking a prospect's access link has no
-                    behaviour yet — access links are not issued yet
-                    (docs/plans/acces-demo-prospecti.md). */}
-                <NMButton type="button" variant="danger" size="sm">
-                  Dezactivează linkul de acces
-                </NMButton>
-              </NMDialogFooter>
+              <AccessActions key={openRow.id} r={openRow} />
             </>
           )}
         </NMDialogContent>
       </NMDialog>
     </div>
+  );
+}
+
+// The dialog footer: issue or re-send the e-mail's access, show the link
+// (to copy, or to send from your own mailbox when Resend is not set up), and
+// revoke it.
+function AccessActions({ r }: { r: DemoBookingRow }) {
+  const router = useRouter();
+  const [pending, setPending] = React.useState<"send" | "revoke" | null>(null);
+  const [issued, setIssued] = React.useState<Extract<IssueResult, { ok: true }> | null>(null);
+  const active = r.access?.state === "active";
+
+  async function send() {
+    setPending("send");
+    try {
+      const result = await sendDemoAccess({ requestId: r.id });
+      if (!result.ok) {
+        notify.error(result.message);
+        return;
+      }
+      setIssued(result);
+      if (result.emailed) notify.success(`Linkul a fost trimis la ${r.email}.`);
+      else if (result.kind === "throttled") notify.warning("Linkul a fost trimis acum mai puțin de o oră. Îl puteți copia.");
+      else notify.warning("E-mailul nu este configurat. Copiați linkul sau trimiteți-l din e-mailul dvs.");
+      router.refresh();
+    } catch {
+      notify.error("Accesul nu s-a putut emite. Încercați din nou.");
+    } finally {
+      setPending(null);
+    }
+  }
+
+  async function revoke() {
+    if (!r.access) return;
+    setPending("revoke");
+    try {
+      const result = await revokeDemoAccessAction({ accessId: r.access.id });
+      if (!result.ok) notify.error(result.message);
+      else {
+        notify.warning(`Accesul demo pentru ${r.email} a fost oprit.`);
+        setIssued(null);
+      }
+      router.refresh();
+    } catch {
+      notify.error("Accesul nu s-a putut opri. Încercați din nou.");
+    } finally {
+      setPending(null);
+    }
+  }
+
+  async function copy(link: string) {
+    try {
+      await navigator.clipboard.writeText(link);
+      notify.success("Linkul a fost copiat.");
+    } catch {
+      notify.error("Nu am putut copia. Selectați linkul și copiați-l manual.");
+    }
+  }
+
+  const mailto = issued
+    ? `mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent(issued.email.subject)}&body=${encodeURIComponent(issued.email.text)}`
+    : null;
+
+  return (
+    <>
+      {issued && (
+        <section className="grid gap-2 border border-border-muted p-3" aria-label="Linkul de acces">
+          <p className="font-mono text-[10px] uppercase tracking-[0.04em] text-faint">
+            Linkul de acces · valabil până pe {fmtDay(issued.expiresAt)}
+          </p>
+          <p className="break-all font-mono text-xs">{issued.link}</p>
+          <div className="flex flex-wrap gap-2">
+            <NMButton type="button" variant="ghost" size="sm" onClick={() => void copy(issued.link)}>
+              Copiază linkul
+            </NMButton>
+            {!issued.emailed && mailto && (
+              <a href={mailto} className={nmButtonVariants({ variant: "ghost", size: "sm" })}>
+                Scrie e-mailul
+              </a>
+            )}
+          </div>
+        </section>
+      )}
+      <NMDialogFooter>
+        <NMButton
+          type="button"
+          variant="danger"
+          size="sm"
+          disabled={!active || pending !== null}
+          onClick={() => void revoke()}
+        >
+          {pending === "revoke" ? "Se oprește…" : "Dezactivează linkul de acces"}
+        </NMButton>
+        <NMButton type="button" size="sm" disabled={pending !== null} onClick={() => void send()}>
+          {pending === "send" ? "Se trimite…" : active ? "Retrimite linkul" : "Trimite acces demo"}
+        </NMButton>
+      </NMDialogFooter>
+    </>
   );
 }

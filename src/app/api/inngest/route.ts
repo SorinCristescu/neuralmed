@@ -1,6 +1,8 @@
 import { serve } from "inngest/next";
 
 import { inngest } from "@/inngest/client";
+import { DEMO_FUNCTION_IDS, DEMO_ONLY_FUNCTION_IDS } from "@/inngest/demo-functions";
+import { demoReset } from "@/inngest/demo-reset";
 import { draftFormFromUpload } from "@/inngest/draft-form-from-upload";
 import { generateVisitSummary } from "@/inngest/generate-visit-summary";
 import { classifyFollowupResponseFn } from "@/inngest/classify-followup-response";
@@ -22,12 +24,12 @@ import { syncRcp } from "@/inngest/sync-rcp";
 import { syncLabSynevo, syncLabMedlife } from "@/inngest/sync-lab";
 import { extractLabDocument } from "@/inngest/extract-lab-document";
 import { signingCredentialExpiry } from "@/inngest/signing-credential-expiry";
+import { demoAccessExpiry } from "@/inngest/demo-access-expiry";
 
 // Inngest serve endpoint. Requests are verified with INNGEST_SIGNING_KEY in
 // non-dev environments; every function file under src/inngest registers here.
-export const { GET, POST, PUT } = serve({
-  client: inngest,
-  functions: [
+const ALL_FUNCTIONS = [
+    demoReset,
     heartbeat,
     draftFormFromUpload,
     generateVisitSummary,
@@ -50,5 +52,17 @@ export const { GET, POST, PUT } = serve({
     reconcileReceptionNumbersFn,
     extractLabDocument,
     signingCredentialExpiry,
-  ],
+    demoAccessExpiry,
+  ];
+
+
+// Demo deployment: only DEMO_FUNCTION_IDS run (src/inngest/demo-functions.ts).
+const functions =
+  process.env.DEMO_MODE === "1"
+    ? ALL_FUNCTIONS.filter((f) => DEMO_FUNCTION_IDS.includes(f.id()))
+    : ALL_FUNCTIONS.filter((f) => !DEMO_ONLY_FUNCTION_IDS.includes(f.id()));
+
+export const { GET, POST, PUT } = serve({
+  client: inngest,
+  functions,
 });

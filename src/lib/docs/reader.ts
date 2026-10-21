@@ -6,6 +6,7 @@ import { getPracticeContext } from "@/lib/auth/context";
 import { getPlatformContext } from "@/lib/auth/platform-context";
 
 import { audiencesForMember, audiencesForPlatform, canRead, type DocAudience } from "./audience";
+import { shownInDeployment } from "./deployment";
 import { pageAudience } from "./source";
 
 // Who is reading the docs, and what they may see. A cabinet member reads by
@@ -14,12 +15,14 @@ import { pageAudience } from "./source";
 // own — staff reach these from the app). Null: not signed in / no cabinet.
 export async function docsReader(): Promise<Set<DocAudience> | null> {
   const { isAuthenticated, orgId } = await auth();
-  if (!isAuthenticated || !orgId) return null;
-  if (await getPlatformContext()) return audiencesForPlatform();
+  // Demo: staff and prospects have a demo cabinet without an organization.
+  const isDemo = process.env.DEMO_MODE === "1";
+  if (!isAuthenticated || (!orgId && !isDemo)) return null;
+  if (!isDemo && (await getPlatformContext())) return audiencesForPlatform();
   const ctx = await getPracticeContext();
   return audiencesForMember(ctx);
 }
 
 export function readableUrl(reader: ReadonlySet<DocAudience>) {
-  return (url: string) => canRead(pageAudience(url), reader);
+  return (url: string) => shownInDeployment(url) && canRead(pageAudience(url), reader);
 }

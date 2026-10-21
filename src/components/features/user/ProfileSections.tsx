@@ -3,7 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useClerk, useUser } from "@clerk/nextjs";
+import { useClerk } from "@clerk/nextjs";
 import { LogOut } from "lucide-react";
 
 import { readClerkError } from "@/components/features/org/create-cabinet-form";
@@ -20,6 +20,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { formatRoPhone, isValidRoPhone } from "@/features/platform/demoSchema";
+import { useUserView } from "@/lib/identity-view";
 import { notify } from "@/lib/toast";
 
 // Profile pieces shared by Profil (practice) and Platformă → Profil: the
@@ -27,7 +28,8 @@ import { notify } from "@/lib/toast";
 
 // Photo, name, email (read-only) and contact phone.
 export function PersonalDetailsSection() {
-  const { user } = useUser();
+  // Clerk in the real app; the active persona in the demo deployment.
+  const { user } = useUserView();
   const router = useRouter();
   const [firstName, setFirstName] = React.useState<string | null>(null);
   const [lastName, setLastName] = React.useState<string | null>(null);

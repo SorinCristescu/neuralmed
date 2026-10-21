@@ -3,7 +3,6 @@
 import * as React from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useOrganization } from "@clerk/nextjs";
 import { Plus, Trash2 } from "lucide-react";
 
 import { useReportBreadcrumbTrail } from "@/components/features/nav/breadcrumb-tabs";
@@ -65,6 +64,7 @@ import {
   type SpecialtyValue,
 } from "@/features/onboarding/specialties";
 import { CITIES, isValidRoPhone } from "@/features/platform/demoSchema";
+import { useOrganizationView } from "@/lib/identity-view";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -540,10 +540,8 @@ function CabinetProfileForm({
 // clinical function (physician/assistant/none) drives calendar/patients
 // access elsewhere in the app.
 export default function OrganizationPage() {
-  const { isLoaded, organization, invitations, memberships } = useOrganization({
-    invitations: { infinite: true },
-    memberships: { infinite: true },
-  });
+  // Clerk in the real app; the demo cabinet in the demo deployment.
+  const { isLoaded, organization, invitations, memberships } = useOrganizationView();
   const router = useRouter();
 
   // The organization owner (Clerk role org:owner) can never be removed — find

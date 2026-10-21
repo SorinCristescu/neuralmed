@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, count, desc, eq, gt } from "drizzle-orm";
 
+import { latestDemoAccessByEmail, type DemoAccessSummary } from "@/features/demo/server/access";
 import type { DemoSlot, DemoType } from "@/features/platform/demoSchema";
 import { notifyPlatformStaff } from "@/features/platform/server/staffNotify";
 import { db1 } from "@/lib/db/tier1/client";
@@ -97,14 +98,15 @@ export type DemoBookingRow = {
   status: string;
   createdAt: string;
   linkedToCampaign: boolean;
+  /** The e-mail's latest demo access, whichever request issued it. */
+  access: DemoAccessSummary | null;
 };
 
 export async function listDemoBookings(limit = 200): Promise<DemoBookingRow[]> {
-  const rows = await db1
-    .select()
-    .from(demoRequests)
-    .orderBy(desc(demoRequests.createdAt))
-    .limit(limit);
+  const [rows, access] = await Promise.all([
+    db1.select().from(demoRequests).orderBy(desc(demoRequests.createdAt)).limit(limit),
+    latestDemoAccessByEmail(),
+  ]);
   return rows.map((r) => ({
     id: r.id,
     practiceName: r.practiceName,
@@ -120,6 +122,7 @@ export async function listDemoBookings(limit = 200): Promise<DemoBookingRow[]> {
     status: r.status,
     createdAt: r.createdAt.toISOString(),
     linkedToCampaign: r.cabinetTargetId !== null,
+    access: access.get(r.email) ?? null,
   }));
 }
 

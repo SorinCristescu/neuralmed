@@ -4,6 +4,12 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import {
+  extendDemoAccessOnConfirm,
+  issueDemoAccess,
+  revokeDemoAccess,
+  type IssueResult,
+} from "@/features/demo/server/access";
+import {
   createDemoBooking,
   demoFloodCheck,
   listDemoBookings,
@@ -109,6 +115,45 @@ export async function updateDemoBookingStatus(
   const parsed = statusSchema.safeParse(input);
   if (!parsed.success) return { ok: false as const, message: "Date invalide." };
   await setDemoBookingStatus(parsed.data.id, parsed.data.status);
+  // A confirmed meeting keeps the prospect's demo access until the meeting
+  // day + 14 days (acces-demo-prospecti.md rule 4). Best-effort.
+  if (parsed.data.status === "confirmed") {
+    await extendDemoAccessOnConfirm(parsed.data.id).catch((err) =>
+      console.error("[demo-access] extend failed:", err instanceof Error ? err.message : err),
+    );
+  }
   revalidatePath("/platform/campaigns");
   return { ok: true as const };
+}
+
+// "Trimite acces demo", in Campanii and in Baze de date → Cereri demo:
+// issue the e-mail's access, or re-send the open one
+// (docs/plans/demo-lansare-si-linkuri.md). The link comes back so the team
+// can copy it when e-mail is not configured.
+export async function sendDemoAccess(input: { requestId: string }): Promise<IssueResult> {
+  if (!(await requireCampaignsCap())) return { ok: false, message: "Acces doar pentru marketing." };
+  const parsed = z.object({ requestId: z.uuid() }).safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Date invalide." };
+  try {
+    const result = await issueDemoAccess(parsed.data.requestId);
+    revalidatePath("/platform/databases");
+    revalidatePath("/platform/campaigns");
+    return result;
+  } catch (err) {
+    console.error("[demo-access] issue failed:", err instanceof Error ? err.message : err);
+    return { ok: false, message: "Accesul demo nu a putut fi emis." };
+  }
+}
+
+// Cereri demo → "Dezactivează linkul de acces": spam, or a prospect who must
+// lose access now. Ends the access and its Clerk user.
+export async function revokeDemoAccessAction(input: { accessId: string }) {
+  if (!(await requireCampaignsCap())) {
+    return { ok: false as const, message: "Acces doar pentru marketing." };
+  }
+  const parsed = z.object({ accessId: z.uuid() }).safeParse(input);
+  if (!parsed.success) return { ok: false as const, message: "Date invalide." };
+  const revoked = await revokeDemoAccess(parsed.data.accessId);
+  revalidatePath("/platform/databases");
+  return revoked ? { ok: true as const } : { ok: false as const, message: "Accesul era deja oprit." };
 }

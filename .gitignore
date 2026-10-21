@@ -66,3 +66,6 @@ config/cloudflared.yml
 # Documentație capture sessions (scripts/docs/login.ts) and drift reports
 .auth/
 docs-drift-report/
+
+# Demo consultation audio (scripts/demo/generate-consultations.ts); never committed.
+.demo-audio/

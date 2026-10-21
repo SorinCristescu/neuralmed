@@ -11,12 +11,17 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   canClinical,
-  canManage,
-  canSchedule,
+  canOpen,
   isPhysician,
+  type AppPage,
 } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 import { isSuperAdmin } from "@/lib/auth/platform-capabilities";
+import { DemoIdentityProvider } from "@/components/features/demo/DemoIdentity";
+import { DemoNoAccess, DemoPreparing } from "@/components/features/demo/DemoScreens";
+import { DemoAccessError, DemoPreparingError } from "@/lib/demo/cabinet";
+import { isDemo } from "@/lib/demo/mode";
+import { getDemoIdentity } from "@/lib/demo/identity";
 
 // Navigation is capability-driven, not role-driven, so a member who is both an
 // admin and a doctor sees the union of both. Capabilities come from the DB
@@ -44,17 +49,27 @@ export default async function PracticeLayout({
   const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
 
   // No active practice yet: the dashboard renders the org-onboarding flow
-  // full-screen — no sidebar.
-  if (!orgId) {
+  // full-screen — no sidebar. (The demo deployment resolves a cabinet for
+  // staff and prospects without an organization; see below.)
+  if (!orgId && !isDemo()) {
     return children;
   }
 
-  const ctx = await getPracticeContext();
-  const caps: NavCaps = {
-    clinical: canClinical(ctx),
-    manage: canManage(ctx),
-    schedule: canSchedule(ctx),
-  };
+  // Demo deployment: the cabinet may still be seeding, or the visitor may
+  // have no demo cabinet at all (docs/plans/cabinet-demo.md).
+  let ctx;
+  try {
+    ctx = await getPracticeContext();
+  } catch (err) {
+    if (err instanceof DemoPreparingError) return <DemoPreparing />;
+    if (err instanceof DemoAccessError) return <DemoNoAccess />;
+    throw err;
+  }
+  // Demo deployment: the persona and the demo cabinet stand in for the Clerk
+  // user and organisation on Profil, Organizație and the shell.
+  const demoIdentity = isDemo() ? await getDemoIdentity(ctx) : null;
+  const pages: AppPage[] = ["today", "appointments", "patients", "medications", "forms", "reports", "organization"];
+  const caps = Object.fromEntries(pages.map((p) => [p, canOpen(ctx, p)])) as NavCaps;
 
   // Viewport-locked shell on the shadcn SidebarProvider: the collapsible
   // sidebar is 100vh; the page column scrolls internally (pages keep their own
@@ -64,10 +79,13 @@ export default async function PracticeLayout({
     // provider per tooltip, and there were three islands about to grow their
     // own; a single one also shares the skip-delay, so moving between adjacent
     // hints does not re-pay the open delay each time.
+    <DemoIdentityProvider value={demoIdentity}>
     <TooltipProvider delayDuration={300}>
       <SidebarProvider
         defaultOpen={defaultOpen}
         className="h-svh overflow-hidden"
+        // The demo's extra "Configurator demo" link needs 8px more to fit.
+        style={isDemo() ? ({ "--sidebar-width": "13rem" } as React.CSSProperties) : undefined}
       >
         <Sidebar caps={caps} />
         <BreadcrumbTabProvider>
@@ -78,24 +96,29 @@ export default async function PracticeLayout({
               keep showing the previous cabinet. A new key remounts the whole
               page column, so each island restarts from the new server props.
               See docs/audit-org-switch-staleness.md. */}
+          {/* The member is part of the key too: in the demo, switching persona
+              changes the member inside the same cabinet. */}
           <div
-            key={ctx.practiceId}
+            key={`${ctx.practiceId}:${ctx.memberId}`}
             className="flex h-svh min-w-0 flex-1 flex-col overflow-hidden"
           >
-            <Topbar superAdmin={isSuperAdmin(userId)} />
+            <Topbar superAdmin={isSuperAdmin(userId)} canSwitchCabinet={ctx.isAdmin} />
             <ParafaMissingBanner ctx={ctx} />
             {children}
           </div>
         </BreadcrumbTabProvider>
         {/* Replays offline manual notes on reconnect, from any page (physicians
           only — the server action forbids non-physicians regardless). */}
-        {caps.clinical && <OfflineManualNoteSync />}
+        {canClinical(ctx) && <OfflineManualNoteSync />}
         {/* Ask NeuralMed launcher (TASK-102): physicians only — the server
           action forbids everyone else regardless. */}
         {/* Same key: the launcher fetches its config once on mount and the
             panel holds the conversation — both belong to ONE cabinet. */}
-        {isPhysician(ctx) && <AssistantLauncher key={ctx.practiceId} />}
+        {/* Keyed on the member too: a demo persona switch is a new doctor, so the
+            chat (and its greeting) starts over. */}
+        {isPhysician(ctx) && <AssistantLauncher key={`${ctx.practiceId}:${ctx.memberId}`} />}
       </SidebarProvider>
     </TooltipProvider>
+    </DemoIdentityProvider>
   );
 }

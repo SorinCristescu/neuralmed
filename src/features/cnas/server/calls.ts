@@ -26,6 +26,8 @@ import {
   type ReferralQuery,
 } from "@/lib/cnas/referral";
 import { isValidCnp } from "@/lib/cnp";
+import { simulateCnas } from "@/lib/cnas/simulator";
+import { isDemo } from "@/lib/demo/mode";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { agentDevice, agentJob, members, practices, signingCredential } from "@/lib/db/tier1/schema";
@@ -43,6 +45,9 @@ import { agentDevice, agentJob, members, practices, signingCredential } from "@/
 // channel; the hub and agent_job see only the request id.
 
 const CALL_TTL_MS = 3 * 60_000;
+
+/** Placeholder credential/device ids for simulated (demo) calls. */
+const DEMO_ZERO_UUID = "00000000-0000-0000-0000-000000000000";
 
 type Operation = "getInsured" | "getClinicReferral" | "getLabReferral";
 
@@ -67,6 +72,8 @@ export type CnasBlockCode =
 // ── Preconditions ─────────────────────────────────────────────────────────
 
 type Route = {
+  /** Demo deployment: answered in-process by the CNAS simulator. */
+  simulated?: true;
   environment: CnasEnvironment;
   username: string;
   credentialId: string;
@@ -91,6 +98,20 @@ async function routeFor(ctx: PracticeContext): Promise<Route | CnasFail> {
       ok: false,
       code: "not_contracted",
       error: "Completați datele contractului CNAS (CUI, casa de asigurări) în Setări → CNAS și semnătură.",
+    };
+  }
+
+  // Demo deployment: no clinic program, no token, no licence key. The CNAS
+  // simulator answers (docs/plans/cabinet-demo.md §Step 6).
+  if (isDemo()) {
+    return {
+      simulated: true,
+      environment: "test",
+      username: cnasUsername(details.data.cui, details.data.casCode),
+      credentialId: DEMO_ZERO_UUID,
+      thumbprint: "0".repeat(64),
+      provider: "certsign",
+      deviceId: DEMO_ZERO_UUID,
     };
   }
 
@@ -194,6 +215,25 @@ async function startCall(
            ${JSON.stringify(input.meta)}::jsonb, ${new Date(Date.now() + CALL_TTL_MS).toISOString()}::timestamptz)
       `),
   );
+
+  if (route.simulated) {
+    await runWithAuditedPracticeContext(
+      ctx,
+      { action: "cnas_submission.write", resourceTable: "tier2.cnas_submission", resourceId: submissionId },
+      (tx) =>
+        tx.execute(sql`
+          update tier2.cnas_submission set status = 'fetched', fetched_at = now(), environment = 'demo'
+           where id = ${submissionId}
+        `),
+    );
+    // A short, realistic pause, then the simulator's answer goes through the
+    // same parsing path as a real CNAS response.
+    await new Promise((r) => setTimeout(r, 800 + Math.floor(Math.random() * 700)));
+    const started = Date.now();
+    const simulated = simulateCnas(input.envelope);
+    await applyCnasResponse(ctx, submissionId, { ...simulated, durationMs: Date.now() - started });
+    return { ok: true, submissionId, delivered: true };
+  }
 
   const { jobId, delivered } = await createAndDispatchJob(
     ctx,
@@ -434,13 +474,27 @@ export async function recordResponseForDevice(
 ): Promise<boolean> {
   const ctx = await requesterFor(device, requestId);
   if (!ctx) return false;
+  return applyCnasResponse(ctx, requestId, response, device.deviceId);
+}
+
+/**
+ * Store and parse one CNAS response for a fetched request. `deviceId`, when
+ * given, must match the request (the agent path); the simulator omits it.
+ */
+async function applyCnasResponse(
+  ctx: PracticeContext,
+  requestId: string,
+  response: AgentCnasResponse,
+  deviceId?: string,
+): Promise<boolean> {
   return runWithAuditedPracticeContext(
     ctx,
     { action: "cnas_submission.write", resourceTable: "tier2.cnas_submission", resourceId: requestId },
     async (tx) => {
       const [row] = (await tx.execute(sql`
         select operation, request_envelope, request_meta from tier2.cnas_submission
-         where id = ${requestId} and device_id = ${device.deviceId} and status = 'fetched'
+         where id = ${requestId} and status = 'fetched'
+           and (${deviceId ?? null}::uuid is null or device_id = ${deviceId ?? null}::uuid)
       `)) as unknown as { operation: Operation; request_envelope: string; request_meta: Record<string, string> }[];
       if (!row) return false;
 

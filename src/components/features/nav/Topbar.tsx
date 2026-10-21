@@ -34,6 +34,7 @@ const PAGE_LABELS: Record<string, string> = {
   "/schedule": "Program",
   "/forms": "Formulare",
   "/documentatie": "Documentație",
+  "/demo-cabinet": "Configurator demo",
   "/organizations/new": "Organizație nouă",
 };
 
@@ -56,18 +57,20 @@ function sectionHref(pathname: string): string {
 // Top bar of the practice and platform shells. Sits on the same level as the
 // NeuralMed wordmark in the sidebar and hosts the breadcrumb: root › current
 // page › whatever the page reports (record, tab). The practice root is the
-// organization switcher; the platform has no cabinet, so its root reads
-// "Platformă" and the page labels come from the platform nav. For the
-// superAdmin that root is a switcher on both planes (Platformă / cabinets /
-// Demo); everyone else on the platform sees plain text. Sign-out lives
-// on /profile, beside that page's tabs — it is an account action, not a
-// per-page one.
+// organization switcher (a menu for admins, the name for everyone else); the
+// platform has no cabinet, so its root reads "Platformă" and the page labels
+// come from the platform nav. For the superAdmin that root is a switcher on
+// both planes (Platformă / cabinets / Demo); everyone else on the platform
+// sees plain text. Sign-out lives on /profile, beside that page's tabs — it
+// is an account action, not a per-page one.
 export function Topbar({
   plane = "practice",
   superAdmin = false,
+  canSwitchCabinet = true,
 }: {
   plane?: "practice" | "platform";
   superAdmin?: boolean;
+  canSwitchCabinet?: boolean;
 }) {
   const pathname = usePathname();
   const trail = useBreadcrumbTrail();
@@ -87,7 +90,7 @@ export function Topbar({
                   <Link href="/platform/today">Platformă</Link>
                 </BreadcrumbLink>
               ) : (
-                <OrgSwitcher plane={plane} superAdmin={superAdmin} />
+                <OrgSwitcher plane={plane} superAdmin={superAdmin} canSwitch={canSwitchCabinet} />
               )}
             </BreadcrumbItem>
             <BreadcrumbSeparator />

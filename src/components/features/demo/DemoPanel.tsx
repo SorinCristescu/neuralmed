@@ -1,0 +1,178 @@
+"use client";
+
+import * as React from "react";
+import { useRouter } from "next/navigation";
+
+import { NMButton } from "@/components/nm/button";
+import {
+  getDemoPanel,
+  resetDemoCabinet,
+  switchDemoPersona,
+  type DemoPanelData,
+} from "@/features/demo/server/actions";
+import { DEMO_PERSONAS, type DemoPersonaKey } from "@/lib/demo/personas";
+import { notify } from "@/lib/toast";
+import { cn } from "@/lib/utils";
+
+// The Demo page (docs/plans/cabinet-demo.md §Step 4, §Step 7).
+// Who you are in the demo, the four scribe recordings, and a clean reset.
+// Fetched on mount; the (practice) column remounts per cabinet (AGENTS.md).
+
+export function DemoPanel() {
+  const router = useRouter();
+  const [data, setData] = React.useState<DemoPanelData | null | undefined>(undefined);
+  const [pending, startTransition] = React.useTransition();
+  const [confirmReset, setConfirmReset] = React.useState(false);
+
+  React.useEffect(() => {
+    let live = true;
+    void getDemoPanel()
+      .then((d) => live && setData(d))
+      .catch(() => live && setData(null));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  function choose(key: DemoPersonaKey) {
+    startTransition(async () => {
+      const r = await switchDemoPersona(key);
+      if (!r.ok) {
+        notify.error(r.error);
+        return;
+      }
+      setData((d) => (d ? { ...d, active: key } : d));
+      // Every persona can see this page: stay here.
+      router.refresh();
+    });
+  }
+
+  function reset() {
+    if (!confirmReset) {
+      setConfirmReset(true);
+      return;
+    }
+    startTransition(async () => {
+      const r = await resetDemoCabinet();
+      if (!r.ok) {
+        notify.error(r.error);
+        return;
+      }
+      notify.success("Cabinetul demo se reconstruiește de la zero.");
+      router.push("/dashboard");
+      router.refresh();
+    });
+  }
+
+  if (data === undefined) return <p className="text-sm text-muted-foreground">Se încarcă…</p>;
+  if (data === null) return null;
+
+  return (
+    <div className="grid max-w-4xl gap-6">
+      <section className="grid gap-4 border border-border-muted bg-card p-6">
+        <div className="grid gap-1">
+          <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
+            Vedeți aplicația ca
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Alegeți un membru al echipei demo: aplicația se schimbă exact cum o vede el, cu drepturile și
+            pacienții lui.
+          </p>
+        </div>
+        <ul className="grid gap-px border border-border-muted bg-border-muted sm:grid-cols-2">
+          {DEMO_PERSONAS.map((p) => (
+            <li key={p.key} className="grid gap-2 bg-card p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-medium">{p.displayName}</span>
+                <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">{p.label}</span>
+              </div>
+              <p className="text-sm text-muted-foreground">{p.summary}</p>
+              <NMButton
+                size="sm"
+                variant={p.key === data.active ? "primary" : "ghost"}
+                disabled={pending || p.key === data.active}
+                onClick={() => choose(p.key)}
+                className="w-fit"
+              >
+                {p.key === data.active ? "Activ acum" : "Vedeți ca acesta"}
+              </NMButton>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* The scribe is a doctor's tool: only the two doctor personas get the recordings. */}
+      {data.recordings.length > 0 && (
+      <section className="grid gap-4 border border-border-muted bg-card p-6">
+        <div className="grid gap-1">
+          <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
+            Înregistrări pentru scrib
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Patru consultații fictive. Deschideți fișa pacientului, apăsați „Începe consultația”, porniți
+            înregistrarea pe telefon lângă microfonul calculatorului, apoi „Încheie”. Scribul AI scrie nota
+            ca într-o consultație reală.
+          </p>
+        </div>
+        <ul className="grid gap-px border border-border-muted bg-border-muted md:grid-cols-2">
+          {data.recordings.map((r) => (
+            <li key={r.slug} className="flex gap-4 bg-card p-4">
+              {r.qr ? (
+                // eslint-disable-next-line @next/next/no-img-element -- data: URL QR code
+                <img src={r.qr} alt={`Cod QR pentru înregistrarea ${r.slug}`} className="size-28 shrink-0" />
+              ) : null}
+              <div className="grid min-w-0 content-start gap-1">
+                <span className="text-sm font-medium">
+                  {r.slug}. {r.title}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {r.patient ? `Pacient: ${r.patient} · ` : ""}
+                  {r.doctor}
+                </span>
+                {r.url ? (
+                  <>
+                    <audio controls preload="none" src={r.url} className="mt-1 w-full max-w-xs" />
+                    <a
+                      href={r.url}
+                      download
+                      className="font-mono text-xs uppercase tracking-[0.04em] underline underline-offset-4"
+                    >
+                      Descarcă
+                    </a>
+                  </>
+                ) : (
+                  <span className="text-xs text-muted-foreground">Înregistrarea nu este încă disponibilă.</span>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs text-muted-foreground">
+          Scanați codul QR cu telefonul pentru a deschide înregistrarea direct pe el. Linkurile expiră după o
+          oră.
+        </p>
+      </section>
+      )}
+
+      <section className="grid gap-3 border border-border-muted bg-card p-6">
+        <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
+          Resetare
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Cabinetul demo revine automat la starea inițială în fiecare noapte. Înainte de o prezentare îl
+          puteți reseta acum: tot ce s-a modificat se pierde.
+        </p>
+        <NMButton
+          size="sm"
+          variant={confirmReset ? "danger" : "ghost"}
+          disabled={pending}
+          onClick={reset}
+          onBlur={() => setConfirmReset(false)}
+          className={cn("w-fit")}
+        >
+          {confirmReset ? "Confirmați resetarea" : "Resetează acum"}
+        </NMButton>
+      </section>
+    </div>
+  );
+}

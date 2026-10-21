@@ -4,6 +4,7 @@ import { findNeighbour } from "fumadocs-core/page-tree";
 
 import { AUDIENCE_LABEL, filterTree } from "@/lib/docs/audience";
 import { docsReader, readableUrl } from "@/lib/docs/reader";
+import { docsHomeSlug } from "@/lib/docs/deployment";
 import { DOCS_BASE_URL, pageAudience, source } from "@/lib/docs/source";
 
 import { DocsMobileNav, DocsSidebar } from "./DocsNav";
@@ -42,7 +43,7 @@ const arrowClass =
 
 export async function DocsPageView({ slug }: { slug?: string[] }) {
   const { reader, tree } = await readerTree();
-  const page = source.getPage(slug);
+  const page = source.getPage(docsHomeSlug(slug));
   if (!page || !readableUrl(reader)(page.url)) notFound();
 
   const { previous, next } = findNeighbour(tree, page.url);
@@ -126,7 +127,7 @@ export async function DocsPageView({ slug }: { slug?: string[] }) {
 }
 
 export async function docsPageMetadata(slug?: string[]) {
-  const page = source.getPage(slug);
+  const page = source.getPage(docsHomeSlug(slug));
   if (!page) return {};
   return { title: `${page.data.title} · Documentație`, description: page.data.description };
 }

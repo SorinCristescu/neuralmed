@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useUser } from "@clerk/nextjs";
 import { Download } from "lucide-react";
 
 import { useReportBreadcrumbTrail } from "@/components/features/nav/breadcrumb-tabs";
@@ -38,6 +37,7 @@ import {
   NMTabsList,
   NMTabsTrigger,
 } from "@/components/nm/tabs";
+import { useUserView } from "@/lib/identity-view";
 import { notify } from "@/lib/toast";
 
 const TAB_LABELS: Record<string, string> = {
@@ -62,7 +62,8 @@ type BillingSnapshot = NonNullable<
 
 // Profil personal — flat content sections, custom NM UI, no Clerk sheets.
 export default function ProfilePage() {
-  const { isLoaded, user } = useUser();
+  // Clerk in the real app; the active persona in the demo deployment.
+  const { isLoaded, user } = useUserView();
 
   const [tab, setTab] = React.useState("date-personale");
   const [pending, setPending] = React.useState(false);

@@ -1,15 +1,20 @@
 // @vitest-environment jsdom
 
 import * as React from "react";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+const actions = vi.hoisted(() => ({ sendDemoAccess: vi.fn(), revokeDemoAccessAction: vi.fn() }));
+vi.mock("@/features/platform/server/demoActions", () => actions);
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/lib/toast", () => ({ notify: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
 
 import { DemoRequestsTable } from "@/components/features/platform/DemoRequestsTable";
 import type { DemoBookingRow } from "@/features/platform/server/demo";
 
 // Baze de date → Cereri demo: the type / status / signal filters narrow the
 // rows, the signals column flags repeated requests, and the eye button opens
-// everything the form sent.
+// everything the form sent, with the demo access actions.
 
 // Radix Select calls DOM APIs jsdom lacks.
 beforeAll(() => {
@@ -31,6 +36,7 @@ const base: Omit<DemoBookingRow, "id" | "practiceName" | "email" | "demoType"> =
   status: "new",
   createdAt: "2026-10-21T10:00:00.000Z",
   linkedToCampaign: false,
+  access: null,
 };
 
 const rows: DemoBookingRow[] = [
@@ -120,5 +126,47 @@ describe("DemoRequestsTable", () => {
     expect(names()).toEqual(["Cabinet Online", "Cabinet Vizită", "Cabinet Link"]);
     choose("Sortare", /Cabinet A–Z/);
     expect(names()).toEqual(["Cabinet Link", "Cabinet Online", "Cabinet Vizită"]);
+  });
+
+  it("issues the access from the dialog and shows the link to copy when e-mail is off", async () => {
+    actions.sendDemoAccess.mockResolvedValue({
+      ok: true,
+      kind: "new",
+      link: "https://app.test/demo/acces/abc.def",
+      expiresAt: "2026-11-04T10:00:00.000Z",
+      emailed: false,
+      email: { to: "a@x.ro", subject: "Acces", text: "Intrați aici" },
+    });
+    render(<DemoRequestsTable rows={rows} />);
+    fireEvent.click(screen.getByRole("button", { name: "Detalii cerere Cabinet Link" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("Neemis")).toBeTruthy();
+    // Nothing to revoke yet.
+    expect((within(dialog).getByRole("button", { name: "Dezactivează linkul de acces" }) as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Trimite acces demo" }));
+    await waitFor(() => expect(within(dialog).getByText("https://app.test/demo/acces/abc.def")).toBeTruthy());
+    expect(actions.sendDemoAccess).toHaveBeenCalledWith({ requestId: "1" });
+    expect(within(dialog).getByRole("link", { name: "Scrie e-mailul" }).getAttribute("href")).toMatch(/^mailto:a%40x\.ro\?subject=Acces/);
+  });
+
+  it("marks an active access in the row and lets the team revoke it", async () => {
+    actions.revokeDemoAccessAction.mockResolvedValue({ ok: true });
+    const access = {
+      id: "acc-1",
+      state: "active" as const,
+      expiresAt: "2026-11-04T10:00:00.000Z",
+      createdAt: "2026-10-21T10:00:00.000Z",
+      firstUsedAt: null,
+      sentCount: 1,
+    };
+    render(<DemoRequestsTable rows={[{ ...rows[0], access }]} />);
+    expect(within(screen.getByRole("table")).getByText(/^Acces · /)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Detalii cerere Cabinet Link" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: "Retrimite linkul" })).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Dezactivează linkul de acces" }));
+    await waitFor(() => expect(actions.revokeDemoAccessAction).toHaveBeenCalledWith({ accessId: "acc-1" }));
   });
 });

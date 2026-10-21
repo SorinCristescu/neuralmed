@@ -39,6 +39,11 @@ const timestamps = {
 export const practices = tier1.table("practices", {
   id: uuid("id").primaryKey().defaultRandom(),
   clerkOrgId: text("clerk_org_id").notNull().unique(),
+  // 0086: demo cabinets (docs/plans/cabinet-demo.md); NULL in production.
+  demoOwner: text("demo_owner"),
+  demoSeedVersion: integer("demo_seed_version"),
+  demoSeedClaimedAt: timestamp("demo_seed_claimed_at", { withTimezone: true }),
+  demoSeededAt: timestamp("demo_seeded_at", { withTimezone: true }),
   name: varchar("name", { length: 255 }).notNull(),
   specialty: varchar("specialty", { length: 100 }).notNull(),
   // Telephony lives in tier1.cabinet_telephony (0051) — the cabinet's own
@@ -141,6 +146,8 @@ export const members = tier1.table(
     // Physician stamp code (0072). Required on every issued document
     // (spec §5.4); NULL for assistants and receptionists, who have none.
     parafa: varchar("parafa", { length: 32 }),
+    // 0086: one of the four demo personas (demo cabinets only).
+    demoPersona: varchar("demo_persona", { length: 12 }),
     ...timestamps,
   },
   (t) => [
@@ -361,6 +368,30 @@ export const demoRequests = tier1.table(
     index("demo_requests_status_idx").on(t.status, t.createdAt),
     index("demo_requests_email_idx").on(t.email, t.createdAt),
   ],
+);
+
+// 0093: prospect access to the demo app, issued from Cereri demo. The link
+// is <id>.<hmac(id)> (features/demo/access.ts); nothing secret is stored.
+export const demoAccess = tier1.table(
+  "demo_access",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: varchar("email", { length: 255 }).notNull(),
+    requestId: uuid("request_id").references(() => demoRequests.id, { onDelete: "set null" }),
+    practiceName: varchar("practice_name", { length: 255 }).notNull(),
+    contactName: varchar("contact_name", { length: 160 }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    clerkUserId: varchar("clerk_user_id", { length: 64 }),
+    clerkUserOwned: boolean("clerk_user_owned").notNull().default(false),
+    cleanedAt: timestamp("cleaned_at", { withTimezone: true }),
+    sentCount: integer("sent_count").notNull().default(0),
+    lastSentAt: timestamp("last_sent_at", { withTimezone: true }),
+    firstUsedAt: timestamp("first_used_at", { withTimezone: true }),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("demo_access_email_idx").on(t.email, t.createdAt)],
 );
 
 // 0088: the newsletter list fed by the /contact form (Baze de date →
