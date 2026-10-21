@@ -24,6 +24,8 @@ import { syncRcp } from "@/inngest/sync-rcp";
 import { syncLabSynevo, syncLabMedlife } from "@/inngest/sync-lab";
 import { extractLabDocument } from "@/inngest/extract-lab-document";
 import { signingCredentialExpiry } from "@/inngest/signing-credential-expiry";
+import { runWorkflow } from "@/inngest/run-workflow";
+import { workflowScheduler } from "@/inngest/workflow-scheduler";
 import { demoAccessExpiry } from "@/inngest/demo-access-expiry";
 
 // Inngest serve endpoint. Requests are verified with INNGEST_SIGNING_KEY in
@@ -52,6 +54,8 @@ const ALL_FUNCTIONS = [
     reconcileReceptionNumbersFn,
     extractLabDocument,
     signingCredentialExpiry,
+    runWorkflow,
+    workflowScheduler,
     demoAccessExpiry,
   ];
 

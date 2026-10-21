@@ -33,3 +33,22 @@ export async function logAccess(entry: AccessLogEntry): Promise<void> {
        ${entry.resourceTable ?? null}, ${entry.resourceId ?? null})
   `);
 }
+
+export type PlatformAuditEntry = {
+  actorClerkId: string;
+  action: AuditAction;
+  resourceType: string;
+  resourceId?: string;
+};
+
+// Platform-side twin of logAccess (0087): staff actions that touch no single
+// practice — workflow edits, publishes, runs, approvals, credentials.
+export async function logPlatformAction(entry: PlatformAuditEntry): Promise<void> {
+  await dbAudit.execute(sql`
+    INSERT INTO audit.platform_log
+      (actor_clerk_id, action, resource_type, resource_id)
+    VALUES
+      (${entry.actorClerkId}, ${entry.action}, ${entry.resourceType},
+       ${entry.resourceId ?? null})
+  `);
+}

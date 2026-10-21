@@ -309,6 +309,19 @@ export const cabinetTargets = tier1.table(
   (t) => [index("cabinet_targets_status_idx").on(t.status)],
 );
 
+// Mirrors 0044: append-only touch log (UPDATE/DELETE revoked from
+// tier1_worker). Read here by Automatizări; campaigns.ts writes it.
+export const campaignActivities = tier1.table("campaign_activities", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  targetId: uuid("target_id")
+    .notNull()
+    .references(() => cabinetTargets.id, { onDelete: "cascade" }),
+  kind: varchar("kind", { length: 15 }).notNull(),
+  summary: varchar("summary", { length: 500 }).notNull(),
+  actor: varchar("actor", { length: 120 }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 // W5: platform daily rollup (counts only), staff push, demo bookings.
 export const platformDailyStats = tier1.table(
   "platform_daily_stats",
@@ -1305,3 +1318,95 @@ export const agentJob = tier1.table("agent_job", {
   completedAt: timestamp("completed_at", { withTimezone: true }),
   ...timestamps,
 });
+
+// Automatizări (0087_workflows.sql, docs/plans/automatizari.md). The graph
+// shape lives in src/features/workflows/types.ts; jsonb here stays untyped
+// so a stored graph is always re-validated on read.
+export const workflows = tier1.table("workflows", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: varchar("name", { length: 120 }).notNull(),
+  description: varchar("description", { length: 500 }),
+  status: varchar("status", { length: 10 }).notNull().default("draft"),
+  draftGraph: jsonb("draft_graph").notNull().default({ nodes: [], edges: [] }),
+  activeVersionId: uuid("active_version_id"),
+  createdBy: text("created_by").notNull(),
+  updatedBy: text("updated_by").notNull(),
+  ...timestamps,
+});
+
+export const workflowVersions = tier1.table(
+  "workflow_versions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workflowId: uuid("workflow_id")
+      .notNull()
+      .references(() => workflows.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    graph: jsonb("graph").notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique().on(t.workflowId, t.version)],
+);
+
+export const workflowTriggers = tier1.table(
+  "workflow_triggers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workflowId: uuid("workflow_id")
+      .notNull()
+      .references(() => workflows.id, { onDelete: "cascade" }),
+    versionId: uuid("version_id")
+      .notNull()
+      .references(() => workflowVersions.id),
+    kind: varchar("kind", { length: 10 }).notNull(),
+    config: jsonb("config").notNull().default({}),
+    nextRunAt: timestamp("next_run_at", { withTimezone: true }),
+    webhookTokenHash: char("webhook_token_hash", { length: 64 }).unique(),
+    enabled: boolean("enabled").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("workflow_triggers_kind_idx").on(t.kind)],
+);
+
+export const workflowRuns = tier1.table(
+  "workflow_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workflowId: uuid("workflow_id")
+      .notNull()
+      .references(() => workflows.id, { onDelete: "cascade" }),
+    versionId: uuid("version_id").references(() => workflowVersions.id),
+    draftGraph: jsonb("draft_graph"),
+    mode: varchar("mode", { length: 4 }).notNull(),
+    triggerKind: varchar("trigger_kind", { length: 10 }).notNull(),
+    triggerData: jsonb("trigger_data").notNull().default({}),
+    status: varchar("status", { length: 10 }).notNull().default("queued"),
+    error: text("error"),
+    startedBy: text("started_by"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [index("workflow_runs_workflow_idx").on(t.workflowId, t.createdAt)],
+);
+
+export const workflowRunSteps = tier1.table(
+  "workflow_run_steps",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => workflowRuns.id, { onDelete: "cascade" }),
+    nodeId: varchar("node_id", { length: 64 }).notNull(),
+    status: varchar("status", { length: 10 }).notNull(),
+    attempt: smallint("attempt").notNull().default(1),
+    input: jsonb("input"),
+    output: jsonb("output"),
+    itemCount: integer("item_count").notNull().default(0),
+    error: text("error"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [unique().on(t.runId, t.nodeId)],
+);

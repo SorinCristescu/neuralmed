@@ -12,7 +12,14 @@ describe("platformCaps", () => {
       billing: true,
       campaigns: true,
       databases: true,
+      workflows: true,
     });
+  });
+
+  it("workflows (Automatizări) are superAdmin-only", () => {
+    for (const platformRole of ["marketer", "sales", "financial"] as const) {
+      expect(platformCaps({ isSuperAdmin: false, platformRole }).workflows).toBe(false);
+    }
   });
 
   it("marketer: users + campaigns only", () => {

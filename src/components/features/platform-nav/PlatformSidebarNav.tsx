@@ -14,6 +14,7 @@ import {
   type LucideIcon,
   UserCog,
   Users,
+  Workflow,
 } from "lucide-react";
 
 import {
@@ -53,6 +54,7 @@ const PLATFORM_NAV: NavItem[] = [
     icon: UserCog,
     show: (c) => c.isSuperAdmin, // staff invites live here
   },
+  { href: "/platform/automations", label: "Automatizări", icon: Workflow, show: (c) => c.workflows },
 ];
 
 // Platform pages reached from elsewhere than this nav (the user card).
