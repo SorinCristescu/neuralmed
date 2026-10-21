@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { personaAddendum } from "@/lib/ai/prompts/assistant-persona";
-import { buildAssistantSystemPrompt } from "@/features/assistant/server/agent";
+import { buildAssistantSystemPrompt, toolResultForModel } from "@/features/assistant/server/agent";
 import { DEFAULT_CONFIG } from "@/features/assistant/server/config";
 
 // TASK-105: the persona is opt-in (custom name), carries the configured
@@ -43,6 +43,20 @@ describe("the current page in the prompt", () => {
     const prompt = buildAssistantSystemPrompt({ ...base, page: { path: "/account", trail: ["CNAS și semnătură"] } });
     expect(prompt).toContain("Medicul se află acum pe /account › CNAS și semnătură. Este doar context");
     expect(prompt).toContain("Răspunzi DOAR din documentație");
-    expect(buildAssistantSystemPrompt(base)).not.toContain("ECRANUL CURENT");
+    expect(buildAssistantSystemPrompt(base)).not.toContain("Medicul se află acum pe");
+  });
+});
+
+describe("what the model sees of a proposal", () => {
+  it("drops the patient's phone, which stays on the card for Confirmă", () => {
+    const card = {
+      ok: true,
+      proposal: { kind: "message", patientId: "p1", patientName: "Ion Popescu", patientPhone: "+40722000000", body: "Bună ziua", summary: "Mesaj" },
+    };
+    const forModel = toolResultForModel("proposeFollowupMessage", card);
+    expect(JSON.stringify(forModel)).not.toContain("+40722000000");
+    expect(forModel).toEqual({ ok: true, proposal: { kind: "message", patientId: "p1", patientName: "Ion Popescu", body: "Bună ziua", summary: "Mesaj" } });
+    expect(card.proposal.patientPhone).toBe("+40722000000");
+    expect(toolResultForModel("getSchedule", { items: [] })).toEqual({ items: [] });
   });
 });

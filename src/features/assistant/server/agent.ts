@@ -381,6 +381,20 @@ Răspunsul tău este AFIȘAT pe ecran și, dacă medicul a pornit răspunsurile 
 
 export type AssistantCard = { tool: string; data: unknown };
 
+/**
+ * The copy of a tool result the MODEL sees. A proposal carries the patient's
+ * phone for the Confirmă card (the commit path sends it back), but the model
+ * never needs it, and the identity-data rule (tools.read.ts) says it never
+ * receives it. The card keeps the full result.
+ */
+export function toolResultForModel(name: string, data: unknown): unknown {
+  if (!WRITE_TOOL_NAMES.has(name)) return data;
+  const result = data as { ok?: boolean; proposal?: Record<string, unknown> } | null;
+  if (!result?.ok || !result.proposal || !("patientPhone" in result.proposal)) return data;
+  const proposal = Object.fromEntries(Object.entries(result.proposal).filter(([key]) => key !== "patientPhone"));
+  return { ...result, proposal };
+}
+
 export type AssistantTurnResult = {
   text: string;
   cards: AssistantCard[];
@@ -459,7 +473,7 @@ export async function runAssistantTurn(
         results.push({
           type: "tool_result",
           tool_use_id: call.id,
-          content: JSON.stringify(data),
+          content: JSON.stringify(toolResultForModel(call.name, data)),
         });
       } catch (err) {
         // Tool failures are surfaced to the model as errors, never crash the
