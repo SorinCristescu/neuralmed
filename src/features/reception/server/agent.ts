@@ -53,6 +53,7 @@ import { RECEPTION_DECLINE_RO, type ResolvedReceptionConfig } from "@/features/r
 import { RECEPTION_GOODBYE_RO, RECEPTION_TRANSFER_RO } from "@/lib/ai/prompts/reception";
 import { receptionPhoneE164 } from "@/features/reception/phone";
 import { selfServiceHours, tooCloseMessage } from "@/features/reception/selfService";
+import { usesInformalAddress } from "@/features/reception/register";
 
 // WhatsApp reception agent (TASK-051, FR-016/US-011a): Claude tool-use over
 // the calendar functions, running under the member-less SYSTEM context.
@@ -955,6 +956,14 @@ async function runTurn(
           mutated,
           staged,
         };
+      }
+      if (text && input.channel === "phone_ai" && usesInformalAddress(text)) {
+        // "tu" instead of "dumneavoastră": retry once on the stronger model;
+        // if that one slips too, speak it rather than fail the turn.
+        emit(hooks, { type: "guard", guard: "informal_address", detail: text });
+        if (task === "chat" && !mutated) {
+          return { outcome: { kind: "low_confidence", why: "informal address" }, mutated, staged };
+        }
       }
       return {
         outcome: text

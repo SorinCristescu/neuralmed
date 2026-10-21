@@ -7,6 +7,7 @@ export type ReceptionGuard =
   | "duplicate"
   | "confirm_deterministic"
   | "claims_without_commit"
+  | "informal_address"
   | "invalid_tool_input"
   | "loop_exhausted"
   | "escalated_sonnet"
