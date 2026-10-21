@@ -2,6 +2,7 @@ import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { DEMO_PROSPECT_COOKIE } from "@/lib/demo/prospect-cookie";
+import { DEMO_BLOCKED_API, DEMO_BLOCKED_PAGES } from "@/lib/demo/blockedRoutes";
 
 // The (practice) route group is Clerk-org-protected (PRD § Repository
 // Structure: "/(practice)/** requires active org membership"). Route groups
@@ -57,25 +58,9 @@ const isPortalRoute = createRouteMatcher(["/portal(.*)"]);
 const isKioskRoute = createRouteMatcher(["/kiosk(.*)"]);
 
 // Demo deployment (DEMO_MODE=1, docs/plans/cabinet-demo.md): only the
-// practice app runs. The platform control plane, the patient portal, the
-// kiosk and every inbound webhook that would mirror or act on REAL
-// accounts (Clerk org sync, Stripe, Twilio) are switched off. The
-// ElevenLabs STT webhook stays: the demo scribe needs it.
-const isDemoBlockedPage = createRouteMatcher([
-  "/platform(.*)",
-  "/portal(.*)",
-  "/kiosk(.*)",
-  "/onboarding(.*)",
-  // Creating a cabinet would create a REAL Clerk organization.
-  "/organizations(.*)",
-]);
-const isDemoBlockedApi = createRouteMatcher([
-  "/api/webhooks/clerk(.*)",
-  "/api/webhooks/stripe(.*)",
-  "/api/webhooks/twilio(.*)",
-  "/api/agent/(.*)",
-  "/api/voice/(.*)",
-]);
+// practice app runs. The lists and the reasons live in src/lib/demo/blockedRoutes.ts.
+const isDemoBlockedPage = createRouteMatcher(DEMO_BLOCKED_PAGES);
+const isDemoBlockedApi = createRouteMatcher(DEMO_BLOCKED_API);
 
 // Demo: the first page a visitor opens is the welcome page of Documentație
 // (docs/plans/documentatie-demo.md). Remembered per browser for a year.
