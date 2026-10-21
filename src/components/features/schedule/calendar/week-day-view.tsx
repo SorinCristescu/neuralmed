@@ -78,8 +78,9 @@ function AppointmentBlock({ appointment }: { appointment: CalendarAppointment })
           // to find a booked appointment and set the clock around it.
           data-doc-status={appointment.status}
           data-doc-start={appointment.startsAt}
-          // The assistant's guided tours point here (docs <Pas tinta>).
-          data-doc={alert ? "programare-neconfirmata" : "card-programare"}
+          // The assistant's guided tours point here (docs <Pas tinta>): only an
+          // appointment starting soon is one to confirm; a missed one is not.
+          data-doc={alert === "call" ? "programare-neconfirmata" : "card-programare"}
           style={{ height: `${heightInPixels}px` }}
           className={cn(
             "flex select-none flex-col gap-0.5 truncate whitespace-nowrap border px-2 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",

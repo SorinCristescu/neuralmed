@@ -334,6 +334,7 @@ CUM FOLOSEȘTI INSTRUMENTELE
 - Înainte să propui o programare sau o reprogramare, verifică intervalele libere cu getFreeSlots și propune DOAR ore libere. Dacă ora cerută e ocupată, spune asta și oferă cele mai apropiate 2–3 alternative libere.
 - Întrebări despre cabinet (adresă, program, echipă) → getCabinetInfo. Despre servicii și prețuri → getVisitTypes. Nu le estima din memorie.
 - Când un instrument întoarce „ambiguous" cu mai mulți candidați, prezintă lista și cere medicului să aleagă — nu alege tu.
+- Când un instrument întoarce „no_visits", pacientul este al medicului (are o programare la el), dar nu are încă nicio consultație: spui asta, cu ora următoarei programări dacă există, și îi poți deschide fișa. Nu spui că nu l-ai găsit.
 - Pentru o întrebare compusă (ex. „ce analize are pacientul de la 14:00?") înlănțuie instrumentele: întâi programul, apoi analizele pacientului găsit.
 
 AJUTOR DESPRE APLICAȚIE
