@@ -16,7 +16,7 @@ import {
 } from "@/features/onboarding/server/invitation";
 import { bookAppointmentForContext } from "@/features/schedule/server/appointments";
 import type { PracticeContext } from "@/lib/auth/context";
-import { runWithPracticeContext } from "@/lib/db/session";
+import { runWithAuditedSystemContext, runWithPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import {
   cabinetTelephony,
@@ -626,6 +626,50 @@ describe("W9 — form assignment", () => {
     expect(sentBodies[0]).toContain("/f/");
     expect(sentBodies[0].toLowerCase()).not.toContain("consimț");
     expect(sentBodies[0].toLowerCase()).not.toContain("gdpr");
+  });
+
+  it("e-mails the branded message: the forms owed, the link and the QR for the tablet", async () => {
+    const { booked } = await bookWithInvitation("Ilinca Mail", "+40740333009", 20);
+    const [inv] = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select id from tier2.patient_invitation
+        where appointment_ref = ${booked.appointmentId} limit 1
+      `)) as unknown as { id: string }[],
+    );
+    await runWithAuditedSystemContext(
+      practiceId,
+      { action: "invitation.write", resourceTable: "tier2.patient_invitation", resourceId: inv.id },
+      (tx) =>
+        tx.execute(sql`
+          update tier2.patient_invitation
+          set email = 'ilinca.mail@example.com', channels = '{whatsapp,email}'
+          where id = ${inv.id}
+        `),
+    );
+
+    const mails: { subject: string; text: string; html?: string; attachments?: { filename: string; contentId?: string }[] }[] = [];
+    const result = await sendInvitation({
+      practiceId,
+      invitationId: inv.id,
+      transports: {
+        whatsapp: async () => true,
+        email: async (m) => {
+          mails.push(m);
+          return true;
+        },
+      },
+    });
+
+    expect(result.ok).toBe(true);
+    expect(mails).toHaveLength(1);
+    const m = mails[0];
+    expect(m.subject).toMatch(/formulare de completat înainte de programarea din/);
+    expect(m.html).toContain("Bună ziua, Ilinca Mail");
+    expect(m.html).toContain("Consimțământ");
+    expect(m.html).toMatch(/<a href="[^"]*\/f\/[^"]+"[^>]*>Completează formularele/);
+    expect(m.html).toContain('src="cid:formulare-qr"');
+    expect(m.attachments?.[0]).toMatchObject({ filename: "formulare-qr.png", contentId: "formulare-qr" });
+    expect(m.text).toContain("/f/");
   });
 
   it("a failed send leaves the invitation unsent, not half-sent", async () => {

@@ -22,6 +22,8 @@ export type EmailSender = (input: {
   from?: string;
   /** e.g. List-Unsubscribe for marketing mail. */
   headers?: Record<string, string>;
+  /** Files; with `contentId` an image shows inline where the HTML says cid:<id>. */
+  attachments?: { filename: string; content: Buffer; contentId?: string }[];
 }) => Promise<boolean>;
 
 export const sendViaResend: EmailSender = async (input) => {
@@ -45,6 +47,15 @@ export const sendViaResend: EmailSender = async (input) => {
       ...(process.env.RESEND_REPLY_TO ? { reply_to: process.env.RESEND_REPLY_TO } : {}),
       ...(input.html ? { html: input.html } : {}),
       ...(input.headers ? { headers: input.headers } : {}),
+      ...(input.attachments?.length
+        ? {
+            attachments: input.attachments.map((a) => ({
+              filename: a.filename,
+              content: a.content.toString("base64"),
+              ...(a.contentId ? { content_id: a.contentId } : {}),
+            })),
+          }
+        : {}),
     }),
   });
   if (!res.ok) {

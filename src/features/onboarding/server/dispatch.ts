@@ -10,16 +10,22 @@ import { sendPracticeWhatsApp } from "@/features/reception/server/messages";
 import { outboundSenderFor } from "@/features/reception/server/telephony";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
-import { practices } from "@/lib/db/tier1/schema";
-import { eq } from "drizzle-orm";
+import { appointments, formTemplates, practices } from "@/lib/db/tier1/schema";
+import { eq, inArray } from "drizzle-orm";
+import QRCode from "qrcode";
+
+import { FORM_QR_CID, formInvitationEmail, type InvitationForm } from "@/features/onboarding/email";
 
 // Delivering the invitation — the half 0069 never had.
 //
-// ⚠️ THE MESSAGE BODY CARRIES NO CLINICAL CONTENT. Not the form names, not the
-// reason a form is owed, not the appointment. "Your practice needs a few things
-// before your visit, here is the link" and nothing else: a WhatsApp preview on a
-// lock screen, or an email subject line in a shared inbox, is read by whoever
-// holds the phone. The forms themselves are behind the token.
+// ⚠️ THE MESSAGE CARRIES NO CLINICAL CONTENT: never the reason a form is owed,
+// a diagnosis or an answer. The WhatsApp line stays minimal ("your practice
+// needs a few things, here is the link"): a lock-screen preview is read by
+// whoever holds the phone. The e-mail (formInvitationEmail, approved
+// 2026-10-22) names the forms (consent titles, "chestionar de
+// pre-consultație") and the appointment time, which are not medical data,
+// and carries the QR code the cabinet's tablet scans. The forms themselves
+// are behind the token.
 //
 // ⚠️ THE TOKEN IS MINTED HERE, at the moment of sending. token_hash is stored
 // hashed, so the plaintext exists only when it is generated — there is no
@@ -43,13 +49,87 @@ function whatsappBody(practiceName: string, url: string): string {
   );
 }
 
-function emailBody(practiceName: string, url: string): string {
-  return (
-    `Bună ziua,\n\n${practiceName} vă roagă să completați câteva formulare ` +
-    `înainte de consultație:\n${url}\n\n` +
-    "Linkul este personal — nu îl transmiteți mai departe.\n" +
-    "Dacă nu apucați, le puteți completa și la cabinet, înainte de consultație.\n"
-  );
+// What the e-mail lists for each form, by the starter it was forked from.
+const FORM_LINES: Record<string, InvitationForm> = {
+  consent_gdpr_contact: {
+    title: "Consimțământ contact",
+    about: "cum vă putem contacta pentru programări și reamintiri",
+  },
+  consent_gdpr_health_data: {
+    title: "Consimțământ prelucrare date",
+    about: "acordul pentru prelucrarea datelor de sănătate, cerut de lege",
+  },
+  consent_audio_recording: { title: "Consimțământul pentru înregistrarea audio a consultației" },
+};
+const INTAKE_LINE: InvitationForm = {
+  title: "Chestionar de pre-consultație",
+  about: "câteva întrebări despre dumneavoastră, înainte de consultație",
+};
+
+/**
+ * What the e-mail says about an invitation: the forms its appointment still
+ * owes (consents first, the ones signed only at the cabinet apart), the
+ * patient's name and the appointment time. Titles come from FORM_LINES, not
+ * from the template, so nothing a cabinet typed into a form title reaches
+ * the inbox.
+ */
+async function invitationContent(practiceId: string, invitationId: string) {
+  const rows = (await runWithAuditedSystemContext(
+    practiceId,
+    { action: "invitation.read", resourceTable: "tier2.form_assignment", resourceId: invitationId },
+    (tx) =>
+      tx.execute(sql`
+        select a.form_template_ref, a.in_office_only, a.is_consent, i.appointment_ref, p.full_name
+        from tier2.patient_invitation i
+        join tier2.patients p on p.id = i.patient_id
+        left join tier2.form_assignment a
+          on a.patient_id = i.patient_id
+         and a.practice_id = i.practice_id
+         and a.appointment_ref = i.appointment_ref
+         and a.status in ('pending', 'in_progress')
+        where i.id = ${invitationId}
+        order by a.is_consent desc, a.assigned_at
+      `),
+  )) as unknown as {
+    form_template_ref: string | null;
+    in_office_only: boolean | null;
+    is_consent: boolean | null;
+    appointment_ref: string | null;
+    full_name: string | null;
+  }[];
+  const head = rows[0];
+  const templateIds = [...new Set(rows.map((r) => r.form_template_ref).filter((x): x is string => !!x))];
+  const templates = templateIds.length
+    ? await db1
+        .select({ id: formTemplates.id, kind: formTemplates.kind, key: formTemplates.sourceStarterKey })
+        .from(formTemplates)
+        .where(inArray(formTemplates.id, templateIds))
+    : [];
+  const byId = new Map(templates.map((t) => [t.id, t]));
+  const forms: InvitationForm[] = [];
+  const inOffice: InvitationForm[] = [];
+  const seen = new Set<string>();
+  for (const r of rows) {
+    if (!r.form_template_ref || seen.has(r.form_template_ref)) continue;
+    seen.add(r.form_template_ref);
+    const t = byId.get(r.form_template_ref);
+    const line =
+      (t?.key && FORM_LINES[t.key]) ||
+      (t?.kind === "previsit_intake" ? INTAKE_LINE : { title: r.is_consent ? "Consimțământ" : "Formular" });
+    (r.in_office_only ? inOffice : forms).push(line);
+  }
+  // Two forms forked from the same intake show once.
+  const unique = forms.filter((f, i) => forms.findIndex((g) => g.title === f.title) === i);
+  let appointmentAt: Date | null = null;
+  if (head?.appointment_ref) {
+    const [appt] = await db1
+      .select({ startsAt: appointments.startsAt })
+      .from(appointments)
+      .where(eq(appointments.id, head.appointment_ref))
+      .limit(1);
+    appointmentAt = appt?.startsAt ?? null;
+  }
+  return { forms: unique, inOffice, patientName: head?.full_name ?? null, appointmentAt };
 }
 
 /**
@@ -151,10 +231,27 @@ export async function sendInvitation(input: {
 
   if (row.email && allowedChannels.has("email")) {
     try {
+      const content = await invitationContent(input.practiceId, input.invitationId);
+      const message = formInvitationEmail({
+        practiceName,
+        patientName: content.patientName,
+        forms: content.forms.length ? content.forms : [{ title: "Formularele cabinetului" }],
+        inOffice: content.inOffice,
+        link: url,
+        appointmentAt: content.appointmentAt,
+        expiresAt: new Date(row.expires_at),
+        qrSrc: `cid:${FORM_QR_CID}`,
+        assetBase: process.env.APP_URL,
+      });
+      // The same link as a QR code: shown at the reception, the cabinet's
+      // tablet scans it and opens these forms (plan, Pas 6).
+      const qr = await QRCode.toBuffer(url, { type: "png", margin: 1, width: 272, errorCorrectionLevel: "M" });
       const sent = await email({
         to: row.email,
-        subject: `${practiceName} — formulare înainte de consultație`,
-        text: emailBody(practiceName, url),
+        subject: message.subject,
+        text: message.text,
+        html: message.html,
+        attachments: [{ filename: "formulare-qr.png", content: qr, contentId: FORM_QR_CID }],
       });
       if (sent) delivered.push("email");
     } catch (err) {
