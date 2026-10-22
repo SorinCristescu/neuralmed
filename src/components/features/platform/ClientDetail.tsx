@@ -8,6 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { DeletePracticeCard } from "@/components/features/platform/DeletePracticeCard";
 import { ReceptionActivationToggle } from "@/components/features/platform/ReceptionActivationToggle";
 import type { ClientDetail as ClientDetailData } from "@/features/platform/server/clients";
 import { STEP_LABELS, type OnboardingState } from "@/features/onboarding/steps";
@@ -23,7 +24,14 @@ function Field({ label, value }: { label: string; value: string | null }) {
   );
 }
 
-export function ClientDetail({ data }: { data: ClientDetailData }) {
+export function ClientDetail({
+  data,
+  canDelete = false,
+}: {
+  data: ClientDetailData;
+  /** superAdmin only: «Șterge cabinetul» (0104). */
+  canDelete?: boolean;
+}) {
   const { practice, members, telephony } = data;
   const address =
     [practice.addressLine, practice.city, practice.county, practice.postalCode]
@@ -83,6 +91,8 @@ export function ClientDetail({ data }: { data: ClientDetailData }) {
           </TableBody>
         </Table>
       </div>
+
+      {canDelete && <DeletePracticeCard practiceId={practice.id} name={practice.name} />}
     </div>
   );
 }
