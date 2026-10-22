@@ -122,8 +122,12 @@ describe("Șterge cabinetul — tier1.delete_practice", () => {
     `;
     expect(patients.map((p) => p.id)).toEqual([sharedPatient]);
 
-    // The neighbour is exactly as it was.
-    expect(await rowsFor(other)).toEqual(before);
+    // The neighbour's rows are exactly as they were. (Its patient count may
+    // grow: the patient it shared with the deleted cabinet is now its alone.)
+    const withoutPatients = (f: Record<string, number>) =>
+      Object.fromEntries(Object.entries(f).filter(([t]) => t !== "tier2.patients"));
+    expect(withoutPatients(await rowsFor(other))).toEqual(withoutPatients(before));
+    expect((await rowsFor(other))["tier2.patients"]).toBe(1);
   });
 
   it("🔴 the signed record stays immutable everywhere else", async () => {
