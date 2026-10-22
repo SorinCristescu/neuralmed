@@ -47,6 +47,10 @@ export const practices = tier1.table("practices", {
   demoCallerPhoneAt: timestamp("demo_caller_phone_at", { withTimezone: true }),
   demoSeedClaimedAt: timestamp("demo_seed_claimed_at", { withTimezone: true }),
   demoSeededAt: timestamp("demo_seeded_at", { withTimezone: true }),
+  // 0103: Platform → Clienți switches. Off = nothing goes through Twilio for
+  // this cabinet on that channel (src/features/platform/serviceSwitches.ts).
+  voiceEnabled: boolean("voice_enabled").notNull().default(true),
+  whatsappEnabled: boolean("whatsapp_enabled").notNull().default(true),
   name: varchar("name", { length: 255 }).notNull(),
   specialty: varchar("specialty", { length: 100 }).notNull(),
   // Telephony lives in tier1.cabinet_telephony (0051) — the cabinet's own
@@ -1332,6 +1336,17 @@ export const agentJob = tier1.table("agent_job", {
 // Configurare recepție (0098_reception_config.sql): one global draft + the
 // append-only published versions. jsonb stays untyped here; the shape is
 // src/features/reception/config/schema.ts, re-validated on every read.
+// 0103: the demo deployment's Twilio switches (scope 'demo'). The demo has its
+// own database, so the platform keeps them here and the demo reads them over
+// HTTP (GET /api/service-switches/demo).
+export const platformServiceSwitch = tier1.table("platform_service_switch", {
+  scope: text("scope").primaryKey(),
+  voiceEnabled: boolean("voice_enabled").notNull().default(true),
+  whatsappEnabled: boolean("whatsapp_enabled").notNull().default(true),
+  updatedBy: text("updated_by"),
+  ...timestamps,
+});
+
 export const receptionConfig = tier1.table("reception_config", {
   id: smallint("id").primaryKey().default(1),
   draft: jsonb("draft").notNull().default({}),

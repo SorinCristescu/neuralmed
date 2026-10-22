@@ -12,6 +12,12 @@ vi.mock("@/features/demo/server/callerRouting", async (orig) => ({
   ...(await orig<typeof import("@/features/demo/server/callerRouting")>()),
   resolveDemoCabinetByCaller: routing.resolve,
 }));
+// The platform's «Voce» switch for the demo is on (0103); it is read from
+// production over HTTP, which a unit test must not do.
+vi.mock("@/features/platform/serviceSwitches", async (orig) => ({
+  ...(await orig<typeof import("@/features/platform/serviceSwitches")>()),
+  demoSwitches: async () => ({ voice: true, whatsapp: true }),
+}));
 vi.mock("@/lib/demo/mode", async (orig) => ({
   ...(await orig<typeof import("@/lib/demo/mode")>()),
   isDemo: () => demo.on,

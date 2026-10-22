@@ -118,3 +118,10 @@ export function sayUnavailableTwiml(): string {
     `<Hangup/></Response>`
   );
 }
+
+// Platform switch «Voce» off (0103): the call is refused before it is
+// answered. Twilio bills nothing for a rejected inbound call; the caller
+// hears the line busy, as if nobody had picked up.
+export function rejectCallTwiml(): string {
+  return `<?xml version="1.0" encoding="UTF-8"?><Response><Reject reason="busy"/></Response>`;
+}

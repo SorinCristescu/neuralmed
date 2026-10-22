@@ -6,6 +6,7 @@ import { and, eq } from "drizzle-orm";
 
 import { db1 } from "@/lib/db/tier1/client";
 import { cabinetTelephony, practices } from "@/lib/db/tier1/schema";
+import { serviceEnabled } from "@/features/platform/serviceSwitches";
 
 // Cabinet resolution + the compliance gate that stands in front of the voice
 // pipeline (brief §1, §6.1, Invariant #6).
@@ -102,6 +103,9 @@ export async function resolveCabinetByWhatsAppSender(
 export async function outboundSenderFor(
   practiceId: string,
 ): Promise<string | null> {
+  // Platform → Clienți «WhatsApp» off (0103): no sender, so callers treat
+  // the cabinet as one that cannot do WhatsApp and make nothing for it.
+  if (!(await serviceEnabled(practiceId, "whatsapp"))) return null;
   const [row] = await db1
     .select({
       whatsapp: cabinetTelephony.whatsappSenderId,

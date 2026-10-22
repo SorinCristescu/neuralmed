@@ -6,6 +6,7 @@ import { isDemo } from "@/lib/demo/mode";
 import { demoVoiceDailyCalls } from "@/lib/demo/voiceCap";
 import {
   connectStreamTwiml,
+  rejectCallTwiml,
   sayDemoUnknownCallerTwiml,
   sayUnavailableTwiml,
   voiceStreamUrl,
@@ -17,6 +18,7 @@ import {
 import { and, eq, sql } from "drizzle-orm";
 
 import { resolveDemoCabinetByCaller } from "@/features/demo/server/callerRouting";
+import { demoSwitches, serviceEnabled } from "@/features/platform/serviceSwitches";
 import { normalizePhone } from "@/features/schedule/server/appointments";
 import { hashCaller } from "@/features/reception/server/telephony";
 import { db1 } from "@/lib/db/tier1/client";
@@ -92,7 +94,10 @@ export async function POST(request: NextRequest) {
   // cabinet comes from the CALLER's phone instead (docs/plans/
   // demo-receptie-vocala.md), and a daily cap bounds what prospects can spend.
   let practiceId: string;
+  // Platform → Clienți «Voce» off (0103): refused before anything else, so a
+  // switched-off cabinet costs nothing — not a minute, not a model call.
   if (isDemo()) {
+    if (!(await demoSwitches()).voice) return twiml(rejectCallTwiml());
     const demoPracticeId = await resolveDemoCabinetByCaller(From);
     if (!demoPracticeId) return twiml(sayDemoUnknownCallerTwiml());
     const [today] = await db1
@@ -115,6 +120,7 @@ export async function POST(request: NextRequest) {
       console.error("[twilio] inbound call for unknown number");
       return NextResponse.json({ error: "unknown number" }, { status: 404 });
     }
+    if (!(await serviceEnabled(cabinet.practiceId, "voice"))) return twiml(rejectCallTwiml());
     practiceId = cabinet.practiceId;
   }
   const practice = { id: practiceId };

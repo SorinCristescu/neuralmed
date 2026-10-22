@@ -12,6 +12,7 @@ import {
   recordInboundWhatsAppMessage,
 } from "@/features/reception/server/conversation";
 import { flushQueuedOutbound, setOptedOut } from "@/features/reception/server/messages";
+import { serviceEnabled } from "@/features/platform/serviceSwitches";
 import { inngest } from "@/inngest/client";
 import {
   EMERGENCY_RESPONSE_RO,
@@ -124,6 +125,10 @@ export async function POST(request: NextRequest) {
     console.error("[twilio] inbound WhatsApp for unknown sender number");
     return NextResponse.json({ error: "unknown number" }, { status: 404 });
   }
+
+  // Platform → Clienți «WhatsApp» off (0103): no reply, no agent, no queued
+  // flush — nothing goes back out through Twilio for this cabinet.
+  if (!(await serviceEnabled(practice.id, "whatsapp"))) return twiml();
 
   // Deterministic triage BEFORE anything else (FR-017) — per-practice
   // keyword extensions and (confirmed) seeded removals come from practice

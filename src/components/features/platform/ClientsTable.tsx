@@ -4,16 +4,23 @@ import * as React from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 
+import { ServiceSwitch } from "@/components/features/platform/ServiceSwitch";
 import { FilterSearch, FilterSelect } from "@/components/features/platform/TableFilters";
 import { Badge } from "@/components/ui/badge";
 import type { ClientRow } from "@/features/platform/server/clients";
+import type { ServiceSwitches } from "@/features/platform/serviceSwitchesShape";
 import { ONBOARDING_STATES, STEP_LABELS, type OnboardingState } from "@/features/onboarding/steps";
 
 // Platform → Clienți: the real cabinets, filtered in the browser (the list is
 // small). Same filter row as Cereri demo; only the rows scroll, under a
 // sticky header.
+//
+// Voce / WhatsApp (0103): per-client switches for what the cabinet may use
+// through Twilio. The «Demo» row above the clients is the demo deployment
+// (one shared number for every demo cabinet); it ignores the filters.
 
-const HEADERS = ["Status", "Nume", "Contact", "Oraș", "Membri"];
+const HEADERS = ["Status", "Nume", "Contact", "Oraș", "Membri", "Voce", "WhatsApp"];
+const CENTERED = new Set(["Voce", "WhatsApp"]);
 
 type Sort = "newest" | "oldest" | "name";
 const SORT_LABEL: Record<Sort, string> = {
@@ -32,7 +39,15 @@ const fold = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, 
 
 const statusLabel = (state: string) => STEP_LABELS[state as OnboardingState] ?? state;
 
-export function ClientsTable({ clients }: { clients: ClientRow[] }) {
+export function ClientsTable({
+  clients,
+  demo,
+  canEditServices,
+}: {
+  clients: ClientRow[];
+  demo: ServiceSwitches;
+  canEditServices: boolean;
+}) {
   const [query, setQuery] = React.useState("");
   const [status, setStatus] = React.useState<"all" | OnboardingState>("all");
   const [sort, setSort] = React.useState<Sort>("newest");
@@ -99,7 +114,7 @@ export function ClientsTable({ clients }: { clients: ClientRow[] }) {
                   <th
                     key={h}
                     scope="col"
-                    className={`whitespace-nowrap p-3 font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground ${h === "Membri" ? "text-right" : ""}`}
+                    className={`whitespace-nowrap p-3 font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground ${h === "Membri" ? "text-right" : ""} ${CENTERED.has(h) ? "text-center" : ""}`}
                   >
                     {h}
                   </th>
@@ -110,6 +125,27 @@ export function ClientsTable({ clients }: { clients: ClientRow[] }) {
               </tr>
             </thead>
             <tbody>
+              <tr className="border-b border-border-muted bg-muted/40">
+                <td className="p-3">
+                  <Badge variant="secondary">Demo</Badge>
+                </td>
+                <td className="p-3 text-sm font-medium">
+                  Cabinetul demo
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    demo.neuralmed.io · toate cabinetele demo
+                  </span>
+                </td>
+                <td className="p-3 text-sm text-muted-foreground">—</td>
+                <td className="p-3 text-sm text-muted-foreground">—</td>
+                <td className="p-3 text-right text-sm text-muted-foreground">—</td>
+                <td className="p-3 text-center">
+                  <ServiceSwitch target="demo" service="voice" initial={demo.voice} canEdit={canEditServices} name="Cabinetul demo" />
+                </td>
+                <td className="p-3 text-center">
+                  <ServiceSwitch target="demo" service="whatsapp" initial={demo.whatsapp} canEdit={canEditServices} name="Cabinetul demo" />
+                </td>
+                <td className="p-3" />
+              </tr>
               {shown.map((c) => (
                 <tr key={c.id} className="border-b border-dashed border-border-muted">
                   <td className="p-3">
@@ -126,6 +162,12 @@ export function ClientsTable({ clients }: { clients: ClientRow[] }) {
                     {[c.city, c.county].filter(Boolean).join(", ") || "—"}
                   </td>
                   <td className="p-3 text-right text-sm tabular-nums">{c.memberCount}</td>
+                  <td className="p-3 text-center">
+                    <ServiceSwitch target={c.id} service="voice" initial={c.voiceEnabled} canEdit={canEditServices} name={c.name} />
+                  </td>
+                  <td className="p-3 text-center">
+                    <ServiceSwitch target={c.id} service="whatsapp" initial={c.whatsappEnabled} canEdit={canEditServices} name={c.name} />
+                  </td>
                   <td className="p-3">
                     <Link
                       href={`/platform/clients/${c.id}`}
