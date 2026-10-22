@@ -1,3 +1,7 @@
+// Test data only: refuses to run against production (scripts/lib/refuse-production.ts).
+// Must stay the FIRST import, so it runs before any database client loads.
+import "./lib/refuse-production";
+
 import { randomUUID } from "node:crypto";
 
 import { and, eq, sql } from "drizzle-orm";

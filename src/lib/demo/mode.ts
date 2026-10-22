@@ -19,36 +19,20 @@
 // capped per cabinet per day (lib/demo/mail.ts). Its key is the demo
 // project's RESEND_API_KEY; every other sender stays simulated.
 
+import { productionDatabaseVars, productionRefs } from "@/lib/db/production-guard";
+
 export function isDemo(): boolean {
   return process.env.DEMO_MODE === "1";
 }
 
-/**
- * Supabase project refs of the PRODUCTION database. Demo mode refuses to
- * start if any database URL points at one of them.
- */
-function productionRefs(): string[] {
-  return (process.env.PROD_SUPABASE_REFS ?? "tckhftermzbfttpnyxhx")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
-
-const DB_ENV = ["DATABASE_URL_TIER1", "DATABASE_URL_TIER2", "DATABASE_URL_AUDIT", "DATABASE_URL_ADMIN", "NEXT_PUBLIC_SUPABASE_URL"];
-
 /** Throws when demo mode is on and any database/storage URL is production. */
 export function assertDemoDatabase(env: Record<string, string | undefined> = process.env): void {
   if (env.DEMO_MODE !== "1") return;
-  const refs = (env.PROD_SUPABASE_REFS ?? "tckhftermzbfttpnyxhx").split(",").map((s) => s.trim()).filter(Boolean);
-  for (const key of DB_ENV) {
-    const value = env[key] ?? "";
-    for (const ref of refs) {
-      if (ref && value.includes(ref)) {
-        throw new Error(
-          `[demo] DEMO_MODE=1 but ${key} points at the production Supabase project. Refusing to start.`,
-        );
-      }
-    }
+  const [key] = productionDatabaseVars(env);
+  if (key) {
+    throw new Error(
+      `[demo] DEMO_MODE=1 but ${key} points at the production Supabase project. Refusing to start.`,
+    );
   }
 }
 

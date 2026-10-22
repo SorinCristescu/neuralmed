@@ -2,6 +2,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
+import { refuseProductionDatabase } from "./src/lib/db/production-guard";
+
 // Isolation tests hit a REAL database (FR-032; CI-blocking). Env comes from
 // the environment (CI service container) or .env.local (local runs) — never
 // the inert dummies the unit config uses.
@@ -15,6 +17,13 @@ function loadEnvLocal(): Record<string, string> {
   }
   return out;
 }
+
+const testEnv = loadEnvLocal();
+
+// These suites create cabinets, patients and appointments by the thousand.
+// Run once against production through .env.local, they left ~2,900 test
+// cabinets there (2026-10-22). Refuse before a single test starts.
+refuseProductionDatabase("Testele de izolare / e2e", { ...process.env, ...testEnv });
 
 export default defineConfig({
   resolve: {
@@ -31,7 +40,7 @@ export default defineConfig({
     // The reference data real databases get from scripts (ICD-10,
     // specialties, terminology): CI's postgres has only the migrations.
     globalSetup: ["./tests/helpers/reference-data.ts"],
-    env: loadEnvLocal(),
+    env: testEnv,
     testTimeout: 30_000,
     // DB tests share tables — no parallel files.
     fileParallelism: false,
