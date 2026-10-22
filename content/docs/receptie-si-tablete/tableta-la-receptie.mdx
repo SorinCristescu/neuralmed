@@ -1,10 +1,10 @@
 ---
 title: Tableta la recepție
-description: Cum înregistrați o tabletă pentru sala de așteptare și cum o predați unui pacient.
+description: Cum înregistrați o tabletă pentru sala de așteptare și cum ajung pe ea formularele unui pacient, predată de recepție sau cu un cod QR scanat.
 routes: ["/kiosk", "/dashboard"]
 ---
 
-Aflați cum îi dați unui pacient o tabletă, ca să-și completeze la cabinet formularele care îi lipsesc.
+Aflați cum îi dați unui pacient o tabletă, ca să-și completeze la cabinet formularele care îi lipsesc. Formularele lui se deschid pe tabletă în două feluri: recepția i-o predă, sau tableta scanează un cod QR.
 
 <InDemo>
 Paginile pentru tabletă nu sunt disponibile în demo, așa că predarea tabletei nu se poate încerca.
@@ -21,7 +21,7 @@ Paginile pentru tabletă nu sunt disponibile în demo, așa că predarea tablete
 
 ## Pași
 
-<Taburi items={["Înregistrarea tabletei (o dată)", "Predarea tabletei (zilnic)"]}>
+<Taburi items={["Înregistrarea tabletei (o dată)", "Predarea tabletei (zilnic)", "Scanarea unui cod QR"]}>
   <Tab value="Înregistrarea tabletei (o dată)">
     <Pasi>
       <Pas titlu="Deschideți setările recepției">
@@ -37,7 +37,7 @@ Paginile pentru tabletă nu sunt disponibile în demo, așa că predarea tablete
         Pe tabletă, deschideți browserul la adresa aplicației, urmată de **/kiosk**. Pe ecranul **Configurare dispozitiv**, introduceți codul la **Cod dispozitiv** și apăsați <Buton>Configurează</Buton>.
       </Pas>
       <Pas titlu="Verificați">
-        Tableta arată „Pregătit” și „Predați tableta unui pacient de la recepție.” Lăsați-o pe această pagină.
+        Tableta arată „Pregătit” și butonul <Buton>Scanează codul</Buton>. Lăsați-o pe această pagină.
       </Pas>
     </Pasi>
 
@@ -69,6 +69,28 @@ Paginile pentru tabletă nu sunt disponibile în demo, așa că predarea tablete
       <Sageata tinta="buton-preda" eticheta="4. Predă" pozitie="sus" />
     </Ecran>
   </Tab>
+  <Tab value="Scanarea unui cod QR">
+    Pacientul poate deschide singur formularele pe tabletă, cu un cod QR. Codul vine din două locuri:
+
+    - **din emailul cu formulare** pe care l-a primit după programare;
+    - **de pe ecranul recepției**: apăsați <Buton secundar>Arată codul QR</Buton> în fereastra programării din calendar, în fereastra cu formularele pacientului de pe pagina <Meniu>Azi</Meniu> sau în fișa pacientului. Codul e valabil **10 minute** și se folosește o singură dată.
+
+    <Pasi>
+      <Pas titlu="Pacientul apasă Scanează codul">
+        Pe tableta care arată „Pregătit”, pacientul apasă <Buton>Scanează codul</Buton>. Prima dată, browserul cere voie să folosească camera: apăsați **Permite**.
+      </Pas>
+      <Pas titlu="Pacientul arată codul">
+        Ține codul QR, de pe telefon sau de pe ecranul recepției, în fața camerei tabletei.
+      </Pas>
+      <Pas titlu="Formularele se deschid">
+        Tableta deschide formularele pacientului, la fel ca după o predare.
+      </Pas>
+    </Pasi>
+
+    <Nota tip="info">
+    Tableta deschide doar codurile acestui cabinet. Un cod de la alt cabinet primește „Cod necunoscut”, fără alte detalii.
+    </Nota>
+  </Tab>
 </Taburi>
 
 ## Ce vede pacientul pe tabletă
@@ -85,7 +107,8 @@ Paginile pentru tabletă nu sunt disponibile în demo, așa că predarea tablete
 - Sesiunea durează cel mult **30 de minute**.
 - Dacă nimeni nu atinge tableta **5 minute**, ea se blochează: „Sesiune blocată”. Pe ecran nu rămâne niciun nume.
 - Când predați tableta următorului pacient, sesiunea anterioară se închide singură.
-- Tableta nu păstrează nimic din datele pacientului după sesiune.
+- Tableta nu păstrează nimic din datele pacientului după sesiune. Camera nu salvează și nu trimite imagini: citește doar codul.
+- O sesiune deschisă prin scanare înregistrează codul folosit și, pentru codul de pe ecran, persoana de la recepție care l-a afișat.
 
 ## Probleme frecvente
 
@@ -95,6 +118,12 @@ Paginile pentru tabletă nu sunt disponibile în demo, așa că predarea tablete
   </Intrebare>
   <Intrebare intrebare="În listă scrie „Niciun dispozitiv înregistrat”.">
     Cabinetul nu are încă o tabletă înregistrată. Cereți unui administrator să o înregistreze.
+  </Intrebare>
+  <Intrebare intrebare="Tableta spune „Codul a fost deja folosit” sau „Codul a expirat”.">
+    Codul de pe ecranul recepției merge o singură dată și 10 minute. Apăsați din nou <Buton secundar>Arată codul QR</Buton> pentru un cod nou.
+  </Intrebare>
+  <Intrebare intrebare="Tableta spune „Camera nu poate fi folosită”.">
+    Browserul tabletei nu are voie să folosească camera. Permiteți accesul la cameră pentru adresa aplicației, din setările browserului, sau predați tableta din recepție.
   </Intrebare>
   <Intrebare intrebare="Lângă tabletă scrie „în uz”.">
     Tableta este la alt pacient. Dacă o predați, sesiunea celuilalt pacient se închide.

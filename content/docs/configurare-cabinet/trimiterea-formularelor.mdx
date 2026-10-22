@@ -7,7 +7,7 @@ routes: ["/account"]
 Alegeți ce formulare primește pacientul automat după programare, pe ce canal și când i se reamintește.
 
 <InDemo>
-Linkurile cu formulare nu ajung la pacienți: mesajele WhatsApp apar ca trimise, dar nu pleacă, iar e-mailurile nu se trimit.
+În demo, emailul cu formulare **pleacă de-adevăratelea**, ca să vedeți tot drumul: programați un pacient cu adresa dumneavoastră de email și linkul ajunge în cel mult 15 minute. Subiectul începe cu „[Demo]”. Adresele din datele demo (de exemplu cele terminate în `@example.com`) nu primesc nimic, iar un cabinet demo trimite cel mult 20 de emailuri pe zi. Mesajele WhatsApp apar ca trimise, dar nu pleacă.
 </InDemo>
 
 ## Pentru cine
@@ -17,6 +17,15 @@ Linkurile cu formulare nu ajung la pacienți: mesajele WhatsApp apar ca trimise,
 ## Cum funcționează
 
 Pacientul primește un link personal cu formularele de completat înainte de consultație. Ce nu apucă să completeze online completează la cabinet, pe tabletă.
+
+Emailul vine în numele cabinetului și conține:
+
+- lista formularelor de completat și data programării;
+- butonul **Completează formularele**;
+- consimțămintele care se semnează doar la cabinet, de exemplu cel pentru înregistrarea audio;
+- **un cod QR**: dacă pacientul nu apucă să completeze acasă, îl arată la recepție, iar tableta cabinetului îl scanează și îi deschide formularele.
+
+Fiecare mesaj trimis are linkul lui. Un link nou, la o retrimitere sau la reamintire, nu le oprește pe cele primite înainte: toate funcționează până la expirare, până se anulează programarea sau până sunt completate toate formularele.
 
 Sunt trei tipuri de formulare:
 
@@ -59,6 +68,7 @@ Nu există buton de salvare: fiecare modificare se salvează imediat. Apare mesa
 ## Ce se întâmplă după
 
 - Pacienții programați primesc linkul după regulile alese.
+- Cu o zi înainte de programare, dacă mai are formulare de completat și a primit deja linkul pe email, pacientul primește un email de reamintire cu ce i-a mai rămas.
 - Pe pagina <Meniu>Azi</Meniu>, recepția vede la **Formulare de completat** cine nu a terminat.
 
 ## Probleme frecvente
@@ -67,6 +77,9 @@ Nu există buton de salvare: fiecare modificare se salvează imediat. Apare mesa
   <Intrebare intrebare="Primesc „Păstrați cel puțin un canal.”">
     Un tip de formular are nevoie de cel puțin un canal. Ca să nu mai trimiteți acel tip, opriți comutatorul lui.
   </Intrebare>
+  <Intrebare intrebare="Pacientul nu a primit linkul.">
+    Linkul pleacă doar pe canalele pentru care pacientul are o adresă: telefon pentru WhatsApp, email pentru Email. WhatsApp are nevoie și de un număr de WhatsApp configurat pentru cabinet. Din fișa pacientului, în **Formulare**, vedeți dacă a plecat și puteți apăsa <Buton secundar>Retrimite linkul</Buton> sau <Buton secundar>Arată codul QR</Buton>.
+  </Intrebare>
   <Intrebare intrebare="Nu văd secțiunea Trimiterea formularelor.">
     Secțiunea apare doar administratorilor.
   </Intrebare>
@@ -74,6 +87,8 @@ Nu există buton de salvare: fiecare modificare se salvează imediat. Apare mesa
 
 ## Vezi și
 
+- [Formulare și consimțăminte în fișa pacientului](/documentatie/pacienti/consimtaminte)
+- [Tableta la recepție](/documentatie/receptie-si-tablete/tableta-la-receptie)
 - [Tablete și calculatoare](/documentatie/configurare-cabinet/tablete-si-calculatoare)
 - [Pagina Azi](/documentatie/primii-pasi/pagina-azi)
 - [Formulare](/documentatie/formulare)

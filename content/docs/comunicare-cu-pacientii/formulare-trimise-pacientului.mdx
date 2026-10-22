@@ -7,7 +7,7 @@ routes: ["/f/[token]", "/intake/[token]"]
 Aflați ce link primește pacientul, ce vede când îl deschide și unde vedeți dumneavoastră dacă a completat.
 
 <InDemo>
-Linkurile cu formulare nu ajung la pacienți: mesajele WhatsApp apar ca trimise, dar nu pleacă, iar e-mailurile nu se trimit.
+Emailul cu formulare pleacă de-adevăratelea: programați un pacient cu adresa dumneavoastră de email și îl primiți în cel mult 15 minute, cu subiectul început cu „[Demo]”. Adresele din datele demo nu primesc nimic. Mesajele WhatsApp apar ca trimise, dar nu pleacă.
 </InDemo>
 
 ## Pentru cine
@@ -24,9 +24,11 @@ După programare, aplicația stabilește singură ce formulare îi trebuie pacie
 >
 > Linkul este personal — nu îl transmiteți mai departe.
 
-Dacă pacientul nu a completat până cu o zi înainte, reamintirea de 24 de ore include din nou linkul.
+**Emailul** vine în numele cabinetului, cu lista formularelor, data programării, butonul **Completează formularele** și un **cod QR**. Dacă pacientul nu apucă să completeze acasă, arată codul la recepție, iar tableta cabinetului îi deschide formularele.
 
-**Chestionarul de pre-consultație** poate veni și singur, ca link în mesajul de confirmare al unei programări făcute pe WhatsApp sau la telefon.
+Dacă pacientul nu a completat până cu o zi înainte, reamintirea de 24 de ore include din nou linkul, pe WhatsApp și, dacă a primit linkul pe email, și pe email.
+
+Fiecare mesaj are linkul lui, iar un link nou nu le oprește pe cele vechi. Pacientul poate folosi oricare dintre mesajele primite.
 
 <Nota tip="info">
   Ce formulare se trimit, pe ce canal și după câte ore alege administratorul în <Meniu>Organizație › Recepție</Meniu>, la **Trimiterea formularelor**. Consimțămintele obligatorii se trimit întotdeauna. Vedeți [Trimiterea formularelor](/documentatie/configurare-cabinet/trimiterea-formularelor).
@@ -37,16 +39,16 @@ Dacă pacientul nu a completat până cu o zi înainte, reamintirea de 24 de ore
 1. Deschide linkul pe telefon. Nu are nevoie de cont.
 2. Vede numele cabinetului și lista formularelor. Fiecare are eticheta „Consimțământ” sau „Formular”, plus „obligatoriu” când e cazul.
 3. Apasă **Completează** la un formular. Formularele se deschid pe rând.
-4. La un consimțământ citește textul și apasă **Sunt de acord**. La un formular obișnuit apasă **Trimite**.
+4. La un consimțământ citește textul și apasă **Sunt de acord**. La un formular obișnuit apasă **Trimite**. Butonul devine activ doar după ce sunt completate toate câmpurile marcate cu *.
 5. Formularul trimis dispare din listă. Pacientul vede câte formulare a trimis.
 
-Chestionarul de pre-consultație trimis singur are un singur buton: **Trimite răspunsurile**.
+Consimțămintele care se semnează doar la cabinet, de exemplu cel pentru înregistrarea audio, apar separat, cu mențiunea că se semnează la cabinet.
 
 ## Unde vedeți dacă a completat
 
 - Pe <Meniu>Azi</Meniu>, în **Formulare de completat**: eticheta **Gata**, **În așteptare** sau **La cabinet**. Vedeți [Sarcinile zilei](/documentatie/receptie-si-tablete/sarcinile-zilei).
 - Medicul vede răspunsurile chestionarului înainte de consultație.
-- Un consimțământ semnat online apare în fișa pacientului, în fila **Consimțăminte**.
+- Un consimțământ semnat online apare în fișa pacientului, în fila **Formulare și consimțăminte**. Tot acolo, secțiunea **Formulare** arată, pentru fiecare programare, ce a completat pacientul, cum, și dacă a deschis linkul.
 
 <Ecran id="receptie-si-tablete/formulare-de-completat" alt="Pagina Azi, lista Formulare de completat">
   <Marcaj tinta="sectiune" nr={1} eticheta="Pacienții care mai au formulare de completat." />
@@ -60,14 +62,20 @@ Chestionarul de pre-consultație trimis singur are un singur buton: **Trimite r�
   <Intrebare intrebare="Pacientul vede „Acest link a expirat.”">
     Linkul are o durată limitată, aleasă de cabinet (implicit 14 zile). Pacientul poate completa formularele la cabinet, pe tabletă. Vedeți [Tableta la recepție](/documentatie/receptie-si-tablete/tableta-la-receptie).
   </Intrebare>
-  <Intrebare intrebare="Pacientul vede „Acest link nu mai este valid.”">
-    Între timp a primit un mesaj mai nou. Trebuie să folosească linkul din ultimul mesaj.
+  <Intrebare intrebare="Pacientul vede „Acest link nu este valid.”">
+    Linkul nu a fost deschis întreg, de exemplu a fost copiat doar pe jumătate. Pacientul îl deschide din nou, direct din mesaj. Dacă tot nu merge, apăsați <Buton secundar>Retrimite linkul</Buton> în fișa pacientului.
+  </Intrebare>
+  <Intrebare intrebare="Pacientul vede „Codul de la recepție a fost deja folosit.”">
+    Codul QR afișat de recepție merge o singură dată. Pe telefonul care l-a deschis primul, formularele rămân deschise. Pentru alt telefon sau pentru tabletă, apăsați din nou <Buton secundar>Arată codul QR</Buton>.
+  </Intrebare>
+  <Intrebare intrebare="Pacientul vede „Acest link a fost anulat.”">
+    Programarea a fost anulată, așa că formularele ei nu se mai completează.
   </Intrebare>
   <Intrebare intrebare="Pacientul vede „Formularele au fost deja completate.” sau „Acest chestionar a fost deja completat.”">
     Nu mai are nimic de completat. Răspunsurile sunt deja la cabinet.
   </Intrebare>
   <Intrebare intrebare="Pacientul nu a primit niciun link.">
-    Verificați telefonul și emailul din fișă. Fără WhatsApp configurat la cabinet și fără email la pacient, linkul nu are pe unde pleca. Rezolvați la cabinet, cu tableta.
+    Verificați telefonul și emailul din fișă. Fără WhatsApp configurat la cabinet și fără email la pacient, linkul nu are pe unde pleca. Rezolvați la cabinet: apăsați <Buton secundar>Arată codul QR</Buton> sau predați tableta.
   </Intrebare>
 </Intrebari>
 

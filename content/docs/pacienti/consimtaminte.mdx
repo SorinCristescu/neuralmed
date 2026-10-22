@@ -1,14 +1,29 @@
 ---
-title: Consimțăminte
-description: Cum colectați și cum revocați consimțămintele unui pacient.
+title: Formulare și consimțăminte
+description: Ce formulare are pacientul de completat, cum le trimiteți din nou și cum colectați sau revocați un consimțământ.
 routes: ["/patients/[id]"]
 ---
 
-Aflați cum înregistrați acordul pacientului și cum îl revocați la cererea lui.
+Aflați ce formulare mai are pacientul de completat, cum îi dați din nou linkul sau codul QR și cum înregistrați sau revocați acordul lui.
 
 ## Pentru cine
 
 <Rol>Medic</Rol> <Rol>Asistent</Rol>
+
+## Formularele pacientului
+
+În fișa pacientului, tabul **Formulare și consimțăminte** începe cu secțiunea **Formulare**. Pentru fiecare programare recentă sau viitoare vedeți:
+
+- **fiecare formular cerut** și starea lui: „De completat”, „Se semnează la cabinet”, „Completat online”, „Completat pe tabletă”, „Semnat pe hârtie” sau „Acord verbal”;
+- **ce s-a întâmplat cu linkul**: pe ce canal a plecat, când, și dacă pacientul l-a deschis.
+
+Cât timp mai sunt formulare de completat, aveți trei butoane:
+
+| Buton | Ce face |
+|---|---|
+| <Buton secundar>Retrimite linkul</Buton> | Trimite din nou linkul, pe WhatsApp sau email. Linkul primit înainte funcționează în continuare. |
+| <Buton secundar>Arată codul QR</Buton> | Afișează un cod valabil **10 minute**, pentru o singură folosire. Tableta cabinetului îl citește cu <Buton>Scanează codul</Buton>, iar pacientul îl poate deschide și cu camera telefonului. |
+| **Predă o tabletă** | Deschide formularele pacientului pe o tabletă a cabinetului. Vedeți [Tableta la recepție](/documentatie/receptie-si-tablete/tableta-la-receptie). |
 
 ## Cele trei consimțăminte
 
@@ -18,13 +33,13 @@ Aflați cum înregistrați acordul pacientului și cum îl revocați la cererea 
 | **Prelucrare date de sănătate (GDPR)** | Prelucrarea datelor medicale ale pacientului. |
 | **Înregistrare audio a consultației** | Necesar pentru scribul AI. Fără el, consultația nu se poate înregistra. |
 
-Fiecare are statusul **Activ** sau **Lipsă**. Sub nume vedeți când a fost acordat și cum (în cabinet, portal sau WhatsApp), ori când a fost revocat.
+Fiecare are statusul **Activ** sau **Lipsă**. Sub nume vedeți când a fost acordat și cum (online, pe tabletă, semnat pe hârtie, verbal, portal sau WhatsApp), ori când a fost revocat.
 
 ## Colectarea unui consimțământ
 
 <Pasi>
-  <Pas titlu="Deschideți tabul Consimțăminte">
-    În fișa pacientului, apăsați tabul **Consimțăminte**. Este ultimul tab.
+  <Pas titlu="Deschideți tabul Formulare și consimțăminte">
+    În fișa pacientului, apăsați tabul **Formulare și consimțăminte**. Este ultimul tab.
   </Pas>
   <Pas titlu="Apăsați Colectează">
     Apăsați <Buton>Colectează</Buton> în dreptul consimțământului cu statusul **Lipsă**.
@@ -32,19 +47,22 @@ Fiecare are statusul **Activ** sau **Lipsă**. Sub nume vedeți când a fost aco
   <Pas titlu="Alegeți textul prezentat pacientului">
     La **Textul prezentat pacientului**, alegeți formularul pe care pacientul l-a citit. Dacă acordul a fost verbal sau pe hârtie, alegeți „Fără text asociat (verbal / pe hârtie)”.
   </Pas>
+  <Pas titlu="Spuneți cum a fost obținut">
+    La **Cum a fost obținut**, alegeți **Semnat pe hârtie** sau **Verbal**.
+  </Pas>
   <Pas titlu="Confirmați acordul">
     Apăsați <Buton>Confirm — pacientul a fost de acord</Buton>.
   </Pas>
 </Pasi>
 
-<Ecran id="pacienti/consimtaminte" alt="Tabul Consimțăminte, cu cele trei consimțăminte și butoanele Colectează">
-  <Marcaj tinta="tab-consimtaminte" nr={1} eticheta="Tabul Consimțăminte." />
+<Ecran id="pacienti/consimtaminte" alt="Tabul Formulare și consimțăminte, cu cele trei consimțăminte și butoanele Colectează">
+  <Marcaj tinta="tab-consimtaminte" nr={1} eticheta="Tabul Formulare și consimțăminte." />
   <Sageata tinta="buton-colecteaza" eticheta="2. Apăsați Colectează" pozitie="stanga" />
 </Ecran>
 
 <Ecran id="pacienti/colectare-consimtamant" alt="Dialogul Colectare consimțământ">
   <Marcaj tinta="text-consimtamant" nr={3} eticheta="Textul prezentat pacientului." />
-  <Sageata tinta="buton-confirm" eticheta="4. Confirmați acordul" pozitie="sus" />
+  <Sageata tinta="buton-confirm" eticheta="5. Confirmați acordul" pozitie="sus" />
 </Ecran>
 
 <Nota tip="info">
@@ -57,13 +75,20 @@ Când pacientul își retrage acordul, apăsați <Buton secundar>Revocă</Buton>
 
 ## Ce se întâmplă după
 
-- Statusul devine **Activ** imediat după colectare.
+- Statusul devine **Activ** imediat după colectare. Consimțământul se salvează cu modul în care a fost obținut și cu numele celui care l-a înregistrat.
+- Dacă pacientul avea același consimțământ de semnat online sau pe tabletă, formularul acela se închide: nu i se mai cere.
 - Revocarea se aplică imediat. Pentru înregistrarea audio, consultațiile următoare nu se mai pot înregistra.
 - Istoricul nu se șterge niciodată: rămâne când a fost acordat și când a fost revocat.
 
 ## Probleme frecvente
 
 <Intrebari>
+  <Intrebare intrebare="Pacientul spune că linkul nu mai merge.">
+    Linkul expiră după numărul de zile ales de cabinet, se închide când programarea e anulată și nu mai arată nimic când toate formularele sunt completate. Dacă mai are formulare, apăsați <Buton secundar>Retrimite linkul</Buton> sau <Buton secundar>Arată codul QR</Buton>.
+  </Intrebare>
+  <Intrebare intrebare="Codul QR a expirat înainte să-l scaneze pacientul.">
+    Codul e valabil 10 minute. Apăsați <Buton>Generează alt cod</Buton> în aceeași fereastră.
+  </Intrebare>
   <Intrebare intrebare="Lista de texte este goală.">
     Cabinetul nu are încă un formular de consimțământ publicat. Îl puteți publica din <Meniu>Formulare</Meniu>. Până atunci, alegeți „Fără text asociat (verbal / pe hârtie)”.
   </Intrebare>

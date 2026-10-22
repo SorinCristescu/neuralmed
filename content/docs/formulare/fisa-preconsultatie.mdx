@@ -41,12 +41,16 @@ Aflați cum pregătiți chestionarul pre-consultație și cum ajunge acesta la p
   <Marcaj tinta="expirare" nr={7} eticheta="După câte zile expiră linkul." />
 </Ecran>
 
+<Nota tip="info">
+NeuralMed pune în toate cabinetele un **chestionar standard de pre-consultație**: motivul vizitei, datele de identificare și asigurare (cu categoriile de asigurat CNAS), alergiile, antecedentele și tratamentul actual. Îl găsiți în <Meniu>Formulare</Meniu> și îl puteți folosi ca atare sau adapta.
+</Nota>
+
 ## Ce se întâmplă după
 
 - Pacientul primește un link personal cu formularele de completat înainte de consultație. Linkul expiră după numărul de zile din **Linkul expiră după (zile)**.
 - Ce nu apucă să completeze online, pacientul poate completa la cabinet, pe tabletă.
-- În consultație, medicul vede răspunsurile în **Chestionar pre-consultație**, doar pentru citire.
-- Răspunsurile legate de fișă apar în fișa pacientului la **De la pacient**, unde medicul le confirmă.
+- În consultație, medicul vede fiecare chestionar completat de pacient sub numele lui, cu data completării, doar pentru citire. Chestionarul cabinetului apare primul, cel standard după el. Panoul e deschis cât timp înregistrați și strâns, la un clic distanță, la revizuirea notei și în nota manuală.
+- Răspunsurile legate de fișă apar în fișa pacientului la **De la pacient**, unde medicul le confirmă. La datele de identificare și asigurare, <Buton>Acceptă</Buton> le trece direct în fișă.
 - Un răspuns la un câmp **Semnal de alarmă** creează o sarcină pentru medicul curant.
 
 ## Probleme frecvente
@@ -56,7 +60,7 @@ Aflați cum pregătiți chestionarul pre-consultație și cum ajunge acesta la p
     Verificați că chestionarul este publicat, că tipul de vizită îl are ales, că trimiterea este pornită în **Trimiterea formularelor** și că pacientul are telefon sau email pentru canalul ales.
   </Intrebare>
   <Intrebare intrebare="Pacientul spune că linkul nu mai este valid.">
-    Linkul a expirat, a fost deja folosit sau a fost înlocuit de unul mai nou. Pacientul poate completa formularele la cabinet, pe tabletă.
+    Linkul a expirat, programarea a fost anulată sau chestionarul e deja completat. Un mesaj mai nou nu oprește linkurile vechi. Pacientul poate completa la cabinet: apăsați <Buton secundar>Arată codul QR</Buton> sau predați tableta.
   </Intrebare>
   <Intrebare intrebare="Nu pot opri trimiterea consimțămintelor.">
     Consimțămintele sunt obligatorii înainte de prima consultație. Puteți schimba doar canalul și momentul.
