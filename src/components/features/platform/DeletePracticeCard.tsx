@@ -68,7 +68,7 @@ export function DeletePracticeCard({ practiceId, name }: { practiceId: string; n
   const canDelete = ready !== null && confirmationMatches(typed, ready.name) && !busy;
 
   return (
-    <Card className="flex flex-wrap items-center justify-between gap-3 border-destructive p-4">
+    <Card className="items-start gap-3 border-destructive p-4 text-left">
       <div className="grid gap-0.5">
         <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-destructive">
           Zonă periculoasă
