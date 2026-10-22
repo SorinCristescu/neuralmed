@@ -4,7 +4,7 @@ description: Planurile NeuralMed, plata și locurile pentru medici.
 routes: ["/profile"]
 ---
 
-Alegeți planul NeuralMed al cabinetului și gestionați plata.
+Planul se alege la crearea cabinetului, în ultimul pas al asistentului de configurare, cu 7 zile gratuite. Aici vedeți planul curent și gestionați plata.
 
 ## Pentru cine
 
@@ -15,10 +15,12 @@ Alegeți planul NeuralMed al cabinetului și gestionați plata.
 | Plan | Preț | Ce include în plus |
 |---|---|---|
 | **Starter** | 149 €/lună | Funcțiile de bază ale cabinetului. |
-| **Professional** | 349 €/lună | Scrib AI. 14 zile gratuite. |
+| **Professional** | 349 €/lună | Scrib AI. |
 | **Premium** | 599 €/lună | Recepția AI la telefon. |
 
-Planul de bază include locul medicului titular. Fiecare medic suplimentar se adaugă automat ca loc pe abonament.
+Planul de bază include locul medicului titular. Fiecare medic suplimentar se adaugă ca loc pe abonament.
+
+Perioada gratuită de 7 zile se acordă o singură dată, la crearea cabinetului. Cardul introdus atunci este debitat lunar după perioada gratuită.
 
 ## Pași
 
@@ -30,7 +32,7 @@ Planul de bază include locul medicului titular. Fiecare medic suplimentar se ad
     Sus scrie **Plan curent** și, dacă este cazul, numărul de medici suplimentari.
   </Pas>
   <Pas titlu="Alegeți un plan">
-    Pe cardul planului dorit, apăsați <Buton>Alege planul</Buton>. Sunteți dus la pagina de plată, unde introduceți cardul.
+    Dacă abonamentul a fost anulat, pe cardul planului dorit apăsați <Buton>Alege planul</Buton>. Sunteți dus la pagina de plată, unde introduceți cardul.
   </Pas>
   <Pas titlu="Gestionați plata">
     Pentru card, facturi NeuralMed sau anulare, apăsați <Buton secundar>Gestionează abonamentul</Buton>.
@@ -55,7 +57,10 @@ Planul de bază include locul medicului titular. Fiecare medic suplimentar se ad
     Dacă vedeți „Plățile nu sunt încă configurate pentru acest mediu.”, plata online nu este disponibilă încă. Contactați echipa NeuralMed.
   </Intrebare>
   <Intrebare intrebare="Nu văd Gestionează abonamentul.">
-    Butonul apare după ce ați plătit prima dată un plan.
+    Butonul apare cât timp cabinetul are un abonament activ sau în perioada gratuită.
+  </Intrebare>
+  <Intrebare intrebare="Vreau să schimb planul.">
+    Cât timp abonamentul este activ, butoanele <Buton>Alege planul</Buton> sunt gri. Contactați echipa NeuralMed pentru schimbarea planului.
   </Intrebare>
   <Intrebare intrebare="Nu văd fila Contul meu.">
     Fila apare doar administratorilor cabinetului.

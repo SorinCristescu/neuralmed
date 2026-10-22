@@ -5,10 +5,16 @@ import { headers } from "next/headers";
 import { canManage } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 import {
+  activateOnboardingPractice,
+  checkOnboardingSession,
+} from "@/features/billing/server/activation";
+import {
   additionalPhysicianSeats,
   createCheckoutSession,
+  createOnboardingCheckoutSession,
   createPortalSession,
   isBillingConfigured,
+  retrieveCheckoutSession,
   TIER_CONFIG,
   TIER_ORDER,
   type Tier,
@@ -38,7 +44,7 @@ export type BillingSnapshot = {
   currentTier: string;
   hasSubscription: boolean;
   additionalSeats: number;
-  tiers: { tier: Tier; label: string; monthlyEur: number; trialDays: number }[];
+  tiers: { tier: Tier; label: string; monthlyEur: number; summary: string }[];
 };
 
 export async function getBillingSnapshot(): Promise<BillingSnapshot | null> {
@@ -61,7 +67,7 @@ export async function getBillingSnapshot(): Promise<BillingSnapshot | null> {
       tier,
       label: TIER_CONFIG[tier].label,
       monthlyEur: TIER_CONFIG[tier].monthlyEur,
-      trialDays: TIER_CONFIG[tier].trialDays,
+      summary: TIER_CONFIG[tier].summary,
     })),
   };
 }
@@ -85,7 +91,9 @@ export async function startCheckout(input: {
         error:
           result.reason === "not_configured"
             ? "Plățile nu sunt încă configurate."
-            : "Sesiunea de plată nu a putut fi creată.",
+            : result.reason === "already_subscribed"
+              ? "Cabinetul are deja un abonament. Pentru schimbarea planului, contactați echipa NeuralMed."
+              : "Sesiunea de plată nu a putut fi creată.",
       };
     }
     return { ok: true, url: result.url };
@@ -118,5 +126,84 @@ export async function openBillingPortal(): Promise<
   } catch (err) {
     console.error("[billing] portal failed:", err instanceof Error ? err.message : err);
     return { ok: false, error: "Portalul de facturare nu a putut fi deschis." };
+  }
+}
+
+// ── Onboarding's last step: "Abonament și plată" ─────────────────────────────
+// (docs/plans/stripe-onboarding.md) The admin picks a plan and enters a card
+// in an embedded Checkout Session; Stripe starts the subscription with the
+// free trial, and only then is the practice activated.
+
+async function onboardingState(practiceId: string): Promise<string | null> {
+  const [row] = await db1
+    .select({ state: practices.onboardingState })
+    .from(practices)
+    .where(eq(practices.id, practiceId))
+    .limit(1);
+  return row?.state ?? null;
+}
+
+export async function startOnboardingCheckout(input: {
+  tier: string;
+}): Promise<{ ok: true; clientSecret: string } | { ok: false; error: string }> {
+  const ctx = await getPracticeContext();
+  if (!canManage(ctx)) return { ok: false, error: "Doar administratorul alege abonamentul." };
+  if (!TIER_SET.has(input.tier as Tier)) return { ok: false, error: "Plan invalid." };
+  if ((await onboardingState(ctx.practiceId)) !== "billing") {
+    return { ok: false, error: "Finalizați întâi pașii anteriori." };
+  }
+
+  try {
+    const result = await createOnboardingCheckoutSession({
+      practiceId: ctx.practiceId,
+      tier: input.tier as Tier,
+      origin: await origin(),
+    });
+    if (!result.ok) {
+      return {
+        ok: false,
+        error:
+          result.reason === "not_configured"
+            ? "Plățile nu sunt încă configurate."
+            : "Formularul de plată nu a putut fi pregătit.",
+      };
+    }
+    return { ok: true, clientSecret: result.clientSecret };
+  } catch (err) {
+    console.error("[billing] onboarding checkout failed:", err instanceof Error ? err.message : err);
+    return { ok: false, error: "Formularul de plată nu a putut fi pregătit." };
+  }
+}
+
+// The return to /onboarding?session_id=… after Stripe confirms the card.
+// Bound to the caller's own cabinet; the webhook does the same activation
+// independently, so a lost redirect still activates the practice.
+export async function confirmOnboardingBilling(input: {
+  sessionId: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const ctx = await getPracticeContext();
+  if (!canManage(ctx)) return { ok: false, error: "Doar administratorul finalizează configurarea." };
+  if (!/^cs_[A-Za-z0-9_]+$/.test(input.sessionId)) {
+    return { ok: false, error: "Sesiune de plată invalidă." };
+  }
+
+  try {
+    const session = await retrieveCheckoutSession(input.sessionId);
+    if (!session) return { ok: false, error: "Plățile nu sunt încă configurate." };
+    const check = checkOnboardingSession(session, ctx.practiceId);
+    if (!check.ok) {
+      return {
+        ok: false,
+        error:
+          check.reason === "not_complete" || check.reason === "subscription_not_started"
+            ? "Plata nu a fost confirmată. Verificați datele cardului și încercați din nou."
+            : "Sesiune de plată invalidă.",
+      };
+    }
+    await activateOnboardingPractice(check);
+    return { ok: true };
+  } catch (err) {
+    console.error("[billing] onboarding confirm failed:", err instanceof Error ? err.message : err);
+    return { ok: false, error: "Nu am putut verifica plata. Reîncărcați pagina." };
   }
 }

@@ -199,7 +199,9 @@ export function OperationalStep({
   onBack,
 }: {
   data: OperationalData;
-  onDone: () => void;
+  // "billing" → the card step comes next; "active" → no card step here
+  // (billing not configured outside production).
+  onDone: (state: "billing" | "active") => void;
   onBack: () => void;
 }) {
   const router = useRouter();
@@ -264,8 +266,8 @@ export function OperationalStep({
         notify.error(result.error.message);
         return;
       }
-      notify.success("Cabinetul este activ!");
-      onDone();
+      if (result.data.state === "active") notify.success("Cabinetul este activ!");
+      onDone(result.data.state);
     } finally {
       setPending(false);
     }
@@ -409,7 +411,7 @@ export function OperationalStep({
             <ArrowLeft aria-hidden /> Înapoi
           </NMButton>
           <NMButton type="button" disabled={pending} onClick={handleFinish}>
-            {pending ? "Se creează…" : "Creează cabinetul"}
+            {pending ? "Se salvează…" : "Continuă"}
           </NMButton>
         </div>
         <p className="mt-2 font-mono text-xs text-faint">

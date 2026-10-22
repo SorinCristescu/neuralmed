@@ -6,6 +6,11 @@ import { reportOps } from "@/lib/observability/alerts";
 import { notifyPlatformStaff } from "@/features/platform/server/staffNotify";
 
 import {
+  activateOnboardingPractice,
+  checkOnboardingSession,
+} from "@/features/billing/server/activation";
+import type { CheckoutSessionLike } from "@/features/billing/server/stripe";
+import {
   applyBillingOutcome,
   interpretStripeEvent,
 } from "@/features/billing/server/webhook";
@@ -51,6 +56,15 @@ export async function POST(request: NextRequest) {
     if (outcome) {
       outcome.eventType = event.type; // billing_events side-log (TASK-111)
       const practiceId = await applyBillingOutcome(outcome);
+      // Onboarding's last step: the subscription has started, so the
+      // practice leaves 'billing' for 'active' — even if the admin closed
+      // the tab before returning to /onboarding.
+      if (event.type === "checkout.session.completed") {
+        const check = checkOnboardingSession(
+          event.data.object as unknown as CheckoutSessionLike,
+        );
+        if (check.ok) await activateOnboardingPractice(check);
+      }
       if (practiceId && event.type === "checkout.session.completed") {
         // Funnel event (TASK-081): the practice became a paying customer.
         await trackServer("subscription_activated", {

@@ -43,12 +43,10 @@ describe("buildLineItems", () => {
 });
 
 describe("tier config", () => {
-  it("prices the three tiers in EUR with a 14-day Professional trial", () => {
+  it("prices the three tiers in EUR", () => {
     expect(TIER_ORDER).toEqual(["starter", "professional", "premium"]);
     expect(TIER_CONFIG.starter.monthlyEur).toBe(149);
     expect(TIER_CONFIG.professional.monthlyEur).toBe(349);
     expect(TIER_CONFIG.premium.monthlyEur).toBe(599);
-    expect(TIER_CONFIG.professional.trialDays).toBe(14);
-    expect(TIER_CONFIG.starter.trialDays).toBe(0);
   });
 });

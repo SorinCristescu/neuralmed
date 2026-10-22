@@ -137,8 +137,8 @@ export function PricingPage() {
         chip={{ number: "01", ro: "Prețuri", en: "Pricing" }}
         title={{ ro: "Mai puțin decât o zi de recepție pe lună.", en: "Less than one day of front-desk pay per month." }}
         lead={{
-          ro: "Un preț pe cabinet, transparent, fără costuri ascunse. 14 zile gratuit, pe orice plan, fără card.",
-          en: "One price per practice, transparent, no hidden costs. 14 days free, on any plan, no card.",
+          ro: "Un preț pe cabinet, transparent, fără costuri ascunse. 7 zile gratuit, pe orice plan.",
+          en: "One price per practice, transparent, no hidden costs. 7 days free, on any plan.",
         }}
         ctas={
           <div className="flex items-center gap-3 border border-(--lp-line) p-1 font-mono text-xs uppercase tracking-[0.04em]">
@@ -247,7 +247,7 @@ export function PricingPage() {
       <Section chip={{ number: "03", ro: "Inclus peste tot", en: "Included everywhere" }} title={{ ro: "Toate planurile includ", en: "All plans include" }}>
         <ul className="grid gap-3 font-mono text-[13px] text-(--lp-ink) md:grid-cols-2 lg:grid-cols-4">
           {[
-            ["14 zile gratuit, fără card", "14 days free, no card"],
+            ["7 zile gratuit, pe orice plan", "7 days free, on any plan"],
             ["Date stocate în UE, criptate", "Data stored in the EU, encrypted"],
             ["Consimțământ GDPR per pacient", "GDPR consent per patient"],
             ["Migrarea pacienților existenți", "Migration of existing patients"],
@@ -267,7 +267,7 @@ export function PricingPage() {
       <Section chip={{ number: "04", ro: "Întrebări", en: "Questions" }} title={{ ro: "Întrebări despre facturare", en: "Billing questions" }} className="bg-(--lp-panel)">
         <FAQ
           items={[
-            { q: { ro: "Cum funcționează proba de 14 zile?", en: "How does the 14-day trial work?" }, a: { ro: "Creezi contul, inviți medicii, folosești totul. La final alegi planul — sau nu; nu cerem card înainte.", en: "Create the account, invite the doctors, use everything. At the end you pick a plan — or not; we don't ask for a card first." } },
+            { q: { ro: "Cum funcționează proba de 7 zile?", en: "How does the 7-day trial work?" }, a: { ro: "Configurezi cabinetul, alegi planul și adaugi cardul. Primele 7 zile nu plătești nimic; plata lunară începe abia după. Poți anula oricând înainte, fără cost.", en: "Set up the practice, pick a plan and add a card. You pay nothing for the first 7 days; the monthly charge starts only after that. Cancel anytime before, at no cost." } },
             { q: { ro: "Prețurile includ TVA?", en: "Do prices include VAT?" }, a: { ro: "Nu. Prețurile afișate sunt fără TVA; factura se emite pe cabinet/clinică, cu TVA aplicat conform legii.", en: "No. Displayed prices exclude VAT; the invoice is issued to the practice/clinic, with VAT applied as required by law." } },
             { q: { ro: "Pot schimba planul mai târziu?", en: "Can I change plans later?" }, a: { ro: "Oricând, din cont. Trecerea la un plan superior e imediată; trecerea la unul inferior intră în vigoare la următoarea factură.", en: "Any time, from your account. Upgrades are immediate; downgrades take effect at the next invoice." } },
             { q: { ro: "Ce se întâmplă cu datele dacă anulez?", en: "What happens to the data if I cancel?" }, a: { ro: "Le exporți în formate standard, apoi le ștergem la cerere sau după 90 de zile. Fără reținere ostatică.", en: "You export them in standard formats, then we delete them on request or after 90 days. No data hostage." } },

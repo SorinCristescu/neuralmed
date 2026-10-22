@@ -35,7 +35,10 @@ function fakeStripe() {
       sessions: {
         create: async (params) => {
           calls.sessions.push(params);
-          return { id: "cs_1", url: "https://checkout.stripe.test/cs_1" };
+          return { id: "cs_1", url: "https://checkout.stripe.test/cs_1", client_secret: null };
+        },
+        retrieve: async () => {
+          throw new Error("not used");
         },
       },
     },
@@ -91,8 +94,10 @@ describe("billing checkout (TASK-064)", () => {
       { price: "price_pro", quantity: 1 },
       { price: "price_pro_seat", quantity: 2 },
     ]);
-    expect(session.subscription_data?.trial_period_days).toBe(14);
-    expect(session.automatic_tax?.enabled).toBe(true);
+    // Re-subscribing from Profil: no trial (the trial belongs to onboarding),
+    // and Stripe Tax stays off until STRIPE_AUTOMATIC_TAX=1.
+    expect(session.subscription_data).toBeUndefined();
+    expect(session.automatic_tax).toBeUndefined();
     expect(session.custom_fields?.[0]?.key).toBe("cui");
     expect(session.metadata).toMatchObject({ practiceId, tier: "professional" });
 
@@ -109,6 +114,23 @@ describe("billing checkout (TASK-064)", () => {
       stripe,
     );
     expect(calls.customers).toHaveLength(1);
+  });
+
+  it("refuses a second subscription for a practice that already has one", async () => {
+    vi.stubEnv("STRIPE_PRICE_PREMIUM", "price_prem");
+    const practiceId = await seedPractice(1);
+    await db1
+      .update(practices)
+      .set({ stripeSubscriptionId: "sub_existing" })
+      .where(eq(practices.id, practiceId));
+    const { stripe, calls } = fakeStripe();
+
+    const res = await createCheckoutSession(
+      { practiceId, tier: "premium", origin: "https://app.test" },
+      stripe,
+    );
+    expect(res).toEqual({ ok: false, reason: "already_subscribed" });
+    expect(calls.sessions).toHaveLength(0);
   });
 
   it("returns not_configured when Stripe is absent", async () => {

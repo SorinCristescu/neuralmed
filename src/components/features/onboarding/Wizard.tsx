@@ -6,6 +6,10 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Plus } from "lucide-react";
 
 import {
+  BillingStep,
+  type BillingStepTier,
+} from "@/components/features/onboarding/BillingStep";
+import {
   OperationalStep,
   type OperationalData,
 } from "@/components/features/onboarding/OperationalStep";
@@ -32,12 +36,14 @@ import {
 import type { OnboardingState } from "@/features/onboarding/steps";
 import { notify } from "@/lib/toast";
 
-// Onboarding wizard (TASK-025, FR-001): four steps —
-//   Date cabinet → Adresă și contact → Echipă → Program și servicii.
+// Onboarding wizard (TASK-025, FR-001): five steps —
+//   Date cabinet → Adresă și contact → Echipă → Program și servicii →
+//   Abonament și plată.
 // The server `onboarding_state` tracks the FURTHEST step reached (resume
 // point); the admin navigates Back/Next freely among reached steps, each
 // step persists its own data as it's left, and "Creează cabinetul" on the
-// last step finalizes/activates the cabinet.
+// last step confirms the card with Stripe; the cabinet becomes active once
+// Stripe starts the subscription (docs/plans/stripe-onboarding.md).
 
 type TeamMember = {
   id: string;
@@ -54,8 +60,8 @@ const ROLE_LABELS: Record<string, string> = {
   admin: "Administrator",
 };
 
-// The four navigable steps, in order (excludes the terminal "active").
-const FLOW = ["created", "contact", "team", "operational"] as const;
+// The five navigable steps, in order (excludes the terminal "active").
+const FLOW = ["created", "contact", "team", "operational", "billing"] as const;
 type FlowStep = (typeof FLOW)[number];
 
 function BackButton({ onBack }: { onBack?: () => void }) {
@@ -397,6 +403,7 @@ export function Wizard({
   team,
   physicianCount,
   operational,
+  billing,
 }: {
   initialState: OnboardingState;
   practice: {
@@ -410,13 +417,19 @@ export function Wizard({
   team: TeamMember[];
   physicianCount: number;
   operational: OperationalData | null;
+  billing: {
+    tiers: BillingStepTier[];
+    additionalSeats: number;
+    configured: boolean;
+    error: string | null;
+  } | null;
 }) {
   const router = useRouter();
   // Furthest step reached (server truth); the view is where the admin is
   // looking right now (can be anywhere ≤ frontier).
   const [maxState, setMaxState] = React.useState<OnboardingState>(initialState);
   const [view, setView] = React.useState<FlowStep>(
-    initialState === "active" ? "operational" : (initialState as FlowStep),
+    initialState === "active" ? "billing" : (initialState as FlowStep),
   );
   const [done, setDone] = React.useState(initialState === "active");
 
@@ -443,7 +456,16 @@ export function Wizard({
     router.refresh();
   }
 
-  // Last step done → cabinet activated.
+  // "Program și servicii" done: on to the card step, or straight to active
+  // where there is no card step (billing not configured outside production).
+  function afterOperational(state: "billing" | "active") {
+    if (state === "active") return finish();
+    setMaxState("billing");
+    setView("billing");
+    router.refresh();
+  }
+
+  // Cabinet activated.
   function finish() {
     setMaxState("active");
     setDone(true);
@@ -519,12 +541,28 @@ export function Wizard({
         (operational ? (
           <OperationalStep
             data={operational}
-            onDone={finish}
+            onDone={afterOperational}
             onBack={back}
           />
         ) : (
           <StubStep
             note="Datele operaționale nu au putut fi încărcate — reîncărcați pagina."
+            onDone={() => router.refresh()}
+          />
+        ))}
+
+      {view === "billing" &&
+        (billing ? (
+          <BillingStep
+            tiers={billing.tiers}
+            additionalSeats={billing.additionalSeats}
+            configured={billing.configured}
+            initialError={billing.error}
+            onBack={back}
+          />
+        ) : (
+          <StubStep
+            note="Planurile nu au putut fi încărcate — reîncărcați pagina."
             onDone={() => router.refresh()}
           />
         ))}

@@ -86,6 +86,12 @@ export function BillingPanel({ snapshot }: { snapshot: BillingSnapshot }) {
         )}
       </div>
 
+      {snapshot.hasSubscription && (
+        <p className="font-mono text-xs text-faint">
+          Pentru schimbarea planului, contactați echipa NeuralMed.
+        </p>
+      )}
+
       <div className="grid gap-3 md:grid-cols-3">
         {snapshot.tiers.map((t) => {
           const current = t.tier === snapshot.currentTier;
@@ -106,16 +112,12 @@ export function BillingPanel({ snapshot }: { snapshot: BillingSnapshot }) {
                     /lună
                   </span>
                 </span>
-                {t.trialDays > 0 && (
-                  <span className="text-xs text-muted-foreground">
-                    {t.trialDays} zile gratuite
-                  </span>
-                )}
+                <span className="text-xs text-muted-foreground">{t.summary}</span>
               </div>
               <NMButton
                 size="sm"
                 variant={current ? "ghost" : "primary"}
-                disabled={busy !== null || !snapshot.configured || current}
+                disabled={busy !== null || !snapshot.configured || current || snapshot.hasSubscription}
                 onClick={() => checkout(t.tier)}
               >
                 {current

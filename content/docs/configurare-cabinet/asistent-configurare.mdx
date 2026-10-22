@@ -1,10 +1,10 @@
 ---
 title: Asistentul de configurare
-description: Cei patru pași care activează un cabinet nou.
+description: Cei cinci pași care activează un cabinet nou.
 routes: ["/onboarding"]
 ---
 
-După ce creați cabinetul, asistentul de configurare vă duce prin patru pași. La final, cabinetul devine activ.
+După ce creați cabinetul, asistentul de configurare vă duce prin cinci pași. La final alegeți abonamentul și introduceți cardul, iar cabinetul devine activ. Până atunci, aplicația vă aduce înapoi în asistent.
 
 <InDemo>
 Cabinetul demo este deja configurat, iar echipa lui este fixă: invitarea colegilor nu este disponibilă.
@@ -17,11 +17,11 @@ Cabinetul demo este deja configurat, iar echipa lui este fixă: invitarea colegi
 ## Înainte să începeți
 
 - Ați creat cabinetul. Vedeți [Crearea cabinetului](/documentatie/configurare-cabinet/creare-cabinet).
-- Pregătiți: telefonul și emailul cabinetului, adresa, emailurile colegilor și programul fiecărui medic.
+- Pregătiți: telefonul și emailul cabinetului, adresa, emailurile colegilor, programul fiecărui medic și un card bancar pentru abonament.
 
 ## Pașii asistentului
 
-Sus, pe ecranul **Configurarea cabinetului**, vedeți cei patru pași: **Date cabinet**, **Adresă și contact**, **Echipă**, **Program și servicii**. Pașii se parcurg în ordine. Cu <Buton secundar>Înapoi</Buton> reveniți la pasul anterior.
+Sus, pe ecranul **Configurarea cabinetului**, vedeți cei cinci pași: **Date cabinet**, **Adresă și contact**, **Echipă**, **Program și servicii**, **Abonament și plată**. Pașii se parcurg în ordine. Cu <Buton secundar>Înapoi</Buton> reveniți la pasul anterior.
 
 <Pasi>
   <Pas titlu="Date cabinet">
@@ -34,7 +34,10 @@ Sus, pe ecranul **Configurarea cabinetului**, vedeți cei patru pași: **Date ca
     Vedeți **Echipa actuală**. Pentru fiecare coleg, completați **Email**, alegeți **Rol** (și specialitatea, pentru un medic), apoi apăsați <Buton secundar>Trimite invitația</Buton>. Pasul este opțional: un cabinet individual continuă fără invitații. Apăsați <Buton>Continuă</Buton>.
   </Pas>
   <Pas titlu="Program și servicii">
-    Salvați programul fiecărui medic și adăugați cel puțin un tip de vizită. Detaliile sunt în [Program și tipuri de vizită](/documentatie/configurare-cabinet/program-si-tipuri-de-vizita). La final, apăsați <Buton>Creează cabinetul</Buton>.
+    Salvați programul fiecărui medic și adăugați cel puțin un tip de vizită. Detaliile sunt în [Program și tipuri de vizită](/documentatie/configurare-cabinet/program-si-tipuri-de-vizita). Apăsați <Buton>Continuă</Buton>.
+  </Pas>
+  <Pas titlu="Abonament și plată">
+    Alegeți planul: **Starter**, **Professional** sau **Premium**. Sub planuri apare formularul pentru card. Completați datele cardului, apoi apăsați <Buton>Creează cabinetul</Buton>. Primele 7 zile sunt gratuite: azi nu plătiți nimic, iar cardul este debitat lunar după perioada gratuită. Dacă banca cere confirmarea plății, urmați pașii afișați.
   </Pas>
 </Pasi>
 
@@ -47,6 +50,12 @@ Sus, pe ecranul **Configurarea cabinetului**, vedeți cei patru pași: **Date ca
 ## Probleme frecvente
 
 <Intrebari>
+  <Intrebare intrebare="Cardul a fost refuzat.">
+    Mesajul băncii apare sub formular. Verificați datele sau folosiți alt card, apoi apăsați din nou <Buton>Creează cabinetul</Buton>. Nu se debitează nimic până nu se termină perioada gratuită.
+  </Intrebare>
+  <Intrebare intrebare="Pot anula abonamentul?">
+    Da, oricând, din profil: fila **Contul meu**, butonul <Buton secundar>Gestionează abonamentul</Buton>. Vedeți [Abonamentul](/documentatie/configurare-cabinet/abonament).
+  </Intrebare>
   <Intrebare intrebare="Butonul Continuă este gri la pasul Adresă și contact.">
     Un câmp lipsește sau nu este valid. Verificați telefonul (de exemplu 0722 123 456), emailul, orașul și adresa.
   </Intrebare>
@@ -61,5 +70,6 @@ Sus, pe ecranul **Configurarea cabinetului**, vedeți cei patru pași: **Date ca
 ## Vezi și
 
 - [Program și tipuri de vizită](/documentatie/configurare-cabinet/program-si-tipuri-de-vizita)
+- [Abonamentul](/documentatie/configurare-cabinet/abonament)
 - [Membri și roluri](/documentatie/configurare-cabinet/membri-si-roluri)
 - [Datele organizației](/documentatie/configurare-cabinet/organizatie)

@@ -18,6 +18,8 @@ import {
 } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 import { isSuperAdmin } from "@/lib/auth/platform-capabilities";
+import { mustFinishOnboarding } from "@/features/onboarding/gate";
+import { practiceOnboardingState } from "@/features/onboarding/server/state";
 import { DemoIdentityProvider } from "@/components/features/demo/DemoIdentity";
 import { DemoNoAccess, DemoPreparing } from "@/components/features/demo/DemoScreens";
 import { DemoAccessError, DemoPreparingError, demoAccessEnded } from "@/lib/demo/cabinet";
@@ -71,6 +73,19 @@ export default async function PracticeLayout({
     }
     throw err;
   }
+  // No card, no cabinet (docs/plans/stripe-onboarding.md): until the wizard's
+  // last step has started the Stripe subscription, the practice shell is
+  // closed and every page leads back to the wizard.
+  if (
+    mustFinishOnboarding({
+      onboardingState: isDemo() ? "active" : await practiceOnboardingState(ctx.practiceId),
+      superAdmin: isSuperAdmin(userId),
+      demo: isDemo(),
+    })
+  ) {
+    redirect("/onboarding");
+  }
+
   // Demo deployment: the persona and the demo cabinet stand in for the Clerk
   // user and organisation on Profil, Organizație and the shell.
   const demoIdentity = isDemo() ? await getDemoIdentity(ctx) : null;

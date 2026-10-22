@@ -90,6 +90,7 @@ const ONBOARDING = opts(
   ["contact", "Adresă și contact"],
   ["team", "Echipă"],
   ["operational", "Program și servicii"],
+  ["billing", "Abonament și plată"],
   ["active", "Activ"],
 );
 

@@ -112,6 +112,30 @@ describe("interpretStripeEvent", () => {
     });
   });
 
+  it("subscription.updated to a stopped state → read-only grace", () => {
+    for (const status of ["canceled", "incomplete_expired", "paused"]) {
+      const out = interpretStripeEvent(
+        {
+          type: "customer.subscription.updated",
+          data: { object: { id: "sub_6", customer: "cus_6", status, items: { data: [] } } },
+        },
+        NOW,
+      );
+      expect(out?.patch.billingStatus, status).toBe("grace");
+    }
+  });
+
+  it("a canceled subscription is detached from the practice", () => {
+    const out = interpretStripeEvent(
+      {
+        type: "customer.subscription.updated",
+        data: { object: { id: "sub_7", customer: "cus_7", status: "canceled", items: { data: [] } } },
+      },
+      NOW,
+    );
+    expect(out?.patch.stripeSubscriptionId).toBeNull();
+  });
+
   it("ignores unrelated events", () => {
     expect(
       interpretStripeEvent({ type: "customer.created", data: { object: {} } }, NOW),

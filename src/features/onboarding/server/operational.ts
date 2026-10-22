@@ -16,6 +16,7 @@ import {
   visitTypes,
 } from "@/lib/db/tier1/schema";
 import { emitPlatformEvent } from "@/lib/platform/events";
+import { billingStepRequired } from "@/features/billing/server/stripe";
 
 // Operational-step server actions (TASK-027, FR-001): per-physician weekly
 // hours (the slot engine's input, FR-018), physician specialties, visit
@@ -275,8 +276,12 @@ export async function saveCnas(params: z.infer<typeof cnasSchema>) {
   return { ok: true as const };
 }
 
-// Completion (US-001): every physician has hours, at least one visit type
-// exists → the practice goes ACTIVE.
+// Completion of "Program și servicii" (US-001): every physician has hours and
+// at least one visit type exists → the wizard moves to its last step,
+// "Abonament și plată". The practice becomes ACTIVE only once Stripe starts
+// the subscription (src/features/billing/server/activation.ts). Where billing
+// is not configured outside production (local dev, CI), there is no card
+// step and the practice activates here.
 export async function completeOnboarding() {
   const ctx = await requireAdmin();
   if (!ctx) return fail("FORBIDDEN", "Doar administratorul finalizează configurarea.");
@@ -292,6 +297,11 @@ export async function completeOnboarding() {
     db1.query.practices.findFirst({ where: eq(practices.id, ctx.practiceId) }),
   ]);
   if (!practice) return fail("GONE", "Cabinetul nu există.");
+  // Back on this step after reaching the card step: nothing to move.
+  const reached = practice.onboardingState;
+  if (reached === "billing" || reached === "active") {
+    return { ok: true as const, data: { state: reached as "billing" | "active" } };
+  }
   if (practice.onboardingState !== "operational") {
     return fail("CONFLICT", "Pașii se parcurg în ordine.");
   }
@@ -308,15 +318,16 @@ export async function completeOnboarding() {
     return fail("CONFLICT", "Adăugați cel puțin un tip de vizită.");
   }
 
-  const [before] = await db1
-    .select({ state: practices.onboardingState })
-    .from(practices)
-    .where(eq(practices.id, ctx.practiceId))
-    .limit(1);
-  await db1
+  const next = billingStepRequired() ? ("billing" as const) : ("active" as const);
+  const moved = await db1
     .update(practices)
-    .set({ onboardingState: "active" })
-    .where(eq(practices.id, ctx.practiceId));
-  if (before?.state !== "active") await emitPlatformEvent("onboarding.completed", { id: ctx.practiceId });
-  return { ok: true as const };
+    .set({ onboardingState: next })
+    .where(
+      and(eq(practices.id, ctx.practiceId), eq(practices.onboardingState, "operational")),
+    )
+    .returning({ id: practices.id });
+  if (moved.length > 0 && next === "active") {
+    await emitPlatformEvent("onboarding.completed", { id: ctx.practiceId });
+  }
+  return { ok: true as const, data: { state: next } };
 }

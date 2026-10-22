@@ -89,6 +89,10 @@ export function interpretStripeEvent(
       } else if (status === "active" || status === "trialing") {
         patch.billingStatus = "active";
         patch.graceUntil = null;
+      } else if (status === "canceled" || status === "incomplete_expired" || status === "paused") {
+        // The subscription no longer bills: read-only grace, like deleted.
+        patch.billingStatus = "grace";
+        if (status === "canceled") patch.stripeSubscriptionId = null;
       }
       return { practiceId: null, customerId: str(obj.customer), patch, paymentFailed: false };
     }
