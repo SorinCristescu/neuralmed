@@ -11,6 +11,13 @@
 //
 // Any one of them alone would be enough. No `server-only` import: the
 // instrumentation hook loads this before anything else.
+//
+// ONE deliberate exception (plan formulare-pacient-e2e, Pas 7): the patient
+// forms e-mail really goes out, so a prospect sees the whole flow. It takes
+// its own path (sendFormsEmailViaResend → demoMailFetch), which reaches only
+// Resend's send endpoint, only for a real-looking address, marked «[Demo]»,
+// capped per cabinet per day (lib/demo/mail.ts). Its key is the demo
+// project's RESEND_API_KEY; every other sender stays simulated.
 
 export function isDemo(): boolean {
   return process.env.DEMO_MODE === "1";
@@ -70,6 +77,22 @@ export function isBlockedOutbound(url: string): boolean {
 }
 
 let installed = false;
+let unguardedFetch: typeof fetch | null = null;
+
+/** Resend's send endpoint: the one URL the demo may reach, for the forms e-mail. */
+export const RESEND_SEND_URL = "https://api.resend.com/emails";
+
+/**
+ * The demo forms e-mail (lib/demo/mail.ts, plan Pas 7) goes out through this,
+ * past the guard below, and nothing else can: any other URL throws. Every
+ * other sender keeps hitting the guard and its own isDemo() short-circuit.
+ */
+export function demoMailFetch(url: string, init: RequestInit): Promise<Response> {
+  if (url !== RESEND_SEND_URL) {
+    throw new Error("[demo] demoMailFetch only reaches the Resend send endpoint");
+  }
+  return (unguardedFetch ?? globalThis.fetch)(url, init);
+}
 
 /**
  * Replace global fetch with one that refuses the blocked hosts (HTTP 503,
@@ -80,6 +103,7 @@ export function installDemoFetchGuard(): void {
   if (installed || !isDemo()) return;
   installed = true;
   const original = globalThis.fetch.bind(globalThis);
+  unguardedFetch = original;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     if (isBlockedOutbound(url)) {

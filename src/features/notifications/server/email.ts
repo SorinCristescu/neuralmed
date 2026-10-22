@@ -1,6 +1,7 @@
 import "server-only";
 
-import { isDemo } from "@/lib/demo/mode";
+import { demoMailAddressAllowed, demoSubject } from "@/lib/demo/mail";
+import { RESEND_SEND_URL, demoMailFetch, isDemo } from "@/lib/demo/mode";
 
 import { eq } from "drizzle-orm";
 
@@ -27,12 +28,33 @@ export type EmailSender = (input: {
 }) => Promise<boolean>;
 
 export const sendViaResend: EmailSender = async (input) => {
-  // Demo deployment: never e-mail anyone (docs/plans/cabinet-demo.md).
+  // Demo deployment: never e-mail anyone (docs/plans/cabinet-demo.md). The
+  // one exception, the forms e-mail, has its own sender below.
   if (isDemo()) return true;
+  return postToResend(input, fetch);
+};
+
+/**
+ * The patient forms e-mail (plan Pas 7). Outside the demo, the ordinary
+ * sender. On the demo it really sends, to a real-looking address only, with
+ * the subject marked; the per-cabinet daily cap is the caller's (dispatch.ts).
+ */
+export const sendFormsEmailViaResend: EmailSender = async (input) => {
+  if (!isDemo()) return sendViaResend(input);
+  if (!demoMailAddressAllowed(input.to)) return false;
+  return postToResend({ ...input, subject: demoSubject(input.subject) }, (url, init) =>
+    demoMailFetch(String(url), init ?? {}),
+  );
+};
+
+async function postToResend(
+  input: Parameters<EmailSender>[0],
+  doFetch: (url: string, init: RequestInit) => Promise<Response>,
+): Promise<boolean> {
   const key = process.env.RESEND_API_KEY;
   const from = input.from ?? process.env.RESEND_FROM ?? "NeuralMed <office@neuralmed.io>";
   if (!key) return false;
-  const res = await fetch("https://api.resend.com/emails", {
+  const res = await doFetch(RESEND_SEND_URL, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${key}`,
@@ -64,7 +86,7 @@ export const sendViaResend: EmailSender = async (input) => {
     return false;
   }
   return true;
-};
+}
 
 export async function sendPracticeAdminEmail(
   practiceId: string,

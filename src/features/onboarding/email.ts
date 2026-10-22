@@ -11,6 +11,7 @@ import {
   PAD,
   SANS,
 } from "@/lib/email/branded";
+import { DEMO_MAIL_FOOTER, demoSubject } from "@/lib/demo/mail";
 
 // The e-mail that asks a patient to fill in the forms before a visit
 // (docs/plans/formulare-pacient-e2e.md, Pas 2). One e-mail per appointment:
@@ -44,6 +45,8 @@ export type FormInvitationInput = {
   qrSrc?: string;
   /** "reminder": the T-24h nudge listing only what is left. */
   variant?: "invitation" | "reminder";
+  /** The demo deployment: marked in the subject and the footer (plan Pas 7). */
+  demo?: boolean;
   assetBase?: string;
 };
 
@@ -68,9 +71,10 @@ export function formInvitationEmail(input: FormInvitationInput): FormInvitationE
   const when = input.appointmentAt ? fmtWhen(input.appointmentAt) : null;
   const until = fmtDate(input.expiresAt);
 
-  const subject = reminder
+  const plainSubject = reminder
     ? `${practice}: mai aveți ${formsWord(forms.length)} de completat${input.appointmentAt ? ` înainte de ${fmtDay(input.appointmentAt)}` : ""}`
     : `${practice}: formulare de completat înainte de ${input.appointmentAt ? `programarea din ${fmtDay(input.appointmentAt)}` : "consultație"}`;
+  const subject = input.demo ? demoSubject(plainSubject) : plainSubject;
   const preheader = reminder
     ? "Durează câteva minute. Le puteți completa de pe telefon sau la cabinet."
     : "Durează câteva minute. Le puteți completa de pe telefon.";
@@ -99,6 +103,7 @@ export function formInvitationEmail(input: FormInvitationInput): FormInvitationE
     practice,
     "",
     `Primiți acest e-mail pentru că aveți o programare la ${practice}. Linkul este personal: nu îl redirecționați.`,
+    ...(input.demo ? [DEMO_MAIL_FOOTER] : []),
   ].join("\n");
 
   return { subject, preheader, text, html: renderHtml({ ...input, practice, name, intro, until, inOfficeLine, qrLine, reminder }) };
@@ -172,6 +177,7 @@ function renderHtml(v: FormInvitationInput & {
     footer: [
       `Butonul nu funcționează? <a href="${link}" target="_blank" style="color:${C.primary};text-decoration:underline;">Deschideți formularele de aici</a>.`,
       `Primiți acest e-mail pentru că aveți o programare la ${e(v.practice)}. Linkul este personal: nu îl redirecționați. Mesaj trimis prin NeuralMed în numele cabinetului.`,
+      ...(v.demo ? [DEMO_MAIL_FOOTER] : []),
     ],
   });
 }

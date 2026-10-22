@@ -9,6 +9,7 @@ import { appointments, practices } from "@/lib/db/tier1/schema";
 import { isReceptionTestSettings } from "@/features/reception-lab/testCabinet";
 
 import { inngest } from "./client";
+import { isDemo } from "@/lib/demo/mode";
 
 // Deliver the form invitations that are due (W9 / 0075).
 //
@@ -122,12 +123,15 @@ export async function sendDueInvitations(
     // visit, so the whole invitation follows the soonest rule rather than
     // holding the consent back for the slowest form on the link.
     const settings = dispatchSettingsFrom(practice.settings);
-    const delayHours = Math.min(
+    const settingsDelay = Math.min(
       ...Object.values(settings.kinds)
         .filter((k) => k.enabled)
         .map((k) => k.afterRegistrationHours),
     );
-    if (!Number.isFinite(delayHours)) continue;
+    if (!Number.isFinite(settingsDelay)) continue;
+    // The demo shows the flow to someone testing it now: the link leaves at
+    // the next run (≤ 15 minutes), not hours later (plan Pas 7).
+    const delayHours = isDemo() ? 0 : settingsDelay;
     const beforeHours = Math.min(
       ...Object.values(settings.kinds)
         .filter((k) => k.enabled)

@@ -883,6 +883,15 @@ describe("W9 — form assignment", () => {
     // channels an address exists for, so it is not evidence of anything on its
     // own; only sent_at distinguishes "reached the patient" from "tried".)
     expect(row.sent_at).toBeNull();
+    // A key minted for a send that reached nobody is closed (0102).
+    // (The helper's own key, minted for the test, stays live.)
+    const closed = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select count(*)::int as n from tier2.form_access_key
+        where invitation_id = ${inv.id} and purpose = 'message' and revoked_at is not null
+      `)) as unknown as { n: number }[],
+    );
+    expect(closed[0].n).toBe(1);
   });
 
   // -------------------------------------------------------------------------

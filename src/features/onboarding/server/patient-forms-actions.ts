@@ -16,7 +16,8 @@ import { runWithAuditedPracticeContext } from "@/lib/db/session";
 const schema = z.object({ patientId: z.uuid(), invitationId: z.uuid() });
 
 const WHY: Record<string, string> = {
-  no_channel: "Pacientul nu are un telefon sau un email pe care să trimitem linkul.",
+  no_channel:
+    "Nu avem pe ce trimite linkul: pacientul nu are email, iar WhatsApp nu este configurat pentru cabinet sau canalele sunt oprite în setările de trimitere.",
   no_token: "Linkul nu a putut fi emis. Încercați din nou.",
   not_sent: "Mesajul nu a plecat. Verificați setările de trimitere a formularelor.",
   cancelled: "Programarea a fost anulată: linkul nu se mai trimite.",

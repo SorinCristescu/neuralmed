@@ -72,6 +72,14 @@ describe("formInvitationEmail", () => {
     expect(m.html).toContain(">Bună ziua<");
   });
 
+  it("on the demo, says so in the subject and the footer (plan Pas 7)", () => {
+    const m = formInvitationEmail({ ...base, demo: true });
+    expect(m.subject.startsWith("[Demo] ")).toBe(true);
+    expect(m.text).toContain("Mesaj din cabinetul demo NeuralMed — date fictive.");
+    expect(m.html).toContain("Mesaj din cabinetul demo NeuralMed — date fictive.");
+    expect(formInvitationEmail(base).subject.startsWith("[Demo]")).toBe(false);
+  });
+
   it("escapes every name a person typed", () => {
     const m = formInvitationEmail({
       ...base,

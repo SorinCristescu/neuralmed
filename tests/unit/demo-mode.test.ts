@@ -63,6 +63,45 @@ describe("demo fetch guard", () => {
   });
 });
 
+describe("demo forms e-mail path (plan Pas 7)", () => {
+  it("reaches Resend's send endpoint and nothing else", async () => {
+    const { demoMailFetch } = await import("@/lib/demo/mode");
+    expect(() => demoMailFetch("https://api.twilio.com/2010-04-01/Messages.json", {})).toThrow();
+    expect(() => demoMailFetch("https://api.resend.com/domains", {})).toThrow();
+  });
+
+  it("the ordinary sender stays simulated on the demo", async () => {
+    vi.stubEnv("DEMO_MODE", "1");
+    vi.stubEnv("RESEND_API_KEY", "re_test");
+    const spy = vi.fn();
+    vi.stubGlobal("fetch", spy);
+    const { sendViaResend } = await import("@/features/notifications/server/email");
+    expect(await sendViaResend({ to: "prospect@gmail.com", subject: "x", text: "y" })).toBe(true);
+    expect(spy).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }, 60_000);
+
+  it("the forms sender skips seed addresses and marks the subject", async () => {
+    // Fresh modules: an earlier test installed the guard and kept real fetch.
+    vi.resetModules();
+    vi.stubEnv("DEMO_MODE", "1");
+    vi.stubEnv("RESEND_API_KEY", "re_test");
+    const spy = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", spy);
+    const { sendFormsEmailViaResend } = await import("@/features/notifications/server/email");
+    expect(await sendFormsEmailViaResend({ to: "ion@example.com", subject: "Cabinet: formulare", text: "y" })).toBe(false);
+    expect(spy).not.toHaveBeenCalled();
+    expect(await sendFormsEmailViaResend({ to: "prospect@gmail.com", subject: "Cabinet: formulare", text: "y" })).toBe(true);
+    expect(spy).toHaveBeenCalledTimes(1);
+    const [url, init] = spy.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://api.resend.com/emails");
+    expect(JSON.parse(String(init.body)).subject).toBe("[Demo] Cabinet: formulare");
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }, 60_000);
+});
+
 describe("demo database guard", () => {
   it("refuses to start in demo mode against the production project", () => {
     expect(() =>
@@ -87,9 +126,9 @@ describe("demo database guard", () => {
 });
 
 describe("demo background jobs", () => {
-  it("registers only the scribe pipeline and the reset", () => {
+  it("registers only the scribe pipeline, the reset and the forms invitations", () => {
     expect([...DEMO_FUNCTION_IDS].sort()).toEqual(
-      ["demo-reset", "generate-visit-summary", "process-visit-recording", "sweep-stuck-visits"].sort(),
+      ["demo-reset", "generate-visit-summary", "process-visit-recording", "send-invitations", "sweep-stuck-visits"].sort(),
     );
     expect(DEMO_ONLY_FUNCTION_IDS).toEqual(["demo-reset"]);
   });
@@ -98,7 +137,6 @@ describe("demo background jobs", () => {
     for (const id of [
       "send-reminders",
       "send-followups",
-      "send-invitations",
       "recall-inactive-patients",
       "generate-invoices",
       "monthly-report",

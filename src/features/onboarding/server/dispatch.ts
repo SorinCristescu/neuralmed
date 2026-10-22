@@ -4,8 +4,10 @@ import { dispatchSettingsFrom } from "@/features/onboarding/dispatch-settings";
 
 import { sql } from "drizzle-orm";
 
-import { sendViaResend } from "@/features/notifications/server/email";
-import { mintAccessKey } from "@/features/onboarding/server/access-keys";
+import { sendFormsEmailViaResend, sendViaResend } from "@/features/notifications/server/email";
+import { DEMO_MAIL_DAILY_CAP, DEMO_RESERVED_DOMAINS_SQL } from "@/lib/demo/mail";
+import { isDemo } from "@/lib/demo/mode";
+import { mintAccessKey, revokeAccessKey } from "@/features/onboarding/server/access-keys";
 import { sendPracticeWhatsApp } from "@/features/reception/server/messages";
 import { outboundSenderFor } from "@/features/reception/server/telephony";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
@@ -152,7 +154,7 @@ export async function sendInvitation(input: {
   };
 }): Promise<DispatchOutcome> {
   const whatsapp = input.transports?.whatsapp ?? sendPracticeWhatsApp;
-  const email = input.transports?.email ?? sendViaResend;
+  const email = input.transports?.email ?? sendFormsEmailViaResend;
 
   const [row] = await runWithAuditedSystemContext(
     input.practiceId,
@@ -193,15 +195,6 @@ export async function sendInvitation(input: {
   }
   if (!row.phone && !row.email) return { ok: false, reason: "no_channel" };
 
-  // A new key per send (0102): the patient's earlier messages keep working.
-  const minted = await mintAccessKey({
-    practiceId: input.practiceId,
-    invitationId: input.invitationId,
-    purpose: "message",
-  });
-  if (!minted) return { ok: false, reason: "no_token" };
-  const url = invitationUrl(minted.key);
-
   const [practice] = await db1
     .select({ name: practices.name, settings: practices.settings })
     .from(practices)
@@ -220,36 +213,48 @@ export async function sendInvitation(input: {
       .flatMap((k) => k.channels),
   );
 
-  const delivered: string[] = [];
-
   // WhatsApp needs a REGISTERED sender — outboundSenderFor returns null rather
   // than falling back to the voice number, which Twilio rejects with 63007.
-  if (row.phone && allowedChannels.has("whatsapp")) {
-    const sender = await outboundSenderFor(input.practiceId);
-    if (sender) {
-      try {
-        const sent = await whatsapp({
-          practiceId: input.practiceId,
-          fromNumber: sender,
-          patientPhone: row.phone,
-          body: whatsappBody(practiceName, url),
-          // Approved-template path (spec §15.2): 1 practice name, 2 link.
-          template: {
-            name: "form_invitation",
-            variables: { "1": practiceName, "2": url },
-          },
-        });
-        if (sent) delivered.push("whatsapp");
-      } catch (err) {
-        console.error(
-          `[invitation] whatsapp send failed for ${input.invitationId}:`,
-          err instanceof Error ? err.message : err,
-        );
-      }
+  const sender =
+    row.phone && allowedChannels.has("whatsapp") ? await outboundSenderFor(input.practiceId) : null;
+  const tryEmail = Boolean(row.email && allowedChannels.has("email"));
+  // Nothing to attempt: no key is made (the cron retries every 15 minutes).
+  if (!sender && !tryEmail) return { ok: false, reason: "no_channel" };
+
+  // A new key per send (0102): the patient's earlier messages keep working.
+  const minted = await mintAccessKey({
+    practiceId: input.practiceId,
+    invitationId: input.invitationId,
+    purpose: "message",
+  });
+  if (!minted) return { ok: false, reason: "no_token" };
+  const url = invitationUrl(minted.key);
+
+  const delivered: string[] = [];
+
+  if (row.phone && sender) {
+    try {
+      const sent = await whatsapp({
+        practiceId: input.practiceId,
+        fromNumber: sender,
+        patientPhone: row.phone,
+        body: whatsappBody(practiceName, url),
+        // Approved-template path (spec §15.2): 1 practice name, 2 link.
+        template: {
+          name: "form_invitation",
+          variables: { "1": practiceName, "2": url },
+        },
+      });
+      if (sent) delivered.push("whatsapp");
+    } catch (err) {
+      console.error(
+        `[invitation] whatsapp send failed for ${input.invitationId}:`,
+        err instanceof Error ? err.message : err,
+      );
     }
   }
 
-  if (row.email && allowedChannels.has("email")) {
+  if (row.email && tryEmail) {
     const sent = await sendFormsEmail({
       practiceId: input.practiceId,
       invitationId: input.invitationId,
@@ -263,7 +268,11 @@ export async function sendInvitation(input: {
     if (sent) delivered.push("email");
   }
 
-  if (delivered.length === 0) return { ok: false, reason: "not_sent" };
+  if (delivered.length === 0) {
+    // The key reached nobody: closed, so it never opens anything.
+    await revokeAccessKey(input.practiceId, minted.id);
+    return { ok: false, reason: "not_sent" };
+  }
 
   await runWithAuditedSystemContext(
     input.practiceId,
@@ -289,6 +298,34 @@ export async function sendInvitation(input: {
 }
 
 /**
+ * Demo only (plan Pas 7): at most DEMO_MAIL_DAILY_CAP forms e-mails per demo
+ * cabinet per Bucharest day. Every send mints a message key just before it
+ * (and a send that reached nobody revokes it), so today's live keys on
+ * invitations with a real address count the sends, this one included.
+ */
+async function demoMailQuotaLeft(practiceId: string): Promise<boolean> {
+  const rows = await runWithAuditedSystemContext(
+    practiceId,
+    { action: "invitation.read", resourceTable: "tier2.form_access_key" },
+    async (tx) =>
+      (await tx.execute(sql`
+        select count(*)::int as n
+        from tier2.form_access_key k
+        join tier2.patient_invitation i on i.id = k.invitation_id
+        where k.practice_id = ${practiceId}
+          and k.purpose = 'message'
+          and k.revoked_at is null
+          and k.created_at >= (date_trunc('day', now() at time zone 'Europe/Bucharest') at time zone 'Europe/Bucharest')
+          -- Only sends that could reach an inbox: the seed's reserved
+          -- addresses never do (lib/demo/mail.ts, same rule).
+          and i.email is not null
+          and split_part(i.email, '@', 2) !~* ${DEMO_RESERVED_DOMAINS_SQL}
+      `)) as unknown as { n: number }[],
+  );
+  return (rows[0]?.n ?? 0) <= DEMO_MAIL_DAILY_CAP;
+}
+
+/**
  * The branded forms e-mail with its QR (the same link, for the cabinet's
  * tablet to scan, plan Pas 6). Best-effort: false when it did not leave.
  */
@@ -303,6 +340,10 @@ async function sendFormsEmail(input: {
   email: typeof sendViaResend;
 }): Promise<boolean> {
   try {
+    if (isDemo() && !(await demoMailQuotaLeft(input.practiceId))) {
+      console.warn(`[invitation] demo cabinet ${input.practiceId}: daily e-mail cap reached`);
+      return false;
+    }
     const content = await invitationContent(input.practiceId, input.invitationId);
     const message = formInvitationEmail({
       practiceName: input.practiceName,
@@ -314,6 +355,7 @@ async function sendFormsEmail(input: {
       expiresAt: input.expiresAt,
       qrSrc: `cid:${FORM_QR_CID}`,
       variant: input.variant,
+      demo: isDemo(),
       assetBase: process.env.APP_URL,
     });
     const qr = await QRCode.toBuffer(input.url, { type: "png", margin: 1, width: 272, errorCorrectionLevel: "M" });
@@ -394,7 +436,7 @@ export async function sendFormsReminderEmail(
     url: invitationUrl(minted.key),
     expiresAt: new Date(row.expires_at),
     variant: "reminder",
-    email: deps.email ?? sendViaResend,
+    email: deps.email ?? sendFormsEmailViaResend,
   });
 }
 

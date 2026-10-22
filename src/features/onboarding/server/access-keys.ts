@@ -209,3 +209,20 @@ export async function exchangeScreenKey(key: string): Promise<string | null> {
   });
   return minted?.key ?? null;
 }
+
+/** Close a key that reached nobody (a send that failed on every channel). */
+export async function revokeAccessKey(practiceId: string, keyId: string): Promise<void> {
+  await runWithAuditedSystemContext(
+    practiceId,
+    {
+      action: "invitation.write",
+      resourceTable: "tier2.form_access_key",
+      resourceId: keyId,
+    },
+    (tx) =>
+      tx.execute(sql`
+        update tier2.form_access_key set revoked_at = now()
+        where id = ${keyId} and revoked_at is null
+      `),
+  );
+}
