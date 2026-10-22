@@ -15,9 +15,10 @@ export function accessKeyFromScan(text: string): string | null {
   const raw = text.trim();
   if (!raw || raw.length > 500) return null;
   let candidate = raw;
-  if (/^https?:\/\//i.test(raw)) {
+  // A full link, or just its path (a deployment without APP_URL).
+  if (/^https?:\/\//i.test(raw) || raw.startsWith("/")) {
     try {
-      const path = new URL(raw).pathname;
+      const path = new URL(raw, "https://x.invalid").pathname;
       const m = /^\/f\/([^/]+)\/?$/.exec(path);
       if (!m) return null;
       candidate = decodeURIComponent(m[1]);

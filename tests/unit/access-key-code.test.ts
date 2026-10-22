@@ -14,6 +14,11 @@ describe("accessKeyFromScan", () => {
     expect(accessKeyFromScan(`https://demo.neuralmed.io/f/${KEY}/`)).toBe(KEY);
   });
 
+  it("accepts the link's path alone", () => {
+    expect(accessKeyFromScan(`/f/${KEY}`)).toBe(KEY);
+    expect(accessKeyFromScan(`/intake/${KEY}`)).toBeNull();
+  });
+
   it("accepts a bare key", () => {
     expect(accessKeyFromScan(`  ${KEY}\n`)).toBe(KEY);
   });
