@@ -5,6 +5,9 @@ import { z } from "zod";
 
 import { db1 } from "@/lib/db/tier1/client";
 import { assistantConfig } from "@/lib/db/tier1/schema";
+import { isDemo } from "@/lib/demo/mode";
+import { listVoices } from "@/features/assistant/server/voiceStore";
+import { voicesByGender } from "@/features/assistant/voices";
 
 // Assistant per-member config (TASK-099, spec §3.5). Non-PHI, member-scoped
 // in code (the actions layer only ever passes ctx.memberId). Defaults are
@@ -44,9 +47,19 @@ export async function getAssistantConfig(
     .from(assistantConfig)
     .where(eq(assistantConfig.memberId, memberId))
     .limit(1);
-  if (!row) return DEFAULT_CONFIG;
+  if (!row) return defaultConfig();
   const parsed = configSchema.safeParse(row);
-  return parsed.success ? parsed.data : DEFAULT_CONFIG;
+  return parsed.success ? parsed.data : defaultConfig();
+}
+
+// The demo opens with a voice already chosen, so a visitor hears the
+// assistant straight away: the first female voice of the catalog, which is
+// also the first entry the picker lists. Nothing is written; saving the
+// form stores it like any other choice.
+async function defaultConfig(): Promise<AssistantConfig> {
+  if (!isDemo()) return DEFAULT_CONFIG;
+  const female = voicesByGender(await listVoices(), "female")[0];
+  return { ...DEFAULT_CONFIG, voiceId: female?.voiceId ?? null };
 }
 
 export async function saveAssistantConfig(
