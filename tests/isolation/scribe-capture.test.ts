@@ -374,6 +374,43 @@ describe("scribe capture (consent gate + version snapshot)", () => {
       `),
     );
 
+    // Plan Pas 5: the same appointment also carries a signed consent and the
+    // standard questionnaire, both answered BEFORE the cabinet's own one. The
+    // consent stays out of the visit; the standard questionnaire reads last.
+    const extra = async (kind: string, name: string, starterKey: string | null, key: string) => {
+      const [t] = await db1
+        .insert(formTemplates)
+        .values({ practiceId, kind, name, status: "active", currentVersion: 1, sourceStarterKey: starterKey })
+        .returning({ id: formTemplates.id });
+      const [ver] = await db1
+        .insert(formTemplateVersions)
+        .values({
+          templateId: t.id,
+          version: 1,
+          schema: { title: name, locale: "ro", fields: [{ key, label: name, type: "text", required: false }] },
+          publishedAt: new Date(),
+        })
+        .returning({ id: formTemplateVersions.id });
+      await runWithPracticeContext(ctx(), async (tx) => {
+        const [a] = (await tx.execute(sql`
+          insert into tier2.form_assignment
+            (patient_id, practice_id, appointment_ref, form_template_ref, form_template_version, reason,
+             status, is_consent, completed_at, completed_by, channel)
+          values (${patientId}, ${practiceId}, ${appt.id}, ${t.id}, 1, 'first_visit',
+                  'completed', ${kind === "consent"}, now(), 'patient', 'link')
+          returning id
+        `)) as unknown as { id: string }[];
+        await tx.execute(sql`
+          insert into tier2.intake_responses
+            (practice_id, appointment_ref, assignment_ref, template_version_id, responses, submitted_at)
+          values (${practiceId}, ${appt.id}, ${a.id}, ${ver.id},
+                  ${JSON.stringify({ [key]: "răspuns" })}::jsonb, now() - interval '1 hour')
+        `);
+      });
+    };
+    await extra("consent", "Consimțământ GDPR", "consent_gdpr_health_data", "accept");
+    await extra("previsit_intake", "Chestionar de pre-consultație", "intake_generic", "motivul_vizitei");
+
     const started = await startCaptureForContext(ctx(), { patientId, visitTypeId });
     expect(started.ok).toBe(true);
     if (!started.ok) return;
@@ -388,13 +425,18 @@ describe("scribe capture (consent gate + version snapshot)", () => {
     const draft = await getDraftForContext(ctx(), { visitId: started.visitId });
     expect(draft.ok).toBe(true);
     if (draft.ok) {
-      expect(draft.data.intake).not.toBeNull();
-      expect(draft.data.intake?.values).toMatchObject({
+      // Questionnaires only, the cabinet's own first, the standard one last.
+      expect(draft.data.intakes.map((q) => q.title)).toEqual([
+        "Intake capture test",
+        "Chestionar de pre-consultație",
+      ]);
+      const [own] = draft.data.intakes;
+      expect(own.values).toMatchObject({
         fumator: true,
         simptom: "durere în piept",
       });
       // Schema order preserved — the panel renders fields in this order.
-      expect(draft.data.intake?.schema.fields.map((f) => f.key)).toEqual([
+      expect(own.schema.fields.map((f) => f.key)).toEqual([
         "fumator",
         "simptom",
       ]);

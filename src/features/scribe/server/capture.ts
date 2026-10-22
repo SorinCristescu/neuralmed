@@ -650,24 +650,34 @@ export type VisitDraftView = {
     fields: unknown;
     createdAt: string;
   } | null;
-  // TASK-057: the appointment's submitted pre-visit intake, with the schema
-  // version it was answered against — null for walk-ins or unsubmitted forms.
-  intake: {
-    schema: FormSchema;
-    values: Record<string, unknown>;
-    /** Clinical labels for the controlled-list codes among the answers. */
-    codeLabels: Record<string, string>;
-  } | null;
+  // TASK-057: the appointment's submitted pre-visit questionnaires, each with
+  // the schema version it was answered against. Empty for walk-ins or when
+  // nothing was submitted. Consents live in the same table and are left out.
+  intakes: PreVisitIntake[];
 };
+
+export type PreVisitIntake = {
+  title: string;
+  submittedAt: string;
+  schema: FormSchema;
+  values: Record<string, unknown>;
+  /** Clinical labels for the controlled-list codes among the answers. */
+  codeLabels: Record<string, string>;
+};
+
+// The standard questionnaire every cabinet gets; a cabinet's own (specialty)
+// questionnaire reads first, the standard one after it.
+const STANDARD_INTAKE_KEY = "intake_generic";
 
 // Catalogue-bound answers (allergies, record-bound history lists) are stored
 // as terminology codes; the physician reads them by their clinical label.
 async function intakeCodeLabels(
-  values: Record<string, unknown>,
+  answers: Record<string, unknown>[],
 ): Promise<Record<string, string>> {
   const codes = [
     ...new Set(
-      Object.values(values)
+      answers
+        .flatMap((values) => Object.values(values))
         .flatMap((v) => (Array.isArray(v) ? v : []))
         .filter((c): c is string => typeof c === "string" && !c.startsWith("free:")),
     ),
@@ -678,6 +688,60 @@ async function intakeCodeLabels(
     where code in (${sql.join(codes.map((c) => sql`${c}`), sql`, `)})
   `)) as unknown as { code: string; label_clinical: string }[];
   return Object.fromEntries(rows.map((r) => [r.code, r.label_clinical]));
+}
+
+async function intakesFor(
+  practiceId: string,
+  responses: {
+    responses: Record<string, unknown>;
+    template_version_id: string;
+    submitted_at: string | Date;
+  }[],
+): Promise<PreVisitIntake[]> {
+  if (responses.length === 0) return [];
+  const versions = await db1
+    .select({
+      id: formTemplateVersions.id,
+      schema: formTemplateVersions.schema,
+      name: formTemplates.name,
+      starterKey: formTemplates.sourceStarterKey,
+    })
+    .from(formTemplateVersions)
+    .innerJoin(formTemplates, eq(formTemplates.id, formTemplateVersions.templateId))
+    .where(
+      and(
+        inArray(
+          formTemplateVersions.id,
+          responses.map((r) => r.template_version_id),
+        ),
+        eq(formTemplates.practiceId, practiceId),
+        eq(formTemplates.kind, "previsit_intake"),
+      ),
+    );
+  const byId = new Map(versions.map((ver) => [ver.id, ver]));
+
+  const found = responses.flatMap((r) => {
+    const ver = byId.get(r.template_version_id);
+    const parsed = ver ? parseFormSchema(ver.schema) : null;
+    if (!ver || !parsed?.success) return [];
+    return [{ ver, schema: parsed.data, r }];
+  });
+  if (found.length === 0) return [];
+
+  const codeLabels = await intakeCodeLabels(found.map((f) => f.r.responses));
+  return found
+    .sort(
+      (a, b) =>
+        Number(a.ver.starterKey === STANDARD_INTAKE_KEY) -
+        Number(b.ver.starterKey === STANDARD_INTAKE_KEY),
+    )
+    .map(({ ver, schema, r }) => ({
+      title: ver.name,
+      submittedAt: new Date(r.submitted_at).toISOString(),
+      schema,
+      values: r.responses,
+      codeLabels,
+    }));
 }
 
 export async function getDraftForContext(
@@ -703,14 +767,10 @@ export async function getDraftForContext(
                ) as has_recording,
                d.id as draft_id,
                d.created_at as draft_created_at,
-               ir.responses as intake_responses,
-               ir.template_version_id as intake_version_id
+               v.appointment_id
         from tier2.visits v
         join tier2.patients p on p.id = v.patient_id
         left join tier2.note_drafts d on d.visit_id = v.id
-        left join tier2.intake_responses ir
-          on ir.appointment_ref = v.appointment_id
-         and ir.practice_id = v.practice_id
         where v.id = ${params.visitId} and v.physician_id = ${ctx.memberId}
         limit 1
       `)) as unknown as {
@@ -726,15 +786,29 @@ export async function getDraftForContext(
         draft_id: string | null;
         draft_fields: unknown;
         draft_created_at: string | null;
-        intake_responses: Record<string, unknown> | null;
-        intake_version_id: string | null;
+        appointment_id: string | null;
       }[];
       if (base.length === 0) return [];
       // W4-c/d: field values come from tier2.visit_note_field.
       const draft_fields = base[0].draft_id
         ? await readNoteFields(tx, params.visitId)
         : null;
-      return [{ ...base[0], draft_fields }];
+      // Every form answered for this appointment: questionnaires and consents
+      // share the table; the kind is tier1 and filtered below.
+      const responses = base[0].appointment_id
+        ? ((await tx.execute(sql`
+            select responses, template_version_id, submitted_at
+            from tier2.intake_responses
+            where appointment_ref = ${base[0].appointment_id}
+              and practice_id = ${ctx.practiceId}
+            order by submitted_at
+          `)) as unknown as {
+            responses: Record<string, unknown>;
+            template_version_id: string;
+            submitted_at: string | Date;
+          }[])
+        : [];
+      return [{ ...base[0], draft_fields, responses }];
     },
   );
   if (rows.length === 0) {
@@ -742,34 +816,11 @@ export async function getDraftForContext(
   }
   const v = rows[0];
 
-  // The intake schema is tier1 (non-PHI) — resolved by the version the token
-  // snapshotted, practice-scoped as defense in depth (a foreign version id
-  // yields no schema, never another practice's form).
-  let intake: VisitDraftView["intake"] = null;
-  if (v.intake_version_id && v.intake_responses) {
-    const [ver] = await db1
-      .select({ schema: formTemplateVersions.schema })
-      .from(formTemplateVersions)
-      .innerJoin(
-        formTemplates,
-        eq(formTemplates.id, formTemplateVersions.templateId),
-      )
-      .where(
-        and(
-          eq(formTemplateVersions.id, v.intake_version_id),
-          eq(formTemplates.practiceId, ctx.practiceId),
-        ),
-      )
-      .limit(1);
-    const parsed = ver ? parseFormSchema(ver.schema) : null;
-    if (parsed?.success) {
-      intake = {
-        schema: parsed.data,
-        values: v.intake_responses,
-        codeLabels: await intakeCodeLabels(v.intake_responses),
-      };
-    }
-  }
+  // The schemas are tier1 (non-PHI), resolved by the version each answer was
+  // given against, practice-scoped as defense in depth (a foreign version id
+  // yields no schema, never another practice's form). Only questionnaires:
+  // a signed consent is not something the physician reads before the visit.
+  const intakes = await intakesFor(ctx.practiceId, v.responses);
 
   return {
     ok: true,
@@ -792,7 +843,7 @@ export async function getDraftForContext(
             createdAt: String(v.draft_created_at),
           }
         : null,
-      intake,
+      intakes,
     },
   };
 }

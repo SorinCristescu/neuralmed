@@ -253,7 +253,7 @@ describe("🧭 patient journey — intake → visit → summary → follow-up es
     const draft = await getDraftForContext(ctx(), { visitId });
     expect(draft.ok).toBe(true);
     if (draft.ok) {
-      expect(draft.data.intake?.values.simptome).toContain("Durere lombară");
+      expect(draft.data.intakes[0]?.values.simptome).toContain("Durere lombară");
     }
 
     const reviewed = await reviewFieldForContext(ctx(), {

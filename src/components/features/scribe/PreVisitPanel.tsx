@@ -1,9 +1,19 @@
 import type { FormField, FormSchema } from "@/features/forms/schema";
 
-// TASK-057: the patient's submitted pre-visit intake, read-only above the
-// capture view — the physician reads the answers before starting the
-// recording. Fields render in SCHEMA order (the order the patient answered),
-// and select values map back to their option labels.
+// TASK-057: a questionnaire the patient filled before the visit, read-only on
+// the visit surface. Open above the capture view, so the physician reads the
+// answers before recording; folded above the review and the manual note, so
+// it is one click away without pushing the note down (plan Pas 5). Fields
+// render in SCHEMA order (the order the patient answered), and select values
+// map back to their option labels.
+
+const FILLED_AT = new Intl.DateTimeFormat("ro-RO", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Europe/Bucharest",
+});
 
 function optionLabel(field: FormField, value: unknown): string {
   const match = field.options?.find((o) => o.value === String(value));
@@ -35,13 +45,20 @@ function formatValue(
 }
 
 export function PreVisitPanel({
+  title,
+  submittedAt,
   schema,
   values,
   codeLabels = {},
+  folded = false,
 }: {
+  title: string;
+  submittedAt: string;
   schema: FormSchema;
   values: Record<string, unknown>;
   codeLabels?: Record<string, string>;
+  /** Folded under review and the manual note; open while recording. */
+  folded?: boolean;
 }) {
   const answered = schema.fields.filter((f) => {
     const v = values[f.key];
@@ -55,16 +72,28 @@ export function PreVisitPanel({
   if (answered.length === 0) return null;
 
   return (
-    <section className="grid gap-4 border border-border-muted bg-card p-8">
-      <div className="grid gap-1">
-        <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
-          Chestionar pre-consultație
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Completat de pacient înainte de vizită — doar pentru citire.
-        </p>
-      </div>
-      <dl className="grid gap-3">
+    <details
+      open={!folded}
+      className="group border border-border-muted bg-card"
+    >
+      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 p-8 [&::-webkit-details-marker]:hidden">
+        <div className="grid gap-1">
+          <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
+            {title}
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Completat de pacient pe {FILLED_AT.format(new Date(submittedAt))}{" "}
+            · doar pentru citire.
+          </p>
+        </div>
+        <span
+          aria-hidden
+          className="font-mono text-base text-muted-foreground transition-transform duration-150 group-open:rotate-45"
+        >
+          +
+        </span>
+      </summary>
+      <dl className="grid gap-3 px-8 pb-8">
         {answered.map((f) => (
           <div key={f.key} className="grid gap-0.5">
             <dt className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
@@ -76,6 +105,6 @@ export function PreVisitPanel({
           </div>
         ))}
       </dl>
-    </section>
+    </details>
   );
 }

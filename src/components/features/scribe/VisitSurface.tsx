@@ -118,7 +118,7 @@ export async function VisitSurface({
     }
     throw new Error(result.error.message);
   }
-  const { visit, draft, intake } = result.data;
+  const { visit, draft, intakes } = result.data;
   const patientName = visit.patientName;
 
   // Manual escape hatch (FR-015): a visit already documented manually, or an
@@ -174,6 +174,21 @@ export async function VisitSurface({
       ? await getReview({ visitId: visit.id })
       : null;
 
+  // The patient's questionnaires (plan Pas 5): open while recording, so the
+  // physician reads them first; folded under review, processing and the
+  // manual note, one click away.
+  const preVisit = intakes.map((q) => (
+    <PreVisitPanel
+      key={`${q.title}-${q.submittedAt}`}
+      title={q.title}
+      submittedAt={q.submittedAt}
+      schema={q.schema}
+      values={q.values}
+      codeLabels={q.codeLabels}
+      folded={visit.status !== "in_progress" || manualMode}
+    />
+  ));
+
   return (
     <div className="grid gap-6">
       <Link
@@ -183,6 +198,7 @@ export async function VisitSurface({
         ← Înapoi la istoric
       </Link>
 
+      {manualMode && preVisit}
       {manualMode ? (
         !manualForm?.ok ? (
           <StatusPanel title="Notă manuală">
@@ -224,13 +240,7 @@ export async function VisitSurface({
           {visit.status === "in_progress" && brief?.ok && (
             <BriefPanel brief={brief.data} />
           )}
-          {visit.status === "in_progress" && intake && (
-            <PreVisitPanel
-              schema={intake.schema}
-              values={intake.values}
-              codeLabels={intake.codeLabels}
-            />
-          )}
+          {visit.status !== "aborted" && preVisit}
 
           {visit.status === "aborted" && (
             <StatusPanel title="Consultație anulată">
