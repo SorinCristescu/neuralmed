@@ -50,6 +50,9 @@ async function claimDue(
         from tier2.patient_invitation
         where sent_at is null
           and status in ('sent', 'opened')
+          -- An invitation made only for the front desk's QR has no address
+          -- (form-qr.ts): there is nothing to send it to.
+          and (phone is not null or email is not null)
           and expires_at > ${nowIso}::timestamptz
           and (
             created_at <= ${nowIso}::timestamptz - make_interval(hours => ${delayHours})

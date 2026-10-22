@@ -289,7 +289,10 @@ describe("WhatsApp reception e2e (Flow 3, mocked Twilio + mocked model)", () => 
     const callsAtYes = runClaudeMock.mock.calls.length;
     const yes = inbound(clinic.receptionPhone, patient, "Da");
     const yesRes = await POST(signedPost(yes));
-    expect(await yesRes.text()).toContain("Confirmat.");
+    // The reply says what was DONE (confirmedReply), never the read-back again.
+    const yesXml = await yesRes.text();
+    expect(yesXml).toContain("Gata, v-am programat:");
+    expect(yesXml).not.toContain("Confirmați?");
     expect(runClaudeMock.mock.calls.length).toBe(callsAtYes);
 
     // Real appointment row, whatsapp provenance.

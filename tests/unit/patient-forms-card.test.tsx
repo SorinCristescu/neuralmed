@@ -69,4 +69,9 @@ describe("invitationLine", () => {
     expect(invitationLine({ ...base, invitation: { ...base.invitation!, sentAt: null } })).toMatch(/nu a fost trimis încă/);
     expect(invitationLine({ ...base, invitation: null })).toMatch(/Fără link/);
   });
+
+  it("an invitation made only for the front desk's QR says where the forms are filled", () => {
+    const qrOnly = { ...base.invitation!, sentAt: null, hasEmail: false, hasPhone: false, channels: [] };
+    expect(invitationLine({ ...base, invitation: qrOnly })).toMatch(/se completează la cabinet, cu codul QR/);
+  });
 });

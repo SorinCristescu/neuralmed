@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import type { FormSchema } from "@/features/forms/schema";
 import { currentDevice, enrolDevice, forgetDevice } from "@/features/kiosk/server/device";
+import { openSessionByScan } from "@/features/kiosk/server/scan";
 import { loadAssignment } from "@/features/onboarding/server/assignment-submit";
 import {
   assignmentsForSession,
@@ -59,6 +60,20 @@ export async function enrol(input: { token: string }): Promise<KioskActionResult
 export async function unpair(): Promise<KioskActionResult> {
   await forgetDevice();
   return { ok: true };
+}
+
+/**
+ * «Scanează codul»: the tablet sends what its camera read, nothing else. The
+ * practice is the device cookie's, as for every action here; scan.ts checks
+ * the code belongs to it before anything opens.
+ */
+export async function scanCode(input: { text: string }): Promise<KioskActionResult> {
+  const parsed = z.object({ text: z.string().max(500) }).safeParse(input);
+  if (!parsed.success) return fail("VALIDATION", "Cod necunoscut.");
+  const device = await currentDevice();
+  if (!device) return NO_DEVICE;
+  const result = await openSessionByScan(device, parsed.data.text);
+  return result.ok ? { ok: true } : fail(result.error.code, result.error.message);
 }
 
 export type KioskState =

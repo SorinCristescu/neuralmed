@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import { FormRenderer } from "@/components/features/form-renderer/FormRenderer";
+import { KioskScanner } from "@/components/features/kiosk/KioskScanner";
 import { NMButton } from "@/components/nm/button";
 import { NMField, NMInput } from "@/components/nm/input";
 import {
@@ -10,6 +11,7 @@ import {
   enrol,
   keepAlive,
   kioskPoll,
+  scanCode,
   type KioskState,
 } from "@/app/(kiosk)/kiosk/actions";
 import { notify } from "@/lib/toast";
@@ -34,6 +36,8 @@ export function KioskSurface({ initial }: { initial: KioskState }) {
   const [token, setToken] = React.useState("");
   const [pending, setPending] = React.useState(false);
   const [active, setActive] = React.useState<string | null>(null);
+  const [scanning, setScanning] = React.useState(false);
+  const [scanError, setScanError] = React.useState<string | null>(null);
   const lastBeat = React.useRef(0);
 
   // ── The poll. Reads only; never touches the session. ──────────────────────
@@ -108,6 +112,25 @@ export function KioskSurface({ initial }: { initial: KioskState }) {
     }
   }
 
+  // «Scanează codul»: the server checks the code and opens the session; the
+  // tablet only learns the outcome, then reads its state like after a poll.
+  const handleScanned = React.useCallback(async (text: string) => {
+    setScanning(false);
+    setPending(true);
+    try {
+      const result = await scanCode({ text });
+      if (!result.ok) {
+        setScanError(result.error.message);
+        return;
+      }
+      setScanError(null);
+      const next = await kioskPoll().catch(() => null);
+      if (next) setState(next);
+    } finally {
+      setPending(false);
+    }
+  }, []);
+
   // ── Unenrolled ────────────────────────────────────────────────────────────
   if (state.state === "unenrolled") {
     return (
@@ -139,16 +162,43 @@ export function KioskSurface({ initial }: { initial: KioskState }) {
 
   // ── Idle — the neutral screen (§6.5 step 4) ───────────────────────────────
   if (state.state === "idle") {
+    if (scanning) {
+      return (
+        <div className="grid gap-4 border border-border-muted bg-card p-8">
+          <h1 className="font-sans text-xl font-bold tracking-tight">
+            Scanați codul
+          </h1>
+          <KioskScanner onScanned={handleScanned} onCancel={() => setScanning(false)} />
+        </div>
+      );
+    }
     return (
-      <div className="grid gap-2 border border-border-muted bg-card p-12 text-center">
+      <div className="grid gap-4 border border-border-muted bg-card p-12 text-center">
         {/* Glyph + colour, and NOTHING else: no patient name, no queue, no
             trace of who used the tablet last. */}
         <p className="font-mono text-xs uppercase tracking-[0.04em] text-faint">
           <span aria-hidden>○</span> Pregătit
         </p>
         <p className="text-sm text-muted-foreground">
-          Predați tableta unui pacient de la recepție.
+          Aveți un cod QR de la cabinet, pe email sau pe ecranul recepției?
+          Scanați-l aici ca să completați formularele.
         </p>
+        {scanError && (
+          <p role="alert" className="text-sm text-warning">
+            {scanError}
+          </p>
+        )}
+        <NMButton
+          type="button"
+          size="bar"
+          disabled={pending}
+          onClick={() => {
+            setScanError(null);
+            setScanning(true);
+          }}
+        >
+          {pending ? "Se verifică…" : "Scanează codul"}
+        </NMButton>
       </div>
     );
   }

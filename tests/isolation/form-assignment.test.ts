@@ -1,19 +1,21 @@
 import { randomUUID } from "node:crypto";
 
 import { eq, sql } from "drizzle-orm";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
   assignForAppointment,
   readinessForAppointments,
 } from "@/features/onboarding/server/assign";
-import { sendInvitation } from "@/features/onboarding/server/dispatch";
+import { sendFormsReminderEmail, sendInvitation } from "@/features/onboarding/server/dispatch";
 import { sendDueInvitations } from "@/inngest/send-invitations";
 import {
-  issueLinkToken,
-  resolveInvitation,
-  submitViaLink,
-} from "@/features/onboarding/server/invitation";
+  exchangeScreenKey,
+  hashKey,
+  lookupAccessKey,
+  mintAccessKey,
+} from "@/features/onboarding/server/access-keys";
+import { resolveInvitation, submitViaLink } from "@/features/onboarding/server/invitation";
 import { bookAppointmentForContext, cancelAppointmentForContext } from "@/features/schedule/server/appointments";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedSystemContext, runWithPracticeContext } from "@/lib/db/session";
@@ -197,7 +199,7 @@ describe("W9 — form assignment", () => {
     const booked = await bookAppointmentForContext(ctx, {
       visitTypeId: vt.id,
       physicianId,
-      startsAt: new Date(Date.now() + 9 * 86_400_000),
+      startsAt: new Date(Date.now() + 39 * 86_400_000),
       patient: { name: "Petra Builder", phone: "+40740111999" },
       channel: "staff",
     });
@@ -485,7 +487,7 @@ describe("W9 — form assignment", () => {
     // (best-effort, appointments.ts) — a second assignForAppointment here would
     // correctly refuse to mint a second live token. The link secret belongs to
     // whoever delivers it, so the test takes it the same way the dispatcher
-    // will: by rotating the existing row's token.
+    // does: by minting a message key (0102).
     const [invitation] = await runWithPracticeContext(ctx, async (tx) =>
       (await tx.execute(sql`
         select id from tier2.patient_invitation
@@ -493,8 +495,10 @@ describe("W9 — form assignment", () => {
         limit 1
       `)) as unknown as { id: string }[],
     );
-    const token = invitation ? await issueLinkToken(practiceId, invitation.id) : null;
-    return { booked, patientId: appt.patientRef, token };
+    const token = invitation
+      ? ((await mintAccessKey({ practiceId, invitationId: invitation.id, purpose: "message" }))?.key ?? null)
+      : null;
+    return { booked, patientId: appt.patientRef, token, invitationId: invitation?.id ?? null };
   }
 
   /** Every answerable field filled, so validation is never what fails. */
@@ -618,6 +622,65 @@ describe("W9 — form assignment", () => {
     expect("reason" in opened && opened.reason).toBe("invalid");
   });
 
+  // -------------------------------------------------------------------------
+  // Access keys (0102, plan Pas 6): several keys per invitation
+  // -------------------------------------------------------------------------
+
+  it("a resend adds a key: the link the patient already has keeps working", async () => {
+    const { token, invitationId } = await bookWithInvitation("Irina Cheie", "+40740333101", 31);
+    const second = await mintAccessKey({ practiceId, invitationId: invitationId!, purpose: "message" });
+    expect(second).not.toBeNull();
+    expect("reason" in (await resolveInvitation(token!))).toBe(false);
+    expect("reason" in (await resolveInvitation(second!.key))).toBe(false);
+  });
+
+  it("a screen key lives 10 minutes, opens once, and hands the phone its own key", async () => {
+    const { invitationId } = await bookWithInvitation("Paul Ecran", "+40740333102", 32);
+    const screen = await mintAccessKey({ practiceId, invitationId: invitationId!, purpose: "screen", createdBy: physicianId });
+    expect(screen).not.toBeNull();
+    const minutes = (screen!.expiresAt.getTime() - Date.now()) / 60_000;
+    expect(minutes).toBeGreaterThan(9);
+    expect(minutes).toBeLessThanOrEqual(10);
+
+    const found = await lookupAccessKey(screen!.key);
+    expect("reason" in found ? found.reason : found.key).toMatchObject({ purpose: "screen", createdBy: physicianId });
+
+    const phoneKey = await exchangeScreenKey(screen!.key);
+    expect(phoneKey).toBeTruthy();
+    expect("reason" in (await resolveInvitation(phoneKey!))).toBe(false);
+    // Spent: the code on the screen opens nothing any more.
+    const again = await resolveInvitation(screen!.key);
+    expect("reason" in again && again.reason).toBe("used");
+    expect(await exchangeScreenKey(screen!.key)).toBeNull();
+  });
+
+  it("🔴 a key cannot be minted for another practice's invitation", async () => {
+    const { invitationId } = await bookWithInvitation("Radu Strain", "+40740333103", 33);
+    expect(await mintAccessKey({ practiceId: randomUUID(), invitationId: invitationId!, purpose: "message" })).toBeNull();
+  });
+
+  it("a link sent before 0102 still opens its forms", async () => {
+    const { invitationId } = await bookWithInvitation("Lia Vechi", "+40740333104", 34);
+    const legacy = `${practiceId}.legacy_${randomUUID().replaceAll("-", "")}`;
+    await runWithPracticeContext(ctx, (tx) =>
+      tx.execute(sql`
+        update tier2.patient_invitation set token_hash = ${hashKey(legacy)} where id = ${invitationId}
+      `),
+    );
+    const opened = await resolveInvitation(legacy);
+    expect("reason" in opened).toBe(false);
+  });
+
+  it("cancelling the appointment closes every key of it", async () => {
+    const { booked, token, invitationId } = await bookWithInvitation("Sorina Anulat", "+40740333105", 35);
+    const screen = await mintAccessKey({ practiceId, invitationId: invitationId!, purpose: "screen" });
+    await cancelAppointmentForContext(ctx, { appointmentId: booked.appointmentId });
+    for (const key of [token!, screen!.key]) {
+      const r = await resolveInvitation(key);
+      expect("reason" in r && r.reason).toBe("revoked");
+    }
+  });
+
   it("a garbage or truncated token is refused", async () => {
     for (const bad of ["", "nope", `${randomUUID()}.`, "..", randomUUID()]) {
       const r = await resolveInvitation(bad);
@@ -677,7 +740,7 @@ describe("W9 — form assignment", () => {
   });
 
   it("e-mails the branded message: the forms owed, the link and the QR for the tablet", async () => {
-    const { booked } = await bookWithInvitation("Ilinca Mail", "+40740333009", 20);
+    const { booked } = await bookWithInvitation("Ilinca Mail", "+40740333011", 38);
     const [inv] = await runWithPracticeContext(ctx, async (tx) =>
       (await tx.execute(sql`
         select id from tier2.patient_invitation
@@ -718,6 +781,52 @@ describe("W9 — form assignment", () => {
     expect(m.html).toContain('src="cid:formulare-qr"');
     expect(m.attachments?.[0]).toMatchObject({ filename: "formulare-qr.png", contentId: "formulare-qr" });
     expect(m.text).toContain("/f/");
+  });
+
+  it("T-24h: forms still open ⇒ the reminder e-mail, with a new key; the first link still works", async () => {
+    const { booked, token, invitationId } = await bookWithInvitation("Ioana Memento", "+40740333106", 36);
+    await runWithAuditedSystemContext(
+      practiceId,
+      { action: "invitation.write", resourceTable: "tier2.patient_invitation", resourceId: invitationId! },
+      (tx) =>
+        tx.execute(sql`
+          update tier2.patient_invitation
+          set email = 'ioana.memento@example.com', channels = '{email}', sent_at = now()
+          where id = ${invitationId}
+        `),
+    );
+    const mails: { subject: string; text: string }[] = [];
+    const sent = await sendFormsReminderEmail(practiceId, booked.appointmentId, {
+      email: async (m) => {
+        mails.push(m);
+        return true;
+      },
+    });
+    expect(sent).toBe(true);
+    expect(mails).toHaveLength(1);
+    expect(mails[0].subject).toMatch(/mai aveți .* de completat/);
+    const link = /\/f\/(\S+)/.exec(mails[0].text)?.[1];
+    expect(link).toBeTruthy();
+    expect(link).not.toBe(token);
+    expect("reason" in (await resolveInvitation(link!))).toBe(false);
+    expect("reason" in (await resolveInvitation(token!))).toBe(false);
+  });
+
+  it("T-24h: no reminder e-mail before the first message went out", async () => {
+    const { booked, invitationId } = await bookWithInvitation("Mihai Netrimis", "+40740333107", 37);
+    await runWithAuditedSystemContext(
+      practiceId,
+      { action: "invitation.write", resourceTable: "tier2.patient_invitation", resourceId: invitationId! },
+      (tx) =>
+        tx.execute(sql`
+          update tier2.patient_invitation
+          set email = 'mihai.netrimis@example.com', channels = '{email}', sent_at = null
+          where id = ${invitationId}
+        `),
+    );
+    const mail = vi.fn(async () => true);
+    expect(await sendFormsReminderEmail(practiceId, booked.appointmentId, { email: mail })).toBe(false);
+    expect(mail).not.toHaveBeenCalled();
   });
 
   it("cancelling the appointment stops its link; nothing is sent for it", async () => {

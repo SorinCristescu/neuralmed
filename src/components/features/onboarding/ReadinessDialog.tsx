@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import { HandOverButton } from "@/components/features/kiosk/HandOverButton";
+import { ShowFormsQrButton } from "@/components/features/onboarding/ShowFormsQrButton";
 import { OutstandingFormList } from "@/components/features/onboarding/OutstandingWork";
 import { NMButton } from "@/components/nm/button";
 import {
@@ -109,10 +110,13 @@ export function ReadinessDialog({
             <span className="font-mono text-xs uppercase tracking-[0.04em] text-faint">
               Pacientul e la cabinet?
             </span>
-            <HandOverButton
-              patientId={patientId}
-              appointmentId={appointmentId}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <ShowFormsQrButton appointmentId={appointmentId} />
+              <HandOverButton
+                patientId={patientId}
+                appointmentId={appointmentId}
+              />
+            </div>
           </div>
 
           {/* §6.4 runs the engine on creation, on type change and on a

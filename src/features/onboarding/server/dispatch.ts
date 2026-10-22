@@ -5,7 +5,7 @@ import { dispatchSettingsFrom } from "@/features/onboarding/dispatch-settings";
 import { sql } from "drizzle-orm";
 
 import { sendViaResend } from "@/features/notifications/server/email";
-import { issueLinkToken } from "@/features/onboarding/server/invitation";
+import { mintAccessKey } from "@/features/onboarding/server/access-keys";
 import { sendPracticeWhatsApp } from "@/features/reception/server/messages";
 import { outboundSenderFor } from "@/features/reception/server/telephony";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
@@ -28,10 +28,10 @@ import { revokeFormsForCancelled } from "@/features/onboarding/server/appointmen
 // and carries the QR code the cabinet's tablet scans. The forms themselves
 // are behind the token.
 //
-// ⚠️ THE TOKEN IS MINTED HERE, at the moment of sending. token_hash is stored
-// hashed, so the plaintext exists only when it is generated — there is no
-// "look up the link later". A resend rotates the secret and the previous link
-// dies, which is the safer default for a link that reaches a phone.
+// ⚠️ THE KEY IS MINTED HERE, at the moment of sending, and stored hashed, so
+// the plaintext exists only when it is generated: there is no "look up the
+// link later". Each send adds a key (0102); earlier messages keep working
+// until the invitation expires or is revoked (a cancellation revokes it).
 
 export type DispatchOutcome =
   | { ok: true; channels: string[] }
@@ -193,9 +193,14 @@ export async function sendInvitation(input: {
   }
   if (!row.phone && !row.email) return { ok: false, reason: "no_channel" };
 
-  const token = await issueLinkToken(input.practiceId, input.invitationId);
-  if (!token) return { ok: false, reason: "no_token" };
-  const url = invitationUrl(token);
+  // A new key per send (0102): the patient's earlier messages keep working.
+  const minted = await mintAccessKey({
+    practiceId: input.practiceId,
+    invitationId: input.invitationId,
+    purpose: "message",
+  });
+  if (!minted) return { ok: false, reason: "no_token" };
+  const url = invitationUrl(minted.key);
 
   const [practice] = await db1
     .select({ name: practices.name, settings: practices.settings })
@@ -245,36 +250,17 @@ export async function sendInvitation(input: {
   }
 
   if (row.email && allowedChannels.has("email")) {
-    try {
-      const content = await invitationContent(input.practiceId, input.invitationId);
-      const message = formInvitationEmail({
-        practiceName,
-        patientName: content.patientName,
-        forms: content.forms.length ? content.forms : [{ title: "Formularele cabinetului" }],
-        inOffice: content.inOffice,
-        link: url,
-        appointmentAt: content.appointmentAt,
-        expiresAt: new Date(row.expires_at),
-        qrSrc: `cid:${FORM_QR_CID}`,
-        assetBase: process.env.APP_URL,
-      });
-      // The same link as a QR code: shown at the reception, the cabinet's
-      // tablet scans it and opens these forms (plan, Pas 6).
-      const qr = await QRCode.toBuffer(url, { type: "png", margin: 1, width: 272, errorCorrectionLevel: "M" });
-      const sent = await email({
-        to: row.email,
-        subject: message.subject,
-        text: message.text,
-        html: message.html,
-        attachments: [{ filename: "formulare-qr.png", content: qr, contentId: FORM_QR_CID }],
-      });
-      if (sent) delivered.push("email");
-    } catch (err) {
-      console.error(
-        `[invitation] email send failed for ${input.invitationId}:`,
-        err instanceof Error ? err.message : err,
-      );
-    }
+    const sent = await sendFormsEmail({
+      practiceId: input.practiceId,
+      invitationId: input.invitationId,
+      practiceName,
+      to: row.email,
+      url,
+      expiresAt: new Date(row.expires_at),
+      variant: "invitation",
+      email,
+    });
+    if (sent) delivered.push("email");
   }
 
   if (delivered.length === 0) return { ok: false, reason: "not_sent" };
@@ -303,18 +289,124 @@ export async function sendInvitation(input: {
 }
 
 /**
+ * The branded forms e-mail with its QR (the same link, for the cabinet's
+ * tablet to scan, plan Pas 6). Best-effort: false when it did not leave.
+ */
+async function sendFormsEmail(input: {
+  practiceId: string;
+  invitationId: string;
+  practiceName: string;
+  to: string;
+  url: string;
+  expiresAt: Date;
+  variant: "invitation" | "reminder";
+  email: typeof sendViaResend;
+}): Promise<boolean> {
+  try {
+    const content = await invitationContent(input.practiceId, input.invitationId);
+    const message = formInvitationEmail({
+      practiceName: input.practiceName,
+      patientName: content.patientName,
+      forms: content.forms.length ? content.forms : [{ title: "Formularele cabinetului" }],
+      inOffice: content.inOffice,
+      link: input.url,
+      appointmentAt: content.appointmentAt,
+      expiresAt: input.expiresAt,
+      qrSrc: `cid:${FORM_QR_CID}`,
+      variant: input.variant,
+      assetBase: process.env.APP_URL,
+    });
+    const qr = await QRCode.toBuffer(input.url, { type: "png", margin: 1, width: 272, errorCorrectionLevel: "M" });
+    return await input.email({
+      to: input.to,
+      subject: message.subject,
+      text: message.text,
+      html: message.html,
+      attachments: [{ filename: "formulare-qr.png", content: qr, contentId: FORM_QR_CID }],
+    });
+  } catch (err) {
+    console.error(
+      `[invitation] ${input.variant} e-mail failed for ${input.invitationId}:`,
+      err instanceof Error ? err.message : err,
+    );
+    return false;
+  }
+}
+
+/**
+ * T-24h: the forms are still not filled, and the patient gave an e-mail. The
+ * reminder carries a NEW key, so the link they already have keeps working.
+ * Only for an invitation that already went out (a first message is the
+ * sender's job, not the reminder's) and only for forms that can be filled at
+ * home. Best-effort, like every reminder.
+ */
+export async function sendFormsReminderEmail(
+  practiceId: string,
+  appointmentId: string,
+  deps: { email?: typeof sendViaResend } = {},
+): Promise<boolean> {
+  const rows = await runWithAuditedSystemContext(
+    practiceId,
+    { action: "invitation.read", resourceTable: "tier2.patient_invitation" },
+    async (tx) =>
+      (await tx.execute(sql`
+        select i.id, i.email, i.expires_at
+        from tier2.patient_invitation i
+        where i.appointment_ref = ${appointmentId}
+          and i.practice_id = ${practiceId}
+          and i.status in ('sent', 'opened')
+          and i.expires_at > now()
+          and i.sent_at is not null
+          and i.email is not null
+          and exists (
+            select 1 from tier2.form_assignment a
+            where a.patient_id = i.patient_id
+              and a.practice_id = i.practice_id
+              and a.appointment_ref = i.appointment_ref
+              and a.status in ('pending', 'in_progress')
+              and not a.in_office_only
+          )
+        order by i.created_at desc
+        limit 1
+      `)) as unknown as { id: string; email: string; expires_at: string | Date }[],
+  );
+  const row = rows[0];
+  if (!row) return false;
+
+  const [practice] = await db1
+    .select({ name: practices.name, settings: practices.settings })
+    .from(practices)
+    .where(eq(practices.id, practiceId))
+    .limit(1);
+  // The practice's channel choice holds for reminders too.
+  const emailAllowed = Object.values(dispatchSettingsFrom(practice?.settings).kinds).some(
+    (k) => k.enabled && k.channels.includes("email"),
+  );
+  if (!emailAllowed) return false;
+
+  const minted = await mintAccessKey({ practiceId, invitationId: row.id, purpose: "message" });
+  if (!minted) return false;
+  return sendFormsEmail({
+    practiceId,
+    invitationId: row.id,
+    practiceName: practice?.name ?? "Cabinetul dumneavoastră",
+    to: row.email,
+    url: invitationUrl(minted.key),
+    expiresAt: new Date(row.expires_at),
+    variant: "reminder",
+    email: deps.email ?? sendViaResend,
+  });
+}
+
+/**
  * A fresh link for an appointment that still has outstanding forms, or null.
  *
  * Used by the T-24h reminder to nudge with the invitation instead of the legacy
  * appointment-scoped intake token. Returns null when nothing is outstanding, so
  * the reminder simply omits the line.
  *
- * ⚠️ THIS ROTATES THE SECRET (issueLinkToken), so the previously messaged link
- * stops working. Accepted: the reminder carries the new one, the window in
- * which a patient is mid-form is small, and the failure is a visible message
- * telling them to use the latest link — not a silent wrong answer. The
- * alternative would be storing the token reversibly, which is what hashing it
- * exists to prevent.
+ * The reminder carries a NEW key (0102); the link the patient already has
+ * keeps working, so a reminder never breaks a form they are halfway through.
  */
 export async function pendingInvitationUrl(
   practiceId: string,
@@ -341,6 +433,6 @@ export async function pendingInvitationUrl(
       `)) as unknown as { id: string }[],
   );
   if (rows.length === 0) return null;
-  const token = await issueLinkToken(practiceId, rows[0].id);
-  return token ? invitationUrl(token) : null;
+  const minted = await mintAccessKey({ practiceId, invitationId: rows[0].id, purpose: "message" });
+  return minted ? invitationUrl(minted.key) : null;
 }

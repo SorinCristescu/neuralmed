@@ -5,7 +5,11 @@ import {
   sendPracticeWhatsApp,
   type OutboundTransport,
 } from "@/features/reception/server/messages";
-import { pendingInvitationUrl } from "@/features/onboarding/server/dispatch";
+import {
+  pendingInvitationUrl,
+  sendFormsReminderEmail,
+} from "@/features/onboarding/server/dispatch";
+import type { sendViaResend } from "@/features/notifications/server/email";
 import { toRoE164 } from "@/features/schedule/server/appointments";
 import { formatAppTime } from "@/lib/datetime";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
@@ -125,7 +129,7 @@ async function patientPhone(
 }
 
 export async function sendDueReminders(
-  opts: { now?: Date; transport?: OutboundTransport } = {},
+  opts: { now?: Date; transport?: OutboundTransport; email?: typeof sendViaResend } = {},
 ): Promise<{ t24: number; t2: number }> {
   const nowIso = (opts.now ?? new Date()).toISOString();
   const sent = { t24: 0, t2: 0 };
@@ -133,6 +137,18 @@ export async function sendDueReminders(
   // T-2 first, so its T-24 back-stamp shields the T-24 claim below.
   for (const kind of ["t2", "t24"] as const) {
     for (const claimed of await claimWindow(kind, nowIso)) {
+      // T-24h, forms still not filled: the branded forms e-mail again (plan
+      // Pas 6), with a new key, independent of the WhatsApp below, so a
+      // patient without WhatsApp is reminded too. Best-effort.
+      if (kind === "t24") {
+        await sendFormsReminderEmail(claimed.practice_id, claimed.id, { email: opts.email }).catch(
+          (err: unknown) =>
+            console.error(
+              `[reminders] forms e-mail failed for appointment ${claimed.id}:`,
+              err instanceof Error ? err.message : err,
+            ),
+        );
+      }
       const stored = await patientPhone(claimed.practice_id, claimed.patient_ref);
       // WhatsApp addressing needs E.164 — convert staff-typed national
       // numbers ("07…" → "+407…"); an unconvertible number can never

@@ -29,7 +29,7 @@ const MESSAGES: Record<string, string> = {
   // A resend ROTATES the secret, so an older message's link stops working —
   // name that, instead of sending the patient to the phone for something
   // they can fix by opening the newest message.
-  invalid: "Acest link nu mai este valid. Folosiți cel mai recent mesaj primit de la cabinet.",
+  invalid: "Acest link nu este valid. Verificați că l-ați deschis întreg, din mesajul primit de la cabinet.",
   expired: "Acest link a expirat. Vă rugăm să contactați cabinetul.",
   completed: "Toate formularele au fost deja completate.",
   revoked: "Acest link a fost anulat. Vă rugăm să contactați cabinetul.",

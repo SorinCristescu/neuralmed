@@ -7,6 +7,7 @@ import {
   CalendarDays,
   Clock,
   Phone,
+  QrCode,
   Stethoscope,
   UserRound,
 } from "lucide-react";
@@ -36,6 +37,7 @@ import {
   confirmAppointment,
   rescheduleAppointment,
 } from "@/features/schedule/server/actions";
+import { ShowFormsQrButton } from "@/components/features/onboarding/ShowFormsQrButton";
 import { notify } from "@/lib/toast";
 import { useCalendar } from "./context";
 import { ChannelIcon } from "./event-styles";
@@ -610,6 +612,19 @@ export function AppointmentDetailsDialog({
               </p>
             </div>
           </div>
+
+          {/* Plan Pas 6: the patient is at the desk and has forms to fill.
+              The code opens them on the cabinet's tablet or on the phone;
+              the server says when there is nothing to fill. */}
+          {!finished && appointment.status !== "cancelled" && (
+            <div className="flex items-start gap-2">
+              <QrCode className="mt-1 size-4 shrink-0" />
+              <div className="grid gap-1.5">
+                <p className="text-sm font-medium">Formulare</p>
+                <ShowFormsQrButton appointmentId={appointment.id} />
+              </div>
+            </div>
+          )}
         </div>
 
         {!finished && (

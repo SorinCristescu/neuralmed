@@ -214,9 +214,10 @@ export type KioskSessionView = {
 /**
  * Hand the device to a patient (§6.5 step 1).
  *
- * The staff member is named (`opened_by` is NOT NULL) because someone has to
- * be accountable for having identified the person now holding the tablet — a
- * kiosk session that opened itself would have nobody.
+ * The staff member is named (`opened_by`) because someone has to be
+ * accountable for having identified the person now holding the tablet. A
+ * session opened by a scan names the scanned key instead (openSessionFromKey);
+ * 0102 refuses a session that names neither.
  *
  * ⚠️ Closes any live session on the device FIRST. §6.5 step 4 requires the
  * device to return to a neutral screen between patients; the 0071 partial
@@ -228,18 +229,9 @@ export async function openSession(
   ctx: PracticeContext,
   input: { deviceId: string; patientId: string; appointmentId?: string | null },
 ): Promise<{ ok: true; session: KioskSessionView } | { ok: false; error: KioskFailure }> {
-  const [device] = await db1
-    .select({ id: kioskDevice.id })
-    .from(kioskDevice)
-    .where(
-      and(
-        eq(kioskDevice.id, input.deviceId),
-        eq(kioskDevice.practiceId, ctx.practiceId),
-        eq(kioskDevice.active, true),
-      ),
-    )
-    .limit(1);
-  if (!device) return fail("GONE", "Dispozitivul nu există în acest cabinet.");
+  if (!(await deviceIsActiveIn(input.deviceId, ctx.practiceId))) {
+    return fail("GONE", "Dispozitivul nu există în acest cabinet.");
+  }
 
   const result = await runWithAuditedPracticeContext(
     ctx,
@@ -248,54 +240,125 @@ export async function openSession(
       resourceTable: "tier2.kiosk_session",
       patientId: input.patientId,
     },
-    async (tx) => {
-      await tx.execute(sql`
-        update tier2.kiosk_session
-        set ended_at = now(), end_reason = 'staff_closed'
-        where device_ref = ${input.deviceId} and ended_at is null
-      `);
-
-      // The allow-list, fixed at hand-over. Only what is genuinely outstanding
-      // for THIS appointment — a completed form is not something to re-show.
-      const pending = (await tx.execute(sql`
-        select id from tier2.form_assignment
-        where patient_id = ${input.patientId}
-          and practice_id = ${ctx.practiceId}
-          and status in ('pending', 'in_progress')
-          ${input.appointmentId
-            ? sql`and appointment_ref = ${input.appointmentId}`
-            : sql``}
-        order by assigned_at
-      `)) as unknown as { id: string }[];
-      if (pending.length === 0) return null;
-
-      const expiresAt = new Date(Date.now() + DEFAULT_SESSION_MINUTES * 60_000);
-      const rows = (await tx.execute(sql`
-        insert into tier2.kiosk_session
-          (device_ref, practice_id, patient_id, appointment_ref, opened_by,
-           expires_at, assignments)
-        values (${input.deviceId}, ${ctx.practiceId}, ${input.patientId},
-                ${input.appointmentId ?? null}, ${ctx.memberId},
-                ${expiresAt.toISOString()}::timestamptz,
-                ${sql.raw(
-                  `ARRAY[${pending.map((p) => `'${p.id}'::uuid`).join(",")}]`,
-                )})
-        returning id, expires_at
-      `)) as unknown as { id: string; expires_at: string | Date }[];
-
-      return {
-        sessionId: rows[0].id,
+    (tx) =>
+      insertSession(tx, {
+        deviceId: input.deviceId,
+        practiceId: ctx.practiceId,
         patientId: input.patientId,
-        expiresAt: new Date(rows[0].expires_at).toISOString(),
-        assignmentIds: pending.map((p) => p.id),
-      };
-    },
+        appointmentId: input.appointmentId ?? null,
+        openedBy: ctx.memberId,
+        accessKeyRef: null,
+      }),
   );
 
   if (!result) {
     return fail("VALIDATION", "Pacientul nu are formulare de completat.");
   }
   return { ok: true, session: result };
+}
+
+type Tx = Parameters<Parameters<typeof runWithAuditedSystemContext>[2]>[0];
+
+/**
+ * The one place a session row is written, for a hand-over and for a scan.
+ * Closes the device's live session first (openSession explains why), then
+ * fixes the allow-list: only what is genuinely outstanding for THIS
+ * appointment. Null when nothing is.
+ */
+async function insertSession(
+  tx: Tx,
+  input: {
+    deviceId: string;
+    practiceId: string;
+    patientId: string;
+    appointmentId: string | null;
+    openedBy: string | null;
+    accessKeyRef: string | null;
+  },
+): Promise<KioskSessionView | null> {
+  await tx.execute(sql`
+    update tier2.kiosk_session
+    set ended_at = now(), end_reason = 'staff_closed'
+    where device_ref = ${input.deviceId} and ended_at is null
+  `);
+
+  const pending = (await tx.execute(sql`
+    select id from tier2.form_assignment
+    where patient_id = ${input.patientId}
+      and practice_id = ${input.practiceId}
+      and status in ('pending', 'in_progress')
+      ${input.appointmentId ? sql`and appointment_ref = ${input.appointmentId}` : sql``}
+    order by assigned_at
+  `)) as unknown as { id: string }[];
+  if (pending.length === 0) return null;
+
+  const expiresAt = new Date(Date.now() + DEFAULT_SESSION_MINUTES * 60_000);
+  const rows = (await tx.execute(sql`
+    insert into tier2.kiosk_session
+      (device_ref, practice_id, patient_id, appointment_ref, opened_by,
+       access_key_ref, expires_at, assignments)
+    values (${input.deviceId}, ${input.practiceId}, ${input.patientId},
+            ${input.appointmentId}, ${input.openedBy}::uuid,
+            ${input.accessKeyRef}::uuid,
+            ${expiresAt.toISOString()}::timestamptz,
+            ${sql.raw(`ARRAY[${pending.map((p) => `'${p.id}'::uuid`).join(",")}]`)})
+    returning id, expires_at
+  `)) as unknown as { id: string; expires_at: string | Date }[];
+
+  return {
+    sessionId: rows[0].id,
+    patientId: input.patientId,
+    expiresAt: new Date(rows[0].expires_at).toISOString(),
+    assignmentIds: pending.map((p) => p.id),
+  };
+}
+
+/**
+ * The tablet scanned a key (plan Pas 6): the QR in the patient's e-mail, or
+ * the 10-minute one the front desk showed. The same session as a hand-over,
+ * with the same allow-list rules; it names the key instead of a hand-over
+ * (0102), and the staff member who showed a screen key when there is one.
+ *
+ * ⚠️ The caller has already checked that the key belongs to THIS tablet's
+ * practice and spent a screen key; this only writes the session.
+ */
+export async function openSessionFromKey(input: {
+  deviceId: string;
+  practiceId: string;
+  patientId: string;
+  appointmentId: string | null;
+  openedBy: string | null;
+  accessKeyRef: string;
+}): Promise<{ ok: true; session: KioskSessionView } | { ok: false; error: KioskFailure }> {
+  if (!(await deviceIsActiveIn(input.deviceId, input.practiceId))) {
+    return fail("GONE", "Dispozitivul nu există în acest cabinet.");
+  }
+  const session = await runWithAuditedSystemContext(
+    input.practiceId,
+    {
+      action: "kiosk_session.write",
+      resourceTable: "tier2.kiosk_session",
+      patientId: input.patientId,
+    },
+    (tx) => insertSession(tx, input),
+  );
+  if (!session) return fail("VALIDATION", "Pacientul nu are formulare de completat.");
+  return { ok: true, session };
+}
+
+async function deviceIsActiveIn(deviceId: string, practiceId: string): Promise<boolean> {
+  const [device] = await db1
+    .select({ id: kioskDevice.id })
+    .from(kioskDevice)
+    .where(
+      and(
+        eq(kioskDevice.id, deviceId),
+        eq(kioskDevice.practiceId, practiceId),
+        eq(kioskDevice.active, true),
+      ),
+    )
+    .limit(1);
+  return Boolean(device);
 }
 
 export type LiveSession = KioskSessionView & { locked: boolean };

@@ -10,8 +10,8 @@ import { getPracticeContext } from "@/lib/auth/context";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
 
 // «Retrimite linkul» from the patient profile (Pas 4). Sends the appointment's
-// invitation again on the channels it has an address for. A resend issues a
-// new link and the previous one stops working (dispatch.ts).
+// invitation again on the channels it has an address for. A resend adds a
+// link; the one the patient already has keeps working (0102, access-keys.ts).
 
 const schema = z.object({ patientId: z.uuid(), invitationId: z.uuid() });
 

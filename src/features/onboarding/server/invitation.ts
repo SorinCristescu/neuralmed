@@ -1,7 +1,5 @@
 import "server-only";
 
-import { createHash, randomBytes } from "node:crypto";
-
 import { sql } from "drizzle-orm";
 
 import { parseFormSchema, type FormSchema } from "@/features/forms/schema";
@@ -10,6 +8,11 @@ import {
   recordConsent,
 } from "@/features/onboarding/server/consent-record";
 import { persistSubmission } from "@/features/forms/server/submit";
+import {
+  lookupAccessKey,
+  type KeyFailure,
+  type KeyedInvitation,
+} from "@/features/onboarding/server/access-keys";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { appointments, formTemplateVersions } from "@/lib/db/tier1/schema";
@@ -35,9 +38,6 @@ import { eq } from "drizzle-orm";
 // consent written against a caller-supplied practice would MANUFACTURE access
 // to that patient for a practice that never treated them.
 
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export type InvitationAssignment = {
   assignmentId: string;
   templateName: string;
@@ -57,105 +57,22 @@ export type ResolvedInvitation = {
   inOffice: string[];
 };
 
-export type InvitationFailure = {
-  reason: "invalid" | "expired" | "completed" | "revoked";
-};
-
-type InvitationRow = {
-  id: string;
-  practice_id: string;
-  patient_id: string | null;
-  appointment_ref: string | null;
-  expires_at: string;
-  status: string;
-};
-
-function hash(token: string): string {
-  return createHash("sha256").update(token).digest("hex");
-}
+export type InvitationFailure = KeyFailure;
 
 /**
- * The invitation row for a raw token, or why it cannot be used.
+ * The invitation row for a raw key, or why it cannot be used. Any key works:
+ * a message key, a screen key, or a link sent before 0102 (access-keys.ts).
  *
- * ⚠️ THE TOKEN CARRIES ITS OWN PRACTICE. tier2 is FORCE-RLS and every read
- * needs `app.practice_id` set — but the practice is IN the row we are trying to
- * read, and a query without the setting returns zero rows *silently*, which
- * would look exactly like an invalid token. So the token is
- * `<practiceId>.<secret>`: the prefix opens the right system context, and the
- * hash covers the WHOLE string, so a forged prefix simply fails to match.
- * The practice id is an opaque uuid and non-PHI; the secret is what protects
- * the record.
+ * ⚠️ THE KEY CARRIES ITS OWN PRACTICE. tier2 is FORCE-RLS and every read needs
+ * `app.practice_id` set, but the practice is IN the row we are trying to read.
+ * So the key is `<practiceId>.<secret>`: the prefix opens the right system
+ * context, and the hash covers the WHOLE string, so a forged prefix simply
+ * fails to match.
  */
 async function loadInvitation(
   token: string,
-): Promise<InvitationRow | InvitationFailure> {
-  if (!token || token.length > 200) return { reason: "invalid" };
-  const dot = token.indexOf(".");
-  if (dot <= 0) return { reason: "invalid" };
-  const practiceId = token.slice(0, dot);
-  if (!UUID_RE.test(practiceId)) return { reason: "invalid" };
-
-  const rows = await runWithAuditedSystemContext(
-    practiceId,
-    { action: "invitation.read", resourceTable: "tier2.patient_invitation" },
-    async (tx) =>
-      (await tx.execute(sql`
-        select id, practice_id, patient_id, appointment_ref, expires_at, status
-        from tier2.patient_invitation
-        where token_hash = ${hash(token)}
-        limit 1
-      `)) as unknown as InvitationRow[],
-  );
-
-  const row = rows[0];
-  if (!row) return { reason: "invalid" };
-  if (row.status === "revoked") return { reason: "revoked" };
-  if (row.status === "completed") return { reason: "completed" };
-  // Liveness is re-derived on every read and never trusted from `status` — the
-  // kiosk precedent (session.ts): a sweeper that has not run yet must not be
-  // the thing standing between an expired link and a patient's record.
-  if (new Date(row.expires_at).getTime() < Date.now()) return { reason: "expired" };
-  return row;
-}
-
-/**
- * Mint (or re-mint) the secret for an existing invitation and return it in the
- * clear — exactly once, to the caller that is about to deliver it.
- *
- * ⚠️ WHY DELIVERY OWNS THE SECRET. token_hash is stored hashed, on purpose: a
- * database leak must not hand over live links. The consequence is that the
- * plaintext exists only in the moment it is generated — so a scheduled sender
- * cannot "look up the link" later, because there is nothing to look up. The
- * row is the schedule and the record; the secret belongs to the send.
- *
- * A resend therefore ROTATES: the previous link stops working, and only the
- * most recent message a patient received is live. That is the safer default —
- * an old link forwarded to someone else dies as soon as the practice resends.
- */
-export async function issueLinkToken(
-  practiceId: string,
-  invitationId: string,
-): Promise<string | null> {
-  const token = `${practiceId}.${randomBytes(32).toString("base64url")}`;
-  const tokenHash = createHash("sha256").update(token).digest("hex");
-  const updated = await runWithAuditedSystemContext(
-    practiceId,
-    {
-      action: "invitation.write",
-      resourceTable: "tier2.patient_invitation",
-      resourceId: invitationId,
-    },
-    async (tx) =>
-      (await tx.execute(sql`
-        update tier2.patient_invitation
-        set token_hash = ${tokenHash}, updated_at = now()
-        where id = ${invitationId}
-          and status in ('sent', 'opened')
-          and expires_at > now()
-        returning id
-      `)) as unknown as { id: string }[],
-  );
-  return updated.length > 0 ? token : null;
+): Promise<KeyedInvitation | InvitationFailure> {
+  return lookupAccessKey(token);
 }
 
 /**
@@ -263,7 +180,7 @@ export async function resolveInvitation(
 
 export type LinkSubmitResult =
   | { ok: true; remaining: number }
-  | { ok: false; reason: "invalid" | "expired" | "completed" | "revoked" | "validation" | "duplicate" | "in_office_only" };
+  | { ok: false; reason: InvitationFailure["reason"] | "validation" | "duplicate" | "in_office_only" };
 
 /**
  * Answer one assigned form from the link.

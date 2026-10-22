@@ -1,4 +1,7 @@
+import { redirect } from "next/navigation";
+
 import { InvitationForms } from "@/components/features/onboarding/InvitationForms";
+import { exchangeScreenKey } from "@/features/onboarding/server/access-keys";
 import { resolveInvitation } from "@/features/onboarding/server/invitation";
 
 // The patient-facing form link (0075). Short path on purpose: it is typed by
@@ -14,10 +17,11 @@ export const dynamic = "force-dynamic";
 
 const UNAVAILABLE: Record<string, string> = {
   invalid:
-    "Acest link nu mai este valid. Dacă ați primit între timp un mesaj mai nou, folosiți linkul din el.",
+    "Acest link nu este valid. Verificați că l-ați deschis întreg, din mesajul primit de la cabinet.",
   expired: "Acest link a expirat.",
   completed: "Formularele au fost deja completate.",
   revoked: "Acest link a fost anulat.",
+  used: "Codul de la recepție a fost deja folosit. Cereți la recepție un cod nou.",
 };
 
 export default async function InvitationPage({
@@ -26,6 +30,11 @@ export default async function InvitationPage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
+  // The front desk's 10-minute QR, opened on the patient's phone: the code is
+  // spent and the phone continues on its own key, valid as long as the
+  // invitation, so the patient can finish later (access-keys.ts).
+  const own = await exchangeScreenKey(token);
+  if (own) redirect(`/f/${own}`);
   const result = await resolveInvitation(token);
 
   return (

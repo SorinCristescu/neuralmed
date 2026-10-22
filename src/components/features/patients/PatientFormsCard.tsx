@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 
 import { HandOverButton } from "@/components/features/kiosk/HandOverButton";
+import { ShowFormsQrButton } from "@/components/features/onboarding/ShowFormsQrButton";
 import { NMButton } from "@/components/nm/button";
 import { resendFormsLink } from "@/features/onboarding/server/patient-forms-actions";
 import type { PatientFormItem, PatientFormsAppointment } from "@/features/onboarding/server/patient-forms";
@@ -42,6 +43,10 @@ export function invitationLine(a: PatientFormsAppointment): string {
   if (!inv) return "Fără link: nu e nimic de completat online.";
   if (inv.status === "revoked") return "Pacientul a ales să completeze la cabinet.";
   if (inv.status === "completed") return "Tot ce era online a fost completat.";
+  // Made only for the front desk's QR (form-qr.ts): nothing to send it to.
+  if (!inv.sentAt && !inv.hasEmail && !inv.hasPhone) {
+    return "Fără telefon sau email: formularele se completează la cabinet, cu codul QR sau pe tabletă.";
+  }
   if (!inv.sentAt) return "Linkul nu a fost trimis încă (pleacă automat, după regulile cabinetului).";
   const via = inv.channels.map((c) => CHANNEL[c] ?? c).join(" și ") || "—";
   return `Link trimis pe ${via} · ${when(inv.sentAt)}${inv.openedAt ? ` · deschis ${when(inv.openedAt)}` : " · nedeschis încă"}`;
@@ -56,7 +61,7 @@ export function PatientFormsCard({ patientId, rows }: { patientId: string; rows:
     try {
       const r = await resendFormsLink({ patientId, invitationId });
       if (!r.ok) return void notify.error(r.message);
-      notify.success(`Linkul a plecat din nou pe ${r.channels.map((c) => CHANNEL[c] ?? c).join(" și ")}. Linkul vechi nu mai funcționează.`);
+      notify.success(`Linkul a plecat din nou pe ${r.channels.map((c) => CHANNEL[c] ?? c).join(" și ")}. Și linkul trimis înainte funcționează în continuare.`);
       router.refresh();
     } finally {
       setBusy(null);
@@ -100,7 +105,10 @@ export function PatientFormsCard({ patientId, rows }: { patientId: string; rows:
                       </NMButton>
                     )}
                     {pending.length > 0 && a.appointmentStatus !== "cancelled" && (
-                      <HandOverButton patientId={patientId} appointmentId={a.appointmentId} />
+                      <>
+                        <ShowFormsQrButton appointmentId={a.appointmentId} />
+                        <HandOverButton patientId={patientId} appointmentId={a.appointmentId} />
+                      </>
                     )}
                   </div>
                 </div>

@@ -13,6 +13,9 @@ import {
   openSession,
   registerDevice,
 } from "@/features/kiosk/server/session";
+import { openSessionByScan, SCAN_MESSAGES } from "@/features/kiosk/server/scan";
+import { mintAccessKey } from "@/features/onboarding/server/access-keys";
+import { screenKeyForAppointment } from "@/features/onboarding/server/form-qr";
 import { bookAppointmentForContext } from "@/features/schedule/server/appointments";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithPracticeContext } from "@/lib/db/session";
@@ -479,6 +482,85 @@ describe("W11 — kiosk hand-over", () => {
       appointmentId: s.appointmentId,
     });
     expect(opened.ok).toBe(false);
+  });
+
+  // -------------------------------------------------------------------------
+  // «Scanează codul» (0102, plan Pas 6)
+  // -------------------------------------------------------------------------
+
+  async function sessionRow() {
+    const rows = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select patient_id, opened_by, access_key_ref from tier2.kiosk_session
+        where device_ref = ${deviceId} and ended_at is null
+      `)) as unknown as { patient_id: string; opened_by: string | null; access_key_ref: string | null }[],
+    );
+    return rows[0];
+  }
+
+  it("the front desk's code opens that patient's forms on the tablet, once", async () => {
+    const { appointmentId, patientId } = await bookFor("Gelu Scan", "+40740555001");
+    const shown = await screenKeyForAppointment(ctx, appointmentId);
+    expect(shown.ok).toBe(true);
+    if (!shown.ok) return;
+
+    const scanned = await openSessionByScan({ deviceId, practiceId }, shown.url);
+    expect(scanned).toEqual({ ok: true });
+    // Attributable: the staff member who showed the code, and the code itself.
+    expect(await sessionRow()).toMatchObject({ patient_id: patientId, opened_by: physicianId });
+    expect((await sessionRow()).access_key_ref).toBeTruthy();
+
+    const again = await openSessionByScan({ deviceId, practiceId }, shown.url);
+    expect(again.ok === false && again.error.message).toBe(SCAN_MESSAGES.used);
+  });
+
+  it("🔴 another cabinet's tablet learns nothing, and the code stays usable here", async () => {
+    const { appointmentId } = await bookFor("Lucia Strain", "+40740555002");
+    const shown = await screenKeyForAppointment(ctx, appointmentId);
+    if (!shown.ok) throw new Error(shown.reason);
+
+    const foreign = await openSessionByScan({ deviceId: randomUUID(), practiceId: randomUUID() }, shown.url);
+    expect(foreign.ok === false && foreign.error.message).toBe(SCAN_MESSAGES.unknown);
+    expect(await openSessionByScan({ deviceId, practiceId }, shown.url)).toEqual({ ok: true });
+  });
+
+  it("the QR in the patient's e-mail opens the session with no staff hand-over", async () => {
+    const { appointmentId, patientId } = await bookFor("Nicu Email", "+40740555003");
+    const [inv] = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select id from tier2.patient_invitation where appointment_ref = ${appointmentId} limit 1
+      `)) as unknown as { id: string }[],
+    );
+    const key = await mintAccessKey({ practiceId, invitationId: inv.id, purpose: "message" });
+    expect(await openSessionByScan({ deviceId, practiceId }, `https://app.test/f/${key!.key}`)).toEqual({ ok: true });
+    expect(await sessionRow()).toMatchObject({ patient_id: patientId, opened_by: null });
+    expect((await sessionRow()).access_key_ref).toBe(key!.id);
+  });
+
+  it("a patient who chose «la cabinet» still gets a code, on an invitation with no address", async () => {
+    const { appointmentId } = await bookFor("Olga Cabinet", "+40740555004");
+    await runWithPracticeContext(ctx, (tx) =>
+      tx.execute(sql`
+        update tier2.patient_invitation set status = 'revoked' where appointment_ref = ${appointmentId}
+      `),
+    );
+    const shown = await screenKeyForAppointment(ctx, appointmentId);
+    expect(shown.ok).toBe(true);
+    const live = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select phone, email from tier2.patient_invitation
+        where appointment_ref = ${appointmentId} and status = 'sent'
+      `)) as unknown as { phone: string | null; email: string | null }[],
+    );
+    // Nothing for the sender to deliver: it exists only for the code.
+    expect(live).toEqual([{ phone: null, email: null }]);
+  });
+
+  it("garbage is «Cod necunoscut»", async () => {
+    for (const text of ["", "hello", "https://example.com/f/abc", `${practiceId}.short`]) {
+      const r = await openSessionByScan({ deviceId, practiceId }, text);
+      expect(r.ok === false && r.error.message).toBe(SCAN_MESSAGES.unknown);
+    }
   });
 
   it("another practice cannot see the sessions", async () => {
