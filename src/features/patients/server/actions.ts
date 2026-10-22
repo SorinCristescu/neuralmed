@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { isValidCnp } from "@/lib/cnp";
 import { CONSENT_KINDS, type ConsentKind } from "@/features/patients/consent";
+import { CONSENT_TEMPLATES } from "@/features/onboarding/rules";
 import { canClinical } from "@/lib/auth/capabilities";
 import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
@@ -378,7 +379,49 @@ const grantSchema = z.object({
   patientId: z.uuid(),
   kind: z.enum(CONSENT_KINDS),
   formTemplateVersionId: z.uuid().nullable().optional(),
+  /** How the patient agreed: a signed sheet or out loud (0101). */
+  method: z.enum(["paper", "verbal"]).optional(),
 });
+
+// Art. 9(2)(a) for health data, Art. 6(1)(a) otherwise — as on the link (consent-record.ts).
+const legalBasisFor = (kind: string) => (kind === "gdpr_health_data" ? "art_9_2_a" : "art_6_1_a");
+
+/**
+ * The patient agreed at the cabinet: close the matching consent forms the
+ * cabinet was still waiting for, so readiness, the profile and the next
+ * invitation stop asking. completed_by stays 'patient' — the patient agreed,
+ * the cabinet recorded how (channel paper / verbal).
+ */
+async function closeConsentForms(
+  ctx: PracticeContext,
+  patientId: string,
+  kind: ConsentKind,
+  method: "paper" | "verbal" | "in_office",
+) {
+  const starterKey = CONSENT_TEMPLATES[kind];
+  if (!starterKey) return;
+  const templates = await db1
+    .select({ id: formTemplates.id })
+    .from(formTemplates)
+    .where(and(eq(formTemplates.practiceId, ctx.practiceId), eq(formTemplates.sourceStarterKey, starterKey)));
+  if (templates.length === 0) return;
+  const channel = method === "in_office" ? "paper" : method;
+  await runWithAuditedPracticeContext(
+    ctx,
+    { action: "form_assignment.write", patientId, resourceTable: "tier2.form_assignment" },
+    (tx) =>
+      tx.execute(sql`
+        update tier2.form_assignment
+        set status = 'completed', completed_at = now(), completed_by = 'patient',
+            channel = ${channel}, updated_at = now()
+        where patient_id = ${patientId}
+          and practice_id = ${ctx.practiceId}
+          and is_consent
+          and status in ('pending', 'in_progress')
+          and form_template_ref in (${sql.join(templates.map((t) => sql`${t.id}::uuid`), sql`, `)})
+      `),
+  );
+}
 
 export async function grantConsent(input: z.infer<typeof grantSchema>) {
   const parsed = grantSchema.safeParse(input);
@@ -388,6 +431,7 @@ export async function grantConsent(input: z.infer<typeof grantSchema>) {
 
   const { patientId, kind } = parsed.data;
   const versionId = parsed.data.formTemplateVersionId ?? null;
+  const method = parsed.data.method ?? "in_office";
 
   // The version id lands on a LEGAL record ("which text the patient agreed
   // to", FR-007) and Server Functions are directly POSTable — never trust
@@ -435,12 +479,17 @@ export async function grantConsent(input: z.infer<typeof grantSchema>) {
     const inserted = await runWithAuditedPracticeContext(ctx, audit, async (tx) => {
       const rows = (await tx.execute(sql`
         insert into tier2.consents
-          (patient_id, practice_id, kind, granted_at, method, form_template_version_id)
-        values (${patientId}, ${ctx.practiceId}, ${kind}, now(), 'in_office', ${versionId})
+          (patient_id, practice_id, kind, granted_at, method, form_template_version_id,
+           legal_basis, collected_by)
+        values (${patientId}, ${ctx.practiceId}, ${kind}, now(), ${method}, ${versionId},
+                ${legalBasisFor(kind)}, ${ctx.memberId || null})
         returning id
       `)) as unknown as { id: string }[];
       return rows[0];
     });
+    await closeConsentForms(ctx, patientId, kind, method).catch((err) =>
+      console.error("[consent] closing the consent forms failed:", err instanceof Error ? err.message : err),
+    );
     return { ok: true as const, data: { id: inserted.id, existing: false } };
   } catch (err) {
     const kind_ = classify(err);
@@ -462,6 +511,7 @@ export async function grantConsent(input: z.infer<typeof grantSchema>) {
         `)) as unknown as { id: string }[],
       );
       if (active.length > 0) {
+        await closeConsentForms(ctx, patientId, kind, method).catch(() => undefined);
         return { ok: true as const, data: { id: active[0].id, existing: true } };
       }
     }

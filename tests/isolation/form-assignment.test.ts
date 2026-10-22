@@ -14,7 +14,7 @@ import {
   resolveInvitation,
   submitViaLink,
 } from "@/features/onboarding/server/invitation";
-import { bookAppointmentForContext } from "@/features/schedule/server/appointments";
+import { bookAppointmentForContext, cancelAppointmentForContext } from "@/features/schedule/server/appointments";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedSystemContext, runWithPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
@@ -718,6 +718,31 @@ describe("W9 — form assignment", () => {
     expect(m.html).toContain('src="cid:formulare-qr"');
     expect(m.attachments?.[0]).toMatchObject({ filename: "formulare-qr.png", contentId: "formulare-qr" });
     expect(m.text).toContain("/f/");
+  });
+
+  it("cancelling the appointment stops its link; nothing is sent for it", async () => {
+    const { booked } = await bookWithInvitation("Cornel Anulat", "+40740333010", 21);
+    const cancelled = await cancelAppointmentForContext(ctx, { appointmentId: booked.appointmentId });
+    expect(cancelled.ok).toBe(true);
+    const [inv] = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select id, status from tier2.patient_invitation where appointment_ref = ${booked.appointmentId} limit 1
+      `)) as unknown as { id: string; status: string }[],
+    );
+    expect(inv.status).toBe("revoked");
+    const result = await sendInvitation({
+      practiceId,
+      invitationId: inv.id,
+      transports: {
+        whatsapp: async () => {
+          throw new Error("nothing may be sent for a cancelled appointment");
+        },
+        email: async () => {
+          throw new Error("nothing may be sent for a cancelled appointment");
+        },
+      },
+    });
+    expect(result.ok).toBe(false);
   });
 
   it("a failed send leaves the invitation unsent, not half-sent", async () => {

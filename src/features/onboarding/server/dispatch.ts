@@ -15,6 +15,7 @@ import { eq, inArray } from "drizzle-orm";
 import QRCode from "qrcode";
 
 import { FORM_QR_CID, formInvitationEmail, type InvitationForm } from "@/features/onboarding/email";
+import { revokeFormsForCancelled } from "@/features/onboarding/server/appointment-forms";
 
 // Delivering the invitation — the half 0069 never had.
 //
@@ -34,7 +35,7 @@ import { FORM_QR_CID, formInvitationEmail, type InvitationForm } from "@/feature
 
 export type DispatchOutcome =
   | { ok: true; channels: string[] }
-  | { ok: false; reason: "no_channel" | "no_token" | "not_sent" };
+  | { ok: false; reason: "no_channel" | "no_token" | "not_sent" | "cancelled" };
 
 function invitationUrl(token: string): string {
   const base = (process.env.APP_URL ?? "").replace(/\/$/, "");
@@ -162,7 +163,7 @@ export async function sendInvitation(input: {
     },
     async (tx) =>
       (await tx.execute(sql`
-        select phone, email, channels, expires_at
+        select phone, email, channels, expires_at, appointment_ref
         from tier2.patient_invitation
         where id = ${input.invitationId}
           and status in ('sent', 'opened')
@@ -173,9 +174,23 @@ export async function sendInvitation(input: {
         email: string | null;
         channels: string[];
         expires_at: string;
+        appointment_ref: string | null;
       }[],
   );
   if (!row) return { ok: false, reason: "no_channel" };
+  // Belt and braces: a cancellation revokes the link (appointment-forms.ts),
+  // but one cancelled before that existed must not be invited either.
+  if (row.appointment_ref) {
+    const [appt] = await db1
+      .select({ status: appointments.status })
+      .from(appointments)
+      .where(eq(appointments.id, row.appointment_ref))
+      .limit(1);
+    if (appt?.status === "cancelled") {
+      await revokeFormsForCancelled(input.practiceId, row.appointment_ref);
+      return { ok: false, reason: "cancelled" };
+    }
+  }
   if (!row.phone && !row.email) return { ok: false, reason: "no_channel" };
 
   const token = await issueLinkToken(input.practiceId, input.invitationId);

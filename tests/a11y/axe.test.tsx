@@ -312,14 +312,13 @@ describe("axe: W10 declaration review", () => {
     await expectNoViolations(empty.container);
   });
 
-  it("🔴 says an accepted proposal still needs applying by hand", async () => {
-    // Accepting records the DECISION; writing the payload straight into
-    // tier2.patients would bypass the CNP checksum and the phone normaliser.
-    // The physician must know the edit is still theirs to make.
+  it("🔴 says accepting writes the values into the record, after the record's own checks", async () => {
+    // Accepting APPLIES the proposal (Pas 4) through proposal-apply.ts; the
+    // physician must know a click changes the record.
     const { container } = render(
       <DeclarationReview proposals={proposals} declarations={[]} />,
     );
-    expect(container.textContent).toContain("modificarea se face apoi în fișă");
+    expect(container.textContent).toContain("trece datele în fișă, după aceleași verificări ca la editare");
   });
 
   it("labels an unconfirmed declaration with a glyph, not colour alone", async () => {

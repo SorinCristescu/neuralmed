@@ -3,6 +3,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 
 import type { PracticeContext } from "@/lib/auth/context";
+import { proposalChanges, type ProposalChanges } from "@/features/patients/proposal-apply";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
 
 // Staff review of what patients declared (W10 UI, plan phase C2).
@@ -68,17 +69,18 @@ export async function listPendingProposals(
   }));
 }
 
-export type ReviewOutcome = { ok: true } | { ok: false; error: string };
+export type ReviewOutcome = { ok: true; applied?: number } | { ok: false; error: string };
 
 /**
  * Accept or reject a proposal.
  *
- * ⚠️ ACCEPTING DOES NOT APPLY THE CHANGE. It records the decision; the
- * physician then makes the edit through the ordinary patient-record path,
- * which has its own validation (a CNP checksum, a phone normaliser). An
- * "accept" that wrote the payload straight into tier2.patients would let a
- * patient-supplied blob bypass every one of those — and identity is what the
- * whole record is keyed to.
+ * Accepting APPLIES it (Pas 4): before, it only recorded the decision and
+ * someone retyped the values. The values pass the record's own rules first
+ * (proposal-apply.ts); a value that fails refuses the whole proposal, so a
+ * half-applied identity never exists. Identity goes to tier2.patients, the
+ * family doctor to this practice's link, insurance as a NEW patient_insurance
+ * row (the table is history: what we were told and when), completed with the
+ * previous row's values the patient did not change.
  *
  * 🔴 A rejection MUST carry a reason (0070 CHECK). "Rejected" with no reason is
  * indistinguishable from "ignored" to the patient who asked.
@@ -92,30 +94,103 @@ export async function reviewProposalForContext(
     return { ok: false, error: "O respingere trebuie motivată." };
   }
 
-  const rows = await runWithAuditedPracticeContext(
-    ctx,
-    {
-      action: "patient_proposed_update.write",
-      resourceTable: "tier2.patient_proposed_update",
-      resourceId: input.proposalId,
-    },
-    async (tx) =>
-      (await tx.execute(sql`
-        update tier2.patient_proposed_update
-        set status = ${input.decision},
-            reviewed_by = ${ctx.memberId},
-            reviewed_at = now(),
-            review_note = ${note || null}
-        where id = ${input.proposalId}
-          and practice_id = ${ctx.practiceId}
-          and status = 'pending'
-        returning id
-      `)) as unknown as { id: string }[],
-  ).catch(() => []);
+  try {
+    return await runWithAuditedPracticeContext(
+      ctx,
+      {
+        action: "patient_proposed_update.write",
+        resourceTable: "tier2.patient_proposed_update",
+        resourceId: input.proposalId,
+      },
+      async (tx): Promise<ReviewOutcome> => {
+        let applied = 0;
+        const [proposal] = (await tx.execute(sql`
+          select patient_id, payload from tier2.patient_proposed_update
+          where id = ${input.proposalId} and practice_id = ${ctx.practiceId} and status = 'pending'
+          for update
+        `)) as unknown as { patient_id: string; payload: Record<string, unknown> }[];
+        if (!proposal) return { ok: false, error: "Propunerea nu mai este în așteptare." };
 
-  return (rows?.length ?? 0) > 0
-    ? { ok: true }
-    : { ok: false, error: "Propunerea nu mai este în așteptare." };
+        if (input.decision === "accepted") {
+          const changes = proposalChanges(proposal.payload ?? {});
+          if (changes.problems.length > 0) {
+            return { ok: false, error: `Nu se poate aplica: ${changes.problems.join(" ")}` };
+          }
+          applied = await applyChanges(tx, ctx, proposal.patient_id, changes);
+        }
+
+        await tx.execute(sql`
+          update tier2.patient_proposed_update
+          set status = ${input.decision},
+              reviewed_by = ${ctx.memberId},
+              reviewed_at = now(),
+              review_note = ${note || null}
+          where id = ${input.proposalId}
+        `);
+        return { ok: true, applied };
+      },
+    );
+  } catch (err) {
+    console.error("[declarations] review failed:", err instanceof Error ? err.message : err);
+    return { ok: false, error: "Propunerea nu a putut fi salvată. Încercați din nou." };
+  }
+}
+
+type Tx = Parameters<Parameters<typeof runWithAuditedPracticeContext>[2]>[0];
+
+/** Writes the changes; returns how many values reached the record. */
+async function applyChanges(tx: Tx, ctx: PracticeContext, patientId: string, changes: ProposalChanges): Promise<number> {
+  const id = changes.identity;
+  const columns: [string, string | undefined][] = [
+    ["sex", id.sex],
+    ["citizenship", id.citizenship],
+    ["id_doc_type", id.idDocType],
+    ["id_doc_number", id.idDocNumber],
+    ["address_line", id.addressLine],
+    ["address_city", id.addressCity],
+    ["address_county", id.addressCounty],
+  ];
+  const sets = columns.filter(([, v]) => v !== undefined).map(([c, v]) => sql`${sql.identifier(c)} = ${v}`);
+  if (sets.length > 0) {
+    await tx.execute(sql`update tier2.patients set ${sql.join(sets, sql`, `)} where id = ${patientId}`);
+  }
+  if (changes.familyDoctor) {
+    await tx.execute(sql`
+      update tier2.practice_patient set family_doctor = ${changes.familyDoctor}
+      where patient_id = ${patientId} and practice_id = ${ctx.practiceId}
+    `);
+  }
+  if (changes.insurance) {
+    const [prev] = (await tx.execute(sql`
+      select insured, house_code, category, exemption_basis,
+             to_char(valid_from, 'YYYY-MM-DD') as valid_from, to_char(valid_to, 'YYYY-MM-DD') as valid_to
+      from tier2.patient_insurance
+      where patient_id = ${patientId} and practice_id = ${ctx.practiceId}
+      order by recorded_at desc limit 1
+    `)) as unknown as {
+      insured: boolean;
+      house_code: string | null;
+      category: string | null;
+      exemption_basis: string | null;
+      valid_from: string | null;
+      valid_to: string | null;
+    }[];
+    const ins = changes.insurance;
+    const insured = ins.insured ?? prev?.insured ?? true;
+    // Not insured: the house, category and validity of a former insurance no longer describe the patient.
+    const keep = <T,>(next: T | undefined, old: T | null | undefined) => (insured ? (next ?? old ?? null) : null);
+    await tx.execute(sql`
+      insert into tier2.patient_insurance
+        (patient_id, practice_id, insured, house_code, category, exemption_basis,
+         valid_from, valid_to, recorded_by)
+      values (${patientId}, ${ctx.practiceId}, ${insured},
+              ${keep(ins.houseCode, prev?.house_code)}, ${keep(ins.category, prev?.category)},
+              ${keep(ins.exemptionBasis, prev?.exemption_basis)},
+              ${keep(ins.validFrom, prev?.valid_from)}::date, ${keep(ins.validTo, prev?.valid_to)}::date,
+              ${ctx.memberId || null})
+    `);
+  }
+  return sets.length + (changes.familyDoctor ? 1 : 0) + (changes.insurance ? Object.keys(changes.insurance).length : 0);
 }
 
 export type UnconfirmedDeclaration = {

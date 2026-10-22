@@ -27,7 +27,7 @@ export const PATIENT_TABS = {
   tratamente: "Tratamente",
   vizite: "Istoric vizite",
   documente: "Documente",
-  consimtaminte: "Consimțăminte",
+  consimtaminte: "Formulare și consimțăminte",
 } as const;
 
 export const REPORT_TABS = {

@@ -55,6 +55,11 @@ const FIELD_LABEL: Record<string, string> = {
   idDocType: "Tip act de identitate",
   idDocNumber: "Serie și număr act",
   address: "Adresă",
+  addressLine: "Adresă",
+  addressCity: "Localitate",
+  addressCounty: "Județ",
+  validFrom: "Asigurat de la",
+  validTo: "Asigurat până la",
   familyDoctor: "Medic de familie",
   insured: "Asigurat",
   houseCode: "Casa de asigurări",
@@ -147,9 +152,11 @@ export function DeclarationReview({
         return;
       }
       notify.success(
-        decision === "accepted"
-          ? "Propunerea a fost acceptată — aplicați modificarea în fișă."
-          : "Propunerea a fost respinsă.",
+        decision === "rejected"
+          ? "Propunerea a fost respinsă."
+          : "applied" in result && result.applied
+            ? "Datele au fost trecute în fișă."
+            : "Propunerea a fost acceptată. Modificarea se face în fișă.",
       );
       router.refresh();
     } finally {
@@ -220,13 +227,12 @@ export function DeclarationReview({
                     ))}
                   </dl>
                 </span>
-                {/* ⚠️ Accepting records the DECISION; the physician then makes
-                    the edit through the ordinary record path, which validates
-                    a CNP checksum and normalises a phone. Writing the payload
-                    straight in would bypass both. */}
+                {/* Accepting applies the values after the record's own checks
+                    (proposal-apply.ts); a value that fails refuses the whole
+                    proposal. Insurance becomes a new history row. */}
                 <p className="text-xs text-faint">
-                  Acceptarea consemnează decizia — modificarea se face apoi în
-                  fișă, cu validările obișnuite.
+                  „Acceptă” trece datele în fișă, după aceleași verificări ca la editare. Asigurarea se
+                  adaugă ca rând nou în istoric.
                 </p>
                 <NMInput
                   aria-label="Motivul deciziei"

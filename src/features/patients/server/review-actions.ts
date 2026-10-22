@@ -18,7 +18,7 @@ import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
 
 type ErrorCode = "FORBIDDEN" | "VALIDATION" | "GONE";
 export type ReviewActionResult =
-  | { ok: true }
+  | { ok: true; applied?: number }
   | { ok: false; error: { code: ErrorCode; message: string } };
 
 const fail = (code: ErrorCode, message: string): ReviewActionResult => ({
@@ -55,7 +55,7 @@ export async function reviewProposal(
   if (!ctx) return FORBIDDEN;
 
   const result = await reviewProposalForContext(ctx, parsed.data);
-  return result.ok ? { ok: true } : fail("GONE", result.error);
+  return result.ok ? { ok: true, applied: result.applied ?? 0 } : fail("GONE", result.error);
 }
 
 const confirmSchema = z.object({

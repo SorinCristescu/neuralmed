@@ -6,6 +6,7 @@ import { db1 } from "@/lib/db/tier1/client";
 import { appointments, members, visitTypes } from "@/lib/db/tier1/schema";
 import { upsertUserAccountForPatient } from "@/features/accounts/server/user-accounts";
 import { assignForAppointment } from "@/features/onboarding/server/assign";
+import { moveFormsDue, revokeFormsForCancelled } from "@/features/onboarding/server/appointment-forms";
 import { listSlots, type Slot } from "@/features/schedule/server/slots";
 import { pickPatientRecord } from "@/features/schedule/patientMatch";
 import { splitPatientName } from "@/lib/patient-name";
@@ -698,6 +699,7 @@ export async function rescheduleAppointmentForContext(
           eq(appointments.practiceId, ctx.practiceId),
         ),
       );
+    await moveFormsDue(ctx.practiceId, params.appointmentId, startsAt);
     return { ok: true };
   } catch (err) {
     if (isDoubleBooking(err)) {
@@ -742,6 +744,8 @@ export async function cancelAppointmentForContext(
         eq(appointments.practiceId, ctx.practiceId),
       ),
     );
+  // Its form link stops: no invitation for an appointment that will not happen.
+  await revokeFormsForCancelled(ctx.practiceId, params.appointmentId);
   return { ok: true };
 }
 

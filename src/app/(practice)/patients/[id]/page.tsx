@@ -6,6 +6,8 @@ import { and, asc, eq } from "drizzle-orm";
 
 import { AllergyBanner } from "@/components/features/patients/AllergyBanner";
 import { ConsentsCard } from "@/components/features/patients/ConsentDialog";
+import { PatientFormsCard } from "@/components/features/patients/PatientFormsCard";
+import { patientFormsForContext } from "@/features/onboarding/server/patient-forms";
 import { listAllergiesForPrescribing } from "@/features/patients/server/allergies";
 import {
   CumulativeRecordPanel,
@@ -174,12 +176,21 @@ export default async function PatientPage({
   // Panels are built here (server) and handed to the client tab shell, so the
   // clinical data never has to travel through a client component that would
   // not otherwise receive it.
+  // What the patient was asked to fill in, per appointment (Pas 4).
+  // Best-effort: the consents below must show even if this read fails.
+  const formRows = await patientFormsForContext(ctx, patient.id).catch((err) => {
+    console.error("[patient] forms read failed:", err instanceof Error ? err.message : err);
+    return [];
+  });
   const consentsPanel = (
-    <ConsentsCard
-      patientId={patient.id}
-      consents={consents}
-      templates={templates}
-    />
+    <div className="grid gap-8">
+      <PatientFormsCard patientId={patient.id} rows={formRows} />
+      <ConsentsCard
+        patientId={patient.id}
+        consents={consents}
+        templates={templates}
+      />
+    </div>
   );
 
   // Lab results (W2 + TASK-094): physician-only clinical content. A physician

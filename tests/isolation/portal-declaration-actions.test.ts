@@ -21,8 +21,7 @@ import {
 import type { PracticeContext } from "@/lib/auth/context";
 import {
   runWithPracticeContext,
-  type PatientPortalContext,
-} from "@/lib/db/session";
+  type PatientPortalContext, runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { members, practices } from "@/lib/db/tier1/schema";
 
@@ -225,6 +224,56 @@ describe("W10 UI — portal practice scoping and staff review", () => {
     expect(
       await listPendingProposals(ctxFor(practiceA, physicianId), patientId),
     ).toHaveLength(0);
+  });
+
+  it("accepting a questionnaire proposal writes identity and a new insurance row", async () => {
+    await proposeUpdate(portalCtx, {
+      practiceId: practiceA,
+      target: "demographics",
+      payload: {
+        source: "intake",
+        sex: "F",
+        addressLine: "Str. Exemplu 1",
+        addressCity: "Cluj-Napoca",
+        insurance: { insured: "da", category: "3", validTo: "2026-12-31" },
+      },
+    });
+    const pending = await listPendingProposals(ctxFor(practiceA, physicianId), patientId);
+    const proposal = pending.find((p) => (p.payload as { source?: string }).source === "intake")!;
+    const result = await reviewProposalForContext(ctxFor(practiceA, physicianId), {
+      proposalId: proposal.id,
+      decision: "accepted",
+    });
+    expect(result).toMatchObject({ ok: true, applied: 6 });
+
+    const [row] = await runWithAuditedSystemContext(
+      practiceA,
+      { action: "patient.read", resourceTable: "tier2.patients", patientId },
+      async (tx) =>
+        (await tx.execute(sql`
+          select p.sex, p.address_line, p.address_city,
+                 (select category from tier2.patient_insurance i
+                   where i.patient_id = p.id and i.practice_id = ${practiceA}
+                   order by recorded_at desc limit 1) as category
+          from tier2.patients p where p.id = ${patientId}
+        `)) as unknown as { sex: string; address_line: string; address_city: string; category: string }[],
+    );
+    expect(row).toEqual({ sex: "F", address_line: "Str. Exemplu 1", address_city: "Cluj-Napoca", category: "3" });
+  });
+
+  it("a proposal with an invalid value is refused whole", async () => {
+    await proposeUpdate(portalCtx, {
+      practiceId: practiceA,
+      target: "demographics",
+      payload: { source: "intake", sex: "X", addressCity: "Iași" },
+    });
+    const pending = await listPendingProposals(ctxFor(practiceA, physicianId), patientId);
+    const bad = pending.find((p) => (p.payload as { sex?: string }).sex === "X")!;
+    const result = await reviewProposalForContext(ctxFor(practiceA, physicianId), { proposalId: bad.id, decision: "accepted" });
+    expect(result.ok).toBe(false);
+    expect(await listPendingProposals(ctxFor(practiceA, physicianId), patientId)).toContainEqual(
+      expect.objectContaining({ id: bad.id }),
+    );
   });
 
   it("another practice cannot review this practice's proposals", async () => {

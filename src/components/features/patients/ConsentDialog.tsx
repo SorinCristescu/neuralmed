@@ -54,9 +54,17 @@ const TEMPLATE_HINTS: Record<ConsentKind, RegExp> = {
 
 const METHOD_LABELS: Record<string, string> = {
   in_office: "în cabinet",
+  paper: "semnat pe hârtie",
+  verbal: "verbal",
+  link: "prin link",
   portal: "portal",
   whatsapp: "WhatsApp",
 };
+
+const HOW: { value: "paper" | "verbal"; label: string }[] = [
+  { value: "paper", label: "Semnat pe hârtie" },
+  { value: "verbal", label: "Verbal" },
+];
 
 const NONE = "none";
 
@@ -79,6 +87,7 @@ function GrantDialog({
   // Mounted fresh per grant attempt (keyed by kind in ConsentsCard), so the
   // initial state is the suggestion — no sync effect needed.
   const [versionId, setVersionId] = React.useState(suggested);
+  const [method, setMethod] = React.useState<"paper" | "verbal">("paper");
   const [pending, setPending] = React.useState(false);
 
   async function handleGrant(e: React.FormEvent) {
@@ -90,6 +99,7 @@ function GrantDialog({
         patientId,
         kind,
         formTemplateVersionId: versionId === NONE ? null : versionId,
+        method,
       });
       if (!result.ok) {
         notify.error(result.error.message);
@@ -143,6 +153,31 @@ function GrantDialog({
               </p>
             ) : null}
           </div>
+          <fieldset className="grid gap-2">
+            <legend className="mb-1 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
+              Cum a fost obținut
+            </legend>
+            <div role="radiogroup" aria-label="Cum a fost obținut" className="inline-flex w-fit border border-border">
+              {HOW.map((h) => (
+                <button
+                  key={h.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={method === h.value}
+                  onClick={() => setMethod(h.value)}
+                  className={`px-3 py-2 font-mono text-xs uppercase tracking-[0.04em] ${
+                    method === h.value ? "bg-primary text-primary-foreground" : "bg-background"
+                  }`}
+                >
+                  {h.label}
+                </button>
+              ))}
+            </div>
+            <p className="font-mono text-[11px] text-faint">
+              Formularul de consimțământ pe care pacientul trebuia să-l completeze se închide; se păstrează cine a
+              înregistrat acordul și cum.
+            </p>
+          </fieldset>
           <NMDialogFooter>
             <NMButton type="submit" disabled={pending}>
               {pending ? "Se salvează…" : "Confirm — pacientul a fost de acord"}
