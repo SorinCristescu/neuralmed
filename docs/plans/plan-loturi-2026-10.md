@@ -122,6 +122,8 @@ Folosește Haiku 4.5 și urcă la Sonnet doar după 3 apeluri de tool-uri. Are 2
 **Teste:** de izolare, câte unul pe fiecare bug.
 
 ### 1.2 Schema unificată pacient ↔ programare (URGENT, mare)
+> **Decizii închise pe 23 oct.:** `docs/plans/schema-pacient-programare.md` (D1–D20), termenii în `GLOSSARY.md`, ADR 0001. Ele au prioritate față de textul de mai jos.
+
 Livrabil: `docs/plans/schema-pacient-programare.md`, cu diagrama cazurilor de utilizare și matricea de acces.
 
 **Cazuri acoperite:**
