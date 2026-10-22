@@ -219,6 +219,9 @@ export const formTemplates = tier1.table(
     // W8 (0068) — the fork's side of the lineage relationship.
     sourceStarterKey: text("source_starter_key"),
     sourceVersion: integer("source_version"),
+    // 0100: a copy the platform put there and keeps current (rollout.ts),
+    // until the cabinet publishes its own version.
+    managedByPlatform: boolean("managed_by_platform").notNull().default(false),
     // 🔴 The inherited core (spec §5.3): keys a fork may not remove or retype.
     // Derived at fork time by deriveLockedKeys, never hand-maintained.
     lockedFieldKeys: text("locked_field_keys").array().notNull().default(sql`'{}'`),
@@ -468,6 +471,8 @@ export const platformFormTemplates = tier1.table("platform_form_templates", {
   mandatedChange: boolean("mandated_change").notNull().default(false),
   changeNote: text("change_note"),
   active: boolean("active").notNull().default(true),
+  // 0100: every cabinet gets a published copy (rollout.ts).
+  appliesToAll: boolean("applies_to_all").notNull().default(false),
   ...timestamps,
 });
 

@@ -85,6 +85,12 @@ export default async function PlatformTemplatesPage() {
                               {t.specialty && ` · ${t.specialty}`}
                             </span>
                           </span>
+                          <span className="flex shrink-0 gap-1">
+                          {t.appliesToAll && (
+                            <span className="bg-primary-soft px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-foreground">
+                              Toate cabinetele
+                            </span>
+                          )}
                           <span
                             className={
                               t.active
@@ -93,6 +99,7 @@ export default async function PlatformTemplatesPage() {
                             }
                           >
                             {t.active ? "Publicat" : "Nepublicat"}
+                          </span>
                           </span>
                         </Link>
                       </li>

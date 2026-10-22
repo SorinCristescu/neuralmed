@@ -15,7 +15,9 @@ import {
   setPlatformTemplateActive,
   type PlatformTemplateRow,
 } from "@/features/platform/server/formTemplates";
+import { rolloutIfAppliesToAll, setAppliesToAll } from "@/features/platform/server/rollout";
 import { getPlatformContext } from "@/lib/auth/platform-context";
+import { logPlatformAction } from "@/lib/db/audit/log";
 
 // Platform-default template actions (W2). Reads for anyone with the
 // databases surface; WRITES are superAdmin-only — this is the content every
@@ -89,6 +91,9 @@ export async function saveDefaultTemplate(input: z.infer<typeof saveSchema>) {
           : ""),
     };
   }
+  await rolloutIfAppliesToAll({ id: result.id }).catch((err) =>
+    console.error("[rollout] after save:", err instanceof Error ? err.message : err),
+  );
   revalidatePath("/platform/databases");
   return { ok: true as const, id: result.id };
 }
@@ -106,6 +111,28 @@ export async function setDefaultTemplateActive(
   await setPlatformTemplateActive(parsed.data);
   revalidatePath("/platform/databases");
   return { ok: true as const };
+}
+
+const appliesSchema = z.object({ id: z.uuid(), appliesToAll: z.boolean() });
+
+/** «Activ în toate cabinetele»: on rolls the template out to every cabinet now. */
+export async function setDefaultTemplateAppliesToAll(input: z.infer<typeof appliesSchema>) {
+  const parsed = appliesSchema.safeParse(input);
+  if (!parsed.success) return { ok: false as const, message: "Date invalide." };
+  const ctx = await getPlatformContext();
+  if (!ctx?.isSuperAdmin) {
+    return { ok: false as const, message: "Doar superAdmin editează șabloanele implicite." };
+  }
+  const report = await setAppliesToAll(parsed.data);
+  await logPlatformAction({
+    actorClerkId: ctx.clerkUserId,
+    action: "form_template_rollout.write",
+    resourceType: "platform_form_template",
+    resourceId: parsed.data.id,
+  });
+  revalidatePath("/platform/templates");
+  revalidatePath("/platform/databases");
+  return { ok: true as const, report };
 }
 
 export async function importStarterTemplates() {
@@ -172,6 +199,10 @@ export async function publishPlatformDraftAction(
   }
   const result = await publishPlatformDraft(parsed.data);
   if (result.ok) {
+    // A template every cabinet gets follows its new version at once.
+    await rolloutIfAppliesToAll({ id: parsed.data.id }).catch((err) =>
+      console.error("[rollout] after publish:", err instanceof Error ? err.message : err),
+    );
     revalidatePath("/platform/templates");
     revalidatePath("/platform/databases");
   }

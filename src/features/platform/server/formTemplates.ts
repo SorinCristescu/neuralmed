@@ -28,6 +28,8 @@ export type PlatformTemplateRow = {
   /** tier1.specialty.code, or null for forms that belong to no specialty. */
   specialty: string | null;
   active: boolean;
+  /** 0100: every cabinet gets a published copy. */
+  appliesToAll: boolean;
   updatedAt: string;
 };
 
@@ -43,6 +45,7 @@ export async function listPlatformTemplates(): Promise<PlatformTemplateRow[]> {
     schema: r.schema,
     specialty: r.specialty,
     active: r.active,
+    appliesToAll: r.appliesToAll,
     updatedAt: r.updatedAt.toISOString(),
   }));
 }
@@ -286,6 +289,7 @@ export async function getPlatformTemplate(
     schema: row.schema,
     specialty: row.specialty,
     active: row.active,
+    appliesToAll: row.appliesToAll,
     updatedAt: row.updatedAt.toISOString(),
     version: row.version,
     workingSchema: row.draftSchema ?? row.schema,

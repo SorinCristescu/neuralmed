@@ -378,7 +378,9 @@ export async function publish(params: z.infer<typeof templateIdSchema>) {
         .where(eq(formTemplateVersions.id, draft.id));
       await tx
         .update(formTemplates)
-        .set({ currentVersion: draftVersion, status: "active" })
+        // The cabinet published its own version: from now on the platform
+        // only OFFERS its updates (rollout.ts), it no longer applies them.
+        .set({ currentVersion: draftVersion, status: "active", managedByPlatform: false })
         .where(eq(formTemplates.id, template.id));
 
       // Funnel event (TASK-081): forms are the extraction contract —

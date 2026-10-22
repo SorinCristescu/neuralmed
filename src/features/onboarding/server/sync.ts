@@ -46,6 +46,14 @@ export async function upsertPractice(params: {
   const created = rows[0] && Date.now() - rows[0].createdAt.getTime() < 30_000;
   if (created) {
     await emitPlatformEvent("cabinet.created", { id: rows[0].id });
+    // Platform templates marked «toate cabinetele» (consents, the standard
+    // questionnaire) are there from the first booking. Best-effort.
+    try {
+      const { rolloutAllInto } = await import("@/features/platform/server/rollout");
+      await rolloutAllInto(rows[0].id);
+    } catch (err) {
+      console.error("[sync] template rollout for a new cabinet failed:", err instanceof Error ? err.message : err);
+    }
     try {
       const { notifyPlatformStaff } = await import(
         "@/features/platform/server/staffNotify"

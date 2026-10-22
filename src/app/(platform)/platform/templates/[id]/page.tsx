@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { ReportBreadcrumbTrail } from "@/components/features/nav/breadcrumb-tabs";
+import { AppliesToAllToggle } from "@/components/features/platform/templates/AppliesToAllToggle";
 import { PlatformTemplateBuilder } from "@/components/features/platform/templates/PlatformTemplateBuilder";
 import { parseFormSchema, type FormSchema } from "@/features/forms/schema";
 import { getPlatformTemplate } from "@/features/platform/server/formTemplates";
@@ -31,7 +32,8 @@ export default async function PlatformTemplatePage({
   return (
     <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <ReportBreadcrumbTrail labels={[template.name]} />
-      <div className="flex min-h-0 flex-1 flex-col p-8 pb-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 p-8 pb-4">
+        <AppliesToAllToggle id={template.id} appliesToAll={template.appliesToAll} published={template.active} />
         <PlatformTemplateBuilder
           id={template.id}
           name={template.name}
