@@ -14,6 +14,7 @@ import {
   NMSelectValue,
 } from "@/components/nm/select";
 import { AssistantVoiceField } from "@/features/assistant/components/VoicePreference";
+import { announceAssistantConfig } from "@/features/assistant/config-events";
 import { notify } from "@/lib/toast";
 
 // Assistant setup (TASK-099, 🟣 one-time): name, voice, activation mode,
@@ -41,6 +42,7 @@ export function AssistantConfigForm({ initial }: { initial: AssistantConfig }) {
         if (res.ok) {
           notify.success("Setările asistentului au fost salvate.");
           setSaved(config);
+          announceAssistantConfig(res.config);
         }
         else notify.error(res.error);
       })

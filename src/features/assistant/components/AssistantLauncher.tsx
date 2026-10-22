@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 
 import { getMyAssistantConfig } from "@/features/assistant/server/configActions";
 import type { AssistantConfig } from "@/features/assistant/server/config";
+import { onAssistantConfig } from "@/features/assistant/config-events";
 import { AssistantPanel } from "@/features/assistant/components/AssistantPanel";
 import { AssistantWake } from "@/features/assistant/components/AssistantWake";
 import { Spotlight } from "@/features/assistant/components/Spotlight";
@@ -86,8 +87,11 @@ export function AssistantLauncher() {
     void getMyAssistantConfig()
       .then((c) => live && setConfig(c))
       .catch(() => undefined);
+    // A save in Setări renames the assistant here too, without a reload.
+    const off = onAssistantConfig((c) => live && setConfig(c));
     return () => {
       live = false;
+      off();
     };
   }, []);
 
