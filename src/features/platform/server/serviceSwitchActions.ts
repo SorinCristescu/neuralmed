@@ -79,8 +79,9 @@ export async function setDemoService(input: z.infer<typeof demoSchema>): Promise
   await logPlatformAction({
     actorClerkId: actor,
     action: `demo_${service}_service.write`,
-    resourceType: "platform_service_switch",
-    resourceId: "demo",
+    // audit.platform_log.resource_id is a UUID; the demo row has none, so the
+    // scope travels in the resource type instead.
+    resourceType: "platform_service_switch:demo",
   });
   revalidatePath("/platform/clients");
   return { ok: true };
