@@ -10,6 +10,7 @@ import { parseFormSchema, type FormSchema } from "@/features/forms/schema";
 import { buildFormValuesSchema } from "@/features/forms/values";
 import { persistSubmission } from "@/features/forms/server/submit";
 import { intakeUrl } from "@/features/intake/url";
+import { readConsentSigner } from "@/features/patients/server/messageSubject";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import {
@@ -187,7 +188,7 @@ export async function submitIntake(
     .set({ usedAt: new Date() })
     .where(eq(intakeTokens.token, token));
 
-  await closeMatchingAssignment(appt.practiceId, claimed.appointmentId, claimed.templateVersionId);
+  await closeMatchingAssignment(appt.practiceId, claimed.appointmentId, claimed.templateVersionId, appt.patientRef);
 
   return { ok: true };
 }
@@ -198,8 +199,15 @@ export async function submitIntake(
  * "de completat" and the invitation asks the patient a second time.
  * Best-effort: the answers are already stored.
  */
-async function closeMatchingAssignment(practiceId: string, appointmentId: string, templateVersionId: string) {
+async function closeMatchingAssignment(
+  practiceId: string,
+  appointmentId: string,
+  templateVersionId: string,
+  patientId: string | null,
+) {
   try {
+    // A minor's questionnaire is filled by the Aparținător (#46).
+    const completedBy = patientId ? (await readConsentSigner(practiceId, patientId)).signedBy : "patient";
     const [version] = await db1
       .select({ templateId: formTemplateVersions.templateId })
       .from(formTemplateVersions)
@@ -212,7 +220,7 @@ async function closeMatchingAssignment(practiceId: string, appointmentId: string
       (tx) =>
         tx.execute(sql`
           update tier2.form_assignment
-          set status = 'completed', completed_at = now(), completed_by = 'patient',
+          set status = 'completed', completed_at = now(), completed_by = ${completedBy},
               channel = 'link', updated_at = now()
           where appointment_ref = ${appointmentId}
             and form_template_ref = ${version.templateId}

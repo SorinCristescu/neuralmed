@@ -18,6 +18,7 @@ import {
 import { phoneSearchPrefixes } from "@/lib/phone";
 import { newPatientSchema, personFrom, type NewPatientInput } from "@/features/patients/newPatientSchema";
 import { registerPatient, type MatchedBy, type PatientCandidate } from "@/features/patients/server/identity";
+import { readConsentSigner } from "@/features/patients/server/messageSubject";
 
 // Patients server actions (TASK-032, PRD § API + FR-007). All tier2 access
 // goes through the audited session helper — RLS scopes rows to the
@@ -410,14 +411,15 @@ const legalBasisFor = (kind: string) => (kind === "gdpr_health_data" ? "art_9_2_
 /**
  * The patient agreed at the cabinet: close the matching consent forms the
  * cabinet was still waiting for, so readiness, the profile and the next
- * invitation stop asking. completed_by stays 'patient' — the patient agreed,
- * the cabinet recorded how (channel paper / verbal).
+ * invitation stop asking. completed_by is who agreed — the patient, or a
+ * minor's Aparținător (#46) — the cabinet recorded how (channel paper / verbal).
  */
 async function closeConsentForms(
   ctx: PracticeContext,
   patientId: string,
   kind: ConsentKind,
   method: "paper" | "verbal" | "in_office",
+  signedBy: "patient" | "guardian",
 ) {
   const starterKey = CONSENT_TEMPLATES[kind];
   if (!starterKey) return;
@@ -433,7 +435,7 @@ async function closeConsentForms(
     (tx) =>
       tx.execute(sql`
         update tier2.form_assignment
-        set status = 'completed', completed_at = now(), completed_by = 'patient',
+        set status = 'completed', completed_at = now(), completed_by = ${signedBy},
             channel = ${channel}, updated_at = now()
         where patient_id = ${patientId}
           and practice_id = ${ctx.practiceId}
@@ -496,19 +498,23 @@ export async function grantConsent(input: z.infer<typeof grantSchema>) {
     resourceTable: "tier2.consents",
   };
 
+  // Who signed (#46): a minor's Aparținător, in their name, or the patient.
+  const signer = await readConsentSigner(ctx.practiceId, patientId, ctx);
+  const guardian = signer.signedBy === "guardian" ? signer : null;
   try {
     const inserted = await runWithAuditedPracticeContext(ctx, audit, async (tx) => {
       const rows = (await tx.execute(sql`
         insert into tier2.consents
           (patient_id, practice_id, kind, granted_at, method, form_template_version_id,
-           legal_basis, collected_by)
+           legal_basis, collected_by, signed_by, signer_name, signer_relation)
         values (${patientId}, ${ctx.practiceId}, ${kind}, now(), ${method}, ${versionId},
-                ${legalBasisFor(kind)}, ${ctx.memberId || null})
+                ${legalBasisFor(kind)}, ${ctx.memberId || null},
+                ${signer.signedBy}, ${guardian?.name ?? null}, ${guardian?.relation ?? null})
         returning id
       `)) as unknown as { id: string }[];
       return rows[0];
     });
-    await closeConsentForms(ctx, patientId, kind, method).catch((err) =>
+    await closeConsentForms(ctx, patientId, kind, method, signer.signedBy).catch((err) =>
       console.error("[consent] closing the consent forms failed:", err instanceof Error ? err.message : err),
     );
     return { ok: true as const, data: { id: inserted.id, existing: false } };
@@ -532,7 +538,7 @@ export async function grantConsent(input: z.infer<typeof grantSchema>) {
         `)) as unknown as { id: string }[],
       );
       if (active.length > 0) {
-        await closeConsentForms(ctx, patientId, kind, method).catch(() => undefined);
+        await closeConsentForms(ctx, patientId, kind, method, signer.signedBy).catch(() => undefined);
         return { ok: true as const, data: { id: active[0].id, existing: true } };
       }
     }
