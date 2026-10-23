@@ -6,7 +6,7 @@ import {
   type OutboundTransport,
 } from "@/features/reception/server/messages";
 import { quickReplyPrompt } from "@/features/followup/server/quick-reply";
-import { toRoE164 } from "@/features/schedule/server/appointments";
+import { toE164 } from "@/lib/phone";
 import { parseFormSchema } from "@/features/forms/schema";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
@@ -130,7 +130,7 @@ export async function sendDueFollowups(
     const claimed = await claimDue(practice.id, nowIso);
     for (const f of claimed) {
       const stored = await patientPhone(practice.id, f.patient_id);
-      const phone = stored ? toRoE164(stored) : null;
+      const phone = stored ? toE164(stored) : null;
       if (!phone || !practice.receptionPhone) {
         console.warn(
           `[followups] ${f.id}: no deliverable phone — left sent (won't retry)`,

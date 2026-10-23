@@ -12,7 +12,7 @@ import {
   sendPracticeWhatsApp,
   type OutboundTransport,
 } from "@/features/reception/server/messages";
-import { toRoE164 } from "@/features/schedule/server/appointments";
+import { toE164 } from "@/lib/phone";
 import { parseFormSchema, type FormField } from "@/features/forms/schema";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
@@ -219,7 +219,7 @@ export async function generateAndDeliverSummary(
     .from(cabinetTelephony)
     .where(eq(cabinetTelephony.practiceId, practiceId))
     .limit(1);
-  const phone = note.phone ? toRoE164(note.phone) : null;
+  const phone = note.phone ? toE164(note.phone) : null;
   if (!practice?.receptionPhone || !phone) return { ok: true, delivered: false };
 
   const body =

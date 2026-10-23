@@ -18,7 +18,6 @@ import {
   cancelAppointmentForContext,
   confirmAppointmentForContext,
   listCalendarDataForContext,
-  normalizePhone,
   rescheduleAppointmentForContext,
 } from "@/features/schedule/server/appointments";
 
@@ -138,7 +137,7 @@ describe("schedule booking (patient resolution + provenance)", () => {
       }[];
       expect(rows).toHaveLength(1);
       expect(rows[0].full_name).toBe("Maria Nouă");
-      expect(rows[0].phone).toBe(normalizePhone(phone));
+      expect(rows[0].phone).toBe(phone);
       expect(rows[0].created_by_practice_id).toBe(practiceId);
     });
   });
@@ -377,10 +376,72 @@ describe("schedule booking (patient resolution + provenance)", () => {
     // Exactly one tier2 stub exists for that phone.
     await runWithPracticeContext(ctx, async (tx) => {
       const rows = (await tx.execute(sql`
-        select id from tier2.patients where phone = ${normalizePhone(phone)}
+        select id from tier2.patients where phone = ${phone}
       `)) as unknown as { id: string }[];
       expect(rows).toHaveLength(1);
     });
+  });
+
+  // Spec #1, D3: one phone format. Whatever spelling the front desk types,
+  // the record holds E.164, and every spelling finds the same patient.
+  it("stores a typed national number as E.164 and finds it under any spelling", async () => {
+    const { ctx, physicianId, visitTypeId } = await seedClinic();
+    const tail = String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
+    const e164 = `+407${tail}`;
+    const national = `07${tail.slice(0, 2)} ${tail.slice(2, 5)} ${tail.slice(5)}`;
+
+    const first = await bookAppointmentForContext(ctx, {
+      visitTypeId,
+      physicianId,
+      startsAt: new Date(Date.now() + 40 * 86_400_000),
+      patient: { name: "Dana Format", phone: national },
+      channel: "staff",
+    });
+    expect(first.ok).toBe(true);
+    const second = await bookAppointmentForContext(ctx, {
+      visitTypeId,
+      physicianId,
+      startsAt: new Date(Date.now() + 41 * 86_400_000),
+      patient: { name: "Dana Format", phone: `0040${national.slice(1)}` },
+      channel: "staff",
+    });
+    expect(second.ok).toBe(true);
+
+    await runWithPracticeContext(ctx, async (tx) => {
+      const rows = (await tx.execute(sql`
+        select phone from tier2.patients where phone like ${"%" + tail}
+      `)) as unknown as { phone: string }[];
+      expect(rows).toEqual([{ phone: e164 }]);
+    });
+  });
+
+  it("stores a landline as E.164 and refuses a number it cannot dial", async () => {
+    const { ctx, physicianId, visitTypeId } = await seedClinic();
+    const tail = String(Math.floor(Math.random() * 1e7)).padStart(7, "0");
+    const booked = await bookAppointmentForContext(ctx, {
+      visitTypeId,
+      physicianId,
+      startsAt: new Date(Date.now() + 42 * 86_400_000),
+      patient: { name: "Fix Bucuresti", phone: `021 ${tail}` },
+      channel: "staff",
+    });
+    expect(booked.ok).toBe(true);
+    await runWithPracticeContext(ctx, async (tx) => {
+      const rows = (await tx.execute(sql`
+        select phone from tier2.patients where full_name = 'Fix Bucuresti'
+      `)) as unknown as { phone: string }[];
+      expect(rows.map((r) => r.phone)).toEqual([`+4021${tail}`]);
+    });
+
+    const refused = await bookAppointmentForContext(ctx, {
+      visitTypeId,
+      physicianId,
+      startsAt: new Date(Date.now() + 43 * 86_400_000),
+      patient: { name: "Fara Prefix", phone: "4915112345678" },
+      channel: "staff",
+    });
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.error.code).toBe("VALIDATION");
   });
 
   it("rejects a physician from another practice and an unknown visit type", async () => {

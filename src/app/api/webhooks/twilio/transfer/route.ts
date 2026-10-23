@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { normalizePhone } from "@/features/schedule/server/appointments";
+import { canonicalPhone } from "@/lib/phone";
 import { clearPendingTransfer } from "@/features/voice/server/transfer";
 import { readTransferWebhook } from "@/features/voice/server/twilioWebhook";
 import { connectStreamTwiml, sayUnavailableTwiml, voiceStreamUrl } from "@/lib/messaging/voice";
@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
       streamUrl,
       practiceId,
       callSid: params.CallSid,
-      callerPhone: normalizePhone(params.From),
+      callerPhone: canonicalPhone(params.From),
       resume: true,
     }),
   );

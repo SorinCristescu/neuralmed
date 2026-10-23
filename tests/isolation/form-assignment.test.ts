@@ -511,6 +511,19 @@ describe("W9 — form assignment", () => {
     return values;
   }
 
+  // Spec #1, D3: a number typed in national form at the front desk reaches
+  // the invitation as E.164 — Twilio refuses anything else (21211).
+  it("the invitation carries the phone in E.164 when the desk typed 07…", async () => {
+    const { invitationId } = await bookWithInvitation("Nadia National", "0740 333 777", 45);
+    expect(invitationId).toBeTruthy();
+    const [row] = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select phone from tier2.patient_invitation where id = ${invitationId}
+      `)) as unknown as { phone: string | null }[],
+    );
+    expect(row.phone).toBe("+40740333777");
+  });
+
   it("a token opens the patient's own outstanding forms", async () => {
     const { token } = await bookWithInvitation("Elena Link", "+40740333001", 12);
     expect(token).toBeTruthy();

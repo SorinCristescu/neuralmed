@@ -10,7 +10,7 @@ import {
   sendFormsReminderEmail,
 } from "@/features/onboarding/server/dispatch";
 import type { sendViaResend } from "@/features/notifications/server/email";
-import { toRoE164 } from "@/features/schedule/server/appointments";
+import { toE164 } from "@/lib/phone";
 import { formatAppTime } from "@/lib/datetime";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
@@ -153,7 +153,7 @@ export async function sendDueReminders(
       // WhatsApp addressing needs E.164 — convert staff-typed national
       // numbers ("07…" → "+407…"); an unconvertible number can never
       // deliver, so it stays stamped (no point retrying) and is logged.
-      const phone = stored ? toRoE164(stored) : null;
+      const phone = stored ? toE164(stored) : null;
       if (!phone) {
         console.warn(
           `[reminders] appointment ${claimed.id}: no deliverable phone — skipped`,

@@ -17,6 +17,7 @@ import {
   runWithPracticeContext,
   type Tier2Tx,
 } from "@/lib/db/session";
+import { phoneSearchPrefixes, toE164 } from "@/lib/phone";
 
 // Patients server actions (TASK-032, PRD § API + FR-007). All tier2 access
 // goes through the audited session helper — RLS scopes rows to the
@@ -107,11 +108,18 @@ export async function listPatients(params: z.infer<typeof listSchema> = {}) {
       // derived from them), so matching it also matches "Ion Popescu" typed
       // whole. Phone stays a prefix match: substring matching a phone column
       // makes every 3-digit query return half the practice.
+      // A phone typed in any spelling ("0722…", "+40 722…") is searched under
+      // every spelling a record may hold (lib/phone).
+      const phonePrefixes = q ? (phoneSearchPrefixes(q) ?? [q]) : [];
+      const phoneMatch = sql.join(
+        phonePrefixes.map((p) => sql`phone like ${p.replace(/[\\%_]/g, (m) => "\\" + m) + "%"}`),
+        sql` or `,
+      );
       const filter = q
         ? sql`and (full_name ilike ${"%" + escaped + "%"}
                    or email ilike ${"%" + escaped + "%"}
                    or cnp like ${escaped + "%"}
-                   or phone like ${escaped + "%"})`
+                   or ${phoneMatch})`
         : sql``;
       // Count and page in the same transaction so the footer's total can
       // never disagree with the rows shown beside it.
@@ -315,7 +323,7 @@ const createSchema = z.object({
   phone: z
     .string()
     .trim()
-    .regex(/^\+?[0-9 ]{9,15}$/, "Telefon invalid (ex.: 0722 123 456)."),
+    .refine((v) => toE164(v) !== null, "Telefon invalid (ex.: 0722 123 456; din străinătate, cu prefixul țării)."),
   email: z.email("Adresă de email invalidă.").max(255),
   cnp: z.string().trim().regex(/^\d{13}$/, "CNP-ul are exact 13 cifre."),
   dateOfBirth: z.iso.date("Data nașterii este obligatorie."),
@@ -333,11 +341,10 @@ export async function createPatient(input: z.infer<typeof createSchema>) {
   if (!ctx) return FORBIDDEN;
 
   const { firstName, familyName, email, cnp, dateOfBirth } = parsed.data;
-  // Normalize to E.164 — phone_hash lookups (WhatsApp/voice, Phase 3)
-  // assume one canonical form. RO national 07xx… → +407xx…; 00-prefix → +.
-  let phone = parsed.data.phone.replace(/ /g, "");
-  if (phone.startsWith("00")) phone = "+" + phone.slice(2);
-  else if (/^0\d{9}$/.test(phone)) phone = "+4" + phone;
+  // The one E.164 spelling (lib/phone): phone_hash lookups on the voice and
+  // WhatsApp channels match only that. The schema already refused anything
+  // toE164 cannot read.
+  const phone = toE164(parsed.data.phone)!;
 
   if (!isValidCnp(cnp)) {
     return fail("VALIDATION", "CNP invalid (suma de control nu corespunde).");

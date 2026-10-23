@@ -19,7 +19,7 @@ import {
   triageMessage,
   triageSettingsFrom,
 } from "@/features/reception/triage";
-import { normalizePhone } from "@/features/schedule/server/appointments";
+import { canonicalPhone } from "@/lib/phone";
 import { createSystemTask } from "@/features/tasks/server/tasks";
 import { trackServer } from "@/lib/analytics-server";
 import { reportOps } from "@/lib/observability/alerts";
@@ -109,7 +109,7 @@ export async function POST(request: NextRequest) {
   // The receiving WhatsApp sender id → the cabinet that owns it. Resolves
   // only while AI reception is switched on (same reasoning as the voice
   // webhook). No ZRM gate here: WhatsApp carries no audio to ElevenLabs.
-  const sender = normalizePhone(To.slice("whatsapp:".length));
+  const sender = canonicalPhone(To.slice("whatsapp:".length));
   const cabinet =
     (await resolveCabinetByWhatsAppSender(sender)) ??
     (await resolveCabinetByNumber(sender));
@@ -144,7 +144,7 @@ export async function POST(request: NextRequest) {
   // SID-idempotent, so a retry can never double-record.
   const recorded = await recordInboundWhatsAppMessage({
     practiceId: practice.id,
-    patientPhone: normalizePhone(From.slice("whatsapp:".length)),
+    patientPhone: canonicalPhone(From.slice("whatsapp:".length)),
     body: Body,
     twilioSid: MessageSid,
     triage: triage.urgent
@@ -166,7 +166,7 @@ export async function POST(request: NextRequest) {
           detail: {
             conversationId: recorded.conversationId,
             matched: triage.matched,
-            patientPhone: normalizePhone(From.slice("whatsapp:".length)),
+            patientPhone: canonicalPhone(From.slice("whatsapp:".length)),
           },
         });
       } catch (err) {
@@ -195,7 +195,7 @@ export async function POST(request: NextRequest) {
   if (["stop", "oprire", "dezabonare", "unsubscribe"].includes(bodyNormalized)) {
     await setOptedOut(
       practice.id,
-      normalizePhone(From.slice("whatsapp:".length)),
+      canonicalPhone(From.slice("whatsapp:".length)),
       true,
     );
     return twiml(
@@ -206,7 +206,7 @@ export async function POST(request: NextRequest) {
   if (["start", "restart", "reactivare"].includes(bodyNormalized)) {
     await setOptedOut(
       practice.id,
-      normalizePhone(From.slice("whatsapp:".length)),
+      canonicalPhone(From.slice("whatsapp:".length)),
       false,
     );
     return twiml("Notificările au fost reactivate. Vă mulțumim!");
@@ -217,7 +217,7 @@ export async function POST(request: NextRequest) {
   const confirmed = await handleConfirmationReply({
     practiceId: practice.id,
     conversationId: recorded.conversationId,
-    patientPhone: normalizePhone(From.slice("whatsapp:".length)),
+    patientPhone: canonicalPhone(From.slice("whatsapp:".length)),
     body: Body,
   });
   if (confirmed !== null) {
@@ -235,8 +235,8 @@ export async function POST(request: NextRequest) {
   try {
     await flushQueuedOutbound({
       practiceId: practice.id,
-      fromNumber: normalizePhone(To.slice("whatsapp:".length)),
-      patientPhone: normalizePhone(From.slice("whatsapp:".length)),
+      fromNumber: canonicalPhone(To.slice("whatsapp:".length)),
+      patientPhone: canonicalPhone(From.slice("whatsapp:".length)),
     });
   } catch (err) {
     console.error(
@@ -252,7 +252,7 @@ export async function POST(request: NextRequest) {
   try {
     const followup = await bindFollowupResponse({
       practiceId: practice.id,
-      patientPhone: normalizePhone(From.slice("whatsapp:".length)),
+      patientPhone: canonicalPhone(From.slice("whatsapp:".length)),
       body: Body,
     });
     if (followup.matched) {
