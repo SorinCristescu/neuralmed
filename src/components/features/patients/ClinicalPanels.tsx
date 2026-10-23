@@ -3,20 +3,13 @@ import type { MedicalRecord } from "@/features/patients/server/medical-record";
 import type { PreVisitBrief } from "@/features/scribe/server/brief";
 import { formatAppTime } from "@/lib/datetime";
 import { IdentityInsuranceSection } from "./IdentityPanels";
-import { day, None, SectionTitle } from "./record-ui";
+import { day, EmptyState, None, SectionTitle } from "./record-ui";
 
 // Fișa medicală + Tratamente panels for the patient record. Both read the
 // SAME source as the pre-visit brief — the physician's own CONFIRMED notes —
 // so nothing here is a draft, an AI suggestion, or another physician's
 // content. Server components; no client JS.
 
-function EmptyState({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="border border-dashed border-border-muted p-8 text-center font-mono text-xs uppercase tracking-[0.04em] text-faint">
-      {children}
-    </p>
-  );
-}
 
 const ALLERGEN_TYPE_LABEL: Record<string, string> = {
   medication: "medicament",
@@ -68,7 +61,7 @@ export function CumulativeRecordPanel({
 }) {
   return (
     <div className="grid gap-6">
-      <IdentityInsuranceSection identity={record.identity} insurance={record.insurance} />
+      <IdentityInsuranceSection identity={record.identity} insurance={record.insurance} showExemption />
 
       <section className="grid gap-2">
         <SectionTitle>Alergii ({allergies.length})</SectionTitle>

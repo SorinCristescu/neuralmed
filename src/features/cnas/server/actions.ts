@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 
+import { isPhysician } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 
 import {
@@ -39,5 +40,9 @@ export async function checkReferral(input: z.infer<typeof referralSchema>) {
 
 export async function getCnasSubmission(submissionId: string) {
   if (!uuid.safeParse(submissionId).success) return null;
-  return getSubmissionForContext(await getPracticeContext(), submissionId);
+  // A CNAS submission carries the referral (clinical): physicians only,
+  // checked here and not left to RLS alone (spec #1, D19).
+  const ctx = await getPracticeContext();
+  if (!isPhysician(ctx)) return null;
+  return getSubmissionForContext(ctx, submissionId);
 }

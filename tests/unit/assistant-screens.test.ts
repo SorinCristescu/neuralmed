@@ -66,6 +66,8 @@ describe("resolveScreen", () => {
 
   it("opens a patient record for reception too (identity only; spec #1, D18)", () => {
     expect(resolveScreen(reception, "patient", { patientId: PATIENT }).ok).toBe(true);
+    // A consultation is Date clinice: never for reception.
+    expect(resolveScreen(reception, "visit", { visitId: PATIENT }).ok).toBe(false);
   });
 
   it("explains a refusal in Romanian for the model", () => {

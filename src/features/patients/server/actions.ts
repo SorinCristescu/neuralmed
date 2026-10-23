@@ -8,7 +8,7 @@ import { z } from "zod";
 import { isValidCnp } from "@/lib/cnp";
 import { CONSENT_KINDS, type ConsentKind } from "@/features/patients/consent";
 import { CONSENT_TEMPLATES } from "@/features/onboarding/rules";
-import { canClinical } from "@/lib/auth/capabilities";
+import { canClinical, canSchedule } from "@/lib/auth/capabilities";
 import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
 import { formTemplates, formTemplateVersions } from "@/lib/db/tier1/schema";
@@ -52,10 +52,12 @@ async function requirePatientAccess(): Promise<PracticeContext | null> {
   return canClinical(ctx) ? ctx : null;
 }
 
-// The list and Datele de identitate are open to every member of the cabinet
-// (spec #1, D18–D19); clinical reads keep requirePatientAccess.
-async function requireMember(): Promise<PracticeContext> {
-  return getPracticeContext();
+// The list and Datele de identitate are open to every working member (spec
+// #1, D18–D19: any role, or an admin); clinical reads keep
+// requirePatientAccess.
+async function requireIdentityAccess(): Promise<PracticeContext | null> {
+  const ctx = await getPracticeContext();
+  return canSchedule(ctx) ? ctx : null;
 }
 
 
@@ -93,7 +95,8 @@ export type PatientRow = {
 export async function listPatients(params: z.infer<typeof listSchema> = {}) {
   const parsed = listSchema.safeParse(params);
   if (!parsed.success) return fail("VALIDATION", "Parametri invalizi.");
-  const ctx = await requireMember();
+  const ctx = await requireIdentityAccess();
+  if (!ctx) return FORBIDDEN;
 
   const { q } = parsed.data;
   const pageSize = parsed.data.pageSize ?? PATIENTS_PAGE_SIZE;
@@ -203,7 +206,8 @@ export async function getPatient(params: { id: string }) {
   if (!z.uuid().safeParse(params.id).success) {
     return fail("VALIDATION", "Identificator invalid.");
   }
-  const ctx = await requireMember();
+  const ctx = await requireIdentityAccess();
+  if (!ctx) return FORBIDDEN;
   // Consents and the consultation timeline are part of the clinical side:
   // a member without a clinical role (Recepția, an admin without a role)
   // gets the identity only.

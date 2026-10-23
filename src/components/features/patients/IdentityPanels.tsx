@@ -1,9 +1,9 @@
 import { insuredCategoryLabel } from "@/features/forms/cnas-insured-categories";
-import type { MedicalRecord } from "@/features/patients/server/medical-record";
+import type { PatientIdentity } from "@/features/patients/server/medical-record";
 import type { PatientAppointment } from "@/features/schedule/server/appointments";
 import { formatAppTime } from "@/lib/datetime";
 import { STATUS_LABEL_RO } from "@/components/features/schedule/calendar/types";
-import { Datum, day, None, SectionTitle } from "./record-ui";
+import { Datum, day, EmptyState, SectionTitle, StatusPill } from "./record-ui";
 
 // The non-clinical side of the Fișa pacientului (spec #1, D19): Datele de
 // identitate and the patient's appointments. Every member of the cabinet sees
@@ -17,14 +17,15 @@ const SEX_LABEL: Record<string, string> = {
 const ID_DOC_LABEL: Record<string, string> = { CI: "CI", passport: "Pașaport", other: "Alt act" };
 
 /**
- * Date de identificare și asigurare. `insurance.exemptionBasis` is null for a
- * member without a clinical role (it can name a chronic illness); the row is
- * then left out rather than shown empty.
+ * Date de identificare și asigurare. `showExemption` is off for a member
+ * without a clinical role: the exemption basis can name a chronic illness,
+ * so the row is left out (and the server never read it).
  */
 export function IdentityInsuranceSection({
   identity,
   insurance,
-}: Pick<MedicalRecord, "identity" | "insurance">) {
+  showExemption,
+}: PatientIdentity & { showExemption: boolean }) {
   const idDoc =
     identity.idDocNumber &&
     `${ID_DOC_LABEL[identity.idDocType ?? ""] ?? identity.idDocType ?? ""} ${identity.idDocNumber}`.trim();
@@ -49,9 +50,7 @@ export function IdentityInsuranceSection({
         <Datum label="Asigurat" value={insurance ? (insurance.insured ? "Da" : "Nu") : null} />
         <Datum label="Casa de asigurări" value={insurance?.houseCode ?? null} />
         <Datum label="Categorie" value={insuredCategoryLabel(insurance?.category)} />
-        {insurance?.exemptionBasis !== null && insurance?.exemptionBasis !== undefined && (
-          <Datum label="Scutire" value={insurance.exemptionBasis} />
-        )}
+        {showExemption && <Datum label="Scutire" value={insurance?.exemptionBasis ?? null} />}
         <Datum label="Valabilitate" value={validity} />
         <div className="col-span-2 min-w-0 md:col-span-3">
           <Datum
@@ -72,7 +71,7 @@ export function IdentityInsuranceSection({
 /** The patient's appointments in this cabinet: when, with whom, for what, and how it ended. */
 export function PatientAppointmentsPanel({ appointments }: { appointments: PatientAppointment[] }) {
   if (appointments.length === 0) {
-    return <None>Nicio programare în acest cabinet.</None>;
+    return <EmptyState>Nicio programare în acest cabinet.</EmptyState>;
   }
   return (
     <section className="grid gap-2">
@@ -88,9 +87,7 @@ export function PatientAppointmentsPanel({ appointments }: { appointments: Patie
                 {a.physicianName} · {a.visitTypeName}
               </span>
             </span>
-            <span className="inline-block shrink-0 bg-surface-card px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
-              {STATUS_LABEL_RO[a.status] ?? a.status}
-            </span>
+            <StatusPill>{STATUS_LABEL_RO[a.status] ?? a.status}</StatusPill>
           </li>
         ))}
       </ul>

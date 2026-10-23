@@ -8,6 +8,7 @@ import { AllergyBanner } from "@/components/features/patients/AllergyBanner";
 import { ConsentsCard } from "@/components/features/patients/ConsentDialog";
 import { IdentityInsuranceSection, PatientAppointmentsPanel } from "@/components/features/patients/IdentityPanels";
 import { PatientFormsCard } from "@/components/features/patients/PatientFormsCard";
+import { SectionTitle, StatusPill } from "@/components/features/patients/record-ui";
 import { patientFormsForContext } from "@/features/onboarding/server/patient-forms";
 import { listAllergiesForPrescribing } from "@/features/patients/server/allergies";
 import {
@@ -206,14 +207,19 @@ export default async function PatientPage({
     </div>
   );
 
-  // Datele de identitate: inside Fișa medicală for a physician; a tab of
-  // their own for everyone else, without the exemption basis.
+  // A viewer without a clinical role (Recepția, an admin without a role) gets
+  // Datele de identitate (no exemption basis) and the appointments as tabs of
+  // their own; the clinical roles see the record as before (D20).
   // Best-effort like the other reads: a failure drops the tab, never the page.
-  const identityRead = isPhysicianView
+  const identityRead = clinicalView
     ? null
     : await getPatientIdentityForContext(ctx, patient.id).catch(() => null);
-  const identityPanel = identityRead ? <IdentityInsuranceSection {...identityRead} /> : null;
-  const patientAppointments = await listPatientAppointmentsForContext(ctx, patient.id).catch(() => null);
+  const identityPanel = identityRead ? (
+    <IdentityInsuranceSection {...identityRead} showExemption={false} />
+  ) : null;
+  const patientAppointments = clinicalView
+    ? null
+    : await listPatientAppointmentsForContext(ctx, patient.id).catch(() => null);
   const appointmentsPanel = patientAppointments ? (
     <PatientAppointmentsPanel appointments={patientAppointments} />
   ) : null;
@@ -276,9 +282,7 @@ export default async function PatientPage({
           unconfirmed in the meantime (§10.3). */}
       {(proposals.length > 0 || unconfirmed.length > 0) && (
         <section className="grid gap-2">
-          <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
-            De la pacient
-          </h2>
+          <SectionTitle>De la pacient</SectionTitle>
           <DeclarationReview
             proposals={proposals}
             declarations={unconfirmed}
@@ -289,9 +293,7 @@ export default async function PatientPage({
         <CumulativeRecordPanel record={medicalRecord} allergies={allergies} />
       )}
       <section className="grid gap-2">
-        <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
-          Diagnostice pe consultații
-        </h2>
+        <SectionTitle>Diagnostice pe consultații</SectionTitle>
         <MedicalRecordPanel brief={history.data} />
       </section>
     </div>
@@ -422,9 +424,7 @@ export default async function PatientPage({
                       {physicianName.get(v.physicianId) ?? "Medic"}
                     </span>
                   </span>
-                  <span className="inline-block shrink-0 bg-surface-card px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
-                    {VISIT_STATUS_LABELS[v.status] ?? v.status}
-                  </span>
+                  <StatusPill>{VISIT_STATUS_LABELS[v.status] ?? v.status}</StatusPill>
                 </>
               );
               // The visit surface is physician-scoped (getDraft checks
