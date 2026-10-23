@@ -92,3 +92,57 @@ describe("formInvitationEmail", () => {
     expect(m.html).toContain("Cabinet &quot;X&quot; &amp; &lt;b&gt;Y&lt;/b&gt;");
   });
 });
+
+// Minori și Aparținător (spec #1, D10): the e-mail greets the Aparținător,
+// names the child, and says why the Aparținător receives it.
+describe("formInvitationEmail for a minor", () => {
+  const minor = {
+    ...base,
+    practiceName: "Clinica Sănătatea",
+    patientName: "Elena Pop",
+    forChild: "Andrei",
+    appointmentAt: new Date("2026-10-28T08:30:00Z"),
+  };
+
+  it("names the child in the subject, the intro and the reminder", () => {
+    const m = formInvitationEmail(minor);
+    expect(m.subject).toBe(
+      "Clinica Sănătatea: formulare pentru Andrei de completat înainte de programarea din 28 octombrie",
+    );
+    expect(m.html).toContain("Bună ziua, Elena Pop");
+    expect(m.html).toContain(
+      "Clinica Sănătatea vă roagă să completați câteva formulare pentru Andrei înainte de programarea de miercuri, 28 octombrie, ora 10:30.",
+    );
+    const r = formInvitationEmail({ ...minor, variant: "reminder", forms: base.forms.slice(0, 2) });
+    expect(r.subject).toBe("Clinica Sănătatea: mai aveți 2 formulare pentru Andrei de completat înainte de 28 octombrie");
+    expect(r.text).toContain(
+      "Mai aveți 2 formulare pentru Andrei de completat înainte de programarea de miercuri, 28 octombrie, ora 10:30, la Clinica Sănătatea.",
+    );
+  });
+
+  it("tells the Aparținător why they receive it, in the footer and the plain text", () => {
+    const why = "Primiți acest e-mail ca aparținător al lui Andrei, care are o programare la Clinica Sănătatea.";
+    const m = formInvitationEmail(minor);
+    expect(m.html).toContain(why);
+    expect(m.text).toContain(why);
+    expect(m.html).not.toContain("pentru că aveți o programare");
+    expect(m.text).not.toContain("pentru că aveți o programare");
+    expect(formInvitationEmail(base).text).toContain("Primiți acest e-mail pentru că aveți o programare la Cabinet Cardio Vita.");
+  });
+
+  it("keeps the link and the brand images", () => {
+    const m = formInvitationEmail(minor);
+    expect(m.html).toMatch(/<a href="https:\/\/neuralmed\.io\/f\/p1\.abc"[^>]*>Completează formularele/);
+    expect(m.text).toContain(base.link);
+    expect(m.html).toContain('src="https://neuralmed.io/assets/email/mark@2x.png"');
+    expect(m.html).toContain('src="https://neuralmed.io/assets/email/wordmark-black@2x.png"');
+  });
+
+  it("escapes the child's and the Aparținător's names", () => {
+    const m = formInvitationEmail({ ...minor, forChild: "<b>Andrei</b>", patientName: 'Elena "Pop" & <i>' });
+    expect(m.html).not.toContain("<b>Andrei</b>");
+    expect(m.html).toContain("pentru &lt;b&gt;Andrei&lt;/b&gt;");
+    expect(m.html).toContain("aparținător al lui &lt;b&gt;Andrei&lt;/b&gt;");
+    expect(m.html).toContain("Elena &quot;Pop&quot; &amp; &lt;i&gt;");
+  });
+});
