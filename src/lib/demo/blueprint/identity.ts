@@ -66,6 +66,15 @@ export function demoPhone(slot: number, index: number): string {
   return `+40700${String(slot).padStart(3, "0")}${String(10 + index).padStart(3, "0")}`;
 }
 
+/**
+ * The one foreign number of a cabinet (a Romanian living abroad): +44 7700
+ * 900SSS, the UK range Ofcom keeps for fiction, so it is nobody's phone.
+ */
+export function foreignDemoPhone(slot: number): string {
+  if (slot < 0 || slot > MAX_DEMO_SLOT) throw new Error(`foreignDemoPhone: slot ${slot} out of range`);
+  return `+447700900${String(slot).padStart(3, "0")}`;
+}
+
 /** Diacritics folded, lower case: "Ștefănescu" → "stefanescu". */
 export function fold(s: string): string {
   return s

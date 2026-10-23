@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { isValidCnp } from "@/lib/cnp";
 import { blueprintIcd10Codes, buildBlueprint, SCRIBE_CASES, type Blueprint } from "@/lib/demo/blueprint";
 import { addDays, bucharestNow, instantOf, minutesOf, shiftText } from "@/lib/demo/blueprint/dates";
+import { refKey } from "@/lib/demo/blueprint/calendar";
 import { DEMO_ICD10 } from "@/lib/demo/blueprint/icd10";
 import { demoCnp, demoPhone } from "@/lib/demo/blueprint/identity";
 
@@ -47,11 +48,11 @@ describe("demo blueprint", () => {
     }
     // Every patient is in the calendar, nobody more than 3 times in the window.
     const inWindow = b.appointments.filter((a) => a.at.day >= b.previousWorkday);
-    const keys = new Set(b.appointments.map((a) => (a.patient.kind === "profile" ? a.patient.key : a.patient.index)));
+    const keys = new Set(b.appointments.flatMap((a) => (a.patient.kind === "profile" ? [a.patient.key] : [])));
     expect(keys.size).toBe(50);
     const perPatient = new Map<string, number>();
     for (const a of inWindow) {
-      const k = a.patient.kind === "profile" ? a.patient.key : String(a.patient.index);
+      const k = refKey(a.patient);
       perPatient.set(k, (perPatient.get(k) ?? 0) + 1);
     }
     expect(Math.max(...perPatient.values())).toBeLessThanOrEqual(3);
@@ -133,7 +134,7 @@ describe("demo blueprint", () => {
       // No patient twice on one day.
       const perDay = new Set<string>();
       for (const a of b.appointments) {
-        const who = a.patient.kind === "profile" ? a.patient.key : `a${a.patient.index}`;
+        const who = refKey(a.patient);
         const k = `${who}|${a.at.day}`;
         expect(perDay.has(k), `${label} ${k}`).toBe(false);
         perDay.add(k);

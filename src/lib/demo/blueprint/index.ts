@@ -27,7 +27,17 @@ import { bucharestNow, redater } from "@/lib/demo/blueprint/dates";
 import { FAMILY_PROFILES } from "@/lib/demo/blueprint/family";
 import { FAMILY_PROFILES_2 } from "@/lib/demo/blueprint/family-2";
 import { FAMILY_PROFILES_3 } from "@/lib/demo/blueprint/family-3";
+import { demoPhone, foreignDemoPhone } from "@/lib/demo/blueprint/identity";
 import { prng } from "@/lib/demo/blueprint/prng";
+import {
+  DIRECT_ARRIVAL,
+  SCENARIO_APPOINTMENTS,
+  SCENARIO_DUPLICATES,
+  SCENARIO_PATIENTS,
+  SHARED_DOCUMENTED_PHONES,
+  type ScenarioDuplicate,
+  type ScenarioPatient,
+} from "@/lib/demo/blueprint/scenarios";
 import type {
   AuthoredProfile,
   BlueprintPatient,
@@ -91,12 +101,21 @@ export const SCRIBE_CASES = [
 
 export type BlueprintAgendaPatient = Omit<AgendaPatient, "dob"> & { dob: number };
 
+/** A scenario patient (#19), re-dated: `dob` a day offset, null when not asked yet. */
+export type BlueprintScenarioPatient = Omit<ScenarioPatient, "dob"> & { index: number; dob: number | null };
+
+export type DemoProposal = (typeof PROPOSALS)[number];
+
 export type Blueprint = {
   todayDate: string;
   nowMinute: number;
   previousWorkday: number;
   patients: BlueprintPatient[];
   agenda: BlueprintAgendaPatient[];
+  /** Scenario patients (#19): identity only, after the documented ones. */
+  scenarios: BlueprintScenarioPatient[];
+  /** Posibil duplicat pairs between scenario patients. */
+  duplicates: ScenarioDuplicate[];
   visitTypes: DemoVisitType[];
   availability: ReturnType<typeof availability>;
   appointments: BlueprintAppointment[];
@@ -104,7 +123,7 @@ export type Blueprint = {
   drafts: DraftVisit[];
   conversations: DemoConversation[];
   tasks: DemoTask[];
-  proposals: typeof PROPOSALS;
+  proposals: DemoProposal[];
   intake: typeof INTAKE_ANSWERS;
   /** Draft invoices: the most recent confirmed consultations. */
   invoices: { appointmentRef: string }[];
@@ -201,6 +220,26 @@ export function buildBlueprint(today: Date): Blueprint {
     return { ...a, dob };
   });
 
+  // Scenario patients: after the documented and agenda ones, so those keep
+  // their phones and CNPs. A birth date taken by a documented patient moves
+  // a day, together for twins (one CNP scheme, see identity.ts).
+  const scenarioDob = new Map<string, number>();
+  const scenarios: BlueprintScenarioPatient[] = SCENARIO_PATIENTS.map((s, i) => {
+    let dob: number | null = null;
+    if (s.dob !== null) {
+      if (!scenarioDob.has(s.dob)) {
+        let d = r.day(s.dob);
+        while (dobs.has(d)) d += 1;
+        dobs.add(d);
+        scenarioDob.set(s.dob, d);
+      }
+      dob = scenarioDob.get(s.dob)!;
+    }
+    return { ...s, index: patients.length + agenda.length + i, dob };
+  });
+  const refOf = (key: string): PatientRef =>
+    scenarios.some((s) => s.key === key) ? { kind: "scenario", key } : { kind: "profile", key };
+
   const scribeKeys = new Set<string>(SCRIBE_CASES.map((s) => s.patientKey));
   const pastVisits = patients.flatMap((p) =>
     p.visits.map((v, i) => ({
@@ -244,6 +283,8 @@ export function buildBlueprint(today: Date): Blueprint {
       owner: fillPool("owner"),
       doctor: fillPool("doctor"),
     },
+    scenarioUpcoming: SCENARIO_APPOINTMENTS.map((s) => ({ ...s, patient: refOf(s.patientKey) })),
+    direct: { ...DIRECT_ARRIVAL, patient: refOf(DIRECT_ARRIVAL.patientKey) },
   });
 
   const latestVisits = pastVisits
@@ -261,6 +302,8 @@ export function buildBlueprint(today: Date): Blueprint {
     previousWorkday: calendar.previousWorkday,
     patients,
     agenda,
+    scenarios,
+    duplicates: SCENARIO_DUPLICATES,
     visitTypes: VISIT_TYPES,
     availability: availability(),
     appointments: calendar.appointments,
@@ -271,6 +314,30 @@ export function buildBlueprint(today: Date): Blueprint {
     intake: INTAKE_ANSWERS,
     invoices: latestVisits.map((v) => ({ appointmentRef: v.ref })),
   };
+}
+
+/**
+ * Every patient's phone in a cabinet's identity slot, by key (agenda: "a<i>").
+ * Null: «Fără telefon». A shared phone is the other patient's own number.
+ */
+export function patientPhones(b: Blueprint, slot: number): Map<string, string | null> {
+  const own = new Map<string, string>();
+  for (const p of b.patients) own.set(p.key, demoPhone(slot, p.index));
+  for (const a of b.agenda) own.set(`a${a.index}`, demoPhone(slot, a.index));
+  for (const s of b.scenarios) if (s.phone.kind === "own") own.set(s.key, demoPhone(slot, s.index));
+  const phones = new Map<string, string | null>(own);
+  for (const [key, withKey] of Object.entries(SHARED_DOCUMENTED_PHONES)) phones.set(key, own.get(withKey)!);
+  for (const s of b.scenarios) {
+    if (s.phone.kind === "shared") phones.set(s.key, own.get(s.phone.with)!);
+    if (s.phone.kind === "none") phones.set(s.key, null);
+    if (s.phone.kind === "foreign") phones.set(s.key, foreignDemoPhone(slot));
+  }
+  return phones;
+}
+
+/** The number the Recepția AI heard (a proposal with newPhone): nobody's yet. */
+export function newCallerPhone(b: Blueprint, slot: number): string {
+  return demoPhone(slot, b.patients.length + b.agenda.length + b.scenarios.length);
 }
 
 /** Every ICD-10 code the blueprint uses (tests: all must be in DEMO_ICD10). */
