@@ -20,7 +20,7 @@ vi.mock("@/lib/auth/context", async (orig) => ({
 const { createPatient, grantConsent } = await import("@/features/patients/server/actions");
 
 const phone = () => `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
-let reception: PracticeContext;
+let assistant: PracticeContext;
 
 beforeAll(async () => {
   const [p] = await db1
@@ -29,14 +29,15 @@ beforeAll(async () => {
     .returning({ id: practices.id });
   const [m] = await db1
     .insert(members)
-    .values({ practiceId: p.id, clerkUserId: `user_${randomUUID().slice(0, 12)}`, role: "receptionist", displayName: "Recepție" })
+    .values({ practiceId: p.id, clerkUserId: `user_${randomUUID().slice(0, 12)}`, role: "assistant", displayName: "Asistentă" })
     .returning({ id: members.id });
-  reception = { practiceId: p.id, memberId: m.id, isAdmin: false, clinicalRole: "receptionist" };
-  state.ctx = reception;
+  // Recording a consent is clinical work (requirePatientAccess): an assistant.
+  assistant = { practiceId: p.id, memberId: m.id, isAdmin: false, clinicalRole: "assistant" };
+  state.ctx = assistant;
 });
 
 async function signer(patientId: string) {
-  return runWithPracticeContext(reception, async (tx) =>
+  return runWithPracticeContext(assistant, async (tx) =>
     (await tx.execute(sql`
       select signed_by, signer_name, signer_relation from tier2.consents where patient_id = ${patientId}
     `)) as unknown as { signed_by: string; signer_name: string | null; signer_relation: string | null }[],
