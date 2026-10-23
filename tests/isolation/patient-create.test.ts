@@ -128,4 +128,39 @@ describe("«Pacient nou»", () => {
     const missing = await createPatient({ firstName: "Fara", familyName: "Nimic" });
     expect(!missing.ok && missing.error.code).toBe("VALIDATION");
   });
+
+  it("the same CNP may be a patient in another cabinet too (ADR 0001)", async () => {
+    const [p2] = await db1
+      .insert(practices)
+      .values({ clerkOrgId: `org_create2_${randomUUID().slice(0, 12)}`, name: "Alt Cabinet", specialty: "cardiologie" })
+      .returning({ id: practices.id });
+    const [m2] = await db1
+      .insert(members)
+      .values({ practiceId: p2.id, clerkUserId: `user_${randomUUID().slice(0, 12)}`, role: "receptionist", displayName: "Recepție 2" })
+      .returning({ id: members.id });
+    const cnp = "6051231234569";
+    state.ctx = reception;
+    expect((await createPatient({ firstName: "Sara", familyName: "Ene", phone: phone(), cnp })).ok).toBe(true);
+    state.ctx = { practiceId: p2.id, memberId: m2.id, isAdmin: false, clinicalRole: "receptionist" };
+    expect((await createPatient({ firstName: "Sara", familyName: "Ene", phone: phone(), cnp })).ok).toBe(true);
+    state.ctx = reception;
+  });
+
+  it("two people registering one CNP at once: one record, the other is told whose CNP it is", async () => {
+    const cnp = "1850704810012";
+    const [a, b] = await Promise.all([
+      createPatient({ firstName: "Radu", familyName: "Stoica", phone: phone(), cnp }),
+      createPatient({ firstName: "Radu", familyName: "Stoica", phone: phone(), cnp }),
+    ]);
+    const created = [a, b].filter((r) => r.ok);
+    const told = [a, b].filter((r) => !r.ok && r.error.code === "EXISTS");
+    expect(created).toHaveLength(1);
+    expect(told).toHaveLength(1);
+  });
+
+  it("a second phone-less patient with the very same name is a question, not a match", async () => {
+    expect((await createPatient({ firstName: "Vasile", familyName: "Lungu", noPhone: true })).ok).toBe(true);
+    const again = await createPatient({ firstName: "Vasile", familyName: "Lungu", noPhone: true });
+    expect(!again.ok && again.error.code).toBe("CONFIRM_PATIENT");
+  });
 });

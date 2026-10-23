@@ -7,7 +7,7 @@ import { appointments, members, visitTypes } from "@/lib/db/tier1/schema";
 import { assignForAppointment } from "@/features/onboarding/server/assign";
 import { moveFormsDue, revokeFormsForCancelled } from "@/features/onboarding/server/appointment-forms";
 import { listSlots, type Slot } from "@/features/schedule/server/slots";
-import type { MatchReason } from "@/features/patients/match";
+import { sameFullName, type MatchReason } from "@/features/patients/match";
 import {
   INVALID_PHONE,
   registerPatient,
@@ -392,7 +392,7 @@ export type BookingPatient =
 async function resolvePatient(
   ctx: PracticeContext,
   patient: BookingPatient,
-): Promise<{ id: string } | ScheduleFailure> {
+): Promise<{ id: string; notice?: string } | ScheduleFailure> {
   if ("patientId" in patient) {
     // Chosen from the cabinet's own list; RLS hides any other cabinet's.
     const [row] = await runWithAuditedPracticeContext(
@@ -450,7 +450,16 @@ async function resolvePatient(
           reason: result.reason,
         },
       };
-    default:
+    case "existing":
+      // The CNP decides (D2): the visit goes on the record that holds it,
+      // even under another typed name — and the person booking is told.
+      return result.matchedBy === "cnp" && !sameFullName(result.patient.fullName, patient.name)
+        ? {
+            id: result.id,
+            notice: `Programat pe fișa existentă a pacientului ${result.patient.fullName} (același CNP).`,
+          }
+        : { id: result.id };
+    case "created":
       return { id: result.id };
   }
 }
@@ -466,7 +475,7 @@ export async function bookAppointmentForContext(
     /** «Trimite formularele»: off, the forms are assigned but no invitation goes out. */
     sendForms?: boolean;
   },
-): Promise<{ ok: true; appointmentId: string } | ScheduleFailure> {
+): Promise<{ ok: true; appointmentId: string; notice?: string } | ScheduleFailure> {
   const startsAt = new Date(params.startsAt);
   if (Number.isNaN(startsAt.getTime())) {
     return failure("VALIDATION", "Data programării este invalidă.");
@@ -554,7 +563,7 @@ export async function bookAppointmentForContext(
       );
     });
 
-    return { ok: true, appointmentId: row.id };
+    return { ok: true, appointmentId: row.id, ...(resolved.notice ? { notice: resolved.notice } : {}) };
   } catch (err) {
     if (isDoubleBooking(err)) {
       return failure(

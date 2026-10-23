@@ -106,7 +106,7 @@ describe("booking dialog", () => {
     expect(await screen.findByText("E aceeași persoană?", {}, slow)).toBeTruthy();
     expect(screen.getByText("Pe acest număr există deja:")).toBeTruthy();
     expect(screen.getByText("Elena Pop")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Nu, pacient nou pe același număr" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nu, pacient nou" }));
     await waitFor(() => expect(bookAppointment).toHaveBeenCalledTimes(2), slow);
     expect(vi.mocked(bookAppointment).mock.calls[1][0]).toMatchObject({
       patient: { firstName: "Maria", familyName: "Pop", phone: "0722 111 222", confirmedNew: true },

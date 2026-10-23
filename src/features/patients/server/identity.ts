@@ -6,6 +6,7 @@ import { upsertUserAccountForPatient } from "@/features/accounts/server/user-acc
 import { decideMatch, type MatchReason, type MatchRow } from "@/features/patients/match";
 import type { PracticeContext } from "@/lib/auth/context";
 import { cnpFacts, isValidCnp } from "@/lib/cnp";
+import { uniqueViolation } from "@/lib/db/errors";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
 import { splitPatientName } from "@/lib/patient-name";
 import { phoneSearchPrefixes, phoneVariants, toE164 } from "@/lib/phone";
@@ -38,13 +39,22 @@ export type NewPerson = {
   guardian?: { name: string | null; relation: string; phone: string } | null;
 };
 
+/** How an existing patient was recognised. */
+export type MatchedBy = "cnp" | "phone-and-name";
+
 export type RegisterResult =
   | { kind: "created"; id: string }
   /** Already a patient of the cabinet: found by the CNP, or by phone and name. */
-  | { kind: "existing"; id: string; matchedBy: "cnp" | "phone-and-name"; patient: PatientCandidate }
+  | { kind: "existing"; id: string; matchedBy: MatchedBy; patient: PatientCandidate }
   /** whenUnsure "ask": a person must choose among these, or confirm a new one. */
   | { kind: "ask"; reason: MatchReason; message: string; candidates: PatientCandidate[] }
   | { kind: "invalid"; message: string };
+
+const ASK_MESSAGE: Record<MatchReason, string> = {
+  "same-phone": "Pe acest număr există deja:",
+  ambiguous: "Mai mulți pacienți au acest nume pe acest număr:",
+  "same-name": "Există deja un pacient fără telefon cu acest nume:",
+};
 
 export const INVALID_PHONE =
   "Număr de telefon invalid. Un număr din străinătate se scrie cu prefixul țării (ex.: +49…).";
@@ -109,7 +119,7 @@ export async function searchPatients(
  * Find or create the patient for a person entering now, by Potrivirea
  * pacientului. whenUnsure: "ask" (a person is there to choose) returns the
  * candidates; "create" (the AI) makes a new record. confirmedNew: the person
- * already said "Nu, pacient nou pe același număr".
+ * already said «Nu, pacient nou».
  */
 export async function registerPatient(
   ctx: PracticeContext,
@@ -118,6 +128,10 @@ export async function registerPatient(
 ): Promise<RegisterResult> {
   const name = person.name.trim();
   if (!name) return { kind: "invalid", message: "Numele pacientului este obligatoriu." };
+  // «Fără telefon» is a person's call (D9): the AI always has the caller's number.
+  if (person.phone === null && opts.whenUnsure === "create") {
+    return { kind: "invalid", message: "Telefonul pacientului lipsește." };
+  }
   const phone = person.phone === null ? null : toE164(person.phone);
   if (person.phone !== null && !phone) return { kind: "invalid", message: INVALID_PHONE };
   const cnp = person.cnp?.trim() || null;
@@ -126,88 +140,109 @@ export async function registerPatient(
   const fromCnp = cnp ? cnpFacts(cnp) : null;
   const dateOfBirth = person.dateOfBirth || fromCnp?.dateOfBirth || null;
   const variants = phone ? phoneVariants(phone) : [];
+  // Without a phone, the "same contact" is another phone-less record with
+  // the very same name: never a sure match (a name alone never decides),
+  // always a question.
   const onPhone = variants.length
     ? sql`phone in (${sql.join(variants.map((v) => sql`${v}`), sql`, `)})`
-    : sql`false`;
+    : sql`(phone is null and lower(full_name) = lower(${name}))`;
 
   const id = crypto.randomUUID();
-  const outcome = await runWithAuditedPracticeContext(
-    ctx,
-    { action: "patient.write", resourceTable: "tier2.patients", patientId: id },
-    async (tx): Promise<RegisterResult> => {
-      // Serialises concurrent registrations on one number: the second waits,
-      // then sees the first one's record (READ COMMITTED, fresh snapshot).
-      const lockKey = phone ?? cnp ?? name.toLowerCase();
-      await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtext(${`${ctx.practiceId}:${lockKey}`}))`,
-      );
-      const rows = (await tx.execute(sql`
-        select id, full_name, phone, cnp, date_of_birth::text as date_of_birth,
-               ${onPhone} as "onPhone"
-        from tier2.patients
-        where ${onPhone}
-           ${cnp ? sql`or cnp = ${cnp}` : sql``}
-        order by created_at
-      `)) as unknown as (MatchRow & { phone: string | null; date_of_birth: string | null })[];
-
-      const decision = decideMatch(rows, { fullName: name, cnp, dateOfBirth });
-      if (decision.kind === "sure") {
-        if (dateOfBirth) {
-          await tx.execute(sql`
-            update tier2.patients set date_of_birth = ${dateOfBirth}::date
-            where id = ${decision.id} and date_of_birth is null
-          `);
+  let outcome: RegisterResult;
+  try {
+    outcome = await runWithAuditedPracticeContext(
+      ctx,
+      { action: "patient.write", resourceTable: "tier2.patients", patientId: id },
+      async (tx): Promise<RegisterResult> => {
+        // Serialises concurrent registrations of one number and of one CNP:
+        // the second waits, then sees the first one's record (READ COMMITTED,
+        // fresh snapshot). Keys in a fixed order, so two writers never deadlock.
+        const keys = [phone ?? `name:${name.toLowerCase()}`, cnp ? `cnp:${cnp}` : null]
+          .filter((k): k is string => k !== null)
+          .sort();
+        for (const key of keys) {
+          await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${ctx.practiceId}:${key}`}))`);
         }
-        const found = rows.find((r) => r.id === decision.id)!;
-        return {
-          kind: "existing",
-          id: decision.id,
-          matchedBy: cnp && found.cnp === cnp ? "cnp" : "phone-and-name",
-          patient: toCandidate(found),
-        };
-      }
-      if (decision.kind === "candidates" && !opts.confirmedNew && opts.whenUnsure === "ask") {
-        const byId = new Map(rows.map((r) => [r.id, r]));
-        return {
-          kind: "ask",
-          reason: decision.reason,
-          message:
-            decision.reason === "same-phone"
-              ? "Pe acest număr există deja:"
-              : "Mai mulți pacienți au acest nume pe acest număr:",
-          candidates: decision.ids.map((i) => toCandidate(byId.get(i)!)),
-        };
-      }
-      // A new patient. (#12 adds the Posibil duplicat flag when this follows
-      // an unsure match.) App-generated id and no RETURNING: under FORCE RLS
-      // the SELECT policy cannot see the row inside its own statement.
-      const parts =
-        person.firstName?.trim()
-          ? { firstName: person.firstName.trim(), familyName: person.familyName?.trim() || null }
-          : splitPatientName(name);
-      const fullName = [parts.firstName, parts.familyName].filter(Boolean).join(" ");
-      const guardian = person.guardian ?? null;
-      // A checked CNP is marked valid: the unique index (0105) applies to
-      // valid CNPs, per cabinet (ADR 0001).
-      await tx.execute(sql`
-        insert into tier2.patients
-          (id, first_name, family_name, full_name, phone, email, cnp, cnp_valid, sex,
-           created_by_practice_id, date_of_birth, legal_guardian)
-        values (${id}, ${parts.firstName}, ${parts.familyName}, ${fullName}, ${phone},
-                ${person.email?.trim() || null}, ${cnp}, ${cnp ? true : null},
-                ${fromCnp?.sex ?? null}, ${ctx.practiceId},
-                ${dateOfBirth}::date, ${guardian ? JSON.stringify(guardian) : null}::jsonb)
-      `);
-      // The patient belongs to this cabinet (ADR 0001): the explicit link
-      // carries what a cabinet keeps about its patient (family doctor, …).
-      await tx.execute(sql`
-        insert into tier2.practice_patient (practice_id, patient_id)
-        values (${ctx.practiceId}, ${id})
-        on conflict do nothing
-      `);
-      return { kind: "created", id };
-    },
-  );
+        const rows = (await tx.execute(sql`
+          select id, full_name, phone, cnp, date_of_birth::text as date_of_birth,
+                 ${onPhone} as "onPhone"
+          from tier2.patients
+          where ${onPhone}
+             ${cnp ? sql`or cnp = ${cnp}` : sql``}
+          order by created_at
+        `)) as unknown as (MatchRow & { phone: string | null; date_of_birth: string | null })[];
+
+        let decision = decideMatch(rows, { fullName: name, cnp, dateOfBirth });
+        // No phone: a same-named phone-less record is only a candidate.
+        if (!phone && decision.kind === "sure") {
+          const sureId = decision.id;
+          if (!(cnp && rows.find((r) => r.id === sureId)?.cnp === cnp)) {
+            decision = { kind: "candidates", reason: "same-name", ids: [sureId] };
+          }
+        }
+        if (decision.kind === "sure") {
+          if (dateOfBirth) {
+            await tx.execute(sql`
+              update tier2.patients set date_of_birth = ${dateOfBirth}::date
+              where id = ${decision.id} and date_of_birth is null
+            `);
+          }
+          const found = rows.find((r) => r.id === decision.id)!;
+          return {
+            kind: "existing",
+            id: decision.id,
+            matchedBy: cnp && found.cnp === cnp ? "cnp" : "phone-and-name",
+            patient: toCandidate(found),
+          };
+        }
+        if (decision.kind === "candidates" && !opts.confirmedNew && opts.whenUnsure === "ask") {
+          const byId = new Map(rows.map((r) => [r.id, r]));
+          return {
+            kind: "ask",
+            reason: decision.reason,
+            message: ASK_MESSAGE[decision.reason],
+            candidates: decision.ids.map((i) => toCandidate(byId.get(i)!)),
+          };
+        }
+        // A new patient. (#12 adds the Posibil duplicat flag when this follows
+        // an unsure match.) App-generated id and no RETURNING: under FORCE RLS
+        // the SELECT policy cannot see the row inside its own statement.
+        const parts =
+          person.firstName?.trim()
+            ? { firstName: person.firstName.trim(), familyName: person.familyName?.trim() || null }
+            : splitPatientName(name);
+        const fullName = [parts.firstName, parts.familyName].filter(Boolean).join(" ");
+        const guardian = person.guardian ?? null;
+        // A checked CNP is marked valid: the unique index (0105) applies to
+        // valid CNPs, per cabinet (ADR 0001).
+        await tx.execute(sql`
+          insert into tier2.patients
+            (id, first_name, family_name, full_name, phone, email, cnp, cnp_valid, sex,
+             created_by_practice_id, date_of_birth, legal_guardian)
+          values (${id}, ${parts.firstName}, ${parts.familyName}, ${fullName}, ${phone},
+                  ${person.email?.trim() || null}, ${cnp}, ${cnp ? true : null},
+                  ${fromCnp?.sex ?? null}, ${ctx.practiceId},
+                  ${dateOfBirth}::date, ${guardian ? JSON.stringify(guardian) : null}::jsonb)
+        `);
+        // The patient belongs to this cabinet (ADR 0001): the explicit link
+        // carries what a cabinet keeps about its patient (family doctor, …).
+        await tx.execute(sql`
+          insert into tier2.practice_patient (practice_id, patient_id)
+          values (${ctx.practiceId}, ${id})
+          on conflict do nothing
+        `);
+        return { kind: "created", id };
+      },
+    );
+  } catch (err) {
+    // Two people registering one CNP at the same moment from different
+    // phones: the per-cabinet index (0105) stops the second, who is told
+    // whose CNP it is — not a server error.
+    if (!cnp || !uniqueViolation(err)?.constraint.includes("cnp")) throw err;
+    const holder = await findByCnp(ctx, cnp);
+    if (!holder) throw err;
+    return { kind: "existing", id: holder.id, matchedBy: "cnp", patient: holder };
+  }
 
   if (outcome.kind === "created") {
     // The person's platform-visible account (tier1, separate connection).
@@ -224,6 +259,20 @@ export async function registerPatient(
     }
   }
   return outcome;
+}
+
+async function findByCnp(ctx: PracticeContext, cnp: string): Promise<PatientCandidate | null> {
+  const [row] = await runWithAuditedPracticeContext(
+    ctx,
+    { action: "patient.read", resourceTable: "tier2.patients" },
+    async (tx) =>
+      (await tx.execute(sql`
+        select id, full_name, phone, date_of_birth::text as date_of_birth
+        from tier2.patients where cnp = ${cnp}
+        limit 1
+      `)) as unknown as { id: string; full_name: string; phone: string | null; date_of_birth: string | null }[],
+  );
+  return row ? toCandidate(row) : null;
 }
 
 function toCandidate(r: {

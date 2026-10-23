@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { Input } from "@/components/ui/input";
+import { NMField, NMInput } from "@/components/nm/input";
 import { cnpFacts } from "@/lib/cnp";
 
 // The one «Pacient nou» form (spec #1, D5): Câmpurile minime — first name,
@@ -58,13 +58,17 @@ export function NewPatientFields({
 }) {
   const set = (key: Exclude<keyof NewPatientValues, "noPhone">) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const next = { ...value, [key]: e.target.value };
-    // A valid CNP fills the birth date when it is still empty (D5).
-    if (key === "cnp" && !value.dateOfBirth) {
+    // The CNP fills the birth date (D5) while that date is still the CNP's
+    // own — empty, or what the previous CNP gave — so correcting a CNP
+    // corrects the date, and a date typed by hand stays.
+    if (key === "cnp") {
+      const before = cnpFacts(value.cnp.trim())?.dateOfBirth ?? "";
       const facts = cnpFacts(e.target.value.trim());
-      if (facts) next.dateOfBirth = facts.dateOfBirth;
+      if (!value.dateOfBirth || value.dateOfBirth === before) next.dateOfBirth = facts?.dateOfBirth ?? "";
     }
     onChange(next);
   };
+  const sex = cnpFacts(value.cnp.trim())?.sex;
   const id = (name: string) => `${idPrefix}-${name}`;
 
   return (
@@ -105,7 +109,15 @@ export function NewPatientFields({
       </p>
       <Field id={id("email")} label="Email" value={value.email} onChange={set("email")} type="email" />
       <div className="grid grid-cols-2 gap-3">
-        <Field id={id("cnp")} label="CNP" value={value.cnp} onChange={set("cnp")} inputMode="numeric" maxLength={13} />
+        <Field
+          id={id("cnp")}
+          label="CNP"
+          value={value.cnp}
+          onChange={set("cnp")}
+          inputMode="numeric"
+          maxLength={13}
+          hint={sex ? `Sex din CNP: ${sex === "F" ? "feminin" : "masculin"}` : undefined}
+        />
         <Field id={id("dob")} label="Data nașterii" value={value.dateOfBirth} onChange={set("dateOfBirth")} type="date" />
       </div>
     </div>
@@ -115,14 +127,12 @@ export function NewPatientFields({
 function Field({
   id,
   label,
+  hint,
   ...input
-}: { id: string; label: string } & React.ComponentProps<typeof Input>) {
+}: { id: string; label: string; hint?: string } & React.ComponentProps<typeof NMInput>) {
   return (
-    <div className="grid gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-      </label>
-      <Input id={id} autoComplete="off" {...input} />
-    </div>
+    <NMField label={label} htmlFor={id} hint={hint}>
+      <NMInput id={id} autoComplete="off" {...input} />
+    </NMField>
   );
 }

@@ -36,13 +36,18 @@ export function cnpFacts(
   const yy = Number(cnp.slice(1, 3));
   const mm = cnp.slice(3, 5);
   const dd = cnp.slice(5, 7);
-  const century =
-    s === 1 || s === 2 ? 1900 :
-    s === 3 || s === 4 ? 1800 :
-    s === 5 || s === 6 ? 2000 :
-    yy <= today.getFullYear() % 100 ? 2000 : 1900;
-  const dateOfBirth = `${century + yy}-${mm}-${dd}`;
-  const date = new Date(`${dateOfBirth}T00:00:00Z`);
-  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== dateOfBirth) return null;
+  const real = (century: number) => {
+    const iso = `${century + yy}-${mm}-${dd}`;
+    const date = new Date(`${iso}T00:00:00Z`);
+    return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== iso ? null : { iso, date };
+  };
+  const fixed = s === 1 || s === 2 ? 1900 : s === 3 || s === 4 ? 1800 : s === 5 || s === 6 ? 2000 : null;
+  // 7/8/9: the 2000s unless that date is still to come, then the 1900s.
+  const born = fixed !== null ? real(fixed) : (() => {
+    const recent = real(2000);
+    return recent && recent.date <= today ? recent : real(1900);
+  })();
+  if (!born) return null;
+  const dateOfBirth = born.iso;
   return { dateOfBirth, sex: s === 9 ? null : s % 2 === 1 ? "M" : "F" };
 }

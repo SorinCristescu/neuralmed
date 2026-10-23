@@ -293,7 +293,7 @@ describe("seedDemoCabinet", () => {
 
   it("falls through to the next free identity slot when its own is taken", async () => {
     // Backdated: its rank (slot) is 0, which the first cabinet already holds
-    // on the same week — the CNP unique index refuses, the seeder retries.
+    // — the slot table (0106) hands it the next free one.
     const cab = await createCabinet(new Date("2000-01-01T00:00:00Z"));
     await seedDemoCabinet({ ...cab, today: FIXED_TODAY });
     const c: Cabinet = { ...cab, today: FIXED_TODAY, ms: 0 };
