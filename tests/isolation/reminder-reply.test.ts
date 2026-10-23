@@ -9,7 +9,7 @@ import { markNoShows } from "@/features/schedule/server/no-show";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
-import { appointments, formTemplates, formTemplateVersions, members, practices, visitTypes } from "@/lib/db/tier1/schema";
+import { appointments, members, practices, visitTypes } from "@/lib/db/tier1/schema";
 
 // #51: a «da» to the reminder confirms the appointment it was about, and a
 // confirmed appointment is never marked Neprezentat afterwards. Only an answer
@@ -19,7 +19,6 @@ let practiceId: string;
 let physicianId: string;
 let visitTypeId: string;
 let staff: PracticeContext;
-let doctor: PracticeContext;
 
 const phone = () => `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
 const HOUR = 3_600_000;
@@ -45,7 +44,6 @@ beforeAll(async () => {
     .returning({ id: visitTypes.id });
   visitTypeId = vt.id;
   staff = { practiceId, memberId: a.id, isAdmin: false, clinicalRole: "assistant" };
-  doctor = { practiceId, memberId: physicianId, isAdmin: false, clinicalRole: "physician" };
 });
 
 /** An appointment `daysAhead` from now, with its T-24 reminder sent `remindedHoursAgo` ago (null: none). */
@@ -73,36 +71,38 @@ async function bookReminded(daysAhead: number, remindedHoursAgo: number | null) 
 const statusOf = async (id: string) =>
   (await db1.select({ status: appointments.status }).from(appointments).where(eq(appointments.id, id)))[0].status;
 
-/** A follow-up from the physician, sent to this patient `hoursAgo` ago. */
-async function followupSent(patientId: string, hoursAgo: number) {
-  const [tmpl] = await db1
-    .insert(formTemplates)
-    .values({ practiceId, kind: "followup", name: "Urmărire", status: "active", currentVersion: 1 })
-    .returning({ id: formTemplates.id });
-  const [ver] = await db1
-    .insert(formTemplateVersions)
-    .values({ templateId: tmpl.id, version: 1, schema: { title: "U", locale: "ro", fields: [] }, publishedAt: new Date() })
-    .returning({ id: formTemplateVersions.id });
-  await runWithPracticeContext(doctor, async (tx) => {
-    const [v] = (await tx.execute(sql`
-      insert into tier2.visits (practice_id, physician_id, patient_id, note_template_version_id, status, started_at)
-      values (${practiceId}, ${physicianId}, ${patientId}, ${ver.id}, 'confirmed', now() - interval '3 days')
+/**
+ * The WhatsApp thread as the webhook sees it: the reminder line (at its
+ * sent-stamp), optionally another cabinet message after it, then the reply.
+ */
+async function reply(appt: { phone: string; appointmentId: string }, body: string, opts: { cabinetSaidSince?: string } = {}) {
+  const [row] = await db1
+    .select({ t24: appointments.reminderT24SentAt })
+    .from(appointments)
+    .where(eq(appointments.id, appt.appointmentId));
+  const remindedAt = row.t24 ?? new Date(Date.now() - 2 * HOUR);
+  const messages = [
+    { role: "agent", body: "Vă reamintim programarea de mâine.", ts: remindedAt.toISOString() },
+    ...(opts.cabinetSaidSince
+      ? [{ role: "agent", body: opts.cabinetSaidSince, ts: new Date(remindedAt.getTime() + HOUR).toISOString() }]
+      : []),
+    { role: "patient", body, ts: new Date().toISOString() },
+  ];
+  const [conv] = await runWithPracticeContext(staff, async (tx) =>
+    (await tx.execute(sql`
+      insert into tier2.conversations (practice_id, patient_phone, channel, messages)
+      values (${practiceId}, ${appt.phone}, 'whatsapp', ${JSON.stringify(messages)}::jsonb)
+      on conflict on constraint conversations_thread_unique do update set messages = excluded.messages
       returning id
-    `)) as unknown as { id: string }[];
-    await tx.execute(sql`
-      insert into tier2.followups
-        (visit_id, patient_id, physician_id, practice_id, template_version_id, scheduled_at, sent_at, status)
-      values (${v.id}, ${patientId}, ${physicianId}, ${practiceId}, ${ver.id},
-              now() - interval '1 day', now() - ${`${hoursAgo} hours`}::interval, 'sent')
-    `);
-  });
+    `)) as unknown as { id: string }[],
+  );
+  return handleReminderReply({ practiceId, conversationId: conv.id, patientPhone: appt.phone, body });
 }
 
 describe("a reply to the reminder (#51)", () => {
   it("«da» confirms the appointment it was about, and it is never marked Neprezentat", async () => {
     const appt = await bookReminded(1, 2);
-    const reply = await handleReminderReply({ practiceId, patientPhone: appt.phone, body: "Da, vin" });
-    expect(reply).toMatch(/^Vă mulțumim! Programarea de .+ este confirmată\.$/);
+    expect(await reply(appt, "Da, vin")).toMatch(/^Vă mulțumim! Programarea de .+ este confirmată\.$/);
     expect(await statusOf(appt.appointmentId)).toBe("confirmed");
 
     // After its time, the no-show sweep leaves a confirmed appointment alone.
@@ -110,22 +110,56 @@ describe("a reply to the reminder (#51)", () => {
     expect(await statusOf(appt.appointmentId)).toBe("confirmed");
   });
 
-  it("«da» without a recent reminder confirms nothing", async () => {
-    const appt = await bookReminded(3, 72);
-    expect(await handleReminderReply({ practiceId, patientPhone: appt.phone, body: "da" })).toBeNull();
+  it("accepts the plain variants of yes", async () => {
+    for (const body of ["ok", "Confirm", "Vin, mulțumesc!", "DA"]) {
+      const appt = await bookReminded(1, 2);
+      expect(await reply(appt, body), body).not.toBeNull();
+      expect(await statusOf(appt.appointmentId), body).toBe("confirmed");
+    }
+  });
+
+  it("a yes with a request attached goes to the agent whole", async () => {
+    const appt = await bookReminded(1, 2);
+    expect(await reply(appt, "Da, dar vreau să mut ora")).toBeNull();
     expect(await statusOf(appt.appointmentId)).toBe("booked");
   });
 
-  it("«da» after a follow-up sent since the reminder answers the follow-up, not the reminder", async () => {
+  it("«da» without a recent reminder confirms nothing", async () => {
+    const appt = await bookReminded(3, null);
+    expect(await reply(appt, "da")).toBeNull();
+    expect(await statusOf(appt.appointmentId)).toBe("booked");
+  });
+
+  it("«da» to something the cabinet said after the reminder is not a «da» to the reminder", async () => {
     const appt = await bookReminded(1, 5);
-    await followupSent(appt.patientId, 1);
-    expect(await handleReminderReply({ practiceId, patientPhone: appt.phone, body: "da" })).toBeNull();
+    expect(await reply(appt, "da", { cabinetSaidSince: "Doriți să vă trimit adresa cabinetului?" })).toBeNull();
     expect(await statusOf(appt.appointmentId)).toBe("booked");
   });
 
   it("«nu pot» confirms nothing and goes on to the reception agent", async () => {
     const appt = await bookReminded(1, 2);
-    expect(await handleReminderReply({ practiceId, patientPhone: appt.phone, body: "Nu pot" })).toBeNull();
+    expect(await reply(appt, "Nu pot")).toBeNull();
     expect(await statusOf(appt.appointmentId)).toBe("booked");
+  });
+
+  it("a family on one phone, both reminded: nothing is guessed", async () => {
+    const mother = await bookReminded(1, 2);
+    const startsAt = new Date(Date.now() + 86_400_000 + 2 * HOUR);
+    startsAt.setMinutes(0, 0, 0);
+    const child = await bookAppointmentForContext(staff, {
+      visitTypeId,
+      physicianId,
+      startsAt,
+      patient: { name: "Copil Memento", phone: mother.phone, confirmedNew: true },
+      channel: "staff",
+    });
+    if (!child.ok) throw new Error(JSON.stringify(child));
+    await db1
+      .update(appointments)
+      .set({ reminderT24SentAt: new Date(Date.now() - 2 * HOUR) })
+      .where(eq(appointments.id, child.appointmentId));
+    expect(await reply(mother, "da")).toBeNull();
+    expect(await statusOf(mother.appointmentId)).toBe("booked");
+    expect(await statusOf(child.appointmentId)).toBe("booked");
   });
 });

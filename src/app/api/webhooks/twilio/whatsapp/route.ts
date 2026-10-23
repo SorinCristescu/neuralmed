@@ -248,10 +248,11 @@ export async function POST(request: NextRequest) {
 
   // A «da» to a recent reminder confirms that appointment (#51), so the
   // no-show sweep leaves it alone. Decided by code, like the commit gate;
-  // a follow-up sent since the reminder keeps the reply (checked inside).
+  // only when the reminder is what the patient is answering (checked inside).
   try {
     const reconfirmed = await handleReminderReply({
       practiceId: practice.id,
+      conversationId: recorded.conversationId,
       patientPhone: canonicalPhone(From.slice("whatsapp:".length)),
       body: Body,
     });
