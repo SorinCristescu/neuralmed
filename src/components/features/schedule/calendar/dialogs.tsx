@@ -44,8 +44,8 @@ import { appNow, formatAppTime } from "@/lib/datetime";
 import { notify } from "@/lib/toast";
 import { useCalendar } from "./context";
 import { ChannelIcon } from "./event-styles";
+import { eligiblePhysicians, patientInput, type BookingPatientInput } from "./booking";
 import { bookingWallTime } from "./helpers";
-import { newPatientInput } from "@/components/features/patients/NewPatientFields";
 import { PatientMatchPrompt } from "@/components/features/patients/PatientMatchPrompt";
 import { PatientPicker, type PatientChoice } from "./PatientPicker";
 import { useConfirmationAlert } from "./use-now";
@@ -132,9 +132,7 @@ export function QuickBookDialog({
   // Eligibility mirrors the slot engine: specialty match. The effective
   // selection is DERIVED so a visit-type change never leaves a stale,
   // ineligible physician selected.
-  const eligible = visitType
-    ? physicians.filter((p) => p.specialty === visitType.specialty)
-    : physicians;
+  const eligible = eligiblePhysicians(physicians, visitType);
   const effectivePhysicianId = eligible.some((p) => p.id === physicianId)
     ? physicianId
     : (eligible[0]?.id ?? "");
@@ -145,7 +143,7 @@ export function QuickBookDialog({
     setSendForms(true);
   };
 
-  const book = async (input: PatientInput) => {
+  const book = async (input: BookingPatientInput | null) => {
     const startsAt = bookingWallTime(date, time);
     if (!input) {
       notify.error(
@@ -325,15 +323,6 @@ export function QuickBookDialog({
       </DialogContent>
     </Dialog>
   );
-}
-
-type PatientInput = Parameters<typeof bookAppointment>[0]["patient"] | null;
-
-/** What the booking action gets for the picker's state, or null when incomplete. */
-function patientInput(choice: PatientChoice): PatientInput {
-  if (choice.kind === "chosen") return { patientId: choice.patient.id };
-  if (choice.kind !== "new") return null;
-  return newPatientInput(choice.fields);
 }
 
 // ── Reschedule ──────────────────────────────────────────────────────────────

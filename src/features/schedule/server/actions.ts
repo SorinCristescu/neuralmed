@@ -9,6 +9,7 @@ import {
   listCalendarDataForContext,
   rescheduleAppointmentForContext,
 } from "@/features/schedule/server/appointments";
+import { registerWalkInForContext } from "@/features/schedule/server/walk-in";
 import { newPatientSchema, personFrom } from "@/features/patients/newPatientSchema";
 import { searchPatients } from "@/features/patients/server/identity";
 import { appInstant } from "@/features/schedule/appInstant";
@@ -58,11 +59,20 @@ export async function getCalendarData(input: z.infer<typeof rangeSchema>) {
 // Câmpurile minime (spec #1, D4/D5). A new patient goes through Potrivirea
 // pacientului with "ask": the calendar gets CONFIRM_PATIENT back when the
 // phone belongs to someone else, and resubmits with the choice.
+const patientSchema = z.union([z.object({ patientId: z.uuid() }), newPatientSchema]);
+
+/** A patient from the search, or a new one through Potrivirea pacientului. */
+function bookingPatient(patient: z.infer<typeof patientSchema>) {
+  return "patientId" in patient
+    ? { patientId: patient.patientId }
+    : { ...personFrom(patient), confirmedNew: patient.confirmedNew, whenUnsure: "ask" as const };
+}
+
 const bookSchema = z.object({
   visitTypeId: z.uuid(),
   physicianId: z.uuid(),
   startsAt: isoDate,
-  patient: z.union([z.object({ patientId: z.uuid() }), newPatientSchema]),
+  patient: patientSchema,
   sendForms: z.boolean().optional(),
 });
 
@@ -77,14 +87,30 @@ export async function bookAppointment(input: z.infer<typeof bookSchema>) {
   const ctx = await requireSchedule();
   if (!ctx) return FORBIDDEN;
   const { patient, ...rest } = parsed.data;
-  return bookAppointmentForContext(ctx, {
-    ...rest,
-    channel: "staff",
-    patient:
-      "patientId" in patient
-        ? { patientId: patient.patientId }
-        : { ...personFrom(patient), confirmedNew: patient.confirmedNew, whenUnsure: "ask" },
-  });
+  return bookAppointmentForContext(ctx, { ...rest, channel: "staff", patient: bookingPatient(patient) });
+}
+
+// «Pacient sosit» (spec #1, D7): the same patient form, an appointment now on
+// the Canal «direct». startsAt only after a conflict, a free hour today.
+const walkInSchema = z.object({
+  visitTypeId: z.uuid(),
+  physicianId: z.uuid(),
+  patient: patientSchema,
+  startsAt: isoDate.optional(),
+});
+
+export async function registerWalkIn(input: z.input<typeof walkInSchema>) {
+  const parsed = walkInSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false as const,
+      error: { code: "VALIDATION" as const, message: "Date invalide." },
+    };
+  }
+  const ctx = await requireSchedule();
+  if (!ctx) return FORBIDDEN;
+  const { patient, ...rest } = parsed.data;
+  return registerWalkInForContext(ctx, { ...rest, patient: bookingPatient(patient) });
 }
 
 const searchSchema = z.object({ q: z.string().max(80) });

@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Columns3,
+  DoorOpen,
   Grid2x2,
   Grid3x3,
   List,
@@ -27,6 +28,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useCalendar } from "./context";
 import { getAppointmentsCount, navigateDate, rangeText } from "./helpers";
+import { WalkInDialog } from "../WalkInDialog";
 import { QuickBookDialog } from "./dialogs";
 import { CalendarSettings } from "./settings";
 import type { CalendarAppointment, TCalendarView } from "./types";
@@ -174,6 +176,25 @@ export function PhysicianSelect() {
   );
 }
 
+// «Pacient sosit» (ticket #10): a walk-in booked now, on the calendar's own
+// physicians and visit types; the calendar refetches once it is booked.
+function WalkInButton() {
+  const { physicians, visitTypes, selectedPhysicianId, refresh } = useCalendar();
+  return (
+    <WalkInDialog
+      physicians={physicians}
+      visitTypes={visitTypes}
+      defaultPhysicianId={selectedPhysicianId !== "all" ? selectedPhysicianId : undefined}
+      onBooked={refresh}
+    >
+      <Button variant="outline" className="flex-1 sm:flex-none">
+        <DoorOpen />
+        Pacient sosit
+      </Button>
+    </WalkInDialog>
+  );
+}
+
 const VIEWS: { view: TCalendarView; label: string; icon: React.ElementType }[] = [
   { view: "day", label: "Zi", icon: List },
   { view: "week", label: "Săptămână", icon: Columns3 },
@@ -220,12 +241,15 @@ export function CalendarHeader({
           <CalendarSettings />
         </div>
 
-        <QuickBookDialog>
-          <Button className="w-full sm:w-auto">
-            <Plus />
-            Programare nouă
-          </Button>
-        </QuickBookDialog>
+        <div className="flex w-full gap-2 sm:w-auto">
+          <WalkInButton />
+          <QuickBookDialog>
+            <Button className="flex-1 sm:flex-none">
+              <Plus />
+              Programare nouă
+            </Button>
+          </QuickBookDialog>
+        </div>
       </div>
     </div>
   );
