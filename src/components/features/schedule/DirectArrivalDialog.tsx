@@ -32,6 +32,8 @@ import type { Slot } from "@/features/schedule/server/slots";
 import { formatAppTime } from "@/lib/datetime";
 import { notify } from "@/lib/toast";
 
+import { newPatientGap } from "@/components/features/patients/NewPatientFields";
+
 import { eligiblePhysicians, patientInput, type BookingPatientInput } from "./calendar/booking";
 import { PatientPicker, type PatientChoice } from "./calendar/PatientPicker";
 
@@ -99,7 +101,7 @@ export function DirectArrivalDialog({
     if (!input) {
       notify.error(
         patient.kind === "new"
-          ? "Completați prenumele, numele și telefonul pacientului."
+          ? (newPatientGap(patient.fields) ?? "Completați datele pacientului.")
           : "Alegeți pacientul sau adăugați un pacient nou.",
       );
       return;

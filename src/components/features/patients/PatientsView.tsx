@@ -24,6 +24,7 @@ import {
 import {
   EMPTY_NEW_PATIENT,
   NewPatientFields,
+  newPatientGap,
   newPatientInput,
   type NewPatientValues,
 } from "@/components/features/patients/NewPatientFields";
@@ -73,7 +74,7 @@ function NewPatientDialog() {
   async function create(confirmedNew: boolean) {
     const input = newPatientInput(values);
     if (!input) {
-      notify.error("Completați prenumele, numele și telefonul (sau bifați «Fără telefon»).");
+      notify.error(newPatientGap(values) ?? "Completați datele pacientului.");
       return;
     }
     setPending(true);
