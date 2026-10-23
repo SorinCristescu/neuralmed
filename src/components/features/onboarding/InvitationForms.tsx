@@ -33,6 +33,7 @@ export function InvitationForms({
   forms,
   inOffice = [],
   forChild = null,
+  guardianDeclaration = null,
 }: {
   token: string;
   practiceName: string;
@@ -41,11 +42,15 @@ export function InvitationForms({
   inOffice?: string[];
   /** A minor (or a patient with an Aparținător): the child's first name. */
   forChild?: string | null;
+  /** What the Aparținător ticks before signing a consent (#46). */
+  guardianDeclaration?: string | null;
 }) {
   const [done, setDone] = React.useState<string[]>([]);
   const [active, setActive] = React.useState<InvitationForm | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
+  // Ticked per consent: a fresh declaration for each one the Aparținător signs.
+  const [declared, setDeclared] = React.useState(false);
 
   const remaining = forms.filter((f) => !done.includes(f.assignmentId));
 
@@ -86,6 +91,7 @@ export function InvitationForms({
         token,
         assignmentId: active.assignmentId,
         values,
+        guardianDeclared: active.isConsent && guardianDeclaration ? declared : undefined,
       });
       setSaving(false);
       if (!result.ok) {
@@ -94,7 +100,9 @@ export function InvitationForms({
       }
       setDone((prev) => [...prev, active.assignmentId]);
       setActive(null);
+      setDeclared(false);
     };
+    const needsDeclaration = active.isConsent && guardianDeclaration !== null;
 
     return (
       <div className="grid gap-5">
@@ -111,11 +119,22 @@ export function InvitationForms({
           )}
         </div>
         {error && <p className="text-sm text-warning">{error}</p>}
+        {needsDeclaration && (
+          <label className="flex items-start gap-3 border border-border bg-surface p-4 text-sm">
+            <input
+              type="checkbox"
+              className="mt-0.5 size-4 shrink-0 accent-primary"
+              checked={declared}
+              onChange={(e) => setDeclared(e.target.checked)}
+            />
+            <span>{guardianDeclaration}</span>
+          </label>
+        )}
         <FormRenderer
           schema={active.schema}
           onSubmit={onSubmit}
           submitLabel={active.isConsent ? "Sunt de acord" : "Trimite"}
-          disabled={saving}
+          disabled={saving || (needsDeclaration && !declared)}
           idPrefix={active.assignmentId}
         />
         <button
@@ -123,6 +142,7 @@ export function InvitationForms({
           onClick={() => {
             setActive(null);
             setError(null);
+            setDeclared(false);
           }}
           className="justify-self-start text-xs text-muted-foreground underline"
         >

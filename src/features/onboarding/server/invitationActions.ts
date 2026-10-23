@@ -19,6 +19,8 @@ const submitSchema = z.object({
   // (buildFormValuesSchema in forms/server/submit.ts) — not here, where the
   // shape is not yet known.
   values: z.record(z.string(), z.unknown()),
+  /** The Aparținător ticked the declaration (#46). */
+  guardianDeclared: z.boolean().optional(),
 });
 
 export type SubmitFormState =
@@ -36,12 +38,14 @@ const MESSAGES: Record<string, string> = {
   duplicate: "Acest formular a fost deja completat.",
   validation: "Vă rugăm să verificați câmpurile marcate și să reîncercați.",
   in_office_only: "Acest formular se completează doar la cabinet.",
+  guardian_declaration: "Bifați declarația de aparținător ca să semnați consimțământul.",
 };
 
 export async function submitInvitationForm(input: {
   token: string;
   assignmentId: string;
   values: Record<string, unknown>;
+  guardianDeclared?: boolean;
 }): Promise<SubmitFormState> {
   const parsed = submitSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: MESSAGES.validation };
@@ -50,6 +54,7 @@ export async function submitInvitationForm(input: {
     parsed.data.token,
     parsed.data.assignmentId,
     parsed.data.values,
+    { guardianDeclared: parsed.data.guardianDeclared },
   );
   if (result.ok) return { ok: true, remaining: result.remaining };
   return { ok: false, message: MESSAGES[result.reason] ?? MESSAGES.invalid };
