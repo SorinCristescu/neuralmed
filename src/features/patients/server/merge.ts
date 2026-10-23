@@ -4,13 +4,14 @@ import { sql } from "drizzle-orm";
 
 import { refreshUserAccountForPatient } from "@/features/accounts/server/user-accounts";
 import {
+  DIFFERENT_CNPS,
   mergeIdentity,
   typedNameMatches,
   type MergeChoices,
   type MergeOutcome,
   type MergeRecord,
 } from "@/features/patients/merge";
-import { canClinical } from "@/lib/auth/capabilities";
+import { canClinical, canManage } from "@/lib/auth/capabilities";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedPracticeContext, type Tier2Tx } from "@/lib/db/session";
 
@@ -30,7 +31,7 @@ const REFUSAL: Record<string, { code: "FORBIDDEN" | "CONFLICT" | "GONE"; error: 
   "merge:same": { code: "CONFLICT", error: "Alegeți două fișe diferite." },
   "merge:gone": { code: "GONE", error: "Una dintre fișe nu mai există." },
   "merge:cabinet": { code: "GONE", error: "Se pot uni doar fișe create în acest cabinet." },
-  "merge:cnp": { code: "CONFLICT", error: "Fișele au CNP-uri valide diferite: sunt două persoane și nu se pot uni." },
+  "merge:cnp": { code: "CONFLICT", error: DIFFERENT_CNPS },
   "merge:portal": { code: "CONFLICT", error: "Fiecare fișă e legată de alt cont din portal: sunt două persoane." },
 };
 
@@ -70,14 +71,13 @@ async function readRecord(tx: Tier2Tx, practiceId: string, id: string): Promise<
 /** The two records, as the merge screen shows them; null when either is not the cabinet's. */
 export async function loadMergePair(ctx: PracticeContext, keepId: string, absorbId: string): Promise<MergePair | null> {
   if (!canClinical(ctx) || keepId === absorbId) return null;
-  return runWithAuditedPracticeContext(
-    ctx,
-    { action: "patient.read", resourceTable: "tier2.patients", patientId: keepId },
-    async (tx) => {
-      const [keep, absorb] = [await readRecord(tx, ctx.practiceId, keepId), await readRecord(tx, ctx.practiceId, absorbId)];
-      return keep && absorb ? { keep, absorb } : null;
-    },
-  );
+  // One audit row per record read: the log says whose data was seen.
+  const read = (id: string) =>
+    runWithAuditedPracticeContext(ctx, { action: "patient.read", resourceTable: "tier2.patients", patientId: id }, (tx) =>
+      readRecord(tx, ctx.practiceId, id),
+    );
+  const [keep, absorb] = await Promise.all([read(keepId), read(absorbId)]);
+  return keep && absorb ? { keep, absorb } : null;
 }
 
 /**
@@ -134,4 +134,54 @@ function errorText(err: unknown): string {
     if (e.message) parts.push(e.message);
   }
   return parts.join(" ");
+}
+
+export type MergeLogEntry = {
+  id: string;
+  mergedAt: string;
+  mergedBy: string | null;
+  keptId: string;
+  /** The Fișa principală's name now; null if it was merged away since. */
+  keptName: string | null;
+  absorbedName: string;
+  movedRows: number;
+};
+
+/**
+ * Jurnalul unirilor (spec #1, user story 55): who joined which records, when.
+ * The admin and Personalul clinic read it.
+ */
+export async function listMergesForContext(ctx: PracticeContext): Promise<MergeLogEntry[] | null> {
+  if (!canClinical(ctx) && !canManage(ctx)) return null;
+  const rows = await runWithAuditedPracticeContext(
+    ctx,
+    { action: "patient.read", resourceTable: "tier2.patient_merges" },
+    async (tx) =>
+      (await tx.execute(sql`
+        select m.id, m.merged_at, m.merged_by, m.kept_patient_id, p.full_name as kept_name,
+               m.absorbed ->> 'full_name' as absorbed_name,
+               coalesce((select sum(value::int) from jsonb_each_text(m.moved)), 0)::int as moved_rows
+        from tier2.patient_merges m
+        left join tier2.patients p on p.id = m.kept_patient_id
+        order by m.merged_at desc
+        limit 200
+      `)) as unknown as {
+        id: string;
+        merged_at: string | Date;
+        merged_by: string | null;
+        kept_patient_id: string;
+        kept_name: string | null;
+        absorbed_name: string | null;
+        moved_rows: number;
+      }[],
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    mergedAt: new Date(r.merged_at).toISOString(),
+    mergedBy: r.merged_by,
+    keptId: r.kept_patient_id,
+    keptName: r.kept_name,
+    absorbedName: r.absorbed_name ?? "—",
+    movedRows: r.moved_rows,
+  }));
 }

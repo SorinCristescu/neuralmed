@@ -1,6 +1,7 @@
 import { PatientsView } from "@/components/features/patients/PatientsView";
 import { listPatients } from "@/features/patients/server/actions";
-import { NO_ROLE_YET } from "@/lib/auth/capabilities";
+import { canClinical, canManage, NO_ROLE_YET } from "@/lib/auth/capabilities";
+import { getPracticeContext } from "@/lib/auth/context";
 
 export const metadata = { title: "Pacienți" };
 
@@ -12,7 +13,7 @@ export default async function PatientsPage({
 }: {
   searchParams: Promise<{ q?: string; page?: string; dup?: string }>;
 }) {
-  const { q, page, dup } = await searchParams;
+  const [{ q, page, dup }, ctx] = await Promise.all([searchParams, getPracticeContext()]);
   // «Posibile duplicate» (spec #1, D14): only the patients with an open flag.
   const onlyDuplicates = dup === "1";
 
@@ -44,6 +45,7 @@ export default async function PatientsPage({
           patients={result.data.patients}
           q={q ?? ""}
           onlyDuplicates={onlyDuplicates}
+          showMergeLog={canClinical(ctx) || canManage(ctx)}
           page={result.data.page}
           pageSize={result.data.pageSize}
           total={result.data.total}
