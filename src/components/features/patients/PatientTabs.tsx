@@ -32,10 +32,12 @@ export function PatientTabs({
   visitLabel,
   action,
   consents,
+  identity = null,
   record,
   labs,
   treatments,
   visits,
+  appointments = null,
   documents = null,
 }: {
   patientName: string;
@@ -46,14 +48,20 @@ export function PatientTabs({
   // viewers who cannot start a consultation.
   action?: React.ReactNode | null;
   consents: React.ReactNode;
+  // Datele de identitate for a viewer without Fișa medicală (it holds them).
+  identity?: React.ReactNode | null;
   record: React.ReactNode | null;
   labs: React.ReactNode | null;
   treatments: React.ReactNode | null;
-  visits: React.ReactNode;
+  // Null for a member without a clinical role (spec #1, D19).
+  visits: React.ReactNode | null;
+  appointments?: React.ReactNode | null;
   documents?: React.ReactNode | null;
 }) {
   const panels: Record<string, React.ReactNode | null> = {
     consimtaminte: consents,
+    identitate: identity,
+    programari: appointments,
     fisa: record,
     analize: labs,
     tratamente: treatments,

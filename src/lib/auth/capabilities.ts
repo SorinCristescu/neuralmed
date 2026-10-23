@@ -36,9 +36,9 @@ export const isPhysician = (c: MemberCaps) => c.clinicalRole === "physician";
 //   Administrator + medic   everything
 //   Medic                    everything except Organizație
 //   Asistent                 Programări, Pacienți, Documentație, Profil
-//   Recepție                 Programări, Documentație, Profil
-//   Administrator (no role)  Azi, Programări, Formulare, Rapoarte, Organizație, Documentație, Profil
-//   No role, no admin        Documentație, Profil
+//   Recepție                 Programări, Pacienți (identitate), Documentație, Profil
+//   Administrator (no role)  Azi, Programări, Pacienți (identitate), Formulare, Rapoarte, Organizație, Documentație, Profil
+//   No role, no admin        Pacienți (identitate), Documentație, Profil
 //
 // Documentație and Profil are open to everyone.
 export type AppPage =
@@ -58,7 +58,9 @@ export function canOpen(c: MemberCaps, page: AppPage): boolean {
     case "appointments":
       return canSchedule(c);
     case "patients":
-      return canClinical(c);
+      // Every member sees the list and Datele de identitate (spec #1, D18);
+      // the clinical tabs are gated on the server, per read.
+      return true;
     case "medications":
       return isPhysician(c) || (canClinical(c) && canManage(c));
     case "forms":

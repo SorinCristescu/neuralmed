@@ -182,12 +182,15 @@ export function PatientsView({
   page,
   pageSize,
   total,
+  canCreate = true,
 }: {
   patients: PatientRow[];
   q: string;
   page: number;
   pageSize: number;
   total: number;
+  /** «Pacient nou» stays with the clinical roles until ticket #8. */
+  canCreate?: boolean;
 }) {
   const router = useRouter();
   const [query, setQuery] = React.useState(q);
@@ -233,7 +236,7 @@ export function PatientsView({
               onChange={(e) => setQuery(e.target.value)}
             />
           </form>
-          <NewPatientDialog />
+          {canCreate && <NewPatientDialog />}
         </div>
       </div>
 

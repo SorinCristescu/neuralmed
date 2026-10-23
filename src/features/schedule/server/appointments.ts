@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
@@ -315,6 +315,49 @@ export async function listProviders(params: {
     )
     .orderBy(members.displayName);
   return rows;
+}
+
+/** One appointment on a patient's record: what reception may see (spec #1, D19). */
+export type PatientAppointment = {
+  id: string;
+  startsAt: string;
+  status: AppointmentStatus;
+  channel: AppointmentChannel;
+  visitTypeName: string;
+  physicianName: string;
+};
+
+/**
+ * The patient's appointments in this cabinet, newest first. Times, visit
+ * type, physician and status only — the reason for the visit lives in the
+ * clinical record, not here.
+ */
+export async function listPatientAppointmentsForContext(
+  ctx: PracticeContext,
+  patientId: string,
+): Promise<PatientAppointment[]> {
+  const rows = await db1
+    .select({
+      id: appointments.id,
+      startsAt: appointments.startsAt,
+      status: appointments.status,
+      channel: appointments.channel,
+      visitTypeName: visitTypes.name,
+      physicianName: members.displayName,
+    })
+    .from(appointments)
+    .innerJoin(visitTypes, eq(visitTypes.id, appointments.visitTypeId))
+    .innerJoin(members, eq(members.id, appointments.physicianId))
+    .where(and(eq(appointments.practiceId, ctx.practiceId), eq(appointments.patientRef, patientId)))
+    .orderBy(desc(appointments.startsAt))
+    .limit(50);
+  return rows.map((r) => ({
+    ...r,
+    startsAt: r.startsAt.toISOString(),
+    status: r.status as AppointmentStatus,
+    channel: r.channel as AppointmentChannel,
+    physicianName: r.physicianName ?? "Medic",
+  }));
 }
 
 // ── Booking ─────────────────────────────────────────────────────────────────
