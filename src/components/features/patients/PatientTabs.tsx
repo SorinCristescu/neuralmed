@@ -48,7 +48,8 @@ export function PatientTabs({
   // viewers who cannot start a consultation.
   action?: React.ReactNode | null;
   consents: React.ReactNode;
-  // Datele de identitate for a viewer without Fișa medicală (it holds them).
+  // Datele de identitate and Programări: the tabs of a viewer without a
+  // clinical role (spec #1, D19).
   identity?: React.ReactNode | null;
   record: React.ReactNode | null;
   labs: React.ReactNode | null;
@@ -71,7 +72,8 @@ export function PatientTabs({
   const available = TABS.filter((t) => panels[t.value] !== null);
 
   // Open on the first tab this viewer actually has — an assistant, who sees
-  // neither Fișa medicală nor Analize nor Tratamente, lands on Istoric vizite.
+  // neither Fișa medicală nor Analize nor Tratamente, lands on Istoric vizite;
+  // Recepția, on Date de identitate.
   // ?tab=… opens another one (the assistant's navigation, help links); a tab
   // this viewer does not have falls back to that first one.
   const [tab, setTab] = useUrlTab(

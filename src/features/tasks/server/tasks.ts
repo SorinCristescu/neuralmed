@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { sql } from "drizzle-orm";
 
+import { canClinical } from "@/lib/auth/capabilities";
 import type { PracticeContext } from "@/lib/auth/context";
 import {
   runWithAuditedPracticeContext,
@@ -75,6 +76,10 @@ export async function createSystemTask(input: {
 }
 
 // Open tasks visible to THIS member — RLS does the role shaping.
+function withoutKeyword(detail: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(detail).filter(([key]) => key !== "matched"));
+}
+
 export async function listOpenTasksForContext(
   ctx: PracticeContext,
 ): Promise<StaffTask[]> {
@@ -97,11 +102,15 @@ export async function listOpenTasksForContext(
         created_at: string | Date;
       }[],
   );
+  // The urgency keyword a patient wrote is clinical: a member without a
+  // clinical role (an admin, whom RLS lets read assistant tasks) gets the
+  // task without it (spec #1, D19).
+  const clinical = canClinical(ctx);
   return rows.map((r) => ({
     id: r.id,
     assigneeRole: r.assignee_role,
     source: r.source,
-    detail: r.detail,
+    detail: clinical ? r.detail : withoutKeyword(r.detail),
     status: r.status,
     createdAt: new Date(r.created_at).toISOString(),
   }));

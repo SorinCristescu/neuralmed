@@ -24,8 +24,21 @@ const { getMedicalRecordForContext, getPatientIdentityForContext } = await impor
   "@/features/patients/server/medical-record"
 );
 const { listLabDocuments, listPatientLabResults } = await import("@/features/lab/server/actions");
-const { getPreVisitBrief, getReviewQueue } = await import("@/features/scribe/server/actions");
-const { listReferrals } = await import("@/features/documents/server/actions");
+const {
+  getDraft,
+  getManualForm,
+  getPreVisitBrief,
+  getRecordingPlayback,
+  getRecordingState,
+  getReview,
+  getReviewQueue,
+} = await import("@/features/scribe/server/actions");
+const { listDocumentOptions, listReferrals, previewDocument } = await import(
+  "@/features/documents/server/actions"
+);
+const { getCnasSubmission } = await import("@/features/cnas/server/actions");
+const { listAllergiesForPrescribing } = await import("@/features/patients/server/allergies");
+const { createSystemTask, listOpenTasksForContext } = await import("@/features/tasks/server/tasks");
 const { getFollowupTemplates } = await import("@/features/followup/server/actions");
 const { registerPatient } = await import("@/features/patients/server/identity");
 
@@ -79,15 +92,39 @@ const as = (role: Role) => {
   state.ctx = ctxs[role];
 };
 
-/** Clinical reads: refused for Recepția and an admin without a role, answered for the physician. */
-const CLINICAL_READS: [string, () => Promise<{ ok: boolean }>][] = [
+type Read = () => Promise<unknown>;
+const visitId = randomUUID();
+
+/**
+ * Every server read that returns Date clinice. Recepția and an admin without
+ * a role are refused (no data, or a FORBIDDEN failure); the physician is let
+ * through (data, or a "not found" for the made-up visit — never FORBIDDEN).
+ */
+const CLINICAL_READS: [string, Read][] = [
   ["listPatientLabResults", () => listPatientLabResults({ patientId })],
   ["listLabDocuments", () => listLabDocuments({ patientId })],
   ["getPreVisitBrief", () => getPreVisitBrief({ patientId })],
   ["getReviewQueue", () => getReviewQueue()],
-  ["listReferrals", () => listReferrals({ visitId: randomUUID() })],
+  ["getReview", () => getReview({ visitId })],
+  ["getDraft", () => getDraft({ visitId })],
+  ["getManualForm", () => getManualForm({ visitId })],
+  ["getRecordingState", () => getRecordingState({ visitId })],
+  ["getRecordingPlayback", () => getRecordingPlayback({ visitId })],
+  ["listReferrals", () => listReferrals({ visitId })],
+  ["previewDocument", () => previewDocument({ visitId, kind: "scrisoare_medicala" })],
+  ["listDocumentOptions", () => listDocumentOptions()],
   ["getFollowupTemplates", () => getFollowupTemplates()],
 ];
+
+const refused = (r: unknown) => {
+  if (r === null || r === undefined) return true;
+  const o = r as { ok?: boolean; error?: { code?: string } | string };
+  return o.ok === false && (typeof o.error !== "object" || o.error?.code === "FORBIDDEN");
+};
+const forbidden = (r: unknown) => {
+  const o = r as { ok?: boolean; error?: { code?: string } | string } | null;
+  return !!o && o.ok === false && (typeof o.error === "string" || o.error?.code === "FORBIDDEN");
+};
 
 describe("patient record by role", () => {
   it.each(["physician", "receptionist", "pureAdmin"] as const)("%s sees the patient list", async (role) => {
@@ -124,19 +161,34 @@ describe("patient record by role", () => {
   it.each(["receptionist", "pureAdmin"] as const)("%s is refused every clinical read", async (role) => {
     as(role);
     for (const [name, read] of CLINICAL_READS) {
-      const result = await read();
-      expect(result.ok, name).toBe(false);
+      expect(refused(await read()), name).toBe(true);
     }
+    expect(await getCnasSubmission(randomUUID()), "getCnasSubmission").toBeNull();
   });
 
   it("the physician gets every clinical read and the whole record", async () => {
     as("physician");
     for (const [name, read] of CLINICAL_READS) {
-      const result = await read();
-      expect(result.ok, name).toBe(true);
+      expect(forbidden(await read()), name).toBe(false);
     }
     const record = await getMedicalRecordForContext(ctxs.physician, patientId);
     expect(record.insurance?.exemptionBasis).toBe("diabet zaharat tip 1");
     expect(record.identity.address).toContain("Str. Lalelor 4");
+    const allergies = await listAllergiesForPrescribing(ctxs.physician, patientId);
+    expect(allergies.map((a) => a.allergenText)).toContain("Penicilină");
+  });
+
+  it("an admin without a role sees an urgency task without the patient's symptom keyword", async () => {
+    await createSystemTask({
+      practiceId: ctxs.pureAdmin.practiceId,
+      assigneeRole: "assistant",
+      source: "urgency_triage",
+      detail: { matched: "durere în piept", patientPhone: "+40700000999" },
+      patientId,
+    });
+    const tasks = await listOpenTasksForContext(ctxs.pureAdmin);
+    const triage = tasks.find((t) => t.source === "urgency_triage");
+    expect(triage).toBeTruthy();
+    expect(JSON.stringify(triage?.detail)).not.toContain("durere");
   });
 });

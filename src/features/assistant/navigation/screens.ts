@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { dayParam } from "@/components/features/schedule/calendar/helpers";
-import { canOpen, type AppPage, type MemberCaps } from "@/lib/auth/capabilities";
+import { canClinical, canOpen, type AppPage, type MemberCaps } from "@/lib/auth/capabilities";
 import { ACCOUNT_TABS, PATIENT_TABS, PROFILE_TABS, REPORT_TABS, tabKeys } from "@/lib/nav/tabs";
 
 // The screen registry (docs/plans/asistent-ghid-si-navigare.md, A): the only
@@ -27,6 +27,8 @@ export type ScreenTarget = {
 type Screen<P extends z.ZodType> = {
   /** The page gate (canOpen); null: every member opens it. */
   page: AppPage | null;
+  /** Also needs a clinical role: Datele clinice, not just the page. */
+  clinical?: boolean;
   params: P;
   build: (p: z.infer<P>) => ScreenTarget;
   /** For the tool description. */
@@ -88,6 +90,7 @@ const SCREENS = {
   }),
   visit: screen({
     page: "patients",
+    clinical: true,
     params: z.object({ visitId: uuid }),
     build: ({ visitId }) => ({ href: `/visits/${visitId}`, label: "Consultația", records: { visitId } }),
     about: "O consultație, deschisă în fișa pacientului.",
@@ -155,7 +158,7 @@ export function resolveScreen(caps: MemberCaps, id: string, params: unknown): Re
     return { ok: false, error: `Ecran necunoscut: ${id}. Ecrane permise: ${SCREEN_IDS.join(", ")}.` };
   }
   const s = SCREENS[id as ScreenId] as Screen<z.ZodType>;
-  if (s.page && !canOpen(caps, s.page)) {
+  if ((s.page && !canOpen(caps, s.page)) || (s.clinical && !canClinical(caps))) {
     return { ok: false, error: `Rolul dumneavoastră nu are acces la ecranul ${id}.` };
   }
   const parsed = s.params.safeParse(params ?? {});

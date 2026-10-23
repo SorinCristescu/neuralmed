@@ -13,7 +13,7 @@ export type MemberCaps = {
 export const canManage = (c: MemberCaps) => c.isAdmin;
 
 // Clinical surface: patients, medications, clinical records. Physicians and
-// assistants qualify; a receptionist (calendar-only) and a pure admin do not.
+// assistants qualify; a receptionist (calendar and Datele de identitate) and a pure admin do not.
 export const canClinical = (c: MemberCaps) =>
   c.clinicalRole === "physician" || c.clinicalRole === "assistant";
 
@@ -38,7 +38,7 @@ export const isPhysician = (c: MemberCaps) => c.clinicalRole === "physician";
 //   Asistent                 Programări, Pacienți, Documentație, Profil
 //   Recepție                 Programări, Pacienți (identitate), Documentație, Profil
 //   Administrator (no role)  Azi, Programări, Pacienți (identitate), Formulare, Rapoarte, Organizație, Documentație, Profil
-//   No role, no admin        Pacienți (identitate), Documentație, Profil
+//   No role, no admin        Documentație, Profil
 //
 // Documentație and Profil are open to everyone.
 export type AppPage =
@@ -58,9 +58,11 @@ export function canOpen(c: MemberCaps, page: AppPage): boolean {
     case "appointments":
       return canSchedule(c);
     case "patients":
-      // Every member sees the list and Datele de identitate (spec #1, D18);
-      // the clinical tabs are gated on the server, per read.
-      return true;
+      // The list and Datele de identitate are open to every working member
+      // (spec #1, D18): anyone with a role, or an admin. A member not yet
+      // given a role sees no patient register. The clinical tabs are gated
+      // on the server, per read.
+      return canSchedule(c);
     case "medications":
       return isPhysician(c) || (canClinical(c) && canManage(c));
     case "forms":

@@ -29,3 +29,21 @@ export function Datum({ label, value }: { label: string; value: string | null })
     </div>
   );
 }
+
+/** A whole panel with nothing in it (DESIGN.md § 7, empty state). */
+export function EmptyState({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="border border-dashed border-border-muted p-8 text-center font-mono text-xs uppercase tracking-[0.04em] text-faint">
+      {children}
+    </p>
+  );
+}
+
+/** The status at the end of a visit or appointment row. */
+export function StatusPill({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="inline-block shrink-0 bg-surface-card px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
+      {children}
+    </span>
+  );
+}

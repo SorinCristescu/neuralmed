@@ -3,7 +3,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 
 import type { PracticeContext } from "@/lib/auth/context";
-import { runWithAuditedPracticeContext } from "@/lib/db/session";
+import { runWithAuditedPracticeContext, type Tier2Tx } from "@/lib/db/session";
 
 // The cumulative record behind the Fișa medicală tab (0060/0061): what the
 // patient carries between visits, as opposed to what happened at one encounter
@@ -90,6 +90,12 @@ export type MedicalRecordRefutedAllergy = {
   deactivatedAt: string;
 };
 
+/** Datele de identitate and the insurance status: the record's non-clinical part. */
+export type PatientIdentity = {
+  identity: MedicalRecordIdentity;
+  insurance: MedicalRecordInsurance | null;
+};
+
 export type MedicalRecord = {
   identity: MedicalRecordIdentity;
   insurance: MedicalRecordInsurance | null;
@@ -164,10 +170,11 @@ const iso = (v: string | Date | null) => (v === null ? null : new Date(v).toISOS
  * both always read the same columns.
  */
 async function readIdentityAndInsurance(
-  tx: Parameters<Parameters<typeof runWithAuditedPracticeContext>[2]>[0],
+  tx: Tier2Tx,
   practiceId: string,
   patientId: string,
-): Promise<Pick<MedicalRecord, "identity" | "insurance">> {
+  opts: { withExemption: boolean },
+): Promise<PatientIdentity> {
   const [identity] = (await tx.execute(sql`
     select p.sex, p.citizenship, p.id_doc_type, p.id_doc_number,
            p.address_line, p.address_city, p.address_county, p.address_postcode,
@@ -194,7 +201,8 @@ async function readIdentityAndInsurance(
   // Latest recorded status — insurance is a point-in-time fact, and the
   // newest verification is the one that applies to today's consultation.
   const [insurance] = (await tx.execute(sql`
-    select insured, house_code, category, exemption_basis,
+    select insured, house_code, category,
+           ${opts.withExemption ? sql`exemption_basis` : sql`null::text as exemption_basis`},
            valid_from::text as valid_from, valid_to::text as valid_to,
            verified_at, verified_source
     from tier2.patient_insurance
@@ -258,16 +266,12 @@ async function readIdentityAndInsurance(
 export async function getPatientIdentityForContext(
   ctx: PracticeContext,
   patientId: string,
-): Promise<Pick<MedicalRecord, "identity" | "insurance">> {
-  const read = await runWithAuditedPracticeContext(
+): Promise<PatientIdentity> {
+  return runWithAuditedPracticeContext(
     ctx,
     { action: "patient.read", resourceTable: "tier2.patients", patientId },
-    (tx) => readIdentityAndInsurance(tx, ctx.practiceId, patientId),
+    (tx) => readIdentityAndInsurance(tx, ctx.practiceId, patientId, { withExemption: false }),
   );
-  return {
-    identity: read.identity,
-    insurance: read.insurance ? { ...read.insurance, exemptionBasis: null } : null,
-  };
 }
 
 export async function getMedicalRecordForContext(
@@ -282,7 +286,9 @@ export async function getMedicalRecordForContext(
       patientId,
     },
     async (tx) => {
-      const { identity, insurance } = await readIdentityAndInsurance(tx, ctx.practiceId, patientId);
+      const { identity, insurance } = await readIdentityAndInsurance(tx, ctx.practiceId, patientId, {
+        withExemption: true,
+      });
 
       const history = (await tx.execute(sql`
         select id, category, description, icd10_code, status,

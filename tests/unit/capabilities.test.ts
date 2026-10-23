@@ -28,7 +28,8 @@ describe("capabilities", () => {
   it("a member with no role and no admin right cannot schedule", () => {
     const c = C(false, "none");
     expect(canSchedule(c)).toBe(false);
-    expect(menu(c)).toEqual(["/patients", "/documentatie"]);
+    // No role yet: no patient register either (only working members see it).
+    expect(menu(c)).toEqual(["/documentatie"]);
     expect(homeFor(c)).toBe("/documentatie");
   });
   it("admin+physician: everything", () => {
