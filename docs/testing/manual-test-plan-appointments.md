@@ -58,10 +58,10 @@ Every item below is known-by-design. Filing one is a wasted round trip.
 4. **Cancelled appointments vanish** from the calendar rather than greying out, and
    the slot is instantly re-bookable (`appointments.ts:188`). Confirm with
    `npm run q` before assuming data loss.
-5. **Nothing in the app ever writes `completed` or `no_show`**, and `confirmed` only
-   comes from `reconfirmNextAppointment` (`reception/server/reconfirm.ts:108`, no UI
-   path). Every such row came from a seeder — which is why the frozen-status
-   refusals are only testable against seeded past rows.
+5. **Where the statuses come from:** `confirmed` from reception's «Confirmă» or a
+   plain «da» to a reminder (`handleReminderReply`, `reception/server/reconfirm.ts`);
+   `no_show` from the no-show sweep (`schedule/server/no-show.ts`); `completed` when
+   a consultation on the appointment is completed.
 6. **Changing the visit type can silently change the selected physician**
    (`dialogs.tsx:127-133`). Deliberate — the alternative was submitting an
    ineligible physician.
