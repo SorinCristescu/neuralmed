@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mergeIdentity, typedNameMatches, type MergeRecord } from "@/features/patients/merge";
+import { mergeIdentity, mergeInputSchema, typedNameMatches, type MergeRecord } from "@/features/patients/merge";
 
 // Unirea fișelor (spec #1, D16): the identity comes from the Fișa principală,
 // its empty fields are filled from the other record, and where both hold
@@ -85,5 +85,18 @@ describe("typedNameMatches (the confirmation)", () => {
   it("refuses anything else", () => {
     expect(typedNameMatches("Ioana", "Ioana Pop-Marin")).toBe(false);
     expect(typedNameMatches("", "Ioana Pop")).toBe(false);
+  });
+});
+
+describe("mergeInputSchema (what the merge screen sends)", () => {
+  const ids = { keepId: "51671eaf-5d77-44de-8318-fd720908c66b", absorbId: "8112ca1b-3b0b-4869-8846-fe5a61ff0d8c" };
+
+  it("accepts a merge where nothing had to be chosen", () => {
+    expect(mergeInputSchema.safeParse({ ...ids, choices: {}, typedName: "Andra Popovici" }).success).toBe(true);
+  });
+
+  it("accepts the fields a person chose, and only known fields", () => {
+    expect(mergeInputSchema.safeParse({ ...ids, choices: { phone: "absorb" }, typedName: "x" }).success).toBe(true);
+    expect(mergeInputSchema.safeParse({ ...ids, choices: { shoe_size: "absorb" }, typedName: "x" }).success).toBe(false);
   });
 });
