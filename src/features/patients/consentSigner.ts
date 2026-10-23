@@ -1,0 +1,47 @@
+import { isMinorOn } from "@/features/patients/match";
+
+// Who signs a consent (#46, spec #1 D10). A minor — or anyone recorded with an
+// Aparținător — does not consent alone: the Aparținător signs in their name,
+// after declaring so, and the consent row records it. An adult signs for
+// themselves. Pure: the form, the tablet and the server share it.
+
+export type ConsentSigner =
+  | { signedBy: "patient" }
+  | {
+      signedBy: "guardian";
+      /** The Aparținător as recorded; null when the record has no name. */
+      name: string | null;
+      relation: string | null;
+      /** The patient the consent is about. */
+      patientName: string;
+      minor: boolean;
+    };
+
+export type SignerPatient = {
+  firstName: string | null;
+  fullName: string;
+  dateOfBirth: string | Date | null;
+  guardian: { name?: string | null; relation?: string | null } | null;
+};
+
+export function consentSignerFor(p: SignerPatient, now: Date = new Date()): ConsentSigner {
+  const minor = isMinorOn(p.dateOfBirth, now);
+  if (!p.guardian && !minor) return { signedBy: "patient" };
+  return {
+    signedBy: "guardian",
+    name: p.guardian?.name?.trim() || null,
+    relation: p.guardian?.relation?.trim() || null,
+    patientName: p.fullName.trim(),
+    minor,
+  };
+}
+
+/** What the Aparținător ticks before signing (approved wording, #46); null for the patient. */
+export function guardianDeclaration(signer: ConsentSigner): string | null {
+  if (signer.signedBy === "patient") return null;
+  const relation = signer.relation ? ` (${signer.relation})` : "";
+  return (
+    `Semnez acest consimțământ ca aparținător${relation} al lui ${signer.patientName}, în numele lui. ` +
+    `Declarațiile de mai jos privesc ${signer.minor ? "pacientul minor" : "pacientul"}.`
+  );
+}

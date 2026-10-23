@@ -2,6 +2,7 @@ import "server-only";
 
 import { sql } from "drizzle-orm";
 
+import { consentSignerFor, type ConsentSigner } from "@/features/patients/consentSigner";
 import { messageSubject, type MessageSubject } from "@/features/patients/messageSubject";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedPracticeContext, runWithAuditedSystemContext } from "@/lib/db/session";
@@ -34,6 +35,38 @@ export async function readMessageSubject(
   }[];
   if (!row) return null;
   return messageSubject({
+    firstName: row.first_name,
+    fullName: row.full_name,
+    dateOfBirth: row.date_of_birth,
+    guardian: row.legal_guardian,
+  });
+}
+
+/**
+ * Who signs this patient's consents (#46): the patient, or the Aparținător in
+ * their name. Read on the server, never claimed by a browser or a tablet.
+ */
+export async function readConsentSigner(
+  practiceId: string,
+  patientId: string,
+  member?: PracticeContext,
+): Promise<ConsentSigner> {
+  const audit = { action: "patient.read" as const, resourceTable: "tier2.patients", patientId };
+  const read = (tx: Parameters<Parameters<typeof runWithAuditedSystemContext>[2]>[0]) =>
+    tx.execute(sql`
+      select first_name, full_name, date_of_birth::text as date_of_birth, legal_guardian
+      from tier2.patients where id = ${patientId}
+    `);
+  const [row] = (await (member
+    ? runWithAuditedPracticeContext(member, audit, read)
+    : runWithAuditedSystemContext(practiceId, audit, read))) as unknown as {
+    first_name: string | null;
+    full_name: string;
+    date_of_birth: string | null;
+    legal_guardian: { name: string | null; relation: string | null } | null;
+  }[];
+  if (!row) return { signedBy: "patient" };
+  return consentSignerFor({
     firstName: row.first_name,
     fullName: row.full_name,
     dateOfBirth: row.date_of_birth,
