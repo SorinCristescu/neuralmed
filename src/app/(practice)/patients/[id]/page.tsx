@@ -258,6 +258,12 @@ export default async function PatientPage({
         listUnconfirmedDeclarations(ctx, patient.id).catch(() => []),
       ])
     : [[], []];
+  // Everyone else who works the front desk decides the patient's identity
+  // corrections (spec #1, D12): the server lists them only the
+  // Datele de identitate proposals.
+  const identityProposals = isPhysicianView
+    ? []
+    : await listPendingProposals(ctx, patient.id).catch(() => []);
 
   // W7 — documents this practice ISSUED to the patient. Physician-only and
   // best-effort, like the lab read: the record must still render if it fails.
@@ -509,6 +515,13 @@ export default async function PatientPage({
           <p role="status" className="border border-warning bg-warning-soft p-3 text-sm">
             Pacientul nu are telefon: nu primește mementouri, linkuri de formulare sau mesaje.
           </p>
+        )}
+
+        {identityProposals.length > 0 && (
+          <section className="grid gap-2" data-doc="propuneri-identitate">
+            <SectionTitle>De la pacient</SectionTitle>
+            <DeclarationReview proposals={identityProposals} declarations={[]} />
+          </section>
         )}
 
         <PatientTabs

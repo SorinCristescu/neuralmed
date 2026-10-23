@@ -26,6 +26,12 @@ export const RECORD_TARGETS = [
   "history.immunisation",
   "medication",
   "supplement",
+  "identity.first_name",
+  "identity.family_name",
+  "identity.cnp",
+  "identity.date_of_birth",
+  "identity.phone",
+  "identity.email",
   "identity.sex",
   "identity.citizenship",
   "identity.id_doc_type",
@@ -123,6 +129,20 @@ const SPECS: Record<RecordTarget, TargetSpec> = {
   },
   medication: { shape: "lines", label: "Medicație curentă", into: "medication" },
   supplement: { shape: "lines", label: "Suplimente", into: "supplement" },
+  // Datele de identitate the patient corrects (spec #1, D12): proposed, and
+  // applied whole once someone at the cabinet accepts.
+  "identity.first_name": { shape: "value", label: "Prenume", group: "identity", column: "firstName", types: ["text"] },
+  "identity.family_name": { shape: "value", label: "Nume", group: "identity", column: "familyName", types: ["text"] },
+  "identity.cnp": { shape: "value", label: "CNP", group: "identity", column: "cnp", types: ["text"] },
+  "identity.date_of_birth": {
+    shape: "value",
+    label: "Data nașterii",
+    group: "identity",
+    column: "dateOfBirth",
+    types: ["date"],
+  },
+  "identity.phone": { shape: "value", label: "Telefon", group: "identity", column: "phone", types: ["text"] },
+  "identity.email": { shape: "value", label: "Email", group: "identity", column: "email", types: ["text"] },
   "identity.sex": { shape: "value", label: "Sex", group: "identity", column: "sex" },
   "identity.citizenship": {
     shape: "value",
@@ -230,7 +250,7 @@ export function recordTargetNotice(target: RecordTarget): string {
     return "Câte unul pe rând. Ajunge în fișa medicală după confirmarea medicului.";
   }
   if (spec.shape === "value") {
-    return "Medicul verifică datele înainte de a actualiza fișa.";
+    return "Cabinetul verifică datele înainte de a actualiza fișa.";
   }
   return "Ajunge în fișa medicală după confirmarea medicului.";
 }
