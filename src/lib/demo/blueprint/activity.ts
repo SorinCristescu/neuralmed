@@ -221,16 +221,46 @@ export const TASKS: DemoTask[] = [
 // Patient-proposed updates (pending on purpose) and pre-visit answers
 // ---------------------------------------------------------------------------
 
-export const PROPOSALS: { patientKey: string; payload: Record<string, unknown>; submittedAt: DemoAt }[] = [
+/**
+ * Pending Propuneri de modificare (tier2.patient_proposed_update). Identity
+ * ones (demographics) the Recepție may accept; the others only the Medic.
+ */
+export type DemoProposal = {
+  patientKey: string;
+  target: "demographics" | "allergy" | "medication" | "history" | "supplement";
+  payload: Record<string, unknown>;
+  submittedAt: DemoAt;
+  /** The Recepția AI heard a new number: the seed adds it to the payload. */
+  newPhone?: true;
+};
+
+export const PROPOSALS: DemoProposal[] = [
   {
     patientKey: "f03",
+    target: "demographics",
     payload: { source: "intake", address: "Str. Fabricii nr. 3, ap. 10, Cluj-Napoca, Cluj" },
     submittedAt: { day: -2, time: "19:20" },
   },
   {
     patientKey: "f07",
+    target: "demographics",
     payload: { source: "intake", idDocNumber: "CJ 712904", insurance: { category: "salariat" } },
     submittedAt: { day: -1, time: "21:05" },
+  },
+  {
+    // Declared in the portal: a surgery the Fișă does not hold yet.
+    patientKey: "f12",
+    target: "history",
+    payload: { category: "surgical", description: "Apendicectomie laparoscopică, 2014, fără complicații" },
+    submittedAt: { day: -3, time: "20:40" },
+  },
+  {
+    // Called from a number the Fișă does not hold (Recepția AI, D8).
+    patientKey: "f09",
+    target: "demographics",
+    payload: { source: "reception_ai" },
+    newPhone: true,
+    submittedAt: { day: -1, time: "08:12" },
   },
 ];
 

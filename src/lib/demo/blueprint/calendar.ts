@@ -59,10 +59,13 @@ export const visitType = (key: VisitTypeKey): DemoVisitType => {
 };
 
 export type AppointmentStatus = "booked" | "confirmed" | "completed" | "no_show" | "cancelled";
-export type AppointmentChannel = "whatsapp" | "phone_ai" | "staff" | "portal";
+export type AppointmentChannel = "whatsapp" | "phone_ai" | "staff" | "portal" | "direct";
 
-/** Who the appointment is for: a documented patient (by key) or an agenda one. */
-export type PatientRef = { kind: "profile"; key: string } | { kind: "agenda"; index: number };
+/** Who the appointment is for: a documented, an agenda or a scenario patient. */
+export type PatientRef =
+  | { kind: "profile"; key: string }
+  | { kind: "agenda"; index: number }
+  | { kind: "scenario"; key: string };
 
 export type BlueprintAppointment = {
   /** Stable handle the seeder maps to the inserted id. */
@@ -76,7 +79,7 @@ export type BlueprintAppointment = {
   channel: AppointmentChannel;
 };
 
-const refKey = (p: PatientRef) => (p.kind === "profile" ? p.key : `a${p.index}`);
+export const refKey = (p: PatientRef) => (p.kind === "agenda" ? `a${p.index}` : p.key);
 
 /** Occupancy of one physician on one day + who is booked that day. */
 class Ledger {
@@ -146,6 +149,10 @@ export type CalendarInput = {
   documented: { patientKey: string; physician: DemoPhysicianKey; visitType: VisitTypeKey }[];
   /** Who fills the rest of each physician's calendar. */
   fill: Record<DemoPhysicianKey, PatientRef[]>;
+  /** Scenario patients (#19): appointments ahead, earliest working day ≥ minDay. */
+  scenarioUpcoming: { patient: PatientRef; physician: DemoPhysicianKey; visitType: VisitTypeKey; channel: AppointmentChannel; minDay: number; from: string }[];
+  /** «Pacient sosit»: today, on the latest free slot that has started by now. */
+  direct: { patient: PatientRef; physician: DemoPhysicianKey; visitType: VisitTypeKey } | null;
 };
 
 export type CalendarOutput = {
@@ -259,6 +266,53 @@ export function buildCalendar(input: CalendarInput): CalendarOutput {
         visitType: f.visitType,
         status: f.status,
         channel: rng.weighted(CHANNELS),
+      });
+      break;
+    }
+  }
+
+  // 3b. The walk-in of today, then the scenario patients' appointments.
+  if (input.direct) {
+    const { patient, physician } = input.direct;
+    const duration = visitType(input.direct.visitType).durationMin;
+    const step = GRID_MIN[physician];
+    let start: number | null = null;
+    for (let m = lastStart(physician, duration); m >= minutesOf(WORK_START); m -= step) {
+      if (m <= nowMinute && ledger.free(physician, 0, m, duration)) {
+        start = m;
+        break;
+      }
+    }
+    // Before opening: the first free slot of the day.
+    start ??= ledger.firstFree(physician, 0, minutesOf(WORK_START), duration);
+    if (start !== null) {
+      ledger.add({
+        ref: `direct:${refKey(patient)}`,
+        physician,
+        patient,
+        at: { day: 0, time: timeOf(start) },
+        durationMin: duration,
+        visitType: input.direct.visitType,
+        status: "confirmed",
+        channel: "direct",
+      });
+    }
+  }
+  for (const s of input.scenarioUpcoming) {
+    const duration = visitType(s.visitType).durationMin;
+    for (let day = s.minDay; day <= 9; day++) {
+      if (!isWorkday(dateOf(day))) continue;
+      const start = ledger.firstFree(s.physician, day, minutesOf(s.from), duration);
+      if (start === null || !ledger.patientFree(s.patient, day)) continue;
+      ledger.add({
+        ref: `scenario:${refKey(s.patient)}`,
+        physician: s.physician,
+        patient: s.patient,
+        at: { day, time: timeOf(start) },
+        durationMin: duration,
+        visitType: s.visitType,
+        status: day === 1 ? "confirmed" : "booked",
+        channel: s.channel,
       });
       break;
     }
