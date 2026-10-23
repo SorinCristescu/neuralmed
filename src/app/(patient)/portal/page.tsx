@@ -63,13 +63,13 @@ export default async function PatientPortalPage() {
       <div className="flex flex-1 items-center justify-center">
         <div className="grid w-full max-w-md gap-3 border border-border-muted bg-card p-8 text-center">
           <h1 className="font-sans text-lg font-bold">Portal pacient</h1>
-          {state === "ask" ? (
+          {state === "ask" || state === "retry" ? (
             <>
               <p className="text-sm text-muted-foreground">
                 Pe acest număr de telefon sau email sunt mai mulți pacienți. Spuneți-ne cine
                 sunteți, ca să vă deschidem fișa dumneavoastră, nu a altui membru al familiei.
               </p>
-              <PortalIdentityForm />
+              <PortalIdentityForm afterFailure={state === "retry"} />
             </>
           ) : state === "contact" ? (
             <p role="status" className="text-sm text-muted-foreground">

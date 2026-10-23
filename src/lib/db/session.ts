@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import { chooseAccountRecord } from "@/features/patients/match";
+import { readAccountCandidates } from "@/features/patients/server/account-candidates";
 
 import {
   getPracticeContext,
@@ -171,29 +172,12 @@ export async function runWithAuditedPatientContext<T>(
         // PER practice — the automatic first bind takes the OLDEST
         // candidate only; rows at further practices stay unbound until the
         // patient completes the CNP-verified linking flow (W6,
-        // docs/decisions/patient-portability.md §3). A family on one
-        // contact in that cabinet binds nothing here: the portal asks the
+        // docs/decisions/patient-portability.md §3). A family on the
+        // contact, in any cabinet, binds nothing here: the portal asks the
         // name and birth date first (spec #1, D13; patients/account-link).
         try {
-          const candidates = (await tx.execute(sql`
-            select id, full_name, date_of_birth::text as date_of_birth, created_by_practice_id
-            from tier2.patients
-            where clerk_user_id is null
-            order by created_at asc, id
-          `)) as unknown as {
-            id: string;
-            full_name: string;
-            date_of_birth: string | null;
-            created_by_practice_id: string;
-          }[];
-          const decision = chooseAccountRecord(
-            candidates.map((c) => ({
-              id: c.id,
-              fullName: c.full_name,
-              dateOfBirth: c.date_of_birth,
-              practiceId: c.created_by_practice_id,
-            })),
-          );
+          const { candidates } = await readAccountCandidates(tx, ctx.clerkUserId);
+          const decision = chooseAccountRecord(candidates);
           if (decision.kind !== "bind") return null;
           await tx.execute(sql`
             update tier2.patients set clerk_user_id = ${ctx.clerkUserId}

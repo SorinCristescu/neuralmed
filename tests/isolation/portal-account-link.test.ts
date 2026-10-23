@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { confirmPortalIdentity, portalLinkState } from "@/features/patients/server/account-link";
-import { listOpenTasksForContext } from "@/features/tasks/server/tasks";
+import { createSystemTask, listOpenTasksForContext, resolveTaskForContext } from "@/features/tasks/server/tasks";
 import type { PracticeContext } from "@/lib/auth/context";
 import {
   runWithAuditedPatientContext,
@@ -98,6 +98,46 @@ describe("Legarea contului din portal", () => {
     expect(await linkedTo(child)).toBeNull();
   });
 
+  it("a family split across two cabinets is asked too", async () => {
+    const tel = phone();
+    const [other] = await db1
+      .insert(practices)
+      .values({ clerkOrgId: `org_link_b_${randomUUID().slice(0, 12)}`, name: "Medic de familie", specialty: "medicina de familie" })
+      .returning({ id: practices.id });
+    // The child's record (pediatrician) is the older one.
+    const child = await patient("Ana Dinu", tel, "2016-02-02");
+    const motherElsewhere = randomUUID();
+    await runWithPracticeContext({ ...physician, practiceId: other.id }, (tx) =>
+      tx.execute(sql`
+        insert into tier2.patients (id, full_name, phone, date_of_birth, created_by_practice_id)
+        values (${motherElsewhere}, 'Irina Dinu', ${tel}, '1985-04-04'::date, ${other.id})
+      `),
+    );
+    const account = portal(tel);
+
+    expect(await opened(account)).toBeNull();
+    expect(await linkedTo(child)).toBeNull();
+    expect(await portalLinkState(account)).toBe("ask");
+  });
+
+  it("a record without a birth date is never linked on the name alone", async () => {
+    const tel = phone();
+    const nodob = randomUUID();
+    await runWithPracticeContext(physician, (tx) =>
+      tx.execute(sql`
+        insert into tier2.patients (id, full_name, phone, created_by_practice_id)
+        values (${nodob}, 'Victor Neagu', ${tel}, ${practiceId})
+      `),
+    );
+    await patient("Victoria Neagu", tel, "1990-07-07");
+    const account = portal(tel);
+
+    expect(await confirmPortalIdentity(account, { fullName: "Victor Neagu", dateOfBirth: "1960-01-01" })).toMatchObject({
+      kind: "contact",
+    });
+    expect(await linkedTo(nodob)).toBeNull();
+  });
+
   it("nothing fits: nothing is linked, «Cabinetul vă va contacta», and Recepția gets one task", async () => {
     const tel = phone();
     const father = await patient("Dan Rusu", tel, "1975-05-05");
@@ -107,26 +147,61 @@ describe("Legarea contului din portal", () => {
 
     expect(await confirmPortalIdentity(account, { fullName: "Dan Rusu", dateOfBirth: "1976-05-05" })).toEqual({
       kind: "contact",
+      triesLeft: 2,
     });
     expect(await linkedTo(father)).toBeNull();
     expect(await linkedTo(son)).toBeNull();
-    expect(await portalLinkState(account)).toBe("contact");
+    expect(await portalLinkState(account)).toBe("retry");
 
     const tasks = await portalTasks();
     expect(tasks).toHaveLength(before + 1);
-    const task = tasks.find((t) => JSON.stringify(t.detail).includes("Dan Rusu"));
+    const task = tasks.find((t) => JSON.stringify(t.detail).includes("„Dan Rusu”, n. 05.05.1976"));
     expect(task?.detail).toMatchObject({ patientPhone: tel });
+    expect(String(task?.detail.details)).toContain("Andrei Rusu");
 
-    // Trying again the same day adds no second task.
-    expect(await confirmPortalIdentity(account, { fullName: "Dan Rusu", dateOfBirth: "1975-05-05" })).toEqual({
-      kind: "contact",
-    });
+    // A second slip the same day adds no task; the right answer still links.
+    await confirmPortalIdentity(account, { fullName: "Dan Rus", dateOfBirth: "1975-05-05" });
     expect(await portalTasks()).toHaveLength(before + 1);
-    expect(await linkedTo(father)).toBeNull();
+    expect(await confirmPortalIdentity(account, { fullName: "Dan Rusu", dateOfBirth: "1975-05-05" })).toEqual({
+      kind: "linked",
+    });
+    expect(await opened(account)).toBe(father);
+    expect(await linkedTo(son)).toBeNull();
+
+    // Recepția resolves the task.
+    expect(await resolveTaskForContext(reception, { taskId: task!.id, resolution: "done" })).toMatchObject({ ok: true });
+    expect((await portalTasks()).find((t) => t.id === task!.id)).toBeUndefined();
   });
 
-  it("only Recepția and the assistants see the task, not the physician", async () => {
+  it("three slips a day, then only «Cabinetul vă va contacta»", async () => {
+    const tel = phone();
+    const mother = await patient("Oana Matei", tel, "1982-08-08");
+    await patient("Luca Matei", tel, "2012-12-12");
+    const account = portal(tel);
+    for (const left of [2, 1, 0]) {
+      expect(await confirmPortalIdentity(account, { fullName: "Oana Mateescu", dateOfBirth: "1982-08-08" })).toEqual({
+        kind: "contact",
+        triesLeft: left,
+      });
+    }
+    expect(await portalLinkState(account)).toBe("contact");
+    expect(await confirmPortalIdentity(account, { fullName: "Oana Matei", dateOfBirth: "1982-08-08" })).toEqual({
+      kind: "contact",
+      triesLeft: 0,
+    });
+    expect(await linkedTo(mother)).toBeNull();
+  });
+
+  it("only Recepția and the assistants see the task, not the physician; Recepția sees no clinical task", async () => {
     const tasks = await listOpenTasksForContext(physician);
     expect(tasks.filter((t) => t.source === "portal_link")).toEqual([]);
+
+    const { taskId } = await createSystemTask({
+      practiceId,
+      assigneeRole: "assistant",
+      source: "urgency_triage",
+      detail: { reason: "durere în piept" },
+    });
+    expect((await listOpenTasksForContext(reception)).map((t) => t.id)).not.toContain(taskId);
   });
 });

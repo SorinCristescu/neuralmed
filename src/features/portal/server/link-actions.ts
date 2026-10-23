@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 
-import { confirmPortalIdentity } from "@/features/patients/server/account-link";
+import { confirmPortalIdentity, type ConfirmResult } from "@/features/patients/server/account-link";
 import { portalContextFromClerk } from "@/features/portal/server/actions";
 
 // The portal's «Cine sunteți?» (spec #1, D13). The verified contact comes
@@ -16,7 +16,7 @@ const schema = z.object({
 
 export async function confirmMyIdentity(
   input: z.infer<typeof schema>,
-): Promise<{ kind: "linked" | "contact" | "none" | "invalid" }> {
+): Promise<ConfirmResult | { kind: "invalid" }> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { kind: "invalid" };
   const ctx = await portalContextFromClerk();

@@ -8,7 +8,9 @@
 -- resolves the portal_link tasks — never the clinical ones (triage, follow-
 -- ups, red flags), which stay as they were.
 --
--- The other arms are copied verbatim from 0019. Run as `postgres`.
+-- The other arms are copied verbatim from 0019. The update check keeps a
+-- receptionist to that one kind of task: she resolves it, she cannot turn
+-- it into another. Run as `postgres`.
 
 DROP POLICY tasks_select_role ON tier2.tasks;
 DROP POLICY tasks_update_role ON tier2.tasks;
@@ -50,4 +52,7 @@ CREATE POLICY tasks_update_role ON tier2.tasks
   )
   WITH CHECK (
     practice_id = NULLIF(current_setting('app.practice_id', true), '')::uuid
+    AND (NULLIF(current_setting('app.member_role', true), '') IS DISTINCT FROM 'receptionist'
+         OR current_setting('app.is_admin', true) = 'true'
+         OR (assignee_role = 'assistant' AND source = 'portal_link'))
   );

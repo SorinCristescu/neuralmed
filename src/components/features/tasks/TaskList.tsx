@@ -17,7 +17,6 @@ const SOURCE_LABEL: Record<string, string> = {
   followup_urgent: "Răspuns follow-up urgent",
   followup_attention: "Răspuns follow-up de verificat",
   patient_recall: "Pacient de rechemat — fără vizită recentă",
-  portal_link: "Cont din portal de legat — sunați pacientul",
 };
 
 type TaskDetail = {
