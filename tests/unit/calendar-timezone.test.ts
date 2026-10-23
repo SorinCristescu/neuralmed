@@ -2,6 +2,7 @@ import { parseISO } from "date-fns";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { bookingWallTime } from "@/components/features/schedule/calendar/helpers";
+import { appInstant } from "@/features/schedule/appInstant";
 import { parseAppInstant, toAppWallIso, wallIsoOf } from "@/lib/datetime";
 
 // Spec #1 / ticket #3: the calendar works in Romania's time, whatever time
@@ -40,9 +41,29 @@ describe("calendar time zone", () => {
     expect(parseAppInstant("2026-10-23T10:00:00+03:00").toISOString()).toBe("2026-10-23T07:00:00.000Z");
   });
 
+  it("the server field turns the sent wall time into the UTC instant", () => {
+    expect(appInstant.parse(bookingWallTime("2026-10-23", "10:00"))).toBe("2026-10-23T07:00:00.000Z");
+    expect(appInstant.safeParse("not a date").success).toBe(false);
+  });
+
+  it("refuses an hour that does not exist in Romania (spring forward)", () => {
+    // 29 Mar 2026: Romania's clocks jump from 03:00 to 04:00.
+    expect(bookingWallTime("2026-03-29", "03:30")).toBeNull();
+    expect(bookingWallTime("2026-03-29", "04:30")).toBe("2026-03-29T04:30:00");
+  });
+
   it("refuses an empty or impossible time", () => {
     expect(bookingWallTime("", "10:00")).toBeNull();
     expect(bookingWallTime("2026-10-23", "")).toBeNull();
     expect(bookingWallTime("2026-13-40", "10:00")).toBeNull();
+  });
+});
+
+describe("the calendar page's first range", () => {
+  it("starts at midnight Romania time, as an instant", async () => {
+    const { rangeForView } = await import("@/components/features/schedule/calendar/helpers");
+    const { fromAppTime } = await import("@/lib/datetime");
+    const wall = rangeForView("day", new Date(2026, 9, 23, 12));
+    expect(fromAppTime(wall.from).toISOString()).toBe("2026-10-22T21:00:00.000Z");
   });
 });

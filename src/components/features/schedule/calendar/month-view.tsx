@@ -4,8 +4,7 @@ import * as React from "react";
 import { cva } from "class-variance-authority";
 import { endOfDay, format, isSameDay, parseISO, startOfDay } from "date-fns";
 
-import { appNow } from "@/lib/datetime";
-
+import { isAppToday } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 import { useCalendar } from "./context";
 import { DraggableAppointment, DroppableDayCell } from "./dnd";
@@ -178,7 +177,7 @@ function DayCell({
           className={cn(
             "flex size-6 translate-x-1 items-center justify-center rounded-full text-xs font-semibold hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring lg:px-2",
             !currentMonth && "opacity-20",
-            isSameDay(date, appNow()) &&
+            isAppToday(date) &&
               "bg-primary font-bold text-primary-foreground hover:bg-primary",
           )}
         >

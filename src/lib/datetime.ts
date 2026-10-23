@@ -57,3 +57,13 @@ export function parseAppInstant(value: string): Date {
 export function appNow(): Date {
   return toAppTime(new Date());
 }
+
+/** A wall-time Date falls on Romania's today. */
+export function isAppToday(wallTime: Date): boolean {
+  const now = appNow();
+  return (
+    wallTime.getFullYear() === now.getFullYear() &&
+    wallTime.getMonth() === now.getMonth() &&
+    wallTime.getDate() === now.getDate()
+  );
+}
