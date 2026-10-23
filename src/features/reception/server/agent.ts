@@ -10,6 +10,7 @@ import {
   recordCommitted,
   setPendingStaged,
   setProxyDetails,
+  setUnverifiedClaim,
   type ProxyDetails,
   type ConversationMessage,
 } from "@/features/reception/server/conversation";
@@ -28,7 +29,7 @@ import { createSystemTask } from "@/features/tasks/server/tasks";
 import { trackServer } from "@/lib/analytics-server";
 import { listProviders } from "@/features/schedule/server/appointments";
 import { phoneVariants, toE164 } from "@/lib/phone";
-import { sameFullName } from "@/features/patients/match";
+import { sameFullName, samePerson } from "@/features/patients/match";
 import { listSlots } from "@/features/schedule/server/slots";
 import { systemPracticeContext } from "@/lib/auth/context";
 import { runClaude } from "@/lib/ai/client";
@@ -532,8 +533,7 @@ const LINK_FAILED =
 async function verifyReturningPatient(
   practiceId: string,
   input: { name: string; previousPhone: string; birthYear?: number },
-): Promise<{ ok: true; patientId: string } | { ok: false; error: string }> {
-  if (!input.birthYear) return { ok: false, error: LINK_FAILED };
+): Promise<{ ok: true; patientId: string } | { ok: false; error: string; similar: string[] }> {
   const hashes = phoneVariants(input.previousPhone).map((v) =>
     createHash("sha256").update(v).digest("hex"),
   );
@@ -551,14 +551,18 @@ async function verifyReturningPatient(
         date_of_birth: string | null;
       }[],
   );
-  for (const row of rows) {
-    if (!row.date_of_birth) continue;
-    if (new Date(row.date_of_birth).getFullYear() !== input.birthYear) continue;
-    if (sameFullName(row.full_name, input.name)) {
-      return { ok: true, patientId: row.id };
+  if (input.birthYear) {
+    for (const row of rows) {
+      if (!row.date_of_birth) continue;
+      if (new Date(row.date_of_birth).getFullYear() !== input.birthYear) continue;
+      if (sameFullName(row.full_name, input.name)) {
+        return { ok: true, patientId: row.id };
+      }
     }
   }
-  return { ok: false, error: LINK_FAILED };
+  // Not linkable — but the records on that number whose name fits may still
+  // be this person: the new record will carry Posibil duplicat against them.
+  return { ok: false, error: LINK_FAILED, similar: rows.filter((r) => samePerson(r.full_name, input.name)).map((r) => r.id) };
 }
 
 // Per-cabinet policy: changes closer than this to the appointment are a
@@ -747,9 +751,20 @@ async function executeTool(
           previousPhone: input.previousPhone,
           birthYear: input.birthYear,
         });
-        if (!verified.ok) return { ok: false, error: verified.error };
+        if (!verified.ok) {
+          if (verified.similar.length > 0 && hooks.conversationId) {
+            await setUnverifiedClaim(practiceId, hooks.conversationId, verified.similar);
+          }
+          return { ok: false, error: verified.error };
+        }
         linkPatientId = verified.patientId;
       }
+      // A claim that failed verification earlier in this conversation: the
+      // new record is flagged against the records it pointed at (D2.4).
+      const unverified =
+        !linkPatientId && !forOther && hooks.conversationId
+          ? ((await loadConversation(practiceId, hooks.conversationId))?.state.unverifiedClaim ?? [])
+          : [];
       const staged = await stageAction({
         practiceId,
         sessionId,
@@ -764,6 +779,7 @@ async function executeTool(
           patientName: input.patientName,
           ...(linkPatientId ? { linkPatientId } : {}),
           ...(forOther ? { forOther: true as const } : {}),
+          ...(unverified.length > 0 ? { possibleDuplicateOf: unverified } : {}),
         },
         summary: bookingSummary({
           patientName: input.patientName,

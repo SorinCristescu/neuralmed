@@ -125,7 +125,12 @@ export async function searchPatients(
 export async function registerPatient(
   ctx: PracticeContext,
   person: NewPerson,
-  opts: { whenUnsure: "ask" | "create"; confirmedNew?: boolean },
+  opts: {
+    whenUnsure: "ask" | "create";
+    confirmedNew?: boolean;
+    /** Records this person may be, known before matching (an unverified claim). */
+    possibleDuplicateOf?: string[];
+  },
 ): Promise<RegisterResult> {
   const name = person.name.trim();
   if (!name) return { kind: "invalid", message: "Numele pacientului este obligatoriu." };
@@ -237,7 +242,10 @@ export async function registerPatient(
           tx,
           ctx.practiceId,
           { id, fullName, phone, dateOfBirth },
-          decision.kind === "candidates" && opts.whenUnsure === "create" ? decision.ids : [],
+          [
+            ...(decision.kind === "candidates" && opts.whenUnsure === "create" ? decision.ids : []),
+            ...(opts.possibleDuplicateOf ?? []),
+          ],
         );
         return { kind: "created", id };
       },

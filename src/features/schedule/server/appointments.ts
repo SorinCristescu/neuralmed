@@ -388,12 +388,18 @@ export type BookingPatient =
       whenUnsure?: "ask" | "create";
       /** The person booking said: a new patient on the same number. */
       confirmedNew?: boolean;
+      /**
+       * Reception AI: records a returning patient claimed but could not be
+       * verified as (spec #1, D2.4) — a new record is flagged Posibil
+       * duplicat against them.
+       */
+      possibleDuplicateOf?: string[];
     });
 
 async function resolvePatient(
   ctx: PracticeContext,
   patient: BookingPatient,
-): Promise<{ id: string; notice?: string } | ScheduleFailure> {
+): Promise<{ id: string; notice?: string; newPhone?: string } | ScheduleFailure> {
   if ("patientId" in patient) {
     // Chosen from the cabinet's own list; RLS hides any other cabinet's.
     const [row] = await runWithAuditedPracticeContext(
@@ -423,13 +429,14 @@ async function resolvePatient(
         `)) as unknown as { id: string }[],
     );
     if (!found) return failure("GONE", "Pacientul nu a fost găsit.");
-    await proposeIdentityChange(ctx, found.id, { phone }, "reception_ai");
-    return { id: found.id };
+    // Proposed once the appointment exists (bookAppointmentForContext).
+    return { id: found.id, newPhone: phone };
   }
 
   const result = await registerPatient(ctx, patient, {
     whenUnsure: patient.whenUnsure ?? "create",
     confirmedNew: patient.confirmedNew,
+    possibleDuplicateOf: patient.possibleDuplicateOf,
   });
   switch (result.kind) {
     case "invalid":
@@ -556,6 +563,19 @@ export async function bookAppointmentForContext(
         err instanceof Error ? err.message : err,
       );
     });
+
+    // A returning patient's new number waits as a Propunere de modificare
+    // (spec #1, D11). Best effort like the forms above: the appointment is
+    // what the patient called for.
+    if (resolved.newPhone) {
+      await proposeIdentityChange(ctx, resolved.id, { phone: resolved.newPhone }, "reception_ai").catch(
+        (err: unknown) =>
+          console.error(
+            `[schedule] new-number proposal failed for appointment ${row.id}:`,
+            err instanceof Error ? err.message : err,
+          ),
+      );
+    }
 
     return { ok: true, appointmentId: row.id, ...(resolved.notice ? { notice: resolved.notice } : {}) };
   } catch (err) {

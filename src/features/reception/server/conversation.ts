@@ -75,6 +75,8 @@ export type ConversationState = {
   // in the tier1 read-back. Kept here (tier2) so a child's birth date never
   // lands in the staged_action payload. Applied when that stagedId commits.
   proxyDetails?: ProxyDetails | null;
+  /** Records an unverified returning-patient claim pointed at (setUnverifiedClaim). */
+  unverifiedClaim?: string[];
   // Voice: a live transfer to a person is under way (transfer_to_human). The
   // whisper and the Dial-result webhooks read it by CallSid's thread.
   pendingTransfer?: { to: string; summary: string; at: string } | null;
@@ -153,6 +155,28 @@ export type ProxyDetails = {
   dateOfBirth?: string;
   callerName?: string;
 };
+
+/**
+ * A returning patient's claim (old number) that failed verification: the
+ * records on that number whose name fits. A new record booked next in this
+ * conversation is flagged Posibil duplicat against them (spec #1, D2.4).
+ */
+export async function setUnverifiedClaim(
+  practiceId: string,
+  conversationId: string,
+  candidateIds: string[],
+): Promise<void> {
+  await runWithAuditedSystemContext(
+    practiceId,
+    { action: "conversation.write", resourceTable: "tier2.conversations" },
+    (tx) =>
+      tx.execute(sql`
+        update tier2.conversations
+        set state = jsonb_set(coalesce(state, '{}'::jsonb), '{unverifiedClaim}', ${JSON.stringify(candidateIds)}::jsonb)
+        where id = ${conversationId} and practice_id = ${practiceId}
+      `),
+  );
+}
 
 export async function setProxyDetails(
   practiceId: string,

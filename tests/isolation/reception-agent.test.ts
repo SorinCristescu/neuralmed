@@ -1036,11 +1036,12 @@ describe("reception agent — policy gates (reception-flow audit)", () => {
 describe("reception agent — who the booking is for (#14)", () => {
   const inFiveDays = () => {
     const d = new Date(Date.now() + 5 * 86_400_000);
-    d.setUTCHours(8, 0, 0, 0); // 11:00 Bucharest — inside 09–17
+    d.setUTCHours(8, 0, 0, 0); // 10:00 or 11:00 Bucharest — inside 09–17
     return d.toISOString();
   };
 
   async function bookAs(clinic: Awaited<ReturnType<typeof seedClinic>>, conversationId: string, patientName: string) {
+    const startsAt = inFiveDays();
     const script = scriptedClaude([
       () =>
         assistant(
@@ -1048,7 +1049,7 @@ describe("reception agent — who the booking is for (#14)", () => {
             toolUse("stage_booking", {
               visitTypeId: clinic.visitTypeId,
               physicianId: clinic.earlyDocId,
-              startsAt: inFiveDays(),
+              startsAt,
               patientName,
             }),
           ],
@@ -1066,8 +1067,9 @@ describe("reception agent — who the booking is for (#14)", () => {
     await runReceptionAgent({ practiceId: clinic.practiceId, conversationId }, { runClaudeFn: script.fn });
     const [appt] = (await db1.execute(sql`
       select patient_ref from tier1.appointments
-      where practice_id = ${clinic.practiceId} and starts_at = ${inFiveDays()}
+      where practice_id = ${clinic.practiceId} and starts_at = ${startsAt}
     `)) as unknown as { patient_ref: string }[];
+    expect(appt, "the booking was not made").toBeDefined();
     return { system: script.calls[0].system, patientRef: appt.patient_ref };
   }
 
@@ -1125,5 +1127,57 @@ describe("reception agent — who the booking is for (#14)", () => {
       `)) as unknown as { source: string; reason: string; status: string }[],
     );
     expect(pairs).toEqual([{ source: "system", reason: "unsure-match", status: "open" }]);
+  });
+
+  it("a returning claim that fails verification: a new record, flagged against the old number's record", async () => {
+    const clinic = await seedClinic();
+    const oldPhone = phone();
+    await seedKnownPatient(clinic.staffCtx, {
+      name: "Maria Ionescu",
+      phone: oldPhone,
+      physicianId: clinic.earlyDocId,
+      visitTypeId: clinic.visitTypeId,
+    });
+    await runWithPracticeContext(clinic.staffCtx, (tx) =>
+      tx.execute(sql`
+        update tier2.patients set date_of_birth = '1980-05-05'
+        where created_by_practice_id = ${clinic.practiceId}
+      `),
+    );
+    const thread = await startDisclosedThread(clinic.practiceId, "Bună ziua", "Mi-am schimbat numărul");
+    const startsAt = inFiveDays();
+    const booking = { visitTypeId: clinic.visitTypeId, physicianId: clinic.earlyDocId, startsAt, patientName: "Maria Ionescu" };
+    const script = scriptedClaude([
+      // A wrong birth year: the one generic refusal.
+      () => assistant([toolUse("stage_booking", { ...booking, previousPhone: oldPhone, birthYear: 1979 })], "tool_use"),
+      (params) => {
+        expect(errorText((lastToolResult(params) as FailureResult).error)).toContain("Nu am putut confirma");
+        // As told: book normally, without the old number.
+        return assistant([toolUse("stage_booking", booking)], "tool_use");
+      },
+      (params) => {
+        const staged = lastToolResult(params) as StagedResult;
+        return assistant([toolUse("commit_action", { stagedId: staged.stagedId, patientConfirmed: true })], "tool_use");
+      },
+      (params) => {
+        expect((lastToolResult(params) as CommitResult).ok).toBe(true);
+        return assistant([text("Gata.")], "end_turn");
+      },
+    ]);
+    await runReceptionAgent({ practiceId: clinic.practiceId, conversationId: thread.conversationId }, { runClaudeFn: script.fn });
+
+    const patients = await patientsOf(clinic);
+    expect(patients).toHaveLength(2);
+    // Both records carry the name: the old one and the new one, flagged together.
+    const [old, fresh] = patients;
+    const pairs = await runWithPracticeContext(clinic.staffCtx, async (tx) =>
+      (await tx.execute(sql`
+        select source, reason from tier2.patient_duplicates
+        where least(patient_a, patient_b) = least(${old.id}::uuid, ${fresh.id}::uuid)
+          and greatest(patient_a, patient_b) = greatest(${old.id}::uuid, ${fresh.id}::uuid)
+          and status = 'open'
+      `)) as unknown as { source: string; reason: string }[],
+    );
+    expect(pairs).toEqual([{ source: "system", reason: "unsure-match" }]);
   });
 });
