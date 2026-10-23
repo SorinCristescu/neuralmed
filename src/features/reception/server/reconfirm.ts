@@ -2,8 +2,9 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
-import { and, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
 
+import { formatAppTime } from "@/lib/datetime";
 import { phoneVariants } from "@/lib/phone";
 import { db1 } from "@/lib/db/tier1/client";
 import { appointments } from "@/lib/db/tier1/schema";
@@ -74,24 +75,14 @@ export function classifyReconfirmReply(text: string): ReconfirmIntent {
   return "unclear";
 }
 
-/**
- * Mark the patient's next upcoming appointment confirmed. Returns the
- * appointment id, or null when there is nothing to confirm.
- */
-export async function reconfirmNextAppointment(params: {
-  practiceId: string;
-  patientPhone: string;
-}): Promise<string | null> {
+/** The patient records this phone belongs to (any spelling of the number). */
+async function patientRefsForPhone(practiceId: string, patientPhone: string): Promise<string[]> {
   // Match on phone_hash, not phone, and NOT on a practice column:
-  // tier2.patients has no practice_id (it is `created_by_practice_id`, and a
-  // patient is deliberately shareable across practices). Practice scoping is
-  // applied on the appointments side below — same shape as
-  // upcomingAppointmentsForPhone in agent.ts.
-  const hashes = phoneVariants(params.patientPhone).map((v) =>
-    createHash("sha256").update(v).digest("hex"),
-  );
+  // tier2.patients has no practice_id (it is `created_by_practice_id`).
+  // Practice scoping is applied on the appointments side.
+  const hashes = phoneVariants(patientPhone).map((v) => createHash("sha256").update(v).digest("hex"));
   const refs = await runWithAuditedSystemContext(
-    params.practiceId,
+    practiceId,
     { action: "patient.read", resourceTable: "tier2.patients" },
     async (tx) =>
       (await tx.execute(sql`
@@ -102,23 +93,68 @@ export async function reconfirmNextAppointment(params: {
         )})
       `)) as unknown as { id: string }[],
   );
+  return refs.map((r) => r.id);
+}
+
+/** How long a reminder waits for its «da». */
+const REMINDER_REPLY_WINDOW_MS = 48 * 3_600_000;
+
+/**
+ * A reply to a reminder (#51). An affirmative answer confirms the appointment
+ * the patient was reminded of in the last 48 hours, so the no-show sweep
+ * leaves it alone; the patient is told so. Anything else — a «nu», an
+ * unclear reply, no recent reminder, or a follow-up from the physician sent
+ * since the reminder (the «da» answers that) — returns null and the message
+ * goes on its usual way.
+ */
+export async function handleReminderReply(params: {
+  practiceId: string;
+  patientPhone: string;
+  body: string;
+  now?: Date;
+}): Promise<string | null> {
+  if (classifyReconfirmReply(params.body) !== "confirm") return null;
+  const now = params.now ?? new Date();
+  const refs = await patientRefsForPhone(params.practiceId, params.patientPhone);
   if (refs.length === 0) return null;
 
-  const [row] = await db1
-    .update(appointments)
-    .set({ status: "confirmed", updatedAt: new Date() })
+  const remindedAt = sql<Date>`greatest(${appointments.reminderT24SentAt}, ${appointments.reminderT2SentAt})`;
+  const [reminded] = await db1
+    .select({ id: appointments.id, startsAt: appointments.startsAt, remindedAt })
+    .from(appointments)
     .where(
       and(
         eq(appointments.practiceId, params.practiceId),
-        inArray(
-          appointments.patientRef,
-          refs.map((r) => r.id),
-        ),
-        // Only a future, still-open appointment can be confirmed.
+        inArray(appointments.patientRef, refs),
         eq(appointments.status, "booked"),
-        gt(appointments.startsAt, new Date()),
+        gt(appointments.startsAt, now),
+        sql`${remindedAt} >= ${new Date(now.getTime() - REMINDER_REPLY_WINDOW_MS)}`,
       ),
     )
-    .returning({ id: appointments.id });
-  return row?.id ?? null;
+    .orderBy(asc(appointments.startsAt))
+    .limit(1);
+  if (!reminded) return null;
+
+  // A follow-up sent after the reminder is what the patient is answering.
+  const laterFollowup = await runWithAuditedSystemContext(
+    params.practiceId,
+    { action: "followup.read", resourceTable: "tier2.followups" },
+    async (tx) =>
+      (await tx.execute(sql`
+        select 1 from tier2.followups
+        where practice_id = ${params.practiceId}
+          and patient_id in (${sql.join(refs.map((r) => sql`${r}::uuid`), sql`, `)})
+          and sent_at > ${new Date(reminded.remindedAt)}
+        limit 1
+      `)) as unknown as unknown[],
+  );
+  if (laterFollowup.length > 0) return null;
+
+  const [confirmed] = await db1
+    .update(appointments)
+    .set({ status: "confirmed", updatedAt: new Date() })
+    .where(and(eq(appointments.id, reminded.id), eq(appointments.status, "booked")))
+    .returning({ startsAt: appointments.startsAt });
+  if (!confirmed) return null;
+  return `Vă mulțumim! Programarea de ${formatAppTime(confirmed.startsAt, "EEEE, d MMMM, 'ora' HH:mm")} este confirmată.`;
 }
