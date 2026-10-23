@@ -83,11 +83,17 @@ export function formInvitationEmail(input: FormInvitationInput): FormInvitationE
     ? "Durează câteva minute. Le puteți completa de pe telefon sau la cabinet."
     : "Durează câteva minute. Le puteți completa de pe telefon.";
   const intro = reminder
-    ? `Mai aveți ${formsWord(forms.length)}${forWhom} de completat înainte de ${when ? `programarea de ${when}` : "consultație"} la ${practice}.`
+    ? `Mai aveți ${formsWord(forms.length)}${forWhom} de completat înainte de ${when ? `programarea de ${when},` : "consultație"} la ${practice}.`
     : `${practice} vă roagă să completați câteva formulare${forWhom} înainte de ${when ? `programarea de ${when}` : "consultație"}. Durează câteva minute și ne ajută să vă primim mai repede.`;
   const inOfficeLine = inOffice.length
     ? `${inOffice.map((f) => f.title).join(", ")} se semnează la cabinet, înainte de consultație.`
     : null;
+  const child = input.forChild?.trim() || null;
+  // Why this inbox: a minor's forms reach the Aparținător, not the patient.
+  const whyYou = (p: string, c: string | null) =>
+    c
+      ? `Primiți acest e-mail ca aparținător al lui ${c}, care are o programare la ${p}.`
+      : `Primiți acest e-mail pentru că aveți o programare la ${p}.`;
   const qrLine = "Dacă nu apucați, arătați codul QR din acest e-mail la recepție: tableta cabinetului îl scanează și deschide formularele.";
 
   const text = [
@@ -106,11 +112,11 @@ export function formInvitationEmail(input: FormInvitationInput): FormInvitationE
     "Cu stimă,",
     practice,
     "",
-    `Primiți acest e-mail pentru că aveți o programare la ${practice}. Linkul este personal: nu îl redirecționați.`,
+    `${whyYou(practice, child)} Linkul este personal: nu îl redirecționați.`,
     ...(input.demo ? [DEMO_MAIL_FOOTER] : []),
   ].join("\n");
 
-  return { subject, preheader, text, html: renderHtml({ ...input, practice, name, intro, until, inOfficeLine, qrLine, reminder }) };
+  return { subject, preheader, text, html: renderHtml({ ...input, practice, name, intro, until, inOfficeLine, qrLine, reminder, whyYou: whyYou(escapeHtml(practice), child && escapeHtml(child)) }) };
 }
 
 function renderHtml(v: FormInvitationInput & {
@@ -121,6 +127,8 @@ function renderHtml(v: FormInvitationInput & {
   inOfficeLine: string | null;
   qrLine: string;
   reminder: boolean;
+  /** The footer's «why you receive this» line, already escaped. */
+  whyYou: string;
 }): string {
   const e = escapeHtml;
   const link = e(v.link);
@@ -180,7 +188,7 @@ function renderHtml(v: FormInvitationInput & {
     assetBase: v.assetBase,
     footer: [
       `Butonul nu funcționează? <a href="${link}" target="_blank" style="color:${C.primary};text-decoration:underline;">Deschideți formularele de aici</a>.`,
-      `Primiți acest e-mail pentru că aveți o programare la ${e(v.practice)}. Linkul este personal: nu îl redirecționați. Mesaj trimis prin NeuralMed în numele cabinetului.`,
+      `${v.whyYou} Linkul este personal: nu îl redirecționați. Mesaj trimis prin NeuralMed în numele cabinetului.`,
       ...(v.demo ? [DEMO_MAIL_FOOTER] : []),
     ],
   });
