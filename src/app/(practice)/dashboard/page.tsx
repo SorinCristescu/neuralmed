@@ -2,6 +2,8 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 
 import { ReviewQueue } from "@/components/features/dashboard/ReviewQueue";
+import { WalkInDialog } from "@/components/features/schedule/WalkInDialog";
+import { NMButton } from "@/components/nm/button";
 import { TodayAppointments } from "@/components/features/dashboard/TodayAppointments";
 import { FeedbackCard } from "@/components/features/feedback/FeedbackCard";
 import { getPendingFeedbackMilestone } from "@/features/feedback/server/actions";
@@ -11,6 +13,7 @@ import { listCalendarDataForContext } from "@/features/schedule/server/appointme
 import { getReviewQueue } from "@/features/scribe/server/actions";
 import {
   canOpen,
+  canSchedule,
   homeFor,
   isPhysician as isPhysicianCtx,
 } from "@/lib/auth/capabilities";
@@ -112,9 +115,23 @@ export default async function DashboardPage() {
               actually doing right now, and every card opens the record the
               consultation starts from. */}
           <section className="grid gap-2">
-            <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
-              Programările de azi
-            </h2>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                Programările de azi
+              </h2>
+              {/* Pacient sosit (ticket #10): a walk-in joins today's list. */}
+              {calendar?.ok && canSchedule(ctx) && (
+                <WalkInDialog
+                  physicians={calendar.physicians}
+                  visitTypes={calendar.visitTypes}
+                  defaultPhysicianId={isPhysician ? ctx.memberId : undefined}
+                >
+                  <NMButton type="button" size="sm" variant="ghost">
+                    Pacient sosit
+                  </NMButton>
+                </WalkInDialog>
+              )}
+            </div>
             {calendar && !calendar.ok ? (
               <div className="border border-warning bg-warning/10 p-4 text-sm text-foreground">
                 {calendar.error.message}
