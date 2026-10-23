@@ -259,6 +259,35 @@ describe("W11 — kiosk hand-over", () => {
     expect(allowed.ok).toBe(true);
   });
 
+  it("a minor's consent on the tablet is recorded as the Aparținător's (#40)", async () => {
+    const s = await bookFor("Andrei Kiosk", "+40740222555");
+    await runWithPracticeContext(ctx, (tx) =>
+      tx.execute(sql`
+        update tier2.patients
+        set date_of_birth = '2016-06-01',
+            legal_guardian = ${JSON.stringify({ name: "Elena Kiosk", relation: "mamă", phone: "+40740222555" })}::jsonb
+        where id = ${s.patientId}
+      `),
+    );
+    const opened = await openSession(ctx, { deviceId, patientId: s.patientId, appointmentId: s.appointmentId });
+    if (!opened.ok) throw new Error("session not opened");
+    const consent = (await assignmentsForSession(practiceId, opened.session.sessionId)).find((a) => a.isConsent)!;
+
+    // The tablet says "patient"; the server knows it is a minor.
+    const done = await completeAssignment(practiceId, {
+      sessionId: opened.session.sessionId,
+      assignmentId: consent.id,
+      completedBy: "patient",
+    });
+    expect(done.ok).toBe(true);
+    const [row] = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select completed_by, channel from tier2.form_assignment where id = ${consent.id}
+      `)) as unknown as { completed_by: string; channel: string }[],
+    );
+    expect(row).toEqual({ completed_by: "guardian", channel: "kiosk" });
+  });
+
   it("🔴 completing on the tablet STORES the answers, not just a status", async () => {
     // Before this the kiosk flipped form_assignment.status and stored nothing:
     // a form "completed" at the cabinet left no answers, so a declared allergy

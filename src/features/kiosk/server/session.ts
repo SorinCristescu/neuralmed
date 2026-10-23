@@ -12,6 +12,7 @@ import {
   consentKindForTemplate,
   recordConsent,
 } from "@/features/onboarding/server/consent-record";
+import { readMessageSubject } from "@/features/patients/server/messageSubject";
 import type { PracticeContext } from "@/lib/auth/context";
 import {
   runWithAuditedPracticeContext,
@@ -525,6 +526,14 @@ export async function completeAssignment(
     }
   }
 
+  // A minor's forms are filled by the Aparținător (#40). The tablet only
+  // ever says "patient"; the server knows whose session it is.
+  const completedBy =
+    input.completedBy === "patient" &&
+    (await readMessageSubject(practiceId, target.patientId).catch(() => null))
+      ? "guardian"
+      : input.completedBy;
+
   const rows = await runWithAuditedSystemContext(
     practiceId,
     {
@@ -537,7 +546,7 @@ export async function completeAssignment(
         update tier2.form_assignment
         set status = 'completed',
             completed_at = now(),
-            completed_by = ${input.completedBy},
+            completed_by = ${completedBy},
             -- §6.5 step 5: assisted completion "must be recorded, not hidden".
             -- The channel distinguishes the two cases permanently.
             channel = ${input.completedBy === "staff" ? "staff_assisted" : "kiosk"}
