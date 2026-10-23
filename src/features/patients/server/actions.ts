@@ -499,7 +499,12 @@ export async function grantConsent(input: z.infer<typeof grantSchema>) {
   };
 
   // Who signed (#46): a minor's Aparținător, in their name, or the patient.
-  const signer = await readConsentSigner(ctx.practiceId, patientId, ctx);
+  // Unreadable: refused, never recorded by guess.
+  const signer = await readConsentSigner(ctx.practiceId, patientId, ctx).catch((err: unknown) => {
+    console.error("[consent] reading who signs failed:", err instanceof Error ? err.message : err);
+    return null;
+  });
+  if (!signer) return fail("GONE", "Nu am putut citi fișa pacientului. Reîncercați peste câteva momente.");
   const guardian = signer.signedBy === "guardian" ? signer : null;
   try {
     const inserted = await runWithAuditedPracticeContext(ctx, audit, async (tx) => {

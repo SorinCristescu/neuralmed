@@ -39,6 +39,7 @@ const MESSAGES: Record<string, string> = {
   validation: "Vă rugăm să verificați câmpurile marcate și să reîncercați.",
   in_office_only: "Acest formular se completează doar la cabinet.",
   guardian_declaration: "Bifați declarația de aparținător ca să semnați consimțământul.",
+  unavailable: "Nu am putut înregistra acum. Reîncercați peste câteva momente.",
 };
 
 export async function submitInvitationForm(input: {

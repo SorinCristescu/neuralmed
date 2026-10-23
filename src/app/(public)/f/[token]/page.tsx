@@ -22,6 +22,7 @@ const UNAVAILABLE: Record<string, string> = {
   completed: "Formularele au fost deja completate.",
   revoked: "Acest link a fost anulat.",
   used: "Codul de la recepție a fost deja folosit. Cereți la recepție un cod nou.",
+  unavailable: "Formularele nu se pot deschide acum. Reîncercați peste câteva minute.",
 };
 
 export default async function InvitationPage({

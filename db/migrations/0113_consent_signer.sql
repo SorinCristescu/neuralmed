@@ -21,7 +21,8 @@ ALTER TABLE tier2.consents DROP CONSTRAINT IF EXISTS consents_signed_by_check;
 ALTER TABLE tier2.consents ADD CONSTRAINT consents_signed_by_check
   CHECK (signed_by IS NULL OR signed_by IN ('patient', 'guardian'));
 
--- A patient signs for themselves: no signer name or relation on their row.
+-- Only an Aparținător's row names a signer: a patient's, or one whose
+-- signer is not known, carries no name or relation.
 ALTER TABLE tier2.consents DROP CONSTRAINT IF EXISTS consents_signer_is_guardian_check;
 ALTER TABLE tier2.consents ADD CONSTRAINT consents_signer_is_guardian_check
-  CHECK (signed_by = 'guardian' OR (signer_name IS NULL AND signer_relation IS NULL));
+  CHECK (signed_by IS NOT DISTINCT FROM 'guardian' OR (signer_name IS NULL AND signer_relation IS NULL));

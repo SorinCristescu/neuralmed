@@ -29,7 +29,7 @@ import {
 //
 // ⚠️ AND touchSession IS NOT EXPORTED AS A POLLING ACTION. See kioskPoll below.
 
-type ErrorCode = "GONE" | "VALIDATION" | "EXPIRED" | "FORBIDDEN";
+type ErrorCode = "GONE" | "VALIDATION" | "EXPIRED" | "FORBIDDEN" | "UNAVAILABLE";
 export type KioskActionResult =
   | { ok: true }
   | { ok: false; error: { code: ErrorCode; message: string } };

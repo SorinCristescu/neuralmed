@@ -2,10 +2,32 @@ import "server-only";
 
 import { sql } from "drizzle-orm";
 
-import { consentSignerFor, type ConsentSigner } from "@/features/patients/consentSigner";
+import { consentSignerFor, type ConsentSigner, type SignerPatient } from "@/features/patients/consentSigner";
 import { messageSubject, type MessageSubject } from "@/features/patients/messageSubject";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedPracticeContext, runWithAuditedSystemContext } from "@/lib/db/session";
+
+type PatientRow = {
+  first_name: string | null;
+  full_name: string;
+  date_of_birth: string | null;
+  legal_guardian: { name: string | null; relation?: string | null } | null;
+};
+
+/** The one read behind every "who is this about, who answers for them" question. */
+async function readPatientRow(practiceId: string, patientId: string, member?: PracticeContext): Promise<SignerPatient | null> {
+  const audit = { action: "patient.read" as const, resourceTable: "tier2.patients", patientId };
+  const read = (tx: Parameters<Parameters<typeof runWithAuditedSystemContext>[2]>[0]) =>
+    tx.execute(sql`
+      select first_name, full_name, date_of_birth::text as date_of_birth, legal_guardian
+      from tier2.patients where id = ${patientId}
+    `);
+  const [row] = (await (member
+    ? runWithAuditedPracticeContext(member, audit, read)
+    : runWithAuditedSystemContext(practiceId, audit, read))) as unknown as PatientRow[];
+  if (!row) return null;
+  return { firstName: row.first_name, fullName: row.full_name, dateOfBirth: row.date_of_birth, guardian: row.legal_guardian };
+}
 
 /**
  * Who a message about this patient speaks to (spec #1, D10): for a minor,
@@ -19,27 +41,8 @@ export async function readMessageSubject(
   /** A member sending (a physician confirming results): audited as them. */
   member?: PracticeContext,
 ): Promise<MessageSubject> {
-  const audit = { action: "patient.read" as const, resourceTable: "tier2.patients", patientId };
-  const read = (tx: Parameters<Parameters<typeof runWithAuditedSystemContext>[2]>[0]) =>
-    tx.execute(sql`
-      select first_name, full_name, date_of_birth::text as date_of_birth, legal_guardian
-      from tier2.patients where id = ${patientId}
-    `);
-  const [row] = (await (member
-    ? runWithAuditedPracticeContext(member, audit, read)
-    : runWithAuditedSystemContext(practiceId, audit, read))) as unknown as {
-    first_name: string | null;
-    full_name: string;
-    date_of_birth: string | null;
-    legal_guardian: { name: string | null } | null;
-  }[];
-  if (!row) return null;
-  return messageSubject({
-    firstName: row.first_name,
-    fullName: row.full_name,
-    dateOfBirth: row.date_of_birth,
-    guardian: row.legal_guardian,
-  });
+  const patient = await readPatientRow(practiceId, patientId, member);
+  return patient ? messageSubject(patient) : null;
 }
 
 /**
@@ -51,27 +54,18 @@ export async function readConsentSigner(
   patientId: string,
   member?: PracticeContext,
 ): Promise<ConsentSigner> {
-  const audit = { action: "patient.read" as const, resourceTable: "tier2.patients", patientId };
-  const read = (tx: Parameters<Parameters<typeof runWithAuditedSystemContext>[2]>[0]) =>
-    tx.execute(sql`
-      select first_name, full_name, date_of_birth::text as date_of_birth, legal_guardian
-      from tier2.patients where id = ${patientId}
-    `);
-  const [row] = (await (member
-    ? runWithAuditedPracticeContext(member, audit, read)
-    : runWithAuditedSystemContext(practiceId, audit, read))) as unknown as {
-    first_name: string | null;
-    full_name: string;
-    date_of_birth: string | null;
-    legal_guardian: { name: string | null; relation: string | null } | null;
-  }[];
-  if (!row) return { signedBy: "patient" };
-  return consentSignerFor({
-    firstName: row.first_name,
-    fullName: row.full_name,
-    dateOfBirth: row.date_of_birth,
-    guardian: row.legal_guardian,
-  });
+  const patient = await readPatientRow(practiceId, patientId, member);
+  return patient ? consentSignerFor(patient) : { signedBy: "patient" };
+}
+
+/** Both at once, in one read: the child a page names and who signs (#40, #46). */
+export async function readWhoFills(
+  practiceId: string,
+  patientId: string,
+): Promise<{ forChild: string | null; signer: ConsentSigner }> {
+  const patient = await readPatientRow(practiceId, patientId);
+  if (!patient) return { forChild: null, signer: { signedBy: "patient" } };
+  return { forChild: messageSubject(patient)?.child ?? null, signer: consentSignerFor(patient) };
 }
 
 /**
