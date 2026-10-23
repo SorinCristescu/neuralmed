@@ -1,11 +1,9 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
 
 import { and, eq, gt, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { isValidCnp } from "@/lib/cnp";
 import { CONSENT_KINDS, type ConsentKind } from "@/features/patients/consent";
 import { CONSENT_TEMPLATES } from "@/features/onboarding/rules";
 import { canClinical, canSchedule } from "@/lib/auth/capabilities";
@@ -17,7 +15,8 @@ import {
   runWithPracticeContext,
   type Tier2Tx,
 } from "@/lib/db/session";
-import { phoneSearchPrefixes, toE164 } from "@/lib/phone";
+import { phoneSearchPrefixes } from "@/lib/phone";
+import { registerPatient, type PatientCandidate } from "@/features/patients/server/identity";
 
 // Patients server actions (TASK-032, PRD § API + FR-007). All tier2 access
 // goes through the audited session helper — RLS scopes rows to the
@@ -320,84 +319,95 @@ export async function getPatient(params: { id: string }) {
 // create
 // ---------------------------------------------------------------------------
 
-// Every field is mandatory here (0053): a record a human types is a complete
-// medical identity — CNP and birth date are what CNAS reporting and the
-// portal binding need, and chasing them later is how half-filled records
-// accumulate. The incomplete-by-nature path (reception stubs, which know only
-// a spoken name and a phone) does NOT come through here; staff completes
-// those from the patient record.
-const createSchema = z.object({
-  firstName: z
-    .string()
-    .trim()
-    .min(2, "Prenumele este obligatoriu.")
-    .max(120, "Prenume prea lung."),
-  familyName: z
-    .string()
-    .trim()
-    .min(2, "Numele de familie este obligatoriu.")
-    .max(120, "Nume de familie prea lung."),
-  phone: z
-    .string()
-    .trim()
-    .transform((v, ctx) => {
-      const e164 = toE164(v);
-      if (!e164) {
-        ctx.addIssue({ code: "custom", message: "Telefon invalid (ex.: 0722 123 456; din străinătate, cu prefixul țării)." });
-        return z.NEVER;
-      }
-      return e164;
-    }),
-  email: z.email("Adresă de email invalidă.").max(255),
-  cnp: z.string().trim().regex(/^\d{13}$/, "CNP-ul are exact 13 cifre."),
-  dateOfBirth: z.iso.date("Data nașterii este obligatorie."),
-});
+// «Pacient nou» (spec #1, D5–D6): Câmpurile minime plus what is known, the
+// same form as the booking dialog. It goes through Potrivirea pacientului:
+// a patient the cabinet already has is offered, never duplicated.
+const createSchema = z
+  .object({
+    firstName: z.string().trim().min(1, "Prenumele este obligatoriu.").max(120, "Prenume prea lung."),
+    familyName: z.string().trim().min(1, "Numele este obligatoriu.").max(120, "Nume prea lung."),
+    phone: z.string().trim().max(32).optional().nullable(),
+    /** «Fără telefon»: the patient has no phone; they get no messages. */
+    noPhone: z.boolean().optional(),
+    email: z.union([z.email("Adresă de email invalidă.").max(255), z.literal("")]).optional().nullable(),
+    cnp: z.string().trim().max(13).optional().nullable(),
+    dateOfBirth: z.union([z.iso.date(), z.literal("")]).optional().nullable(),
+    /** The person said: a new patient, not the one on this number. */
+    confirmedNew: z.boolean().optional(),
+  })
+  .refine((v) => v.noPhone || Boolean(v.phone?.trim()), {
+    message: "Telefonul este obligatoriu (sau bifați «Fără telefon»).",
+    path: ["phone"],
+  });
 
-export async function createPatient(input: z.infer<typeof createSchema>) {
+export type CreatePatientFailure =
+  | ActionFailure
+  /** Already a patient here: open their record instead. */
+  | {
+      ok: false;
+      error: {
+        code: "EXISTS";
+        message: string;
+        patient: PatientCandidate;
+        matchedBy: "cnp" | "phone-and-name";
+      };
+    }
+  /** The phone belongs to someone else: the person chooses. */
+  | { ok: false; error: { code: "CONFIRM_PATIENT"; message: string; candidates: PatientCandidate[] } };
+
+export async function createPatient(
+  input: z.input<typeof createSchema>,
+): Promise<{ ok: true; data: { id: string } } | CreatePatientFailure> {
   const parsed = createSchema.safeParse(input);
   if (!parsed.success) {
-    return fail(
-      "VALIDATION",
-      parsed.error.issues[0]?.message ?? "Date invalide.",
-    );
+    return fail("VALIDATION", parsed.error.issues[0]?.message ?? "Date invalide.");
   }
-  const ctx = await requirePatientAccess();
+  // Every working member creates patients, Recepția included (D18).
+  const ctx = await requireIdentityAccess();
   if (!ctx) return FORBIDDEN;
 
-  const { firstName, familyName, email, cnp, dateOfBirth } = parsed.data;
-  // The schema turned the phone into its one E.164 spelling (lib/phone):
-  // phone_hash lookups on the voice and WhatsApp channels match only that.
-  const { phone } = parsed.data;
-
-  if (!isValidCnp(cnp)) {
-    return fail("VALIDATION", "CNP invalid (suma de control nu corespunde).");
-  }
-
-  // App-side id: INSERT..RETURNING on patients passes RLS via the registrar
-  // clause, but an explicit id keeps the insert + linkage pattern uniform.
-  const id = randomUUID();
-  await runWithAuditedPracticeContext(
+  const p = parsed.data;
+  const result = await registerPatient(
     ctx,
     {
-      action: "patient.write",
-      patientId: id,
-      resourceTable: "tier2.patients",
-      resourceId: id,
+      name: `${p.firstName} ${p.familyName}`,
+      firstName: p.firstName,
+      familyName: p.familyName,
+      phone: p.noPhone ? null : (p.phone ?? null),
+      email: p.email || null,
+      cnp: p.cnp || null,
+      dateOfBirth: p.dateOfBirth || null,
     },
-    // full_name is passed to satisfy its NOT NULL, but the 0053 trigger
-    // recomputes it from the two parts — the parts are the source of truth
-    // and the two representations cannot drift apart.
-    (tx) =>
-      tx.execute(sql`
-        insert into tier2.patients
-          (id, first_name, family_name, full_name, phone, email, cnp,
-           date_of_birth, created_by_practice_id)
-        values (${id}, ${firstName}, ${familyName}, ${`${firstName} ${familyName}`},
-                ${phone}, ${email}, ${cnp}, ${dateOfBirth}, ${ctx.practiceId})
-      `),
-  );
+    { whenUnsure: "ask", confirmedNew: p.confirmedNew },
+  ).catch((err: unknown) => {
+    // Two people registering the same CNP at once: the unique index (0105)
+    // stops the second; it reads as "already here", not as a server error.
+    if (err && typeof err === "object" && "code" in err && err.code === "23505") return null;
+    throw err;
+  });
 
-  return { ok: true as const, data: { id } };
+  if (result === null) return fail("CONFLICT", "Acest CNP există deja în cabinet. Căutați pacientul în listă.");
+  switch (result.kind) {
+    case "invalid":
+      return fail("VALIDATION", result.message);
+    case "existing":
+      return {
+        ok: false,
+        error: {
+          code: "EXISTS",
+          message:
+            result.matchedBy === "cnp"
+              ? `Acest CNP este al pacientului ${result.patient.fullName}.`
+              : `${result.patient.fullName} este deja pacient al cabinetului.`,
+          patient: result.patient,
+          matchedBy: result.matchedBy,
+        },
+      };
+    case "ask":
+      return { ok: false, error: { code: "CONFIRM_PATIENT", message: result.message, candidates: result.candidates } };
+    case "created":
+      return { ok: true, data: { id: result.id } };
+  }
 }
 
 // ---------------------------------------------------------------------------

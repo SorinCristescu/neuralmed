@@ -5,6 +5,12 @@ import { Search, UserPlus, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { describePatient } from "@/components/features/patients/describePatient";
+import {
+  EMPTY_NEW_PATIENT,
+  NewPatientFields,
+  type NewPatientValues,
+} from "@/components/features/patients/NewPatientFields";
 import type { PatientCandidate } from "@/features/patients/server/identity";
 import { searchPatientsForBooking } from "@/features/schedule/server/actions";
 import { cn } from "@/lib/utils";
@@ -14,45 +20,21 @@ import { cn } from "@/lib/utils";
 // «Pacient nou» with Câmpurile minime. Matching itself happens on the server
 // (Potrivirea pacientului): this only collects the choice.
 
-export type NewPatientFields = {
-  firstName: string;
-  familyName: string;
-  phone: string;
-  email: string;
-  cnp: string;
-  dateOfBirth: string;
-};
 
 export type PatientChoice =
   | { kind: "none" }
   | { kind: "chosen"; patient: PatientCandidate }
-  | { kind: "new"; fields: NewPatientFields };
+  | { kind: "new"; fields: NewPatientValues };
 
-const EMPTY_NEW: NewPatientFields = {
-  firstName: "",
-  familyName: "",
-  phone: "",
-  email: "",
-  cnp: "",
-  dateOfBirth: "",
-};
 
 /** The new-patient form, started from what was typed in the search box. */
-function fromSearch(q: string): NewPatientFields {
+function fromSearch(q: string): NewPatientValues {
   const text = q.trim();
-  if (/^[\d\s()+.\-/]+$/.test(text)) return { ...EMPTY_NEW, phone: text };
+  if (/^[\d\s()+.\-/]+$/.test(text)) return { ...EMPTY_NEW_PATIENT, phone: text };
   const [firstName = "", ...rest] = text.split(/\s+/).filter(Boolean);
-  return { ...EMPTY_NEW, firstName, familyName: rest.join(" ") };
+  return { ...EMPTY_NEW_PATIENT, firstName, familyName: rest.join(" ") };
 }
 
-export function describePatient(p: PatientCandidate): string {
-  const parts = [p.phone ?? "fără telefon"];
-  if (p.dateOfBirth) {
-    const [y, m, d] = p.dateOfBirth.split("-");
-    parts.push(`n. ${d}.${m}.${y}`);
-  }
-  return parts.join(" · ");
-}
 
 export function PatientPicker({
   value,
@@ -108,8 +90,6 @@ export function PatientPicker({
   }
 
   if (value.kind === "new") {
-    const set = (key: keyof NewPatientFields) => (e: React.ChangeEvent<HTMLInputElement>) =>
-      onChange({ kind: "new", fields: { ...value.fields, [key]: e.target.value } });
     return (
       <fieldset className="grid gap-3 border border-border p-3">
         <div className="flex items-center justify-between">
@@ -125,26 +105,10 @@ export function PatientPicker({
             Caută în cabinet
           </Button>
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Field id="np-first" label="Prenume" value={value.fields.firstName} onChange={set("firstName")} autoFocus />
-          <Field id="np-family" label="Nume" value={value.fields.familyName} onChange={set("familyName")} />
-        </div>
-        <Field
-          id="np-phone"
-          label="Telefon"
-          value={value.fields.phone}
-          onChange={set("phone")}
-          placeholder="07xx xxx xxx"
-          inputMode="tel"
+        <NewPatientFields
+          value={value.fields}
+          onChange={(fields) => onChange({ kind: "new", fields })}
         />
-        <p className="border-t border-border-muted pt-3 text-xs text-muted-foreground">
-          Opționale — se pot completa și mai târziu în fișă.
-        </p>
-        <Field id="np-email" label="Email" value={value.fields.email} onChange={set("email")} type="email" />
-        <div className="grid grid-cols-2 gap-3">
-          <Field id="np-cnp" label="CNP" value={value.fields.cnp} onChange={set("cnp")} inputMode="numeric" maxLength={13} />
-          <Field id="np-dob" label="Data nașterii" value={value.fields.dateOfBirth} onChange={set("dateOfBirth")} type="date" />
-        </div>
       </fieldset>
     );
   }
@@ -209,21 +173,6 @@ export function PatientPicker({
         <UserPlus className="size-4" aria-hidden />
         Pacient nou
       </Button>
-    </div>
-  );
-}
-
-function Field({
-  id,
-  label,
-  ...input
-}: { id: string; label: string } & React.ComponentProps<typeof Input>) {
-  return (
-    <div className="grid gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-      </label>
-      <Input id={id} autoComplete="off" {...input} />
     </div>
   );
 }

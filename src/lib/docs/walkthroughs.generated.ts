@@ -111,12 +111,16 @@ export const WALKTHROUGHS: Record<string, { title: string; walkthroughs: Walkthr
           },
           {
             "title": "Completați datele",
-            "text": "Completați datele. Completați Prenume, Nume de familie, Telefon, Email, CNP și Data nașterii. Toate câmpurile sunt obligatorii. CNP-ul are 13 cifre."
+            "text": "Completați datele. Completați Prenume, Nume și Telefon. Dacă pacientul nu are telefon, bifați Fără telefon: nu va primi mesaje. Email, CNP și Data nașterii sunt opționale; din CNP se completează singură data nașterii."
           },
           {
             "title": "Salvați",
             "text": "Salvați. Apăsați Înregistrează pacientul. Se deschide direct fișa noului pacient.",
             "target": "salveaza-pacient"
+          },
+          {
+            "title": "Dacă pacientul există deja",
+            "text": "Dacă pacientul există deja. NeuralMed caută întâi în cabinet după CNP, apoi după telefon și nume. Dacă pacientul există, vedeți „Acest CNP este al pacientului …” sau „… este deja pacient al cabinetului” și apăsați Deschide fișa. Dacă pe același număr există altcineva (de exemplu un părinte), alegeți Da, de…"
           }
         ]
       }

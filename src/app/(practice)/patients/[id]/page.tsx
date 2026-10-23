@@ -486,6 +486,14 @@ export default async function PatientPage({
           </dl>
         </header>
 
+        {!patient.phone && (
+          // «Fără telefon» (spec #1, D9): nothing reaches this patient by
+          // message — reminders, forms links and results go nowhere.
+          <p role="status" className="border border-warning bg-warning-soft p-3 text-sm">
+            Pacientul nu are telefon: nu primește mementouri, linkuri de formulare sau mesaje.
+          </p>
+        )}
+
         <PatientTabs
           patientName={patient.fullName}
           visitLabel={visitLabel}

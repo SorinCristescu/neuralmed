@@ -19,3 +19,30 @@ export function isValidCnp(cnp: string): boolean {
   const control = sum % 11 === 10 ? 1 : sum % 11;
   return control === digits[12];
 }
+
+/**
+ * What a valid CNP says about its holder (spec #1, D5): the birth date and
+ * the sex. S is the sex (odd = M, even = F) and the century: 1/2 → 1900s,
+ * 3/4 → 1800s, 5/6 → 2000s; 7/8 (foreign residents) take the century that
+ * keeps the date in the past. 9 (foreigners) gives no sex. Null for an
+ * invalid CNP or an impossible date.
+ */
+export function cnpFacts(
+  cnp: string,
+  today: Date = new Date(),
+): { dateOfBirth: string; sex: "M" | "F" | null } | null {
+  if (!isValidCnp(cnp)) return null;
+  const s = Number(cnp[0]);
+  const yy = Number(cnp.slice(1, 3));
+  const mm = cnp.slice(3, 5);
+  const dd = cnp.slice(5, 7);
+  const century =
+    s === 1 || s === 2 ? 1900 :
+    s === 3 || s === 4 ? 1800 :
+    s === 5 || s === 6 ? 2000 :
+    yy <= today.getFullYear() % 100 ? 2000 : 1900;
+  const dateOfBirth = `${century + yy}-${mm}-${dd}`;
+  const date = new Date(`${dateOfBirth}T00:00:00Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== dateOfBirth) return null;
+  return { dateOfBirth, sex: s === 9 ? null : s % 2 === 1 ? "M" : "F" };
+}
