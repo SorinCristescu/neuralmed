@@ -77,6 +77,21 @@ describe("demo scenarios (#19)", () => {
     }
   });
 
+  it("books the family one after the other on the same morning, at any day and hour", () => {
+    for (const t of [WEDNESDAY_MORNING, ...TODAYS]) {
+      const bp = buildBlueprint(t);
+      const visits = ["s01", "s02", "f22"].map((k) => bp.appointments.find((a) => a.ref === `scenario:${k}`));
+      for (const v of visits) expect(v, t.toISOString()).toBeDefined();
+      const [first, ...rest] = visits.map((v) => v!);
+      let end = minutesOf(first.at.time) + first.durationMin;
+      for (const v of rest) {
+        expect(v.at.day, t.toISOString()).toBe(first.at.day);
+        expect(minutesOf(v.at.time), t.toISOString()).toBe(end);
+        end += v.durationMin;
+      }
+    }
+  });
+
   it("has a patient with no phone and one with a foreign number", () => {
     for (const slot of [0, 3]) {
       const phones = patientPhones(b, slot);
@@ -134,7 +149,7 @@ describe("demo scenarios (#19)", () => {
     }
   });
 
-  it("leaves three proposals pending: identity, clinical, and a new number from the Recepția AI", () => {
+  it("leaves proposals pending: identity, clinical, and a new number from the Recepția AI", () => {
     const targets = b.proposals.map((p) => p.target);
     expect(targets).toContain("demographics");
     expect(targets.filter((t) => t !== "demographics").length).toBeGreaterThanOrEqual(1);

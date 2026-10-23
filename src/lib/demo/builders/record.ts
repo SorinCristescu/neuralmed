@@ -12,6 +12,7 @@ import type {
   DemoAt,
   DemoPhysicianKey,
 } from "@/lib/demo/blueprint";
+import type { CnasClass } from "@/lib/demo/blueprint/types";
 import { json, textArray, type Row } from "@/lib/demo/builders/bulk";
 import { medicationLines, noteFieldRows, noteFieldsJson, noteValues } from "@/lib/demo/builders/notes";
 
@@ -41,8 +42,8 @@ export type RecordContext = {
 
 export type Identity = { cnp: string; phone: string; email: string };
 
-/** A scenario patient may have no phone, no CNP and no e-mail yet (#19). */
-export type ScenarioIdentity = { cnp: string | null; phone: string | null; email: string | null };
+/** What a patient row holds for contact: a scenario patient may lack each (#19). */
+export type PatientIdentity = { cnp: string | null; phone: string | null; email: string | null };
 
 const minutesLater = (iso: string, minutes: number) => new Date(new Date(iso).getTime() + minutes * 60_000).toISOString();
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -73,7 +74,7 @@ function patientRow(input: {
   familyName: string;
   sex: "M" | "F";
   dob: string | null;
-  identity: ScenarioIdentity;
+  identity: PatientIdentity;
   idDocType: string | null;
   idDoc: string | null;
   address: string | null;
@@ -218,31 +219,42 @@ export function agendaIdentityRows(ctx: RecordContext, a: BlueprintAgendaPatient
       createdAt: registered,
     }),
   );
-  out.practicePatient.push({
+  out.practicePatient.push(newcomerLink(ctx, patientId, a.physician, registered, 3000 + a.index));
+  out.consents.push(...consentRows(ctx, patientId, registered, ctx.physicianId[a.physician], ["gdpr_contact", "gdpr_health_data"]));
+  out.insurance.push(registrationInsurance(ctx, patientId, a.cnas, age, registered));
+}
+
+/** The cabinet link of a patient registered and not seen yet. */
+function newcomerLink(ctx: RecordContext, patientId: string, physician: DemoPhysicianKey, registered: string, code: number): Row {
+  return {
     practice_id: ctx.practiceId,
     patient_id: patientId,
     first_seen_at: registered,
     last_seen_at: null,
-    family_doctor: a.physician === "doctor" ? "Dr. Ioana Marin" : null,
-    internal_code: `${a.physician === "owner" ? "CAP" : "MF"}-${String(3000 + a.index).padStart(5, "0")}`,
+    family_doctor: physician === "doctor" ? "Dr. Ioana Marin" : null,
+    internal_code: `${physician === "owner" ? "CAP" : "MF"}-${String(code).padStart(5, "0")}`,
     status: "active",
-  });
-  out.consents.push(...consentRows(ctx, patientId, registered, ctx.physicianId[a.physician], ["gdpr_contact", "gdpr_health_data"]));
-  out.insurance.push({
+  };
+}
+
+/** The CNAS answer checked at registration, for this calendar year. */
+function registrationInsurance(ctx: RecordContext, patientId: string, cnas: CnasClass, age: number, registered: string): Row {
+  const year = ctx.date(0).slice(0, 4);
+  return {
     id: ctx.newId(),
     patient_id: patientId,
     practice_id: ctx.practiceId,
-    insured: a.cnas !== "uninsured",
+    insured: cnas !== "uninsured",
     house_code: "CJ",
-    category: a.cnas === "uninsured" ? "neasigurat" : age < 18 ? "copil sub 18 ani" : age >= 65 ? "pensionar" : "salariat",
+    category: cnas === "uninsured" ? "neasigurat" : age < 18 ? "copil sub 18 ani" : age >= 65 ? "pensionar" : "salariat",
     exemption_basis: null,
-    valid_from: `${todayYear}-01-01`,
-    valid_to: a.cnas === "uninsured" ? null : `${todayYear}-12-31`,
+    valid_from: `${year}-01-01`,
+    valid_to: cnas === "uninsured" ? null : `${year}-12-31`,
     verified_at: registered,
     verified_source: "CNAS PIAS",
     recorded_by: null,
     recorded_at: registered,
-  });
+  };
 }
 
 /**
@@ -254,7 +266,7 @@ export function scenarioIdentityRows(
   ctx: RecordContext,
   s: BlueprintScenarioPatient,
   patientId: string,
-  identity: ScenarioIdentity,
+  identity: PatientIdentity,
   registered: string,
   out: IdentityRows,
 ): void {
@@ -280,35 +292,11 @@ export function scenarioIdentityRows(
       createdAt: registered,
     }),
   );
-  out.practicePatient.push({
-    practice_id: ctx.practiceId,
-    patient_id: patientId,
-    first_seen_at: registered,
-    last_seen_at: null,
-    family_doctor: s.physician === "doctor" ? "Dr. Ioana Marin" : null,
-    internal_code: `${s.physician === "owner" ? "CAP" : "MF"}-${String(5000 + s.index).padStart(5, "0")}`,
-    status: "active",
-  });
+  out.practicePatient.push(newcomerLink(ctx, patientId, s.physician, registered, 5000 + s.index));
   if (s.consents) {
     out.consents.push(...consentRows(ctx, patientId, registered, ctx.physicianId[s.physician], ["gdpr_contact", "gdpr_health_data"]));
   }
-  if (s.hasCnp && age !== null) {
-    out.insurance.push({
-      id: ctx.newId(),
-      patient_id: patientId,
-      practice_id: ctx.practiceId,
-      insured: s.cnas !== "uninsured",
-      house_code: "CJ",
-      category: s.cnas === "uninsured" ? "neasigurat" : minor ? "copil sub 18 ani" : age >= 65 ? "pensionar" : "salariat",
-      exemption_basis: null,
-      valid_from: `${todayYear}-01-01`,
-      valid_to: s.cnas === "uninsured" ? null : `${todayYear}-12-31`,
-      verified_at: registered,
-      verified_source: "CNAS PIAS",
-      recorded_by: null,
-      recorded_at: registered,
-    });
-  }
+  if (s.hasCnp && age !== null) out.insurance.push(registrationInsurance(ctx, patientId, s.cnas, age, registered));
 }
 
 // ---------------------------------------------------------------------------

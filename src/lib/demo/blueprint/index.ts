@@ -7,6 +7,7 @@ import {
   PROPOSALS,
   TASKS,
   type AgendaPatient,
+  type DemoProposal,
   type DemoConversation,
   type DemoTask,
   type DraftVisit,
@@ -104,7 +105,7 @@ export type BlueprintAgendaPatient = Omit<AgendaPatient, "dob"> & { dob: number 
 /** A scenario patient (#19), re-dated: `dob` a day offset, null when not asked yet. */
 export type BlueprintScenarioPatient = Omit<ScenarioPatient, "dob"> & { index: number; dob: number | null };
 
-export type DemoProposal = (typeof PROPOSALS)[number];
+export type { DemoProposal };
 
 export type Blueprint = {
   todayDate: string;

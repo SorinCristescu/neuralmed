@@ -39,8 +39,6 @@ export type ScenarioPatient = {
   consents: boolean;
   /** Days before today the patient was registered. */
   registeredDaysAgo: number;
-  /** What a visitor sees with it, for the tests and docs. */
-  shows: string;
 };
 
 const ZAHARIA = { name: "Raluca Zaharia", relation: "mamă" } as const;
@@ -61,7 +59,6 @@ export const SCENARIO_PATIENTS: ScenarioPatient[] = [
     guardian: null,
     consents: true,
     registeredDaysAgo: 40,
-    shows: "familie pe un telefon: mama",
   },
   {
     key: "s02",
@@ -77,7 +74,6 @@ export const SCENARIO_PATIENTS: ScenarioPatient[] = [
     guardian: ZAHARIA,
     consents: true,
     registeredDaysAgo: 40,
-    shows: "familie pe un telefon: al doilea copil",
   },
   {
     key: "s03",
@@ -93,7 +89,6 @@ export const SCENARIO_PATIENTS: ScenarioPatient[] = [
     guardian: null,
     consents: true,
     registeredDaysAgo: 12,
-    shows: "pacient fără telefon",
   },
   {
     key: "s04",
@@ -109,7 +104,6 @@ export const SCENARIO_PATIENTS: ScenarioPatient[] = [
     guardian: null,
     consents: true,
     registeredDaysAgo: 9,
-    shows: "număr străin",
   },
   {
     key: "s05",
@@ -125,7 +119,6 @@ export const SCENARIO_PATIENTS: ScenarioPatient[] = [
     guardian: null,
     consents: true,
     registeredDaysAgo: 120,
-    shows: "posibil duplicat deschis: fișa completă",
   },
   {
     // The same woman, booked by the Recepția AI with the names the other way
@@ -143,7 +136,6 @@ export const SCENARIO_PATIENTS: ScenarioPatient[] = [
     guardian: null,
     consents: false,
     registeredDaysAgo: 2,
-    shows: "posibil duplicat deschis: programată la telefon",
   },
   {
     key: "s07",
@@ -159,7 +151,6 @@ export const SCENARIO_PATIENTS: ScenarioPatient[] = [
     guardian: LUNGU,
     consents: true,
     registeredDaysAgo: 60,
-    shows: "gemeni pe același telefon: perechea respinsă",
   },
   {
     key: "s08",
@@ -175,7 +166,6 @@ export const SCENARIO_PATIENTS: ScenarioPatient[] = [
     guardian: LUNGU,
     consents: true,
     registeredDaysAgo: 60,
-    shows: "gemeni pe același telefon: perechea respinsă",
   },
   {
     // Walked in today: registered at the desk, no consents yet, the forms
@@ -193,7 +183,6 @@ export const SCENARIO_PATIENTS: ScenarioPatient[] = [
     guardian: null,
     consents: false,
     registeredDaysAgo: 0,
-    shows: "Pacient sosit azi, formulare în curs",
   },
 ];
 
@@ -228,8 +217,8 @@ export const SCENARIO_DUPLICATES: ScenarioDuplicate[] = [
     reason: "same-phone",
     status: "rejected",
     resolvedBy: "reception",
-    flaggedAt: { day: -60, time: "09:15" },
-    resolvedAt: { day: -60, time: "09:18" },
+    flaggedAt: { day: -60, time: "10:05" },
+    resolvedAt: { day: -60, time: "10:08" },
   },
 ];
 
@@ -254,7 +243,7 @@ export const SCENARIO_APPOINTMENTS: ScenarioAppointment[] = [
   { patientKey: "s06", physician: "owner", visitType: "cardio_consult", channel: "phone_ai", minDay: 2, from: "08:30" },
 ];
 
-/** The walk-in of today («Pacient sosit»): channel 'direct', as close to now as free. */
+/** Today's «Pacient sosit»: channel 'direct', as close to now as free. */
 export const DIRECT_ARRIVAL = { patientKey: "s09", physician: "doctor", visitType: "mf_consult" } as const satisfies {
   patientKey: string;
   physician: DemoPhysicianKey;
