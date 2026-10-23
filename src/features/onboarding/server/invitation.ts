@@ -9,7 +9,7 @@ import {
 } from "@/features/onboarding/server/consent-record";
 import { persistSubmission } from "@/features/forms/server/submit";
 import { guardianDeclaration, type ConsentSigner } from "@/features/patients/consentSigner";
-import { childToName, readConsentSigner } from "@/features/patients/server/messageSubject";
+import { readWhoFills } from "@/features/patients/server/messageSubject";
 import {
   lookupAccessKey,
   type KeyFailure,
@@ -63,7 +63,8 @@ export type ResolvedInvitation = {
   guardianDeclaration: string | null;
 };
 
-export type InvitationFailure = KeyFailure;
+/** "unavailable": the record could not be read just now — retryable. */
+export type InvitationFailure = KeyFailure | { reason: "unavailable" };
 
 /**
  * The invitation row for a raw key, or why it cannot be used. Any key works:
@@ -174,6 +175,17 @@ export async function resolveInvitation(
     });
   }
 
+  // Who fills and who signs (#40, #46), in one read. Unreadable: the page
+  // says to try again rather than open without the declaration a minor's
+  // consent needs.
+  let who: Awaited<ReturnType<typeof readWhoFills>>;
+  try {
+    who = await readWhoFills(row.practice_id, row.patient_id);
+  } catch (err) {
+    console.error("[invitation] reading who fills the forms failed:", err instanceof Error ? err.message : err);
+    return { reason: "unavailable" };
+  }
+
   return {
     practiceId: row.practice_id,
     practiceName: practice.name,
@@ -181,11 +193,8 @@ export async function resolveInvitation(
     appointmentRef: row.appointment_ref,
     assignments: resolved,
     inOffice,
-    // Best effort (logged): an unreadable record leaves the page as it speaks to anyone.
-    forChild: await childToName(row.practice_id, row.patient_id),
-    guardianDeclaration: await readConsentSigner(row.practice_id, row.patient_id)
-      .then(guardianDeclaration)
-      .catch(() => null),
+    forChild: who.forChild,
+    guardianDeclaration: guardianDeclaration(who.signer),
   };
 }
 
@@ -291,14 +300,16 @@ export async function submitViaLink(
   }
 
   // Who signs (#46), from the record: a minor's Aparținător signs a consent
-  // only after the declaration. An unreadable record refuses rather than
-  // guessing who signed a legal record.
+  // only after the declaration. An unreadable record refuses a CONSENT (a
+  // legal record is never attributed by guess) and lets anything else through
+  // as the patient's.
   let signer: ConsentSigner;
   try {
-    signer = await readConsentSigner(row.practice_id, row.patient_id);
+    signer = (await readWhoFills(row.practice_id, row.patient_id)).signer;
   } catch (err) {
     console.error("[invitation] reading who signs failed:", err instanceof Error ? err.message : err);
-    return { ok: false, reason: "invalid" };
+    if (target.is_consent) return { ok: false, reason: "unavailable" };
+    signer = { signedBy: "patient" };
   }
   if (target.is_consent && signer.signedBy === "guardian" && !opts.guardianDeclared) {
     return { ok: false, reason: "guardian_declaration" };

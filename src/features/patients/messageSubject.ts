@@ -17,7 +17,7 @@ export type SubjectPatient = {
   firstName: string | null;
   fullName: string;
   dateOfBirth: string | Date | null;
-  guardian: { name: string | null } | null;
+  guardian: { name?: string | null } | null;
 };
 
 export function messageSubject(p: SubjectPatient, now: Date = new Date()): MessageSubject {

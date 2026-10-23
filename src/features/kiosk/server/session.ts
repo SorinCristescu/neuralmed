@@ -51,7 +51,8 @@ const DEFAULT_SESSION_MINUTES = 30;
 const INACTIVITY_LOCK_MINUTES = 5;
 
 export type KioskFailure = {
-  code: "GONE" | "VALIDATION" | "EXPIRED" | "FORBIDDEN";
+  /** UNAVAILABLE: retryable (the record could not be read just now). */
+  code: "GONE" | "VALIDATION" | "EXPIRED" | "FORBIDDEN" | "UNAVAILABLE";
   message: string;
 };
 
@@ -546,14 +547,16 @@ export async function completeAssignment(
   }
 
   // Who signs (#46), from the record: a minor's Aparținător signs a consent
-  // only after the declaration. An unreadable record refuses rather than
-  // guessing who signed a legal record.
+  // only after the declaration. An unreadable record refuses a CONSENT (a
+  // legal record is never attributed by guess) and lets anything else
+  // through as the patient's.
   let signer: ConsentSigner;
   try {
     signer = await readConsentSigner(practiceId, target.patientId);
   } catch (err) {
     console.error("[kiosk] reading who signs failed:", err instanceof Error ? err.message : err);
-    return fail("GONE", "Formularul nu mai poate fi completat.");
+    if (target.isConsent) return fail("UNAVAILABLE", "Nu am putut înregistra acum. Reîncercați peste câteva momente.");
+    signer = { signedBy: "patient" };
   }
   if (target.isConsent && signer.signedBy === "guardian" && !input.guardianDeclared) {
     return fail("VALIDATION", "Bifați declarația de aparținător ca să semnați consimțământul.");

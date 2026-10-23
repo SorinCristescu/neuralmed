@@ -1,4 +1,5 @@
 import { isMinorOn } from "@/features/patients/match";
+import { messageSubject } from "@/features/patients/messageSubject";
 
 // Who signs a consent (#46, spec #1 D10). A minor — or anyone recorded with an
 // Aparținător — does not consent alone: the Aparținător signs in their name,
@@ -25,8 +26,9 @@ export type SignerPatient = {
 };
 
 export function consentSignerFor(p: SignerPatient, now: Date = new Date()): ConsentSigner {
+  // The same rule that makes a message speak to the Aparținător (D10).
+  if (messageSubject(p, now) === null) return { signedBy: "patient" };
   const minor = isMinorOn(p.dateOfBirth, now);
-  if (!p.guardian && !minor) return { signedBy: "patient" };
   return {
     signedBy: "guardian",
     name: p.guardian?.name?.trim() || null,
