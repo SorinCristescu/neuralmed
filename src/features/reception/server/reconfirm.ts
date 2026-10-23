@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
 
-import { roPhoneVariants } from "@/features/schedule/server/appointments";
+import { phoneVariants } from "@/lib/phone";
 import { db1 } from "@/lib/db/tier1/client";
 import { appointments } from "@/lib/db/tier1/schema";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
@@ -87,7 +87,7 @@ export async function reconfirmNextAppointment(params: {
   // patient is deliberately shareable across practices). Practice scoping is
   // applied on the appointments side below — same shape as
   // upcomingAppointmentsForPhone in agent.ts.
-  const hashes = roPhoneVariants(params.patientPhone).map((v) =>
+  const hashes = phoneVariants(params.patientPhone).map((v) =>
     createHash("sha256").update(v).digest("hex"),
   );
   const refs = await runWithAuditedSystemContext(

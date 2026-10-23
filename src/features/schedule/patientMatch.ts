@@ -43,12 +43,24 @@ function close(a: string, b: string): boolean {
 /**
  * Same person: every word of the shorter name has its own close counterpart
  * in the longer one ("Ion" ~ "Ion Popescu", "Popesco Ion" ~ "Ion Popescu").
+ * The one patient-name comparison (spec #1): case, diacritics and word order
+ * never matter, a slip in a long word is tolerated.
+ *
+ * `fullName` is for identity checks (linking a caller to an existing
+ * record): every word of the STORED name must be said, so "Ion" alone never
+ * unlocks "Ion Popescu", and a one-word record only matches one word.
  */
-export function samePerson(stored: string, stated: string): boolean {
+export function samePerson(
+  stored: string,
+  stated: string,
+  opts: { fullName?: boolean } = {},
+): boolean {
   const a = words(stored);
   const b = words(stated);
   if (a.length === 0 || b.length === 0) return false;
-  const [small, big] = a.length <= b.length ? [a, b] : [b, a];
+  if (opts.fullName && a.length === 1 && b.length !== 1) return false;
+  const [small, big] = opts.fullName ? [a, b] : a.length <= b.length ? [a, b] : [b, a];
+  if (small.length > big.length) return false;
   const used = new Set<number>();
   for (const w of small) {
     const i = big.findIndex((x, j) => !used.has(j) && close(w, x));

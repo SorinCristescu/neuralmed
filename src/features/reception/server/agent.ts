@@ -26,10 +26,9 @@ import {
 import { classifyReconfirmReply } from "@/features/reception/server/reconfirm";
 import { createSystemTask } from "@/features/tasks/server/tasks";
 import { trackServer } from "@/lib/analytics-server";
-import {
-  listProviders,
-  roPhoneVariants,
-} from "@/features/schedule/server/appointments";
+import { listProviders } from "@/features/schedule/server/appointments";
+import { phoneVariants } from "@/lib/phone";
+import { samePerson } from "@/features/schedule/patientMatch";
 import { listSlots } from "@/features/schedule/server/slots";
 import { systemPracticeContext } from "@/lib/auth/context";
 import { runClaude } from "@/lib/ai/client";
@@ -409,7 +408,7 @@ async function callerContextForPhone(
   /** Appointments starting after this instant (default: now). */
   opts: { since?: Date } = {},
 ): Promise<CallerContext> {
-  const hashes = roPhoneVariants(phone).map((v) =>
+  const hashes = phoneVariants(phone).map((v) =>
     createHash("sha256").update(v).digest("hex"),
   );
   const patientRows = await runWithAuditedSystemContext(
@@ -527,22 +526,12 @@ const LINK_FAILED =
   "programarea normal, fără numărul anterior — se va crea o fișă nouă. " +
   "Nu îi spuneți pacientului dacă numărul există sau nu în evidență.";
 
-function normalizeName(name: string): string {
-  return name
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z ]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 async function verifyReturningPatient(
   practiceId: string,
   input: { name: string; previousPhone: string; birthYear?: number },
 ): Promise<{ ok: true; patientId: string } | { ok: false; error: string }> {
   if (!input.birthYear) return { ok: false, error: LINK_FAILED };
-  const hashes = roPhoneVariants(input.previousPhone).map((v) =>
+  const hashes = phoneVariants(input.previousPhone).map((v) =>
     createHash("sha256").update(v).digest("hex"),
   );
   const rows = await runWithAuditedSystemContext(
@@ -559,17 +548,12 @@ async function verifyReturningPatient(
         date_of_birth: string | null;
       }[],
   );
-  const stated = normalizeName(input.name);
   for (const row of rows) {
     if (!row.date_of_birth) continue;
     if (new Date(row.date_of_birth).getFullYear() !== input.birthYear) continue;
-    const stored = normalizeName(row.full_name);
-    const storedWords = stored.split(" ");
-    const statedWords = new Set(stated.split(" "));
-    const nameMatches =
-      stored === stated ||
-      (storedWords.length >= 2 && storedWords.every((w) => statedWords.has(w)));
-    if (nameMatches) return { ok: true, patientId: row.id };
+    if (samePerson(row.full_name, input.name, { fullName: true })) {
+      return { ok: true, patientId: row.id };
+    }
   }
   return { ok: false, error: LINK_FAILED };
 }

@@ -19,7 +19,7 @@ import { and, eq, sql } from "drizzle-orm";
 
 import { resolveDemoCabinetByCaller } from "@/features/demo/server/callerRouting";
 import { demoSwitches, serviceEnabled } from "@/features/platform/serviceSwitches";
-import { normalizePhone } from "@/features/schedule/server/appointments";
+import { canonicalPhone } from "@/lib/phone";
 import { hashCaller } from "@/features/reception/server/telephony";
 import { db1 } from "@/lib/db/tier1/client";
 import { receptionSession } from "@/lib/db/tier1/schema";
@@ -115,7 +115,7 @@ export async function POST(request: NextRequest) {
     }
     practiceId = demoPracticeId;
   } else {
-    const cabinet = await resolveCabinetByNumber(normalizePhone(To));
+    const cabinet = await resolveCabinetByNumber(canonicalPhone(To));
     if (!cabinet) {
       console.error("[twilio] inbound call for unknown number");
       return NextResponse.json({ error: "unknown number" }, { status: 404 });
@@ -176,7 +176,7 @@ export async function POST(request: NextRequest) {
       streamUrl,
       practiceId: practice.id,
       callSid: CallSid,
-      callerPhone: normalizePhone(From),
+      callerPhone: canonicalPhone(From),
     }),
   );
 }

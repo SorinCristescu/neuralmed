@@ -14,7 +14,7 @@ import {
 } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { members, practices } from "@/lib/db/tier1/schema";
-import { toRoE164 } from "@/features/schedule/server/appointments";
+import { toE164 } from "@/lib/phone";
 
 // Patient portal reads (TASK-059, FR-025). Own-data only: the patient
 // context (0032 policies) can see nothing but the caller's own rows, and
@@ -61,7 +61,7 @@ export async function portalContextFromClerk(): Promise<PatientPortalContext | n
   const verifiedPhone = user.phoneNumbers.find(
     (p) => p.verification?.status === "verified",
   )?.phoneNumber;
-  const e164 = verifiedPhone ? toRoE164(verifiedPhone) : null;
+  const e164 = verifiedPhone ? toE164(verifiedPhone) : null;
   return {
     clerkUserId: user.id,
     email: verifiedEmail?.toLowerCase(),

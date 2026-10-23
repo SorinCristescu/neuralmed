@@ -3,7 +3,7 @@ import type { FormStepState } from "@/features/reception/server/formStep";
 
 import { sql } from "drizzle-orm";
 
-import { roPhoneVariants } from "@/features/schedule/server/appointments";
+import { phoneVariants } from "@/lib/phone";
 import {
   parseQuickReply,
   type FollowupResponseValue,
@@ -320,7 +320,7 @@ export async function bindFollowupResponse(input: {
   patientPhone: string; // normalized E.164
   body: string;
 }): Promise<FollowupResponseRouted> {
-  const hashes = roPhoneVariants(input.patientPhone).map((v) =>
+  const hashes = phoneVariants(input.patientPhone).map((v) =>
     createHash("sha256").update(v).digest("hex"),
   );
   const choice = parseQuickReply(input.body);

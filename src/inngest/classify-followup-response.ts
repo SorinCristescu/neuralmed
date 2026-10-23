@@ -15,7 +15,7 @@ import {
 } from "@/features/reception/server/messages";
 import { EMERGENCY_RESPONSE_RO } from "@/features/reception/triage";
 import { createSystemTask } from "@/features/tasks/server/tasks";
-import { toRoE164 } from "@/features/schedule/server/appointments";
+import { toE164 } from "@/lib/phone";
 import { parseFormSchema } from "@/features/forms/schema";
 import { trackServer } from "@/lib/analytics-server";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
@@ -184,7 +184,7 @@ export async function classifyFollowupResponse(
           `)) as unknown as { phone: string | null }[]
         )[0]?.phone ?? null,
     );
-    const e164 = phone ? toRoE164(phone) : null;
+    const e164 = phone ? toE164(phone) : null;
     if (practice?.receptionPhone && e164) {
       try {
         emergencySent = await sendPracticeWhatsApp(

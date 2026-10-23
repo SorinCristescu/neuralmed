@@ -9,6 +9,7 @@ import { assignForAppointment } from "@/features/onboarding/server/assign";
 import { moveFormsDue, revokeFormsForCancelled } from "@/features/onboarding/server/appointment-forms";
 import { listSlots, type Slot } from "@/features/schedule/server/slots";
 import { pickPatientRecord } from "@/features/schedule/patientMatch";
+import { phoneVariants, toE164 } from "@/lib/phone";
 import { splitPatientName } from "@/lib/patient-name";
 
 // Appointment CRUD (TASK-047, PRD § API — schedule.*). Appointments are
@@ -310,33 +311,8 @@ export async function listProviders(params: {
 
 // ── Booking ─────────────────────────────────────────────────────────────────
 
-// Keep + and digits; "0722 123 456" ≡ "0722-123-456". Not full E.164
-// canonicalisation — national vs +40 prefixes stay distinct on purpose (we
-// never guess a country code for a hand-typed number).
-export function normalizePhone(phone: string): string {
-  return phone.replace(/[^\d+]/g, "");
-}
-
-// Romanian mobiles arrive in two spellings of the same number — national
-// ("07…", staff typing) and E.164 ("+407…", the WhatsApp channel). Lookups
-// must try both; storage and locks use the canonical E.164 form. Non-RO
-// shapes stay as entered (never guess a country code).
-export function roPhoneVariants(phone: string): string[] {
-  const p = normalizePhone(phone);
-  const variants = new Set([p]);
-  if (/^\+40\d{9}$/.test(p)) variants.add(`0${p.slice(3)}`);
-  if (/^07\d{8}$/.test(p)) variants.add(`+4${p}`);
-  return [...variants];
-}
-
-// Outbound WhatsApp needs E.164; converts the national RO shape, passes
-// through anything already-international, refuses the rest.
-export function toRoE164(phone: string): string | null {
-  const p = normalizePhone(phone);
-  if (p.startsWith("+")) return p;
-  if (/^07\d{8}$/.test(p)) return `+4${p}`;
-  return null;
-}
+const INVALID_PHONE =
+  "Număr de telefon invalid. Un număr din străinătate se scrie cu prefixul țării (ex.: +49…).";
 
 // Resolve a patient by phone within the practice-visible set, creating a
 // tier2 stub for an unknown number (PRD: booking from an unknown phone).
@@ -362,16 +338,13 @@ async function resolvePatient(
   ctx: PracticeContext,
   patient: BookingPatient,
 ): Promise<{ id: string } | ScheduleFailure> {
-  const raw = normalizePhone(patient.phone);
   const name = patient.name.trim();
   if (!name) return failure("VALIDATION", "Numele pacientului este obligatoriu.");
-  if (!/^\+?\d{6,15}$/.test(raw)) {
-    return failure("VALIDATION", "Număr de telefon invalid.");
-  }
-  // Store + lock the canonical E.164 spelling; look up under BOTH spellings
-  // so a staff-typed "07…" and the WhatsApp "+407…" resolve to one patient.
-  const phone = toRoE164(raw) ?? raw;
-  const variants = roPhoneVariants(raw);
+  // Store + lock the one E.164 spelling (lib/phone); look up under every
+  // spelling older records may hold, so "07…" and "+407…" are one patient.
+  const phone = toE164(patient.phone);
+  if (!phone) return failure("VALIDATION", INVALID_PHONE);
+  const variants = phoneVariants(phone);
 
   // Returning patient verified on a NEW number (reception spec §3.2): the
   // verification (old number + name + birth year) happened server-side at
@@ -599,7 +572,7 @@ export async function bookAppointmentForContext(
       practiceId: ctx.practiceId,
       appointmentId: row.id,
       patientId: resolved.id,
-      contact: { phone: params.patient.phone },
+      contact: { phone: toE164(params.patient.phone) },
     }).catch((err: unknown) => {
       console.error(
         `[schedule] form assignment failed for appointment ${row.id}:`,

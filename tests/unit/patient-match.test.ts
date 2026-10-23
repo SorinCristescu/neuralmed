@@ -19,6 +19,22 @@ describe("samePerson", () => {
   });
 });
 
+describe("samePerson (spec #1: the one name comparison)", () => {
+  it("ignores order, diacritics and a one-letter slip in a long name", () => {
+    expect(samePerson("Maria Popescu", "Popescu Maria")).toBe(true);
+    expect(samePerson("Ștefan Ionescu", "Stefan Ionescu")).toBe(true);
+    expect(samePerson("Ion Popescu", "Ion Popesu")).toBe(true);
+  });
+
+  it("in full-name mode, needs every stored word (identity checks)", () => {
+    expect(samePerson("Ion Popescu", "Ion", { fullName: true })).toBe(false);
+    expect(samePerson("Ion Popescu", "Popescu Ion", { fullName: true })).toBe(true);
+    expect(samePerson("Ștefan Răduț", "Stefan Radut Mihai", { fullName: true })).toBe(true);
+    expect(samePerson("Ion", "Ion Popescu", { fullName: true })).toBe(false);
+    expect(samePerson("Ion", "ion", { fullName: true })).toBe(true);
+  });
+});
+
 describe("pickPatientRecord", () => {
   const rows = [
     { id: "mother", full_name: "Elena Pop", date_of_birth: "1985-02-01" },
