@@ -87,14 +87,20 @@ export function PatientPicker({
 
   if (value.kind === "chosen") {
     return (
-      <div className="flex items-start justify-between gap-3 border border-border bg-muted/40 p-3">
+      <div className="flex items-center justify-between gap-3 border border-primary bg-primary-soft p-3">
         <div className="min-w-0">
           <p className="truncate text-sm font-medium">{value.patient.fullName}</p>
           <p className="truncate font-mono text-xs text-muted-foreground">
             {describePatient(value.patient)}
           </p>
         </div>
-        <Button type="button" variant="ghost" size="sm" onClick={() => onChange({ kind: "none" })}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => onChange({ kind: "none" })}
+          aria-label={`Alegeți alt pacient în locul lui ${value.patient.fullName}`}
+        >
           Schimbă
         </Button>
       </div>
@@ -107,9 +113,7 @@ export function PatientPicker({
     return (
       <fieldset className="grid gap-3 border border-border p-3">
         <div className="flex items-center justify-between">
-          <legend className="font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
-            Pacient nou
-          </legend>
+          <legend className="text-sm font-medium">Pacient nou</legend>
           <Button
             type="button"
             variant="ghost"
@@ -118,7 +122,7 @@ export function PatientPicker({
             aria-label="Înapoi la căutare"
           >
             <X className="size-3.5" aria-hidden />
-            Caută din nou
+            Caută în cabinet
           </Button>
         </div>
         <div className="grid grid-cols-2 gap-3">
@@ -133,7 +137,9 @@ export function PatientPicker({
           placeholder="07xx xxx xxx"
           inputMode="tel"
         />
-        <p className="font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">Opțional</p>
+        <p className="border-t border-border-muted pt-3 text-xs text-muted-foreground">
+          Opționale — se pot completa și mai târziu în fișă.
+        </p>
         <Field id="np-email" label="Email" value={value.fields.email} onChange={set("email")} type="email" />
         <div className="grid grid-cols-2 gap-3">
           <Field id="np-cnp" label="CNP" value={value.fields.cnp} onChange={set("cnp")} inputMode="numeric" maxLength={13} />
@@ -158,6 +164,12 @@ export function PatientPicker({
           autoComplete="off"
           aria-label="Caută pacientul"
           aria-controls="qb-patient-results"
+          onKeyDown={(e) => {
+            // Enter chooses the first match; it never submits the booking.
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            if (shown[0]) onChange({ kind: "chosen", patient: shown[0] });
+          }}
         />
       </div>
       {shown.length > 0 && (
@@ -179,9 +191,15 @@ export function PatientPicker({
           ))}
         </ul>
       )}
-      {q.length >= 2 && !searching && shown.length === 0 && (
-        <p className="text-sm text-muted-foreground">Niciun pacient găsit pentru „{q}”.</p>
-      )}
+      <p role="status" className="text-xs text-muted-foreground empty:hidden">
+        {q.length < 2
+          ? ""
+          : searching && shown.length === 0
+            ? "Se caută…"
+            : shown.length === 0
+              ? `Niciun pacient „${q}” în cabinet. Adăugați-l ca pacient nou.`
+              : ""}
+      </p>
       <Button
         type="button"
         variant="outline"
