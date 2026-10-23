@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 
 import { upsertUserAccountForPatient } from "@/features/accounts/server/user-accounts";
 import { decideMatch, type MatchReason, type MatchRow } from "@/features/patients/match";
+import { flagDuplicates } from "@/features/patients/server/duplicates";
 import type { PracticeContext } from "@/lib/auth/context";
 import { cnpFacts, isValidCnp } from "@/lib/cnp";
 import { uniqueViolation } from "@/lib/db/errors";
@@ -204,8 +205,7 @@ export async function registerPatient(
             candidates: decision.ids.map((i) => toCandidate(byId.get(i)!)),
           };
         }
-        // A new patient. (#12 adds the Posibil duplicat flag when this follows
-        // an unsure match.) App-generated id and no RETURNING: under FORCE RLS
+        // A new patient. App-generated id and no RETURNING: under FORCE RLS
         // the SELECT policy cannot see the row inside its own statement.
         const parts =
           person.firstName?.trim()
@@ -231,6 +231,14 @@ export async function registerPatient(
           values (${ctx.practiceId}, ${id})
           on conflict do nothing
         `);
+        // Posibil duplicat (D14): the candidates the AI could not choose
+        // among («creează și semnalează»), and anyone who looks like them.
+        await flagDuplicates(
+          tx,
+          ctx.practiceId,
+          { id, fullName, phone, dateOfBirth },
+          decision.kind === "candidates" && opts.whenUnsure === "create" ? decision.ids : [],
+        );
         return { kind: "created", id };
       },
     );

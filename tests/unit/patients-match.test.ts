@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decideMatch, isMinorOn, sameFullName, samePerson } from "@/features/patients/match";
+import { decideMatch, duplicateReason, isMinorOn, sameFullName, samePerson } from "@/features/patients/match";
 
 describe("samePerson", () => {
   it("matches the same name despite case, diacritics, order and small STT slips", () => {
@@ -110,5 +110,42 @@ describe("decideMatch", () => {
 
   it("is none when nobody is on the phone or has the CNP", () => {
     expect(decideMatch([], { fullName: "Ana Noua" })).toEqual({ kind: "none" });
+  });
+});
+
+describe("duplicateReason (spec #1, D14: when the system flags a Posibil duplicat)", () => {
+  const ion = { fullName: "Ion Popescu", phone: "+40722111222", dateOfBirth: "1980-04-02" };
+
+  it("the same phone with a similar name", () => {
+    expect(duplicateReason(ion, { fullName: "Popesco Ion", phone: "0722 111 222", dateOfBirth: null })).toBe("same-phone");
+    expect(duplicateReason(ion, { fullName: "Ion", phone: "+40722111222", dateOfBirth: "1950-01-01" })).toBe("same-phone");
+  });
+
+  it("the identical name with the same birth date, whatever the phone", () => {
+    expect(duplicateReason(ion, { fullName: "Popescu Ion", phone: "+40733000000", dateOfBirth: "1980-04-02" })).toBe(
+      "same-name-dob",
+    );
+    expect(duplicateReason(ion, { fullName: "Ion Popescu", phone: null, dateOfBirth: "1980-04-02" })).toBe("same-name-dob");
+  });
+
+  it("leaves a family on one phone and namesakes born on other days alone", () => {
+    // Twins: one phone, one birth date, two names.
+    expect(
+      duplicateReason(
+        { fullName: "Andrei Pop", phone: "+40722111222", dateOfBirth: "2015-06-01" },
+        { fullName: "Andreea Pop", phone: "+40722111222", dateOfBirth: "2015-06-01" },
+      ),
+    ).toBeNull();
+    expect(duplicateReason(ion, { fullName: "Ana Popescu", phone: "+40722111222", dateOfBirth: null })).toBeNull();
+    expect(duplicateReason(ion, { fullName: "Ion Popescu", phone: "+40733000000", dateOfBirth: "1981-04-02" })).toBeNull();
+    expect(duplicateReason(ion, { fullName: "Ion Popescu", phone: "+40733000000", dateOfBirth: null })).toBeNull();
+    // A near name is not the identical name.
+    expect(duplicateReason(ion, { fullName: "Ion Popesu", phone: null, dateOfBirth: "1980-04-02" })).toBeNull();
+  });
+
+  it("two patients without a phone are not «the same phone»", () => {
+    expect(
+      duplicateReason({ ...ion, phone: null, dateOfBirth: null }, { fullName: "Ion Popescu", phone: null, dateOfBirth: null }),
+    ).toBeNull();
   });
 });

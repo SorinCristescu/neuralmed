@@ -10,14 +10,16 @@ export const metadata = { title: "Pacienți" };
 export default async function PatientsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; dup?: string }>;
 }) {
-  const { q, page } = await searchParams;
+  const { q, page, dup } = await searchParams;
+  // «Posibile duplicate» (spec #1, D14): only the patients with an open flag.
+  const duplicates = dup === "1";
 
   // A page number outside 1..∞ (hand-edited URL) falls back to the first page
   // rather than erroring — the list is a browse surface, not a form.
   const pageNumber = Math.max(1, Number(page) || 1);
-  const result = await listPatients({ q: q || undefined, page: pageNumber });
+  const result = await listPatients({ q: q || undefined, page: pageNumber, duplicates });
   // A member not yet given a role has no patient register (spec #1, D18).
   if (!result.ok && result.error.code === "FORBIDDEN") {
     return (
@@ -41,6 +43,7 @@ export default async function PatientsPage({
         <PatientsView
           patients={result.data.patients}
           q={q ?? ""}
+          duplicates={duplicates}
           page={result.data.page}
           pageSize={result.data.pageSize}
           total={result.data.total}

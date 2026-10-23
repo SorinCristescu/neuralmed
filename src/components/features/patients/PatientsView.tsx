@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, CopyPlus, Plus, Search } from "lucide-react";
 
 import {
   createPatient,
@@ -160,9 +160,10 @@ function NewPatientDialog() {
   );
 }
 
-function patientsHref(q: string, page: number) {
+function patientsHref(q: string, page: number, duplicates: boolean) {
   const params = new URLSearchParams();
   if (q) params.set("q", q);
+  if (duplicates) params.set("dup", "1");
   if (page > 1) params.set("page", String(page));
   const qs = params.toString();
   return qs ? `/patients?${qs}` : "/patients";
@@ -171,12 +172,15 @@ function patientsHref(q: string, page: number) {
 export function PatientsView({
   patients,
   q,
+  duplicates,
   page,
   pageSize,
   total,
 }: {
   patients: PatientRow[];
   q: string;
+  /** Only the patients with an open Posibil duplicat. */
+  duplicates: boolean;
   page: number;
   pageSize: number;
   total: number;
@@ -195,10 +199,10 @@ export function PatientsView({
     const next = query.trim();
     if (next === q) return;
     const t = setTimeout(() => {
-      router.replace(patientsHref(next, 1));
+      router.replace(patientsHref(next, 1, duplicates));
     }, 250);
     return () => clearTimeout(t);
-  }, [query, q, router]);
+  }, [query, q, duplicates, router]);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-6">
@@ -225,13 +229,28 @@ export function PatientsView({
               onChange={(e) => setQuery(e.target.value)}
             />
           </form>
+          <Link
+            href={patientsHref(q, 1, !duplicates)}
+            aria-pressed={duplicates}
+            data-doc="filtru-duplicate"
+            className={cn(
+              nmButtonVariants({ variant: duplicates ? "dark" : "ghost" }),
+              "shrink-0 whitespace-nowrap",
+            )}
+          >
+            <CopyPlus aria-hidden /> Posibile duplicate
+          </Link>
           <NewPatientDialog />
         </div>
       </div>
 
       {patients.length === 0 ? (
         <p className="border border-dashed border-border-muted p-8 text-center font-mono text-xs uppercase tracking-[0.04em] text-faint">
-          {q
+          {duplicates
+            ? q
+              ? "Niciun posibil duplicat pentru căutarea curentă."
+              : "Niciun posibil duplicat deschis."
+            : q
             ? "Niciun rezultat pentru căutarea curentă."
             : "Niciun pacient încă — apar la prima programare sau vizită."}
         </p>
@@ -272,6 +291,11 @@ export function PatientsView({
                     >
                       {p.firstName ?? p.fullName}
                     </Link>
+                    {p.possibleDuplicate && (
+                      <span className="ml-2 inline-block bg-warning-soft px-1.5 py-0.5 text-[10px] uppercase tracking-[0.04em] text-foreground">
+                        Posibil duplicat
+                      </span>
+                    )}
                   </td>
                   <td className="px-3 py-2 text-foreground group-hover:text-white">
                     {p.familyName ?? "—"}
@@ -303,7 +327,7 @@ export function PatientsView({
             variant="ghost"
             size="sm"
             disabled={page <= 1}
-            onClick={() => router.push(patientsHref(q, page - 1))}
+            onClick={() => router.push(patientsHref(q, page - 1, duplicates))}
           >
             <ChevronLeft aria-hidden /> Înapoi
           </NMButton>
@@ -314,7 +338,7 @@ export function PatientsView({
             variant="ghost"
             size="sm"
             disabled={page >= totalPages}
-            onClick={() => router.push(patientsHref(q, page + 1))}
+            onClick={() => router.push(patientsHref(q, page + 1, duplicates))}
           >
             Înainte <ChevronRight aria-hidden />
           </NMButton>

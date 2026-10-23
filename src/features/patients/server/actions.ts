@@ -78,6 +78,8 @@ const listSchema = z.object({
   q: z.string().trim().max(80).optional(),
   page: z.number().int().min(1).max(10_000).optional(),
   pageSize: z.number().int().min(1).max(100).optional(),
+  /** Only the patients with an open Posibil duplicat (D14). */
+  duplicates: z.boolean().optional(),
 });
 
 export type PatientRow = {
@@ -90,6 +92,8 @@ export type PatientRow = {
   cnp: string | null;
   dateOfBirth: string | null;
   createdAt: string;
+  /** In an open Posibil duplicat pair. */
+  possibleDuplicate: boolean;
 };
 
 export async function listPatients(params: z.infer<typeof listSchema> = {}) {
@@ -124,12 +128,17 @@ export async function listPatients(params: z.infer<typeof listSchema> = {}) {
         phonePrefixes.map((p) => sql`phone like ${escapeLike(p) + "%"}`),
         sql` or `,
       );
-      const filter = q
+      const textFilter = q
         ? sql`and (full_name ilike ${"%" + escaped + "%"}
                    or email ilike ${"%" + escaped + "%"}
                    or cnp like ${escaped + "%"}
                    or ${phoneMatch})`
         : sql``;
+      const flagged = sql`exists (
+        select 1 from tier2.patient_duplicates d
+        where d.status = 'open' and (d.patient_a = tier2.patients.id or d.patient_b = tier2.patients.id)
+      )`;
+      const filter = parsed.data.duplicates ? sql`${textFilter} and ${flagged}` : textFilter;
       // Count and page in the same transaction so the footer's total can
       // never disagree with the rows shown beside it.
       const totals = (await tx.execute(sql`
@@ -137,7 +146,8 @@ export async function listPatients(params: z.infer<typeof listSchema> = {}) {
       `)) as unknown as { total: number }[];
       const rows = (await tx.execute(sql`
         select id, first_name, family_name, full_name, phone, email, cnp,
-               date_of_birth::text as date_of_birth, created_at
+               date_of_birth::text as date_of_birth, created_at,
+               ${flagged} as possible_duplicate
         from tier2.patients
         where true ${filter}
         order by full_name, id
@@ -152,6 +162,7 @@ export async function listPatients(params: z.infer<typeof listSchema> = {}) {
         cnp: string | null;
         date_of_birth: string | null;
         created_at: string;
+        possible_duplicate: boolean;
       }[];
       return { total: totals[0]?.total ?? 0, rows };
     },
@@ -174,6 +185,7 @@ export async function listPatients(params: z.infer<typeof listSchema> = {}) {
           cnp: r.cnp,
           dateOfBirth: r.date_of_birth,
           createdAt: String(r.created_at),
+          possibleDuplicate: r.possible_duplicate,
         }),
       ),
     },
