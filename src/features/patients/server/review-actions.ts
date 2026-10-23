@@ -7,16 +7,17 @@ import {
   confirmDeclarationForContext,
   reviewProposalForContext,
 } from "@/features/patients/server/declarations-review";
-import { isPhysician } from "@/lib/auth/capabilities";
+import { canSchedule, isPhysician, NO_ROLE_YET } from "@/lib/auth/capabilities";
 import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
 
 // Staff review actions for patient declarations (W10 UI, plan phase C2).
 //
-// Physician-only. Confirming a declaration promotes it into the record the
-// practice stands behind, and accepting a proposal changes identity — neither
-// is front-desk work.
+// Confirming a declaration promotes it into the record the practice stands
+// behind: physician-only. A Propunere de modificare of Datele de identitate
+// is decided by any working member, Recepția included; a clinical one only by
+// the physician (spec #1, D12) — reviewProposalForContext checks per proposal.
 
-type ErrorCode = "FORBIDDEN" | "VALIDATION" | "GONE";
+type ErrorCode = "FORBIDDEN" | "VALIDATION" | "GONE" | "CONFLICT";
 export type ReviewActionResult =
   | { ok: true; applied?: number }
   | { ok: false; error: { code: ErrorCode; message: string } };
@@ -51,11 +52,11 @@ export async function reviewProposal(
 ): Promise<ReviewActionResult> {
   const parsed = proposalSchema.safeParse(input);
   if (!parsed.success) return fail("VALIDATION", "Date invalide.");
-  const ctx = await requirePhysician();
-  if (!ctx) return FORBIDDEN;
+  const ctx = await getPracticeContext();
+  if (!canSchedule(ctx)) return fail("FORBIDDEN", NO_ROLE_YET);
 
   const result = await reviewProposalForContext(ctx, parsed.data);
-  return result.ok ? { ok: true, applied: result.applied ?? 0 } : fail("GONE", result.error);
+  return result.ok ? { ok: true, applied: result.applied ?? 0 } : fail(result.code, result.error);
 }
 
 const confirmSchema = z.object({

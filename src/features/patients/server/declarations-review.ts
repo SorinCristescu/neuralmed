@@ -2,9 +2,18 @@ import "server-only";
 
 import { sql } from "drizzle-orm";
 
+import {
+  proposalChanges,
+  proposalDiff,
+  type DiffRow,
+  type ProposalChanges,
+} from "@/features/patients/proposal-apply";
+import { readIdentitySnapshot } from "@/features/patients/server/identity-snapshot";
+import { canSchedule, isPhysician } from "@/lib/auth/capabilities";
 import type { PracticeContext } from "@/lib/auth/context";
-import { proposalChanges, type ProposalChanges } from "@/features/patients/proposal-apply";
+import { uniqueViolation } from "@/lib/db/errors";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
+import { splitPatientName } from "@/lib/patient-name";
 
 // Staff review of what patients declared (W10 UI, plan phase C2).
 //
@@ -31,7 +40,20 @@ export type PendingProposal = {
   target: string;
   payload: Record<string, unknown>;
   submittedAt: string;
+  /** Datele de identitate: old → new, what accepting would change (D12). */
+  diff: DiffRow[] | null;
+  /** Values that would refuse the proposal if accepted now. */
+  problems: string[];
 };
+
+/**
+ * Who decides a proposal (spec #1, D12): Datele de identitate any working
+ * member — Recepția, an admin without a role, the clinical roles; anything
+ * clinical only the physician.
+ */
+function mayDecide(ctx: PracticeContext, target: string): boolean {
+  return target === "demographics" ? canSchedule(ctx) : isPhysician(ctx);
+}
 
 export async function listPendingProposals(
   ctx: PracticeContext,
@@ -44,13 +66,14 @@ export async function listPendingProposals(
       resourceTable: "tier2.patient_proposed_update",
       ...(patientId ? { patientId } : {}),
     },
-    async (tx) =>
-      (await tx.execute(sql`
+    async (tx) => {
+      const rows = (await tx.execute(sql`
         select id, patient_id, target, payload, submitted_at
         from tier2.patient_proposed_update
         where practice_id = ${ctx.practiceId}
           and status = 'pending'
           ${patientId ? sql`and patient_id = ${patientId}` : sql``}
+          ${isPhysician(ctx) ? sql`` : sql`and target = 'demographics'`}
         order by submitted_at
       `)) as unknown as {
         id: string;
@@ -58,18 +81,36 @@ export async function listPendingProposals(
         target: string;
         payload: Record<string, unknown>;
         submitted_at: string | Date;
-      }[],
+      }[];
+      const proposals: PendingProposal[] = [];
+      for (const r of rows) {
+        let diff: DiffRow[] | null = null;
+        let problems: string[] = [];
+        if (r.target === "demographics") {
+          const changes = proposalChanges(r.payload ?? {});
+          const snapshot = await readIdentitySnapshot(tx, ctx.practiceId, r.patient_id);
+          diff = snapshot ? proposalDiff(snapshot, changes) : [];
+          problems = changes.problems;
+        }
+        proposals.push({
+          id: r.id,
+          patientId: r.patient_id,
+          target: r.target,
+          payload: r.payload,
+          submittedAt: new Date(r.submitted_at).toISOString(),
+          diff,
+          problems,
+        });
+      }
+      return proposals;
+    },
   );
-  return (rows ?? []).map((r) => ({
-    id: r.id,
-    patientId: r.patient_id,
-    target: r.target,
-    payload: r.payload,
-    submittedAt: new Date(r.submitted_at).toISOString(),
-  }));
+  return rows ?? [];
 }
 
-export type ReviewOutcome = { ok: true; applied?: number } | { ok: false; error: string };
+export type ReviewOutcome =
+  | { ok: true; applied?: number }
+  | { ok: false; code: "FORBIDDEN" | "VALIDATION" | "GONE" | "CONFLICT"; error: string };
 
 /**
  * Accept or reject a proposal.
@@ -91,9 +132,10 @@ export async function reviewProposalForContext(
 ): Promise<ReviewOutcome> {
   const note = input.note?.trim() ?? "";
   if (input.decision === "rejected" && note === "") {
-    return { ok: false, error: "O respingere trebuie motivată." };
+    return { ok: false, code: "VALIDATION", error: "O respingere trebuie motivată." };
   }
 
+  let proposedCnp: string | undefined;
   try {
     return await runWithAuditedPracticeContext(
       ctx,
@@ -105,17 +147,28 @@ export async function reviewProposalForContext(
       async (tx): Promise<ReviewOutcome> => {
         let applied = 0;
         const [proposal] = (await tx.execute(sql`
-          select patient_id, payload from tier2.patient_proposed_update
+          select patient_id, target, payload from tier2.patient_proposed_update
           where id = ${input.proposalId} and practice_id = ${ctx.practiceId} and status = 'pending'
           for update
-        `)) as unknown as { patient_id: string; payload: Record<string, unknown> }[];
-        if (!proposal) return { ok: false, error: "Propunerea nu mai este în așteptare." };
+        `)) as unknown as { patient_id: string; target: string; payload: Record<string, unknown> }[];
+        if (!proposal) return { ok: false, code: "GONE", error: "Propunerea nu mai este în așteptare." };
+        if (!mayDecide(ctx, proposal.target)) {
+          return {
+            ok: false,
+            code: "FORBIDDEN",
+            error:
+              proposal.target === "demographics"
+                ? "Contul dumneavoastră nu are încă un rol în cabinet."
+                : "Doar medicul decide propunerile clinice.",
+          };
+        }
 
         if (input.decision === "accepted") {
           const changes = proposalChanges(proposal.payload ?? {});
           if (changes.problems.length > 0) {
-            return { ok: false, error: `Nu se poate aplica: ${changes.problems.join(" ")}` };
+            return { ok: false, code: "VALIDATION", error: `Nu se poate aplica: ${changes.problems.join(" ")}` };
           }
+          proposedCnp = changes.identity.cnp;
           applied = await applyChanges(tx, ctx, proposal.patient_id, changes);
         }
 
@@ -131,9 +184,30 @@ export async function reviewProposalForContext(
       },
     );
   } catch (err) {
+    // The CNP is another patient's in this cabinet (0105): say whose.
+    if (proposedCnp && uniqueViolation(err)?.constraint.includes("cnp")) {
+      const holder = await cnpHolder(ctx, proposedCnp);
+      return {
+        ok: false,
+        code: "CONFLICT",
+        error: holder ? `Acest CNP este al pacientului ${holder}.` : "Acest CNP este al altui pacient al cabinetului.",
+      };
+    }
     console.error("[declarations] review failed:", err instanceof Error ? err.message : err);
-    return { ok: false, error: "Propunerea nu a putut fi salvată. Încercați din nou." };
+    return { ok: false, code: "GONE", error: "Propunerea nu a putut fi salvată. Încercați din nou." };
   }
+}
+
+async function cnpHolder(ctx: PracticeContext, cnp: string): Promise<string | null> {
+  const [row] = await runWithAuditedPracticeContext(
+    ctx,
+    { action: "patient.read", resourceTable: "tier2.patients" },
+    async (tx) =>
+      (await tx.execute(sql`
+        select full_name from tier2.patients where cnp = ${cnp} and created_by_practice_id = ${ctx.practiceId} limit 1
+      `)) as unknown as { full_name: string }[],
+  );
+  return row?.full_name ?? null;
 }
 
 type Tx = Parameters<Parameters<typeof runWithAuditedPracticeContext>[2]>[0];
@@ -141,7 +215,15 @@ type Tx = Parameters<Parameters<typeof runWithAuditedPracticeContext>[2]>[0];
 /** Writes the changes; returns how many values reached the record. */
 async function applyChanges(tx: Tx, ctx: PracticeContext, patientId: string, changes: ProposalChanges): Promise<number> {
   const id = changes.identity;
-  const columns: [string, string | undefined][] = [
+  const columns: [string, string | boolean | undefined][] = [
+    ["first_name", id.firstName],
+    ["family_name", id.familyName],
+    ["cnp", id.cnp],
+    // A checked CNP is marked valid: the per-cabinet unique index (0105) applies to it.
+    ["cnp_valid", id.cnp ? true : undefined],
+    ["date_of_birth", id.dateOfBirth],
+    ["phone", id.phone],
+    ["email", id.email],
     ["sex", id.sex],
     ["citizenship", id.citizenship],
     ["id_doc_type", id.idDocType],
@@ -150,14 +232,36 @@ async function applyChanges(tx: Tx, ctx: PracticeContext, patientId: string, cha
     ["address_city", id.addressCity],
     ["address_county", id.addressCounty],
   ];
-  const sets = columns.filter(([, v]) => v !== undefined).map(([c, v]) => sql`${sql.identifier(c)} = ${v}`);
+  const sets = columns
+    .filter(([, v]) => v !== undefined)
+    .map(([c, v]) => (c === "date_of_birth" ? sql`date_of_birth = ${v}::date` : sql`${sql.identifier(c)} = ${v}`));
+  if (id.firstName || id.familyName) {
+    // The whole name follows its parts; a record that only ever had a whole
+    // name is split first, so a new family name keeps the first name.
+    const [now] = (await tx.execute(sql`
+      select first_name, family_name, full_name from tier2.patients where id = ${patientId}
+    `)) as unknown as { first_name: string | null; family_name: string | null; full_name: string }[];
+    const parts =
+      now && (now.first_name || now.family_name)
+        ? { firstName: now.first_name, familyName: now.family_name }
+        : splitPatientName(now?.full_name ?? "");
+    const firstName = id.firstName ?? parts.firstName;
+    const familyName = id.familyName ?? parts.familyName;
+    const fullName = [firstName, familyName].filter(Boolean).join(" ");
+    sets.push(sql`full_name = ${fullName}`);
+    if (!id.firstName && firstName) sets.push(sql`first_name = ${firstName}`);
+    if (!id.familyName && familyName) sets.push(sql`family_name = ${familyName}`);
+  }
   if (sets.length > 0) {
     await tx.execute(sql`update tier2.patients set ${sql.join(sets, sql`, `)} where id = ${patientId}`);
   }
   if (changes.familyDoctor) {
+    // An older patient may have no explicit link to the cabinet yet: the
+    // family doctor creates it rather than vanishing (spec #1, case 10).
     await tx.execute(sql`
-      update tier2.practice_patient set family_doctor = ${changes.familyDoctor}
-      where patient_id = ${patientId} and practice_id = ${ctx.practiceId}
+      insert into tier2.practice_patient (practice_id, patient_id, family_doctor)
+      values (${ctx.practiceId}, ${patientId}, ${changes.familyDoctor})
+      on conflict (practice_id, patient_id) do update set family_doctor = excluded.family_doctor
     `);
   }
   if (changes.insurance) {
@@ -190,7 +294,8 @@ async function applyChanges(tx: Tx, ctx: PracticeContext, patientId: string, cha
               ${ctx.memberId || null})
     `);
   }
-  return sets.length + (changes.familyDoctor ? 1 : 0) + (changes.insurance ? Object.keys(changes.insurance).length : 0);
+  const identityCount = Object.keys(id).length;
+  return identityCount + (changes.familyDoctor ? 1 : 0) + (changes.insurance ? Object.keys(changes.insurance).length : 0);
 }
 
 export type UnconfirmedDeclaration = {
@@ -335,5 +440,5 @@ export async function confirmDeclarationForContext(
 
   return (rows?.length ?? 0) > 0
     ? { ok: true }
-    : { ok: false, error: "Declarația nu mai poate fi confirmată." };
+    : { ok: false, code: "GONE", error: "Declarația nu mai poate fi confirmată." };
 }

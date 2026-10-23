@@ -285,8 +285,13 @@ describe("axe: W10 declaration review", () => {
       id: "p1",
       patientId: "pat1",
       target: "demographics",
-      payload: { cnp: "1900101123456" },
+      payload: { cnp: "1900101123456", familyName: "Pop-Marin" },
       submittedAt: "2026-08-01T09:00:00.000Z",
+      diff: [
+        { label: "Nume", before: "Pop", after: "Pop-Marin" },
+        { label: "CNP", before: null, after: "1900101123456" },
+      ],
+      problems: [],
     },
   ];
   const declarations = [

@@ -93,6 +93,37 @@ function payloadRows(payload: Record<string, unknown>): [string, string][] {
   return rows;
 }
 
+/** Datele de identitate: what the record holds now next to what accepting writes (D12). */
+function DiffTable({ rows }: { rows: NonNullable<PendingProposal["diff"]> }) {
+  if (rows.length === 0) {
+    return <p className="text-sm text-muted-foreground">Nimic nu se schimbă față de fișă.</p>;
+  }
+  return (
+    <table className="w-full text-left text-sm">
+      <thead>
+        <tr className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
+          <th scope="col" className="py-1 pr-4 font-medium">Câmp</th>
+          <th scope="col" className="py-1 pr-4 font-medium">În fișă acum</th>
+          <th scope="col" className="py-1 font-medium">Propus</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.label} className="border-t border-border-muted align-top">
+            <th scope="row" className="py-1.5 pr-4 font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
+              {r.label}
+            </th>
+            <td className="py-1.5 pr-4 break-words text-muted-foreground">
+              {r.before ?? <span className="text-faint">—</span>}
+            </td>
+            <td className="py-1.5 break-words font-medium text-foreground">{r.after}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 export function DeclarationReview({
   proposals,
   declarations,
@@ -216,17 +247,26 @@ export function DeclarationReview({
                     {TARGET_LABEL[p.target] ?? p.target}
                     {p.payload.source === "intake" && " · din fișa de preconsultație"}
                   </span>
-                  <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-                    {payloadRows(p.payload).map(([k, v]) => (
-                      <React.Fragment key={k}>
-                        <dt className="font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
-                          {k}
-                        </dt>
-                        <dd className="break-words text-foreground">{v}</dd>
-                      </React.Fragment>
-                    ))}
-                  </dl>
+                  {p.diff ? (
+                    <DiffTable rows={p.diff} />
+                  ) : (
+                    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+                      {payloadRows(p.payload).map(([k, v]) => (
+                        <React.Fragment key={k}>
+                          <dt className="font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
+                            {k}
+                          </dt>
+                          <dd className="break-words text-foreground">{v}</dd>
+                        </React.Fragment>
+                      ))}
+                    </dl>
+                  )}
                 </span>
+                {p.problems.length > 0 && (
+                  <p role="alert" className="border border-warning bg-warning-soft p-3 text-sm">
+                    Nu se poate accepta așa: {p.problems.join(" ")} Respingeți propunerea cu motivul de mai sus.
+                  </p>
+                )}
                 {/* Accepting applies the values after the record's own checks
                     (proposal-apply.ts); a value that fails refuses the whole
                     proposal. Insurance becomes a new history row. */}
@@ -256,7 +296,7 @@ export function DeclarationReview({
                     type="button"
                     size="sm"
                     onClick={() => handleProposal(p, "accepted")}
-                    disabled={pending !== null}
+                    disabled={pending !== null || p.problems.length > 0}
                   >
                     Acceptă
                   </NMButton>
