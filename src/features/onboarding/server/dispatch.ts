@@ -1,6 +1,6 @@
 import "server-only";
 
-import { readMessageSubject } from "@/features/patients/server/messageSubject";
+import { childToName, readMessageSubject } from "@/features/patients/server/messageSubject";
 
 import { dispatchSettingsFrom } from "@/features/onboarding/dispatch-settings";
 
@@ -46,7 +46,7 @@ function invitationUrl(token: string): string {
   return `${base}/f/${token}`;
 }
 
-export function whatsappBody(practiceName: string, url: string, forChild?: string | null): string {
+function whatsappBody(practiceName: string, url: string, forChild?: string | null): string {
   return (
     `${practiceName}: înainte de consultație, vă rugăm să completați ` +
     `formularele${forChild ? ` pentru ${forChild}` : " necesare"} aici: ${url}\n\n` +
@@ -105,7 +105,12 @@ async function invitationContent(practiceId: string, invitationId: string) {
   }[];
   const head = rows[0];
   // A minor (spec #1, D10): the e-mail greets the Aparținător and names the child.
-  const subject = head ? await readMessageSubject(practiceId, head.patient_id).catch(() => null) : null;
+  const subject = head
+    ? await readMessageSubject(practiceId, head.patient_id).catch((err: unknown) => {
+        console.error("[invitation] reading the patient for the greeting failed:", err instanceof Error ? err.message : err);
+        return null;
+      })
+    : null;
   const templateIds = [...new Set(rows.map((r) => r.form_template_ref).filter((x): x is string => !!x))];
   const templates = templateIds.length
     ? await db1
@@ -193,7 +198,7 @@ export async function sendInvitation(input: {
   );
   if (!row) return { ok: false, reason: "no_channel" };
   // A minor (spec #1, D10): the Aparținător fills the forms, so the message names the child.
-  const forChild = (await readMessageSubject(input.practiceId, row.patient_id).catch(() => null))?.child ?? null;
+  const forChild = await childToName(input.practiceId, row.patient_id);
   // Belt and braces: a cancellation revokes the link (appointment-forms.ts),
   // but one cancelled before that existed must not be invited either.
   if (row.appointment_ref) {

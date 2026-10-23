@@ -122,7 +122,8 @@ describe("a member flags and rejects", () => {
 
   it("twins: rejected, never proposed again, not even by hand", async () => {
     const tel = phone();
-    const ana = await created({ firstName: "Ana", familyName: "Toma", phone: tel, dateOfBirth: "2015-06-01" });
+    const parent = { name: "Elena Toma", relation: "mamă" as const, phone: tel };
+    const ana = await created({ firstName: "Ana", familyName: "Toma", phone: tel, dateOfBirth: "2015-06-01", guardian: parent });
     // Her twin calls; the AI cannot tell which child: a new patient, flagged.
     const ioana = await aiCreated("Ioana Toma", tel);
     const [pair] = await listDuplicatesOf(reception, ioana);
@@ -138,8 +139,16 @@ describe("a member flags and rejects", () => {
 
   it("a rejected pair (namesakes born either side of midnight) survives detection again", async () => {
     const tel = phone();
-    const andrei = await created({ firstName: "Andrei", familyName: "Toma", phone: tel, dateOfBirth: "2015-06-01" });
-    const twin = await created({ firstName: "Andrei", familyName: "Toma", phone: tel, dateOfBirth: "2015-06-02", confirmedNew: true });
+    const parent = { name: "Elena Toma", relation: "mamă" as const, phone: tel };
+    const andrei = await created({ firstName: "Andrei", familyName: "Toma", phone: tel, dateOfBirth: "2015-06-01", guardian: parent });
+    const twin = await created({
+      firstName: "Andrei",
+      familyName: "Toma",
+      phone: tel,
+      dateOfBirth: "2015-06-02",
+      guardian: parent,
+      confirmedNew: true,
+    });
     expect((await listDuplicatesOf(reception, twin))[0]).toMatchObject({ reason: "same-phone" });
     const [pair] = await listDuplicatesOf(reception, twin);
     expect(pair).toMatchObject({ other: { id: andrei } });

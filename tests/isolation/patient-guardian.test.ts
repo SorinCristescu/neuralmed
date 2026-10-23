@@ -86,6 +86,50 @@ describe("Minori și Aparținător", () => {
     expect(await row(id)).toMatchObject({ phone: `+40${tel.slice(1)}`, legal_guardian: { name: "Ana Ene", relation: "mamă" } });
   });
 
+  it("a new Aparținător takes over the phone that was the old one's; a child's own number stays", async () => {
+    const first = phone();
+    const r = await createPatient({
+      firstName: "Sara",
+      familyName: "Dinu",
+      dateOfBirth: "2017-03-03",
+      guardian: { name: "Ion Dinu", relation: "tată", phone: first },
+    });
+    if (!r.ok) throw new Error(JSON.stringify(r));
+    const next = phone();
+    await setGuardian({ patientId: r.data.id, guardian: { name: "Maria Dinu", relation: "mamă", phone: next } });
+    expect((await row(r.data.id)).phone).toBe(`+40${next.slice(1)}`);
+
+    const own = phone();
+    const teen = await createPatient({
+      firstName: "Matei",
+      familyName: "Dinu",
+      dateOfBirth: "2010-03-03",
+      phone: own,
+      guardian: { name: "Ion Dinu", relation: "tată", phone: first },
+      confirmedNew: true,
+    });
+    if (!teen.ok) throw new Error(JSON.stringify(teen));
+    await setGuardian({ patientId: teen.data.id, guardian: { name: "Maria Dinu", relation: "mamă", phone: next } });
+    expect((await row(teen.data.id)).phone).toBe(`+40${own.slice(1)}`);
+  });
+
+  it("a child on the mother's number: asked once, then registered with her as Aparținător", async () => {
+    const tel = phone();
+    const mother = await createPatient({ firstName: "Elena", familyName: "Rusu", dateOfBirth: "1985-05-05", phone: tel });
+    expect(mother.ok).toBe(true);
+    const child = {
+      firstName: "Maria",
+      familyName: "Rusu",
+      dateOfBirth: "2016-06-06",
+      guardian: { name: "Elena Rusu", relation: "mamă" as const, phone: tel },
+    };
+    const asked = await createPatient(child);
+    expect(!asked.ok && asked.error.code).toBe("CONFIRM_PATIENT");
+    const created = await createPatient({ ...child, confirmedNew: true });
+    if (!created.ok) throw new Error(JSON.stringify(created));
+    expect((await row(created.data.id)).legal_guardian).toMatchObject({ name: "Elena Rusu", relation: "mamă" });
+  });
+
   it("an adult's messages stay as they are", async () => {
     const r = await createPatient({ firstName: "Mihai", familyName: "Stan", dateOfBirth: "1980-01-01", phone: phone() });
     if (!r.ok) throw new Error(JSON.stringify(r));
