@@ -585,12 +585,12 @@ describe("W9 — form assignment", () => {
   });
 
   it("a minor's forms open for the Aparținător and are recorded as theirs (#40)", async () => {
-    const { token, patientId } = await bookWithInvitation("Andrei Minor", "+40740333009", 16);
+    const { token, patientId } = await bookWithInvitation("Andrei Minor", "+40740333201", 24);
     await runWithPracticeContext(ctx, (tx) =>
       tx.execute(sql`
         update tier2.patients
         set date_of_birth = '2016-06-01',
-            legal_guardian = ${JSON.stringify({ name: "Elena Minor", relation: "mamă", phone: "+40740333009" })}::jsonb
+            legal_guardian = ${JSON.stringify({ name: "Elena Minor", relation: "mamă", phone: "+40740333201" })}::jsonb
         where id = ${patientId}
       `),
     );
@@ -609,7 +609,7 @@ describe("W9 — form assignment", () => {
   });
 
   it("an adult's forms stay the patient's own", async () => {
-    const { token } = await bookWithInvitation("Ioana Adult", "+40740333010", 17);
+    const { token } = await bookWithInvitation("Ioana Adult", "+40740333202", 25);
     const opened = await resolveInvitation(token!);
     if ("reason" in opened) throw new Error(opened.reason);
     expect(opened.forChild).toBeNull();
