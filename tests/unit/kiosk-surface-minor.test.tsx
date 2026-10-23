@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import * as React from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/(kiosk)/kiosk/actions", () => ({
@@ -14,15 +14,19 @@ vi.mock("@/app/(kiosk)/kiosk/actions", () => ({
 vi.mock("@/components/features/kiosk/KioskScanner", () => ({ KioskScanner: () => null }));
 vi.mock("@/lib/toast", () => ({ notify: { success: vi.fn(), error: vi.fn() } }));
 
+import { kioskPoll } from "@/app/(kiosk)/kiosk/actions";
 import { KioskSurface } from "@/components/features/kiosk/KioskSurface";
 
 // The reception tablet, handed to a minor's Aparținător (#40): it names the
 // child and says who signs. The screens without a session name nobody.
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const schema = { title: "Consimțământ contact", locale: "ro" as const, fields: [] };
-const live = (forChild: { child: string; guardianName: string | null } | null) => ({
+const live = (forChild: string | null) => ({
   state: "live" as const,
   secondsLeft: 600,
   forChild,
@@ -31,7 +35,7 @@ const live = (forChild: { child: string; guardianName: string | null } | null) =
 
 describe("KioskSurface for a minor", () => {
   it("titles the list with the child and says the Aparținător signs", () => {
-    render(<KioskSurface initial={live({ child: "Andrei", guardianName: "Elena Toma" })} />);
+    render(<KioskSurface initial={live("Andrei")} />);
     expect(screen.getByRole("heading", { name: "Formularele pentru Andrei" })).toBeTruthy();
     expect(screen.getByText("Consimțământ · se semnează de aparținător")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Completează" }));
@@ -44,11 +48,19 @@ describe("KioskSurface for a minor", () => {
     expect(screen.getByText("Consimțământ · se semnează personal de dumneavoastră")).toBeTruthy();
   });
 
-  it("names nobody once the session is over", () => {
-    for (const initial of [{ state: "idle" as const }, { state: "locked" as const }]) {
+  it("names nobody once the session is over or locked", async () => {
+    for (const next of [{ state: "idle" as const }, { state: "locked" as const }]) {
       cleanup();
-      const { container } = render(<KioskSurface initial={initial} />);
+      vi.useFakeTimers();
+      vi.mocked(kioskPoll).mockResolvedValue(next);
+      const { container } = render(<KioskSurface initial={live("Andrei")} />);
+      expect(container.textContent).toContain("Andrei");
+      // The next poll finds the session over (or locked).
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
       expect(container.textContent).not.toContain("Andrei");
+      vi.useRealTimers();
     }
   });
 });

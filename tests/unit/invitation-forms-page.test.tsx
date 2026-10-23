@@ -53,7 +53,7 @@ describe("InvitationForms", () => {
 // A minor's forms are filled by the Aparținător (#40): the page speaks to
 // them and names the child.
 describe("InvitationForms for a minor", () => {
-  const forChild = { child: "Andrei", guardianName: "Elena Toma" };
+  const forChild = "Andrei";
 
   it("asks the Aparținător to fill the child's forms", () => {
     render(<InvitationForms token="t" practiceName="C" forms={[consent]} forChild={forChild} />);

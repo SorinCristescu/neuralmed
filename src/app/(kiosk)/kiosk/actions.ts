@@ -6,8 +6,6 @@ import type { FormSchema } from "@/features/forms/schema";
 import { currentDevice, enrolDevice, forgetDevice } from "@/features/kiosk/server/device";
 import { openSessionByScan } from "@/features/kiosk/server/scan";
 import { loadAssignment } from "@/features/onboarding/server/assignment-submit";
-import type { MessageSubject } from "@/features/patients/messageSubject";
-import { readMessageSubject } from "@/features/patients/server/messageSubject";
 import {
   assignmentsForSession,
   completeAssignment,
@@ -86,8 +84,8 @@ export type KioskState =
       state: "live";
       /** Display only — the server decides, always. */
       secondsLeft: number;
-      /** A minor's session: the Aparținător fills the forms (#40). Absent or null: the patient. */
-      forChild?: MessageSubject;
+      /** A minor's session: the child's first name; the Aparținător fills the forms (#40). */
+      forChild?: string | null;
       forms: {
         id: string;
         isConsent: boolean;
@@ -138,7 +136,7 @@ export async function kioskPoll(): Promise<KioskState> {
 
   return {
     state: "live",
-    forChild: await readMessageSubject(device.practiceId, session.patientId).catch(() => null),
+    forChild: session.forChild,
     secondsLeft: Math.max(
       0,
       Math.floor((new Date(session.expiresAt).getTime() - Date.now()) / 1000),
