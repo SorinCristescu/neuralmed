@@ -88,7 +88,7 @@ describe("Legătura Pacient–Cabinet — un identificator ghicit nu dă acces l
   });
 
   it("a Cabinet can still pause and reactivate its own link", async () => {
-    for (const status of ["transferred", "active"]) {
+    for (const status of ["inactive", "active"]) {
       await runWithPracticeContext(ctx(strangerPractice), (tx) =>
         tx.execute(sql`
           UPDATE tier2.practice_patient SET status = ${status}

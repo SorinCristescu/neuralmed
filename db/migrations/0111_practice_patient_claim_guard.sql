@@ -16,12 +16,16 @@
 --   pausing and reactivating its own link still works, but patient_id cannot
 --   move onto a Pacient the Cabinet has no link to.
 --
--- Unaffected: merge_patients (SECURITY DEFINER), the demo seed and the
--- portal, which never writes this table. Portability grants do not go
--- through it either.
+-- Unaffected: the demo seed and "Pacient nou" register the patient first in
+-- the same transaction; merge_patients is SECURITY DEFINER; the portal and
+-- portability grants never write this table.
+--
+-- Run as `postgres`.
 
 -- Read the table without recursing into its own policies. During an UPDATE's
 -- WITH CHECK the function still sees the row as it was before the update.
+-- Unlike the last branch of patient_visible it ignores status on purpose, so
+-- a paused link can be reactivated.
 CREATE OR REPLACE FUNCTION tier2.practice_links_patient(p_patient UUID)
 RETURNS boolean
 LANGUAGE sql
