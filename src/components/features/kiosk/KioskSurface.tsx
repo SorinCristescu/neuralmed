@@ -236,10 +236,12 @@ export function KioskSurface({ initial }: { initial: KioskState }) {
           </h1>
           {openForm.isConsent && (
             // §6.5: "Consent on a kiosk is still consent" — the patient acts
-            // personally, and is told so.
+            // personally, and is told so; a minor's Aparținător signs for
+            // them (#40).
             <p className="font-mono text-xs text-faint">
-              Se semnează personal de dumneavoastră. Citiți textul înainte de a fi
-              de acord.
+              {state.forChild
+                ? "Se semnează de aparținător. Citiți textul înainte de a fi de acord."
+                : "Se semnează personal de dumneavoastră. Citiți textul înainte de a fi de acord."}
             </p>
           )}
         </header>
@@ -272,7 +274,7 @@ export function KioskSurface({ initial }: { initial: KioskState }) {
     >
       <header className="flex items-center justify-between gap-4">
         <h1 className="font-sans text-xl font-bold tracking-tight">
-          Formularele dumneavoastră
+          {state.forChild ? `Formularele pentru ${state.forChild.child}` : "Formularele dumneavoastră"}
         </h1>
         <span className="font-mono text-xs uppercase tracking-[0.04em] text-faint">
           {state.secondsLeft > 0 ? `~${minutes} min` : "Se verifică…"}
@@ -289,7 +291,9 @@ export function KioskSurface({ initial }: { initial: KioskState }) {
               <span className="truncate font-mono text-sm">{f.title}</span>
               <span className="font-mono text-xs text-faint">
                 {f.isConsent
-                  ? "Consimțământ · se semnează personal de dumneavoastră"
+                  ? state.forChild
+                    ? "Consimțământ · se semnează de aparținător"
+                    : "Consimțământ · se semnează personal de dumneavoastră"
                   : "Formular"}
               </span>
             </span>

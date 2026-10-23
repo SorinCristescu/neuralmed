@@ -5,6 +5,7 @@ import * as React from "react";
 import { FormRenderer } from "@/components/features/form-renderer/FormRenderer";
 import { NMButton } from "@/components/nm/button";
 import type { FormSchema } from "@/features/forms/schema";
+import type { MessageSubject } from "@/features/patients/messageSubject";
 import { submitInvitationForm } from "@/features/onboarding/server/invitationActions";
 
 // The patient's own list of outstanding forms, opened from a link in a message.
@@ -15,6 +16,9 @@ import { submitInvitationForm } from "@/features/onboarding/server/invitationAct
 //
 // FormRenderer runs on its default surface="patient", which is the strict
 // policy — a patient may declare a medication but never code a diagnosis.
+//
+// A minor's forms are filled by the Aparținător (#40): with `forChild` the
+// page speaks to them and names the child.
 
 export type InvitationForm = {
   assignmentId: string;
@@ -29,12 +33,15 @@ export function InvitationForms({
   practiceName,
   forms,
   inOffice = [],
+  forChild = null,
 }: {
   token: string;
   practiceName: string;
   forms: InvitationForm[];
   /** Signed only at the cabinet: listed, never fillable from a link. */
   inOffice?: string[];
+  /** A minor (or a patient with an Aparținător): who the forms are for. */
+  forChild?: MessageSubject;
 }) {
   const [done, setDone] = React.useState<string[]>([]);
   const [active, setActive] = React.useState<InvitationForm | null>(null);
@@ -64,7 +71,7 @@ export function InvitationForms({
               : ""}
             {inOffice.length > 0
               ? "Online nu mai aveți nimic de completat."
-              : "Ați completat tot ce era necesar înainte de consultație. Nu mai trebuie să faceți nimic."}
+              : `Ați completat tot ce era necesar ${forChild ? `pentru ${forChild.child} ` : ""}înainte de consultație. Nu mai trebuie să faceți nimic.`}
           </p>
         </div>
         {atCabinet}
@@ -98,6 +105,7 @@ export function InvitationForms({
           </h1>
           {active.isConsent && (
             <p className="text-xs text-muted-foreground">
+              {forChild ? `Vă dați acordul, ca aparținător, pentru ${forChild.child}. ` : ""}
               Citiți textul înainte de a fi de acord. Vă puteți retrage acordul
               oricând, contactând cabinetul.
             </p>
@@ -132,8 +140,9 @@ export function InvitationForms({
           {practiceName}
         </h1>
         <p className="text-sm text-muted-foreground">
-          Înainte de consultație, vă rugăm să completați{" "}
-          {remaining.length === 1 ? "formularul de mai jos" : "formularele de mai jos"}.
+          {forChild
+            ? `Completați, ca aparținător, ${remaining.length === 1 ? "formularul" : "formularele"} pentru ${forChild.child}, înainte de consultație.`
+            : `Înainte de consultație, vă rugăm să completați ${remaining.length === 1 ? "formularul de mai jos" : "formularele de mai jos"}.`}
         </p>
       </div>
 
