@@ -63,7 +63,7 @@ import { DEMO_PERSONAS, type DemoPersonaIds } from "@/lib/demo/personas";
 //      scopes notes, prescriptions, lab results and documents to the
 //      physician on the row (owner and doctor run in parallel)
 //   5. tier2: conversations, tasks, proposals, pre-visit answers, the
-//      Posibil duplicat pairs and the walk-in's forms (scenarios, #19)
+//      Posibil duplicat pairs and the forms of today's Pacient sosit (#19)
 // tier2 never references tier1 by FK: ICD-10 labels and specialty codes are
 // read with db1 first and carried in.
 
@@ -171,7 +171,7 @@ export async function seedDemoCabinet(input: {
   for (const p of bp.patients) patientId.set(p.key, newId());
   for (const a of bp.agenda) patientId.set(`a${a.index}`, newId());
   for (const s of bp.scenarios) patientId.set(s.key, newId());
-  const [, identities] = await Promise.all([step1, writePatients(bp, ctx, patientId, slot, ctxFor("owner"))]);
+  const [, identities] = await Promise.all([step1, writePatients(bp, ctx, patientId, slot, ctxFor("owner"), input.today)]);
 
   // --- 3. appointments + draft invoices -------------------------------------
   const appointment = new Map<string, SeededAppointment>();
@@ -268,9 +268,9 @@ export async function seedDemoCabinet(input: {
       personas,
     });
   });
-  const walkIn = writeWalkInForms(bp, ctx, ctxFor("owner"), patientId, identities, appointment, forms.templateId);
+  const directForms = writeDirectArrivalForms(bp, ctx, ctxFor("owner"), patientId, appointment, forms.templateId, input.today);
 
-  await Promise.all([...clinical, activity, walkIn]);
+  await Promise.all([...clinical, activity, directForms]);
 }
 
 // ---------------------------------------------------------------------------
@@ -319,6 +319,7 @@ async function writePatients(
   patientId: Map<string, string>,
   slot: number,
   ownerCtx: PracticeContext,
+  now: Date,
 ): Promise<Map<string, Identity>> {
   const todayYear = Number(bp.todayDate.slice(0, 4));
   const identities = new Map<string, Identity>();
@@ -344,13 +345,13 @@ async function writePatients(
     identities.set(`a${a.index}`, identity);
     agendaIdentityRows(ctx, a, patientId.get(`a${a.index}`)!, identity, todayYear, rows);
   }
-  // Scenario patients (#19). The walk-in was registered at the desk just
-  // before their «direct» appointment.
-  const direct = bp.appointments.find((a) => a.channel === "direct");
+  // Scenario patients (#19). Today's Pacient sosit was registered at the desk
+  // just before the appointment, and never after now.
+  const direct = directArrival(bp);
   for (const s of bp.scenarios) {
     const registered =
       direct && refKey(direct.patient) === s.key
-        ? new Date(new Date(ctx.instant(direct.at)).getTime() - 5 * 60_000).toISOString()
+        ? minutesBefore(earliest(ctx.instant(direct.at), now.toISOString()), 5)
         : ctx.instant({ day: -s.registeredDaysAgo, time: "10:00" });
     scenarioIdentityRows(
       ctx,
@@ -577,42 +578,51 @@ async function writeActivity(
   await insertRows(tx, "tier2.intake_responses", rows);
 }
 
+/** Today's «direct» appointment (Pacient sosit), if the calendar placed one. */
+const directArrival = (bp: Blueprint) => bp.appointments.find((a) => a.channel === "direct");
+const earliest = (a: string, b: string) => (a < b ? a : b);
+const minutesBefore = (iso: string, minutes: number) => new Date(new Date(iso).getTime() - minutes * 60_000).toISOString();
+
+/** The consents Pacient sosit signs on the reception tablet; the rest waits. */
+const SIGNED_ON_TABLET = [
+  { starter: "consent_gdpr_contact", kind: "gdpr_contact" },
+  { starter: "consent_audio_recording", kind: "audio_recording" },
+] as const;
+
 /**
- * «Pacient sosit» (#19): the walk-in's forms, assigned by the app's own engine
- * (no invitation, as for a 'direct' booking), the contact consent already
- * signed on the reception tablet, the rest still to do.
+ * «Pacient sosit» (#19): the forms of today's 'direct' appointment, assigned
+ * by the app's own engine with no invitation (as a 'direct' booking does).
+ * The two consents taken at the desk are signed on the tablet, so the forms
+ * are in progress: what is left can be filled anywhere.
  */
-async function writeWalkInForms(
+async function writeDirectArrivalForms(
   bp: Blueprint,
   ctx: RecordContext,
   ownerCtx: PracticeContext,
   patientId: Map<string, string>,
-  identities: Map<string, Identity>,
   appointment: Map<string, SeededAppointment>,
   templateId: Record<string, string>,
+  now: Date,
 ): Promise<void> {
-  const direct = bp.appointments.find((a) => a.channel === "direct");
+  const direct = directArrival(bp);
   if (!direct) return;
   const appt = appointment.get(direct.ref)!;
   const pid = patientId.get(refKey(direct.patient))!;
-  await assignForAppointment({
-    practiceId: ctx.practiceId,
-    appointmentId: appt.id,
-    patientId: pid,
-    contact: { phone: identities.get(refKey(direct.patient))?.phone ?? null },
-    invite: false,
-  });
-  const signedAt = appt.startsAt;
+  await assignForAppointment({ practiceId: ctx.practiceId, appointmentId: appt.id, patientId: pid, invite: false });
+  const signedAt = earliest(appt.startsAt, now.toISOString());
   await runWithPracticeContext(ownerCtx, async (tx) => {
-    const done = (await tx.execute(sql`
-      update tier2.form_assignment
-      set status = 'completed', completed_at = ${signedAt}, completed_by = 'patient', channel = 'kiosk'
-      where appointment_ref = ${appt.id} and form_template_ref = ${templateId.consent_gdpr_contact}
-      returning id
-    `)) as unknown as { id: string }[];
-    if (done.length > 0) {
-      // The consent record goes with the completion, as on the tablet.
-      await insertRows(tx, "tier2.consents", consentRows(ctx, pid, signedAt, ctx.physicianId[direct.physician], ["gdpr_contact"]));
+    for (const { starter, kind } of SIGNED_ON_TABLET) {
+      const done = (await tx.execute(sql`
+        update tier2.form_assignment
+        set status = 'completed', completed_at = ${signedAt}, completed_by = 'patient', channel = 'kiosk'
+        where appointment_ref = ${appt.id} and form_template_ref = ${templateId[starter]}
+        returning id
+      `)) as unknown as { id: string }[];
+      // The consent record goes with the completion, as on the tablet. The
+      // isolation test fails if the engine stops assigning these.
+      if (done.length > 0) {
+        await insertRows(tx, "tier2.consents", consentRows(ctx, pid, signedAt, ctx.physicianId[direct.physician], [kind]));
+      }
     }
   });
 }

@@ -352,8 +352,11 @@ describe("seedDemoCabinet", () => {
       expect(direct).toHaveLength(1);
       expect(direct[0].status).toBe("confirmed");
       const [ready] = await readinessForAppointments(c.practiceId, [direct[0].id]);
+      // In progress: some signed on the tablet, the rest still to do, nothing
+      // left that only the cabinet can take (the badge says «În așteptare»).
       expect(ready.total).toBeGreaterThan(ready.pending);
       expect(ready.pending).toBeGreaterThan(0);
+      expect(ready.inOfficeOnly).toBe(0);
     }
   });
 

@@ -17,6 +17,8 @@ import type { DemoAt, DemoPhysicianKey } from "@/lib/demo/blueprint/types";
 export const WORK_START = "08:00";
 export const WORK_END = "16:00";
 export const FILL = 0.5;
+/** The calendar runs from today to today + LAST_DAY. */
+export const LAST_DAY = 9;
 /** Most bookings one agenda patient gets in the two-week window. */
 export const AGENDA_MAX_VISITS = 3;
 
@@ -252,7 +254,7 @@ export function buildCalendar(input: CalendarInput): CalendarOutput {
   }
   for (const f of input.upcoming) {
     const duration = visitType(f.visitType).durationMin;
-    for (let day = f.minDay; day <= 9; day++) {
+    for (let day = f.minDay; day <= LAST_DAY; day++) {
       if (!isWorkday(dateOf(day))) continue;
       const from = day === 0 ? Math.max(minutesOf(f.from), nowMinute + 30) : minutesOf(f.from);
       const start = ledger.firstFree(f.physician, day, from, duration);
@@ -271,7 +273,8 @@ export function buildCalendar(input: CalendarInput): CalendarOutput {
     }
   }
 
-  // 3b. The walk-in of today, then the scenario patients' appointments.
+  // 3b. Today's Pacient sosit (channel 'direct'), then the scenario patients'
+  //     appointments.
   if (input.direct) {
     const { patient, physician } = input.direct;
     const duration = visitType(input.direct.visitType).durationMin;
@@ -283,7 +286,7 @@ export function buildCalendar(input: CalendarInput): CalendarOutput {
         break;
       }
     }
-    // Before opening: the first free slot of the day.
+    // Before opening, or nothing free since: the first free slot of the day.
     start ??= ledger.firstFree(physician, 0, minutesOf(WORK_START), duration);
     if (start !== null) {
       ledger.add({
@@ -300,7 +303,7 @@ export function buildCalendar(input: CalendarInput): CalendarOutput {
   }
   for (const s of input.scenarioUpcoming) {
     const duration = visitType(s.visitType).durationMin;
-    for (let day = s.minDay; day <= 9; day++) {
+    for (let day = s.minDay; day <= LAST_DAY; day++) {
       if (!isWorkday(dateOf(day))) continue;
       const start = ledger.firstFree(s.physician, day, minutesOf(s.from), duration);
       if (start === null || !ledger.patientFree(s.patient, day)) continue;

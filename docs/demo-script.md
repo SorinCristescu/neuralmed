@@ -192,10 +192,10 @@ demo**. Dates move with "today", so look for names, not days.
 | A family on one phone | Dr. Ioana Marin or Maria Ilie | **Pacienți** → search "Zaharia": Raluca, Tudor and Ilinca share one number. On Tudor's and Ilinca's **Fișă**, the Aparținător panel names Raluca (mamă). **Programări**, next working morning: three appointments in a row, one on each Fișă. |
 | No phone | any | **Pacienți** → Vasile Ardelean: the **Fișă** warns he gets no reminders, form links or messages. His appointment is with Dr. Ioana Marin in the next days. |
 | A foreign number | any | **Pacienți** → Andrei Munteanu: a +44 number, stored and shown as entered. Appointment with Dr. Andrei Pop, booked from the portal. |
-| An open Posibil duplicat | any | **Pacienți** → **Posibile duplicate**: "Maria Popescu" (full record) and "Popescu Maria" (booked by the Recepția AI, no CNP yet). Each **Fișă** links to the other and to **Unește fișele**. |
+| An open Posibil duplicat | any; merging needs a Medic | **Pacienți** → **Posibile duplicate**: "Maria Popescu" (full record) and "Popescu Maria" (booked by the Recepția AI, no CNP yet). Each **Fișă** links to the other; as Dr. Andrei Pop it also offers **Unește fișele**. |
 | A rejected pair (twins) | any | Iulian and Iuliana Lungu, same phone and birth date: flagged by the system, rejected by Maria Ilie, so they do **not** appear under Posibile duplicate. |
-| «Pacient sosit» | Dr. Ioana Marin or Laura Stan | **Azi** and **Programări**, today: Irina Cozma, channel «Venit direct», confirmed. The contact consent is signed on the tablet; the badge shows the forms still to do (**În așteptare**). |
+| «Pacient sosit» | Dr. Ioana Marin or Laura Stan | **Azi** and **Programări**, today: Irina Cozma, channel «Venit direct», confirmed. The contact and recording consents are signed on the tablet; the badge shows the forms still to do (**În așteptare**). |
 | Identity proposals (Recepție may accept) | Maria Ilie | **Fișă** of Elisabeta Matei (new address, from the pre-visit form) and Simona Rădulescu (ID card, insurance). |
 | A new number from the Recepția AI | Maria Ilie | **Fișă** of Constantin Avram: «de la Recepția AI, numărul de pe care a sunat». |
-| A clinical proposal (Medic only) | Dr. Ioana Marin | **Fișă** of Larisa Oprea: a surgery declared in the portal. Maria Ilie does not see it. |
+| A clinical proposal (Medic only) | Dr. Ioana Marin | **Fișă** of Larisa Oprea → **Fișa medicală**, «Propuneri de modificare»: an Antecedent (a surgery) sent by the patient. Maria Ilie does not see it. |
 | Administrator fără rol clinic | Laura Stan | **Programări** opens and books; **Pacienți** shows identity only, no Date clinice; **Organizație** is open. |
