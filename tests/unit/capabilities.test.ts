@@ -7,6 +7,7 @@ import {
   canSchedule,
   homeFor,
   isPhysician,
+  todayView,
   type AppPage,
   type MemberCaps,
 } from "@/lib/auth/capabilities";
@@ -74,9 +75,10 @@ describe("capabilities", () => {
       "/reports",
       "/documentatie",
     ]);
-    expect(menu(C(false, "assistant"))).toEqual(["/appointments", "/patients", "/documentatie"]);
-    // Every member sees Pacienți (identity only, unless clinical): spec #1, D18.
-    expect(menu(C(false, "receptionist"))).toEqual(["/appointments", "/patients", "/documentatie"]);
+    // Azi for everyone who works the day (#38); Pacienți for every member
+    // (identity only, unless clinical): spec #1, D18.
+    expect(menu(C(false, "assistant"))).toEqual(["/dashboard", "/appointments", "/patients", "/documentatie"]);
+    expect(menu(C(false, "receptionist"))).toEqual(["/dashboard", "/appointments", "/patients", "/documentatie"]);
     // A pure admin works the front desk in a small cabinet: Programări too.
     expect(menu(C(true, "none"))).toEqual([
       "/dashboard",
@@ -88,10 +90,21 @@ describe("capabilities", () => {
       "/documentatie",
     ]);
   });
-  it("home: Azi for doctors and admins, Programări for assistants and reception", () => {
+  it("home: Azi for every working member (#38)", () => {
     expect(homeFor(C(false, "physician"))).toBe("/dashboard");
     expect(homeFor(C(true, "none"))).toBe("/dashboard");
-    expect(homeFor(C(false, "assistant"))).toBe("/appointments");
-    expect(homeFor(C(false, "receptionist"))).toBe("/appointments");
+    expect(homeFor(C(false, "assistant"))).toBe("/dashboard");
+    expect(homeFor(C(false, "receptionist"))).toBe("/dashboard");
+  });
+
+  it("Azi: a physician's own day and drafts; the rest the whole cabinet's day and forms (#38)", () => {
+    expect(todayView(C(false, "physician"))).toEqual({ scope: "own", drafts: true, formsToComplete: false });
+    expect(todayView(C(true, "physician"))).toEqual({ scope: "own", drafts: true, formsToComplete: false });
+    for (const c of [C(false, "receptionist"), C(false, "assistant"), C(true, "none")]) {
+      expect(todayView(c), JSON.stringify(c)).toEqual({ scope: "cabinet", drafts: false, formsToComplete: true });
+    }
+    // Reports stay with the physician and the admin.
+    expect(canOpen(C(false, "receptionist"), "reports")).toBe(false);
+    expect(canOpen(C(false, "assistant"), "reports")).toBe(false);
   });
 });
