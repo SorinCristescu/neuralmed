@@ -145,8 +145,16 @@ export function QuickBookDialog({
 
   const book = async (who: BookingWho) => {
     const startsAt = bookingWallTime(date, time);
-    if (!startsAt || !visitTypeId || !effectivePhysicianId || !who) {
-      notify.error("Completați pacientul, tipul de vizită, medicul și ora.");
+    if (!who) {
+      notify.error(
+        patient.kind === "new"
+          ? "Completați prenumele, numele și telefonul pacientului."
+          : "Alegeți pacientul sau adăugați un pacient nou.",
+      );
+      return;
+    }
+    if (!startsAt || !visitTypeId || !effectivePhysicianId) {
+      notify.error("Completați tipul de vizită, medicul, data și ora.");
       return;
     }
     setSaving(true);
@@ -205,12 +213,15 @@ export function QuickBookDialog({
           </div>
 
           {confirm && patient.kind === "new" && (
-            <div role="alert" className="grid gap-3 border border-warning bg-warning/10 p-3">
-              <p className="text-sm">
-                {confirm.reason === "same-phone"
-                  ? "Pe acest număr există deja:"
-                  : "Mai mulți pacienți au acest nume pe acest număr:"}
-              </p>
+            <div role="alert" className="grid gap-3 border border-warning bg-warning-soft p-3">
+              <div className="grid gap-1">
+                <p className="text-sm font-medium">E aceeași persoană?</p>
+                <p className="text-sm text-muted-foreground">
+                  {confirm.reason === "same-phone"
+                    ? "Pe acest număr există deja:"
+                    : "Mai mulți pacienți au acest nume pe acest număr:"}
+                </p>
+              </div>
               <ul className="grid gap-2">
                 {confirm.candidates.map((c) => (
                   <li key={c.id} className="flex items-center justify-between gap-3">

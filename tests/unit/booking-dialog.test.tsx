@@ -72,6 +72,16 @@ describe("booking dialog", () => {
     });
   });
 
+  it("Enter in the search chooses the first match and never books", async () => {
+    openDialog();
+    const search = screen.getByLabelText("Caută pacientul");
+    fireEvent.change(search, { target: { value: "elena" } });
+    await screen.findByRole("button", { name: /Elena Pop/ });
+    fireEvent.keyDown(search, { key: "Enter" });
+    expect(await screen.findByRole("button", { name: /Alegeți alt pacient/ })).toBeTruthy();
+    expect(bookAppointment).not.toHaveBeenCalled();
+  });
+
   it("asks «E aceeași persoană?» for a new patient on someone else's phone, then books a new one", async () => {
     vi.mocked(bookAppointment)
       .mockResolvedValueOnce({
@@ -89,7 +99,8 @@ describe("booking dialog", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Trimite formularele" }));
     submit();
 
-    expect(await screen.findByText("Pe acest număr există deja:")).toBeTruthy();
+    expect(await screen.findByText("E aceeași persoană?")).toBeTruthy();
+    expect(screen.getByText("Pe acest număr există deja:")).toBeTruthy();
     expect(screen.getByText("Elena Pop")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Nu, pacient nou pe același număr" }));
     await waitFor(() => expect(bookAppointment).toHaveBeenCalledTimes(2));
