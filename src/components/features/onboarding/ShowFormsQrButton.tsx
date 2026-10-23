@@ -75,7 +75,9 @@ export function ShowFormsQrButton({
         Arată codul QR
       </NMButton>
       <NMDialog open={open} onOpenChange={setOpen}>
-        <NMDialogContent className="sm:min-w-0 sm:max-w-sm">
+        {/* No action row to size by (globals.css sizes NM dialogs to their footer
+            and contains everything else): without w-full it collapses to zero. */}
+        <NMDialogContent className="sm:w-full sm:min-w-0 sm:max-w-sm">
           <NMDialogHeader>
             <NMDialogTitle>Codul pentru formulare</NMDialogTitle>
             <NMDialogDescription>
