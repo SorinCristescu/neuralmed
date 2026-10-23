@@ -1,0 +1,228 @@
+import { randomUUID } from "node:crypto";
+
+import { sql } from "drizzle-orm";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import { listCalendarDataForContext } from "@/features/schedule/server/appointments";
+import { registerWalkInForContext } from "@/features/schedule/server/walk-in";
+import type { PracticeContext } from "@/lib/auth/context";
+import { formatAppTime } from "@/lib/datetime";
+import { runWithPracticeContext } from "@/lib/db/session";
+import { db1 } from "@/lib/db/tier1/client";
+import {
+  appointments,
+  formTemplates,
+  formTemplateVersions,
+  memberAvailability,
+  members,
+  practices,
+  visitTypes,
+} from "@/lib/db/tier1/schema";
+
+// Pacient sosit (spec #1, D7; ticket #10): a patient who walks in without an
+// appointment gets one now, on the Canal «direct». They are at the desk, so
+// the appointment is confirmed, no message goes out, and the forms wait for
+// the QR or the tablet.
+
+let ctx: PracticeContext;
+let physicianId = "";
+let visitTypeId = "";
+
+const phone = () => `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
+const appDay = (d: Date | string) => formatAppTime(d, "yyyy-MM-dd");
+
+beforeAll(async () => {
+  const [p] = await db1
+    .insert(practices)
+    .values({ clerkOrgId: `org_walkin_${randomUUID().slice(0, 10)}`, name: "Cabinet Sosit", specialty: "cardiologie" })
+    .returning({ id: practices.id });
+  const [doc] = await db1
+    .insert(members)
+    .values({
+      practiceId: p.id,
+      clerkUserId: `user_${randomUUID().slice(0, 12)}`,
+      role: "physician",
+      displayName: "Dr. Sosit",
+      specialty: "cardiologie",
+    })
+    .returning({ id: members.id });
+  const [desk] = await db1
+    .insert(members)
+    .values({ practiceId: p.id, clerkUserId: `user_${randomUUID().slice(0, 12)}`, role: "receptionist", displayName: "Recepția" })
+    .returning({ id: members.id });
+  const [vt] = await db1
+    .insert(visitTypes)
+    .values({ practiceId: p.id, name: "Consult", specialty: "cardiologie", durationMin: 30 })
+    .returning({ id: visitTypes.id });
+  // Open all day, every day: the free hours offered on a conflict exist
+  // whenever CI runs.
+  for (let weekday = 0; weekday < 7; weekday++) {
+    await db1.insert(memberAvailability).values({
+      practiceId: p.id,
+      memberId: doc.id,
+      weekday,
+      startTime: "00:00",
+      endTime: "23:59",
+    });
+  }
+  // One consent adopted, so the forms engine has something to assign.
+  const [tpl] = await db1
+    .insert(formTemplates)
+    .values({
+      practiceId: p.id,
+      kind: "consent",
+      name: "Consimțământ contact",
+      status: "active",
+      currentVersion: 1,
+      source: "starter_template",
+      sourceStarterKey: "consent_gdpr_contact",
+      sourceVersion: 1,
+      lockedFieldKeys: ["acord"],
+    })
+    .returning({ id: formTemplates.id });
+  await db1.insert(formTemplateVersions).values({
+    templateId: tpl.id,
+    version: 1,
+    schema: {
+      title: "Consimțământ",
+      locale: "ro",
+      fields: [{ key: "acord", label: "Sunt de acord", type: "checkbox", required: true, legalCore: true }],
+    },
+    publishedAt: new Date(),
+  });
+
+  physicianId = doc.id;
+  visitTypeId = vt.id;
+  ctx = { practiceId: p.id, memberId: desk.id, isAdmin: false, clinicalRole: "receptionist" };
+});
+
+async function appointment(id: string) {
+  const [row] = (await db1.execute(sql`
+    select channel, status, starts_at, patient_ref from tier1.appointments where id = ${id}
+  `)) as unknown as { channel: string; status: string; starts_at: Date; patient_ref: string }[];
+  return row;
+}
+
+describe("Pacient sosit", () => {
+  it("a new patient gets a confirmed «direct» appointment now, forms assigned and no invitation", async () => {
+    const result = await registerWalkInForContext(ctx, {
+      visitTypeId,
+      physicianId,
+      patient: { firstName: "Radu", familyName: "Sosit", name: "Radu Sosit", phone: phone() },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const appt = await appointment(result.appointmentId);
+    expect(appt.channel).toBe("direct");
+    expect(appt.status).toBe("confirmed");
+    expect(Math.abs(new Date(appt.starts_at).getTime() - Date.now())).toBeLessThan(2 * 60_000);
+    expect(result.patientId).toBe(appt.patient_ref);
+
+    const [counts] = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select
+          (select count(*)::int from tier2.practice_patient
+            where practice_id = ${ctx.practiceId} and patient_id = ${appt.patient_ref}) as linked,
+          (select count(*)::int from tier2.form_assignment where appointment_ref = ${result.appointmentId}) as assigned,
+          (select count(*)::int from tier2.patient_invitation where appointment_ref = ${result.appointmentId}) as invited
+      `)) as unknown as { linked: number; assigned: number; invited: number }[],
+    );
+    expect(counts).toEqual({ linked: 1, assigned: 1, invited: 0 });
+
+    // It is on the calendar (and so on Azi), under the patient's name.
+    const from = new Date(Date.now() - 3600_000);
+    const cal = await listCalendarDataForContext(ctx, { from, to: new Date(Date.now() + 3600_000) });
+    expect(cal.ok).toBe(true);
+    if (!cal.ok) return;
+    const shown = cal.appointments.find((a) => a.id === result.appointmentId);
+    expect(shown?.channel).toBe("direct");
+    expect(shown?.patientName).toBe("Radu Sosit");
+  });
+
+  it("a patient chosen from the list gets the appointment on their record", async () => {
+    const first = await registerWalkInForContext(ctx, {
+      visitTypeId,
+      physicianId,
+      patient: { firstName: "Ana", familyName: "Revenită", name: "Ana Revenită", phone: phone() },
+      startsAt: new Date(Date.now() + 3 * 3600_000),
+    });
+    // Late in the day there is no «later today» left; the rest is covered above.
+    if (!first.ok) return expect(first.error.code).toBe("VALIDATION");
+    const firstAppt = await appointment(first.appointmentId);
+    await db1.execute(sql`update tier1.appointments set status = 'cancelled' where id = ${first.appointmentId}`);
+
+    const again = await registerWalkInForContext(ctx, {
+      visitTypeId,
+      physicianId,
+      patient: { patientId: firstAppt.patient_ref },
+    });
+    expect(again.ok).toBe(true);
+    if (!again.ok) return;
+    expect((await appointment(again.appointmentId)).patient_ref).toBe(firstAppt.patient_ref);
+  });
+
+  it("when the physician is busy now, it offers today's free hours only", async () => {
+    const [vt] = await db1
+      .insert(visitTypes)
+      .values({ practiceId: ctx.practiceId, name: "Consult scurt", specialty: "cardiologie", durationMin: 15 })
+      .returning({ id: visitTypes.id });
+    // A visit already running: it started ten minutes ago.
+    const [busyDoc] = await db1
+      .insert(members)
+      .values({
+        practiceId: ctx.practiceId,
+        clerkUserId: `user_${randomUUID().slice(0, 12)}`,
+        role: "physician",
+        displayName: "Dr. Ocupat",
+        specialty: "cardiologie",
+      })
+      .returning({ id: members.id });
+    for (let weekday = 0; weekday < 7; weekday++) {
+      await db1.insert(memberAvailability).values({
+        practiceId: ctx.practiceId,
+        memberId: busyDoc.id,
+        weekday,
+        startTime: "00:00",
+        endTime: "23:59",
+      });
+    }
+    const running = await registerWalkInForContext(ctx, {
+      visitTypeId: vt.id,
+      physicianId: busyDoc.id,
+      patient: { firstName: "Ion", familyName: "Înainte", name: "Ion Înainte", phone: phone() },
+    });
+    expect(running.ok).toBe(true);
+    if (!running.ok) return;
+    await db1
+      .update(appointments)
+      .set({ startsAt: new Date(Date.now() - 10 * 60_000), endsAt: new Date(Date.now() + 20 * 60_000) })
+      .where(sql`id = ${running.appointmentId}`);
+
+    const result = await registerWalkInForContext(ctx, {
+      visitTypeId: vt.id,
+      physicianId: busyDoc.id,
+      patient: { firstName: "Elena", familyName: "Așteaptă", name: "Elena Așteaptă", phone: phone() },
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.code).toBe("CONFLICT");
+    const today = appDay(new Date());
+    for (const slot of result.error.alternatives ?? []) {
+      expect(appDay(slot.startsAt)).toBe(today);
+      expect(new Date(slot.startsAt).getTime()).toBeGreaterThan(Date.now());
+    }
+  });
+
+  it("refuses an hour on another day", async () => {
+    const result = await registerWalkInForContext(ctx, {
+      visitTypeId,
+      physicianId,
+      patient: { firstName: "Mihai", familyName: "Mâine", name: "Mihai Mâine", phone: phone() },
+      startsAt: new Date(Date.now() + 26 * 3600_000),
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.code).toBe("VALIDATION");
+  });
+});

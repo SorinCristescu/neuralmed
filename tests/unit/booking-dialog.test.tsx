@@ -63,7 +63,7 @@ const submit = () => fireEvent.click(screen.getByRole("button", { name: "Program
 
 describe("booking dialog", () => {
   it("books the patient found by the search", async () => {
-    vi.mocked(bookAppointment).mockResolvedValue({ ok: true, appointmentId: "a1" });
+    vi.mocked(bookAppointment).mockResolvedValue({ ok: true, appointmentId: "a1", patientId: "p1" });
     openDialog();
     fireEvent.change(screen.getByLabelText("Caută pacientul"), { target: { value: "pop elena" } });
     fireEvent.click(await screen.findByRole("button", { name: /Elena Pop/ }, slow));
@@ -92,7 +92,7 @@ describe("booking dialog", () => {
         ok: false,
         error: { code: "CONFIRM_PATIENT", message: "Pe acest număr există deja:", reason: "same-phone", candidates: [elena] },
       })
-      .mockResolvedValueOnce({ ok: true, appointmentId: "a2" });
+      .mockResolvedValueOnce({ ok: true, appointmentId: "a2", patientId: "p1" });
     openDialog();
     fireEvent.change(screen.getByLabelText("Caută pacientul"), { target: { value: "Maria Pop" } });
     fireEvent.click(screen.getByRole("button", { name: /Pacient nou/ }));
@@ -120,7 +120,7 @@ describe("booking dialog", () => {
         ok: false,
         error: { code: "CONFIRM_PATIENT", message: "Pe acest număr există deja:", reason: "same-phone", candidates: [elena] },
       })
-      .mockResolvedValueOnce({ ok: true, appointmentId: "a3" });
+      .mockResolvedValueOnce({ ok: true, appointmentId: "a3", patientId: "p1" });
     openDialog();
     fireEvent.click(screen.getByRole("button", { name: /Pacient nou/ }));
     fireEvent.change(screen.getByLabelText("Prenume"), { target: { value: "Elena" } });

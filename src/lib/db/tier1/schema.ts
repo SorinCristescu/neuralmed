@@ -708,7 +708,7 @@ export const appointments = tier1.table(
     ),
     check(
       "appointments_channel_check",
-      sql`${t.channel} IN ('whatsapp','phone_ai','staff','portal')`,
+      sql`${t.channel} IN ('whatsapp','phone_ai','staff','portal','direct')`,
     ),
     check("appointments_range_check", sql`${t.endsAt} > ${t.startsAt}`),
   ],

@@ -8,6 +8,7 @@ import {
   extractionQuality,
 } from "@/features/reports/server/reports";
 import { schedulingReport } from "@/features/reports/server/operational";
+import { schedulingSeries } from "@/features/reports/server/series";
 import { collectionsReport, revenueReport } from "@/features/reports/server/financial";
 import { accessLogReport, consentsReport } from "@/features/reports/server/compliance";
 import {
@@ -171,6 +172,41 @@ describe("phase-5 reports (TASK-069/070/071)", () => {
     const channels = Object.fromEntries(rep.byChannel.map((c) => [c.channel, c.count]));
     expect(channels.staff).toBe(2);
     expect(channels.whatsapp).toBe(2);
+  });
+
+  // «Canale de programare»: each appointment Canal lands in its own bar. The
+  // Recepția AI's phone bookings ('phone_ai') counted as «Manual» before, and
+  // the patients who walk in (Venit direct, ticket #10) get their own bar.
+  it("the channel series counts phone, direct and staff apart", async () => {
+    const s = await seed();
+    const [vt] = (await db1.execute(sql`
+      select id from tier1.visit_types where practice_id = ${s.practiceId} limit 1
+    `)) as unknown as { id: string }[];
+    for (const [hours, channel] of [[9, "phone_ai"], [11, "direct"], [13, "portal"]] as const) {
+      const startsAt = new Date(Date.now() + hours * 3600_000);
+      await db1.insert(appointments).values({
+        practiceId: s.practiceId,
+        physicianId: s.docA,
+        visitTypeId: vt.id,
+        patientRef: randomUUID(),
+        startsAt,
+        endsAt: new Date(startsAt.getTime() + 1800_000),
+        status: "booked",
+        channel,
+      });
+    }
+    const points = await schedulingSeries(s.ctx(s.docA, true), {
+      fromIso: new Date(Date.now() - 86_400_000).toISOString(),
+      toIso: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+      bucket: "month",
+    });
+    const sum = (k: "whatsapp" | "phone" | "web" | "direct" | "manual") =>
+      points.reduce((n, p) => n + p[k], 0);
+    expect(sum("whatsapp")).toBe(2);
+    expect(sum("phone")).toBe(1);
+    expect(sum("web")).toBe(1);
+    expect(sum("direct")).toBe(1);
+    expect(sum("manual")).toBe(2);
   });
 
   it("financial scope: admin sees the practice, a physician only their own subset", async () => {

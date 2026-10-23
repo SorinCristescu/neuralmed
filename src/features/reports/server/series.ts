@@ -30,6 +30,8 @@ export type SchedulingPoint = {
   whatsapp: number;
   phone: number;
   web: number;
+  /** Venit direct (ticket #10): patients who came without an appointment. */
+  direct: number;
   manual: number;
 };
 
@@ -92,10 +94,13 @@ export async function schedulingSeries(
       count(*) filter (where a.status = 'completed')::int as completed,
       count(*) filter (where a.status = 'cancelled')::int as cancelled,
       count(*) filter (where a.status = 'no_show')::int as no_show,
+      -- The appointment Canal values (0015, 0110). 'phone_ai' is the Recepția
+      -- AI on the phone; «Manual» is a booking a member made in the calendar.
       count(*) filter (where a.channel = 'whatsapp')::int as whatsapp,
-      count(*) filter (where a.channel in ('voice','phone'))::int as phone,
-      count(*) filter (where a.channel in ('web','portal','kiosk','link'))::int as web,
-      count(*) filter (where a.channel not in ('whatsapp','voice','phone','web','portal','kiosk','link'))::int as manual
+      count(*) filter (where a.channel = 'phone_ai')::int as phone,
+      count(*) filter (where a.channel = 'portal')::int as web,
+      count(*) filter (where a.channel = 'direct')::int as direct,
+      count(*) filter (where a.channel not in ('whatsapp','phone_ai','portal','direct'))::int as manual
     from tier1.appointments a
     where a.practice_id = ${ctx.practiceId}
       and a.starts_at between ${f.fromIso}::timestamptz and ${f.toIso}::timestamptz
@@ -111,6 +116,7 @@ export async function schedulingSeries(
     whatsapp: Number(r.whatsapp),
     phone: Number(r.phone),
     web: Number(r.web),
+    direct: Number(r.direct),
     manual: Number(r.manual),
   }));
 }

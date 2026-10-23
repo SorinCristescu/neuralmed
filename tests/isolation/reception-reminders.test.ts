@@ -99,6 +99,7 @@ async function bookAt(
   clinic: Awaited<ReturnType<typeof seedClinic>>,
   startsAt: Date,
   phoneOverride?: string,
+  channel: "staff" | "direct" = "staff",
 ) {
   const phone =
     phoneOverride ??
@@ -108,7 +109,7 @@ async function bookAt(
     physicianId: clinic.physicianId,
     startsAt,
     patient: { name: "Pacient Reminder", phone },
-    channel: "staff",
+    channel,
   });
   if (!("ok" in result) || !result.ok) throw new Error("seed booking failed");
   return { phone, appointmentId: result.appointmentId, startsAt };
@@ -177,6 +178,18 @@ describe("send-reminders (TASK-052, time-warped)", () => {
     // The back-stamp means no later run can send the stale T-24.
     await sendDueReminders({ now, transport });
     expect(toMine(sent, appt.phone)).toHaveLength(1);
+  });
+
+  // Pacient sosit (spec #1, D7): the patient is already at the desk. Even
+  // booked for later today, a «direct» appointment gets no reminder.
+  it("a «direct» appointment (Venit direct) gets no reminder", async () => {
+    const clinic = await seedClinic();
+    const appt = await bookAt(clinic, inDays(2, 11), undefined, "direct");
+    const { sent, transport } = collector();
+
+    await sendDueReminders({ now: new Date(appt.startsAt.getTime() - 23 * 3600_000), transport });
+    await sendDueReminders({ now: new Date(appt.startsAt.getTime() - 3600_000), transport });
+    expect(toMine(sent, appt.phone)).toHaveLength(0);
   });
 
   it("sent reminders mirror into the patient's conversation thread", async () => {
