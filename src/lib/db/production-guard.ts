@@ -47,3 +47,23 @@ export function refuseProductionDatabase(what: string, env: Env = process.env): 
       "Folosiți o bază de test (de ex. cea locală sau demo).",
   );
 }
+
+/**
+ * For one-off scripts that write by design (the launch cleanup, #16): a dry
+ * run may read production, `--apply` there needs `--confirma-productia=<ref>`
+ * naming the production project. Returns why it refuses, or null to go on.
+ */
+export function productionWriteRefusal(what: string, argv: string[], env: Env = process.env): string | null {
+  if (!argv.includes("--apply")) return null;
+  const vars = productionDatabaseVars(env);
+  if (vars.length === 0) return null;
+  const refs = productionRefs(env).filter((ref) => vars.some((key) => (env[key] ?? "").includes(ref)));
+  const confirmed = argv
+    .filter((a) => a.startsWith("--confirma-productia="))
+    .map((a) => a.slice("--confirma-productia=".length));
+  if (refs.every((ref) => confirmed.includes(ref))) return null;
+  return (
+    `Refuz: ${what} ar scrie în baza de date de PRODUCȚIE (${vars.join(", ")}). ` +
+    `Rulați întâi fără --apply, citiți raportul, apoi adăugați ${refs.map((r) => `--confirma-productia=${r}`).join(" ")}.`
+  );
+}
