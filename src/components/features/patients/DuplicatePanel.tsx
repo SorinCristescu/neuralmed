@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { CopyPlus, Search } from "lucide-react";
 
 import { describePatient } from "@/components/features/patients/describePatient";
-import { NMButton } from "@/components/nm/button";
+import { NMButton, nmButtonVariants } from "@/components/nm/button";
 import {
   NMDialog,
   NMDialogContent,
@@ -49,7 +49,17 @@ export function flagLine(n: DuplicateNotice): string {
   return `${by} · ${formatAppTime(n.createdAt, "d MMM yyyy")}`;
 }
 
-export function DuplicateNotices({ notices }: { notices: DuplicateNotice[] }) {
+export function DuplicateNotices({
+  notices,
+  patientId,
+  canMerge = false,
+}: {
+  notices: DuplicateNotice[];
+  /** The record shown: the Fișa principală a merge starts from. */
+  patientId?: string;
+  /** Personalul clinic joins records (D16); everyone else only flags and rejects. */
+  canMerge?: boolean;
+}) {
   const router = useRouter();
   const [pending, setPending] = React.useState<string | null>(null);
   if (notices.length === 0) return null;
@@ -86,15 +96,26 @@ export function DuplicateNotices({ notices }: { notices: DuplicateNotice[] }) {
               <span className="font-mono text-xs text-muted-foreground">({describePatient(n.other)})</span>
             </p>
           </div>
-          <NMButton
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={pending !== null}
-            onClick={() => void reject(n.id)}
-          >
-            {pending === n.id ? "Se salvează…" : "Nu sunt aceeași persoană"}
-          </NMButton>
+          <div className="flex flex-wrap gap-2">
+            {canMerge && patientId && (
+              <Link
+                href={`/patients/${patientId}/unire?cu=${n.other.id}`}
+                className={nmButtonVariants({ variant: "ghost", size: "sm" })}
+                data-doc="uneste-fisele"
+              >
+                Unește fișele
+              </Link>
+            )}
+            <NMButton
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={pending !== null}
+              onClick={() => void reject(n.id)}
+            >
+              {pending === n.id ? "Se salvează…" : "Nu sunt aceeași persoană"}
+            </NMButton>
+          </div>
         </div>
       ))}
     </section>
