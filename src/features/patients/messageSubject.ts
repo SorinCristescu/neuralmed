@@ -8,6 +8,11 @@ import { splitPatientName } from "@/lib/patient-name";
 
 export type MessageSubject = { child: string; guardianName: string | null } | null;
 
+/** «pentru Andrei» about a minor, «dumneavoastră» to an adult. */
+export function whose(forChild: string | null | undefined): string {
+  return forChild ? `pentru ${forChild}` : "dumneavoastră";
+}
+
 export type SubjectPatient = {
   firstName: string | null;
   fullName: string;

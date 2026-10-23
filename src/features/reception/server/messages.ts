@@ -14,7 +14,8 @@ import { formatAppTime } from "@/lib/datetime";
 import { isDemo, simulatedId } from "@/lib/demo/mode";
 import { serviceEnabled } from "@/features/platform/serviceSwitches";
 import { canonicalPhone } from "@/lib/phone";
-import { readMessageSubject } from "@/features/patients/server/messageSubject";
+import { childToName } from "@/features/patients/server/messageSubject";
+import { whose } from "@/features/patients/messageSubject";
 
 // Outbound WhatsApp (TASK-052, FR-019). All business-initiated copy here is
 // FIXED templates — reminders and confirmations are never model-generated.
@@ -409,9 +410,7 @@ export async function appointmentDetails(
     );
   if (!row) return null;
   const { patientRef, ...details } = row;
-  // Best effort: a failed read sends the message as it always was.
-  const subject = await readMessageSubject(practiceId, patientRef).catch(() => null);
-  return { ...details, forChild: subject?.child ?? null };
+  return { ...details, forChild: await childToName(practiceId, patientRef) };
 }
 
 export function bookingConfirmationBody(d: {
@@ -429,7 +428,7 @@ export function bookingConfirmationBody(d: {
     ? `Completați formularul de pre-consultație înainte de vizită: ${d.intakeUrl} `
     : "";
   return (
-    `Programarea ${d.forChild ? `pentru ${d.forChild}` : "dumneavoastră"} a fost confirmată: ${d.visitTypeName} cu ${d.physicianName}, ` +
+    `Programarea ${whose(d.forChild)} a fost confirmată: ${d.visitTypeName} cu ${d.physicianName}, ` +
     `${formatAppTime(d.startsAt, "EEEE, d MMMM yyyy, 'ora' HH:mm")}, la ${d.practiceName}. ` +
     intakeLine +
     `Pentru reprogramare sau anulare, scrieți-ne în acest chat.`
@@ -500,5 +499,5 @@ export function reminderBody(
       nudge
     );
   }
-  return `Programarea ${d.forChild ? `pentru ${d.forChild}` : "dumneavoastră"} la ${d.practiceName} este astăzi: ${d.visitTypeName} cu ${d.physicianName}, ${when}. Vă așteptăm!`;
+  return `Programarea ${whose(d.forChild)} la ${d.practiceName} este astăzi: ${d.visitTypeName} cu ${d.physicianName}, ${when}. Vă așteptăm!`;
 }

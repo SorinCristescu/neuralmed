@@ -1,4 +1,4 @@
-import { readMessageSubject } from "@/features/patients/server/messageSubject";
+import { childToName } from "@/features/patients/server/messageSubject";
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 
@@ -69,7 +69,7 @@ async function patientPhone(
 
 // The follow-up's opening question = the first non-section field label of
 // the followup form (tier1, non-PHI). Falls back to a generic check-in.
-export function followupQuestion(schema: unknown, forChild?: string | null): string {
+function followupQuestion(schema: unknown, forChild?: string | null): string {
   const parsed = parseFormSchema(schema);
   const field = parsed.success
     ? parsed.data.fields.find((f) => f.type !== "section")
@@ -133,7 +133,7 @@ export async function sendDueFollowups(
     for (const f of claimed) {
       const stored = await patientPhone(practice.id, f.patient_id);
       // A minor (spec #1, D10): the Aparținător answers about the child.
-      const forChild = (await readMessageSubject(practice.id, f.patient_id).catch(() => null))?.child ?? null;
+      const forChild = await childToName(practice.id, f.patient_id);
       const phone = stored ? toE164(stored) : null;
       if (!phone || !practice.receptionPhone) {
         console.warn(

@@ -21,7 +21,7 @@ import { practices } from "@/lib/db/tier1/schema";
 // with the physician, in the consultation.
 
 import { labAvailabilityBody } from "@/features/notifications/labMessage";
-import { readMessageSubject } from "@/features/patients/server/messageSubject";
+import { childToName } from "@/features/patients/server/messageSubject";
 
 export { labAvailabilityBody };
 
@@ -55,7 +55,7 @@ export async function sendLabAvailabilityNotification(
   const phone = phoneRows[0]?.phone;
   if (!phone) return { sent: false, reason: "no_phone" };
   // A minor (spec #1, D10): the Aparținător reads it, so it names the child.
-  const forChild = (await readMessageSubject(ctx.practiceId, params.patientId).catch(() => null))?.child ?? null;
+  const forChild = await childToName(ctx.practiceId, params.patientId, ctx);
 
   const delivered = await sendPracticeWhatsApp(
     {

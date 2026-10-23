@@ -14,6 +14,8 @@ import {
   NMDialogTrigger,
 } from "@/components/nm/dialog";
 import { NMField, NMInput } from "@/components/nm/input";
+import { NMSelect, NMSelectContent, NMSelectItem, NMSelectTrigger, NMSelectValue } from "@/components/nm/select";
+import { GUARDIAN_RELATIONS, RELATION_LABEL, type GuardianRelation } from "@/features/patients/minor";
 import { setGuardian } from "@/features/patients/server/guardian-actions";
 import { notify } from "@/lib/toast";
 
@@ -21,9 +23,8 @@ import { notify } from "@/lib/toast";
 // asked for when a minor has none. Messages about the child go to this phone.
 
 type Guardian = { name: string | null; relation: string; phone: string };
-type Relation = "mamă" | "tată" | "tutore";
 
-const RELATION_WORD: Record<string, string> = { mamă: "mamă", tată: "tată", tutore: "tutore", părinte: "părinte" };
+const isRelation = (r: string): r is GuardianRelation => (GUARDIAN_RELATIONS as readonly string[]).includes(r);
 
 export function GuardianPanel({
   patientId,
@@ -39,7 +40,7 @@ export function GuardianPanel({
     <div className="flex flex-wrap items-center justify-between gap-3 border border-border-muted p-3" data-doc="apartinator-fisa">
       <p className="text-sm">
         <span className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">Aparținător · </span>
-        {guardian.name ?? "Fără nume"} ({RELATION_WORD[guardian.relation] ?? guardian.relation}) ·{" "}
+        {guardian.name ?? "Fără nume"} ({guardian.relation}) ·{" "}
         <span className="font-mono">{guardian.phone}</span>
       </p>
       <GuardianDialog patientId={patientId} current={guardian} label="Schimbă aparținătorul" />
@@ -56,8 +57,8 @@ function GuardianDialog({ patientId, current, label }: { patientId: string; curr
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [name, setName] = React.useState(current?.name ?? "");
-  const [relation, setRelation] = React.useState<Relation | "">(
-    current && ["mamă", "tată", "tutore"].includes(current.relation) ? (current.relation as Relation) : "",
+  const [relation, setRelation] = React.useState<GuardianRelation | "">(
+    current && isRelation(current.relation) ? current.relation : "",
   );
   const [phone, setPhone] = React.useState(current?.phone ?? "");
   const [pending, setPending] = React.useState(false);
@@ -108,17 +109,18 @@ function GuardianDialog({ patientId, current, label }: { patientId: string; curr
           </NMField>
           <div className="grid grid-cols-2 gap-3">
             <NMField label="Relația" htmlFor="ap-relation">
-              <select
-                id="ap-relation"
-                value={relation}
-                onChange={(e) => setRelation(e.target.value as Relation | "")}
-                className="h-10 w-full border border-border bg-background px-3 text-sm"
-              >
-                <option value="">Alegeți…</option>
-                <option value="mamă">Mamă</option>
-                <option value="tată">Tată</option>
-                <option value="tutore">Tutore</option>
-              </select>
+              <NMSelect value={relation || undefined} onValueChange={(v) => setRelation(v as GuardianRelation)}>
+                <NMSelectTrigger id="ap-relation" aria-label="Relația">
+                  <NMSelectValue placeholder="Alegeți…" />
+                </NMSelectTrigger>
+                <NMSelectContent>
+                  {GUARDIAN_RELATIONS.map((r) => (
+                    <NMSelectItem key={r} value={r}>
+                      {RELATION_LABEL[r]}
+                    </NMSelectItem>
+                  ))}
+                </NMSelectContent>
+              </NMSelect>
             </NMField>
             <NMField label="Telefon" htmlFor="ap-phone">
               <NMInput id="ap-phone" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="off" />

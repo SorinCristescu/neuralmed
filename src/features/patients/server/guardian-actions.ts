@@ -10,8 +10,9 @@ import { runWithAuditedPracticeContext } from "@/lib/db/session";
 import { toE164 } from "@/lib/phone";
 
 // The Aparținător on the Fișa (spec #1, D10): Datele de identitate, so any
-// working member records it. A patient with no phone of their own takes the
-// Aparținător's: messages about the child go there.
+// working member records it. The child's phone follows the Aparținător when
+// it was theirs (or empty): messages about the child go to whoever is the
+// Aparținător now. A child's own number stays.
 
 const schema = z.object({ patientId: z.uuid(), guardian: guardianSchema });
 
@@ -32,8 +33,8 @@ export async function setGuardian(input: z.infer<typeof schema>): Promise<Result
     async (tx) =>
       (await tx.execute(sql`
         update tier2.patients
-        set legal_guardian = ${JSON.stringify(guardian)}::jsonb,
-            phone = coalesce(phone, ${phone})
+        set phone = case when phone is null or phone = legal_guardian ->> 'phone' then ${phone} else phone end,
+            legal_guardian = ${JSON.stringify(guardian)}::jsonb
         where id = ${parsed.data.patientId}
         returning id
       `)) as unknown as { id: string }[],

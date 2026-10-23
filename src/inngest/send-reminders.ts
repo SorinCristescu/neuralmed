@@ -1,4 +1,4 @@
-import { readMessageSubject } from "@/features/patients/server/messageSubject";
+import { childToName } from "@/features/patients/server/messageSubject";
 import { sql } from "drizzle-orm";
 
 import {
@@ -174,7 +174,7 @@ export async function sendDueReminders(
         kind === "t24" ? await pendingInvitationUrl(claimed.practice_id, claimed.id) : null;
       // A minor (spec #1, D10): the reminder names the child. Best effort.
       const forChild =
-        (await readMessageSubject(claimed.practice_id, claimed.patient_ref).catch(() => null))?.child ?? null;
+        await childToName(claimed.practice_id, claimed.patient_ref);
       try {
         const when = formatAppTime(
           new Date(claimed.starts_at),

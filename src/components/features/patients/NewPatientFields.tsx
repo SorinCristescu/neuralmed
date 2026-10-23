@@ -4,7 +4,8 @@ import * as React from "react";
 
 import { NMField, NMInput } from "@/components/nm/input";
 import { isMinorOn } from "@/features/patients/match";
-import { GUARDIAN_RELATIONS, statedBirthDate } from "@/features/patients/minor";
+import { GUARDIAN_RELATIONS, RELATION_LABEL, statedBirthDate, type GuardianRelation } from "@/features/patients/minor";
+import { NMSelect, NMSelectContent, NMSelectItem, NMSelectTrigger, NMSelectValue } from "@/components/nm/select";
 import { cnpFacts } from "@/lib/cnp";
 
 // The one «Pacient nou» form (spec #1, D5): Câmpurile minime — first name,
@@ -23,7 +24,7 @@ export type NewPatientValues = {
   dateOfBirth: string;
   /** A minor's Aparținător (D10): their phone is the child's. */
   guardianName: string;
-  guardianRelation: "" | (typeof GUARDIAN_RELATIONS)[number];
+  guardianRelation: "" | GuardianRelation;
   guardianPhone: string;
 };
 
@@ -61,7 +62,7 @@ export function newPatientInput(v: NewPatientValues) {
     phone: minor ? v.guardianPhone.trim() : v.noPhone ? null : v.phone.trim(),
     noPhone: minor ? false : v.noPhone,
     guardian: minor
-      ? { name: v.guardianName.trim(), relation: v.guardianRelation as (typeof GUARDIAN_RELATIONS)[number], phone: v.guardianPhone.trim() }
+      ? { name: v.guardianName.trim(), relation: v.guardianRelation as GuardianRelation, phone: v.guardianPhone.trim() }
       : null,
     email: v.email.trim() || null,
     cnp: v.cnp.trim() || null,
@@ -117,17 +118,21 @@ export function NewPatientFields({
           <Field id={id("guardian-name")} label="Numele aparținătorului" value={value.guardianName} onChange={set("guardianName")} />
           <div className="grid grid-cols-2 gap-3">
             <NMField label="Relația" htmlFor={id("guardian-relation")}>
-              <select
-                id={id("guardian-relation")}
-                value={value.guardianRelation}
-                onChange={(e) => onChange({ ...value, guardianRelation: e.target.value as NewPatientValues["guardianRelation"] })}
-                className="h-10 w-full border border-border bg-background px-3 text-sm"
+              <NMSelect
+                value={value.guardianRelation || undefined}
+                onValueChange={(v) => onChange({ ...value, guardianRelation: v as GuardianRelation })}
               >
-                <option value="">Alegeți…</option>
-                <option value="mamă">Mamă</option>
-                <option value="tată">Tată</option>
-                <option value="tutore">Tutore</option>
-              </select>
+                <NMSelectTrigger id={id("guardian-relation")} aria-label="Relația">
+                  <NMSelectValue placeholder="Alegeți…" />
+                </NMSelectTrigger>
+                <NMSelectContent>
+                  {GUARDIAN_RELATIONS.map((r) => (
+                    <NMSelectItem key={r} value={r}>
+                      {RELATION_LABEL[r]}
+                    </NMSelectItem>
+                  ))}
+                </NMSelectContent>
+              </NMSelect>
             </NMField>
             <Field
               id={id("guardian-phone")}

@@ -1,4 +1,5 @@
-import { readMessageSubject } from "@/features/patients/server/messageSubject";
+import { whose } from "@/features/patients/messageSubject";
+import { childToName } from "@/features/patients/server/messageSubject";
 import { and, eq } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 
@@ -224,9 +225,9 @@ export async function generateAndDeliverSummary(
   if (!practice?.receptionPhone || !phone) return { ok: true, delivered: false };
 
   // A minor (spec #1, D10): the Aparținător reads it, so it names the child.
-  const forChild = (await readMessageSubject(practiceId, note.patient_id).catch(() => null))?.child ?? null;
+  const forChild = await childToName(practiceId, note.patient_id);
   const body =
-    `Rezumatul consultației ${forChild ? `pentru ${forChild}` : "dumneavoastră"}:\n\n${summary}\n\n` +
+    `Rezumatul consultației ${whose(forChild)}:\n\n${summary}\n\n` +
     `Acest rezumat reia nota medicului și nu conține recomandări noi. ` +
     `Pentru orice întrebare, contactați cabinetul.`;
   let delivered = false;
