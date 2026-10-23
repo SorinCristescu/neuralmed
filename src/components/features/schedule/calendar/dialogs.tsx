@@ -44,6 +44,8 @@ import { appNow, formatAppTime } from "@/lib/datetime";
 import { notify } from "@/lib/toast";
 import { useCalendar } from "./context";
 import { ChannelIcon } from "./event-styles";
+import { newPatientGap } from "@/components/features/patients/NewPatientFields";
+
 import { eligiblePhysicians, patientInput, type BookingPatientInput } from "./booking";
 import { bookingWallTime } from "./helpers";
 import { PatientMatchPrompt } from "@/components/features/patients/PatientMatchPrompt";
@@ -148,7 +150,7 @@ export function QuickBookDialog({
     if (!input) {
       notify.error(
         patient.kind === "new"
-          ? "Completați prenumele, numele și telefonul pacientului."
+          ? (newPatientGap(patient.fields) ?? "Completați datele pacientului.")
           : "Alegeți pacientul sau adăugați un pacient nou.",
       );
       return;

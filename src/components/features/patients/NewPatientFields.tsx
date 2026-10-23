@@ -5,6 +5,7 @@ import * as React from "react";
 import { NMField, NMInput } from "@/components/nm/input";
 import { isMinorOn } from "@/features/patients/match";
 import { GUARDIAN_RELATIONS, RELATION_LABEL, statedBirthDate, type GuardianRelation } from "@/features/patients/minor";
+import { MINOR_NEEDS_GUARDIAN } from "@/features/patients/newPatientSchema";
 import { NMSelect, NMSelectContent, NMSelectItem, NMSelectTrigger, NMSelectValue } from "@/components/nm/select";
 import { cnpFacts } from "@/lib/cnp";
 
@@ -46,15 +47,22 @@ export function isMinorPatient(v: Pick<NewPatientValues, "cnp" | "dateOfBirth">)
   return isMinorOn(statedBirthDate({ cnp: v.cnp.trim(), dateOfBirth: v.dateOfBirth }));
 }
 
-/** What the server actions take, or null while Câmpurile minime are incomplete. */
-export function newPatientInput(v: NewPatientValues) {
-  if (!v.firstName.trim() || !v.familyName.trim()) return null;
-  const minor = isMinorPatient(v);
-  if (minor) {
-    if (!v.guardianName.trim() || !v.guardianRelation || !v.guardianPhone.trim()) return null;
-  } else if (!v.noPhone && !v.phone.trim()) {
-    return null;
+/**
+ * What the form still needs before it can be sent, said the way it is laid
+ * out: a minor has no «Fără telefon», only an Aparținător. Null: complete.
+ */
+export function newPatientGap(v: NewPatientValues): string | null {
+  if (!v.firstName.trim() || !v.familyName.trim()) return "Completați prenumele și numele pacientului.";
+  if (isMinorPatient(v)) {
+    return !v.guardianName.trim() || !v.guardianRelation || !v.guardianPhone.trim() ? MINOR_NEEDS_GUARDIAN : null;
   }
+  return !v.noPhone && !v.phone.trim() ? "Completați telefonul pacientului sau bifați «Fără telefon»." : null;
+}
+
+/** What the server actions take, or null while Câmpurile minime are incomplete (newPatientGap says what). */
+export function newPatientInput(v: NewPatientValues) {
+  if (newPatientGap(v) !== null) return null;
+  const minor = isMinorPatient(v);
   return {
     firstName: v.firstName.trim(),
     familyName: v.familyName.trim(),
