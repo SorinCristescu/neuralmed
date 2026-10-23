@@ -8,6 +8,8 @@ import {
   recordConsent,
 } from "@/features/onboarding/server/consent-record";
 import { persistSubmission } from "@/features/forms/server/submit";
+import type { MessageSubject } from "@/features/patients/messageSubject";
+import { readMessageSubject } from "@/features/patients/server/messageSubject";
 import {
   lookupAccessKey,
   type KeyFailure,
@@ -55,6 +57,8 @@ export type ResolvedInvitation = {
   assignments: InvitationAssignment[];
   /** Titles of the forms that are signed only at the cabinet (recording consent). */
   inOffice: string[];
+  /** A minor (or a patient with an Aparținător): the forms are filled for them (#40). */
+  forChild: MessageSubject;
 };
 
 export type InvitationFailure = KeyFailure;
@@ -175,6 +179,8 @@ export async function resolveInvitation(
     appointmentRef: row.appointment_ref,
     assignments: resolved,
     inOffice,
+    // Best effort: an unreadable record leaves the page as it speaks to anyone.
+    forChild: await readMessageSubject(row.practice_id, row.patient_id).catch(() => null),
   };
 }
 
@@ -290,6 +296,9 @@ export async function submitViaLink(
   // Narrowed above by the early return; hoisted because TypeScript cannot carry
   // that narrowing into the transaction closure.
   const patientId = row.patient_id;
+  // A minor's forms are filled by the Aparținător (#40): the server says so,
+  // the browser never claims it.
+  const completedBy = (await readMessageSubject(row.practice_id, patientId).catch(() => null)) ? "guardian" : "patient";
   const remaining = await runWithAuditedSystemContext(
     row.practice_id,
     {
@@ -302,7 +311,7 @@ export async function submitViaLink(
       await tx.execute(sql`
         update tier2.form_assignment
         set status = 'completed', completed_at = now(),
-            completed_by = 'patient', channel = 'link', updated_at = now()
+            completed_by = ${completedBy}, channel = 'link', updated_at = now()
         where id = ${target.id}
       `);
 

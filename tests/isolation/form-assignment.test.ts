@@ -584,6 +584,45 @@ describe("W9 — form assignment", () => {
     expect(opened.inOffice.length).toBeGreaterThan(0);
   });
 
+  it("a minor's forms open for the Aparținător and are recorded as theirs (#40)", async () => {
+    const { token, patientId } = await bookWithInvitation("Andrei Minor", "+40740333009", 16);
+    await runWithPracticeContext(ctx, (tx) =>
+      tx.execute(sql`
+        update tier2.patients
+        set date_of_birth = '2016-06-01',
+            legal_guardian = ${JSON.stringify({ name: "Elena Minor", relation: "mamă", phone: "+40740333009" })}::jsonb
+        where id = ${patientId}
+      `),
+    );
+    const opened = await resolveInvitation(token!);
+    if ("reason" in opened) throw new Error(opened.reason);
+    expect(opened.forChild).toEqual({ child: "Andrei", guardianName: "Elena Minor" });
+
+    const consent = opened.assignments.find((a) => a.isConsent)!;
+    expect((await submitViaLink(token!, consent.assignmentId, fill(consent.schema))).ok).toBe(true);
+    const [row] = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select completed_by from tier2.form_assignment where id = ${consent.assignmentId}
+      `)) as unknown as { completed_by: string }[],
+    );
+    expect(row.completed_by).toBe("guardian");
+  });
+
+  it("an adult's forms stay the patient's own", async () => {
+    const { token } = await bookWithInvitation("Ioana Adult", "+40740333010", 17);
+    const opened = await resolveInvitation(token!);
+    if ("reason" in opened) throw new Error(opened.reason);
+    expect(opened.forChild).toBeNull();
+    const consent = opened.assignments.find((a) => a.isConsent)!;
+    expect((await submitViaLink(token!, consent.assignmentId, fill(consent.schema))).ok).toBe(true);
+    const [row] = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select completed_by from tier2.form_assignment where id = ${consent.assignmentId}
+      `)) as unknown as { completed_by: string }[],
+    );
+    expect(row.completed_by).toBe("patient");
+  });
+
   it("🔴 answering a consent writes a REAL consent row, not just a status", async () => {
     const { token } = await bookWithInvitation("Maria Link", "+40740333003", 14);
     const opened = await resolveInvitation(token!);
