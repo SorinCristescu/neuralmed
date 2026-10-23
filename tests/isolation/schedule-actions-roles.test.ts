@@ -75,7 +75,8 @@ beforeAll(async () => {
 describe("calendar actions by role", () => {
   it("refuses every calendar action for a member with no role and no admin right", async () => {
     as("physician", false, "physician");
-    const booked = await bookAppointment({ visitTypeId, physicianId, startsAt: day(3), patient: { name: "Ana Rol", phone: phone() } });
+    const startsAt = day(3);
+    const booked = await bookAppointment({ visitTypeId, physicianId, startsAt, patient: { name: "Ana Rol", phone: phone() } });
     expect(booked.ok).toBe(true);
     const appointmentId = booked.ok ? booked.appointmentId : "";
 
@@ -98,7 +99,7 @@ describe("calendar actions by role", () => {
       .from(appointments)
       .where(eq(appointments.id, appointmentId));
     expect(row.status).toBe("booked");
-    expect(row.startsAt.toISOString()).toBe(new Date(day(3)).toISOString());
+    expect(row.startsAt.toISOString()).toBe(startsAt);
   });
 
   it("lets reception and an assistant book", async () => {
