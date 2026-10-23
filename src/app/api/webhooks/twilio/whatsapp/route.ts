@@ -12,6 +12,7 @@ import {
   recordInboundWhatsAppMessage,
 } from "@/features/reception/server/conversation";
 import { flushQueuedOutbound, setOptedOut } from "@/features/reception/server/messages";
+import { handleReminderReply } from "@/features/reception/server/reconfirm";
 import { serviceEnabled } from "@/features/platform/serviceSwitches";
 import { inngest } from "@/inngest/client";
 import {
@@ -241,6 +242,31 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     console.error(
       `[reception] queued-outbound flush errored for practice ${practice.id}:`,
+      err instanceof Error ? err.message : err,
+    );
+  }
+
+  // A «da» to a recent reminder confirms that appointment (#51), so the
+  // no-show sweep leaves it alone. Decided by code, like the commit gate;
+  // a follow-up sent since the reminder keeps the reply (checked inside).
+  try {
+    const reconfirmed = await handleReminderReply({
+      practiceId: practice.id,
+      patientPhone: canonicalPhone(From.slice("whatsapp:".length)),
+      body: Body,
+    });
+    if (reconfirmed !== null) {
+      await appendAgentMessage({
+        practiceId: practice.id,
+        conversationId: recorded.conversationId,
+        body: reconfirmed,
+      });
+      return twiml(reconfirmed);
+    }
+  } catch (err) {
+    // Not confirming is the safe failure: the message goes on to the agent.
+    console.error(
+      `[reception] reminder reply errored for practice ${practice.id}:`,
       err instanceof Error ? err.message : err,
     );
   }
