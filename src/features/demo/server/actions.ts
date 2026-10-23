@@ -27,7 +27,7 @@ import { SCRIBE_CASES } from "@/lib/demo/blueprint";
 // Demo cabinet controls (docs/plans/cabinet-demo.md §Step 4–5). Every action
 // refuses outside the demo deployment.
 
-const personaSchema = z.enum(["owner", "doctor", "assistant", "reception"]);
+const personaSchema = z.enum(["owner", "doctor", "assistant", "reception", "admin"]);
 
 export async function switchDemoPersona(persona: DemoPersonaKey) {
   if (!isDemo()) return { ok: false as const, error: "Disponibil doar în cabinetul demo." };

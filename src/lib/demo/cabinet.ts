@@ -29,7 +29,7 @@ import { DEMO_SEED_VERSION, seedDemoCabinet } from "@/lib/demo/seed";
 //   anyone else                → no access ("DemoAccessError")
 //
 // The visitor never acts as themselves: the returned context is one of the
-// four personas, chosen with the nm_demo_persona cookie. The real Clerk user
+// five personas, chosen with the nm_demo_persona cookie. The real Clerk user
 // id stays on the context, so every audit row still names the real person.
 
 export class DemoAccessError extends Error {
