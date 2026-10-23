@@ -8,6 +8,9 @@ export const GUARDIAN_RELATIONS = ["mamă", "tată", "tutore"] as const;
 
 export type GuardianRelation = (typeof GUARDIAN_RELATIONS)[number];
 
+/** What a minor without a complete Aparținător is told, on the form and by the server. */
+export const MINOR_NEEDS_GUARDIAN = "Pacientul este minor: completați aparținătorul (nume, relație, telefon).";
+
 /** How the relation reads on a button or a list. */
 export const RELATION_LABEL: Record<GuardianRelation, string> = { mamă: "Mamă", tată: "Tată", tutore: "Tutore" };
 

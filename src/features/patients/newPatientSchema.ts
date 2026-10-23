@@ -1,7 +1,9 @@
 import { z } from "zod";
 
 import { isMinorOn } from "@/features/patients/match";
-import { GUARDIAN_RELATIONS, statedBirthDate } from "@/features/patients/minor";
+import { GUARDIAN_RELATIONS, MINOR_NEEDS_GUARDIAN, statedBirthDate } from "@/features/patients/minor";
+
+export { MINOR_NEEDS_GUARDIAN };
 
 // What «Pacient nou» sends, from the Pacienți list and the booking dialog
 // alike (spec #1, D5, D9, D10): Câmpurile minime, then what can wait. A phone
@@ -14,7 +16,6 @@ export const guardianSchema = z.object({
   phone: z.string().trim().min(3).max(32),
 });
 
-export const MINOR_NEEDS_GUARDIAN = "Pacientul este minor: completați aparținătorul (nume, relație, telefon).";
 
 export const newPatientSchema = z
   .object({
