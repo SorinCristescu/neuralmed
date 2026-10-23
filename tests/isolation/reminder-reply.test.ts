@@ -22,6 +22,8 @@ let staff: PracticeContext;
 
 const phone = () => `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
 const HOUR = 3_600_000;
+// Each booking its own hour: one physician, never two appointments at once.
+let slot = 0;
 
 beforeAll(async () => {
   const [p] = await db1
@@ -49,7 +51,8 @@ beforeAll(async () => {
 /** An appointment `daysAhead` from now, with its T-24 reminder sent `remindedHoursAgo` ago (null: none). */
 async function bookReminded(daysAhead: number, remindedHoursAgo: number | null) {
   const tel = phone();
-  const startsAt = new Date(Date.now() + daysAhead * 86_400_000);
+  slot += 1;
+  const startsAt = new Date(Date.now() + daysAhead * 86_400_000 + slot * HOUR);
   startsAt.setMinutes(0, 0, 0);
   const booked = await bookAppointmentForContext(staff, {
     visitTypeId,
@@ -144,7 +147,8 @@ describe("a reply to the reminder (#51)", () => {
 
   it("a family on one phone, both reminded: nothing is guessed", async () => {
     const mother = await bookReminded(1, 2);
-    const startsAt = new Date(Date.now() + 86_400_000 + 2 * HOUR);
+    slot += 1;
+    const startsAt = new Date(Date.now() + 86_400_000 + slot * HOUR);
     startsAt.setMinutes(0, 0, 0);
     const child = await bookAppointmentForContext(staff, {
       visitTypeId,
