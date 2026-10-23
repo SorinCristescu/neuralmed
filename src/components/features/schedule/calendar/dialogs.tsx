@@ -38,11 +38,14 @@ import {
   rescheduleAppointment,
 } from "@/features/schedule/server/actions";
 import { ShowFormsQrButton } from "@/components/features/onboarding/ShowFormsQrButton";
+import { Switch } from "@/components/ui/switch";
+import type { PatientCandidate } from "@/features/patients/server/matching";
 import { appNow, formatAppTime } from "@/lib/datetime";
 import { notify } from "@/lib/toast";
 import { useCalendar } from "./context";
 import { ChannelIcon } from "./event-styles";
 import { bookingWallTime } from "./helpers";
+import { describePatient, PatientPicker, type PatientChoice } from "./PatientPicker";
 import { useConfirmationAlert } from "./use-now";
 import {
   CHANNEL_LABEL_RO,
@@ -86,8 +89,14 @@ export function QuickBookDialog({
 
   const [open, setOpen] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
-  const [name, setName] = React.useState("");
-  const [phone, setPhone] = React.useState("");
+  const [patient, setPatient] = React.useState<PatientChoice>({ kind: "none" });
+  // The server asked who this is (CONFIRM_PATIENT): the phone belongs to
+  // someone else, or several records carry the name (spec #1, D2/D4).
+  const [confirm, setConfirm] = React.useState<{
+    reason: "same-phone" | "ambiguous";
+    candidates: PatientCandidate[];
+  } | null>(null);
+  const [sendForms, setSendForms] = React.useState(true);
   const [visitTypeId, setVisitTypeId] = React.useState(visitTypes[0]?.id ?? "");
   const [physicianId, setPhysicianId] = React.useState(
     selectedPhysicianId !== "all" ? selectedPhysicianId : (physicians[0]?.id ?? ""),
@@ -105,6 +114,7 @@ export function QuickBookDialog({
   // (reset in the open handler, not an effect).
   const onOpenChange = (next: boolean) => {
     if (next) {
+      reset();
       if (startDate) setDate(toDateInputValue(startDate));
       if (startTime) {
         setTime(
@@ -127,16 +137,15 @@ export function QuickBookDialog({
     ? physicianId
     : (eligible[0]?.id ?? "");
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const reset = () => {
+    setPatient({ kind: "none" });
+    setConfirm(null);
+    setSendForms(true);
+  };
+
+  const book = async (who: BookingWho) => {
     const startsAt = bookingWallTime(date, time);
-    if (
-      !startsAt ||
-      !visitTypeId ||
-      !effectivePhysicianId ||
-      !name.trim() ||
-      !phone.trim()
-    ) {
+    if (!startsAt || !visitTypeId || !effectivePhysicianId || !who) {
       notify.error("Completați pacientul, tipul de vizită, medicul și ora.");
       return;
     }
@@ -146,14 +155,16 @@ export function QuickBookDialog({
         visitTypeId,
         physicianId: effectivePhysicianId,
         startsAt,
-        patient: { name: name.trim(), phone: phone.trim() },
+        patient: who,
+        sendForms,
       });
       if (result.ok) {
         notify.success("Programarea a fost creată.");
         setOpen(false);
-        setName("");
-        setPhone("");
+        reset();
         await refresh();
+      } else if (result.error.code === "CONFIRM_PATIENT" && result.error.candidates) {
+        setConfirm({ reason: result.error.reason ?? "same-phone", candidates: result.error.candidates });
       } else {
         notify.error(alternativesText(result.error));
       }
@@ -164,45 +175,81 @@ export function QuickBookDialog({
     }
   };
 
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void book(bookingWho(patient));
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>{children}</DialogTrigger>
 
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Programare nouă</DialogTitle>
           <DialogDescription>
-            Pacient nou sau existent — îl regăsim după numărul de telefon.
+            Căutați pacientul în cabinet; dacă nu există, adăugați-l ca pacient nou.
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={submit} className="grid gap-4">
           <div className="grid gap-1.5">
-            <label htmlFor="qb-name" className="text-sm font-medium">
-              Nume pacient
-            </label>
-            <Input
-              id="qb-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Ion Popescu"
-              autoComplete="off"
+            <span className="text-sm font-medium">Pacient</span>
+            <PatientPicker
+              value={patient}
+              onChange={(next) => {
+                setPatient(next);
+                setConfirm(null);
+              }}
             />
           </div>
 
-          <div className="grid gap-1.5">
-            <label htmlFor="qb-phone" className="text-sm font-medium">
-              Telefon
-            </label>
-            <Input
-              id="qb-phone"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="07xx xxx xxx"
-              inputMode="tel"
-              autoComplete="off"
-            />
-          </div>
+          {confirm && patient.kind === "new" && (
+            <div role="alert" className="grid gap-3 border border-warning bg-warning/10 p-3">
+              <p className="text-sm">
+                {confirm.reason === "same-phone"
+                  ? "Pe acest număr există deja:"
+                  : "Mai mulți pacienți au acest nume pe acest număr:"}
+              </p>
+              <ul className="grid gap-2">
+                {confirm.candidates.map((c) => (
+                  <li key={c.id} className="flex items-center justify-between gap-3">
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium">{c.fullName}</span>
+                      <span className="block truncate font-mono text-xs text-muted-foreground">
+                        {describePatient(c)}
+                      </span>
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={saving}
+                      onClick={() => {
+                        setPatient({ kind: "chosen", patient: c });
+                        setConfirm(null);
+                        void book({ patientId: c.id });
+                      }}
+                    >
+                      Da, e aceeași persoană
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={saving}
+                className="justify-self-start"
+                onClick={() => {
+                  const who = bookingWho(patient);
+                  if (who && "firstName" in who) void book({ ...who, confirmedNew: true });
+                }}
+              >
+                Nu, pacient nou pe același număr
+              </Button>
+            </div>
+          )}
 
           <div className="grid gap-1.5">
             <label className="text-sm font-medium" id="qb-visit-type-label">
@@ -271,13 +318,25 @@ export function QuickBookDialog({
             </div>
           </div>
 
+          <div className="flex items-start justify-between gap-3">
+            <div className="grid gap-0.5">
+              <label htmlFor="qb-send-forms" className="text-sm font-medium">
+                Trimite formularele
+              </label>
+              <p className="text-xs text-muted-foreground">
+                Pacientul primește linkul pe WhatsApp sau email. Oprit, le completează la cabinet.
+              </p>
+            </div>
+            <Switch id="qb-send-forms" checked={sendForms} onCheckedChange={setSendForms} />
+          </div>
+
           <DialogFooter>
             <DialogClose asChild>
               <Button type="button" variant="outline">
                 Renunță
               </Button>
             </DialogClose>
-            <Button type="submit" disabled={saving}>
+            <Button type="submit" disabled={saving || Boolean(confirm && patient.kind === "new")}>
               {saving ? "Se salvează…" : "Programează"}
             </Button>
           </DialogFooter>
@@ -285,6 +344,24 @@ export function QuickBookDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+type BookingWho = Parameters<typeof bookAppointment>[0]["patient"] | null;
+
+/** What the booking action gets for the picker's state, or null when incomplete. */
+function bookingWho(choice: PatientChoice): BookingWho {
+  if (choice.kind === "chosen") return { patientId: choice.patient.id };
+  if (choice.kind !== "new") return null;
+  const f = choice.fields;
+  if (!f.firstName.trim() || !f.familyName.trim() || !f.phone.trim()) return null;
+  return {
+    firstName: f.firstName.trim(),
+    familyName: f.familyName.trim(),
+    phone: f.phone.trim(),
+    email: f.email.trim() || null,
+    cnp: f.cnp.trim() || null,
+    dateOfBirth: f.dateOfBirth || null,
+  };
 }
 
 // ── Reschedule ──────────────────────────────────────────────────────────────

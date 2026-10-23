@@ -142,7 +142,8 @@ describe("schedule booking (patient resolution + provenance)", () => {
     });
   });
 
-  it("a known phone reuses the existing patient (no duplicate stub)", async () => {
+  // Spec #1, D2: the phone AND the name decide; the phone alone never does.
+  it("the same person on a known phone reuses the patient (no duplicate stub)", async () => {
     const { ctx, physicianId, visitTypeId } = await seedClinic();
     const phone = `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
 
@@ -159,8 +160,8 @@ describe("schedule booking (patient resolution + provenance)", () => {
       visitTypeId,
       physicianId,
       startsAt: later,
-      // Same phone, name typed slightly differently — the phone wins.
-      patient: { name: "Ion V.", phone: phone.replace("+40", "+40 ") },
+      // Same phone, the name in another order and without diacritics.
+      patient: { name: "Vechi Ion", phone: phone.replace("+40", "+40 ") },
       channel: "staff",
     });
     expect(second.ok).toBe(true);
@@ -341,7 +342,7 @@ describe("schedule booking (patient resolution + provenance)", () => {
     if (!moved.ok) expect(moved.error.code).toBe("CONFLICT");
   });
 
-  it("concurrent bookings for the same unknown phone create ONE patient stub", async () => {
+  it("concurrent bookings of the same new person create ONE patient", async () => {
     const { ctx, physicianId, visitTypeId } = await seedClinic();
     const phone = `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
 
@@ -353,14 +354,14 @@ describe("schedule booking (patient resolution + provenance)", () => {
         visitTypeId,
         physicianId,
         startsAt: TOMORROW_10,
-        patient: { name: "Geamăn A", phone },
+        patient: { name: "Ana Geamăn", phone },
         channel: "staff",
       }),
       bookAppointmentForContext(ctx, {
         visitTypeId,
         physicianId,
         startsAt: new Date(TOMORROW_10.getTime() + 2 * 3600_000),
-        patient: { name: "Geamăn B", phone },
+        patient: { name: "Ana Geamăn", phone },
         channel: "staff",
       }),
     ]);

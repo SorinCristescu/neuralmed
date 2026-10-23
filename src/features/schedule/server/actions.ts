@@ -9,6 +9,7 @@ import {
   listCalendarDataForContext,
   rescheduleAppointmentForContext,
 } from "@/features/schedule/server/appointments";
+import { searchPatients } from "@/features/patients/server/matching";
 import { appInstant } from "@/features/schedule/appInstant";
 import { canSchedule, NO_SCHEDULE_RIGHT } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
@@ -52,14 +53,28 @@ export async function getCalendarData(input: z.infer<typeof rangeSchema>) {
   return listCalendarDataForContext(ctx, parsed.data);
 }
 
+// Who the booking is for: a patient chosen from the search, or a new one with
+// Câmpurile minime (spec #1, D4/D5). A new patient goes through Potrivirea
+// pacientului with "ask": the calendar gets CONFIRM_PATIENT back when the
+// phone belongs to someone else, and resubmits with the choice.
+const optional = (max: number) => z.string().trim().max(max).optional().nullable();
 const bookSchema = z.object({
   visitTypeId: z.uuid(),
   physicianId: z.uuid(),
   startsAt: isoDate,
-  patient: z.object({
-    name: z.string().min(1).max(255),
-    phone: z.string().min(6).max(32),
-  }),
+  patient: z.union([
+    z.object({ patientId: z.uuid() }),
+    z.object({
+      firstName: z.string().trim().min(1).max(120),
+      familyName: z.string().trim().min(1).max(120),
+      phone: z.string().trim().min(6).max(32),
+      email: z.union([z.email().max(255), z.literal("")]).optional().nullable(),
+      cnp: optional(13),
+      dateOfBirth: z.union([z.iso.date(), z.literal("")]).optional().nullable(),
+      confirmedNew: z.boolean().optional(),
+    }),
+  ]),
+  sendForms: z.boolean().optional(),
 });
 
 export async function bookAppointment(input: z.infer<typeof bookSchema>) {
@@ -72,7 +87,33 @@ export async function bookAppointment(input: z.infer<typeof bookSchema>) {
   }
   const ctx = await requireSchedule();
   if (!ctx) return FORBIDDEN;
-  return bookAppointmentForContext(ctx, { ...parsed.data, channel: "staff" });
+  const { patient, ...rest } = parsed.data;
+  return bookAppointmentForContext(ctx, {
+    ...rest,
+    channel: "staff",
+    patient:
+      "patientId" in patient
+        ? { patientId: patient.patientId }
+        : {
+            ...patient,
+            name: `${patient.firstName} ${patient.familyName}`,
+            email: patient.email || null,
+            cnp: patient.cnp || null,
+            dateOfBirth: patient.dateOfBirth || null,
+            whenUnsure: "ask",
+          },
+  });
+}
+
+const searchSchema = z.object({ q: z.string().max(80) });
+
+/** The cabinet's patients matching what the booking dialog's search box holds. */
+export async function searchPatientsForBooking(input: z.infer<typeof searchSchema>) {
+  const parsed = searchSchema.safeParse(input);
+  if (!parsed.success) return { ok: true as const, patients: [] };
+  const ctx = await requireSchedule();
+  if (!ctx) return FORBIDDEN;
+  return { ok: true as const, patients: await searchPatients(ctx, parsed.data.q) };
 }
 
 const rescheduleSchema = z.object({

@@ -1,4 +1,7 @@
-// Which patient record on a shared phone a receptionist booking belongs to.
+// Potrivirea pacientului (spec #1, D2): whether a person coming in now is a
+// patient the cabinet already has. The rules live here and nowhere else.
+//
+// Which patient record on a shared phone a booking belongs to.
 //
 // A phone is a contact, not an identity: a parent books for a child from the
 // same number, a son for his mother. Matching by phone alone put a child's
@@ -75,22 +78,50 @@ export function sameFullName(stored: string, stated: string): boolean {
   return a.every((w) => said.has(w));
 }
 
-export type PhoneRecord = { id: string; full_name: string; date_of_birth: string | Date | null };
-
 const isoDay = (d: string | Date) => new Date(d).toISOString().slice(0, 10);
 
+/** A record the matcher looks at: on the caller's phone, or holding the CNP. */
+export type MatchRow = {
+  id: string;
+  full_name: string;
+  cnp: string | null;
+  date_of_birth: string | Date | null;
+  /** Found by the phone (false: found only by the CNP). */
+  onPhone: boolean;
+};
+
+export type MatchPerson = { fullName: string; cnp?: string | null; dateOfBirth?: string | null };
+
+export type MatchDecision =
+  | { kind: "sure"; id: string }
+  /**
+   * A person must choose. "same-phone": the number belongs to someone else
+   * (a parent, a child); "ambiguous": several records carry the name.
+   */
+  | { kind: "candidates"; reason: "same-phone" | "ambiguous"; ids: string[] }
+  | { kind: "none" };
+
 /**
- * The record on this phone that is the named person, or null for a new one.
- * A known birth date that differs rules a record out (father and son with
- * the same name).
+ * D2: a CNP decides; otherwise the phone AND the name; the phone alone never
+ * decides. A record whose CNP or birth date differs is never the person.
  */
-export function pickPatientRecord(rows: PhoneRecord[], name: string, dateOfBirth?: string | null): string | null {
-  for (const row of rows) {
-    if (!samePerson(row.full_name, name)) continue;
-    if (dateOfBirth && row.date_of_birth && isoDay(row.date_of_birth) !== dateOfBirth) continue;
-    return row.id;
+export function decideMatch(rows: MatchRow[], person: MatchPerson): MatchDecision {
+  const cnp = person.cnp || null;
+  if (cnp) {
+    const byCnp = rows.find((r) => r.cnp === cnp);
+    if (byCnp) return { kind: "sure", id: byCnp.id };
   }
-  return null;
+  const onPhone = rows.filter((r) => r.onPhone);
+  const named = onPhone.filter(
+    (r) =>
+      samePerson(r.full_name, person.fullName) &&
+      !(cnp && r.cnp && r.cnp !== cnp) &&
+      !(person.dateOfBirth && r.date_of_birth && isoDay(r.date_of_birth) !== person.dateOfBirth),
+  );
+  if (named.length === 1) return { kind: "sure", id: named[0].id };
+  if (named.length > 1) return { kind: "candidates", reason: "ambiguous", ids: named.map((r) => r.id) };
+  if (onPhone.length > 0) return { kind: "candidates", reason: "same-phone", ids: onPhone.map((r) => r.id) };
+  return { kind: "none" };
 }
 
 /** Under 18 on the given day. */

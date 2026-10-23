@@ -70,6 +70,11 @@ export async function assignForAppointment(input: {
   patientId: string;
   /** Collected at booking (§6.2). Drives which invitation channels are usable. */
   contact?: { phone?: string | null; email?: string | null };
+  /**
+   * «Trimite formularele» (spec #1, D4): false assigns the forms (they are
+   * completed at the cabinet, by QR or tablet) but sends no invitation.
+   */
+  invite?: boolean;
 }): Promise<AssignmentOutcome> {
   const facts = await gatherFacts(input);
   const result = computeAssignments(facts);
@@ -127,7 +132,7 @@ export async function assignForAppointment(input: {
       // §6.2: the invitation carries a single-use expiring token and goes out
       // on BOTH channels. Only issued when there is something to complete —
       // §6.3's "silence is the correct behaviour".
-      if (result.assignments.length > 0) {
+      if (result.assignments.length > 0 && input.invite !== false) {
         invitationToken = await issueInvitation(tx, {
           practiceId: input.practiceId,
           patientId: input.patientId,

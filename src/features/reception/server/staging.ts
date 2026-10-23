@@ -4,7 +4,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 
 import {
   bookAppointmentForContext,
-  type BookingPatient,
+  type BookingDependent,
   cancelAppointmentForContext,
   rescheduleAppointmentForContext,
 } from "@/features/schedule/server/appointments";
@@ -154,7 +154,7 @@ export async function commitStagedAction(params: {
   /** Which channel this conversation runs on — recorded on the appointment. */
   channel?: "whatsapp" | "phone_ai";
   /** forOther bookings: what the conversation knows about the patient. */
-  dependent?: BookingPatient["dependent"];
+  dependent?: BookingDependent;
 }): Promise<CommitResult> {
   if (!params.patientConfirmed) {
     return {
@@ -265,10 +265,12 @@ export async function commitStagedAction(params: {
           name: p.patientName,
           phone: params.patientPhone,
           verifiedPatientId: p.linkPatientId,
-          // Receptionist bookings match the confirmed name too: a shared
-          // phone must not put one person's visit on another's record.
-          matchName: true,
-          ...(p.forOther ? { dependent: params.dependent ?? {} } : {}),
+          // Potrivirea pacientului by phone AND the confirmed name; unsure,
+          // the AI makes a new record rather than guess (spec #1, D2).
+          whenUnsure: "create",
+          ...(p.forOther
+            ? { dateOfBirth: params.dependent?.dateOfBirth, guardian: params.dependent?.guardian }
+            : {}),
         },
         channel: params.channel ?? "whatsapp",
       });
