@@ -24,10 +24,11 @@ import { runWithPracticeContext } from "@/lib/db/session";
 // they require tier2.patient_visible(patient_id) to already be true. So those
 // branches cannot GRANT first visibility; they PRESERVE it. Since 0111 the
 // practice_patient INSERT carries the same guard (#5), so a practice can only
-// bootstrap visibility by registering the patient. A relationship to a patient
-// registered elsewhere comes from a trusted path (Unirea fișelor), so this
-// file writes it with the admin connection. The guessed-id attack itself is
-// pinned in practice-patient-link.test.ts.
+// bootstrap visibility by registering the patient. The app can no longer
+// link a Cabinet to a patient another Cabinet registered (rows written before
+// 0111 may still exist), so this file writes that state with the admin
+// connection. The guessed-id attack itself is pinned in
+// practice-patient-link.test.ts.
 
 const admin = postgres(process.env.DATABASE_URL_ADMIN!, { prepare: false, max: 1, onnotice: () => {} });
 
