@@ -261,9 +261,11 @@ export function buildReceptionSystemPrompt(
     ? `IDENTITATE: pacient CUNOSCUT — ${input.caller.givenName ?? "fără nume în fișă"}${
         input.caller.hasEmail ? " (are email în fișă)" : " (nu are email în fișă)"
       }`
-    : input.sharedWith?.length
-      ? "IDENTITATE: apelantul nu are fișă proprie la acest număr"
-      : "IDENTITATE: pacient NECUNOSCUT la acest număr de telefon";
+    : (input.sharedWith?.filter((p) => !p.minor).length ?? 0) > 1
+      ? "IDENTITATE: pe acest număr sunt mai mulți pacienți; nu știi cine sună. Întreabă numele apelantului și pentru cine este programarea înainte de orice altceva"
+      : input.sharedWith?.length
+        ? "IDENTITATE: apelantul nu are fișă proprie la acest număr"
+        : "IDENTITATE: pacient NECUNOSCUT la acest număr de telefon";
   // A family number: the caller may be any adult on it, or book for anyone.
   const family = input.sharedWith?.length
     ? `\nPe același număr ${input.caller ? "mai " : ""}sunt înregistrați: ${input.sharedWith
