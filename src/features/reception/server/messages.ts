@@ -13,6 +13,7 @@ import {
 import { formatAppTime } from "@/lib/datetime";
 import { isDemo, simulatedId } from "@/lib/demo/mode";
 import { serviceEnabled } from "@/features/platform/serviceSwitches";
+import { canonicalPhone } from "@/lib/phone";
 
 // Outbound WhatsApp (TASK-052, FR-019). All business-initiated copy here is
 // FIXED templates — reminders and confirmations are never model-generated.
@@ -324,6 +325,9 @@ export async function sendPracticeWhatsApp(
   // Platform → Clienți «WhatsApp» off (0103): nothing is sent or queued.
   // Every outbound WhatsApp from the app comes through here.
   if (!(await serviceEnabled(input.practiceId, "whatsapp"))) return false;
+  // One phone format (lib/phone): a record still holding "07…" reaches
+  // Twilio, the opt-out check and the queue as E.164.
+  input = { ...input, patientPhone: canonicalPhone(input.patientPhone) };
   // STOP/OPRIRE opt-out (spec §15.3): a patient who unsubscribed gets
   // NOTHING further on this channel — not even a queued message. The flag
   // lives on the conversation thread (set by the inbound webhook).

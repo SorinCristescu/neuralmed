@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isMinorOn, pickPatientRecord, samePerson } from "@/features/schedule/patientMatch";
+import { isMinorOn, pickPatientRecord, sameFullName, samePerson } from "@/features/schedule/patientMatch";
 
 describe("samePerson", () => {
   it("matches the same name despite case, diacritics, order and small STT slips", () => {
@@ -26,12 +26,16 @@ describe("samePerson (spec #1: the one name comparison)", () => {
     expect(samePerson("Ion Popescu", "Ion Popesu")).toBe(true);
   });
 
-  it("in full-name mode, needs every stored word (identity checks)", () => {
-    expect(samePerson("Ion Popescu", "Ion", { fullName: true })).toBe(false);
-    expect(samePerson("Ion Popescu", "Popescu Ion", { fullName: true })).toBe(true);
-    expect(samePerson("Ștefan Răduț", "Stefan Radut Mihai", { fullName: true })).toBe(true);
-    expect(samePerson("Ion", "Ion Popescu", { fullName: true })).toBe(false);
-    expect(samePerson("Ion", "ion", { fullName: true })).toBe(true);
+});
+
+describe("sameFullName (identity checks: linking a caller to a record)", () => {
+  it("needs every word of the stored name, in any order, without typos", () => {
+    expect(sameFullName("Ion Popescu", "Popescu Ion")).toBe(true);
+    expect(sameFullName("Ștefan Răduț", "Stefan Radut Mihai")).toBe(true);
+    expect(sameFullName("Ion Popescu", "Ion")).toBe(false);
+    expect(sameFullName("Ion Popescu", "Ion Popesu")).toBe(false);
+    expect(sameFullName("Ion", "Ion Popescu")).toBe(false);
+    expect(sameFullName("Ion", "ion")).toBe(true);
   });
 });
 

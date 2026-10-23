@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { phoneSearchPrefixes, phoneVariants, toE164 } from "@/lib/phone";
+import { isRomanianPhone, phoneSearchPrefixes, phoneVariants, toE164 } from "@/lib/phone";
 
 // One phone format everywhere (spec #1, D3): every spelling of a Romanian
 // number becomes the same E.164 string; foreign numbers keep their prefix.
@@ -20,6 +20,12 @@ describe("toE164", () => {
     ]) {
       expect(toE164(typed), typed).toBe("+40722123456");
     }
+  });
+
+  it("reads the international spelling that keeps the national 0", () => {
+    expect(toE164("+40 (0)722 123 456")).toBe("+40722123456");
+    expect(toE164("+400722123456")).toBe("+40722123456");
+    expect(toE164("00400722123456")).toBe("+40722123456");
   });
 
   it("handles Romanian landlines the same way", () => {
@@ -47,12 +53,12 @@ describe("toE164", () => {
 
 describe("phoneVariants", () => {
   it("lists the E.164 form and the national spelling older records may hold", () => {
-    expect(phoneVariants("0722 123 456").sort()).toEqual(["+40722123456", "0722123456"]);
-    expect(phoneVariants("+40213123456").sort()).toEqual(["+40213123456", "0213123456"]);
+    expect(phoneVariants("0722 123 456").sort()).toEqual(["+40722123456", "0040722123456", "0722123456"]);
+    expect(phoneVariants("+40213123456").sort()).toEqual(["+40213123456", "0040213123456", "0213123456"]);
   });
 
   it("has a single form for a foreign number", () => {
-    expect(phoneVariants("+33612345678")).toEqual(["+33612345678"]);
+    expect(phoneVariants("+33612345678").sort()).toEqual(["+33612345678", "0033612345678"]);
   });
 
   it("falls back to the digits as typed when the number is not valid", () => {
@@ -68,6 +74,10 @@ describe("phoneSearchPrefixes", () => {
     expect(phoneSearchPrefixes("0722 123 456")?.sort()).toEqual(["+40722123456", "0722123456"]);
   });
 
+  it("finds a Romanian number typed without its leading 0", () => {
+    expect(phoneSearchPrefixes("722 1")?.sort()).toEqual(["+407221", "07221", "7221"]);
+  });
+
   it("keeps a foreign prefix as typed", () => {
     expect(phoneSearchPrefixes("+49 151")).toEqual(["+49151"]);
   });
@@ -76,5 +86,15 @@ describe("phoneSearchPrefixes", () => {
     expect(phoneSearchPrefixes("Popescu")).toBeNull();
     expect(phoneSearchPrefixes("ana@x.ro")).toBeNull();
     expect(phoneSearchPrefixes("07")).toBeNull();
+  });
+});
+
+describe("isRomanianPhone", () => {
+  it("accepts a Romanian number in any spelling and nothing else", () => {
+    expect(isRomanianPhone("0722 123 456")).toBe(true);
+    expect(isRomanianPhone("+40 (0)21 312 3456")).toBe(true);
+    expect(isRomanianPhone("+33612345678")).toBe(false);
+    // An 11-digit slip is refused, not cut to 10 digits and accepted.
+    expect(isRomanianPhone("0722 123 4567")).toBe(false);
   });
 });

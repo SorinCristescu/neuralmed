@@ -170,4 +170,18 @@ describe("reception 24h-window outbound queue", () => {
     expect(bodies).toContain("Mesaj 23");
     expect(bodies).not.toContain("Mesaj 1");
   });
+
+  // Spec #1, D3: whatever spelling a record holds, Twilio gets E.164.
+  it("sends to the E.164 form of a number stored in national spelling", async () => {
+    const to: string[] = [];
+    const transport: OutboundTransport = async (input) => {
+      to.push(input.to);
+      return { sid: `SM${randomUUID().replaceAll("-", "").slice(0, 32)}` };
+    };
+    await sendPracticeWhatsApp(
+      { practiceId, fromNumber: FROM, patientPhone: "0711 000 222", body: "Format" },
+      transport,
+    );
+    expect(to).toEqual(["+40711000222"]);
+  });
 });

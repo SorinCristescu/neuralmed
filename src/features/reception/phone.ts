@@ -1,5 +1,5 @@
 import { roDigits } from "@/features/platform/demoSchema";
-import { toE164 } from "@/lib/phone";
+import { isRomanianPhone, toE164 } from "@/lib/phone";
 
 // The reception number is matched against Twilio's `To` field on every
 // inbound call and message, and Twilio always sends E.164 — so it is stored
@@ -8,8 +8,7 @@ import { toE164 } from "@/lib/phone";
 
 /** RO phone in any accepted spelling → E.164, or null when invalid or foreign. */
 export function receptionPhoneE164(input: string): string | null {
-  const e164 = toE164(input);
-  return e164?.startsWith("+40") ? e164 : null;
+  return isRomanianPhone(input) ? toE164(input) : null;
 }
 
 /** E.164 (or anything) → the national spelling a Romanian reads back. */
