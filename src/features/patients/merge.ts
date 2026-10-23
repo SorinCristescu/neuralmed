@@ -6,8 +6,6 @@
 // where both hold different values a person chooses (the main record's by
 // default). Two different valid CNPs are two people: nothing is joined.
 
-import { z } from "zod";
-
 export const MERGE_FIELDS = [
   ["first_name", "Prenume"],
   ["family_name", "Nume"],
@@ -92,19 +90,6 @@ export function mergeIdentity(keep: MergeRecord, absorb: MergeRecord, choices: M
     keep.cnpValid && absorb.cnpValid && keep.cnp !== absorb.cnp ? DIFFERENT_CNPS : null;
   return { identity, fullName, rows, blocked };
 }
-
-const FIELD_NAMES = MERGE_FIELDS.map(([f]) => f) as [MergeField, ...MergeField[]];
-
-/**
- * What «Unește fișele» sends. The choices name only the fields where both
- * records differ — usually none — so every key is optional.
- */
-export const mergeInputSchema = z.object({
-  keepId: z.uuid(),
-  absorbId: z.uuid(),
-  choices: z.partialRecord(z.enum(FIELD_NAMES), z.enum(["keep", "absorb"])),
-  typedName: z.string().max(200),
-});
 
 /** The typed confirmation: the whole name, case, spacing and diacritics aside. */
 export function typedNameMatches(typed: string, fullName: string): boolean {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { mergeIdentity, mergeInputSchema, typedNameMatches, type MergeRecord } from "@/features/patients/merge";
+import { mergeIdentity, typedNameMatches, type MergeRecord } from "@/features/patients/merge";
+import { mergeInputSchema } from "@/features/patients/merge-input";
 
 // Unirea fișelor (spec #1, D16): the identity comes from the Fișa principală,
 // its empty fields are filled from the other record, and where both hold
