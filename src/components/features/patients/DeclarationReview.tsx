@@ -13,6 +13,7 @@ import {
   confirmDeclaration,
   reviewProposal,
 } from "@/features/patients/server/review-actions";
+import { CATEGORY_LABEL, proposalRows } from "@/features/patients/proposal-rows";
 import { notify } from "@/lib/toast";
 
 // Staff review of patient declarations (W10 UI, plan phase C2).
@@ -44,60 +45,7 @@ const SOURCE_NOTE: Record<string, string> = {
   reception_ai: " · de la Recepția AI, numărul de pe care a sunat",
 };
 
-const CATEGORY_LABEL: Record<string, string> = {
-  family: "Antecedente heredo-colaterale",
-  personal_pathological: "Antecedente personale patologice",
-  personal_physiological: "Antecedente personale fiziologice",
-  surgical: "Intervenții chirurgicale",
-  risk_factor: "Factori de risc",
-  immunisation: "Imunizări",
-};
 
-// Proposal payload keys → the wording the Fișa medicală uses. Unknown keys
-// still render (label = key) so nothing a patient sent is hidden.
-const FIELD_LABEL: Record<string, string> = {
-  sex: "Sex",
-  citizenship: "Cetățenie",
-  idDocType: "Tip act de identitate",
-  idDocNumber: "Serie și număr act",
-  address: "Adresă",
-  addressLine: "Adresă",
-  addressCity: "Localitate",
-  addressCounty: "Județ",
-  validFrom: "Asigurat de la",
-  validTo: "Asigurat până la",
-  familyDoctor: "Medic de familie",
-  insured: "Asigurat",
-  houseCode: "Casa de asigurări",
-  category: "Categorie de asigurat",
-  exemptionBasis: "Scutire de coplată",
-};
-const VALUE_LABEL: Record<string, string> = {
-  M: "Masculin",
-  F: "Feminin",
-  unspecified: "Nespecificat",
-  CI: "CI",
-  passport: "Pașaport",
-  other: "Alt act",
-  da: "Da",
-  nu: "Nu",
-};
-
-function payloadRows(payload: Record<string, unknown>): [string, string][] {
-  const rows: [string, string][] = [];
-  const add = (k: string, v: unknown) => {
-    if (v === null || v === undefined || v === "") return;
-    const text = typeof v === "string" ? (VALUE_LABEL[v] ?? v) : JSON.stringify(v);
-    rows.push([FIELD_LABEL[k] ?? k, text]);
-  };
-  for (const [k, v] of Object.entries(payload)) {
-    if (k === "source") continue;
-    if (k === "insurance" && v && typeof v === "object") {
-      for (const [ik, iv] of Object.entries(v as Record<string, unknown>)) add(ik, iv);
-    } else add(k, v);
-  }
-  return rows;
-}
 
 /** Datele de identitate: what the record holds now next to what accepting writes (D12). */
 function DiffTable({ rows }: { rows: NonNullable<PendingProposal["diff"]> }) {
@@ -257,7 +205,7 @@ export function DeclarationReview({
                     <DiffTable rows={p.diff} />
                   ) : (
                     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-                      {payloadRows(p.payload).map(([k, v]) => (
+                      {proposalRows(p.target, p.payload).map(([k, v]) => (
                         <React.Fragment key={k}>
                           <dt className="font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">
                             {k}
