@@ -79,7 +79,7 @@ export function DemoPanel() {
             pacienții lui.
           </p>
         </div>
-        <ul className="grid gap-px border border-border-muted bg-border-muted sm:grid-cols-2">
+        <ul className="grid gap-px border border-border-muted bg-border-muted sm:grid-cols-2 sm:[&>li:last-child:nth-child(odd)]:col-span-2">
           {DEMO_PERSONAS.map((p) => (
             <li key={p.key} className="grid gap-2 bg-card p-4">
               <div className="flex items-center justify-between gap-2">

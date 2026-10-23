@@ -38,7 +38,7 @@ describe("demo cabinet lifecycle", () => {
     const t0 = Date.now();
     const first = await ensureDemoCabinet(owner);
     practiceId = first.practiceId;
-    expect(Object.keys(first.personas).sort()).toEqual(["assistant", "doctor", "owner", "reception"]);
+    expect(Object.keys(first.personas).sort()).toEqual(["admin", "assistant", "doctor", "owner", "reception"]);
     const [p] = await db1.select().from(practices).where(eq(practices.id, practiceId));
     expect(p).toMatchObject({
       demoOwner: owner.key,

@@ -1,10 +1,10 @@
-// The four people of every demo cabinet (docs/plans/cabinet-demo.md §Step 4).
+// The five people of every demo cabinet (docs/plans/cabinet-demo.md §Step 4).
 // The visitor never acts as themselves inside a demo cabinet: they act as
 // one of these, switched from the Demo page.
 
 import type { ClinicalRole } from "@/lib/auth/capabilities";
 
-export type DemoPersonaKey = "owner" | "doctor" | "assistant" | "reception";
+export type DemoPersonaKey = "owner" | "doctor" | "assistant" | "reception" | "admin";
 
 export type DemoPersona = {
   key: DemoPersonaKey;
@@ -74,6 +74,19 @@ export const DEMO_PERSONAS: readonly DemoPersona[] = [
     label: "Recepție",
     summary:
       "Recepție: programările pacienților. Nu are acces la fișele medicale.",
+  },
+  {
+    key: "admin",
+    email: "laura.stan@example.com",
+    phone: "+40700000905",
+    displayName: "Laura Stan",
+    role: "none",
+    isAdmin: true,
+    specialty: null,
+    parafa: null,
+    label: "Administrator",
+    summary:
+      "Administrator fără rol clinic: proprietara care face și recepția. Programează și configurează cabinetul; nu vede Datele clinice.",
   },
 ];
 
