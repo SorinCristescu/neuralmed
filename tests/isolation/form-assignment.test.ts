@@ -597,15 +597,29 @@ describe("W9 — form assignment", () => {
     const opened = await resolveInvitation(token!);
     if ("reason" in opened) throw new Error(opened.reason);
     expect(opened.forChild).toBe("Andrei");
+    expect(opened.guardianDeclaration).toBe(
+      "Semnez acest consimțământ ca aparținător (mamă) al lui Andrei Minor, în numele lui. Declarațiile de mai jos privesc pacientul minor.",
+    );
 
     const consent = opened.assignments.find((a) => a.isConsent)!;
-    expect((await submitViaLink(token!, consent.assignmentId, fill(consent.schema))).ok).toBe(true);
+    // #46: the Aparținător must tick the declaration before signing.
+    const undeclared = await submitViaLink(token!, consent.assignmentId, fill(consent.schema));
+    expect(undeclared).toEqual({ ok: false, reason: "guardian_declaration" });
+    expect(
+      (await submitViaLink(token!, consent.assignmentId, fill(consent.schema), { guardianDeclared: true })).ok,
+    ).toBe(true);
     const [row] = await runWithPracticeContext(ctx, async (tx) =>
       (await tx.execute(sql`
         select completed_by from tier2.form_assignment where id = ${consent.assignmentId}
       `)) as unknown as { completed_by: string }[],
     );
     expect(row.completed_by).toBe("guardian");
+    const signed = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select signed_by, signer_name, signer_relation from tier2.consents where patient_id = ${patientId}
+      `)) as unknown as { signed_by: string; signer_name: string; signer_relation: string }[],
+    );
+    expect(signed).toEqual([{ signed_by: "guardian", signer_name: "Elena Minor", signer_relation: "mamă" }]);
   });
 
   it("an adult's forms stay the patient's own", async () => {
@@ -613,6 +627,7 @@ describe("W9 — form assignment", () => {
     const opened = await resolveInvitation(token!);
     if ("reason" in opened) throw new Error(opened.reason);
     expect(opened.forChild).toBeNull();
+    expect(opened.guardianDeclaration).toBeNull();
     const consent = opened.assignments.find((a) => a.isConsent)!;
     expect((await submitViaLink(token!, consent.assignmentId, fill(consent.schema))).ok).toBe(true);
     const [row] = await runWithPracticeContext(ctx, async (tx) =>
@@ -621,6 +636,14 @@ describe("W9 — form assignment", () => {
       `)) as unknown as { completed_by: string }[],
     );
     expect(row.completed_by).toBe("patient");
+    const signed = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select c.signed_by, c.signer_name from tier2.consents c
+        join tier2.form_assignment fa on fa.patient_id = c.patient_id
+        where fa.id = ${consent.assignmentId}
+      `)) as unknown as { signed_by: string; signer_name: string | null }[],
+    );
+    expect(signed).toEqual([{ signed_by: "patient", signer_name: null }]);
   });
 
   it("🔴 answering a consent writes a REAL consent row, not just a status", async () => {

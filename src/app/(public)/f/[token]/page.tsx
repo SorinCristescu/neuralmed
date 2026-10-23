@@ -54,6 +54,7 @@ export default async function InvitationPage({
           token={token}
           practiceName={result.practiceName}
           forChild={result.forChild}
+          guardianDeclaration={result.guardianDeclaration}
           forms={result.assignments.map((a) => ({
             assignmentId: a.assignmentId,
             templateName: a.templateName,

@@ -8,7 +8,8 @@ import {
   recordConsent,
 } from "@/features/onboarding/server/consent-record";
 import { persistSubmission } from "@/features/forms/server/submit";
-import { childToName } from "@/features/patients/server/messageSubject";
+import { guardianDeclaration, type ConsentSigner } from "@/features/patients/consentSigner";
+import { childToName, readConsentSigner } from "@/features/patients/server/messageSubject";
 import {
   lookupAccessKey,
   type KeyFailure,
@@ -58,6 +59,8 @@ export type ResolvedInvitation = {
   inOffice: string[];
   /** A minor (or a patient with an Aparținător): the child's first name; their Aparținător fills the forms (#40). */
   forChild: string | null;
+  /** What the Aparținător ticks before signing a consent (#46); null for the patient. */
+  guardianDeclaration: string | null;
 };
 
 export type InvitationFailure = KeyFailure;
@@ -180,12 +183,18 @@ export async function resolveInvitation(
     inOffice,
     // Best effort (logged): an unreadable record leaves the page as it speaks to anyone.
     forChild: await childToName(row.practice_id, row.patient_id),
+    guardianDeclaration: await readConsentSigner(row.practice_id, row.patient_id)
+      .then(guardianDeclaration)
+      .catch(() => null),
   };
 }
 
 export type LinkSubmitResult =
   | { ok: true; remaining: number }
-  | { ok: false; reason: InvitationFailure["reason"] | "validation" | "duplicate" | "in_office_only" };
+  | {
+      ok: false;
+      reason: InvitationFailure["reason"] | "validation" | "duplicate" | "in_office_only" | "guardian_declaration";
+    };
 
 /**
  * Answer one assigned form from the link.
@@ -199,6 +208,8 @@ export async function submitViaLink(
   token: string,
   assignmentId: string,
   values: unknown,
+  /** The Aparținător ticked the declaration (#46): required on a minor's consent. */
+  opts: { guardianDeclared?: boolean } = {},
 ): Promise<LinkSubmitResult> {
   const row = await loadInvitation(token);
   if ("reason" in row) return { ok: false, reason: row.reason };
@@ -279,6 +290,20 @@ export async function submitViaLink(
     return { ok: false, reason: "invalid" };
   }
 
+  // Who signs (#46), from the record: a minor's Aparținător signs a consent
+  // only after the declaration. An unreadable record refuses rather than
+  // guessing who signed a legal record.
+  let signer: ConsentSigner;
+  try {
+    signer = await readConsentSigner(row.practice_id, row.patient_id);
+  } catch (err) {
+    console.error("[invitation] reading who signs failed:", err instanceof Error ? err.message : err);
+    return { ok: false, reason: "invalid" };
+  }
+  if (target.is_consent && signer.signedBy === "guardian" && !opts.guardianDeclared) {
+    return { ok: false, reason: "guardian_declaration" };
+  }
+
   const persisted = await persistSubmission({
     practiceId: row.practice_id,
     patientId: row.patient_id,
@@ -297,7 +322,7 @@ export async function submitViaLink(
   const patientId = row.patient_id;
   // A minor's forms are filled by the Aparținător (#40): the server says so,
   // the browser never claims it.
-  const completedBy = (await childToName(row.practice_id, patientId)) ? "guardian" : "patient";
+  const completedBy = signer.signedBy;
   const remaining = await runWithAuditedSystemContext(
     row.practice_id,
     {
@@ -325,6 +350,7 @@ export async function submitViaLink(
           formTemplateVersionId: version.id,
           documentVersion: String(target.form_template_version),
           method: "link",
+          signer,
         });
       }
 
