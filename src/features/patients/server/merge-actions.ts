@@ -2,7 +2,7 @@
 
 import type { z } from "zod";
 
-import { mergeInputSchema } from "@/features/patients/merge";
+import { mergeInputSchema } from "@/features/patients/merge-input";
 import { mergePatientsForContext, type MergeResult } from "@/features/patients/server/merge";
 import { getPracticeContext } from "@/lib/auth/context";
 
