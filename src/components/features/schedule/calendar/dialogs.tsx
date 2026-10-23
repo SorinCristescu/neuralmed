@@ -45,7 +45,9 @@ import { notify } from "@/lib/toast";
 import { useCalendar } from "./context";
 import { ChannelIcon } from "./event-styles";
 import { bookingWallTime } from "./helpers";
-import { describePatient, PatientPicker, type PatientChoice } from "./PatientPicker";
+import { newPatientInput } from "@/components/features/patients/NewPatientFields";
+import { describePatient } from "@/components/features/patients/describePatient";
+import { PatientPicker, type PatientChoice } from "./PatientPicker";
 import { useConfirmationAlert } from "./use-now";
 import {
   CHANNEL_LABEL_RO,
@@ -359,16 +361,7 @@ type PatientInput = Parameters<typeof bookAppointment>[0]["patient"] | null;
 function patientInput(choice: PatientChoice): PatientInput {
   if (choice.kind === "chosen") return { patientId: choice.patient.id };
   if (choice.kind !== "new") return null;
-  const f = choice.fields;
-  if (!f.firstName.trim() || !f.familyName.trim() || !f.phone.trim()) return null;
-  return {
-    firstName: f.firstName.trim(),
-    familyName: f.familyName.trim(),
-    phone: f.phone.trim(),
-    email: f.email.trim() || null,
-    cnp: f.cnp.trim() || null,
-    dateOfBirth: f.dateOfBirth || null,
-  };
+  return newPatientInput(choice.fields);
 }
 
 // ── Reschedule ──────────────────────────────────────────────────────────────

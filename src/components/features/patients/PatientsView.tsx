@@ -9,7 +9,9 @@ import {
   createPatient,
   type PatientRow,
 } from "@/features/patients/server/actions";
-import { NMButton } from "@/components/nm/button";
+import { NMButton, nmButtonVariants } from "@/components/nm/button";
+import { NMInput } from "@/components/nm/input";
+import { cn } from "@/lib/utils";
 import {
   NMDialog,
   NMDialogContent,
@@ -19,7 +21,14 @@ import {
   NMDialogTitle,
   NMDialogTrigger,
 } from "@/components/nm/dialog";
-import { NMField, NMInput } from "@/components/nm/input";
+import {
+  EMPTY_NEW_PATIENT,
+  NewPatientFields,
+  newPatientInput,
+  type NewPatientValues,
+} from "@/components/features/patients/NewPatientFields";
+import { describePatient } from "@/components/features/patients/describePatient";
+import type { PatientCandidate } from "@/features/patients/server/identity";
 import { formatAppTime } from "@/lib/datetime";
 import { notify } from "@/lib/toast";
 
@@ -38,44 +47,55 @@ const COLUMNS = [
   "CNP",
 ] as const;
 
+type Found =
+  | { kind: "exists"; message: string; patient: PatientCandidate }
+  | { kind: "confirm"; message: string; candidates: PatientCandidate[] };
+
+// «Pacient nou» (spec #1, D5–D6): the same form as the booking dialog. The
+// server looks first (CNP, then phone and name): a patient the cabinet
+// already has is offered — «Deschide fișa» — instead of a second record.
 function NewPatientDialog() {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [pending, setPending] = React.useState(false);
-  const [firstName, setFirstName] = React.useState("");
-  const [familyName, setFamilyName] = React.useState("");
-  const [phone, setPhone] = React.useState("");
-  const [email, setEmail] = React.useState("");
-  const [cnp, setCnp] = React.useState("");
-  const [dateOfBirth, setDateOfBirth] = React.useState("");
+  const [values, setValues] = React.useState<NewPatientValues>(EMPTY_NEW_PATIENT);
+  const [found, setFound] = React.useState<Found | null>(null);
 
-  async function handleCreate(e: React.FormEvent) {
-    e.preventDefault();
-    if (pending) return;
+  const onOpenChange = (next: boolean) => {
+    if (next) {
+      setValues(EMPTY_NEW_PATIENT);
+      setFound(null);
+    }
+    setOpen(next);
+  };
+
+  async function create(confirmedNew: boolean) {
+    const input = newPatientInput(values);
+    if (!input) {
+      notify.error("Completați prenumele, numele și telefonul (sau bifați «Fără telefon»).");
+      return;
+    }
     setPending(true);
     try {
-      const result = await createPatient({
-        firstName,
-        familyName,
-        phone,
-        email,
-        cnp,
-        dateOfBirth,
-      });
-      if (!result.ok) {
+      const result = await createPatient({ ...input, confirmedNew });
+      if (result.ok) {
+        notify.success("Pacientul a fost înregistrat.");
+        setOpen(false);
+        router.push(`/patients/${result.data.id}`);
+      } else if (result.error.code === "EXISTS" && "patient" in result.error) {
+        setFound({ kind: "exists", message: result.error.message, patient: result.error.patient });
+      } else if (result.error.code === "CONFIRM_PATIENT" && "candidates" in result.error) {
+        setFound({ kind: "confirm", message: result.error.message, candidates: result.error.candidates });
+      } else {
         notify.error(result.error.message);
-        return;
       }
-      notify.success("Pacientul a fost înregistrat.");
-      setOpen(false);
-      router.push(`/patients/${result.data.id}`);
     } finally {
       setPending(false);
     }
   }
 
   return (
-    <NMDialog open={open} onOpenChange={setOpen}>
+    <NMDialog open={open} onOpenChange={onOpenChange}>
       <NMDialogTrigger asChild>
         <NMButton className="shrink-0 whitespace-nowrap" data-doc="buton-pacient-nou">
           <Plus aria-hidden /> Pacient nou
@@ -85,80 +105,77 @@ function NewPatientDialog() {
         <NMDialogHeader>
           <NMDialogTitle>Pacient nou</NMDialogTitle>
           <NMDialogDescription>
-            Toate câmpurile sunt obligatorii; consimțămintele se colectează din
-            fișa pacientului.
+            Prenumele, numele și telefonul ajung pentru fișă. Restul se completează oricând în fișă sau
+            din formularele trimise pacientului.
           </NMDialogDescription>
         </NMDialogHeader>
-        <form onSubmit={handleCreate} className="grid gap-3">
-          <div className="grid grid-cols-2 gap-3">
-            <NMField label="Prenume" htmlFor="np-first">
-              <NMInput
-                id="np-first"
-                required
-                minLength={2}
-                maxLength={120}
-                placeholder="ex. Maria"
-                value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
-              />
-            </NMField>
-            <NMField label="Nume de familie" htmlFor="np-family">
-              <NMInput
-                id="np-family"
-                required
-                minLength={2}
-                maxLength={120}
-                placeholder="ex. Ionescu"
-                value={familyName}
-                onChange={(e) => setFamilyName(e.target.value)}
-              />
-            </NMField>
-          </div>
-          <NMField label="Telefon" htmlFor="np-phone">
-            <NMInput
-              id="np-phone"
-              type="tel"
-              required
-              placeholder="+40 7xx xxx xxx"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-            />
-          </NMField>
-          <NMField label="Email" htmlFor="np-email">
-            <NMInput
-              id="np-email"
-              type="email"
-              required
-              placeholder="nume@exemplu.ro"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </NMField>
-          <div className="grid grid-cols-2 gap-3">
-            <NMField label="CNP" htmlFor="np-cnp">
-              <NMInput
-                id="np-cnp"
-                inputMode="numeric"
-                required
-                minLength={13}
-                maxLength={13}
-                placeholder="13 cifre"
-                value={cnp}
-                onChange={(e) => setCnp(e.target.value.replace(/\D/g, ""))}
-              />
-            </NMField>
-            <NMField label="Data nașterii" htmlFor="np-dob">
-              <NMInput
-                id="np-dob"
-                type="date"
-                required
-                value={dateOfBirth}
-                onChange={(e) => setDateOfBirth(e.target.value)}
-              />
-            </NMField>
-          </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!pending) void create(false);
+          }}
+          className="grid gap-4"
+        >
+          <NewPatientFields
+            value={values}
+            onChange={(next) => {
+              setValues(next);
+              setFound(null);
+            }}
+          />
+
+          {found?.kind === "exists" && (
+            <div role="alert" className="grid gap-2 border border-warning bg-warning-soft p-3">
+              <p className="text-sm font-medium">{found.message}</p>
+              <p className="font-mono text-xs text-muted-foreground">{describePatient(found.patient)}</p>
+              <Link
+                href={`/patients/${found.patient.id}`}
+                className={cn(nmButtonVariants({ variant: "ghost", size: "sm" }), "justify-self-start")}
+              >
+                Deschide fișa
+              </Link>
+            </div>
+          )}
+
+          {found?.kind === "confirm" && (
+            <div role="alert" className="grid gap-3 border border-warning bg-warning-soft p-3">
+              <div className="grid gap-1">
+                <p className="text-sm font-medium">E aceeași persoană?</p>
+                <p className="text-sm text-muted-foreground">{found.message}</p>
+              </div>
+              <ul className="grid gap-2">
+                {found.candidates.map((c) => (
+                  <li key={c.id} className="flex items-center justify-between gap-3">
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium">{c.fullName}</span>
+                      <span className="block truncate font-mono text-xs text-muted-foreground">
+                        {describePatient(c)}
+                      </span>
+                    </span>
+                    <Link
+                      href={`/patients/${c.id}`}
+                      className={nmButtonVariants({ variant: "ghost", size: "sm" })}
+                    >
+                      Da, deschide fișa
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <NMButton
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={pending}
+                className="justify-self-start"
+                onClick={() => void create(true)}
+              >
+                Nu, pacient nou pe același număr
+              </NMButton>
+            </div>
+          )}
+
           <NMDialogFooter>
-            <NMButton type="submit" disabled={pending} data-doc="salveaza-pacient">
+            <NMButton type="submit" disabled={pending || found !== null} data-doc="salveaza-pacient">
               {pending ? "Se salvează…" : "Înregistrează pacientul"}
             </NMButton>
           </NMDialogFooter>
@@ -182,15 +199,12 @@ export function PatientsView({
   page,
   pageSize,
   total,
-  canCreate = true,
 }: {
   patients: PatientRow[];
   q: string;
   page: number;
   pageSize: number;
   total: number;
-  /** «Pacient nou» stays with the clinical roles until ticket #8. */
-  canCreate?: boolean;
 }) {
   const router = useRouter();
   const [query, setQuery] = React.useState(q);
@@ -236,7 +250,7 @@ export function PatientsView({
               onChange={(e) => setQuery(e.target.value)}
             />
           </form>
-          {canCreate && <NewPatientDialog />}
+          <NewPatientDialog />
         </div>
       </div>
 
