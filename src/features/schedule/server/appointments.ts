@@ -7,12 +7,13 @@ import { appointments, members, visitTypes } from "@/lib/db/tier1/schema";
 import { assignForAppointment } from "@/features/onboarding/server/assign";
 import { moveFormsDue, revokeFormsForCancelled } from "@/features/onboarding/server/appointment-forms";
 import { listSlots, type Slot } from "@/features/schedule/server/slots";
+import type { MatchReason } from "@/features/patients/match";
 import {
   INVALID_PHONE,
   registerPatient,
   type NewPerson,
   type PatientCandidate,
-} from "@/features/patients/server/matching";
+} from "@/features/patients/server/identity";
 import { toE164 } from "@/lib/phone";
 
 // Appointment CRUD (TASK-047, PRD § API — schedule.*). Appointments are
@@ -78,7 +79,7 @@ export type ScheduleFailure = {
     // CONFIRM_PATIENT (spec #1, D2/D4): the phone belongs to someone else, or
     // several records carry the name; the person booking chooses.
     candidates?: PatientCandidate[];
-    reason?: "same-phone" | "ambiguous";
+    reason?: MatchReason;
   };
 };
 
@@ -336,7 +337,10 @@ export type BookingPatient =
        * spec §3.2): the record to link, checked server-side at stage time.
        */
       verifiedPatientId?: string;
-      /** "ask" when a person is booking and can choose; "create" for the AI. */
+      /**
+       * "ask" when a person is booking and can choose (the calendar). Left
+       * out, "create": the paths with nobody to ask (reception AI, tests).
+       */
       whenUnsure?: "ask" | "create";
       /** The person booking said: a new patient on the same number. */
       confirmedNew?: boolean;
@@ -398,10 +402,7 @@ async function resolvePatient(
         ok: false,
         error: {
           code: "CONFIRM_PATIENT",
-          message:
-            result.reason === "same-phone"
-              ? "Pe acest număr există deja alt pacient."
-              : "Mai mulți pacienți au acest nume pe acest număr.",
+          message: result.message,
           candidates: result.candidates,
           reason: result.reason,
         },
@@ -499,6 +500,8 @@ export async function bookAppointmentForContext(
       practiceId: ctx.practiceId,
       appointmentId: row.id,
       patientId: resolved.id,
+      // A patient chosen from the list: the invitation uses the phone and
+      // email on their record (assign.ts falls back to them).
       contact: "phone" in params.patient ? { phone: toE164(params.patient.phone) } : undefined,
       invite: params.sendForms ?? true,
     }).catch((err: unknown) => {

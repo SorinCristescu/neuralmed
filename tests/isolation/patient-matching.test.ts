@@ -7,7 +7,7 @@ import type { PracticeContext } from "@/lib/auth/context";
 import { runWithPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { memberAvailability, members, practices, visitTypes } from "@/lib/db/tier1/schema";
-import { registerPatient, searchPatients } from "@/features/patients/server/matching";
+import { registerPatient, searchPatients } from "@/features/patients/server/identity";
 import { bookAppointmentForContext } from "@/features/schedule/server/appointments";
 
 // Ticket #7 (spec #1, D2/D4): one Potrivirea pacientului for every entry.

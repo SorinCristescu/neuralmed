@@ -1,7 +1,9 @@
+import "server-only";
+
 import { sql } from "drizzle-orm";
 
 import { upsertUserAccountForPatient } from "@/features/accounts/server/user-accounts";
-import { decideMatch, type MatchRow } from "@/features/patients/match";
+import { decideMatch, type MatchReason, type MatchRow } from "@/features/patients/match";
 import type { PracticeContext } from "@/lib/auth/context";
 import { isValidCnp } from "@/lib/cnp";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
@@ -38,7 +40,7 @@ export type NewPerson = {
 export type RegisterResult =
   | { kind: "existing" | "created"; id: string }
   /** whenUnsure "ask": a person must choose among these, or confirm a new one. */
-  | { kind: "ask"; reason: "same-phone" | "ambiguous"; candidates: PatientCandidate[] }
+  | { kind: "ask"; reason: MatchReason; message: string; candidates: PatientCandidate[] }
   | { kind: "invalid"; message: string };
 
 export const INVALID_PHONE =
@@ -154,6 +156,10 @@ export async function registerPatient(
         return {
           kind: "ask",
           reason: decision.reason,
+          message:
+            decision.reason === "same-phone"
+              ? "Pe acest număr există deja:"
+              : "Mai mulți pacienți au acest nume pe acest număr:",
           candidates: decision.ids.map((i) => toCandidate(byId.get(i)!)),
         };
       }
@@ -166,6 +172,9 @@ export async function registerPatient(
           : splitPatientName(name);
       const fullName = [parts.firstName, parts.familyName].filter(Boolean).join(" ");
       const guardian = person.guardian ?? null;
+      // The CNP is stored but not marked valid (cnp_valid stays NULL): the
+      // unique CNP index applies only to valid ones and is still global; it
+      // becomes per cabinet in #8 (ADR 0001), which then marks it.
       await tx.execute(sql`
         insert into tier2.patients
           (id, first_name, family_name, full_name, phone, email, cnp,

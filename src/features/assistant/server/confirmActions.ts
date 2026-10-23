@@ -29,6 +29,7 @@ const proposalSchema = z.discriminatedUnion("kind", [
     kind: z.literal("booking"),
     visitTypeId: z.uuid(),
     startsAtIso: z.string(),
+    patientId: z.uuid().optional(),
     patientName: z.string().min(1).max(255),
     patientPhone: z.string().min(5).max(32),
   }),
@@ -86,7 +87,11 @@ export async function commitProposal(input: {
         visitTypeId: p.visitTypeId,
         physicianId: ctx.memberId, // always the caller — never from the payload
         startsAt: p.startsAtIso,
-        patient: { name: p.patientName, phone: p.patientPhone },
+        // The patient the assistant already found; an older proposal without
+        // the id goes through Potrivirea pacientului.
+        patient: p.patientId
+          ? { patientId: p.patientId }
+          : { name: p.patientName, phone: p.patientPhone, whenUnsure: "create" },
         channel: "staff",
       });
       return "ok" in result && result.ok

@@ -39,7 +39,7 @@ import {
 } from "@/features/schedule/server/actions";
 import { ShowFormsQrButton } from "@/components/features/onboarding/ShowFormsQrButton";
 import { Switch } from "@/components/ui/switch";
-import type { PatientCandidate } from "@/features/patients/server/matching";
+import type { PatientCandidate } from "@/features/patients/server/identity";
 import { appNow, formatAppTime } from "@/lib/datetime";
 import { notify } from "@/lib/toast";
 import { useCalendar } from "./context";
@@ -93,7 +93,7 @@ export function QuickBookDialog({
   // The server asked who this is (CONFIRM_PATIENT): the phone belongs to
   // someone else, or several records carry the name (spec #1, D2/D4).
   const [confirm, setConfirm] = React.useState<{
-    reason: "same-phone" | "ambiguous";
+    message: string;
     candidates: PatientCandidate[];
   } | null>(null);
   const [sendForms, setSendForms] = React.useState(true);
@@ -143,9 +143,9 @@ export function QuickBookDialog({
     setSendForms(true);
   };
 
-  const book = async (who: BookingWho) => {
+  const book = async (input: PatientInput) => {
     const startsAt = bookingWallTime(date, time);
-    if (!who) {
+    if (!input) {
       notify.error(
         patient.kind === "new"
           ? "Completați prenumele, numele și telefonul pacientului."
@@ -163,7 +163,7 @@ export function QuickBookDialog({
         visitTypeId,
         physicianId: effectivePhysicianId,
         startsAt,
-        patient: who,
+        patient: input,
         sendForms,
       });
       if (result.ok) {
@@ -172,7 +172,7 @@ export function QuickBookDialog({
         reset();
         await refresh();
       } else if (result.error.code === "CONFIRM_PATIENT" && result.error.candidates) {
-        setConfirm({ reason: result.error.reason ?? "same-phone", candidates: result.error.candidates });
+        setConfirm({ message: result.error.message, candidates: result.error.candidates });
       } else {
         notify.error(alternativesText(result.error));
       }
@@ -185,7 +185,7 @@ export function QuickBookDialog({
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    void book(bookingWho(patient));
+    void book(patientInput(patient));
   };
 
   return (
@@ -216,11 +216,7 @@ export function QuickBookDialog({
             <div role="alert" className="grid gap-3 border border-warning bg-warning-soft p-3">
               <div className="grid gap-1">
                 <p className="text-sm font-medium">E aceeași persoană?</p>
-                <p className="text-sm text-muted-foreground">
-                  {confirm.reason === "same-phone"
-                    ? "Pe acest număr există deja:"
-                    : "Mai mulți pacienți au acest nume pe acest număr:"}
-                </p>
+                <p className="text-sm text-muted-foreground">{confirm.message}</p>
               </div>
               <ul className="grid gap-2">
                 {confirm.candidates.map((c) => (
@@ -253,8 +249,8 @@ export function QuickBookDialog({
                 disabled={saving}
                 className="justify-self-start"
                 onClick={() => {
-                  const who = bookingWho(patient);
-                  if (who && "firstName" in who) void book({ ...who, confirmedNew: true });
+                  const input = patientInput(patient);
+                  if (input && "firstName" in input) void book({ ...input, confirmedNew: true });
                 }}
               >
                 Nu, pacient nou pe același număr
@@ -357,10 +353,10 @@ export function QuickBookDialog({
   );
 }
 
-type BookingWho = Parameters<typeof bookAppointment>[0]["patient"] | null;
+type PatientInput = Parameters<typeof bookAppointment>[0]["patient"] | null;
 
 /** What the booking action gets for the picker's state, or null when incomplete. */
-function bookingWho(choice: PatientChoice): BookingWho {
+function patientInput(choice: PatientChoice): PatientInput {
   if (choice.kind === "chosen") return { patientId: choice.patient.id };
   if (choice.kind !== "new") return null;
   const f = choice.fields;

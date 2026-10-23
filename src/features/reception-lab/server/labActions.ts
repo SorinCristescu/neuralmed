@@ -285,7 +285,7 @@ async function prepareKnownPatient(practiceId: string): Promise<{ ok: true } | F
         visitTypeId: vt.id,
         physicianId: doc.id,
         startsAt,
-        patient: { name: KNOWN_LAB_NAME, phone: KNOWN_LAB_PHONE },
+        patient: { name: KNOWN_LAB_NAME, phone: KNOWN_LAB_PHONE, whenUnsure: "create" },
         channel: "staff",
       });
       if (res.ok) {

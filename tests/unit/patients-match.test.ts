@@ -91,6 +91,23 @@ describe("decideMatch", () => {
     expect(decideMatch([mother], { fullName: "Elena Pop", dateOfBirth: "1990-01-01" }).kind).toBe("candidates");
   });
 
+  it("the very same name wins over a near one, so the AI never piles up records", () => {
+    const near = { id: "near", full_name: "Ion Popa", cnp: null, date_of_birth: null, onPhone: true };
+    const same = { id: "same", full_name: "Ion Pop", cnp: null, date_of_birth: null, onPhone: true };
+    expect(decideMatch([near, same], { fullName: "Pop Ion" })).toEqual({ kind: "sure", id: "same" });
+  });
+
+  it("a lone first name is a candidate, never a sure match", () => {
+    const stub = { id: "stub", full_name: "Ion", cnp: null, date_of_birth: null, onPhone: true };
+    expect(decideMatch([stub], { fullName: "Ion Ionescu" }).kind).toBe("candidates");
+    expect(decideMatch([stub], { fullName: "Ion" })).toEqual({ kind: "sure", id: "stub" });
+  });
+
+  it("tolerates a slip in a full name", () => {
+    const row = { id: "p", full_name: "Ion Popescu", cnp: null, date_of_birth: null, onPhone: true };
+    expect(decideMatch([row], { fullName: "Ion Popesu" })).toEqual({ kind: "sure", id: "p" });
+  });
+
   it("is none when nobody is on the phone or has the CNP", () => {
     expect(decideMatch([], { fullName: "Ana Noua" })).toEqual({ kind: "none" });
   });

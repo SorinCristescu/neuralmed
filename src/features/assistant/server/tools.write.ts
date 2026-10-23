@@ -20,6 +20,7 @@ export type Proposal =
       visitTypeId: string;
       visitTypeName: string;
       startsAtIso: string;
+      patientId: string;
       patientName: string;
       patientPhone: string;
       summary: string;
@@ -127,6 +128,7 @@ export async function proposeBooking(
       visitTypeId: vt.id,
       visitTypeName: vt.name,
       startsAtIso: startsAt.toISOString(),
+      patientId: patient.id,
       patientName: patient.fullName,
       patientPhone: phone,
       summary: `Programare: ${patient.fullName} · ${vt.name} · ${dateRo(startsAt.toISOString())}`,

@@ -80,6 +80,12 @@ export function sameFullName(stored: string, stated: string): boolean {
 
 const isoDay = (d: string | Date) => new Date(d).toISOString().slice(0, 10);
 
+/** The same words, in any order, without diacritics. */
+function sameWords(a: string, b: string): boolean {
+  const x = words(a).sort().join(" ");
+  return x !== "" && x === words(b).sort().join(" ");
+}
+
 /** A record the matcher looks at: on the caller's phone, or holding the CNP. */
 export type MatchRow = {
   id: string;
@@ -92,13 +98,16 @@ export type MatchRow = {
 
 export type MatchPerson = { fullName: string; cnp?: string | null; dateOfBirth?: string | null };
 
+/** Why a person must choose: the phone is someone else's, or several records carry the name. */
+export type MatchReason = "same-phone" | "ambiguous";
+
 export type MatchDecision =
   | { kind: "sure"; id: string }
   /**
    * A person must choose. "same-phone": the number belongs to someone else
    * (a parent, a child); "ambiguous": several records carry the name.
    */
-  | { kind: "candidates"; reason: "same-phone" | "ambiguous"; ids: string[] }
+  | { kind: "candidates"; reason: MatchReason; ids: string[] }
   | { kind: "none" };
 
 /**
@@ -118,8 +127,19 @@ export function decideMatch(rows: MatchRow[], person: MatchPerson): MatchDecisio
       !(cnp && r.cnp && r.cnp !== cnp) &&
       !(person.dateOfBirth && r.date_of_birth && isoDay(r.date_of_birth) !== person.dateOfBirth),
   );
-  if (named.length === 1) return { kind: "sure", id: named[0].id };
+  // The very same name wins over near ones ("Ion Pop" over "Ion Popa"), so a
+  // record booked again under its own name is found, never duplicated.
+  const exact = named.filter((r) => sameWords(r.full_name, person.fullName));
+  if (exact.length === 1) return { kind: "sure", id: exact[0].id };
+  if (exact.length > 1) return { kind: "candidates", reason: "ambiguous", ids: exact.map((r) => r.id) };
   if (named.length > 1) return { kind: "candidates", reason: "ambiguous", ids: named.map((r) => r.id) };
+  // One near name: sure only when both are full names ("Ion Popesu" ~ "Ion
+  // Popescu"). A lone first name ("Ion") fits a father and a son alike on a
+  // shared phone, so it is a candidate, never a sure match.
+  if (named.length === 1) {
+    const full = words(named[0].full_name).length >= 2 && words(person.fullName).length >= 2;
+    if (full) return { kind: "sure", id: named[0].id };
+  }
   if (onPhone.length > 0) return { kind: "candidates", reason: "same-phone", ids: onPhone.map((r) => r.id) };
   return { kind: "none" };
 }
