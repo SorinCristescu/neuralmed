@@ -28,7 +28,7 @@ describe("capabilities", () => {
   it("a member with no role and no admin right cannot schedule", () => {
     const c = C(false, "none");
     expect(canSchedule(c)).toBe(false);
-    expect(menu(c)).toEqual(["/documentatie"]);
+    expect(menu(c)).toEqual(["/patients", "/documentatie"]);
     expect(homeFor(c)).toBe("/documentatie");
   });
   it("admin+physician: everything", () => {
@@ -74,11 +74,13 @@ describe("capabilities", () => {
       "/documentatie",
     ]);
     expect(menu(C(false, "assistant"))).toEqual(["/appointments", "/patients", "/documentatie"]);
-    expect(menu(C(false, "receptionist"))).toEqual(["/appointments", "/documentatie"]);
+    // Every member sees Pacienți (identity only, unless clinical): spec #1, D18.
+    expect(menu(C(false, "receptionist"))).toEqual(["/appointments", "/patients", "/documentatie"]);
     // A pure admin works the front desk in a small cabinet: Programări too.
     expect(menu(C(true, "none"))).toEqual([
       "/dashboard",
       "/appointments",
+      "/patients",
       "/forms",
       "/reports",
       "/account",

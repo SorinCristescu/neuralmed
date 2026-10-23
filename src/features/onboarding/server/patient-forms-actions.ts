@@ -5,7 +5,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { sendInvitation } from "@/features/onboarding/server/dispatch";
-import { canClinical } from "@/lib/auth/capabilities";
+import { canSchedule } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
 
@@ -29,7 +29,8 @@ export async function resendFormsLink(
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { ok: false, message: "Date invalide." };
   const ctx = await getPracticeContext();
-  if (!canClinical(ctx)) return { ok: false, message: "Nu aveți acces la acest pacient." };
+  // Recepția sends forms too (spec #1, D18): the right to schedule suffices.
+  if (!canSchedule(ctx)) return { ok: false, message: "Nu aveți acces la acest pacient." };
 
   const owned = (await runWithAuditedPracticeContext(
     ctx,

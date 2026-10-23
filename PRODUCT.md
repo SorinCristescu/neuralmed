@@ -62,8 +62,8 @@ one clinical role: `physician | assistant | receptionist | none`.
 | Capability | Rule | Unlocks |
 |---|---|---|
 | `canManage` | `isAdmin` | Organizație (settings, members, invoices, CNAS, reception AI), admin forms (consents, admin docs) |
-| `canClinical` | physician or assistant | Pacienți, Medicație, clinical forms |
-| `canSchedule` | any clinical role incl. receptionist | Programări (calendar) |
+| `canClinical` | physician or assistant | Datele clinice in the Fișa pacientului, Medicație, clinical forms |
+| `canSchedule` | any clinical role incl. receptionist, or an admin | Programări (calendar), forms links, kiosk |
 | `isPhysician` | physician | Scribe capture/review/confirm, signing notes, prescriptions, issuing documents, the AI assistant |
 
 - Capabilities are a **union**: an owner-physician sees admin and clinical
@@ -71,7 +71,7 @@ one clinical role: `physician | assistant | receptionist | none`.
   (`src/lib/db/session.ts`).
 - **Clinical rows are private to the treating physician**, even from the
   owner-admin (`docs/prd.md` §9).
-- An admin with clinical role `none` sees no calendar and no patients.
+- Every member sees the Pacienți list and Datele de identitate (identity, insurance, appointments, forms status); clinical data stays with physicians and assistants, gated per read on the server (spec #1, D18–D19). An admin with clinical role `none` schedules like reception.
 - Platform staff (`src/lib/auth/platform-capabilities.ts`): superAdmin only
   via the `SUPERADMIN_CLERK_IDS` env allowlist (never grantable in-app);
   `sales`, `marketer`, `financial` see subsets (clients, users, billing,

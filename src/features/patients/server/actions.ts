@@ -52,6 +52,12 @@ async function requirePatientAccess(): Promise<PracticeContext | null> {
   return canClinical(ctx) ? ctx : null;
 }
 
+// The list and Datele de identitate are open to every member of the cabinet
+// (spec #1, D18–D19); clinical reads keep requirePatientAccess.
+async function requireMember(): Promise<PracticeContext> {
+  return getPracticeContext();
+}
+
 
 // ---------------------------------------------------------------------------
 // list
@@ -87,8 +93,7 @@ export type PatientRow = {
 export async function listPatients(params: z.infer<typeof listSchema> = {}) {
   const parsed = listSchema.safeParse(params);
   if (!parsed.success) return fail("VALIDATION", "Parametri invalizi.");
-  const ctx = await requirePatientAccess();
-  if (!ctx) return FORBIDDEN;
+  const ctx = await requireMember();
 
   const { q } = parsed.data;
   const pageSize = parsed.data.pageSize ?? PATIENTS_PAGE_SIZE;
@@ -198,8 +203,11 @@ export async function getPatient(params: { id: string }) {
   if (!z.uuid().safeParse(params.id).success) {
     return fail("VALIDATION", "Identificator invalid.");
   }
-  const ctx = await requirePatientAccess();
-  if (!ctx) return FORBIDDEN;
+  const ctx = await requireMember();
+  // Consents and the consultation timeline are part of the clinical side:
+  // a member without a clinical role (Recepția, an admin without a role)
+  // gets the identity only.
+  const clinical = canClinical(ctx);
 
   const data = await runWithAuditedPracticeContext(
     ctx,
@@ -227,11 +235,13 @@ export async function getPatient(params: { id: string }) {
       }[];
       if (patients.length === 0) return null;
 
-      const consents = (await tx.execute(sql`
-        select id, kind, granted_at, revoked_at, method, form_template_version_id
-        from tier2.consents where patient_id = ${params.id}
-        order by granted_at desc
-      `)) as unknown as {
+      const consents = (clinical
+        ? await tx.execute(sql`
+            select id, kind, granted_at, revoked_at, method, form_template_version_id
+            from tier2.consents where patient_id = ${params.id}
+            order by granted_at desc
+          `)
+        : []) as unknown as {
         id: string;
         kind: ConsentKind;
         granted_at: string;
@@ -240,12 +250,14 @@ export async function getPatient(params: { id: string }) {
         form_template_version_id: string | null;
       }[];
 
-      const visits = (await tx.execute(sql`
-        select id, physician_id, status, started_at, ended_at, created_at
-        from tier2.visits where patient_id = ${params.id}
-        order by created_at desc
-        limit 100
-      `)) as unknown as {
+      const visits = (clinical
+        ? await tx.execute(sql`
+            select id, physician_id, status, started_at, ended_at, created_at
+            from tier2.visits where patient_id = ${params.id}
+            order by created_at desc
+            limit 100
+          `)
+        : []) as unknown as {
         id: string;
         physician_id: string;
         status: string;

@@ -1,8 +1,9 @@
 import type { AllergyForPrescribing } from "@/features/patients/server/allergies";
-import { insuredCategoryLabel } from "@/features/forms/cnas-insured-categories";
 import type { MedicalRecord } from "@/features/patients/server/medical-record";
 import type { PreVisitBrief } from "@/features/scribe/server/brief";
 import { formatAppTime } from "@/lib/datetime";
+import { IdentityInsuranceSection } from "./IdentityPanels";
+import { day, None, SectionTitle } from "./record-ui";
 
 // Fișa medicală + Tratamente panels for the patient record. Both read the
 // SAME source as the pre-visit brief — the physician's own CONFIRMED notes —
@@ -17,12 +18,6 @@ function EmptyState({ children }: { children: React.ReactNode }) {
   );
 }
 
-const SEX_LABEL: Record<string, string> = {
-  M: "Masculin",
-  F: "Feminin",
-  unspecified: "Nespecificat",
-};
-const ID_DOC_LABEL: Record<string, string> = { CI: "CI", passport: "Pașaport", other: "Alt act" };
 const ALLERGEN_TYPE_LABEL: Record<string, string> = {
   medication: "medicament",
   substance: "substanță",
@@ -46,23 +41,8 @@ const HISTORY_SECTIONS = [
   { key: "immunisation", label: "Imunizări" },
 ] as const;
 
-const day = (d: string | null) => (d ? formatAppTime(d, "d MMM yyyy") : null);
 
-function SectionTitle({ children }: { children: React.ReactNode }) {
-  return (
-    <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
-      {children}
-    </h2>
-  );
-}
 
-function None({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="border border-dashed border-border-muted p-4 font-mono text-xs uppercase tracking-[0.04em] text-faint">
-      {children}
-    </p>
-  );
-}
 
 // A past entry under a current list: lighter, and never mixed into it.
 function PastList({ title, children }: { title: string; children: React.ReactNode }) {
@@ -74,14 +54,6 @@ function PastList({ title, children }: { title: string; children: React.ReactNod
   );
 }
 
-function Datum({ label, value }: { label: string; value: string | null }) {
-  return (
-    <div className="min-w-0">
-      <dt className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">{label}</dt>
-      <dd className="font-mono text-sm text-foreground">{value ?? "—"}</dd>
-    </div>
-  );
-}
 
 // The cumulative record — identity, insurance, allergies, anamnesis, current
 // medication, supplements — above the visit-by-visit diagnoses. History and
@@ -94,49 +66,9 @@ export function CumulativeRecordPanel({
   record: MedicalRecord;
   allergies: AllergyForPrescribing[];
 }) {
-  const { identity, insurance } = record;
-  const idDoc =
-    identity.idDocNumber &&
-    `${ID_DOC_LABEL[identity.idDocType ?? ""] ?? identity.idDocType ?? ""} ${identity.idDocNumber}`.trim();
-  const validity =
-    insurance && (insurance.validFrom || insurance.validTo)
-      ? `${day(insurance.validFrom) ?? "—"} – ${day(insurance.validTo) ?? "prezent"}`
-      : null;
-
   return (
     <div className="grid gap-6">
-      <section className="grid gap-2">
-        <SectionTitle>Date de identificare și asigurare</SectionTitle>
-        <dl className="grid grid-cols-2 gap-x-8 gap-y-3 border border-border-muted bg-card p-4 md:grid-cols-4">
-          <Datum label="Sex" value={identity.sex ? (SEX_LABEL[identity.sex] ?? identity.sex) : null} />
-          <Datum label="Cetățenie" value={identity.citizenship} />
-          <Datum label="Act de identitate" value={idDoc || null} />
-          <Datum label="Cod intern" value={identity.internalCode} />
-          <div className="col-span-2 min-w-0">
-            <Datum label="Adresă" value={identity.address} />
-          </div>
-          <Datum label="Medic de familie" value={identity.familyDoctor} />
-          <Datum label="În evidență din" value={day(identity.firstSeenAt)} />
-          <Datum
-            label="Asigurat"
-            value={insurance ? (insurance.insured ? "Da" : "Nu") : null}
-          />
-          <Datum label="Casa de asigurări" value={insurance?.houseCode ?? null} />
-          <Datum label="Categorie" value={insuredCategoryLabel(insurance?.category)} />
-          <Datum label="Scutire" value={insurance?.exemptionBasis ?? null} />
-          <Datum label="Valabilitate" value={validity} />
-          <div className="col-span-2 min-w-0 md:col-span-3">
-            <Datum
-              label="Verificat"
-              value={
-                insurance?.verifiedAt
-                  ? `${day(insurance.verifiedAt)}${insurance.verifiedSource ? ` · ${insurance.verifiedSource}` : ""}`
-                  : null
-              }
-            />
-          </div>
-        </dl>
-      </section>
+      <IdentityInsuranceSection identity={record.identity} insurance={record.insurance} />
 
       <section className="grid gap-2">
         <SectionTitle>Alergii ({allergies.length})</SectionTitle>

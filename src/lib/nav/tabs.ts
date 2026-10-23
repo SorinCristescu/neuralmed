@@ -23,9 +23,11 @@ export const PROFILE_TABS = {
 // the end, so opening a record lands on what a clinician actually came for.
 export const PATIENT_TABS = {
   fisa: "Fișa medicală",
+  identitate: "Identitate",
   analize: "Analize",
   tratamente: "Tratamente",
   vizite: "Istoric vizite",
+  programari: "Programări",
   documente: "Documente",
   consimtaminte: "Formulare și consimțăminte",
 } as const;

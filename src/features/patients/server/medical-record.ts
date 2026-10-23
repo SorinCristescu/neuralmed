@@ -158,6 +158,118 @@ const toSupplement = (s: {
 
 const iso = (v: string | Date | null) => (v === null ? null : new Date(v).toISOString());
 
+/**
+ * Datele de identitate and the latest insurance status: the part of the
+ * record reception may see (spec #1, D19). Shared with the clinical record so
+ * both always read the same columns.
+ */
+async function readIdentityAndInsurance(
+  tx: Parameters<Parameters<typeof runWithAuditedPracticeContext>[2]>[0],
+  practiceId: string,
+  patientId: string,
+): Promise<Pick<MedicalRecord, "identity" | "insurance">> {
+  const [identity] = (await tx.execute(sql`
+    select p.sex, p.citizenship, p.id_doc_type, p.id_doc_number,
+           p.address_line, p.address_city, p.address_county, p.address_postcode,
+           pp.family_doctor, pp.internal_code, pp.first_seen_at, pp.last_seen_at
+    from tier2.patients p
+    left join tier2.practice_patient pp
+      on pp.patient_id = p.id and pp.practice_id = ${practiceId}
+    where p.id = ${patientId}
+  `)) as unknown as {
+    sex: string | null;
+    citizenship: string | null;
+    id_doc_type: string | null;
+    id_doc_number: string | null;
+    address_line: string | null;
+    address_city: string | null;
+    address_county: string | null;
+    address_postcode: string | null;
+    family_doctor: string | null;
+    internal_code: string | null;
+    first_seen_at: string | Date | null;
+    last_seen_at: string | Date | null;
+  }[];
+
+  // Latest recorded status — insurance is a point-in-time fact, and the
+  // newest verification is the one that applies to today's consultation.
+  const [insurance] = (await tx.execute(sql`
+    select insured, house_code, category, exemption_basis,
+           valid_from::text as valid_from, valid_to::text as valid_to,
+           verified_at, verified_source
+    from tier2.patient_insurance
+    where patient_id = ${patientId} and practice_id = ${practiceId}
+    order by recorded_at desc
+    limit 1
+  `)) as unknown as {
+    insured: boolean;
+    house_code: string | null;
+    category: string | null;
+    exemption_basis: string | null;
+    valid_from: string | null;
+    valid_to: string | null;
+    verified_at: string | Date | null;
+    verified_source: string | null;
+  }[];
+
+  const address = identity
+    ? [
+        identity.address_line,
+        identity.address_city,
+        identity.address_county !== identity.address_city ? identity.address_county : null,
+        identity.address_postcode,
+      ]
+        .filter(Boolean)
+        .join(", ") || null
+    : null;
+
+  return {
+    identity: {
+      sex: identity?.sex ?? null,
+      citizenship: identity?.citizenship ?? null,
+      idDocType: identity?.id_doc_type ?? null,
+      idDocNumber: identity?.id_doc_number ?? null,
+      address,
+      familyDoctor: identity?.family_doctor ?? null,
+      internalCode: identity?.internal_code ?? null,
+      firstSeenAt: iso(identity?.first_seen_at ?? null),
+      lastSeenAt: iso(identity?.last_seen_at ?? null),
+    },
+    insurance: insurance
+      ? {
+          insured: insurance.insured,
+          houseCode: insurance.house_code,
+          category: insurance.category,
+          exemptionBasis: insurance.exemption_basis,
+          validFrom: insurance.valid_from,
+          validTo: insurance.valid_to,
+          verifiedAt: iso(insurance.verified_at),
+          verifiedSource: insurance.verified_source,
+        }
+      : null,
+  };
+}
+
+/**
+ * Datele de identitate for any member (Recepția included): no anamnesis, no
+ * medication, no allergies, and no exemption basis — the reason for a
+ * health-insurance exemption can name a chronic illness.
+ */
+export async function getPatientIdentityForContext(
+  ctx: PracticeContext,
+  patientId: string,
+): Promise<Pick<MedicalRecord, "identity" | "insurance">> {
+  const read = await runWithAuditedPracticeContext(
+    ctx,
+    { action: "patient.read", resourceTable: "tier2.patients", patientId },
+    (tx) => readIdentityAndInsurance(tx, ctx.practiceId, patientId),
+  );
+  return {
+    identity: read.identity,
+    insurance: read.insurance ? { ...read.insurance, exemptionBasis: null } : null,
+  };
+}
+
 export async function getMedicalRecordForContext(
   ctx: PracticeContext,
   patientId: string,
@@ -170,49 +282,7 @@ export async function getMedicalRecordForContext(
       patientId,
     },
     async (tx) => {
-      const [identity] = (await tx.execute(sql`
-        select p.sex, p.citizenship, p.id_doc_type, p.id_doc_number,
-               p.address_line, p.address_city, p.address_county, p.address_postcode,
-               pp.family_doctor, pp.internal_code, pp.first_seen_at, pp.last_seen_at
-        from tier2.patients p
-        left join tier2.practice_patient pp
-          on pp.patient_id = p.id and pp.practice_id = ${ctx.practiceId}
-        where p.id = ${patientId}
-      `)) as unknown as {
-        sex: string | null;
-        citizenship: string | null;
-        id_doc_type: string | null;
-        id_doc_number: string | null;
-        address_line: string | null;
-        address_city: string | null;
-        address_county: string | null;
-        address_postcode: string | null;
-        family_doctor: string | null;
-        internal_code: string | null;
-        first_seen_at: string | Date | null;
-        last_seen_at: string | Date | null;
-      }[];
-
-      // Latest recorded status — insurance is a point-in-time fact, and the
-      // newest verification is the one that applies to today's consultation.
-      const [insurance] = (await tx.execute(sql`
-        select insured, house_code, category, exemption_basis,
-               valid_from::text as valid_from, valid_to::text as valid_to,
-               verified_at, verified_source
-        from tier2.patient_insurance
-        where patient_id = ${patientId} and practice_id = ${ctx.practiceId}
-        order by recorded_at desc
-        limit 1
-      `)) as unknown as {
-        insured: boolean;
-        house_code: string | null;
-        category: string | null;
-        exemption_basis: string | null;
-        valid_from: string | null;
-        valid_to: string | null;
-        verified_at: string | Date | null;
-        verified_source: string | null;
-      }[];
+      const { identity, insurance } = await readIdentityAndInsurance(tx, ctx.practiceId, patientId);
 
       const history = (await tx.execute(sql`
         select id, category, description, icd10_code, status,
@@ -282,41 +352,9 @@ export async function getMedicalRecordForContext(
         deactivated_at: string | Date;
       }[];
 
-      const address = identity
-        ? [
-            identity.address_line,
-            identity.address_city,
-            identity.address_county !== identity.address_city ? identity.address_county : null,
-            identity.address_postcode,
-          ]
-            .filter(Boolean)
-            .join(", ") || null
-        : null;
-
       return {
-        identity: {
-          sex: identity?.sex ?? null,
-          citizenship: identity?.citizenship ?? null,
-          idDocType: identity?.id_doc_type ?? null,
-          idDocNumber: identity?.id_doc_number ?? null,
-          address,
-          familyDoctor: identity?.family_doctor ?? null,
-          internalCode: identity?.internal_code ?? null,
-          firstSeenAt: iso(identity?.first_seen_at ?? null),
-          lastSeenAt: iso(identity?.last_seen_at ?? null),
-        },
-        insurance: insurance
-          ? {
-              insured: insurance.insured,
-              houseCode: insurance.house_code,
-              category: insurance.category,
-              exemptionBasis: insurance.exemption_basis,
-              validFrom: insurance.valid_from,
-              validTo: insurance.valid_to,
-              verifiedAt: iso(insurance.verified_at),
-              verifiedSource: insurance.verified_source,
-            }
-          : null,
+        identity,
+        insurance,
         history: history.filter((h) => h.status === "active").map(toHistory),
         resolvedHistory: history.filter((h) => h.status === "resolved").map(toHistory),
         medication: medication.filter((m) => m.status === "active").map(toMedication),

@@ -5,9 +5,9 @@ import { getPracticeContext } from "@/lib/auth/context";
 
 export const metadata = { title: "Pacienți" };
 
-// Patients list (TASK-032). Physicians and assistants (FR-007 consent flow
-// is explicitly both); admins have no clinical surface. RLS additionally
-// scopes rows to patients linked to this practice.
+// Patients list (TASK-032). Every member of the cabinet sees it (spec #1,
+// D18); creating a patient stays with the clinical roles until ticket #8.
+// RLS additionally scopes rows to patients linked to this practice.
 export default async function PatientsPage({
   searchParams,
 }: {
@@ -17,16 +17,6 @@ export default async function PatientsPage({
     searchParams,
     getPracticeContext(),
   ]);
-
-  if (!canClinical(ctx)) {
-    return (
-      <main className="flex flex-1 flex-col items-center justify-center p-8">
-        <p className="font-mono text-sm uppercase tracking-[0.04em] text-muted-foreground">
-          Rolul de administrator nu are acces la datele pacienților.
-        </p>
-      </main>
-    );
-  }
 
   // A page number outside 1..∞ (hand-edited URL) falls back to the first page
   // rather than erroring — the list is a browse surface, not a form.
@@ -48,6 +38,7 @@ export default async function PatientsPage({
           page={result.data.page}
           pageSize={result.data.pageSize}
           total={result.data.total}
+          canCreate={canClinical(ctx)}
         />
       </div>
     </main>

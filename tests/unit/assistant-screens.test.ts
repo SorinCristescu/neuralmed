@@ -61,7 +61,11 @@ describe("resolveScreen", () => {
     expect(resolveScreen(doctor, "appointments", { date: "mâine" }).ok).toBe(false);
     expect(resolveScreen(doctor, "documentatie", { slug: "../../api/x" }).ok).toBe(false);
     expect(resolveScreen(doctor, "account", { tab: "membri" }).ok).toBe(false); // Organizație is the admin's
-    expect(resolveScreen(reception, "patient", { patientId: PATIENT }).ok).toBe(false);
+    expect(resolveScreen(reception, "reports", {}).ok).toBe(false);
+  });
+
+  it("opens a patient record for reception too (identity only; spec #1, D18)", () => {
+    expect(resolveScreen(reception, "patient", { patientId: PATIENT }).ok).toBe(true);
   });
 
   it("explains a refusal in Romanian for the model", () => {

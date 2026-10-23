@@ -6,6 +6,7 @@ import { and, asc, eq } from "drizzle-orm";
 
 import { AllergyBanner } from "@/components/features/patients/AllergyBanner";
 import { ConsentsCard } from "@/components/features/patients/ConsentDialog";
+import { IdentityInsuranceSection, PatientAppointmentsPanel } from "@/components/features/patients/IdentityPanels";
 import { PatientFormsCard } from "@/components/features/patients/PatientFormsCard";
 import { patientFormsForContext } from "@/features/onboarding/server/patient-forms";
 import { listAllergiesForPrescribing } from "@/features/patients/server/allergies";
@@ -14,7 +15,10 @@ import {
   MedicalRecordPanel,
   TreatmentsPanel,
 } from "@/components/features/patients/ClinicalPanels";
-import { getMedicalRecordForContext } from "@/features/patients/server/medical-record";
+import {
+  getMedicalRecordForContext,
+  getPatientIdentityForContext,
+} from "@/features/patients/server/medical-record";
 import { IssueDocumentDialog } from "@/components/features/documents/LazyIssueDocumentDialog";
 import { NMButton } from "@/components/nm/button";
 import { IssuedDocumentsPanel } from "@/components/features/documents/IssuedDocumentsPanel";
@@ -34,7 +38,10 @@ import {
 } from "@/features/patients/server/declarations-review";
 import { getForeignSummaries } from "@/features/portability/server/actions";
 import { StartVisitButton } from "@/components/features/scribe/StartVisitButton";
-import { listCalendarDataForContext } from "@/features/schedule/server/appointments";
+import {
+  listCalendarDataForContext,
+  listPatientAppointmentsForContext,
+} from "@/features/schedule/server/appointments";
 import { getPreVisitBrief } from "@/features/scribe/server/actions";
 import {
   getPatient,
@@ -87,11 +94,15 @@ export default async function PatientPage({
     searchParams,
     getPracticeContext(),
   ]);
-  if (!canClinical(ctx)) notFound();
+  // Every member opens the record (spec #1, D18–D19). Recepția and an admin
+  // without a clinical role get Datele de identitate, Programările and the
+  // forms' status; every clinical read below stays behind clinicalView or
+  // isPhysicianView, and each one is gated again on the server.
+  const clinicalView = canClinical(ctx);
 
   const [result, templatesResult] = await Promise.all([
     getPatient({ id }),
-    listPublishedConsentTemplates(),
+    clinicalView ? listPublishedConsentTemplates() : Promise.resolve(null),
   ]);
   if (!result.ok) {
     // Unknown/unlinked patient → 404; anything else surfaces to error.tsx.
@@ -101,7 +112,7 @@ export default async function PatientPage({
     throw new Error(result.error.message);
   }
   const { patient, consents, visits } = result.data;
-  const templates = templatesResult.ok ? templatesResult.data.templates : [];
+  const templates = templatesResult?.ok ? templatesResult.data.templates : [];
 
   const isPhysicianView = isPhysician(ctx);
   // Best-effort — the record page must render even if the lab read fails.
@@ -185,13 +196,27 @@ export default async function PatientPage({
   const consentsPanel = (
     <div className="grid gap-8">
       <PatientFormsCard patientId={patient.id} rows={formRows} />
-      <ConsentsCard
-        patientId={patient.id}
-        consents={consents}
-        templates={templates}
-      />
+      {clinicalView && (
+        <ConsentsCard
+          patientId={patient.id}
+          consents={consents}
+          templates={templates}
+        />
+      )}
     </div>
   );
+
+  // Datele de identitate: inside Fișa medicală for a physician; a tab of
+  // their own for everyone else, without the exemption basis.
+  // Best-effort like the other reads: a failure drops the tab, never the page.
+  const identityRead = isPhysicianView
+    ? null
+    : await getPatientIdentityForContext(ctx, patient.id).catch(() => null);
+  const identityPanel = identityRead ? <IdentityInsuranceSection {...identityRead} /> : null;
+  const patientAppointments = await listPatientAppointmentsForContext(ctx, patient.id).catch(() => null);
+  const appointmentsPanel = patientAppointments ? (
+    <PatientAppointmentsPanel appointments={patientAppointments} />
+  ) : null;
 
   // Lab results (W2 + TASK-094): physician-only clinical content. A physician
   // whose lab read failed still gets the tab, with the panel's own empty
@@ -322,7 +347,7 @@ export default async function PatientPage({
       ? await listDocumentOptionsForContext(ctx).catch(() => null)
       : null;
 
-  const visitsPanel = selectedVisit ? (
+  const visitsPanel = !clinicalView ? null : selectedVisit ? (
     <div className="grid gap-6">
       <AllergyBanner allergies={allergies} />
       {/* Issuing sits ABOVE the visit surface, beside the allergy banner:
@@ -478,6 +503,8 @@ export default async function PatientPage({
             ) : null
           }
           consents={consentsPanel}
+          identity={identityPanel}
+          appointments={appointmentsPanel}
           record={recordPanel}
           treatments={treatmentsPanel}
           labs={labsPanel}
