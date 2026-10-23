@@ -4,13 +4,16 @@ import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { appointments, members, visitTypes } from "@/lib/db/tier1/schema";
-import { upsertUserAccountForPatient } from "@/features/accounts/server/user-accounts";
 import { assignForAppointment } from "@/features/onboarding/server/assign";
 import { moveFormsDue, revokeFormsForCancelled } from "@/features/onboarding/server/appointment-forms";
 import { listSlots, type Slot } from "@/features/schedule/server/slots";
-import { pickPatientRecord } from "@/features/schedule/patientMatch";
-import { phoneVariants, toE164 } from "@/lib/phone";
-import { splitPatientName } from "@/lib/patient-name";
+import {
+  INVALID_PHONE,
+  registerPatient,
+  type NewPerson,
+  type PatientCandidate,
+} from "@/features/patients/server/matching";
+import { toE164 } from "@/lib/phone";
 
 // Appointment CRUD (TASK-047, PRD § API — schedule.*). Appointments are
 // tier1 (non-PHI) with an OPAQUE patient_ref; the ONLY tier2 touches here are
@@ -67,11 +70,15 @@ export type CancelledAppointment = {
 export type ScheduleFailure = {
   ok: false;
   error: {
-    code: "VALIDATION" | "CONFLICT" | "GONE" | "FORBIDDEN";
+    code: "VALIDATION" | "CONFLICT" | "GONE" | "FORBIDDEN" | "CONFIRM_PATIENT";
     message: string;
     // On a double-booking CONFLICT: the next free slots for that physician,
     // so the UI's conflict toast can propose alternatives (TASK-048).
     alternatives?: Slot[];
+    // CONFIRM_PATIENT (spec #1, D2/D4): the phone belongs to someone else, or
+    // several records carry the name; the person booking chooses.
+    candidates?: PatientCandidate[];
+    reason?: "same-phone" | "ambiguous";
   };
 };
 
@@ -311,48 +318,53 @@ export async function listProviders(params: {
 
 // ── Booking ─────────────────────────────────────────────────────────────────
 
-const INVALID_PHONE =
-  "Număr de telefon invalid. Un număr din străinătate se scrie cu prefixul țării (ex.: +49…).";
-
-// Resolve a patient by phone within the practice-visible set, creating a
-// tier2 stub for an unknown number (PRD: booking from an unknown phone).
-/** Who a receptionist booking is for, beyond the name. */
-export type BookingPatient = {
-  name: string;
-  phone: string;
-  verifiedPatientId?: string;
-  /**
-   * Receptionist bookings: the record on this phone must also carry the
-   * confirmed NAME, else a new record is made (patientMatch.ts). Staff
-   * bookings leave it unset and keep matching by phone.
-   */
-  matchName?: boolean;
-  /** Booked by someone else (a parent, a son): a new record gets these. */
-  dependent?: {
-    dateOfBirth?: string;
-    guardian?: { name: string | null; relation: string; phone: string } | null;
-  };
+/** Booked by someone else (a parent, a son): a new record gets these. */
+export type BookingDependent = {
+  dateOfBirth?: string;
+  guardian?: NewPerson["guardian"];
 };
+
+/**
+ * Who a booking is for: a patient chosen in the calendar, or a person to find
+ * or register by Potrivirea pacientului (features/patients/server/matching).
+ */
+export type BookingPatient =
+  | { patientId: string }
+  | (NewPerson & {
+      /**
+       * Reception AI, a returning patient verified on a NEW number (reception
+       * spec §3.2): the record to link, checked server-side at stage time.
+       */
+      verifiedPatientId?: string;
+      /** "ask" when a person is booking and can choose; "create" for the AI. */
+      whenUnsure?: "ask" | "create";
+      /** The person booking said: a new patient on the same number. */
+      confirmedNew?: boolean;
+    });
 
 async function resolvePatient(
   ctx: PracticeContext,
   patient: BookingPatient,
 ): Promise<{ id: string } | ScheduleFailure> {
-  const name = patient.name.trim();
-  if (!name) return failure("VALIDATION", "Numele pacientului este obligatoriu.");
-  // Store + lock the one E.164 spelling (lib/phone); look up under every
-  // spelling older records may hold, so "07…" and "+407…" are one patient.
-  const phone = toE164(patient.phone);
-  if (!phone) return failure("VALIDATION", INVALID_PHONE);
-  const variants = phoneVariants(phone);
+  if ("patientId" in patient) {
+    // Chosen from the cabinet's own list; RLS hides any other cabinet's.
+    const [row] = await runWithAuditedPracticeContext(
+      ctx,
+      { action: "patient.read", resourceTable: "tier2.patients", patientId: patient.patientId },
+      async (tx) =>
+        (await tx.execute(sql`
+          select id from tier2.patients where id = ${patient.patientId}
+        `)) as unknown as { id: string }[],
+    );
+    return row ? { id: row.id } : failure("GONE", "Pacientul nu a fost găsit.");
+  }
 
-  // Returning patient verified on a NEW number (reception spec §3.2): the
-  // verification (old number + name + birth year) happened server-side at
-  // stage time — here we only link: point the record at the number the
-  // patient is actually reachable on. phone_hash is generated from phone, so
-  // the lookup hash follows automatically. The stored NAME is never touched:
-  // a verified record outranks a spoken name.
   if (patient.verifiedPatientId) {
+    // The verification (old number + name + birth year) happened at stage
+    // time — here we only link: point the record at the number the patient
+    // is reachable on. (#13 turns this into a Propunere de modificare.)
+    const phone = toE164(patient.phone);
+    if (!phone) return failure("VALIDATION", INVALID_PHONE);
     const linked = await runWithAuditedPracticeContext(
       ctx,
       {
@@ -374,116 +386,29 @@ async function resolvePatient(
     return { id: linked[0].id };
   }
 
-  // Lookup + create-if-missing in ONE audited transaction. phone is a shared
-  // contact key (a family shares a number), not an identity, so there is no
-  // unique constraint to lean on — instead a xact-scoped advisory lock keyed
-  // on (practice, phone) serializes concurrent bookings of the same unknown
-  // number: the loser blocks until the winner commits, then its re-check
-  // SELECT (READ COMMITTED → fresh snapshot) sees the winner's row and
-  // returns it instead of inserting a duplicate stub. The lock must share the
-  // transaction with the insert; a xact lock released at tx-commit gives no
-  // protection across two separate transactions.
-  const id = crypto.randomUUID();
-  const resolved = await runWithAuditedPracticeContext(
-    ctx,
-    { action: "patient.write", resourceTable: "tier2.patients", patientId: id },
-    async (tx) => {
-      await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtext(${`${ctx.practiceId}:${phone}`}))`,
-      );
-      const found = (await tx.execute(sql`
-        select id, full_name, clerk_user_id, cnp, date_of_birth
-        from tier2.patients
-        where phone in (${sql.join(variants.map((v) => sql`${v}`), sql`, `)})
-        order by created_at
-      `)) as unknown as {
-        id: string;
-        full_name: string;
-        clerk_user_id: string | null;
-        cnp: string | null;
-        date_of_birth: string | null;
-      }[];
-      const dob = patient.dependent?.dateOfBirth ?? null;
-      if (patient.matchName) {
-        // Receptionist booking: the named person, or a new record — never
-        // someone else's record and never a rename.
-        const match = pickPatientRecord(found, name, dob);
-        if (match) {
-          if (dob) {
-            await tx.execute(sql`
-              update tier2.patients set date_of_birth = ${dob}::date
-              where id = ${match} and date_of_birth is null
-            `);
-          }
-          return { id: match, created: false };
-        }
-      } else if (found.length > 0) {
-        const existing = found[0];
-        // A phone matches a record whose name differs from the one the
-        // patient just CONFIRMED. Two cases, deliberately different:
-        //   * bare unclaimed stub (no account, no CNP, no birth date) — its
-        //     name was itself only an earlier booking artifact, so the
-        //     freshly confirmed name is strictly better evidence. Update.
-        //     (Live 2026-07-28: a week-old stub named "John Smith" swallowed
-        //     every later booking from that phone, silently overriding the
-        //     read-back the patient agreed to.)
-        //   * claimed or clinical record — a registered identity outranks a
-        //     spoken name (a family member calling from a shared phone must
-        //     not rename the record holder). Keep the stored name.
-        const bareStub =
-          !existing.clerk_user_id && !existing.cnp && !existing.date_of_birth;
-        const differs =
-          existing.full_name.trim().toLowerCase() !== name.toLowerCase();
-        if (bareStub && differs) {
-          // Set the PARTS, not full_name: the 0053 trigger fires on those and
-          // rewrites full_name, so a rename can't leave the split fields
-          // pointing at the previous booking's name.
-          const renamed = splitPatientName(name);
-          await tx.execute(sql`
-            update tier2.patients
-            set first_name = ${renamed.firstName}, family_name = ${renamed.familyName}
-            where id = ${existing.id}
-          `);
-        }
-        return { id: existing.id, created: false };
-      }
-      // App-generated id, NO RETURNING: with FORCE RLS, INSERT ... RETURNING
-      // evaluates the SELECT policy, and patient_visible() cannot see the row
-      // being inserted inside the same statement's snapshot — it would refuse.
-      // A spoken name is often a single token ("Ion") — family_name stays
-      // NULL for those, which is why the 0053 parts are nullable. Staff
-      // completes the stub from the patient record.
-      const parts = splitPatientName(name);
-      // A minor booked by a parent carries the parent as legal guardian.
-      const guardian = patient.dependent?.guardian ?? null;
-      await tx.execute(sql`
-        insert into tier2.patients
-          (id, first_name, family_name, full_name, phone, created_by_practice_id,
-           date_of_birth, legal_guardian)
-        values (${id}, ${parts.firstName}, ${parts.familyName}, ${name}, ${phone},
-                ${ctx.practiceId}, ${dob}::date,
-                ${guardian ? JSON.stringify(guardian) : null}::jsonb)
-      `);
-      return { id, created: true };
-    },
-  );
-
-  // Mirror the new patient's NON-MEDICAL fields into the tier1 account
-  // directory so the person immediately has a platform-visible account.
-  // Best-effort (tier1, separate connection): must never fail the booking.
-  if (resolved.created) {
-    try {
-      await upsertUserAccountForPatient({
-        patientRef: resolved.id,
-        fullName: name,
-        phone,
-      });
-    } catch (err) {
-      console.error("user_accounts dual-write failed", err);
-    }
+  const result = await registerPatient(ctx, patient, {
+    whenUnsure: patient.whenUnsure ?? "create",
+    confirmedNew: patient.confirmedNew,
+  });
+  switch (result.kind) {
+    case "invalid":
+      return failure("VALIDATION", result.message);
+    case "ask":
+      return {
+        ok: false,
+        error: {
+          code: "CONFIRM_PATIENT",
+          message:
+            result.reason === "same-phone"
+              ? "Pe acest număr există deja alt pacient."
+              : "Mai mulți pacienți au acest nume pe acest număr.",
+          candidates: result.candidates,
+          reason: result.reason,
+        },
+      };
+    default:
+      return { id: result.id };
   }
-
-  return { id: resolved.id };
 }
 
 export async function bookAppointmentForContext(
@@ -494,6 +419,8 @@ export async function bookAppointmentForContext(
     startsAt: Date | string;
     patient: BookingPatient;
     channel: AppointmentChannel;
+    /** «Trimite formularele»: off, the forms are assigned but no invitation goes out. */
+    sendForms?: boolean;
   },
 ): Promise<{ ok: true; appointmentId: string } | ScheduleFailure> {
   const startsAt = new Date(params.startsAt);
@@ -572,7 +499,8 @@ export async function bookAppointmentForContext(
       practiceId: ctx.practiceId,
       appointmentId: row.id,
       patientId: resolved.id,
-      contact: { phone: toE164(params.patient.phone) },
+      contact: "phone" in params.patient ? { phone: toE164(params.patient.phone) } : undefined,
+      invite: params.sendForms ?? true,
     }).catch((err: unknown) => {
       console.error(
         `[schedule] form assignment failed for appointment ${row.id}:`,

@@ -76,14 +76,14 @@ describe("calendar actions by role", () => {
   it("refuses every calendar action for a member with no role and no admin right", async () => {
     as("physician", false, "physician");
     const startsAt = day(3);
-    const booked = await bookAppointment({ visitTypeId, physicianId, startsAt, patient: { name: "Ana Rol", phone: phone() } });
+    const booked = await bookAppointment({ visitTypeId, physicianId, startsAt, patient: { firstName: "Ana", familyName: "Rol", phone: phone() } });
     expect(booked.ok).toBe(true);
     const appointmentId = booked.ok ? booked.appointmentId : "";
 
     as("noRole", false, "none");
     const results = [
       await getCalendarData({ from: day(0), to: day(10) }),
-      await bookAppointment({ visitTypeId, physicianId, startsAt: day(4), patient: { name: "Ion Rol", phone: phone() } }),
+      await bookAppointment({ visitTypeId, physicianId, startsAt: day(4), patient: { firstName: "Ion", familyName: "Rol", phone: phone() } }),
       await rescheduleAppointment({ appointmentId, startsAt: day(5) }),
       await confirmAppointment({ appointmentId }),
       await cancelAppointment({ appointmentId }),
@@ -112,7 +112,7 @@ describe("calendar actions by role", () => {
         visitTypeId,
         physicianId,
         startsAt: day(offset),
-        patient: { name: `Pacient ${role}`, phone: phone() },
+        patient: { firstName: "Pacient", familyName: role, phone: phone() },
       });
       expect(booked.ok, role).toBe(true);
     }
@@ -121,7 +121,7 @@ describe("calendar actions by role", () => {
   it("lets an admin without a clinical role read, book, move, confirm and cancel", async () => {
     as("pureAdmin", true, "none");
     expect((await getCalendarData({ from: day(0), to: day(20) })).ok).toBe(true);
-    const booked = await bookAppointment({ visitTypeId, physicianId, startsAt: day(6), patient: { name: "Dana Admin", phone: phone() } });
+    const booked = await bookAppointment({ visitTypeId, physicianId, startsAt: day(6), patient: { firstName: "Dana", familyName: "Admin", phone: phone() } });
     expect(booked.ok).toBe(true);
     const appointmentId = booked.ok ? booked.appointmentId : "";
     expect((await rescheduleAppointment({ appointmentId, startsAt: day(7) })).ok).toBe(true);

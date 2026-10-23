@@ -28,7 +28,7 @@ import { createSystemTask } from "@/features/tasks/server/tasks";
 import { trackServer } from "@/lib/analytics-server";
 import { listProviders } from "@/features/schedule/server/appointments";
 import { phoneVariants, toE164 } from "@/lib/phone";
-import { sameFullName } from "@/features/schedule/patientMatch";
+import { sameFullName } from "@/features/patients/match";
 import { listSlots } from "@/features/schedule/server/slots";
 import { systemPracticeContext } from "@/lib/auth/context";
 import { runClaude } from "@/lib/ai/client";
@@ -66,8 +66,8 @@ import {
 import { formStepBlock } from "@/features/reception/formStep";
 import { calendarBlock } from "@/features/reception/calendarBlock";
 import { replyProblem } from "@/features/reception/replyGuards";
-import { isMinorOn } from "@/features/schedule/patientMatch";
-import type { BookingPatient } from "@/features/schedule/server/appointments";
+import { isMinorOn } from "@/features/patients/match";
+import type { BookingDependent } from "@/features/schedule/server/appointments";
 import { finishFormStep, openFormStep } from "@/features/reception/server/formStep";
 
 // WhatsApp reception agent (TASK-051, FR-016/US-011a): Claude tool-use over
@@ -663,7 +663,7 @@ export function dependentFor(
   details: ProxyDetails | null | undefined,
   stagedId: string,
   callerPhone: string,
-): BookingPatient["dependent"] | undefined {
+): BookingDependent | undefined {
   if (!details || details.stagedId !== stagedId) return undefined;
   const minor = isMinorOn(details.dateOfBirth ?? null);
   return {
