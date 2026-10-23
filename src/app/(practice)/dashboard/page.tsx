@@ -55,9 +55,10 @@ export default async function DashboardPage() {
   const dayStart = fromAppTime(`${wallToday}T00:00:00`);
   const dayEnd = fromAppTime(`${wallToday}T23:59:59.999`);
 
-  // Azi is the signed-in clinician's OWN day: the draft queue is already
-  // scoped to their visits (physician_id = memberId) and appointments are
-  // narrowed to match. Team tasks live in the notifications centre.
+  // A physician's Azi is their OWN day: the draft queue is scoped to their
+  // visits (physician_id = memberId) and appointments are narrowed to match.
+  // The front desk's is the whole cabinet's. Team tasks live in the
+  // notifications centre.
   const [queue, feedbackMilestone, calendar] = await Promise.all([
     view.drafts ? getReviewQueue() : null,
     // Best-effort — the prompt must never block the home route.
@@ -67,13 +68,13 @@ export default async function DashboardPage() {
     ),
   ]);
 
-  const isPhysician = view.scope === "own";
   // A physician sees only their own list. The front desk keeps the whole
   // day — coordinating every physician's schedule IS their job.
+  const ownDay = view.scope === "own";
   const todaysAppointments =
     calendar && calendar.ok
       ? calendar.appointments
-          .filter((a) => view.scope === "cabinet" || a.physician.id === ctx.memberId)
+          .filter((a) => !ownDay || a.physician.id === ctx.memberId)
           .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
       : [];
 
@@ -123,7 +124,7 @@ export default async function DashboardPage() {
                 <DirectArrivalDialog
                   physicians={calendar.physicians}
                   visitTypes={calendar.visitTypes}
-                  defaultPhysicianId={isPhysician ? ctx.memberId : undefined}
+                  defaultPhysicianId={ownDay ? ctx.memberId : undefined}
                 >
                   <NMButton type="button" size="sm" variant="ghost">
                     <DoorOpen />
@@ -140,7 +141,7 @@ export default async function DashboardPage() {
               <TodayAppointments
                 appointments={todaysAppointments}
                 memberId={ctx.memberId}
-                isPhysician={isPhysician}
+                isPhysician={ownDay}
                 readiness={readiness}
               />
             )}

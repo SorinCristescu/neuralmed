@@ -12,7 +12,7 @@ import { sql } from "drizzle-orm";
 //   1. Sofia Pârvu: one lab value back to draft ("Confirmă valoarea") and her
 //      recording consent revoked (Consimțăminte: "Lipsă" + "Colectează").
 //   2. Adela Roman: her recording consent revoked too.
-//   3. Elena Dobre (assistant) is an administrator, so she has Azi; three of
+//   3. Elena Dobre (assistant) sees Azi as the front desk does; three of
 //      today's appointments owe forms ("Formulare de completat"), computed
 //      by the app's own rule table (features/onboarding/rules.ts).
 //   4. A published "Scrisoare medicală (Anexa 43)" form, adopted from the

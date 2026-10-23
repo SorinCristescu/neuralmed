@@ -46,7 +46,7 @@ const SCREENS = {
     page: "today",
     params: z.object({}),
     build: () => ({ href: "/dashboard", label: "Azi", records: {} }),
-    about: "Azi: programările zilei și schițele de revizuit.",
+    about: "Azi: programările zilei; medicul vede și schițele de revizuit, recepția formularele de completat.",
   }),
   appointments: screen({
     page: "appointments",
