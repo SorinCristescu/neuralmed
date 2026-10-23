@@ -260,12 +260,12 @@ describe("W11 — kiosk hand-over", () => {
   });
 
   it("a minor's consent on the tablet is recorded as the Aparținător's (#40)", async () => {
-    const s = await bookFor("Andrei Kiosk", "+40740222555");
+    const s = await bookFor("Andrei Kiosk", "+40740222601");
     await runWithPracticeContext(ctx, (tx) =>
       tx.execute(sql`
         update tier2.patients
         set date_of_birth = '2016-06-01',
-            legal_guardian = ${JSON.stringify({ name: "Elena Kiosk", relation: "mamă", phone: "+40740222555" })}::jsonb
+            legal_guardian = ${JSON.stringify({ name: "Elena Kiosk", relation: "mamă", phone: "+40740222601" })}::jsonb
         where id = ${s.patientId}
       `),
     );
