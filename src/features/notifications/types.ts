@@ -52,6 +52,11 @@ export const NOTIFICATION_META: Record<
     priority: "high",
     href: "/dashboard",
   },
+  portal_link: {
+    title: "Cont din portal de legat — sunați pacientul",
+    priority: "normal",
+    href: "/notifications",
+  },
   draft_ready: {
     title: "Notă gata de revizuire",
     priority: "normal",
@@ -122,6 +127,7 @@ export const DEFAULT_PREFS: NotificationPrefs = {
   followup_attention: channels(true, true),
   patient_recall: channels(true, false),
   red_flag_response: channels(true, true),
+  portal_link: channels(true, false),
   draft_ready: channels(true, false),
   appointment_upcoming: {
     inApp: true,

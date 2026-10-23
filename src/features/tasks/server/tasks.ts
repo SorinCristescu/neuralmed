@@ -23,7 +23,10 @@ export type TaskSource =
   // W7 (audit I-8): a `red_flag` form field whose answer was marked. Routed
   // exactly like followup_urgent — clinically scoped to the treating
   // physician, durable in-app, optional push. See features/forms/red-flags.ts.
-  | "red_flag_response";
+  | "red_flag_response"
+  // Spec #1, D13: the portal could not tell which record of a family an
+  // account is. Recepția sees it (0108) and calls the person back.
+  | "portal_link";
 
 export type StaffTask = {
   id: string;

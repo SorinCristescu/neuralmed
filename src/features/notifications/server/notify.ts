@@ -27,11 +27,13 @@ const MINIMAL_PAYLOAD: PushPayload = {
 };
 
 // physician task → that physician; assistant task → every assistant + admin
-// of the practice (the audience the role-shaped RLS shows it to).
+// of the practice, plus Recepția for a portal link (the audience the
+// role-shaped RLS shows it to, 0108).
 async function resolveAssignees(input: {
   practiceId: string;
   assigneeRole: "physician" | "assistant";
   physicianId?: string;
+  source?: NotificationType;
 }): Promise<string[]> {
   if (input.assigneeRole === "physician") {
     return input.physicianId ? [input.physicianId] : [];
@@ -42,7 +44,11 @@ async function resolveAssignees(input: {
     .where(
       and(
         eq(members.practiceId, input.practiceId),
-        or(eq(members.role, "assistant"), eq(members.isAdmin, true)),
+        or(
+          eq(members.role, "assistant"),
+          eq(members.isAdmin, true),
+          ...(input.source === "portal_link" ? [eq(members.role, "receptionist")] : []),
+        ),
       ),
     );
   return rows.map((r) => r.id);

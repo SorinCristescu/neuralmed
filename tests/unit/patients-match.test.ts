@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decideMatch, duplicateReason, isMinorOn, sameFullName, samePerson } from "@/features/patients/match";
+import { chooseAccountRecord, decideMatch, duplicateReason, isMinorOn, sameFullName, samePerson } from "@/features/patients/match";
 
 describe("samePerson", () => {
   it("matches the same name despite case, diacritics, order and small STT slips", () => {
@@ -147,5 +147,52 @@ describe("duplicateReason (spec #1, D14: when the system flags a Posibil duplica
     expect(
       duplicateReason({ ...ion, phone: null, dateOfBirth: null }, { fullName: "Ion Popescu", phone: null, dateOfBirth: null }),
     ).toBeNull();
+  });
+});
+
+describe("chooseAccountRecord (spec #1, D13: Legarea contului din portal)", () => {
+  // Unlinked records a verified phone or email reaches, oldest first.
+  const mother = { id: "m", fullName: "Elena Pop", dateOfBirth: "1980-03-02", practiceId: "A" };
+  const child = { id: "c", fullName: "Maria Pop", dateOfBirth: "2014-09-10", practiceId: "A" };
+
+  it("links the one record on the contact without asking", () => {
+    expect(chooseAccountRecord([mother])).toEqual({ kind: "bind", id: "m" });
+  });
+
+  it("the same person at two cabinets: the oldest record, as before (portability links the rest)", () => {
+    expect(chooseAccountRecord([mother, { ...mother, id: "m2", practiceId: "B" }])).toEqual({ kind: "bind", id: "m" });
+  });
+
+  it("asks for the name and birth date when a family shares the contact", () => {
+    expect(chooseAccountRecord([mother, child])).toEqual({ kind: "ask" });
+  });
+
+  it("links only the record the name and birth date fit", () => {
+    expect(chooseAccountRecord([mother, child], { fullName: "Pop Elena", dateOfBirth: "1980-03-02" })).toEqual({
+      kind: "bind",
+      id: "m",
+    });
+    expect(chooseAccountRecord([mother, child], { fullName: "maria pop", dateOfBirth: "2014-09-10" })).toEqual({
+      kind: "bind",
+      id: "c",
+    });
+    // A record without a birth date is recognised by the full name.
+    expect(
+      chooseAccountRecord([{ ...mother, dateOfBirth: null }, child], { fullName: "Elena Pop", dateOfBirth: "1980-03-02" }),
+    ).toEqual({ kind: "bind", id: "m" });
+  });
+
+  it("links nothing when nothing fits, or when two records of one cabinet fit", () => {
+    expect(chooseAccountRecord([mother, child], { fullName: "Elena Pop", dateOfBirth: "1981-03-02" })).toEqual({
+      kind: "none",
+    });
+    expect(chooseAccountRecord([mother, child], { fullName: "Elena", dateOfBirth: "1980-03-02" })).toEqual({
+      kind: "none",
+    });
+    const twin = { ...mother, id: "m3" };
+    expect(chooseAccountRecord([mother, twin, child], { fullName: "Elena Pop", dateOfBirth: "1980-03-02" })).toEqual({
+      kind: "none",
+    });
+    expect(chooseAccountRecord([])).toEqual({ kind: "none" });
   });
 });
