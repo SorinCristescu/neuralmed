@@ -96,6 +96,30 @@ beforeAll(async () => {
   ctx = { practiceId: p.id, memberId: desk.id, isAdmin: false, clinicalRole: "receptionist" };
 });
 
+/** Another physician of the cabinet, free all day: each case books «now». */
+async function freePhysician(name: string) {
+  const [doc] = await db1
+    .insert(members)
+    .values({
+      practiceId: ctx.practiceId,
+      clerkUserId: `user_${randomUUID().slice(0, 12)}`,
+      role: "physician",
+      displayName: name,
+      specialty: "cardiologie",
+    })
+    .returning({ id: members.id });
+  for (let weekday = 0; weekday < 7; weekday++) {
+    await db1.insert(memberAvailability).values({
+      practiceId: ctx.practiceId,
+      memberId: doc.id,
+      weekday,
+      startTime: "00:00",
+      endTime: "23:59",
+    });
+  }
+  return doc.id;
+}
+
 async function appointment(id: string) {
   const [row] = (await db1.execute(sql`
     select channel, status, starts_at, patient_ref from tier1.appointments where id = ${id}
@@ -141,20 +165,21 @@ describe("Pacient sosit", () => {
   });
 
   it("a patient chosen from the list gets the appointment on their record", async () => {
+    const doc = await freePhysician("Dr. Revedere");
     const first = await registerDirectArrivalForContext(ctx, {
       visitTypeId,
-      physicianId,
+      physicianId: doc,
       patient: { firstName: "Ana", familyName: "Revenită", name: "Ana Revenită", phone: phone() },
-      startsAt: new Date(Date.now() + 3 * 3600_000),
     });
-    // Late in the day there is no «later today» left; the rest is covered above.
-    if (!first.ok) return expect(first.error.code).toBe("VALIDATION");
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
     const firstAppt = await appointment(first.appointmentId);
+    // That visit is over; she comes back later the same day.
     await db1.execute(sql`update tier1.appointments set status = 'cancelled' where id = ${first.appointmentId}`);
 
     const again = await registerDirectArrivalForContext(ctx, {
       visitTypeId,
-      physicianId,
+      physicianId: doc,
       patient: { patientId: firstAppt.patient_ref },
     });
     expect(again.ok).toBe(true);
@@ -168,28 +193,10 @@ describe("Pacient sosit", () => {
       .values({ practiceId: ctx.practiceId, name: "Consult scurt", specialty: "cardiologie", durationMin: 15 })
       .returning({ id: visitTypes.id });
     // A visit already running: it started ten minutes ago.
-    const [busyDoc] = await db1
-      .insert(members)
-      .values({
-        practiceId: ctx.practiceId,
-        clerkUserId: `user_${randomUUID().slice(0, 12)}`,
-        role: "physician",
-        displayName: "Dr. Ocupat",
-        specialty: "cardiologie",
-      })
-      .returning({ id: members.id });
-    for (let weekday = 0; weekday < 7; weekday++) {
-      await db1.insert(memberAvailability).values({
-        practiceId: ctx.practiceId,
-        memberId: busyDoc.id,
-        weekday,
-        startTime: "00:00",
-        endTime: "23:59",
-      });
-    }
+    const busyDoc = await freePhysician("Dr. Ocupat");
     const running = await registerDirectArrivalForContext(ctx, {
       visitTypeId: vt.id,
-      physicianId: busyDoc.id,
+      physicianId: busyDoc,
       patient: { firstName: "Ion", familyName: "Înainte", name: "Ion Înainte", phone: phone() },
     });
     expect(running.ok).toBe(true);
@@ -201,7 +208,7 @@ describe("Pacient sosit", () => {
 
     const result = await registerDirectArrivalForContext(ctx, {
       visitTypeId: vt.id,
-      physicianId: busyDoc.id,
+      physicianId: busyDoc,
       patient: { firstName: "Elena", familyName: "Așteaptă", name: "Elena Așteaptă", phone: phone() },
     });
     expect(result.ok).toBe(false);
