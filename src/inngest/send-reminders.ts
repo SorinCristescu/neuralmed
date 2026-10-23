@@ -1,3 +1,4 @@
+import { readMessageSubject } from "@/features/patients/server/messageSubject";
 import { sql } from "drizzle-orm";
 
 import {
@@ -171,6 +172,9 @@ export async function sendDueReminders(
       // The invitation only: the legacy intake link is no longer issued.
       const intakeUrl =
         kind === "t24" ? await pendingInvitationUrl(claimed.practice_id, claimed.id) : null;
+      // A minor (spec #1, D10): the reminder names the child. Best effort.
+      const forChild =
+        (await readMessageSubject(claimed.practice_id, claimed.patient_ref).catch(() => null))?.child ?? null;
       try {
         const when = formatAppTime(
           new Date(claimed.starts_at),
@@ -187,6 +191,7 @@ export async function sendDueReminders(
               startsAt: new Date(claimed.starts_at),
               practiceName: claimed.practice_name,
               intakeUrl: intakeUrl ?? undefined,
+              forChild,
             }),
             // Approved-template path (spec §15.2/§16): variables 1 practice,
             // 2 visit type, 3 physician, 4 when. Freeform fallback otherwise.

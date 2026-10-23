@@ -110,7 +110,7 @@ export async function POST(request: NextRequest) {
     if (details && email) {
       const delivered = await sendViaResend({
         to: email,
-        subject: `Programarea dumneavoastră — ${details.practiceName}`,
+        subject: `Programarea ${details.forChild ? `pentru ${details.forChild}` : "dumneavoastră"} — ${details.practiceName}`,
         text: reminderBody(kind === "reminder_t24" ? "t24" : "t2", details),
       });
       console.log(

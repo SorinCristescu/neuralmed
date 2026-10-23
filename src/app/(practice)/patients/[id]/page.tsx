@@ -5,6 +5,8 @@ import { ageYears } from "@/lib/age";
 import { and, asc, eq } from "drizzle-orm";
 
 import { AllergyBanner } from "@/components/features/patients/AllergyBanner";
+import { GuardianPanel } from "@/components/features/patients/GuardianPanel";
+import { isMinorOn } from "@/features/patients/match";
 import { DuplicateNotices, FlagDuplicateDialog } from "@/components/features/patients/DuplicatePanel";
 import { listDuplicatesOf } from "@/features/patients/server/duplicates";
 import { ConsentsCard } from "@/components/features/patients/ConsentDialog";
@@ -503,6 +505,12 @@ export default async function PatientPage({
         </header>
 
         <DuplicateNotices notices={duplicates} patientId={patient.id} canMerge={clinicalView} />
+
+        <GuardianPanel
+          patientId={patient.id}
+          guardian={patient.legalGuardian}
+          minor={isMinorOn(patient.dateOfBirth)}
+        />
 
         {!patient.phone && (
           // «Fără telefon» (spec #1, D9): nothing reaches this patient by

@@ -20,14 +20,10 @@ import { practices } from "@/lib/db/tier1/schema";
 // ONLY — no test name, no value, no interpretation. Interpretation stays
 // with the physician, in the consultation.
 
-export function labAvailabilityBody(practiceName: string): string {
-  return (
-    `${practiceName}: rezultatele analizelor dumneavoastră au fost înregistrate ` +
-    `și verificate de medic. Pentru interpretare și recomandări, programați o ` +
-    `consultație sau contactați cabinetul. Mesaj automat — nu răspundeți cu ` +
-    `întrebări medicale aici.`
-  );
-}
+import { labAvailabilityBody } from "@/features/notifications/labMessage";
+import { readMessageSubject } from "@/features/patients/server/messageSubject";
+
+export { labAvailabilityBody };
 
 export async function sendLabAvailabilityNotification(
   ctx: PracticeContext,
@@ -58,13 +54,15 @@ export async function sendLabAvailabilityNotification(
   );
   const phone = phoneRows[0]?.phone;
   if (!phone) return { sent: false, reason: "no_phone" };
+  // A minor (spec #1, D10): the Aparținător reads it, so it names the child.
+  const forChild = (await readMessageSubject(ctx.practiceId, params.patientId).catch(() => null))?.child ?? null;
 
   const delivered = await sendPracticeWhatsApp(
     {
       practiceId: ctx.practiceId,
       fromNumber: sender,
       patientPhone: phone,
-      body: labAvailabilityBody(practice.name),
+      body: labAvailabilityBody(practice.name, forChild),
     },
     transport,
   );

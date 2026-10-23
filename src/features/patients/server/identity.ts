@@ -217,7 +217,10 @@ export async function registerPatient(
             ? { firstName: person.firstName.trim(), familyName: person.familyName?.trim() || null }
             : splitPatientName(name);
         const fullName = [parts.firstName, parts.familyName].filter(Boolean).join(" ");
-        const guardian = person.guardian ?? null;
+        // The Aparținător's phone in the one format (D3): messages go there.
+        const guardian = person.guardian
+          ? { ...person.guardian, phone: toE164(person.guardian.phone) ?? person.guardian.phone }
+          : null;
         // A checked CNP is marked valid: the unique index (0105) applies to
         // valid CNPs, per cabinet (ADR 0001).
         await tx.execute(sql`

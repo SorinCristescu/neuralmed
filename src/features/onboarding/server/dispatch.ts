@@ -1,5 +1,7 @@
 import "server-only";
 
+import { readMessageSubject } from "@/features/patients/server/messageSubject";
+
 import { dispatchSettingsFrom } from "@/features/onboarding/dispatch-settings";
 
 import { sql } from "drizzle-orm";
@@ -44,10 +46,10 @@ function invitationUrl(token: string): string {
   return `${base}/f/${token}`;
 }
 
-function whatsappBody(practiceName: string, url: string): string {
+export function whatsappBody(practiceName: string, url: string, forChild?: string | null): string {
   return (
     `${practiceName}: înainte de consultație, vă rugăm să completați ` +
-    `formularele necesare aici: ${url}\n\n` +
+    `formularele${forChild ? ` pentru ${forChild}` : " necesare"} aici: ${url}\n\n` +
     "Linkul este personal — nu îl transmiteți mai departe."
   );
 }
@@ -82,7 +84,7 @@ async function invitationContent(practiceId: string, invitationId: string) {
     { action: "invitation.read", resourceTable: "tier2.form_assignment", resourceId: invitationId },
     (tx) =>
       tx.execute(sql`
-        select a.form_template_ref, a.in_office_only, a.is_consent, i.appointment_ref, p.full_name
+        select a.form_template_ref, a.in_office_only, a.is_consent, i.appointment_ref, p.full_name, i.patient_id
         from tier2.patient_invitation i
         join tier2.patients p on p.id = i.patient_id
         left join tier2.form_assignment a
@@ -99,8 +101,11 @@ async function invitationContent(practiceId: string, invitationId: string) {
     is_consent: boolean | null;
     appointment_ref: string | null;
     full_name: string | null;
+    patient_id: string;
   }[];
   const head = rows[0];
+  // A minor (spec #1, D10): the e-mail greets the Aparținător and names the child.
+  const subject = head ? await readMessageSubject(practiceId, head.patient_id).catch(() => null) : null;
   const templateIds = [...new Set(rows.map((r) => r.form_template_ref).filter((x): x is string => !!x))];
   const templates = templateIds.length
     ? await db1
@@ -132,7 +137,13 @@ async function invitationContent(practiceId: string, invitationId: string) {
       .limit(1);
     appointmentAt = appt?.startsAt ?? null;
   }
-  return { forms: unique, inOffice, patientName: head?.full_name ?? null, appointmentAt };
+  return {
+    forms: unique,
+    inOffice,
+    patientName: subject ? subject.guardianName : (head?.full_name ?? null),
+    forChild: subject?.child ?? null,
+    appointmentAt,
+  };
 }
 
 /**
@@ -165,7 +176,7 @@ export async function sendInvitation(input: {
     },
     async (tx) =>
       (await tx.execute(sql`
-        select phone, email, channels, expires_at, appointment_ref
+        select phone, email, channels, expires_at, appointment_ref, patient_id
         from tier2.patient_invitation
         where id = ${input.invitationId}
           and status in ('sent', 'opened')
@@ -177,9 +188,12 @@ export async function sendInvitation(input: {
         channels: string[];
         expires_at: string;
         appointment_ref: string | null;
+        patient_id: string;
       }[],
   );
   if (!row) return { ok: false, reason: "no_channel" };
+  // A minor (spec #1, D10): the Aparținător fills the forms, so the message names the child.
+  const forChild = (await readMessageSubject(input.practiceId, row.patient_id).catch(() => null))?.child ?? null;
   // Belt and braces: a cancellation revokes the link (appointment-forms.ts),
   // but one cancelled before that existed must not be invited either.
   if (row.appointment_ref) {
@@ -238,7 +252,7 @@ export async function sendInvitation(input: {
         practiceId: input.practiceId,
         fromNumber: sender,
         patientPhone: row.phone,
-        body: whatsappBody(practiceName, url),
+        body: whatsappBody(practiceName, url, forChild),
         // Approved-template path (spec §15.2): 1 practice name, 2 link.
         template: {
           name: "form_invitation",
@@ -348,6 +362,7 @@ async function sendFormsEmail(input: {
     const message = formInvitationEmail({
       practiceName: input.practiceName,
       patientName: content.patientName,
+      forChild: content.forChild,
       forms: content.forms.length ? content.forms : [{ title: "Formularele cabinetului" }],
       inOffice: content.inOffice,
       link: input.url,
