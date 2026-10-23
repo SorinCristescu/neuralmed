@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 
 import { sql } from "drizzle-orm";
-import { beforeAll, describe, expect, it } from "vitest";
+import postgres from "postgres";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithPracticeContext } from "@/lib/db/session";
@@ -21,10 +22,14 @@ import { runWithPracticeContext } from "@/lib/db/session";
 // A NOTE ON WHAT CAN BOOTSTRAP VISIBILITY, learned by writing this test wrong
 // first. The consent and visit INSERT policies carry an ANTI-CLAIM GUARD —
 // they require tier2.patient_visible(patient_id) to already be true. So those
-// branches cannot GRANT first visibility; they PRESERVE it. Only two things
-// bootstrap: being the registrar, and (new in 0061) an explicit relationship.
-// That asymmetry is deliberate and is asserted below, because it is exactly
-// what stops a guessed patient UUID from being turned into full access.
+// branches cannot GRANT first visibility; they PRESERVE it. Since 0111 the
+// practice_patient INSERT carries the same guard (#5), so a practice can only
+// bootstrap visibility by registering the patient. A relationship to a patient
+// registered elsewhere comes from a trusted path (Unirea fișelor), so this
+// file writes it with the admin connection. The guessed-id attack itself is
+// pinned in practice-patient-link.test.ts.
+
+const admin = postgres(process.env.DATABASE_URL_ADMIN!, { prepare: false, max: 1, onnotice: () => {} });
 
 const registrarPractice = randomUUID();
 const relationshipPractice = randomUUID();
@@ -66,12 +71,14 @@ describe("tier2.patient_visible — every branch, pinned independently (0061 / a
       `);
     });
 
-    await runWithPracticeContext(ctx(relationshipPractice), async (tx) => {
-      await tx.execute(sql`
-        INSERT INTO tier2.practice_patient (practice_id, patient_id)
-        VALUES (${relationshipPractice}, ${byRelationship})
-      `);
-    });
+    await admin`
+      INSERT INTO tier2.practice_patient (practice_id, patient_id)
+      VALUES (${relationshipPractice}, ${byRelationship})
+    `;
+  });
+
+  afterAll(async () => {
+    await admin.end();
   });
 
   it("branch 1 — the registrar sees the patient it created", async () => {
@@ -108,9 +115,8 @@ describe("tier2.patient_visible — every branch, pinned independently (0061 / a
     // the consent branch of patient_visible would hand over the whole chart.
     // The INSERT policy requires prior visibility, so the guess is refused.
     //
-    // 0061 must not have weakened this — the new branch is on
-    // practice_patient, whose INSERT is guarded by the practice_id check
-    // instead (a practice can only ever claim a relationship for ITSELF).
+    // The practice_patient branch has the same guard since 0111; see
+    // practice-patient-link.test.ts.
     await expect(
       runWithPracticeContext(ctx(strangerPractice), async (tx) => {
         await tx.execute(sql`
