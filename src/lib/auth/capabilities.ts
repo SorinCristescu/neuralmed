@@ -35,8 +35,8 @@ export const isPhysician = (c: MemberCaps) => c.clinicalRole === "physician";
 //
 //   Administrator + medic   everything
 //   Medic                    everything except Organizație
-//   Asistent                 Programări, Pacienți, Documentație, Profil
-//   Recepție                 Programări, Pacienți (identitate), Documentație, Profil
+//   Asistent                 Azi, Programări, Pacienți, Documentație, Profil
+//   Recepție                 Azi, Programări, Pacienți (identitate), Documentație, Profil
 //   Administrator (no role)  Azi, Programări, Pacienți (identitate), Formulare, Rapoarte, Organizație, Documentație, Profil
 //   No role, no admin        Documentație, Profil
 //
@@ -53,6 +53,9 @@ export type AppPage =
 export function canOpen(c: MemberCaps, page: AppPage): boolean {
   switch (page) {
     case "today":
+      // Every member who works the day (#38): the physician their own, the
+      // front desk the whole cabinet's (todayView).
+      return canSchedule(c);
     case "reports":
       return isPhysician(c) || canManage(c);
     case "appointments":
@@ -70,6 +73,17 @@ export function canOpen(c: MemberCaps, page: AppPage): boolean {
     case "organization":
       return canManage(c);
   }
+}
+
+/**
+ * What Azi shows a member (#38): a physician their own appointments and the
+ * drafts they owe; everyone else (Recepție, Asistentă, an admin without a
+ * clinical role) the whole cabinet's day and the forms still to complete.
+ */
+export function todayView(c: MemberCaps): { scope: "own" | "cabinet"; drafts: boolean; formsToComplete: boolean } {
+  return isPhysician(c)
+    ? { scope: "own", drafts: true, formsToComplete: false }
+    : { scope: "cabinet", drafts: false, formsToComplete: true };
 }
 
 /** Where a member lands: Azi when they have it, else their first page. */
