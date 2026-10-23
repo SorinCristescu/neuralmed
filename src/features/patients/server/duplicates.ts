@@ -12,14 +12,17 @@ import { phoneVariants } from "@/lib/phone";
 // may be one person. The system flags a pair when a patient is created (or
 // when detection runs again, D17); a member flags one by hand or rejects it.
 // A pair is one row whatever its order, so a rejected pair is never proposed
-// again: detection only ever inserts, and skips a pair that exists.
+// again (D15): flagging only ever inserts, and skips a pair that exists.
 
 /** Why the system flagged a pair; null when a member did. */
 export type FlagReason = "unsure-match" | DuplicateReason;
 
+/** Who flagged a pair: detection, or a member by hand. */
+export type PairSource = "system" | "member";
+
 export type DuplicatePair = {
   id: string;
-  source: "system" | "member";
+  source: PairSource;
   reason: FlagReason | null;
   /** The member who flagged it by hand. */
   flaggedBy: string | null;
@@ -66,13 +69,26 @@ export async function flagDuplicates(
     if (reason) flags.set(o.id, reason);
   }
   for (const [otherId, reason] of flags) {
-    await tx.execute(sql`
-      insert into tier2.patient_duplicates (practice_id, patient_a, patient_b, source, reason)
-      values (${practiceId}, least(${patient.id}::uuid, ${otherId}::uuid),
-              greatest(${patient.id}::uuid, ${otherId}::uuid), 'system', ${reason})
-      on conflict (practice_id, patient_a, patient_b) do nothing
-    `);
+    await insertPair(tx, practiceId, patient.id, otherId, { source: "system", reason, flaggedBy: null });
   }
+}
+
+/** One row per pair, in either order; a pair that exists is left as it is. */
+async function insertPair(
+  tx: Tier2Tx,
+  practiceId: string,
+  a: string,
+  b: string,
+  flag: { source: PairSource; reason: FlagReason | null; flaggedBy: string | null },
+): Promise<boolean> {
+  const added = (await tx.execute(sql`
+    insert into tier2.patient_duplicates (practice_id, patient_a, patient_b, source, reason, flagged_by)
+    values (${practiceId}, least(${a}::uuid, ${b}::uuid), greatest(${a}::uuid, ${b}::uuid),
+            ${flag.source}, ${flag.reason}, ${flag.flaggedBy})
+    on conflict (practice_id, patient_a, patient_b) do nothing
+    returning id
+  `)) as unknown as { id: string }[];
+  return added.length > 0;
 }
 
 /** Detection again for a patient the cabinet already has (the launch scan, D17). */
@@ -112,7 +128,7 @@ export async function listDuplicatesOf(ctx: PracticeContext, patientId: string):
         order by d.created_at, d.id
       `)) as unknown as {
         id: string;
-        source: "system" | "member";
+        source: PairSource;
         reason: FlagReason | null;
         flagged_by: string | null;
         created_at: string | Date;
@@ -138,35 +154,29 @@ export async function listDuplicatesOf(ctx: PracticeContext, patientId: string):
 }
 
 /**
- * A member flags two patients by hand. A pair rejected earlier opens again:
- * a person deciding it now outweighs an old «Nu sunt aceeași persoană».
+ * A member flags two patients by hand. "already": the pair exists — still
+ * open, or rejected («Nu sunt aceeași persoană» holds for good, D15).
  * "gone": one of them is not a patient of this cabinet.
  */
 export async function flagPair(
   ctx: PracticeContext,
   patientId: string,
   otherId: string,
-): Promise<"flagged" | "gone"> {
+): Promise<"flagged" | "already" | "gone"> {
   return runWithAuditedPracticeContext(
     ctx,
     { action: "patient.write", resourceTable: "tier2.patient_duplicates", patientId },
     async (tx) => {
-      const seen = (await tx.execute(sql`
+      const visible = (await tx.execute(sql`
         select id from tier2.patients where id in (${patientId}, ${otherId})
       `)) as unknown as { id: string }[];
-      if (seen.length < 2) return "gone";
-      await tx.execute(sql`
-        insert into tier2.patient_duplicates
-          (practice_id, patient_a, patient_b, source, reason, flagged_by)
-        values (${ctx.practiceId}, least(${patientId}::uuid, ${otherId}::uuid),
-                greatest(${patientId}::uuid, ${otherId}::uuid), 'member', null, ${ctx.memberId || null})
-        on conflict (practice_id, patient_a, patient_b) do update
-          set status = 'open', source = 'member', reason = null,
-              flagged_by = excluded.flagged_by, created_at = now(),
-              resolved_by = null, resolved_at = null
-          where tier2.patient_duplicates.status = 'rejected'
-      `);
-      return "flagged";
+      if (visible.length < 2) return "gone";
+      const added = await insertPair(tx, ctx.practiceId, patientId, otherId, {
+        source: "member",
+        reason: null,
+        flaggedBy: ctx.memberId || null,
+      });
+      return added ? "flagged" : "already";
     },
   );
 }
@@ -177,13 +187,13 @@ export async function rejectPair(ctx: PracticeContext, pairId: string): Promise<
     ctx,
     { action: "patient.write", resourceTable: "tier2.patient_duplicates", resourceId: pairId },
     async (tx) => {
-      const done = (await tx.execute(sql`
+      const closed = (await tx.execute(sql`
         update tier2.patient_duplicates
         set status = 'rejected', resolved_by = ${ctx.memberId || null}, resolved_at = now()
         where id = ${pairId} and status = 'open'
         returning id
       `)) as unknown as { id: string }[];
-      return done.length ? "rejected" : "gone";
+      return closed.length ? "rejected" : "gone";
     },
   );
 }

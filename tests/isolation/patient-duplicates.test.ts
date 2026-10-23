@@ -115,14 +115,32 @@ describe("a member flags and rejects", () => {
       other: { id: a },
     });
     // Twice is still one pair.
-    expect(await flagDuplicate({ patientId: b, otherId: a })).toEqual({ ok: true });
+    const twice = await flagDuplicate({ patientId: b, otherId: a });
+    expect(!twice.ok && twice.error.code).toBe("CONFLICT");
     expect(await listDuplicatesOf(reception, a)).toHaveLength(1);
   });
 
-  it("a rejected pair (twins born either side of midnight) is never proposed again", async () => {
+  it("twins: rejected, never proposed again, not even by hand", async () => {
+    const tel = phone();
+    const ana = await created({ firstName: "Ana", familyName: "Toma", phone: tel, dateOfBirth: "2015-06-01" });
+    // Her twin calls; the AI cannot tell which child: a new patient, flagged.
+    const ioana = await aiCreated("Ioana Toma", tel);
+    const [pair] = await listDuplicatesOf(reception, ioana);
+    expect(pair).toMatchObject({ reason: "unsure-match", other: { id: ana } });
+
+    expect(await rejectDuplicate({ pairId: pair.id })).toEqual({ ok: true });
+    expect(await listDuplicatesOf(reception, ana)).toEqual([]);
+
+    const byHand = await flagDuplicate({ patientId: ana, otherId: ioana });
+    expect(!byHand.ok && byHand.error.code).toBe("CONFLICT");
+    expect(await listDuplicatesOf(reception, ioana)).toEqual([]);
+  });
+
+  it("a rejected pair (namesakes born either side of midnight) survives detection again", async () => {
     const tel = phone();
     const andrei = await created({ firstName: "Andrei", familyName: "Toma", phone: tel, dateOfBirth: "2015-06-01" });
     const twin = await created({ firstName: "Andrei", familyName: "Toma", phone: tel, dateOfBirth: "2015-06-02", confirmedNew: true });
+    expect((await listDuplicatesOf(reception, twin))[0]).toMatchObject({ reason: "same-phone" });
     const [pair] = await listDuplicatesOf(reception, twin);
     expect(pair).toMatchObject({ other: { id: andrei } });
 
@@ -154,7 +172,7 @@ describe("a member flags and rejects", () => {
   it("another cabinet neither sees nor rejects this cabinet's pairs", async () => {
     const tel = phone();
     await created({ firstName: "Petru", familyName: "Nistor", phone: tel });
-    const second = await aiCreated("Petra Nistor", tel);
+    const second = await aiCreated("Ioana Nistor", tel);
     const [pair] = await listDuplicatesOf(reception, second);
 
     expect(await listDuplicatesOf(elsewhere, second)).toEqual([]);

@@ -37,14 +37,15 @@ export type DuplicateNotice = {
   other: PatientCandidate;
 };
 
-const WHY: Record<FlagReason, string> = {
+const REASON_LABEL: Record<FlagReason, string> = {
   "unsure-match": "Recepția AI nu l-a putut potrivi sigur",
   "same-phone": "Același telefon, nume asemănător",
   "same-name-dob": "Același nume, aceeași dată a nașterii",
 };
 
-function why(n: DuplicateNotice): string {
-  const by = n.reason ? WHY[n.reason] : `Semnalat de ${n.flaggedByName ?? "un membru al cabinetului"}`;
+/** Why and when the pair was flagged, as the Fișă says it. */
+export function flagLine(n: DuplicateNotice): string {
+  const by = n.reason ? REASON_LABEL[n.reason] : `Semnalat de ${n.flaggedByName ?? "un membru al cabinetului"}`;
   return `${by} · ${formatAppTime(n.createdAt, "d MMM yyyy")}`;
 }
 
@@ -74,8 +75,8 @@ export function DuplicateNotices({ notices }: { notices: DuplicateNotice[] }) {
           data-doc="posibil-duplicat"
         >
           <div className="grid min-w-0 gap-0.5">
-            <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
-              Posibil duplicat · {why(n)}
+            <p className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
+              Posibil duplicat · {flagLine(n)}
             </p>
             <p className="text-sm">
               Poate fi aceeași persoană cu{" "}
@@ -185,7 +186,9 @@ export function FlagDuplicateDialog({ patientId, patientName }: { patientId: str
             <NMInput
               value={query}
               onChange={(e) => {
+                // Results of the previous words are never offered for the new ones.
                 setQuery(e.target.value);
+                setResults([]);
                 setChosen(null);
               }}
               placeholder="Căutați după nume, telefon sau CNP"
