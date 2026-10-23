@@ -10,6 +10,8 @@
 // confirmed in the read-back, tolerating speech-to-text slips in long words.
 // Staff bookings keep matching by phone (appointments.ts).
 
+import { toE164 } from "@/lib/phone";
+
 function words(name: string): string[] {
   return name
     .normalize("NFD")
@@ -145,6 +147,31 @@ export function decideMatch(rows: MatchRow[], person: MatchPerson): MatchDecisio
   }
   if (onPhone.length > 0) return { kind: "candidates", reason: "same-phone", ids: onPhone.map((r) => r.id) };
   return { kind: "none" };
+}
+
+/**
+ * Why the system flags two patients of a cabinet as a Posibil duplicat (D14),
+ * or null: the same phone with a similar name, or the identical name with the
+ * same birth date. A family sharing a phone (different names) is left alone.
+ */
+export type DuplicateReason = "same-phone" | "same-name-dob";
+
+export type DuplicateSubject = { fullName: string; phone: string | null; dateOfBirth: string | Date | null };
+
+export function duplicateReason(a: DuplicateSubject, b: DuplicateSubject): DuplicateReason | null {
+  const phoneA = a.phone ? toE164(a.phone) : null;
+  if (phoneA && phoneA === (b.phone ? toE164(b.phone) : null) && samePerson(a.fullName, b.fullName)) {
+    return "same-phone";
+  }
+  if (
+    a.dateOfBirth &&
+    b.dateOfBirth &&
+    isoDay(a.dateOfBirth) === isoDay(b.dateOfBirth) &&
+    sameWords(a.fullName, b.fullName)
+  ) {
+    return "same-name-dob";
+  }
+  return null;
 }
 
 /** Under 18 on the given day. */

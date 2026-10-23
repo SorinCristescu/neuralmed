@@ -5,6 +5,8 @@ import { ageYears } from "@/lib/age";
 import { and, asc, eq } from "drizzle-orm";
 
 import { AllergyBanner } from "@/components/features/patients/AllergyBanner";
+import { DuplicateNotices, FlagDuplicateDialog } from "@/components/features/patients/DuplicatePanel";
+import { listDuplicatesOf } from "@/features/patients/server/duplicates";
 import { ConsentsCard } from "@/components/features/patients/ConsentDialog";
 import { IdentityInsuranceSection, PatientAppointmentsPanel } from "@/components/features/patients/IdentityPanels";
 import { PatientFormsCard } from "@/components/features/patients/PatientFormsCard";
@@ -157,6 +159,16 @@ export default async function PatientPage({
       : Promise.resolve([]),
   ]);
   const physicianName = new Map(physicianRows.map((m) => [m.id, m.name]));
+
+  // Posibil duplicat (spec #1, D14): every member sees it. Best-effort: the
+  // record must render even if this read fails.
+  const duplicates = (await listDuplicatesOf(ctx, patient.id).catch(() => [])).map((d) => ({
+    id: d.id,
+    reason: d.reason,
+    flaggedByName: d.flaggedBy ? (physicianName.get(d.flaggedBy) ?? null) : null,
+    createdAt: d.createdAt,
+    other: d.other,
+  }));
   const hasAudioConsent = consents.some(
     (c) => c.kind === "audio_recording" && !c.revokedAt,
   );
@@ -484,7 +496,12 @@ export default async function PatientPage({
             />
             <Field label="CNP" value={patient.cnp} />
           </dl>
+          <div className="ml-auto">
+            <FlagDuplicateDialog patientId={patient.id} patientName={patient.fullName} />
+          </div>
         </header>
+
+        <DuplicateNotices notices={duplicates} />
 
         {!patient.phone && (
           // «Fără telefon» (spec #1, D9): nothing reaches this patient by
