@@ -3,7 +3,7 @@ import { CalendarProvider } from "@/components/features/schedule/calendar/contex
 import { dateFromDay, dayParam, rangeForView } from "@/components/features/schedule/calendar/helpers";
 import type { TCalendarView } from "@/components/features/schedule/calendar/types";
 import { listCalendarDataForContext } from "@/features/schedule/server/appointments";
-import { canSchedule, NO_SCHEDULE_RIGHT } from "@/lib/auth/capabilities";
+import { canSchedule, NO_ROLE_YET } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 import { appNow, fromAppTime } from "@/lib/datetime";
 
@@ -42,7 +42,7 @@ export default async function AppointmentsPage({
     return (
       <main className="flex flex-1 flex-col items-center justify-center p-8">
         <p className="font-mono text-sm uppercase tracking-[0.04em] text-muted-foreground">
-          {NO_SCHEDULE_RIGHT} Cereți administratorului un rol pentru a lucra în calendar.
+          {NO_ROLE_YET} Cereți administratorului un rol pentru a lucra în calendar.
         </p>
       </main>
     );

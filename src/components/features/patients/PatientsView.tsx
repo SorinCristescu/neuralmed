@@ -28,6 +28,7 @@ import {
   type NewPatientValues,
 } from "@/components/features/patients/NewPatientFields";
 import { describePatient } from "@/components/features/patients/describePatient";
+import { PatientMatchPrompt } from "@/components/features/patients/PatientMatchPrompt";
 import type { PatientCandidate } from "@/features/patients/server/identity";
 import { formatAppTime } from "@/lib/datetime";
 import { notify } from "@/lib/toast";
@@ -138,40 +139,14 @@ function NewPatientDialog() {
           )}
 
           {found?.kind === "confirm" && (
-            <div role="alert" className="grid gap-3 border border-warning bg-warning-soft p-3">
-              <div className="grid gap-1">
-                <p className="text-sm font-medium">E aceeași persoană?</p>
-                <p className="text-sm text-muted-foreground">{found.message}</p>
-              </div>
-              <ul className="grid gap-2">
-                {found.candidates.map((c) => (
-                  <li key={c.id} className="flex items-center justify-between gap-3">
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium">{c.fullName}</span>
-                      <span className="block truncate font-mono text-xs text-muted-foreground">
-                        {describePatient(c)}
-                      </span>
-                    </span>
-                    <Link
-                      href={`/patients/${c.id}`}
-                      className={nmButtonVariants({ variant: "ghost", size: "sm" })}
-                    >
-                      Da, deschide fișa
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              <NMButton
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={pending}
-                className="justify-self-start"
-                onClick={() => void create(true)}
-              >
-                Nu, pacient nou pe același număr
-              </NMButton>
-            </div>
+            <PatientMatchPrompt
+              message={found.message}
+              candidates={found.candidates}
+              chooseLabel="Da, deschide fișa"
+              pending={pending}
+              onChoose={(c) => router.push(`/patients/${c.id}`)}
+              onNew={() => void create(true)}
+            />
           )}
 
           <NMDialogFooter>

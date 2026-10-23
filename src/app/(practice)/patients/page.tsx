@@ -1,6 +1,6 @@
 import { PatientsView } from "@/components/features/patients/PatientsView";
 import { listPatients } from "@/features/patients/server/actions";
-import { NO_SCHEDULE_RIGHT } from "@/lib/auth/capabilities";
+import { NO_ROLE_YET } from "@/lib/auth/capabilities";
 
 export const metadata = { title: "Pacienți" };
 
@@ -23,7 +23,7 @@ export default async function PatientsPage({
     return (
       <main className="flex flex-1 flex-col items-center justify-center p-8">
         <p className="font-mono text-sm uppercase tracking-[0.04em] text-muted-foreground">
-          {NO_SCHEDULE_RIGHT} Cereți administratorului un rol.
+          {NO_ROLE_YET} Cereți administratorului un rol.
         </p>
       </main>
     );

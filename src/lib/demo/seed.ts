@@ -86,7 +86,7 @@ export async function seedDemoCabinet(input: {
   });
 
   // --- tier1 reference reads (ICD-10 labels, specialty codes, the slot) -----
-  const [icdRows, specialtyRows, firstSlot] = await Promise.all([
+  const [icdRows, specialtyRows, slot] = await Promise.all([
     db1
       .select({ code: icd10Codes.code, label: icd10Codes.labelRo })
       .from(icd10Codes)
@@ -163,7 +163,7 @@ export async function seedDemoCabinet(input: {
   const patientId = new Map<string, string>(); // profile key, or "a<index>"
   for (const p of bp.patients) patientId.set(p.key, newId());
   for (const a of bp.agenda) patientId.set(`a${a.index}`, newId());
-  const [, identities] = await Promise.all([step1, writePatients(bp, ctx, patientId, firstSlot, ctxFor("owner"))]);
+  const [, identities] = await Promise.all([step1, writePatients(bp, ctx, patientId, slot, ctxFor("owner"))]);
 
   // --- 3. appointments + draft invoices -------------------------------------
   const appointment = new Map<string, SeededAppointment>();
@@ -264,81 +264,82 @@ export async function seedDemoCabinet(input: {
 // ---------------------------------------------------------------------------
 
 /**
- * This cabinet's identity slot: its rank among demo practices by creation
- * (identity.ts derives CNPs and phones from it). The rank is stable for the
- * cabinet's life — practices are only ever ADDED during a day, and the
- * nightly reset wipes every patient before ranks can shift. A rare race
- * between two cabinets created in the same instant is caught by
- * writePatients' retry.
+ * This cabinet's identity slot (identity.ts derives CNPs and phones from it),
+ * claimed in tier1.demo_identity_slot (0106) so two live demo cabinets never
+ * share a patient identity. A cabinet keeps its slot for life (the nightly
+ * reset re-seeds into the same one); a new cabinet starts at its rank among
+ * demo practices and takes the first free slot from there.
  */
 async function demoSlot(practiceId: string): Promise<number> {
-  const rows = (await db1.execute(sql`
+  const mine = async () =>
+    ((await db1.execute(sql`
+      select slot from tier1.demo_identity_slot where practice_id = ${practiceId}
+    `)) as unknown as { slot: number }[])[0]?.slot;
+  const held = await mine();
+  if (held !== undefined) return held;
+  const [{ n: rank }] = (await db1.execute(sql`
     select count(*)::int as n
     from tier1.practices p, tier1.practices me
     where me.id = ${practiceId}
       and p.demo_owner is not null
       and (p.created_at, p.id) < (me.created_at, me.id)
   `)) as unknown as { n: number }[];
-  return rows[0]?.n ?? 0;
-}
-
-type PgError = { code?: string; constraint_name?: string; message?: string; cause?: unknown };
-
-function isCnpCollision(err: unknown): boolean {
-  for (let e = err as PgError | undefined; e; e = e.cause as PgError | undefined) {
-    if (e.code === "23505") return `${e.constraint_name ?? ""} ${e.message ?? ""}`.includes("cnp");
+  for (let slot = rank; slot <= MAX_DEMO_SLOT; slot++) {
+    const claimed = (await db1.execute(sql`
+      insert into tier1.demo_identity_slot (slot, practice_id)
+      values (${slot}, ${practiceId})
+      on conflict do nothing
+      returning slot
+    `)) as unknown as { slot: number }[];
+    if (claimed.length > 0) return slot;
+    // Our own claim, made by a concurrent seed of this same cabinet.
+    const raced = await mine();
+    if (raced !== undefined) return raced;
   }
-  return false;
+  throw new Error("demo: no free identity slot");
 }
+
 
 /** Insert the documented + the agenda patients; returns their identities. */
 async function writePatients(
   bp: Blueprint,
   ctx: RecordContext,
   patientId: Map<string, string>,
-  firstSlot: number,
+  slot: number,
   ownerCtx: PracticeContext,
 ): Promise<Map<string, Identity>> {
   const todayYear = Number(bp.todayDate.slice(0, 4));
-  for (let slot = firstSlot; slot <= MAX_DEMO_SLOT; slot++) {
-    const identities = new Map<string, Identity>();
-    const rows = emptyIdentityRows();
-    for (const p of bp.patients) {
-      // A child's contact is the parent: the e-mail is on the parent's name.
-      const parent = p.guardian ? p.guardian.name.split(" ") : null;
-      const identity: Identity = {
-        cnp: demoCnp({ dob: ctx.date(p.dob), sex: p.sex, cnas: p.cnas, slot }),
-        phone: demoPhone(slot, p.index),
-        email: parent ? demoEmail(parent[parent.length - 1], parent[0]) : demoEmail(p.familyName, p.firstName),
-      };
-      identities.set(p.key, identity);
-      documentedIdentityRows(ctx, p, patientId.get(p.key)!, identity, rows);
-    }
-    for (const a of bp.agenda) {
-      const identity: Identity = {
-        cnp: demoCnp({ dob: ctx.date(a.dob), sex: a.sex, cnas: a.cnas, slot }),
-        phone: demoPhone(slot, a.index),
-        email: demoEmail(a.familyName, a.firstName),
-      };
-      identities.set(`a${a.index}`, identity);
-      agendaIdentityRows(ctx, a, patientId.get(`a${a.index}`)!, identity, todayYear, rows);
-    }
-    try {
-      await runWithPracticeContext(ownerCtx, async (tx) => {
-        // App-generated ids, no RETURNING: RLS cannot see a patient inside
-        // its own insert. created_by_practice_id is immutable afterwards.
-        await insertRows(tx, "tier2.patients", rows.patients);
-        await insertRows(tx, "tier2.practice_patient", rows.practicePatient);
-        await insertRows(tx, "tier2.consents", rows.consents);
-        await insertRows(tx, "tier2.patient_insurance", rows.insurance);
-      });
-      return identities;
-    } catch (err) {
-      // Another live cabinet holds this slot's CNPs: take the next one.
-      if (!isCnpCollision(err)) throw err;
-    }
+  const identities = new Map<string, Identity>();
+  const rows = emptyIdentityRows();
+  for (const p of bp.patients) {
+    // A child's contact is the parent: the e-mail is on the parent's name.
+    const parent = p.guardian ? p.guardian.name.split(" ") : null;
+    const identity: Identity = {
+      cnp: demoCnp({ dob: ctx.date(p.dob), sex: p.sex, cnas: p.cnas, slot }),
+      phone: demoPhone(slot, p.index),
+      email: parent ? demoEmail(parent[parent.length - 1], parent[0]) : demoEmail(p.familyName, p.firstName),
+    };
+    identities.set(p.key, identity);
+    documentedIdentityRows(ctx, p, patientId.get(p.key)!, identity, rows);
   }
-  throw new Error("demo: no free identity slot");
+  for (const a of bp.agenda) {
+    const identity: Identity = {
+      cnp: demoCnp({ dob: ctx.date(a.dob), sex: a.sex, cnas: a.cnas, slot }),
+      phone: demoPhone(slot, a.index),
+      email: demoEmail(a.familyName, a.firstName),
+    };
+    identities.set(`a${a.index}`, identity);
+    agendaIdentityRows(ctx, a, patientId.get(`a${a.index}`)!, identity, todayYear, rows);
+  }
+  await runWithPracticeContext(ownerCtx, async (tx) => {
+    // App-generated ids, no RETURNING: RLS cannot see a patient inside
+    // its own insert. created_by_practice_id is immutable afterwards.
+    await insertRows(tx, "tier2.patients", rows.patients);
+    await insertRows(tx, "tier2.practice_patient", rows.practicePatient);
+    await insertRows(tx, "tier2.consents", rows.consents);
+    await insertRows(tx, "tier2.patient_insurance", rows.insurance);
+  });
+  return identities;
 }
 
 /** The two draft_ready consultations: visit, transcript, draft, pending fields. */

@@ -98,8 +98,11 @@ export type MatchRow = {
 
 export type MatchPerson = { fullName: string; cnp?: string | null; dateOfBirth?: string | null };
 
-/** Why a person must choose: the phone is someone else's, or several records carry the name. */
-export type MatchReason = "same-phone" | "ambiguous";
+/**
+ * Why a person must choose: the phone is someone else's, several records
+ * carry the name, or (no phone) a phone-less record has the very same name.
+ */
+export type MatchReason = "same-phone" | "ambiguous" | "same-name";
 
 export type MatchDecision =
   | { kind: "sure"; id: string }

@@ -16,7 +16,8 @@ import {
   type Tier2Tx,
 } from "@/lib/db/session";
 import { phoneSearchPrefixes } from "@/lib/phone";
-import { registerPatient, type PatientCandidate } from "@/features/patients/server/identity";
+import { newPatientSchema, personFrom, type NewPatientInput } from "@/features/patients/newPatientSchema";
+import { registerPatient, type MatchedBy, type PatientCandidate } from "@/features/patients/server/identity";
 
 // Patients server actions (TASK-032, PRD § API + FR-007). All tier2 access
 // goes through the audited session helper — RLS scopes rows to the
@@ -319,27 +320,9 @@ export async function getPatient(params: { id: string }) {
 // create
 // ---------------------------------------------------------------------------
 
-// «Pacient nou» (spec #1, D5–D6): Câmpurile minime plus what is known, the
-// same form as the booking dialog. It goes through Potrivirea pacientului:
-// a patient the cabinet already has is offered, never duplicated.
-const createSchema = z
-  .object({
-    firstName: z.string().trim().min(1, "Prenumele este obligatoriu.").max(120, "Prenume prea lung."),
-    familyName: z.string().trim().min(1, "Numele este obligatoriu.").max(120, "Nume prea lung."),
-    phone: z.string().trim().max(32).optional().nullable(),
-    /** «Fără telefon»: the patient has no phone; they get no messages. */
-    noPhone: z.boolean().optional(),
-    email: z.union([z.email("Adresă de email invalidă.").max(255), z.literal("")]).optional().nullable(),
-    cnp: z.string().trim().max(13).optional().nullable(),
-    dateOfBirth: z.union([z.iso.date(), z.literal("")]).optional().nullable(),
-    /** The person said: a new patient, not the one on this number. */
-    confirmedNew: z.boolean().optional(),
-  })
-  .refine((v) => v.noPhone || Boolean(v.phone?.trim()), {
-    message: "Telefonul este obligatoriu (sau bifați «Fără telefon»).",
-    path: ["phone"],
-  });
-
+// «Pacient nou» (spec #1, D5–D6): the booking dialog's form (newPatientSchema)
+// through Potrivirea pacientului: a patient the cabinet already has is
+// offered, never duplicated.
 export type CreatePatientFailure =
   | ActionFailure
   /** Already a patient here: open their record instead. */
@@ -349,16 +332,16 @@ export type CreatePatientFailure =
         code: "EXISTS";
         message: string;
         patient: PatientCandidate;
-        matchedBy: "cnp" | "phone-and-name";
+        matchedBy: MatchedBy;
       };
     }
   /** The phone belongs to someone else: the person chooses. */
   | { ok: false; error: { code: "CONFIRM_PATIENT"; message: string; candidates: PatientCandidate[] } };
 
 export async function createPatient(
-  input: z.input<typeof createSchema>,
+  input: NewPatientInput,
 ): Promise<{ ok: true; data: { id: string } } | CreatePatientFailure> {
-  const parsed = createSchema.safeParse(input);
+  const parsed = newPatientSchema.safeParse(input);
   if (!parsed.success) {
     return fail("VALIDATION", parsed.error.issues[0]?.message ?? "Date invalide.");
   }
@@ -366,27 +349,10 @@ export async function createPatient(
   const ctx = await requireIdentityAccess();
   if (!ctx) return FORBIDDEN;
 
-  const p = parsed.data;
-  const result = await registerPatient(
-    ctx,
-    {
-      name: `${p.firstName} ${p.familyName}`,
-      firstName: p.firstName,
-      familyName: p.familyName,
-      phone: p.noPhone ? null : (p.phone ?? null),
-      email: p.email || null,
-      cnp: p.cnp || null,
-      dateOfBirth: p.dateOfBirth || null,
-    },
-    { whenUnsure: "ask", confirmedNew: p.confirmedNew },
-  ).catch((err: unknown) => {
-    // Two people registering the same CNP at once: the unique index (0105)
-    // stops the second; it reads as "already here", not as a server error.
-    if (err && typeof err === "object" && "code" in err && err.code === "23505") return null;
-    throw err;
+  const result = await registerPatient(ctx, personFrom(parsed.data), {
+    whenUnsure: "ask",
+    confirmedNew: parsed.data.confirmedNew,
   });
-
-  if (result === null) return fail("CONFLICT", "Acest CNP există deja în cabinet. Căutați pacientul în listă.");
   switch (result.kind) {
     case "invalid":
       return fail("VALIDATION", result.message);

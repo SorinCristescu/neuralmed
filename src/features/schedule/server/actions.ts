@@ -9,9 +9,10 @@ import {
   listCalendarDataForContext,
   rescheduleAppointmentForContext,
 } from "@/features/schedule/server/appointments";
+import { newPatientSchema, personFrom } from "@/features/patients/newPatientSchema";
 import { searchPatients } from "@/features/patients/server/identity";
 import { appInstant } from "@/features/schedule/appInstant";
-import { canSchedule, NO_SCHEDULE_RIGHT } from "@/lib/auth/capabilities";
+import { canSchedule, NO_ROLE_YET } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 
 // Schedule actions (TASK-047, PRD § API — schedule.*). Thin Clerk + Zod
@@ -25,7 +26,7 @@ const FORBIDDEN = {
   ok: false as const,
   error: {
     code: "FORBIDDEN" as const,
-    message: NO_SCHEDULE_RIGHT,
+    message: NO_ROLE_YET,
   },
 };
 
@@ -61,26 +62,9 @@ const bookSchema = z.object({
   visitTypeId: z.uuid(),
   physicianId: z.uuid(),
   startsAt: isoDate,
-  patient: z.union([
-    z.object({ patientId: z.uuid() }),
-    z.object({
-      firstName: z.string().trim().min(1).max(120),
-      familyName: z.string().trim().min(1).max(120),
-      // Null only with «Fără telefon» (D9).
-      phone: z.string().trim().min(6).max(32).nullable(),
-      noPhone: z.boolean().optional(),
-      email: z.union([z.email().max(255), z.literal("")]).optional().nullable(),
-      cnp: z.string().trim().max(13).optional().nullable(),
-      dateOfBirth: z.union([z.iso.date(), z.literal("")]).optional().nullable(),
-      confirmedNew: z.boolean().optional(),
-    }),
-  ]),
+  patient: z.union([z.object({ patientId: z.uuid() }), newPatientSchema]),
   sendForms: z.boolean().optional(),
-})
-  // A phone, unless «Fără telefon» was ticked.
-  .refine((v) => "patientId" in v.patient || v.patient.noPhone || Boolean(v.patient.phone), {
-    message: "Telefonul este obligatoriu (sau bifați «Fără telefon»).",
-  });
+});
 
 export async function bookAppointment(input: z.infer<typeof bookSchema>) {
   const parsed = bookSchema.safeParse(input);
@@ -99,15 +83,7 @@ export async function bookAppointment(input: z.infer<typeof bookSchema>) {
     patient:
       "patientId" in patient
         ? { patientId: patient.patientId }
-        : {
-            ...patient,
-            name: `${patient.firstName} ${patient.familyName}`,
-            phone: patient.noPhone ? null : patient.phone,
-            email: patient.email || null,
-            cnp: patient.cnp || null,
-            dateOfBirth: patient.dateOfBirth || null,
-            whenUnsure: "ask",
-          },
+        : { ...personFrom(patient), confirmedNew: patient.confirmedNew, whenUnsure: "ask" },
   });
 }
 

@@ -75,7 +75,7 @@ describe("Potrivirea pacientului", () => {
 
     // Next time, the child's own name finds the child.
     const again = await registerPatient(ctx, { ...child, name: "Pop Maria" }, { whenUnsure: "ask" });
-    expect(again).toEqual({ kind: "existing", id: created.id });
+    expect(again).toMatchObject({ kind: "existing", id: created.id });
   });
 
   it("never renames a bare record booked under another name", async () => {

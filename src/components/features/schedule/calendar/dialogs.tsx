@@ -46,7 +46,7 @@ import { useCalendar } from "./context";
 import { ChannelIcon } from "./event-styles";
 import { bookingWallTime } from "./helpers";
 import { newPatientInput } from "@/components/features/patients/NewPatientFields";
-import { describePatient } from "@/components/features/patients/describePatient";
+import { PatientMatchPrompt } from "@/components/features/patients/PatientMatchPrompt";
 import { PatientPicker, type PatientChoice } from "./PatientPicker";
 import { useConfirmationAlert } from "./use-now";
 import {
@@ -169,7 +169,7 @@ export function QuickBookDialog({
         sendForms,
       });
       if (result.ok) {
-        notify.success("Programarea a fost creată.");
+        notify.success(result.notice ?? "Programarea a fost creată.");
         setOpen(false);
         reset();
         await refresh();
@@ -215,49 +215,21 @@ export function QuickBookDialog({
           </div>
 
           {confirm && patient.kind === "new" && (
-            <div role="alert" className="grid gap-3 border border-warning bg-warning-soft p-3">
-              <div className="grid gap-1">
-                <p className="text-sm font-medium">E aceeași persoană?</p>
-                <p className="text-sm text-muted-foreground">{confirm.message}</p>
-              </div>
-              <ul className="grid gap-2">
-                {confirm.candidates.map((c) => (
-                  <li key={c.id} className="flex items-center justify-between gap-3">
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium">{c.fullName}</span>
-                      <span className="block truncate font-mono text-xs text-muted-foreground">
-                        {describePatient(c)}
-                      </span>
-                    </span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={saving}
-                      onClick={() => {
-                        setPatient({ kind: "chosen", patient: c });
-                        setConfirm(null);
-                        void book({ patientId: c.id });
-                      }}
-                    >
-                      Da, e aceeași persoană
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={saving}
-                className="justify-self-start"
-                onClick={() => {
-                  const input = patientInput(patient);
-                  if (input && "firstName" in input) void book({ ...input, confirmedNew: true });
-                }}
-              >
-                Nu, pacient nou pe același număr
-              </Button>
-            </div>
+            <PatientMatchPrompt
+              message={confirm.message}
+              candidates={confirm.candidates}
+              chooseLabel="Da, e aceeași persoană"
+              pending={saving}
+              onChoose={(c) => {
+                setPatient({ kind: "chosen", patient: c });
+                setConfirm(null);
+                void book({ patientId: c.id });
+              }}
+              onNew={() => {
+                const input = patientInput(patient);
+                if (input && "firstName" in input) void book({ ...input, confirmedNew: true });
+              }}
+            />
           )}
 
           <div className="grid gap-1.5">
