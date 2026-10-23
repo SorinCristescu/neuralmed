@@ -91,27 +91,6 @@ async function insertPair(
   return added.length > 0;
 }
 
-/** Detection again for a patient the cabinet already has (the launch scan, D17). */
-export async function detectDuplicatesFor(ctx: PracticeContext, patientId: string): Promise<void> {
-  await runWithAuditedPracticeContext(
-    ctx,
-    { action: "patient.write", resourceTable: "tier2.patient_duplicates", patientId },
-    async (tx) => {
-      const [p] = (await tx.execute(sql`
-        select id, full_name, phone, date_of_birth::text as date_of_birth
-        from tier2.patients where id = ${patientId}
-      `)) as unknown as { id: string; full_name: string; phone: string | null; date_of_birth: string | null }[];
-      if (!p) return;
-      await flagDuplicates(tx, ctx.practiceId, {
-        id: p.id,
-        fullName: p.full_name,
-        phone: p.phone,
-        dateOfBirth: p.date_of_birth,
-      });
-    },
-  );
-}
-
 /** The open Posibil duplicat pairs of a patient, oldest first. */
 export async function listDuplicatesOf(ctx: PracticeContext, patientId: string): Promise<DuplicatePair[]> {
   const rows = await runWithAuditedPracticeContext(

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { runLaunchCleanup } from "@/features/patients/launch-cleanup-run";
+import { runLaunchCleanup } from "@/features/patients/server/launch-cleanup-run";
 
 // Curățarea la lansare (#16) against a real database: a dry run writes
 // nothing, the real run brings one cabinet's old data up to the new rules
