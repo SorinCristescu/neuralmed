@@ -1,4 +1,5 @@
 import { auth, currentUser } from "@clerk/nextjs/server";
+import { DoorOpen } from "lucide-react";
 import { redirect } from "next/navigation";
 
 import { ReviewQueue } from "@/components/features/dashboard/ReviewQueue";
@@ -127,6 +128,7 @@ export default async function DashboardPage() {
                   defaultPhysicianId={isPhysician ? ctx.memberId : undefined}
                 >
                   <NMButton type="button" size="sm" variant="ghost">
+                    <DoorOpen />
                     Pacient sosit
                   </NMButton>
                 </WalkInDialog>
