@@ -4,13 +4,17 @@ import { and, eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import type { PracticeContext } from "@/lib/auth/context";
-import type { ClinicalRole } from "@/lib/auth/capabilities";
+import { canClinical, canOpen, canSchedule, type ClinicalRole } from "@/lib/auth/capabilities";
 import { isValidCnp } from "@/lib/cnp";
+import { readinessForAppointments } from "@/features/onboarding/server/assign";
+import { listPendingProposals } from "@/features/patients/server/declarations-review";
+import { toE164 } from "@/lib/phone";
 import { runWithPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { appointments, members, practices } from "@/lib/db/tier1/schema";
 import { AGENDA_TOTAL, DEMO_PROFILES, SCRIBE_CASES } from "@/lib/demo/blueprint";
 import { addDays, bucharestNow, isWorkday } from "@/lib/demo/blueprint/dates";
+import { SCENARIO_PATIENTS, SHARED_DOCUMENTED_PHONES } from "@/lib/demo/blueprint/scenarios";
 import { DEMO_PERSONAS, personaClerkId, type DemoPersonaIds, type DemoPersonaKey } from "@/lib/demo/personas";
 import { seedDemoCabinet } from "@/lib/demo/seed";
 
@@ -22,7 +26,7 @@ import { seedDemoCabinet } from "@/lib/demo/seed";
 
 type Cabinet = { practiceId: string; personas: DemoPersonaIds; today: Date; ms: number };
 
-/** The practice row + the four personas, the way ensureDemoCabinet makes them. */
+/** The practice row + the five personas, the way ensureDemoCabinet makes them. */
 async function createCabinet(createdAt?: Date): Promise<Omit<Cabinet, "today" | "ms">> {
   const owner = `staff:test_${randomUUID().slice(0, 8)}`;
   const [practice] = await db1
@@ -105,7 +109,7 @@ describe("seedDemoCabinet", () => {
   it("has the 50 documented patients (plus any calendar-only agenda patients)", async () => {
     for (const c of cabinets) {
       const all = await q<{ n: number }>(c, "owner", sql`select count(*)::int as n from tier2.patients`);
-      expect(all[0].n).toBe(DEMO_PROFILES.length + AGENDA_TOTAL);
+      expect(all[0].n).toBe(DEMO_PROFILES.length + AGENDA_TOTAL + SCENARIO_PATIENTS.length);
       const documented = await q<{ full_name: string }>(
         c,
         "owner",
@@ -240,7 +244,7 @@ describe("seedDemoCabinet", () => {
         .where(eq(appointments.practiceId, c.practiceId));
       expect(appts[0].n).toBeGreaterThan(100);
       const patients = await q<{ n: number }>(c, "reception", sql`select count(*)::int as n from tier2.patients`);
-      expect(patients[0].n).toBe(DEMO_PROFILES.length + AGENDA_TOTAL);
+      expect(patients[0].n).toBe(DEMO_PROFILES.length + AGENDA_TOTAL + SCENARIO_PATIENTS.length);
       const notes = await q<{ n: number }>(c, "reception", sql`select count(*)::int as n from tier2.notes`);
       expect(notes[0].n).toBe(0);
       const labs = await q<{ n: number }>(c, "reception", sql`select count(*)::int as n from tier2.lab_results`);
@@ -269,11 +273,110 @@ describe("seedDemoCabinet", () => {
         "owner",
         sql`select count(*)::int as n from tier2.patient_proposed_update where status = 'pending'`,
       );
-      expect(proposals[0].n).toBe(2);
+      expect(proposals[0].n).toBe(4);
       const invoices = (await db1.execute(
         sql`select count(*)::int as n from tier1.invoices where practice_id = ${c.practiceId} and status = 'draft'`,
       )) as unknown as { n: number }[];
       expect(invoices[0].n).toBeGreaterThan(0);
+    }
+  });
+
+  it("writes every patient as the app would: E.164 phone or none, valid CNP or none, a cabinet link", async () => {
+    for (const c of cabinets) {
+      const rows = await q<{ full_name: string; phone: string | null; cnp: string | null; cnp_valid: boolean | null; linked: boolean }>(
+        c,
+        "owner",
+        sql`select p.full_name, p.phone, p.cnp, p.cnp_valid,
+                   exists (select 1 from tier2.practice_patient pp
+                           where pp.patient_id = p.id and pp.status = 'active') as linked
+            from tier2.patients p`,
+      );
+      for (const r of rows) {
+        if (r.phone !== null) expect(toE164(r.phone), r.full_name).toBe(r.phone);
+        if (r.cnp !== null) {
+          expect(isValidCnp(r.cnp), r.full_name).toBe(true);
+          expect(r.cnp_valid, r.full_name).toBe(true);
+        }
+        expect(r.linked, r.full_name).toBe(true);
+      }
+    }
+  });
+
+  it("holds the #19 scenarios: a family on one phone, no phone, a foreign number", async () => {
+    for (const c of cabinets) {
+      const rows = await q<{ full_name: string; phone: string | null; legal_guardian: Record<string, string> | null }>(
+        c,
+        "reception",
+        sql`select full_name, phone, legal_guardian from tier2.patients
+            where full_name in ('Raluca Zaharia', 'Tudor Zaharia', 'Ilinca Zaharia', 'Vasile Ardelean', 'Andrei Munteanu')`,
+      );
+      const by = Object.fromEntries(rows.map((r) => [r.full_name, r]));
+      const mother = by["Raluca Zaharia"].phone;
+      expect(mother).not.toBeNull();
+      for (const child of ["Tudor Zaharia", "Ilinca Zaharia"]) {
+        expect(by[child].phone, child).toBe(mother);
+        expect(by[child].legal_guardian, child).toEqual({ name: "Raluca Zaharia", relation: "mamă", phone: mother });
+      }
+      expect(by["Vasile Ardelean"].phone).toBeNull();
+      expect(by["Vasile Ardelean"].legal_guardian).toBeNull();
+      expect(by["Andrei Munteanu"].phone?.startsWith("+44")).toBe(true);
+    }
+  });
+
+  it("holds an open Posibil duplicat and a rejected one (the twins)", async () => {
+    for (const c of cabinets) {
+      const pairs = await q<{ a: string; b: string; status: string; reason: string; resolved_by: string | null }>(
+        c,
+        "reception",
+        sql`select pa.full_name as a, pb.full_name as b, d.status, d.reason, d.resolved_by
+            from tier2.patient_duplicates d
+            join tier2.patients pa on pa.id = d.patient_a
+            join tier2.patients pb on pb.id = d.patient_b`,
+      );
+      const open = pairs.filter((p) => p.status === "open");
+      expect(open).toHaveLength(1);
+      expect([open[0].a, open[0].b].sort()).toEqual(["Maria Popescu", "Popescu Maria"]);
+      const rejected = pairs.filter((p) => p.status === "rejected");
+      expect(rejected).toHaveLength(1);
+      expect([rejected[0].a, rejected[0].b].sort()).toEqual(["Iulian Lungu", "Iuliana Lungu"]);
+      expect(rejected[0].resolved_by).toBe(c.personas.reception);
+    }
+  });
+
+  it("has today's «direct» appointment with its forms in progress", async () => {
+    for (const c of cabinets) {
+      const direct = (await db1.execute(sql`
+        select id, status, starts_at from tier1.appointments
+        where practice_id = ${c.practiceId} and channel = 'direct'
+      `)) as unknown as { id: string; status: string; starts_at: string }[];
+      expect(direct).toHaveLength(1);
+      expect(direct[0].status).toBe("confirmed");
+      const [ready] = await readinessForAppointments(c.practiceId, [direct[0].id]);
+      expect(ready.total).toBeGreaterThan(ready.pending);
+      expect(ready.pending).toBeGreaterThan(0);
+    }
+  });
+
+  it("shows Recepția the identity proposals only, the Medic all of them", async () => {
+    for (const c of cabinets) {
+      const reception = await listPendingProposals(as(c, "reception"));
+      expect(reception.length).toBe(3);
+      expect(reception.every((p) => p.target === "demographics")).toBe(true);
+      expect(reception.some((p) => p.payload.source === "reception_ai" && typeof p.payload.phone === "string")).toBe(true);
+      const doctor = await listPendingProposals(as(c, "doctor"));
+      expect(doctor.some((p) => p.target === "history")).toBe(true);
+    }
+  });
+
+  it("lets the Administrator fără rol clinic schedule, never read Date clinice", async () => {
+    for (const c of cabinets) {
+      const admin = as(c, "admin");
+      expect(admin.clinicalRole).toBe("none");
+      expect(canSchedule(admin)).toBe(true);
+      expect(canOpen(admin, "appointments")).toBe(true);
+      expect(canClinical(admin)).toBe(false);
+      const notes = await q<{ n: number }>(c, "admin", sql`select count(*)::int as n from tier2.notes`);
+      expect(notes[0].n).toBe(0);
     }
   });
 
@@ -284,11 +387,14 @@ describe("seedDemoCabinet", () => {
     const ra = await idents(a);
     const rb = await idents(b);
     expect(ra.map((r) => r.full_name).sort()).toEqual(rb.map((r) => r.full_name).sort());
-    const cnpsA = new Set(ra.map((r) => r.cnp));
-    expect(rb.some((r) => cnpsA.has(r.cnp))).toBe(false);
-    const phonesA = new Set(ra.map((r) => r.phone));
-    expect(rb.some((r) => phonesA.has(r.phone))).toBe(false);
-    expect(new Set(ra.map((r) => r.phone)).size).toBe(ra.length);
+    const cnpsA = new Set(ra.map((r) => r.cnp).filter(Boolean));
+    expect(rb.some((r) => r.cnp && cnpsA.has(r.cnp))).toBe(false);
+    const phonesA = new Set(ra.map((r) => r.phone).filter(Boolean));
+    expect(rb.some((r) => r.phone && phonesA.has(r.phone))).toBe(false);
+    // One phone per patient, except the shared ones (a family, a duplicate,
+    // twins) and the patient with none.
+    const shared = SCENARIO_PATIENTS.filter((s) => s.phone.kind === "shared").length + Object.keys(SHARED_DOCUMENTED_PHONES).length;
+    expect(new Set(ra.map((r) => r.phone)).size).toBe(ra.length - shared);
   });
 
   it("falls through to the next free identity slot when its own is taken", async () => {
@@ -297,9 +403,9 @@ describe("seedDemoCabinet", () => {
     const cab = await createCabinet(new Date("2000-01-01T00:00:00Z"));
     await seedDemoCabinet({ ...cab, today: FIXED_TODAY });
     const c: Cabinet = { ...cab, today: FIXED_TODAY, ms: 0 };
-    const mine = await q<{ cnp: string }>(c, "owner", sql`select cnp from tier2.patients`);
-    expect(mine).toHaveLength(DEMO_PROFILES.length + AGENDA_TOTAL);
+    const mine = await q<{ cnp: string | null }>(c, "owner", sql`select cnp from tier2.patients`);
+    expect(mine).toHaveLength(DEMO_PROFILES.length + AGENDA_TOTAL + SCENARIO_PATIENTS.length);
     const first = new Set((await q<{ cnp: string }>(cabinets[0], "owner", sql`select cnp from tier2.patients`)).map((r) => r.cnp));
-    expect(mine.some((r) => first.has(r.cnp))).toBe(false);
+    expect(mine.some((r) => r.cnp && first.has(r.cnp))).toBe(false);
   });
 });

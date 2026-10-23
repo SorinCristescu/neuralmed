@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import { inArray, sql } from "drizzle-orm";
 
 import { formatInvoiceNumber } from "@/features/billing/server/invoices";
+import { assignForAppointment } from "@/features/onboarding/server/assign";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithPracticeContext, type Tier2Tx } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
@@ -16,23 +17,28 @@ import { icd10Codes, specialty } from "@/lib/db/tier1/schema";
 import {
   blueprintIcd10Codes,
   buildBlueprint,
+  newCallerPhone,
   NOTE_STARTER,
+  patientPhones,
   TEMPLATE_STARTERS,
   visitRef,
   type Blueprint,
   type DemoPhysicianKey,
 } from "@/lib/demo/blueprint";
+import { refKey } from "@/lib/demo/blueprint/calendar";
 import { dateOf, instantOf } from "@/lib/demo/blueprint/dates";
 import { DEMO_ICD10 } from "@/lib/demo/blueprint/icd10";
-import { demoCnp, demoEmail, demoPhone, MAX_DEMO_SLOT } from "@/lib/demo/blueprint/identity";
+import { demoCnp, demoEmail, MAX_DEMO_SLOT } from "@/lib/demo/blueprint/identity";
 import { insertRows, json, type Row } from "@/lib/demo/builders/bulk";
 import { noteFieldRows } from "@/lib/demo/builders/notes";
 import {
   agendaIdentityRows,
   clinicalRows,
+  consentRows,
   documentedIdentityRows,
   emptyClinicalRows,
   emptyIdentityRows,
+  scenarioIdentityRows,
   type Identity,
   type RecordContext,
 } from "@/lib/demo/builders/record";
@@ -56,7 +62,8 @@ import { DEMO_PERSONAS, type DemoPersonaIds } from "@/lib/demo/personas";
 //   4. tier2: each physician's clinical records, AS that physician — RLS
 //      scopes notes, prescriptions, lab results and documents to the
 //      physician on the row (owner and doctor run in parallel)
-//   5. tier2: conversations, tasks, proposals, pre-visit answers
+//   5. tier2: conversations, tasks, proposals, pre-visit answers, the
+//      Posibil duplicat pairs and the walk-in's forms (scenarios, #19)
 // tier2 never references tier1 by FK: ICD-10 labels and specialty codes are
 // read with db1 first and carried in.
 
@@ -163,6 +170,7 @@ export async function seedDemoCabinet(input: {
   const patientId = new Map<string, string>(); // profile key, or "a<index>"
   for (const p of bp.patients) patientId.set(p.key, newId());
   for (const a of bp.agenda) patientId.set(`a${a.index}`, newId());
+  for (const s of bp.scenarios) patientId.set(s.key, newId());
   const [, identities] = await Promise.all([step1, writePatients(bp, ctx, patientId, slot, ctxFor("owner"))]);
 
   // --- 3. appointments + draft invoices -------------------------------------
@@ -171,7 +179,7 @@ export async function seedDemoCabinet(input: {
     const id = newId();
     const startsAt = instantOf(bp.todayDate, a.at);
     const endsAt = new Date(startsAt.getTime() + a.durationMin * 60_000);
-    const patientRef = patientId.get(a.patient.kind === "profile" ? a.patient.key : `a${a.patient.index}`)!;
+    const patientRef = patientId.get(refKey(a.patient))!;
     appointment.set(a.ref, {
       id,
       startsAt: startsAt.toISOString(),
@@ -254,11 +262,15 @@ export async function seedDemoCabinet(input: {
   );
 
   // --- 5. messages, tasks, proposals, pre-visit answers ----------------------
-  const activity = runWithPracticeContext(ctxFor("owner"), (tx) =>
-    writeActivity(tx, bp, ctx, patientId, identities, appointment, forms.versionId.intake_generic),
-  );
+  const activity = runWithPracticeContext(ctxFor("owner"), async (tx) => {
+    await writeActivity(tx, bp, ctx, patientId, identities, appointment, forms.versionId.intake_generic, {
+      callerPhone: newCallerPhone(bp, slot),
+      personas,
+    });
+  });
+  const walkIn = writeWalkInForms(bp, ctx, ctxFor("owner"), patientId, identities, appointment, forms.templateId);
 
-  await Promise.all([...clinical, activity]);
+  await Promise.all([...clinical, activity, walkIn]);
 }
 
 // ---------------------------------------------------------------------------
@@ -310,13 +322,14 @@ async function writePatients(
 ): Promise<Map<string, Identity>> {
   const todayYear = Number(bp.todayDate.slice(0, 4));
   const identities = new Map<string, Identity>();
+  const phones = patientPhones(bp, slot);
   const rows = emptyIdentityRows();
   for (const p of bp.patients) {
     // A child's contact is the parent: the e-mail is on the parent's name.
     const parent = p.guardian ? p.guardian.name.split(" ") : null;
     const identity: Identity = {
       cnp: demoCnp({ dob: ctx.date(p.dob), sex: p.sex, cnas: p.cnas, slot }),
-      phone: demoPhone(slot, p.index),
+      phone: phones.get(p.key)!,
       email: parent ? demoEmail(parent[parent.length - 1], parent[0]) : demoEmail(p.familyName, p.firstName),
     };
     identities.set(p.key, identity);
@@ -325,11 +338,32 @@ async function writePatients(
   for (const a of bp.agenda) {
     const identity: Identity = {
       cnp: demoCnp({ dob: ctx.date(a.dob), sex: a.sex, cnas: a.cnas, slot }),
-      phone: demoPhone(slot, a.index),
+      phone: phones.get(`a${a.index}`)!,
       email: demoEmail(a.familyName, a.firstName),
     };
     identities.set(`a${a.index}`, identity);
     agendaIdentityRows(ctx, a, patientId.get(`a${a.index}`)!, identity, todayYear, rows);
+  }
+  // Scenario patients (#19). The walk-in was registered at the desk just
+  // before their «direct» appointment.
+  const direct = bp.appointments.find((a) => a.channel === "direct");
+  for (const s of bp.scenarios) {
+    const registered =
+      direct && refKey(direct.patient) === s.key
+        ? new Date(new Date(ctx.instant(direct.at)).getTime() - 5 * 60_000).toISOString()
+        : ctx.instant({ day: -s.registeredDaysAgo, time: "10:00" });
+    scenarioIdentityRows(
+      ctx,
+      s,
+      patientId.get(s.key)!,
+      {
+        cnp: s.hasCnp && s.dob !== null ? demoCnp({ dob: ctx.date(s.dob), sex: s.sex, cnas: s.cnas, slot }) : null,
+        phone: phones.get(s.key) ?? null,
+        email: s.hasEmail ? demoEmail(s.familyName, s.firstName) : null,
+      },
+      registered,
+      rows,
+    );
   }
   await runWithPracticeContext(ownerCtx, async (tx) => {
     // App-generated ids, no RETURNING: RLS cannot see a patient inside
@@ -430,6 +464,7 @@ async function writeActivity(
   identities: Map<string, Identity>,
   appointment: Map<string, SeededAppointment>,
   intakeVersionId: string,
+  scenario: { callerPhone: string; personas: DemoPersonaIds },
 ): Promise<void> {
   const at = ctx.instant;
   const plus = (iso: string, minutes: number) => new Date(new Date(iso).getTime() + minutes * 60_000).toISOString();
@@ -491,11 +526,33 @@ async function writeActivity(
       id: ctx.newId(),
       patient_id: patientId.get(p.patientKey)!,
       practice_id: ctx.practiceId,
-      target: "demographics",
-      payload: json(p.payload),
+      target: p.target,
+      payload: json(p.newPhone ? { ...p.payload, phone: scenario.callerPhone } : p.payload),
       submitted_at: at(p.submittedAt),
       status: "pending",
     })),
+  );
+
+  // Posibil duplicat pairs, as the system flagged them (patient_a < patient_b).
+  await insertRows(
+    tx,
+    "tier2.patient_duplicates",
+    bp.duplicates.map((d) => {
+      const [a, b] = [patientId.get(d.a)!, patientId.get(d.b)!].sort();
+      return {
+        id: ctx.newId(),
+        practice_id: ctx.practiceId,
+        patient_a: a,
+        patient_b: b,
+        source: "system",
+        reason: d.reason,
+        status: d.status,
+        flagged_by: null,
+        created_at: at(d.flaggedAt),
+        resolved_by: d.resolvedBy ? scenario.personas[d.resolvedBy] : null,
+        resolved_at: d.resolvedAt ? at(d.resolvedAt) : null,
+      };
+    }),
   );
 
   // Pre-visit answers, on the patient's next appointment (today's, for the
@@ -518,4 +575,44 @@ async function writeActivity(
     });
   }
   await insertRows(tx, "tier2.intake_responses", rows);
+}
+
+/**
+ * «Pacient sosit» (#19): the walk-in's forms, assigned by the app's own engine
+ * (no invitation, as for a 'direct' booking), the contact consent already
+ * signed on the reception tablet, the rest still to do.
+ */
+async function writeWalkInForms(
+  bp: Blueprint,
+  ctx: RecordContext,
+  ownerCtx: PracticeContext,
+  patientId: Map<string, string>,
+  identities: Map<string, Identity>,
+  appointment: Map<string, SeededAppointment>,
+  templateId: Record<string, string>,
+): Promise<void> {
+  const direct = bp.appointments.find((a) => a.channel === "direct");
+  if (!direct) return;
+  const appt = appointment.get(direct.ref)!;
+  const pid = patientId.get(refKey(direct.patient))!;
+  await assignForAppointment({
+    practiceId: ctx.practiceId,
+    appointmentId: appt.id,
+    patientId: pid,
+    contact: { phone: identities.get(refKey(direct.patient))?.phone ?? null },
+    invite: false,
+  });
+  const signedAt = appt.startsAt;
+  await runWithPracticeContext(ownerCtx, async (tx) => {
+    const done = (await tx.execute(sql`
+      update tier2.form_assignment
+      set status = 'completed', completed_at = ${signedAt}, completed_by = 'patient', channel = 'kiosk'
+      where appointment_ref = ${appt.id} and form_template_ref = ${templateId.consent_gdpr_contact}
+      returning id
+    `)) as unknown as { id: string }[];
+    if (done.length > 0) {
+      // The consent record goes with the completion, as on the tablet.
+      await insertRows(tx, "tier2.consents", consentRows(ctx, pid, signedAt, ctx.physicianId[direct.physician], ["gdpr_contact"]));
+    }
+  });
 }

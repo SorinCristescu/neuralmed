@@ -5,7 +5,13 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
-import type { BlueprintAgendaPatient, BlueprintPatient, DemoAt, DemoPhysicianKey } from "@/lib/demo/blueprint";
+import type {
+  BlueprintAgendaPatient,
+  BlueprintPatient,
+  BlueprintScenarioPatient,
+  DemoAt,
+  DemoPhysicianKey,
+} from "@/lib/demo/blueprint";
 import { json, textArray, type Row } from "@/lib/demo/builders/bulk";
 import { medicationLines, noteFieldRows, noteFieldsJson, noteValues } from "@/lib/demo/builders/notes";
 
@@ -35,6 +41,9 @@ export type RecordContext = {
 
 export type Identity = { cnp: string; phone: string; email: string };
 
+/** A scenario patient may have no phone, no CNP and no e-mail yet (#19). */
+export type ScenarioIdentity = { cnp: string | null; phone: string | null; email: string | null };
+
 const minutesLater = (iso: string, minutes: number) => new Date(new Date(iso).getTime() + minutes * 60_000).toISOString();
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
@@ -63,14 +72,14 @@ function patientRow(input: {
   firstName: string;
   familyName: string;
   sex: "M" | "F";
-  dob: string;
-  identity: Identity;
-  idDocType: string;
-  idDoc: string;
-  address: string;
-  city: string;
-  county: string;
-  postcode: string;
+  dob: string | null;
+  identity: ScenarioIdentity;
+  idDocType: string | null;
+  idDoc: string | null;
+  address: string | null;
+  city: string | null;
+  county: string | null;
+  postcode: string | null;
   guardian: unknown;
   createdAt: string;
 }): Row {
@@ -84,10 +93,10 @@ function patientRow(input: {
     cnp: input.identity.cnp,
     // cnp_valid gates the partial unique index on cnp (0061): the demo CNPs
     // are checksum-valid by construction (identity.ts).
-    cnp_valid: true,
+    cnp_valid: input.identity.cnp === null ? null : true,
     date_of_birth: input.dob,
     sex: input.sex,
-    citizenship: "română",
+    citizenship: input.identity.cnp === null ? null : "română",
     id_doc_type: input.idDocType,
     id_doc_number: input.idDoc,
     address_line: input.address,
@@ -101,7 +110,7 @@ function patientRow(input: {
   };
 }
 
-function consentRows(ctx: RecordContext, patientId: string, grantedAt: string, collectedBy: string, kinds: string[]): Row[] {
+export function consentRows(ctx: RecordContext, patientId: string, grantedAt: string, collectedBy: string, kinds: string[]): Row[] {
   return kinds.map((kind) => ({
     id: ctx.newId(),
     patient_id: patientId,
@@ -134,7 +143,8 @@ export function documentedIdentityRows(ctx: RecordContext, p: BlueprintPatient, 
       city: p.city,
       county: p.county,
       postcode: p.postcode,
-      guardian: p.guardian ? { ...p.guardian, phone: identity.phone, email: identity.email } : null,
+      // The Aparținător as the app writes it: name, relation, phone (#9).
+      guardian: p.guardian ? { ...p.guardian, phone: identity.phone } : null,
       createdAt: minutesLater(first, -20),
     }),
   );
@@ -233,6 +243,72 @@ export function agendaIdentityRows(ctx: RecordContext, a: BlueprintAgendaPatient
     recorded_by: null,
     recorded_at: registered,
   });
+}
+
+/**
+ * A scenario patient (#19): what the desk, the Recepția AI or «Pacient sosit»
+ * writes on registration. Contact and health-data consents only when signed;
+ * insurance only once the CNP is known (the CNAS lookup needs it).
+ */
+export function scenarioIdentityRows(
+  ctx: RecordContext,
+  s: BlueprintScenarioPatient,
+  patientId: string,
+  identity: ScenarioIdentity,
+  registered: string,
+  out: IdentityRows,
+): void {
+  const todayYear = Number(ctx.date(0).slice(0, 4));
+  const age = s.dob === null ? null : todayYear - Number(ctx.date(s.dob).slice(0, 4));
+  const minor = age !== null && age < 18;
+  out.patients.push(
+    patientRow({
+      id: patientId,
+      practiceId: ctx.practiceId,
+      firstName: s.firstName,
+      familyName: s.familyName,
+      sex: s.sex,
+      dob: s.dob === null ? null : ctx.date(s.dob),
+      identity,
+      idDocType: s.hasCnp ? (minor ? "other" : "CI") : null,
+      idDoc: s.hasCnp ? (minor ? `Certificat de naștere N ${400000 + s.index * 37}` : `CJ ${String(200000 + s.index * 7919).slice(0, 6)}`) : null,
+      address: s.hasCnp ? `${AGENDA_STREETS[s.index % AGENDA_STREETS.length]} nr. ${1 + (s.index % 97)}` : null,
+      city: s.hasCnp ? "Cluj-Napoca" : null,
+      county: s.hasCnp ? "Cluj" : null,
+      postcode: s.hasCnp ? "400000" : null,
+      guardian: s.guardian ? { ...s.guardian, phone: identity.phone } : null,
+      createdAt: registered,
+    }),
+  );
+  out.practicePatient.push({
+    practice_id: ctx.practiceId,
+    patient_id: patientId,
+    first_seen_at: registered,
+    last_seen_at: null,
+    family_doctor: s.physician === "doctor" ? "Dr. Ioana Marin" : null,
+    internal_code: `${s.physician === "owner" ? "CAP" : "MF"}-${String(5000 + s.index).padStart(5, "0")}`,
+    status: "active",
+  });
+  if (s.consents) {
+    out.consents.push(...consentRows(ctx, patientId, registered, ctx.physicianId[s.physician], ["gdpr_contact", "gdpr_health_data"]));
+  }
+  if (s.hasCnp && age !== null) {
+    out.insurance.push({
+      id: ctx.newId(),
+      patient_id: patientId,
+      practice_id: ctx.practiceId,
+      insured: s.cnas !== "uninsured",
+      house_code: "CJ",
+      category: s.cnas === "uninsured" ? "neasigurat" : minor ? "copil sub 18 ani" : age >= 65 ? "pensionar" : "salariat",
+      exemption_basis: null,
+      valid_from: `${todayYear}-01-01`,
+      valid_to: s.cnas === "uninsured" ? null : `${todayYear}-12-31`,
+      verified_at: registered,
+      verified_source: "CNAS PIAS",
+      recorded_by: null,
+      recorded_at: registered,
+    });
+  }
 }
 
 // ---------------------------------------------------------------------------
