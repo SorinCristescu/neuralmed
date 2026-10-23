@@ -36,6 +36,8 @@ export function KioskSurface({ initial }: { initial: KioskState }) {
   const [token, setToken] = React.useState("");
   const [pending, setPending] = React.useState(false);
   const [active, setActive] = React.useState<string | null>(null);
+  // The Aparținător's declaration (#46), ticked afresh for each consent.
+  const [declared, setDeclared] = React.useState(false);
   const [scanning, setScanning] = React.useState(false);
   const [scanError, setScanError] = React.useState<string | null>(null);
   const lastBeat = React.useRef(0);
@@ -96,6 +98,7 @@ export function KioskSurface({ initial }: { initial: KioskState }) {
         // applies to consent, and the tablet has no way to prove who is
         // holding it — so it never claims staff assistance on its own.
         completedBy: "patient",
+        guardianDeclared: isConsent ? declared : undefined,
       });
       if (!result.ok) {
         notify.error(result.error.message);
@@ -105,6 +108,7 @@ export function KioskSurface({ initial }: { initial: KioskState }) {
         isConsent ? "Consimțământul a fost înregistrat." : "Formular completat.",
       );
       setActive(null);
+      setDeclared(false);
       const next = await kioskPoll().catch(() => null);
       if (next) setState(next);
     } finally {
@@ -228,6 +232,7 @@ export function KioskSurface({ initial }: { initial: KioskState }) {
   // stacking several onto one scrolling page is how people tap through without
   // reading — the same reason the invitation link works this way.
   if (openForm) {
+    const needsDeclaration = openForm.isConsent && Boolean(state.guardianDeclaration);
     return (
       <div className="grid gap-6" onPointerDown={beat} onKeyDown={beat}>
         <header className="grid gap-1">
@@ -246,17 +251,33 @@ export function KioskSurface({ initial }: { initial: KioskState }) {
           )}
         </header>
 
+        {needsDeclaration && (
+          // #46: the Aparținător declares they sign in the minor's name.
+          <label className="flex items-start gap-3 border border-border bg-surface p-4 text-sm">
+            <input
+              type="checkbox"
+              className="mt-0.5 size-5 shrink-0 accent-primary"
+              checked={declared}
+              onChange={(e) => setDeclared(e.target.checked)}
+            />
+            <span>{state.guardianDeclaration}</span>
+          </label>
+        )}
+
         <FormRenderer
           schema={openForm.schema}
           onSubmit={(values) => handleComplete(openForm.id, openForm.isConsent, values)}
           submitLabel={openForm.isConsent ? "Sunt de acord" : "Trimite"}
-          disabled={pending}
+          disabled={pending || (needsDeclaration && !declared)}
           idPrefix={openForm.id}
         />
 
         <button
           type="button"
-          onClick={() => setActive(null)}
+          onClick={() => {
+            setActive(null);
+            setDeclared(false);
+          }}
           className="justify-self-start font-mono text-xs text-faint underline"
         >
           Înapoi la listă

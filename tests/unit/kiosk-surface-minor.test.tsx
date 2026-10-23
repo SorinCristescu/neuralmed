@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import * as React from "react";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/(kiosk)/kiosk/actions", () => ({
@@ -14,7 +14,7 @@ vi.mock("@/app/(kiosk)/kiosk/actions", () => ({
 vi.mock("@/components/features/kiosk/KioskScanner", () => ({ KioskScanner: () => null }));
 vi.mock("@/lib/toast", () => ({ notify: { success: vi.fn(), error: vi.fn() } }));
 
-import { kioskPoll } from "@/app/(kiosk)/kiosk/actions";
+import { completeForm, kioskPoll } from "@/app/(kiosk)/kiosk/actions";
 import { KioskSurface } from "@/components/features/kiosk/KioskSurface";
 
 // The reception tablet, handed to a minor's Aparținător (#40): it names the
@@ -26,10 +26,13 @@ afterEach(() => {
 });
 
 const schema = { title: "Consimțământ contact", locale: "ro" as const, fields: [] };
+const DECLARATION =
+  "Semnez acest consimțământ ca aparținător (mamă) al lui Andrei Toma, în numele lui. Declarațiile de mai jos privesc pacientul minor.";
 const live = (forChild: string | null) => ({
   state: "live" as const,
   secondsLeft: 600,
   forChild,
+  guardianDeclaration: forChild ? DECLARATION : null,
   forms: [{ id: "f1", isConsent: true, title: "Consimțământ contact", schema }],
 });
 
@@ -62,5 +65,29 @@ describe("KioskSurface for a minor", () => {
       expect(container.textContent).not.toContain("Andrei");
       vi.useRealTimers();
     }
+  });
+});
+
+// #46: on the tablet too, the Aparținător ticks the declaration before signing.
+describe("KioskSurface: the Aparținător's declaration", () => {
+  it("holds a minor's consent back until it is ticked, then sends it", async () => {
+    vi.mocked(completeForm).mockResolvedValue({ ok: true });
+    render(<KioskSurface initial={live("Andrei")} />);
+    fireEvent.click(screen.getByRole("button", { name: "Completează" }));
+    const agree = screen.getByRole("button", { name: "Sunt de acord" }) as HTMLButtonElement;
+    await act(async () => {});
+    expect(agree.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("checkbox", { name: DECLARATION }));
+    await waitFor(() => expect(agree.disabled).toBe(false));
+    fireEvent.click(agree);
+    await waitFor(() =>
+      expect(completeForm).toHaveBeenCalledWith(expect.objectContaining({ assignmentId: "f1", guardianDeclared: true })),
+    );
+  });
+
+  it("asks nothing of an adult", () => {
+    render(<KioskSurface initial={live(null)} />);
+    fireEvent.click(screen.getByRole("button", { name: "Completează" }));
+    expect(screen.queryByText(/Semnez acest consimțământ/)).toBeNull();
   });
 });

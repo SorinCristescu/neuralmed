@@ -86,6 +86,8 @@ export type KioskState =
       secondsLeft: number;
       /** A minor's session: the child's first name; the Aparținător fills the forms (#40). */
       forChild?: string | null;
+      /** What the Aparținător ticks before signing a consent (#46). */
+      guardianDeclaration?: string | null;
       forms: {
         id: string;
         isConsent: boolean;
@@ -137,6 +139,7 @@ export async function kioskPoll(): Promise<KioskState> {
   return {
     state: "live",
     forChild: session.forChild,
+    guardianDeclaration: session.guardianDeclaration,
     secondsLeft: Math.max(
       0,
       Math.floor((new Date(session.expiresAt).getTime() - Date.now()) / 1000),
@@ -176,6 +179,8 @@ const completeSchema = z.object({
   // honest caveat: this flag is SELF-ASSERTED by the tablet. It records a
   // claim, auditable against the session's opened_by. It is not proof.
   completedBy: z.enum(["patient", "guardian", "staff"]),
+  /** The Aparținător ticked the declaration (#46). */
+  guardianDeclared: z.boolean().optional(),
 });
 
 /**
@@ -204,6 +209,7 @@ export async function completeForm(
     assignmentId: parsed.data.assignmentId,
     completedBy: parsed.data.completedBy,
     values: parsed.data.values,
+    guardianDeclared: parsed.data.guardianDeclared,
   });
   return result.ok ? { ok: true } : fail(result.error.code, result.error.message);
 }
