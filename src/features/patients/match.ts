@@ -216,6 +216,21 @@ export function chooseAccountRecord(
   return stated ? { kind: "none" } : { kind: "ask" };
 }
 
+/**
+ * Who the reception AI may take the caller to be (D8): the one adult on the
+ * number. Several adults on it — a couple, a parent and a grown child — and
+ * nobody is assumed (never "the oldest"): the agent asks who is calling and
+ * for whom. A minor, or a ward with a guardian, is never the caller.
+ */
+export function callerOnNumber<T extends { dateOfBirth: string | Date | null; hasGuardian: boolean }>(
+  patients: T[],
+  now: Date = new Date(),
+): { caller: T | null; others: T[] } {
+  const adults = patients.filter((p) => !p.hasGuardian && !isMinorOn(p.dateOfBirth, now));
+  if (adults.length !== 1) return { caller: null, others: patients };
+  return { caller: adults[0], others: patients.filter((p) => p !== adults[0]) };
+}
+
 /** Under 18 on the given day. */
 export function isMinorOn(dateOfBirth: string | Date | null, now: Date = new Date()): boolean {
   if (!dateOfBirth) return false;

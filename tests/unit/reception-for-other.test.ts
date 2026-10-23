@@ -82,6 +82,20 @@ describe("family numbers in the prompt", () => {
     expect(prompt).toContain("Pe același număr mai sunt înregistrați: Maria Pop (minor)");
     expect(prompt).toContain("- pentru Maria Pop: Consultație cu Dr. Ionescu");
   });
+  it("with several adults on the number, says nobody is known and asks first (D8)", () => {
+    const prompt = buildReceptionSystemPrompt({
+      ...base,
+      caller: null,
+      sharedWith: [
+        { name: "Elena Pop", minor: false },
+        { name: "Ion Pop", minor: false },
+      ],
+      upcomingAppointments: [],
+    });
+    expect(prompt).not.toContain("IDENTITATE: pacient CUNOSCUT");
+    expect(prompt).toContain("IDENTITATE: pe acest număr sunt mai mulți pacienți");
+    expect(prompt).toContain("Pe același număr sunt înregistrați: Elena Pop, Ion Pop");
+  });
   it("says the caller has no record when only a child is on the number", () => {
     const prompt = buildReceptionSystemPrompt({
       ...base,

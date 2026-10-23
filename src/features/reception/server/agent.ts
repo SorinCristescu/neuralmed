@@ -66,7 +66,7 @@ import {
 import { formStepBlock } from "@/features/reception/formStep";
 import { calendarBlock } from "@/features/reception/calendarBlock";
 import { replyProblem } from "@/features/reception/replyGuards";
-import { isMinorOn } from "@/features/patients/match";
+import { callerOnNumber, isMinorOn } from "@/features/patients/match";
 import type { BookingDependent } from "@/features/schedule/server/appointments";
 import { finishFormStep, openFormStep } from "@/features/reception/server/formStep";
 
@@ -432,10 +432,14 @@ async function callerContextForPhone(
   // A minor on the number is never the caller.
   const minor = (p: (typeof patientRows)[number]) => p.has_guardian || isMinorOn(p.date_of_birth);
   // A phone can carry more than one patient — a family shares a number, which
-  // is exactly why there is no unique constraint on it. The OLDEST row is the
-  // one the agent greets; the appointment list below still spans all of them,
-  // so a mother calling about her child's appointment still finds it.
-  const primary = patientRows.find((p) => !minor(p));
+  // is exactly why there is no unique constraint on it. Only the one adult on
+  // it is greeted as the caller; with several, nobody is (spec #1, D8). The
+  // appointment list below still spans all of them, so a mother calling about
+  // her child's appointment still finds it.
+  const callerId = callerOnNumber(
+    patientRows.map((p) => ({ id: p.id, dateOfBirth: p.date_of_birth, hasGuardian: p.has_guardian })),
+  ).caller?.id;
+  const primary = patientRows.find((p) => p.id === callerId);
   const caller = primary
     ? {
         // The FULL name: the caller's spoken name is matched against it, and

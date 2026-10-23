@@ -13,6 +13,7 @@ import {
   RECEPTION_HANDOFF_RO,
 } from "@/lib/ai/prompts/reception";
 import { runWithPracticeContext } from "@/lib/db/session";
+import { toE164 } from "@/lib/phone";
 import { db1 } from "@/lib/db/tier1/client";
 import {
   bookAppointmentForContext,
@@ -221,8 +222,8 @@ async function startDisclosedThread(
   practiceId: string,
   firstMessage: string,
   followUp: string,
+  patient: string = phone(),
 ) {
-  const patient = phone();
   const conversationId = await say(practiceId, patient, firstMessage);
   const silent = scriptedClaude([]);
   const greeting = await runReceptionAgent(
@@ -241,9 +242,9 @@ async function startDisclosedThread(
 // create a patient in a codebase that deliberately has one.
 async function seedKnownPatient(
   ctx: PracticeContext,
-  input: { name: string; phone: string; physicianId: string; visitTypeId: string },
+  input: { name: string; phone: string; physicianId: string; visitTypeId: string; daysAhead?: number },
 ) {
-  const startsAt = new Date(Date.now() + 3 * 86_400_000);
+  const startsAt = new Date(Date.now() + (input.daysAhead ?? 3) * 86_400_000);
   startsAt.setUTCHours(9, 0, 0, 0);
   const booked = await bookAppointmentForContext(ctx, {
     physicianId: input.physicianId,
@@ -1000,14 +1001,129 @@ describe("reception agent — policy gates (reception-flow audit)", () => {
       { runClaudeFn: script.fn },
     );
 
-    // ONE patient record — linked, not duplicated — now carrying the NEW
-    // number as its contact.
+    // ONE patient record — linked, not duplicated. Its phone is NOT
+    // overwritten (spec #1, D11): the new number waits as a Propunere de
+    // modificare from Recepția AI for the cabinet to accept.
     const rows = await runWithPracticeContext(clinic.staffCtx, async (tx) =>
       (await tx.execute(sql`
-        select phone from tier2.patients where created_by_practice_id = ${clinic.practiceId}
-      `)) as unknown as { phone: string }[],
+        select id, phone from tier2.patients where created_by_practice_id = ${clinic.practiceId}
+      `)) as unknown as { id: string; phone: string }[],
     );
     expect(rows).toHaveLength(1);
-    expect(rows[0].phone).toBe(thread.patient);
+    expect(rows[0].phone).toBe(toE164(oldPhone));
+    const proposals = await runWithPracticeContext(clinic.staffCtx, async (tx) =>
+      (await tx.execute(sql`
+        select target, payload from tier2.patient_proposed_update
+        where patient_id = ${rows[0].id} and status = 'pending'
+      `)) as unknown as { target: string; payload: Record<string, unknown> }[],
+    );
+    expect(proposals).toEqual([
+      { target: "demographics", payload: { source: "reception_ai", phone: toE164(thread.patient) } },
+    ]);
+    // The appointment is on that record.
+    const [appt] = (await db1.execute(sql`
+      select patient_ref from tier1.appointments where practice_id = ${clinic.practiceId}
+      order by created_at desc limit 1
+    `)) as unknown as { patient_ref: string }[];
+    expect(appt.patient_ref).toBe(rows[0].id);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Ticket #14 (spec #1, D8, D2.4, D11): the reception AI through the patients
+// module — several patients on one number, an unsure match, a new number.
+// ---------------------------------------------------------------------------
+describe("reception agent — who the booking is for (#14)", () => {
+  const inFiveDays = () => {
+    const d = new Date(Date.now() + 5 * 86_400_000);
+    d.setUTCHours(8, 0, 0, 0); // 11:00 Bucharest — inside 09–17
+    return d.toISOString();
+  };
+
+  async function bookAs(clinic: Awaited<ReturnType<typeof seedClinic>>, conversationId: string, patientName: string) {
+    const script = scriptedClaude([
+      () =>
+        assistant(
+          [
+            toolUse("stage_booking", {
+              visitTypeId: clinic.visitTypeId,
+              physicianId: clinic.earlyDocId,
+              startsAt: inFiveDays(),
+              patientName,
+            }),
+          ],
+          "tool_use",
+        ),
+      (params) => {
+        const staged = lastToolResult(params) as StagedResult;
+        return assistant([toolUse("commit_action", { stagedId: staged.stagedId, patientConfirmed: true })], "tool_use");
+      },
+      (params) => {
+        expect((lastToolResult(params) as CommitResult).ok).toBe(true);
+        return assistant([text("Programarea a fost creată.")], "end_turn");
+      },
+    ]);
+    await runReceptionAgent({ practiceId: clinic.practiceId, conversationId }, { runClaudeFn: script.fn });
+    const [appt] = (await db1.execute(sql`
+      select patient_ref from tier1.appointments
+      where practice_id = ${clinic.practiceId} and starts_at = ${inFiveDays()}
+    `)) as unknown as { patient_ref: string }[];
+    return { system: script.calls[0].system, patientRef: appt.patient_ref };
+  }
+
+  const patientsOf = (clinic: Awaited<ReturnType<typeof seedClinic>>) =>
+    runWithPracticeContext(clinic.staffCtx, async (tx) =>
+      (await tx.execute(sql`
+        select id, full_name from tier2.patients where created_by_practice_id = ${clinic.practiceId}
+      `)) as unknown as { id: string; full_name: string }[],
+    );
+
+  it("several adults on the number: nobody is assumed, the booking goes on the one named", async () => {
+    const clinic = await seedClinic();
+    const tel = phone();
+    for (const [name, daysAhead] of [["Elena Pop", 3], ["Ion Pop", 4]] as const) {
+      await seedKnownPatient(clinic.staffCtx, {
+        name,
+        phone: tel,
+        physicianId: clinic.earlyDocId,
+        visitTypeId: clinic.visitTypeId,
+        daysAhead,
+      });
+    }
+    const thread = await startDisclosedThread(clinic.practiceId, "Bună ziua", "O programare pentru Ion Pop", tel);
+
+    const { system, patientRef } = await bookAs(clinic, thread.conversationId, "Ion Pop");
+    expect(system).not.toContain("IDENTITATE: pacient CUNOSCUT");
+    expect(system).toContain("IDENTITATE: pe acest număr sunt mai mulți pacienți");
+    const ion = (await patientsOf(clinic)).find((p) => p.full_name === "Ion Pop");
+    expect(patientRef).toBe(ion?.id);
+  });
+
+  it("an unsure match: a new patient, flagged Posibil duplicat, never the other record", async () => {
+    const clinic = await seedClinic();
+    const tel = phone();
+    await seedKnownPatient(clinic.staffCtx, {
+      name: "Ion Pop",
+      phone: tel,
+      physicianId: clinic.earlyDocId,
+      visitTypeId: clinic.visitTypeId,
+    });
+    const thread = await startDisclosedThread(clinic.practiceId, "Bună ziua", "Vreau o programare pentru Ion", tel);
+
+    // A lone first name fits a father and a son alike (D2): only a candidate.
+    const { patientRef } = await bookAs(clinic, thread.conversationId, "Ion");
+    const patients = await patientsOf(clinic);
+    const existing = patients.find((p) => p.full_name === "Ion Pop")!;
+    expect(patients).toHaveLength(2);
+    expect(patientRef).not.toBe(existing.id);
+
+    const pairs = await runWithPracticeContext(clinic.staffCtx, async (tx) =>
+      (await tx.execute(sql`
+        select source, reason, status from tier2.patient_duplicates
+        where least(patient_a, patient_b) = least(${patientRef}::uuid, ${existing.id}::uuid)
+          and greatest(patient_a, patient_b) = greatest(${patientRef}::uuid, ${existing.id}::uuid)
+      `)) as unknown as { source: string; reason: string; status: string }[],
+    );
+    expect(pairs).toEqual([{ source: "system", reason: "unsure-match", status: "open" }]);
   });
 });

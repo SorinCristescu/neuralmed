@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chooseAccountRecord, decideMatch, duplicateReason, isMinorOn, sameFullName, samePerson } from "@/features/patients/match";
+import { callerOnNumber, chooseAccountRecord, decideMatch, duplicateReason, isMinorOn, sameFullName, samePerson } from "@/features/patients/match";
 
 describe("samePerson", () => {
   it("matches the same name despite case, diacritics, order and small STT slips", () => {
@@ -203,5 +203,28 @@ describe("chooseAccountRecord (spec #1, D13: Legarea contului din portal)", () =
       chooseAccountRecord([{ ...mother, dateOfBirth: null }, child], { fullName: "Elena Pop", dateOfBirth: "1980-03-02" }),
     ).toEqual({ kind: "none" });
     expect(chooseAccountRecord([])).toEqual({ kind: "none" });
+  });
+});
+
+describe("callerOnNumber (spec #1, D8: who the reception AI may assume is calling)", () => {
+  const now = new Date("2026-10-23T12:00:00Z");
+  const elena = { name: "Elena Pop", dateOfBirth: "1980-03-02", hasGuardian: false };
+  const maria = { name: "Maria Pop", dateOfBirth: "2014-09-10", hasGuardian: false };
+  const ion = { name: "Ion Pop", dateOfBirth: null, hasGuardian: false };
+
+  it("the one adult on the number", () => {
+    expect(callerOnNumber([maria, elena], now)).toEqual({ caller: elena, others: [maria] });
+  });
+
+  it("nobody when several adults share it — never the oldest", () => {
+    expect(callerOnNumber([elena, ion, maria], now)).toEqual({ caller: null, others: [elena, ion, maria] });
+  });
+
+  it("nobody when only a child, or a ward with a guardian, is on it", () => {
+    expect(callerOnNumber([maria], now)).toEqual({ caller: null, others: [maria] });
+    expect(callerOnNumber([{ ...ion, hasGuardian: true }], now)).toEqual({
+      caller: null,
+      others: [{ ...ion, hasGuardian: true }],
+    });
   });
 });

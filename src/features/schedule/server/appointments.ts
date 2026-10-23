@@ -14,6 +14,7 @@ import {
   type NewPerson,
   type PatientCandidate,
 } from "@/features/patients/server/identity";
+import { proposeIdentityChange } from "@/features/patients/server/proposals";
 import { toE164 } from "@/lib/phone";
 
 // Appointment CRUD (TASK-047, PRD § API — schedule.*). Appointments are
@@ -408,29 +409,22 @@ async function resolvePatient(
 
   if (patient.verifiedPatientId) {
     // The verification (old number + name + birth year) happened at stage
-    // time — here we only link: point the record at the number the patient
-    // is reachable on. (#13 turns this into a Propunere de modificare.)
+    // time. The appointment goes on that record; the number it came from is
+    // never written over the record's phone (spec #1, D11) — it becomes a
+    // Propunere de modificare the cabinet accepts.
     const phone = toE164(patient.phone);
     if (!phone) return failure("VALIDATION", INVALID_PHONE);
-    const linked = await runWithAuditedPracticeContext(
+    const [found] = await runWithAuditedPracticeContext(
       ctx,
-      {
-        action: "patient.write",
-        resourceTable: "tier2.patients",
-        patientId: patient.verifiedPatientId,
-      },
+      { action: "patient.read", resourceTable: "tier2.patients", patientId: patient.verifiedPatientId },
       async (tx) =>
         (await tx.execute(sql`
-          update tier2.patients
-          set phone = ${phone}
-          where id = ${patient.verifiedPatientId}
-          returning id
+          select id from tier2.patients where id = ${patient.verifiedPatientId}
         `)) as unknown as { id: string }[],
     );
-    if (linked.length === 0) {
-      return failure("GONE", "Pacientul nu a fost găsit.");
-    }
-    return { id: linked[0].id };
+    if (!found) return failure("GONE", "Pacientul nu a fost găsit.");
+    await proposeIdentityChange(ctx, found.id, { phone }, "reception_ai");
+    return { id: found.id };
   }
 
   const result = await registerPatient(ctx, patient, {

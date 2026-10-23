@@ -38,6 +38,12 @@ const TARGET_LABEL: Record<string, string> = {
   supplement: "Supliment",
 };
 
+// Where a proposal came from, said next to its kind.
+const SOURCE_NOTE: Record<string, string> = {
+  intake: " · din fișa de preconsultație",
+  reception_ai: " · de la Recepția AI, numărul de pe care a sunat",
+};
+
 const CATEGORY_LABEL: Record<string, string> = {
   family: "Antecedente heredo-colaterale",
   personal_pathological: "Antecedente personale patologice",
@@ -245,7 +251,7 @@ export function DeclarationReview({
                 <span className="grid gap-0.5">
                   <span className="font-mono text-xs uppercase tracking-[0.04em] text-faint">
                     {TARGET_LABEL[p.target] ?? p.target}
-                    {p.payload.source === "intake" && " · din fișa de preconsultație"}
+                    {SOURCE_NOTE[String(p.payload.source)] ?? ""}
                   </span>
                   {p.diff ? (
                     <DiffTable rows={p.diff} />
