@@ -1,4 +1,6 @@
-import { getPortalRecord } from "@/features/portal/server/actions";
+import { PortalIdentityForm } from "@/components/features/portal/PortalIdentityForm";
+import { CONTACT_MESSAGE } from "@/components/features/portal/portalLinkCopy";
+import { getPortalLinkState, getPortalRecord } from "@/features/portal/server/actions";
 import { getPortabilityView } from "@/features/portability/server/actions";
 import { PortabilityCard } from "@/components/features/portability/PortabilityCard";
 
@@ -54,16 +56,33 @@ export default async function PatientPortalPage() {
   ]);
 
   if (!record) {
+    // Several patients of a cabinet on this phone or email (a family): the
+    // portal asks who is signing in before it opens a record (spec #1, D13).
+    const state = await getPortalLinkState();
     return (
       <div className="flex flex-1 items-center justify-center">
-        <div className="grid max-w-md gap-2 border border-border-muted bg-card p-8 text-center">
+        <div className="grid w-full max-w-md gap-3 border border-border-muted bg-card p-8 text-center">
           <h1 className="font-sans text-lg font-bold">Portal pacient</h1>
-          <p className="text-sm text-muted-foreground">
-            Nu am găsit o fișă medicală asociată contului dumneavoastră.
-            Fișa se leagă automat de adresa de email sau numărul de telefon
-            verificat, folosit la programare — dacă ați folosit alte date de
-            contact, contactați cabinetul.
-          </p>
+          {state === "ask" ? (
+            <>
+              <p className="text-sm text-muted-foreground">
+                Pe acest număr de telefon sau email sunt mai mulți pacienți. Spuneți-ne cine
+                sunteți, ca să vă deschidem fișa dumneavoastră, nu a altui membru al familiei.
+              </p>
+              <PortalIdentityForm />
+            </>
+          ) : state === "contact" ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              {CONTACT_MESSAGE}
+            </p>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Nu am găsit o fișă medicală asociată contului dumneavoastră.
+              Fișa se leagă automat de adresa de email sau numărul de telefon
+              verificat, folosit la programare — dacă ați folosit alte date de
+              contact, contactați cabinetul.
+            </p>
+          )}
         </div>
       </div>
     );

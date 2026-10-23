@@ -175,6 +175,42 @@ export function duplicateReason(a: DuplicateSubject, b: DuplicateSubject): Dupli
   return null;
 }
 
+/** An unlinked record a verified phone or email reaches (Legarea contului). */
+export type AccountCandidate = {
+  id: string;
+  fullName: string;
+  dateOfBirth: string | Date | null;
+  practiceId: string;
+};
+
+export type AccountLinkDecision = { kind: "bind"; id: string } | { kind: "ask" } | { kind: "none" };
+
+/**
+ * Which record a portal account links to (D13). candidates: oldest first.
+ * Without what the person stated: the oldest record, when it is the only
+ * one of its cabinet on the contact (the same person at another cabinet is
+ * linked later, by the CNP); a family on one contact means asking. With the
+ * full name and birth date: the record they fit, never a guess — nothing
+ * fitting, or two records of one cabinet fitting, links nothing.
+ */
+export function chooseAccountRecord(
+  candidates: AccountCandidate[],
+  stated?: { fullName: string; dateOfBirth: string },
+): AccountLinkDecision {
+  const pool = stated
+    ? candidates.filter(
+        (c) =>
+          sameFullName(c.fullName, stated.fullName) &&
+          (!c.dateOfBirth || isoDay(c.dateOfBirth) === stated.dateOfBirth),
+      )
+    : candidates;
+  const first = pool[0];
+  if (!first) return { kind: "none" };
+  const alone = pool.filter((c) => c.practiceId === first.practiceId).length === 1;
+  if (alone) return { kind: "bind", id: first.id };
+  return stated ? { kind: "none" } : { kind: "ask" };
+}
+
 /** Under 18 on the given day. */
 export function isMinorOn(dateOfBirth: string | Date | null, now: Date = new Date()): boolean {
   if (!dateOfBirth) return false;

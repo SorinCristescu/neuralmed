@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { currentUser } from "@clerk/nextjs/server";
 import { sql } from "drizzle-orm";
 
+import { portalLinkState, type PortalLinkState } from "@/features/patients/server/account-link";
 import { readPrescriptionLines } from "@/features/scribe/server/prescription-lines";
 import { inArray } from "drizzle-orm";
 
@@ -65,10 +66,17 @@ export async function portalContextFromClerk(): Promise<PatientPortalContext | n
   return {
     clerkUserId: user.id,
     email: verifiedEmail?.toLowerCase(),
+    phone: e164 ?? undefined,
     phoneHash: e164
       ? createHash("sha256").update(e164).digest("hex")
       : undefined,
   };
+}
+
+/** What the portal shows an account without a record yet (spec #1, D13). */
+export async function getPortalLinkState(): Promise<PortalLinkState> {
+  const ctx = await portalContextFromClerk();
+  return ctx ? portalLinkState(ctx) : "none";
 }
 
 type VisitRow = {
