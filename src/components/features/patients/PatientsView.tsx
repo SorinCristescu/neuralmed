@@ -160,10 +160,10 @@ function NewPatientDialog() {
   );
 }
 
-function patientsHref(q: string, page: number, duplicates: boolean) {
+function patientsHref(q: string, page: number, onlyDuplicates: boolean) {
   const params = new URLSearchParams();
   if (q) params.set("q", q);
-  if (duplicates) params.set("dup", "1");
+  if (onlyDuplicates) params.set("dup", "1");
   if (page > 1) params.set("page", String(page));
   const qs = params.toString();
   return qs ? `/patients?${qs}` : "/patients";
@@ -172,7 +172,7 @@ function patientsHref(q: string, page: number, duplicates: boolean) {
 export function PatientsView({
   patients,
   q,
-  duplicates,
+  onlyDuplicates,
   page,
   pageSize,
   total,
@@ -180,7 +180,7 @@ export function PatientsView({
   patients: PatientRow[];
   q: string;
   /** Only the patients with an open Posibil duplicat. */
-  duplicates: boolean;
+  onlyDuplicates: boolean;
   page: number;
   pageSize: number;
   total: number;
@@ -199,10 +199,10 @@ export function PatientsView({
     const next = query.trim();
     if (next === q) return;
     const t = setTimeout(() => {
-      router.replace(patientsHref(next, 1, duplicates));
+      router.replace(patientsHref(next, 1, onlyDuplicates));
     }, 250);
     return () => clearTimeout(t);
-  }, [query, q, duplicates, router]);
+  }, [query, q, onlyDuplicates, router]);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-6">
@@ -230,11 +230,11 @@ export function PatientsView({
             />
           </form>
           <Link
-            href={patientsHref(q, 1, !duplicates)}
-            aria-pressed={duplicates}
+            href={patientsHref(q, 1, !onlyDuplicates)}
+            aria-pressed={onlyDuplicates}
             data-doc="filtru-duplicate"
             className={cn(
-              nmButtonVariants({ variant: duplicates ? "dark" : "ghost" }),
+              nmButtonVariants({ variant: onlyDuplicates ? "dark" : "ghost" }),
               "shrink-0 whitespace-nowrap",
             )}
           >
@@ -246,7 +246,7 @@ export function PatientsView({
 
       {patients.length === 0 ? (
         <p className="border border-dashed border-border-muted p-8 text-center font-mono text-xs uppercase tracking-[0.04em] text-faint">
-          {duplicates
+          {onlyDuplicates
             ? q
               ? "Niciun posibil duplicat pentru căutarea curentă."
               : "Niciun posibil duplicat deschis."
@@ -292,7 +292,7 @@ export function PatientsView({
                       {p.firstName ?? p.fullName}
                     </Link>
                     {p.possibleDuplicate && (
-                      <span className="ml-2 inline-block bg-warning-soft px-1.5 py-0.5 text-[10px] uppercase tracking-[0.04em] text-foreground">
+                      <span className="ml-2 inline-block bg-warning-soft px-1.5 py-0.5 text-xs font-medium uppercase tracking-[0.04em] text-foreground group-hover:text-foreground">
                         Posibil duplicat
                       </span>
                     )}
@@ -327,7 +327,7 @@ export function PatientsView({
             variant="ghost"
             size="sm"
             disabled={page <= 1}
-            onClick={() => router.push(patientsHref(q, page - 1, duplicates))}
+            onClick={() => router.push(patientsHref(q, page - 1, onlyDuplicates))}
           >
             <ChevronLeft aria-hidden /> Înapoi
           </NMButton>
@@ -338,7 +338,7 @@ export function PatientsView({
             variant="ghost"
             size="sm"
             disabled={page >= totalPages}
-            onClick={() => router.push(patientsHref(q, page + 1, duplicates))}
+            onClick={() => router.push(patientsHref(q, page + 1, onlyDuplicates))}
           >
             Înainte <ChevronRight aria-hidden />
           </NMButton>

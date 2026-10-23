@@ -5,7 +5,8 @@
 -- the same phone with a similar name, the identical name with the same birth
 -- date); a member flags one by hand. A pair rejected («Nu sunt aceeași
 -- persoană») stays rejected: the system never proposes it again, because
--- the pair is unique and detection inserts with ON CONFLICT DO NOTHING.
+-- the pair is unique and every flag inserts with ON CONFLICT DO NOTHING —
+-- a member flagging it by hand does not reopen it either.
 -- «merged» is set by Unirea fișelor (#13).
 --
 -- Only ids, never identity: the names are read through tier2.patients, under
@@ -39,10 +40,8 @@ CREATE TABLE tier2.patient_duplicates (
   UNIQUE (practice_id, patient_a, patient_b)
 );
 
--- The pairs of one patient, from either side; the list's open filter.
+-- The pairs of one patient from the b side (the unique index serves a).
 CREATE INDEX patient_duplicates_b_idx ON tier2.patient_duplicates (practice_id, patient_b);
-CREATE INDEX patient_duplicates_open_idx ON tier2.patient_duplicates (practice_id)
-  WHERE status = 'open';
 
 ALTER TABLE tier2.patient_duplicates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE tier2.patient_duplicates FORCE ROW LEVEL SECURITY;

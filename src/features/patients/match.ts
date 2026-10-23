@@ -149,15 +149,16 @@ export function decideMatch(rows: MatchRow[], person: MatchPerson): MatchDecisio
   return { kind: "none" };
 }
 
-/**
- * Why the system flags two patients of a cabinet as a Posibil duplicat (D14),
- * or null: the same phone with a similar name, or the identical name with the
- * same birth date. A family sharing a phone (different names) is left alone.
- */
+/** Why the system flags a Posibil duplicat on its own (D14). */
 export type DuplicateReason = "same-phone" | "same-name-dob";
 
 export type DuplicateSubject = { fullName: string; phone: string | null; dateOfBirth: string | Date | null };
 
+/**
+ * Whether two patients of a cabinet may be one person (D14): the same phone
+ * with a similar name, or the identical name with the same birth date. A
+ * family sharing a phone (different names) is left alone. Null: no flag.
+ */
 export function duplicateReason(a: DuplicateSubject, b: DuplicateSubject): DuplicateReason | null {
   const phoneA = a.phone ? toE164(a.phone) : null;
   if (phoneA && phoneA === (b.phone ? toE164(b.phone) : null) && samePerson(a.fullName, b.fullName)) {
