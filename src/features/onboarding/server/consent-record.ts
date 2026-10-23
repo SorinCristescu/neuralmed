@@ -3,6 +3,7 @@ import "server-only";
 import { eq, sql } from "drizzle-orm";
 
 import { CONSENT_TEMPLATES } from "@/features/onboarding/rules";
+import type { ConsentSigner } from "@/features/patients/consentSigner";
 import type { Tier2Tx } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { formTemplates } from "@/lib/db/tier1/schema";
@@ -66,15 +67,20 @@ export async function recordConsent(
     formTemplateVersionId: string;
     documentVersion: string;
     method: "link" | "in_office" | "portal" | "whatsapp";
+    /** Who signed (#46): the patient, or the Aparținător in their name. */
+    signer: ConsentSigner;
   },
 ): Promise<void> {
+  const guardian = input.signer.signedBy === "guardian" ? input.signer : null;
   await tx.execute(sql`
     insert into tier2.consents
       (patient_id, practice_id, kind, granted_at, method,
-       form_template_version_id, legal_basis, document_version)
+       form_template_version_id, legal_basis, document_version,
+       signed_by, signer_name, signer_relation)
     values (${input.patientId}, ${input.practiceId}, ${input.kind}, now(),
             ${input.method}, ${input.formTemplateVersionId},
-            ${legalBasisFor(input.kind)}, ${input.documentVersion})
+            ${legalBasisFor(input.kind)}, ${input.documentVersion},
+            ${input.signer.signedBy}, ${guardian?.name ?? null}, ${guardian?.relation ?? null})
     on conflict do nothing
   `);
 }
