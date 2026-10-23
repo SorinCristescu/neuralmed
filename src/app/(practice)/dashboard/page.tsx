@@ -6,8 +6,6 @@ import { ReviewQueue } from "@/components/features/dashboard/ReviewQueue";
 import { DirectArrivalDialog } from "@/components/features/schedule/DirectArrivalDialog";
 import { NMButton } from "@/components/nm/button";
 import { TodayAppointments } from "@/components/features/dashboard/TodayAppointments";
-import { FeedbackCard } from "@/components/features/feedback/FeedbackCard";
-import { getPendingFeedbackMilestone } from "@/features/feedback/server/actions";
 import { ReadinessPanel } from "@/components/features/onboarding/ReadinessPanel";
 import { readinessForAppointments } from "@/features/onboarding/server/assign";
 import { listCalendarDataForContext } from "@/features/schedule/server/appointments";
@@ -26,8 +24,7 @@ export const metadata = { title: "Azi" };
 // sees their own appointments and the oldest-first draft review queue (the
 // magic-moment list); the front desk (Recepție, Asistentă, an admin without a
 // clinical role) the whole cabinet's appointments and the paperwork still
-// outstanding (todayView). The feedback prompt heads the page when there is
-// something to ask.
+// outstanding (todayView).
 export default async function DashboardPage() {
   const { orgId } = await auth();
   // The demo deployment has no cabinet creation: staff and prospects get a
@@ -59,10 +56,8 @@ export default async function DashboardPage() {
   // visits (physician_id = memberId) and appointments are narrowed to match.
   // The front desk's is the whole cabinet's. Team tasks live in the
   // notifications centre.
-  const [queue, feedbackMilestone, calendar] = await Promise.all([
+  const [queue, calendar] = await Promise.all([
     view.drafts ? getReviewQueue() : null,
-    // Best-effort — the prompt must never block the home route.
-    getPendingFeedbackMilestone().catch(() => null),
     listCalendarDataForContext(ctx, { from: dayStart, to: dayEnd }).catch(
       () => null,
     ),
@@ -96,15 +91,6 @@ export default async function DashboardPage() {
   return (
     <main className="flex flex-1 flex-col overflow-y-auto">
       <div className="grid gap-8 p-8">
-        {/* What is asked OF the user rather than owed BY them — today only
-            the 30/90-day feedback prompt (TASK-097). Rare, so it heads the
-            page instead of holding a rail open beside the lists. */}
-        {feedbackMilestone && (
-          <div className="max-w-xl">
-            <FeedbackCard milestone={feedbackMilestone} />
-          </div>
-        )}
-
         {/* The day's lists side by side on a desktop, one under the other on
             a tablet or a phone, where a third of the width is too narrow for
             an appointment row. */}
