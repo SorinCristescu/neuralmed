@@ -13,12 +13,13 @@ import {
   isBefore,
   isSameDay,
   isSameMonth,
-  isToday,
   isWithinInterval,
   parseISO,
   startOfDay,
   startOfWeek,
 } from "date-fns";
+
+import { appNow } from "@/lib/datetime";
 import { ro } from "date-fns/locale";
 import { CalendarDays, ChevronLeft, ChevronRight, Clock, UserRound } from "lucide-react";
 
@@ -117,10 +118,10 @@ function CalendarTimeline({
   firstVisibleHour: number;
   lastVisibleHour: number;
 }) {
-  const [currentTime, setCurrentTime] = React.useState(new Date());
+  const [currentTime, setCurrentTime] = React.useState(appNow);
 
   React.useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 60 * 1000);
+    const timer = setInterval(() => setCurrentTime(appNow()), 60 * 1000);
     return () => clearInterval(timer);
   }, []);
 
@@ -429,14 +430,14 @@ export function CalendarWeekView({
                   key={day.toISOString()}
                   className={cn(
                     "py-2 text-center text-xs font-medium capitalize text-muted-foreground",
-                    isToday(day) && "font-semibold text-primary",
+                    isSameDay(day, appNow()) && "font-semibold text-primary",
                   )}
                 >
                   {format(day, "EEE", { locale: ro })}{" "}
                   <span
                     className={cn(
                       "ml-1 font-semibold text-foreground",
-                      isToday(day) && "text-primary",
+                      isSameDay(day, appNow()) && "text-primary",
                     )}
                   >
                     {format(day, "d")}
@@ -537,7 +538,7 @@ function MiniCalendar() {
               !isSameMonth(cell.date, viewMonth) && "text-faint",
               isSameDay(cell.date, selectedDate) &&
                 "bg-primary font-semibold text-primary-foreground hover:bg-primary",
-              isToday(cell.date) &&
+              isSameDay(cell.date, appNow()) &&
                 !isSameDay(cell.date, selectedDate) &&
                 "font-bold text-primary",
             )}

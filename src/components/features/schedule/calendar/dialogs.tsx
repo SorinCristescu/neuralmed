@@ -38,9 +38,11 @@ import {
   rescheduleAppointment,
 } from "@/features/schedule/server/actions";
 import { ShowFormsQrButton } from "@/components/features/onboarding/ShowFormsQrButton";
+import { appNow, formatAppTime } from "@/lib/datetime";
 import { notify } from "@/lib/toast";
 import { useCalendar } from "./context";
 import { ChannelIcon } from "./event-styles";
+import { bookingWallTime } from "./helpers";
 import { useConfirmationAlert } from "./use-now";
 import {
   CHANNEL_LABEL_RO,
@@ -60,27 +62,13 @@ function alternativesText(
   if (!error) return "A apărut o eroare.";
   const alts = error.alternatives;
   if (!alts?.length) return error.message;
-  const list = alts
-    .map((s) =>
-      new Date(s.startsAt).toLocaleString("ro-RO", {
-        day: "numeric",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
-    )
-    .join(", ");
+  // Server slots are instants: shown in Romania's time like the calendar.
+  const list = alts.map((s) => formatAppTime(s.startsAt, "d MMM, HH:mm")).join(", ");
   return `${error.message} Libere: ${list}`;
 }
 
 function toDateInputValue(date: Date): string {
   return format(date, "yyyy-MM-dd");
-}
-
-function combineDateTime(dateStr: string, timeStr: string): Date | null {
-  if (!dateStr || !timeStr) return null;
-  const combined = new Date(`${dateStr}T${timeStr}`);
-  return Number.isNaN(combined.getTime()) ? null : combined;
 }
 
 // ── Quick book ──────────────────────────────────────────────────────────────
@@ -105,7 +93,7 @@ export function QuickBookDialog({
     selectedPhysicianId !== "all" ? selectedPhysicianId : (physicians[0]?.id ?? ""),
   );
   const [date, setDate] = React.useState(
-    toDateInputValue(startDate ?? new Date()),
+    toDateInputValue(startDate ?? appNow()),
   );
   const [time, setTime] = React.useState(
     startTime
@@ -141,7 +129,7 @@ export function QuickBookDialog({
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const startsAt = combineDateTime(date, time);
+    const startsAt = bookingWallTime(date, time);
     if (
       !startsAt ||
       !visitTypeId ||
@@ -157,7 +145,7 @@ export function QuickBookDialog({
       const result = await bookAppointment({
         visitTypeId,
         physicianId: effectivePhysicianId,
-        startsAt: startsAt.toISOString(),
+        startsAt,
         patient: { name: name.trim(), phone: phone.trim() },
       });
       if (result.ok) {
@@ -321,7 +309,7 @@ function RescheduleDialog({
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const startsAt = combineDateTime(date, time);
+    const startsAt = bookingWallTime(date, time);
     if (!startsAt) {
       notify.error("Data sau ora este invalidă.");
       return;
@@ -330,7 +318,7 @@ function RescheduleDialog({
     try {
       const result = await rescheduleAppointment({
         appointmentId: appointment.id,
-        startsAt: startsAt.toISOString(),
+        startsAt,
         physicianId:
           physicianId !== appointment.physician.id ? physicianId : undefined,
       });

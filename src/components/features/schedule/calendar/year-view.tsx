@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { format, isSameDay, isToday, parseISO } from "date-fns";
+import { format, isSameDay, parseISO } from "date-fns";
+
+import { appNow } from "@/lib/datetime";
 import { ro } from "date-fns/locale";
 
 import { cn } from "@/lib/utils";
@@ -36,7 +38,7 @@ function YearDayCell({
       <div
         className={cn(
           "flex size-6 items-center justify-center rounded-full text-xs font-medium",
-          isToday(date) && "bg-primary font-semibold text-primary-foreground",
+          isSameDay(date, appNow()) && "bg-primary font-semibold text-primary-foreground",
         )}
       >
         {day}

@@ -8,6 +8,9 @@ import {
 } from "@/features/schedule/server/actions";
 import { notify } from "@/lib/toast";
 import { searchWithParam } from "@/lib/url-tab";
+import { parseISO } from "date-fns";
+
+import { formatAppTime, toAppTime, toAppWallIso, wallIsoOf } from "@/lib/datetime";
 import { dateFromDay, rangeForView } from "./helpers";
 import type {
   CalendarAppointment,
@@ -134,6 +137,17 @@ interface ICalendarContext {
 
 const CalendarContext = React.createContext<ICalendarContext | null>(null);
 
+// The calendar holds Romania wall time (lib/datetime): appointments become
+// wall time as they arrive from the server, and every start the calendar
+// sends back is a wall string the server reads as Europe/Bucharest.
+function toWall<T extends { startsAt: string; endsAt?: string }>(a: T): T {
+  return {
+    ...a,
+    startsAt: toAppWallIso(a.startsAt),
+    ...(a.endsAt ? { endsAt: toAppWallIso(a.endsAt) } : {}),
+  };
+}
+
 export function CalendarProvider({
   children,
   physicians,
@@ -156,7 +170,7 @@ export function CalendarProvider({
   focusAppointmentId?: string | null;
 }) {
   const [selectedDate, setSelectedDateState] = React.useState(() =>
-    initialDate ? dateFromDay(initialDate) : new Date(),
+    initialDate ? dateFromDay(initialDate) : toAppTime(new Date()),
   );
   // A link that opens one appointment (the assistant's navigation). A new
   // link while the calendar is already open moves it there too; the dialog
@@ -177,9 +191,9 @@ export function CalendarProvider({
     string | "all"
   >("all");
   const [appointments, setAppointments] =
-    React.useState<CalendarAppointment[]>(initialAppointments);
+    React.useState<CalendarAppointment[]>(() => initialAppointments.map(toWall));
   const [cancelled, setCancelled] =
-    React.useState<CancelledAppointment[]>(initialCancelled);
+    React.useState<CancelledAppointment[]>(() => initialCancelled.map(toWall));
   const [loading, setLoading] = React.useState(false);
 
   const [prefs, updatePrefs] = usePrefs();
@@ -213,8 +227,8 @@ export function CalendarProvider({
   // The fetched window. Widened, never shrunk, so hopping between views
   // stays instant once a range is loaded.
   const fetchedRange = React.useRef({
-    from: new Date(initialRange.from),
-    to: new Date(initialRange.to),
+    from: parseISO(toAppWallIso(initialRange.from)),
+    to: parseISO(toAppWallIso(initialRange.to)),
   });
   const fetchSeq = React.useRef(0);
 
@@ -223,14 +237,14 @@ export function CalendarProvider({
     setLoading(true);
     try {
       const result = await getCalendarData({
-        from: from.toISOString(),
-        to: to.toISOString(),
+        from: wallIsoOf(from),
+        to: wallIsoOf(to),
       });
       if (seq !== fetchSeq.current) return; // stale response — a newer fetch won
       if (result.ok) {
         fetchedRange.current = { from, to };
-        setAppointments(result.appointments);
-        setCancelled(result.cancelled);
+        setAppointments(result.appointments.map(toWall));
+        setCancelled(result.cancelled.map(toWall));
       } else {
         notify.error(result.error.message);
       }
@@ -274,12 +288,12 @@ export function CalendarProvider({
   const moveAppointment = React.useCallback(
     (appointment: CalendarAppointment, newStart: Date) => {
       const durationMs =
-        new Date(appointment.endsAt).getTime() -
-        new Date(appointment.startsAt).getTime();
+        parseISO(appointment.endsAt).getTime() -
+        parseISO(appointment.startsAt).getTime();
       const optimistic: CalendarAppointment = {
         ...appointment,
-        startsAt: newStart.toISOString(),
-        endsAt: new Date(newStart.getTime() + durationMs).toISOString(),
+        startsAt: wallIsoOf(newStart),
+        endsAt: wallIsoOf(new Date(newStart.getTime() + durationMs)),
       };
       if (optimistic.startsAt === appointment.startsAt) return;
 
@@ -316,14 +330,7 @@ export function CalendarProvider({
             "alternatives" in result.error ? result.error.alternatives : undefined;
           const suggestion = alternatives?.length
             ? ` Libere: ${alternatives
-                .map((s) =>
-                  new Date(s.startsAt).toLocaleString("ro-RO", {
-                    day: "numeric",
-                    month: "short",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  }),
-                )
+                .map((s) => formatAppTime(s.startsAt, "d MMM, HH:mm"))
                 .join(", ")}`
             : "";
           notify.error(`${result.error.message}${suggestion}`);
