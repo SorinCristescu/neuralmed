@@ -221,12 +221,14 @@ export function DeclarationReview({
                     Nu se poate accepta așa: {p.problems.join(" ")} Respingeți propunerea cu motivul de mai sus.
                   </p>
                 )}
-                {/* Accepting applies the values after the record's own checks
-                    (proposal-apply.ts); a value that fails refuses the whole
-                    proposal. Insurance becomes a new history row. */}
+                {/* Identity: accepting applies the values after the record's
+                    own checks (proposal-apply.ts); a value that fails refuses
+                    the whole proposal, insurance becomes a new history row.
+                    Clinical: accepting only records the physician's decision. */}
                 <p className="text-xs text-faint">
-                  „Acceptă” trece datele în fișă, după aceleași verificări ca la editare. Asigurarea se
-                  adaugă ca rând nou în istoric.
+                  {p.target === "demographics"
+                    ? "„Acceptă” trece datele în fișă, după aceleași verificări ca la editare. Asigurarea se adaugă ca rând nou în istoric."
+                    : "„Acceptă” înregistrează decizia dumneavoastră. Fișa nu se schimbă singură: dacă informația e corectă, adăugați-o în Fișa medicală."}
                 </p>
                 <NMInput
                   aria-label="Motivul deciziei"
