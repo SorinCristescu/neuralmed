@@ -252,18 +252,13 @@ export default async function PatientPage({
 
   // W10-C2 — what the patient declared that nobody has acted on. Physician
   // only, and best-effort: an unread proposal is bad, a blank record is worse.
-  const [proposals, unconfirmed] = isPhysicianView
-    ? await Promise.all([
-        listPendingProposals(ctx, patient.id).catch(() => []),
-        listUnconfirmedDeclarations(ctx, patient.id).catch(() => []),
-      ])
-    : [[], []];
-  // Everyone else who works the front desk decides the patient's identity
-  // corrections (spec #1, D12): the server lists them only the
-  // Datele de identitate proposals.
-  const identityProposals = isPhysicianView
-    ? []
-    : await listPendingProposals(ctx, patient.id).catch(() => []);
+  // Proposals: the server lists each viewer what they decide (spec #1, D12)
+  // — everything to the physician, Datele de identitate to everyone else.
+  const [proposals, unconfirmed] = await Promise.all([
+    listPendingProposals(ctx, patient.id).catch(() => []),
+    isPhysicianView ? listUnconfirmedDeclarations(ctx, patient.id).catch(() => []) : Promise.resolve([]),
+  ]);
+  const identityProposals = isPhysicianView ? [] : proposals;
 
   // W7 — documents this practice ISSUED to the patient. Physician-only and
   // best-effort, like the lab read: the record must still render if it fails.

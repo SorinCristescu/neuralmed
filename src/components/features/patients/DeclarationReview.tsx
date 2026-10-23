@@ -263,7 +263,7 @@ export function DeclarationReview({
                   )}
                 </span>
                 {p.problems.length > 0 && (
-                  <p role="alert" className="border border-warning bg-warning-soft p-3 text-sm">
+                  <p role="status" className="border border-warning bg-warning-soft p-3 text-sm">
                     Nu se poate accepta așa: {p.problems.join(" ")} Respingeți propunerea cu motivul de mai sus.
                   </p>
                 )}

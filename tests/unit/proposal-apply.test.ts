@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { proposalChanges, proposalDiff, type IdentitySnapshot } from "@/features/patients/proposal-apply";
+import { proposalChanges, proposalDiff, recordProblems, type IdentitySnapshot } from "@/features/patients/proposal-apply";
 
 // Accepting a patient's proposed identity / insurance change writes these
 // values (Pas 4): only what the record allows, all or nothing.
@@ -140,5 +140,28 @@ describe("proposalDiff: what the reviewer sees before accepting (old → new)", 
       { label: "Medic de familie", before: null, after: "Dr. Ene" },
       { label: "Asigurat", before: null, after: "Da" },
     ]);
+  });
+});
+
+describe("nothing is lost in silence (D11)", () => {
+  it("a key the record does not have is a problem, not an empty acceptance", () => {
+    expect(proposalChanges({ source: "portal", fullName: "Ioana Pop" }).problems).toEqual([
+      "Câmpuri pe care fișa nu le are: fullName.",
+    ]);
+  });
+
+  it("a birth date the record's CNP contradicts is a problem", () => {
+    const record = {
+      ...Object.fromEntries(
+        ["firstName", "familyName", "dateOfBirth", "phone", "email", "sex", "citizenship", "idDocType", "idDocNumber",
+          "addressLine", "addressCity", "addressCounty", "familyDoctor"].map((k) => [k, null]),
+      ),
+      cnp: "2900315123452",
+      insurance: { insured: null, houseCode: null, category: null, exemptionBasis: null, validFrom: null, validTo: null },
+    } as IdentitySnapshot;
+    expect(recordProblems(record, proposalChanges({ dateOfBirth: "1990-03-16" }))).toEqual([
+      "Data nașterii nu se potrivește cu CNP-ul din fișă.",
+    ]);
+    expect(recordProblems(record, proposalChanges({ dateOfBirth: "1990-03-15" }))).toEqual([]);
   });
 });

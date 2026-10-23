@@ -162,16 +162,27 @@ async function changedValues(
 ) {
   const record = await readIdentitySnapshot(tx, practiceId, patientId);
   const current: Record<string, string | null | undefined> = {
-    ...(record ?? {}),
+    firstName: record?.firstName,
+    familyName: record?.familyName,
+    cnp: record?.cnp,
+    dateOfBirth: record?.dateOfBirth,
+    phone: record?.phone,
+    email: record?.email,
+    sex: record?.sex,
+    citizenship: record?.citizenship,
+    idDocType: record?.idDocType,
+    idDocNumber: record?.idDocNumber,
     // The older single «Adresă» answer compares against the three parts.
-    address: record
-      ? [record.addressLine, record.addressCity, record.addressCounty].filter(Boolean).join(", ")
-      : null,
-    insurance: undefined,
-  } as Record<string, string | null | undefined>;
-  // A phone written another way is the same number (lib/phone).
+    address: record ? [record.addressLine, record.addressCity, record.addressCounty].filter(Boolean).join(", ") : null,
+    addressLine: record?.addressLine,
+    addressCity: record?.addressCity,
+    addressCounty: record?.addressCounty,
+    familyDoctor: record?.familyDoctor,
+  };
+  // The same number or CNP written another way is no change (lib/phone).
   const proposedIdentity = { ...proposed.identity };
   if (proposedIdentity.phone && toE164(proposedIdentity.phone) === record?.phone) delete proposedIdentity.phone;
+  if (proposedIdentity.cnp) proposedIdentity.cnp = proposedIdentity.cnp.replace(/\s/g, "");
   const insured = record?.insurance.insured;
   const currentIns: Record<string, string | null | undefined> = {
     insured: insured === null || insured === undefined ? null : insured ? "da" : "nu",
