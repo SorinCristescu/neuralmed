@@ -154,7 +154,7 @@ export async function handleReminderReply(params: {
         inArray(appointments.patientRef, refs),
         eq(appointments.status, "booked"),
         gt(appointments.startsAt, now),
-        sql`${remindedAt} >= ${new Date(now.getTime() - REMINDER_REPLY_WINDOW_MS)}`,
+        sql`${remindedAt} >= ${new Date(now.getTime() - REMINDER_REPLY_WINDOW_MS).toISOString()}::timestamptz`,
       ),
     );
   if (reminded.length !== 1) return null;
