@@ -55,6 +55,9 @@ export type MergeOutcome = {
   blocked: string | null;
 };
 
+/** Why two records with different valid CNPs are never joined. */
+export const DIFFERENT_CNPS = "Fișele au CNP-uri valide diferite: sunt două persoane și nu se pot uni.";
+
 const empty = (v: string | null) => v === null || v.trim() === "";
 
 function normal(v: string): string {
@@ -84,9 +87,7 @@ export function mergeIdentity(keep: MergeRecord, absorb: MergeRecord, choices: M
   const fullName =
     [identity.first_name, identity.family_name].filter(Boolean).join(" ") || keep.fullName || absorb.fullName;
   const blocked =
-    keep.cnpValid && absorb.cnpValid && keep.cnp !== absorb.cnp
-      ? "Fișele au CNP-uri valide diferite: sunt două persoane și nu se pot uni."
-      : null;
+    keep.cnpValid && absorb.cnpValid && keep.cnp !== absorb.cnp ? DIFFERENT_CNPS : null;
   return { identity, fullName, rows, blocked };
 }
 

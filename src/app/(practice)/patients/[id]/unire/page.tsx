@@ -26,7 +26,7 @@ export default async function MergePage({
       </main>
     );
   }
-  const pair = cu ? await loadMergePair(ctx, id, cu).catch(() => null) : null;
+  const pair = cu ? await loadMergePair(ctx, id, cu) : null;
   if (!pair) notFound();
 
   return (

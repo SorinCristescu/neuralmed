@@ -29,9 +29,15 @@
 --     with the reason;
 --   - the cabinet link (practice_patient): one row, the earlier first-seen,
 --     the kept family doctor unless empty;
---   - record grants and Posibil duplicat pairs: duplicates dropped, the pair
---     of the two records itself removed (the merge log keeps it);
---   - tier1.user_accounts: the kept record's account stays.
+--   - record grants: of two grants to the same cabinet, the active one stays;
+--   - Posibil duplicat pairs: the pair of the two records goes with the
+--     absorbed one (the merge log keeps both records; 0107's «merged» status
+--     stays unused, as the pair cannot outlive its patient). A pair the
+--     absorbed record had with a third patient follows to the kept one, and a
+--     rejection («Nu sunt aceeași persoană») carries over to it;
+--   - tier1.user_accounts: one account stays, the kept record's; the
+--     absorbed one's portal identity, contact consent and cabinet links move
+--     onto it.
 --
 -- Run as `postgres`.
 
@@ -43,7 +49,7 @@ CREATE TABLE tier2.patient_merges (
   kept_before JSONB NOT NULL,             -- the Fișa principală before
   absorbed JSONB NOT NULL,                -- the absorbed record, whole
   identity_after JSONB NOT NULL,          -- the values the person chose
-  moved JSONB NOT NULL,                   -- table → rows moved or settled
+  moved JSONB NOT NULL,                   -- table → rows moved
   merged_by UUID,                         -- tier1.members.id
   merged_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -147,6 +153,10 @@ DECLARE
   n bigint;
   moved jsonb := '{}'::jsonb;
   v_merge uuid;
+  v_kept_account uuid;
+  v_absorbed_account uuid;
+  v_clerk text;
+  v_consent boolean;
 BEGIN
   IF v_practice IS NULL OR v_role IS NULL OR v_role NOT IN ('physician', 'assistant') THEN
     RAISE EXCEPTION 'merge:role';
@@ -231,6 +241,12 @@ BEGIN
      AND EXISTS (SELECT 1 FROM tier2.patient_allergy o
                   WHERE o.patient_id = p_keep AND o.practice_id = x.practice_id AND o.status = 'active'
                     AND coalesce(o.allergen_code, o.allergen_text) = coalesce(x.allergen_code, x.allergen_text));
+  -- Of two grants to the same cabinet, the active one stays.
+  DELETE FROM tier2.record_grants g
+   WHERE g.patient_id = p_keep AND g.revoked_at IS NOT NULL
+     AND EXISTS (SELECT 1 FROM tier2.record_grants o
+                  WHERE o.patient_id = p_absorb AND o.grantor_practice_id = g.grantor_practice_id
+                    AND o.grantee_practice_id = g.grantee_practice_id AND o.revoked_at IS NULL);
   DELETE FROM tier2.record_grants g
    WHERE g.patient_id = p_absorb
      AND EXISTS (SELECT 1 FROM tier2.record_grants o
@@ -240,6 +256,15 @@ BEGIN
   -- with a third patient follows to the kept one unless it already exists.
   DELETE FROM tier2.patient_duplicates
    WHERE (patient_a = p_keep AND patient_b = p_absorb) OR (patient_a = p_absorb AND patient_b = p_keep);
+  -- «Nu sunt aceeași persoană» said of the absorbed record and a third
+  -- patient now holds for the kept one too.
+  UPDATE tier2.patient_duplicates kd
+     SET status = 'rejected', resolved_by = d.resolved_by, resolved_at = d.resolved_at
+    FROM tier2.patient_duplicates d
+   WHERE d.status = 'rejected' AND (d.patient_a = p_absorb OR d.patient_b = p_absorb)
+     AND kd.practice_id = d.practice_id AND kd.status = 'open'
+     AND kd.patient_a = LEAST(p_keep, CASE WHEN d.patient_a = p_absorb THEN d.patient_b ELSE d.patient_a END)
+     AND kd.patient_b = GREATEST(p_keep, CASE WHEN d.patient_a = p_absorb THEN d.patient_b ELSE d.patient_a END);
   DELETE FROM tier2.patient_duplicates d
    WHERE (d.patient_a = p_absorb OR d.patient_b = p_absorb)
      AND EXISTS (SELECT 1 FROM tier2.patient_duplicates o
@@ -269,14 +294,31 @@ BEGIN
     IF n > 0 THEN moved := moved || jsonb_build_object(r.child, n); END IF;
   END LOOP;
 
-  -- tier1 names the patient by the opaque patient_ref.
-  IF EXISTS (SELECT 1 FROM tier1.user_accounts WHERE patient_ref = p_keep) THEN
-    DELETE FROM tier1.user_accounts WHERE patient_ref = p_absorb;
+  -- tier1 names the patient by the opaque patient_ref. One account stays: the
+  -- absorbed one's portal identity, contact consent and cabinet links move
+  -- onto the kept one's before it goes.
+  SELECT id INTO v_kept_account FROM tier1.user_accounts WHERE patient_ref = p_keep;
+  SELECT id, clerk_user_id, contact_consent INTO v_absorbed_account, v_clerk, v_consent
+    FROM tier1.user_accounts WHERE patient_ref = p_absorb;
+  IF v_kept_account IS NOT NULL AND v_absorbed_account IS NOT NULL THEN
+    DELETE FROM tier1.user_account_links l
+     WHERE l.account_id = v_absorbed_account
+       AND EXISTS (SELECT 1 FROM tier1.user_account_links o
+                    WHERE o.account_id = v_kept_account AND o.practice_id = l.practice_id);
+    UPDATE tier1.user_account_links SET account_id = v_kept_account WHERE account_id = v_absorbed_account;
+    UPDATE tier1.user_accounts SET clerk_user_id = NULL WHERE id = v_absorbed_account;
+    UPDATE tier1.user_accounts
+       SET clerk_user_id = coalesce(clerk_user_id, v_clerk),
+           contact_consent = contact_consent OR coalesce(v_consent, false)
+     WHERE id = v_kept_account;
+    DELETE FROM tier1.user_accounts WHERE id = v_absorbed_account;
+    moved := moved || jsonb_build_object('tier1.user_accounts', 1);
   END IF;
+  -- A cabinet linked to both records keeps the link to the kept one.
   DELETE FROM tier1.user_account_links l
    WHERE l.patient_ref = p_absorb
      AND EXISTS (SELECT 1 FROM tier1.user_account_links o
-                  WHERE o.account_id = l.account_id AND o.practice_id = l.practice_id AND o.patient_ref = p_keep);
+                  WHERE o.practice_id = l.practice_id AND o.patient_ref = p_keep);
   FOR r IN
     SELECT format('%I.%I', col.table_schema, col.table_name) AS tbl
       FROM information_schema.columns col

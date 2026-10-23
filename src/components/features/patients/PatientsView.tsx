@@ -173,6 +173,7 @@ export function PatientsView({
   patients,
   q,
   onlyDuplicates,
+  showMergeLog = false,
   page,
   pageSize,
   total,
@@ -181,6 +182,8 @@ export function PatientsView({
   q: string;
   /** Only the patients with an open Posibil duplicat. */
   onlyDuplicates: boolean;
+  /** The admin and Personalul clinic read the log of joined records. */
+  showMergeLog?: boolean;
   page: number;
   pageSize: number;
   total: number;
@@ -207,7 +210,14 @@ export function PatientsView({
   return (
     <div className="flex h-full min-h-0 flex-col gap-6">
       <div className="shrink-0 space-y-6">
-        <h1 className="font-sans text-2xl font-bold tracking-tight">Pacienți</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="font-sans text-2xl font-bold tracking-tight">Pacienți</h1>
+          {showMergeLog && (
+            <Link href="/patients/uniri" className={cn(nmButtonVariants({ variant: "ghost", size: "sm" }))}>
+              Jurnalul unirilor
+            </Link>
+          )}
+        </div>
 
         <div className="flex items-center gap-3">
           <form
