@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { parseISO } from "date-fns";
 
 import {
   getCalendarData,
@@ -8,9 +9,7 @@ import {
 } from "@/features/schedule/server/actions";
 import { notify } from "@/lib/toast";
 import { searchWithParam } from "@/lib/url-tab";
-import { parseISO } from "date-fns";
-
-import { formatAppTime, toAppTime, toAppWallIso, wallIsoOf } from "@/lib/datetime";
+import { appNow, formatAppTime, toAppWallIso, wallIsoOf } from "@/lib/datetime";
 import { dateFromDay, rangeForView } from "./helpers";
 import type {
   CalendarAppointment,
@@ -170,7 +169,7 @@ export function CalendarProvider({
   focusAppointmentId?: string | null;
 }) {
   const [selectedDate, setSelectedDateState] = React.useState(() =>
-    initialDate ? dateFromDay(initialDate) : toAppTime(new Date()),
+    initialDate ? dateFromDay(initialDate) : appNow(),
   );
   // A link that opens one appointment (the assistant's navigation). A new
   // link while the calendar is already open moves it there too; the dialog

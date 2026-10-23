@@ -28,7 +28,7 @@ import {
 } from "date-fns";
 import { ro } from "date-fns/locale";
 
-import { appNow } from "@/lib/datetime";
+import { appNow, parseAppInstant, toAppWallIso } from "@/lib/datetime";
 
 import type {
   CalendarAppointment,
@@ -447,5 +447,8 @@ export function bookingWallTime(dateStr: string, timeStr: string): string | null
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || !/^\d{2}:\d{2}$/.test(timeStr)) return null;
   const local = new Date(`${dateStr}T${timeStr}`);
   if (Number.isNaN(local.getTime()) || format(local, "yyyy-MM-dd") !== dateStr) return null;
-  return `${dateStr}T${timeStr}:00`;
+  const wall = `${dateStr}T${timeStr}:00`;
+  // An hour Romania skips when clocks go forward (last Sunday of March,
+  // 03:00–04:00) does not exist: it would be saved an hour later.
+  return toAppWallIso(parseAppInstant(wall)) === wall ? wall : null;
 }

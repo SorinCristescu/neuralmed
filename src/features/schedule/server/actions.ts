@@ -9,8 +9,8 @@ import {
   listCalendarDataForContext,
   rescheduleAppointmentForContext,
 } from "@/features/schedule/server/appointments";
+import { appInstant } from "@/features/schedule/appInstant";
 import { getPracticeContext } from "@/lib/auth/context";
-import { parseAppInstant } from "@/lib/datetime";
 
 // Schedule actions (TASK-047, PRD § API — schedule.*). Thin Clerk + Zod
 // boundary over appointments.ts. The whole staff works the calendar
@@ -19,13 +19,8 @@ import { parseAppInstant } from "@/lib/datetime";
 // session always books as 'staff'; the WhatsApp agent uses its own worker
 // path with channel 'whatsapp'.
 
-// The calendar sends Romania wall time without an offset ("2026-10-23T10:00:00",
-// lib/datetime); an instant with an offset is accepted as that instant. Both
-// leave here as a UTC ISO instant.
-const isoDate = z
-  .string()
-  .refine((v) => !Number.isNaN(parseAppInstant(v).getTime()), "Dată invalidă.")
-  .transform((v) => parseAppInstant(v).toISOString());
+// The calendar sends Romania wall time; appInstant turns it into a UTC instant.
+const isoDate = appInstant;
 
 const rangeSchema = z.object({ from: isoDate, to: isoDate });
 

@@ -5,6 +5,7 @@ import type { TCalendarView } from "@/components/features/schedule/calendar/type
 import { listCalendarDataForContext } from "@/features/schedule/server/appointments";
 import { canSchedule } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
+import { appNow, fromAppTime } from "@/lib/datetime";
 
 export const metadata = { title: "Programări" };
 
@@ -49,7 +50,11 @@ export default async function AppointmentsPage({
     );
   }
 
-  const initialRange = rangeForView(view === "year" ? "year" : "month", day ? dateFromDay(day) : new Date());
+  // The calendar's grid is Romania wall time (lib/datetime): today and the
+  // range bounds are computed as Bucharest clock time, then sent to the query
+  // as the instants they are, whatever time zone this server runs in.
+  const wallRange = rangeForView(view === "year" ? "year" : "month", day ? dateFromDay(day) : appNow());
+  const initialRange = { from: fromAppTime(wallRange.from), to: fromAppTime(wallRange.to) };
   const result = await listCalendarDataForContext(ctx, initialRange);
 
   if (!result.ok) {

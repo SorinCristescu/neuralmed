@@ -2,8 +2,6 @@
 
 import * as React from "react";
 import { format } from "date-fns";
-
-import { appNow } from "@/lib/datetime";
 import { ro } from "date-fns/locale";
 import {
   CalendarRange,
@@ -16,6 +14,7 @@ import {
   Plus,
 } from "lucide-react";
 
+import { appNow } from "@/lib/datetime";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
