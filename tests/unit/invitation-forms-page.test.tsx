@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import * as React from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/features/onboarding/server/invitationActions", () => ({ submitInvitationForm: vi.fn() }));
@@ -42,5 +42,33 @@ describe("InvitationForms", () => {
   it("ends plainly when nothing is left anywhere", () => {
     render(<InvitationForms token="t" practiceName="C" forms={[]} />);
     expect(screen.getByText(/Nu mai trebuie să faceți nimic/)).toBeTruthy();
+  });
+
+  it("keeps addressing an adult as the patient", () => {
+    render(<InvitationForms token="t" practiceName="C" forms={[consent]} />);
+    expect(screen.getByText(/Înainte de consultație, vă rugăm să completați/)).toBeTruthy();
+  });
+});
+
+// A minor's forms are filled by the Aparținător (#40): the page speaks to
+// them and names the child.
+describe("InvitationForms for a minor", () => {
+  const forChild = { child: "Andrei", guardianName: "Elena Toma" };
+
+  it("asks the Aparținător to fill the child's forms", () => {
+    render(<InvitationForms token="t" practiceName="C" forms={[consent]} forChild={forChild} />);
+    expect(screen.getByText("Completați, ca aparținător, formularul pentru Andrei, înainte de consultație.")).toBeTruthy();
+    expect(screen.queryByText(/vă rugăm să completați/)).toBeNull();
+  });
+
+  it("says on a consent that the Aparținător agrees for the child", () => {
+    render(<InvitationForms token="t" practiceName="C" forms={[consent]} forChild={forChild} />);
+    fireEvent.click(screen.getByRole("button", { name: "Completează" }));
+    expect(screen.getByText(/Vă dați acordul, ca aparținător, pentru Andrei\. Citiți textul înainte de a fi de acord\./)).toBeTruthy();
+  });
+
+  it("ends by naming the child", () => {
+    render(<InvitationForms token="t" practiceName="C" forms={[]} forChild={forChild} />);
+    expect(screen.getByText(/Ați completat tot ce era necesar pentru Andrei înainte de consultație/)).toBeTruthy();
   });
 });
