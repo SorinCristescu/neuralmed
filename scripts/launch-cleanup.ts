@@ -1,6 +1,6 @@
 import postgres from "postgres";
 
-import { cleanupReport, runLaunchCleanup } from "../src/features/patients/launch-cleanup-run";
+import { cleanupReport, runLaunchCleanup } from "../src/features/patients/server/launch-cleanup-run";
 import { productionWriteRefusal } from "../src/lib/db/production-guard";
 
 // Curățarea la lansare (#16, spec #1 D17): brings the patients written before

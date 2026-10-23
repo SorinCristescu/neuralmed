@@ -6,8 +6,8 @@ import { toE164 } from "@/lib/phone";
 // data written before the new rules up to them. This file is the PLAN, pure:
 // from a snapshot of the data it says what would change. The script
 // (scripts/launch-cleanup.ts) reads the snapshot, prints the plan as a report
-// and, with --apply, writes it. Nothing here merges two patients; a possible
-// duplicate is only flagged for a person to decide.
+// and, with --apply, writes it. It never joins two patients (Unirea fișelor
+// is a person's decision): a possible duplicate is only flagged.
 
 /** Phone columns outside tier2.patients that the cleanup normalises. */
 export type PhoneTable = "conversations" | "patient_invitation" | "user_accounts";
@@ -133,9 +133,11 @@ export function planLaunchCleanup(s: CleanupSnapshot): CleanupPlan {
     else if (p.cnpValid !== true && byCnp.get(`${p.practiceId}|${p.cnp}`)!.length === 1) plan.cnpToMarkValid.push(p.id);
   }
 
-  // 4. Posibil duplicat: the app's detection on every pair of a cabinet's
-  //    patients, phones as they will be after step 1. Existing pairs, of any
-  //    status, are never flagged again.
+  // 4. Posibil duplicat: the app's rule (duplicateReason) on every pair of
+  //    patients a cabinet registered, phones as they will be after step 1. A
+  //    patient belongs to the cabinet that registered them (ADR 0001), so
+  //    pairs never cross cabinets. Existing pairs, of any status, are never
+  //    flagged again (a rejected pair stays rejected).
   const known = new Set(s.pairs.map((x) => `${x.practiceId}|${x.a}|${x.b}`));
   const byPractice = new Map<string, CleanupSnapshot["patients"]>();
   for (const p of s.patients) byPractice.set(p.practiceId, [...(byPractice.get(p.practiceId) ?? []), p]);

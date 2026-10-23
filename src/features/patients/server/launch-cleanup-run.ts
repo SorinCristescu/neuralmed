@@ -1,11 +1,20 @@
 import type { Sql } from "postgres";
 
-import { planLaunchCleanup, type CleanupPlan, type CleanupSnapshot } from "@/features/patients/launch-cleanup";
+import { planLaunchCleanup, type CleanupPlan, type CleanupSnapshot, type PhoneTable } from "@/features/patients/launch-cleanup";
 
 // Curățarea la lansare (#16): read the snapshot, plan, and with `apply` write
 // the plan in ONE transaction. Runs on the admin connection (the script, the
 // isolation test): it reads every cabinet at once, which no practice context
-// can. Running it twice changes nothing the second time.
+// can, so it never runs inside the app: no server-only import (the script
+// runs under tsx), and nothing in src/ imports it. Running it twice changes
+// nothing the second time.
+
+/** The other stored phone numbers: where they live. */
+const PHONE_COLUMN: Record<PhoneTable, { table: string; column: string }> = {
+  conversations: { table: "tier2.conversations", column: "patient_phone" },
+  patient_invitation: { table: "tier2.patient_invitation", column: "phone" },
+  user_accounts: { table: "tier1.user_accounts", column: "phone" },
+};
 
 const iso = (v: Date | string | null): string | null => (v === null ? null : new Date(v).toISOString());
 
@@ -90,12 +99,9 @@ export async function writeCleanupPlan(sql: Sql, plan: CleanupPlan): Promise<voi
         await tx`
           update tier2.patients set legal_guardian = jsonb_set(legal_guardian, '{phone}', to_jsonb(${f.to}::text))
           where id = ${f.id} and legal_guardian ->> 'phone' = ${f.from}`;
-      } else if (f.table === "conversations") {
-        await tx`update tier2.conversations set patient_phone = ${f.to} where id = ${f.id} and patient_phone = ${f.from}`;
-      } else if (f.table === "patient_invitation") {
-        await tx`update tier2.patient_invitation set phone = ${f.to} where id = ${f.id} and phone = ${f.from}`;
       } else {
-        await tx`update tier1.user_accounts set phone = ${f.to} where id = ${f.id} and phone = ${f.from}`;
+        const { table, column } = PHONE_COLUMN[f.table];
+        await tx`update ${tx(table)} set ${tx(column)} = ${f.to} where id = ${f.id} and ${tx(column)} = ${f.from}`;
       }
     }
     for (const l of plan.linksToAdd) {
@@ -117,10 +123,19 @@ export async function writeCleanupPlan(sql: Sql, plan: CleanupPlan): Promise<voi
 }
 
 export async function runLaunchCleanup(sql: Sql, opts: { apply: boolean; scope?: CleanupScope }): Promise<CleanupPlan> {
-  const plan = planLaunchCleanup(await readCleanupSnapshot(sql, opts.scope ?? null));
+  // A dry run reads in a read-only transaction: the database itself refuses
+  // any write, so a dry run on production can only ever read.
+  const snapshot = opts.apply
+    ? await readCleanupSnapshot(sql, opts.scope ?? null)
+    : await sql.begin("read only", (tx) => readCleanupSnapshot(tx as unknown as Sql, opts.scope ?? null));
+  const plan = planLaunchCleanup(snapshot);
   if (opts.apply) await writeCleanupPlan(sql, plan);
   return plan;
 }
+
+/** Enough to find the row, not enough to read the number off the screen. */
+const maskPhone = (phone: string) => (phone.length <= 4 ? "•••" : `${phone.slice(0, 3)}•••${phone.slice(-3)}`);
+const maskCnp = (cnp: string) => `${cnp.slice(0, 1)}••••••••••${cnp.slice(-2)}`;
 
 /** The plan as a person reads it before saying yes (Romanian, as the team works). */
 export function cleanupReport(plan: CleanupPlan, opts: { apply: boolean }): string {
@@ -131,14 +146,15 @@ export function cleanupReport(plan: CleanupPlan, opts: { apply: boolean }): stri
     if (rows.length > 50) lines.push(`  … și încă ${rows.length - 50}`);
   };
   lines.push(opts.apply ? "Curățarea la lansare — RULARE REALĂ (scris)" : "Curățarea la lansare — PROBĂ (nimic scris)");
-  section("Telefoane aduse la formatul unic", plan.phoneFixes.map((f) => `${f.table} ${f.id}: «${f.from}» → ${f.to}`));
-  section("Telefoane care nu sunt numere (lăsate neatinse)", plan.unreadablePhones.map((f) => `${f.table} ${f.id}: «${f.phone}»`));
-  section("Telefoane lăsate neatinse: firul există deja cu numărul corect", plan.phoneCollisions.map((f) => `${f.table} ${f.id}: «${f.from}» → ${f.to}`));
+  lines.push("Numerele și CNP-urile sunt mascate; rândul se găsește după id.");
+  section("Telefoane aduse la formatul unic", plan.phoneFixes.map((f) => `${f.table} ${f.id}: «${maskPhone(f.from)}» → ${maskPhone(f.to)}`));
+  section("Telefoane care nu sunt numere (lăsate neatinse)", plan.unreadablePhones.map((f) => `${f.table} ${f.id}: «${maskPhone(f.phone)}»`));
+  section("Telefoane lăsate neatinse: firul există deja cu numărul corect", plan.phoneCollisions.map((f) => `${f.table} ${f.id}: «${maskPhone(f.from)}» → ${maskPhone(f.to)}`));
   section("Legături Pacient–Cabinet adăugate", plan.linksToAdd.map((l) => `pacient ${l.patientId} → cabinet ${l.practiceId}, din ${l.firstSeenAt.slice(0, 10)}`));
   section("CNP-uri marcate valide", plan.cnpToMarkValid);
-  section("CNP-uri invalide (de corectat de cabinet)", plan.cnpInvalid.map((c) => `pacient ${c.id}, cabinet ${c.practiceId}: ${c.cnp}`));
-  section("CNP repetat în același cabinet (de verificat, ne-marcat)", plan.cnpDuplicates.map((d) => `cabinet ${d.practiceId}, CNP ${d.cnp}: ${d.ids.join(", ")}`));
+  section("CNP-uri invalide (de corectat de cabinet)", plan.cnpInvalid.map((c) => `pacient ${c.id}, cabinet ${c.practiceId}: ${maskCnp(c.cnp)}`));
+  section("CNP repetat în același cabinet (de verificat, ne-marcat)", plan.cnpDuplicates.map((d) => `cabinet ${d.practiceId}, CNP ${maskCnp(d.cnp)}: ${d.ids.join(", ")}`));
   section("Perechi Posibil duplicat semnalate", plan.pairsToFlag.map((x) => `cabinet ${x.practiceId}: ${x.a} / ${x.b} (${x.reason})`));
-  lines.push("Nicio fișă nu a fost unită.");
+  lines.push("Nicio fișă nu a fost unită: perechile rămân de decis de un Membru.");
   return lines.join("\n");
 }

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import postgres from "postgres";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { PracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
@@ -20,7 +21,13 @@ vi.mock("@/lib/auth/context", async (orig) => ({
 const { createPatient, listPatients } = await import("@/features/patients/server/actions");
 const { registerPatient } = await import("@/features/patients/server/identity");
 const { flagDuplicate, rejectDuplicate } = await import("@/features/patients/server/duplicate-actions");
-const { detectDuplicatesFor, listDuplicatesOf } = await import("@/features/patients/server/duplicates");
+const { listDuplicatesOf } = await import("@/features/patients/server/duplicates");
+const { runLaunchCleanup } = await import("@/features/patients/server/launch-cleanup-run");
+
+const admin = postgres(process.env.DATABASE_URL_ADMIN!, { prepare: false, max: 1, onnotice: () => {} });
+afterAll(async () => {
+  await admin.end();
+});
 
 const phone = () => `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
 
@@ -157,7 +164,7 @@ describe("a member flags and rejects", () => {
     expect(await listDuplicatesOf(reception, twin)).toEqual([]);
 
     // Detection runs again (the launch scan, D17): the pair stays rejected.
-    await detectDuplicatesFor(reception, twin);
+    await runLaunchCleanup(admin, { apply: true, scope: { practiceIds: [reception.practiceId] } });
     expect(await listDuplicatesOf(reception, twin)).toEqual([]);
     expect(await listDuplicatesOf(reception, andrei)).toEqual([]);
 
