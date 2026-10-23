@@ -3,7 +3,7 @@ import { DoorOpen } from "lucide-react";
 import { redirect } from "next/navigation";
 
 import { ReviewQueue } from "@/components/features/dashboard/ReviewQueue";
-import { WalkInDialog } from "@/components/features/schedule/WalkInDialog";
+import { DirectArrivalDialog } from "@/components/features/schedule/DirectArrivalDialog";
 import { NMButton } from "@/components/nm/button";
 import { TodayAppointments } from "@/components/features/dashboard/TodayAppointments";
 import { FeedbackCard } from "@/components/features/feedback/FeedbackCard";
@@ -19,6 +19,7 @@ import {
   isPhysician as isPhysicianCtx,
 } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
+import { formatAppTime, fromAppTime } from "@/lib/datetime";
 import { isDemo } from "@/lib/demo/mode";
 import { demoAppUrl, isDemoProspect } from "@/lib/demo/access";
 
@@ -51,11 +52,13 @@ export default async function DashboardPage() {
   // Assistants and receptionists start on Programări (see canOpen).
   if (!canOpen(ctx, "today")) redirect(homeFor(ctx));
 
-  // Today only: midnight to midnight in the server's zone, the same window
-  // the calendar's day view uses.
-  const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const dayEnd = new Date(dayStart);
-  dayEnd.setDate(dayEnd.getDate() + 1);
+  // Today only: Romania's midnight to midnight, the window the calendar's
+  // day view uses. The server runs in UTC, so its own midnight would put
+  // the first three hours of the day (a patient Venit direct at 01:00) on
+  // the wrong Azi.
+  const wallToday = formatAppTime(now, "yyyy-MM-dd");
+  const dayStart = fromAppTime(`${wallToday}T00:00:00`);
+  const dayEnd = fromAppTime(`${wallToday}T23:59:59.999`);
 
   // Azi is the signed-in clinician's OWN day: the draft queue is already
   // scoped to their visits (physician_id = memberId) and appointments are
@@ -120,9 +123,9 @@ export default async function DashboardPage() {
               <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
                 Programările de azi
               </h2>
-              {/* Pacient sosit (ticket #10): a walk-in joins today's list. */}
+              {/* Pacient sosit (ticket #10): a Venit direct patient joins today's list. */}
               {calendar?.ok && canSchedule(ctx) && (
-                <WalkInDialog
+                <DirectArrivalDialog
                   physicians={calendar.physicians}
                   visitTypes={calendar.visitTypes}
                   defaultPhysicianId={isPhysician ? ctx.memberId : undefined}
@@ -131,7 +134,7 @@ export default async function DashboardPage() {
                     <DoorOpen />
                     Pacient sosit
                   </NMButton>
-                </WalkInDialog>
+                </DirectArrivalDialog>
               )}
             </div>
             {calendar && !calendar.ok ? (

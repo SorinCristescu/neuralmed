@@ -4,8 +4,8 @@ import * as React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { WalkInDialog } from "@/components/features/schedule/WalkInDialog";
-import { registerWalkIn, searchPatientsForBooking } from "@/features/schedule/server/actions";
+import { DirectArrivalDialog } from "@/components/features/schedule/DirectArrivalDialog";
+import { registerDirectArrival, searchPatientsForBooking } from "@/features/schedule/server/actions";
 
 // Pacient sosit (spec #1, D7; ticket #10): the booking form without a date or
 // an hour — the appointment is now — and, once booked, the forms on the spot
@@ -14,7 +14,7 @@ import { registerWalkIn, searchPatientsForBooking } from "@/features/schedule/se
 vi.mock("@/lib/toast", () => ({ notify: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/features/schedule/server/actions", () => ({
-  registerWalkIn: vi.fn(),
+  registerDirectArrival: vi.fn(),
   searchPatientsForBooking: vi.fn(),
 }));
 // The QR and the tablet hand-over are their own components, tested where
@@ -42,19 +42,19 @@ const slow = { timeout: 5_000 };
 
 afterEach(cleanup);
 beforeEach(() => {
-  vi.mocked(registerWalkIn).mockReset();
+  vi.mocked(registerDirectArrival).mockReset();
   vi.mocked(searchPatientsForBooking).mockReset();
   vi.mocked(searchPatientsForBooking).mockResolvedValue({ ok: true, patients: [elena] });
 });
 
 function openDialog() {
   render(
-    <WalkInDialog
+    <DirectArrivalDialog
       physicians={[{ id: "doc", name: "Dr. Pop", specialty: "pediatrie" }]}
       visitTypes={[{ id: "vt", name: "Consultație", specialty: "pediatrie", durationMin: 30 }]}
     >
       <button type="button">Pacient sosit</button>
-    </WalkInDialog>,
+    </DirectArrivalDialog>,
   );
   fireEvent.click(screen.getByRole("button", { name: "Pacient sosit" }));
 }
@@ -76,12 +76,12 @@ describe("Pacient sosit", () => {
   });
 
   it("books the patient now, then offers the QR and the tablet for that appointment", async () => {
-    vi.mocked(registerWalkIn).mockResolvedValue({ ok: true, appointmentId: "a1", patientId: "p-elena" });
+    vi.mocked(registerDirectArrival).mockResolvedValue({ ok: true, appointmentId: "a1", patientId: "p-elena" });
     openDialog();
     await chooseElena();
     submit();
-    await waitFor(() => expect(registerWalkIn).toHaveBeenCalled(), slow);
-    expect(vi.mocked(registerWalkIn).mock.calls[0][0]).toEqual({
+    await waitFor(() => expect(registerDirectArrival).toHaveBeenCalled(), slow);
+    expect(vi.mocked(registerDirectArrival).mock.calls[0][0]).toEqual({
       visitTypeId: "vt",
       physicianId: "doc",
       patient: { patientId: "p-elena" },
@@ -91,7 +91,7 @@ describe("Pacient sosit", () => {
   });
 
   it("when the physician is busy, offers today's free hours and books the one chosen", async () => {
-    vi.mocked(registerWalkIn)
+    vi.mocked(registerDirectArrival)
       .mockResolvedValueOnce({
         ok: false,
         error: {
@@ -114,8 +114,8 @@ describe("Pacient sosit", () => {
     submit();
     // 11:15 UTC is 14:15 in Bucharest (summer time).
     fireEvent.click(await screen.findByRole("button", { name: "14:15" }, slow));
-    await waitFor(() => expect(registerWalkIn).toHaveBeenCalledTimes(2), slow);
-    expect(vi.mocked(registerWalkIn).mock.calls[1][0]).toMatchObject({
+    await waitFor(() => expect(registerDirectArrival).toHaveBeenCalledTimes(2), slow);
+    expect(vi.mocked(registerDirectArrival).mock.calls[1][0]).toMatchObject({
       patient: { patientId: "p-elena" },
       startsAt: "2026-10-23T11:15:00.000Z",
     });

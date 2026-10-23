@@ -9,7 +9,7 @@ import {
   listCalendarDataForContext,
   rescheduleAppointmentForContext,
 } from "@/features/schedule/server/appointments";
-import { registerWalkInForContext } from "@/features/schedule/server/walk-in";
+import { registerDirectArrivalForContext } from "@/features/schedule/server/direct-arrival";
 import { newPatientSchema, personFrom } from "@/features/patients/newPatientSchema";
 import { searchPatients } from "@/features/patients/server/identity";
 import { appInstant } from "@/features/schedule/appInstant";
@@ -90,17 +90,15 @@ export async function bookAppointment(input: z.infer<typeof bookSchema>) {
   return bookAppointmentForContext(ctx, { ...rest, channel: "staff", patient: bookingPatient(patient) });
 }
 
-// «Pacient sosit» (spec #1, D7): the same patient form, an appointment now on
-// the Canal «direct». startsAt only after a conflict, a free hour today.
-const walkInSchema = z.object({
-  visitTypeId: z.uuid(),
-  physicianId: z.uuid(),
-  patient: patientSchema,
-  startsAt: isoDate.optional(),
-});
+// «Pacient sosit» (spec #1, D7): the booking without a date or the forms
+// switch — an appointment now on the Canal «direct». startsAt only after a
+// conflict: a free hour later today.
+const directArrivalSchema = bookSchema
+  .omit({ startsAt: true, sendForms: true })
+  .extend({ startsAt: isoDate.optional() });
 
-export async function registerWalkIn(input: z.input<typeof walkInSchema>) {
-  const parsed = walkInSchema.safeParse(input);
+export async function registerDirectArrival(input: z.input<typeof directArrivalSchema>) {
+  const parsed = directArrivalSchema.safeParse(input);
   if (!parsed.success) {
     return {
       ok: false as const,
@@ -110,7 +108,7 @@ export async function registerWalkIn(input: z.input<typeof walkInSchema>) {
   const ctx = await requireSchedule();
   if (!ctx) return FORBIDDEN;
   const { patient, ...rest } = parsed.data;
-  return registerWalkInForContext(ctx, { ...rest, patient: bookingPatient(patient) });
+  return registerDirectArrivalForContext(ctx, { ...rest, patient: bookingPatient(patient) });
 }
 
 const searchSchema = z.object({ q: z.string().max(80) });

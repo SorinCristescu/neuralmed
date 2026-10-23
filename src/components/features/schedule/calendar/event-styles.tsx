@@ -1,5 +1,5 @@
 import { cva } from "class-variance-authority";
-import { ClipboardPen, DoorOpen, Globe, MessageCircle, Phone } from "lucide-react";
+import { ClipboardPen, DoorOpen, Globe, MessageCircle, Phone, type LucideIcon } from "lucide-react";
 
 import type { AppointmentChannel, TEventColor } from "./types";
 
@@ -49,7 +49,15 @@ export function EventDot({ className }: { className?: string }) {
 }
 
 // Channel provenance icon (TASK-048: "channel icons") — how the booking
-// entered the calendar.
+// entered the calendar. A Record, so a new Canal cannot go without one.
+const CHANNEL_ICON: Record<AppointmentChannel, LucideIcon> = {
+  whatsapp: MessageCircle,
+  phone_ai: Phone,
+  portal: Globe,
+  direct: DoorOpen,
+  staff: ClipboardPen,
+};
+
 export function ChannelIcon({
   channel,
   className,
@@ -57,15 +65,6 @@ export function ChannelIcon({
   channel: AppointmentChannel;
   className?: string;
 }) {
-  const Icon =
-    channel === "whatsapp"
-      ? MessageCircle
-      : channel === "phone_ai"
-        ? Phone
-        : channel === "portal"
-          ? Globe
-          : channel === "direct"
-            ? DoorOpen
-            : ClipboardPen;
+  const Icon = CHANNEL_ICON[channel];
   return <Icon className={className} aria-label={channel} />;
 }

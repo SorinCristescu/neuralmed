@@ -28,7 +28,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useCalendar } from "./context";
 import { getAppointmentsCount, navigateDate, rangeText } from "./helpers";
-import { WalkInDialog } from "../WalkInDialog";
+import { DirectArrivalDialog } from "../DirectArrivalDialog";
 import { QuickBookDialog } from "./dialogs";
 import { CalendarSettings } from "./settings";
 import type { CalendarAppointment, TCalendarView } from "./types";
@@ -176,12 +176,12 @@ export function PhysicianSelect() {
   );
 }
 
-// «Pacient sosit» (ticket #10): a walk-in booked now, on the calendar's own
+// «Pacient sosit» (ticket #10): a Venit direct patient booked now, on the calendar's own
 // physicians and visit types; the calendar refetches once it is booked.
-function WalkInButton() {
+function DirectArrivalButton() {
   const { physicians, visitTypes, selectedPhysicianId, refresh } = useCalendar();
   return (
-    <WalkInDialog
+    <DirectArrivalDialog
       physicians={physicians}
       visitTypes={visitTypes}
       defaultPhysicianId={selectedPhysicianId !== "all" ? selectedPhysicianId : undefined}
@@ -191,7 +191,7 @@ function WalkInButton() {
         <DoorOpen />
         Pacient sosit
       </Button>
-    </WalkInDialog>
+    </DirectArrivalDialog>
   );
 }
 
@@ -242,7 +242,7 @@ export function CalendarHeader({
         </div>
 
         <div className="flex w-full gap-2 sm:w-auto">
-          <WalkInButton />
+          <DirectArrivalButton />
           <QuickBookDialog>
             <Button className="flex-1 sm:flex-none">
               <Plus />
