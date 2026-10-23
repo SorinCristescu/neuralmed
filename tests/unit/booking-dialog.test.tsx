@@ -31,6 +31,10 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 } as unknown as typeof ResizeObserver;
 
+// The search waits 250 ms after typing; under a full parallel run that and
+// Radix's mount can pass the default 1 s wait.
+const slow = { timeout: 5_000 };
+
 afterEach(cleanup);
 beforeEach(() => {
   vi.mocked(bookAppointment).mockReset();
@@ -62,9 +66,9 @@ describe("booking dialog", () => {
     vi.mocked(bookAppointment).mockResolvedValue({ ok: true, appointmentId: "a1" });
     openDialog();
     fireEvent.change(screen.getByLabelText("Caută pacientul"), { target: { value: "pop elena" } });
-    fireEvent.click(await screen.findByRole("button", { name: /Elena Pop/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Elena Pop/ }, slow));
     submit();
-    await waitFor(() => expect(bookAppointment).toHaveBeenCalled());
+    await waitFor(() => expect(bookAppointment).toHaveBeenCalled(), slow);
     expect(vi.mocked(bookAppointment).mock.calls[0][0]).toMatchObject({
       patient: { patientId: "p-elena" },
       startsAt: "2026-10-26T10:00:00",
@@ -76,9 +80,9 @@ describe("booking dialog", () => {
     openDialog();
     const search = screen.getByLabelText("Caută pacientul");
     fireEvent.change(search, { target: { value: "elena" } });
-    await screen.findByRole("button", { name: /Elena Pop/ });
+    await screen.findByRole("button", { name: /Elena Pop/ }, slow);
     fireEvent.keyDown(search, { key: "Enter" });
-    expect(await screen.findByRole("button", { name: /Alegeți alt pacient/ })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /Alegeți alt pacient/ }, slow)).toBeTruthy();
     expect(bookAppointment).not.toHaveBeenCalled();
   });
 
@@ -99,11 +103,11 @@ describe("booking dialog", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Trimite formularele" }));
     submit();
 
-    expect(await screen.findByText("E aceeași persoană?")).toBeTruthy();
+    expect(await screen.findByText("E aceeași persoană?", {}, slow)).toBeTruthy();
     expect(screen.getByText("Pe acest număr există deja:")).toBeTruthy();
     expect(screen.getByText("Elena Pop")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Nu, pacient nou pe același număr" }));
-    await waitFor(() => expect(bookAppointment).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(bookAppointment).toHaveBeenCalledTimes(2), slow);
     expect(vi.mocked(bookAppointment).mock.calls[1][0]).toMatchObject({
       patient: { firstName: "Maria", familyName: "Pop", phone: "0722 111 222", confirmedNew: true },
       sendForms: false,
@@ -123,8 +127,8 @@ describe("booking dialog", () => {
     fireEvent.change(screen.getByLabelText("Nume"), { target: { value: "Pop-Ionescu" } });
     fireEvent.change(screen.getByLabelText("Telefon"), { target: { value: "0722111222" } });
     submit();
-    fireEvent.click(await screen.findByRole("button", { name: "Da, e aceeași persoană" }));
-    await waitFor(() => expect(bookAppointment).toHaveBeenCalledTimes(2));
+    fireEvent.click(await screen.findByRole("button", { name: "Da, e aceeași persoană" }, slow));
+    await waitFor(() => expect(bookAppointment).toHaveBeenCalledTimes(2), slow);
     expect(vi.mocked(bookAppointment).mock.calls[1][0]).toMatchObject({ patient: { patientId: "p-elena" } });
   });
 });
