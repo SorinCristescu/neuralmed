@@ -48,6 +48,9 @@ export type BookingPayload = {
   /** Booked by someone else (a parent, a son). The details that identify the
    *  patient (birth date, caller) stay in the tier2 conversation, not here. */
   forOther?: true;
+  /** Records a returning patient claimed but could not be verified as:
+   *  the new record is flagged Posibil duplicat against them (opaque ids). */
+  possibleDuplicateOf?: string[];
 };
 export type ReschedulePayload = { appointmentId: string; startsAt: string };
 export type CancellationPayload = { appointmentId: string; reason?: string };
@@ -268,6 +271,7 @@ export async function commitStagedAction(params: {
           // Potrivirea pacientului by phone AND the confirmed name; unsure,
           // the AI makes a new record rather than guess (spec #1, D2).
           whenUnsure: "create",
+          possibleDuplicateOf: p.possibleDuplicateOf,
           ...(p.forOther
             ? { dateOfBirth: params.dependent?.dateOfBirth, guardian: params.dependent?.guardian }
             : {}),
