@@ -27,8 +27,8 @@ import { classifyReconfirmReply } from "@/features/reception/server/reconfirm";
 import { createSystemTask } from "@/features/tasks/server/tasks";
 import { trackServer } from "@/lib/analytics-server";
 import { listProviders } from "@/features/schedule/server/appointments";
-import { phoneVariants } from "@/lib/phone";
-import { samePerson } from "@/features/schedule/patientMatch";
+import { phoneVariants, toE164 } from "@/lib/phone";
+import { sameFullName } from "@/features/schedule/patientMatch";
 import { listSlots } from "@/features/schedule/server/slots";
 import { systemPracticeContext } from "@/lib/auth/context";
 import { runClaude } from "@/lib/ai/client";
@@ -53,7 +53,6 @@ import { isDemo } from "@/lib/demo/mode";
 import { emit, type ReceptionHooks } from "@/features/reception/server/trace";
 import { RECEPTION_DECLINE_RO, type ResolvedReceptionConfig } from "@/features/reception/config/defaults";
 import { RECEPTION_GOODBYE_RO, RECEPTION_TRANSFER_RO } from "@/lib/ai/prompts/reception";
-import { receptionPhoneE164 } from "@/features/reception/phone";
 import { selfServiceHours, tooCloseMessage } from "@/features/reception/selfService";
 import { usesInformalAddress } from "@/features/reception/register";
 import {
@@ -551,7 +550,7 @@ async function verifyReturningPatient(
   for (const row of rows) {
     if (!row.date_of_birth) continue;
     if (new Date(row.date_of_birth).getFullYear() !== input.birthYear) continue;
-    if (samePerson(row.full_name, input.name, { fullName: true })) {
+    if (sameFullName(row.full_name, input.name)) {
       return { ok: true, patientId: row.id };
     }
   }
@@ -910,7 +909,7 @@ async function executeTool(
     }
     case "take_message": {
       const input = parseOrThrow(takeMessageInput, rawInput);
-      const contact = (input.contactPhone && receptionPhoneE164(input.contactPhone)) || patientPhone;
+      const contact = (input.contactPhone && toE164(input.contactPhone)) || patientPhone;
       if (input.kind === "intarziere") {
         return announceLate(practiceId, patientPhone, contact, input, hooks.conversationId ?? null);
       }

@@ -101,7 +101,8 @@ export async function listPatients(params: z.infer<typeof listSchema> = {}) {
     async (tx) => {
       // Escape LIKE metacharacters — a literal "%" in the query must not
       // become a wildcard (parameterization already rules out injection).
-      const escaped = q ? q.replace(/[\\%_]/g, (m) => "\\" + m) : "";
+      const escapeLike = (v: string) => v.replace(/[\\%_]/g, (m) => "\\" + m);
+      const escaped = q ? escapeLike(q) : "";
       // Every column the table shows is searchable — a receptionist reading a
       // CNP off an ID card or an email off a referral finds the row without
       // knowing which field it is. full_name covers both name parts (it is
@@ -112,7 +113,7 @@ export async function listPatients(params: z.infer<typeof listSchema> = {}) {
       // every spelling a record may hold (lib/phone).
       const phonePrefixes = q ? (phoneSearchPrefixes(q) ?? [q]) : [];
       const phoneMatch = sql.join(
-        phonePrefixes.map((p) => sql`phone like ${p.replace(/[\\%_]/g, (m) => "\\" + m) + "%"}`),
+        phonePrefixes.map((p) => sql`phone like ${escapeLike(p) + "%"}`),
         sql` or `,
       );
       const filter = q
@@ -323,7 +324,14 @@ const createSchema = z.object({
   phone: z
     .string()
     .trim()
-    .refine((v) => toE164(v) !== null, "Telefon invalid (ex.: 0722 123 456; din străinătate, cu prefixul țării)."),
+    .transform((v, ctx) => {
+      const e164 = toE164(v);
+      if (!e164) {
+        ctx.addIssue({ code: "custom", message: "Telefon invalid (ex.: 0722 123 456; din străinătate, cu prefixul țării)." });
+        return z.NEVER;
+      }
+      return e164;
+    }),
   email: z.email("Adresă de email invalidă.").max(255),
   cnp: z.string().trim().regex(/^\d{13}$/, "CNP-ul are exact 13 cifre."),
   dateOfBirth: z.iso.date("Data nașterii este obligatorie."),
@@ -341,10 +349,9 @@ export async function createPatient(input: z.infer<typeof createSchema>) {
   if (!ctx) return FORBIDDEN;
 
   const { firstName, familyName, email, cnp, dateOfBirth } = parsed.data;
-  // The one E.164 spelling (lib/phone): phone_hash lookups on the voice and
-  // WhatsApp channels match only that. The schema already refused anything
-  // toE164 cannot read.
-  const phone = toE164(parsed.data.phone)!;
+  // The schema turned the phone into its one E.164 spelling (lib/phone):
+  // phone_hash lookups on the voice and WhatsApp channels match only that.
+  const { phone } = parsed.data;
 
   if (!isValidCnp(cnp)) {
     return fail("VALIDATION", "CNP invalid (suma de control nu corespunde).");

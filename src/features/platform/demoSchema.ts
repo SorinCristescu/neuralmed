@@ -1,3 +1,4 @@
+import { isRomanianPhone } from "@/lib/phone";
 // Shared demo-request validation primitives — imported by BOTH the public
 // client form (UX validation) and the server action (trust boundary). Keeping
 // them here means the RO-phone rule and the city list cannot drift between
@@ -62,9 +63,10 @@ export function roDigits(input: string): string {
   return d.slice(0, 10);
 }
 
-// Valid RO mobile (07) or landline (02/03), 10 digits.
+// Valid RO mobile (07) or landline (02/03), in any spelling. The one phone
+// normalizer decides (lib/phone); roDigits above only shapes what is shown.
 export function isValidRoPhone(input: string): boolean {
-  return /^0[237]\d{8}$/.test(roDigits(input));
+  return isRomanianPhone(input);
 }
 
 // Progressive mask: "0722 123 456" (groups of 4-3-3).
