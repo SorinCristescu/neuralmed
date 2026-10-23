@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { listCalendarDataForContext } from "@/features/schedule/server/appointments";
-import { registerWalkInForContext } from "@/features/schedule/server/walk-in";
+import { registerDirectArrivalForContext } from "@/features/schedule/server/direct-arrival";
 import type { PracticeContext } from "@/lib/auth/context";
 import { formatAppTime } from "@/lib/datetime";
 import { runWithPracticeContext } from "@/lib/db/session";
@@ -19,8 +19,8 @@ import {
   visitTypes,
 } from "@/lib/db/tier1/schema";
 
-// Pacient sosit (spec #1, D7; ticket #10): a patient who walks in without an
-// appointment gets one now, on the Canal «direct». They are at the desk, so
+// Pacient sosit (spec #1, D7; ticket #10): a patient Venit direct (no appointment)
+// gets one now, on the Canal «direct». They are at the desk, so
 // the appointment is confirmed, no message goes out, and the forms wait for
 // the QR or the tablet.
 
@@ -34,7 +34,7 @@ const appDay = (d: Date | string) => formatAppTime(d, "yyyy-MM-dd");
 beforeAll(async () => {
   const [p] = await db1
     .insert(practices)
-    .values({ clerkOrgId: `org_walkin_${randomUUID().slice(0, 10)}`, name: "Cabinet Sosit", specialty: "cardiologie" })
+    .values({ clerkOrgId: `org_direct_${randomUUID().slice(0, 10)}`, name: "Cabinet Sosit", specialty: "cardiologie" })
     .returning({ id: practices.id });
   const [doc] = await db1
     .insert(members)
@@ -105,7 +105,7 @@ async function appointment(id: string) {
 
 describe("Pacient sosit", () => {
   it("a new patient gets a confirmed «direct» appointment now, forms assigned and no invitation", async () => {
-    const result = await registerWalkInForContext(ctx, {
+    const result = await registerDirectArrivalForContext(ctx, {
       visitTypeId,
       physicianId,
       patient: { firstName: "Radu", familyName: "Sosit", name: "Radu Sosit", phone: phone() },
@@ -141,7 +141,7 @@ describe("Pacient sosit", () => {
   });
 
   it("a patient chosen from the list gets the appointment on their record", async () => {
-    const first = await registerWalkInForContext(ctx, {
+    const first = await registerDirectArrivalForContext(ctx, {
       visitTypeId,
       physicianId,
       patient: { firstName: "Ana", familyName: "Revenită", name: "Ana Revenită", phone: phone() },
@@ -152,7 +152,7 @@ describe("Pacient sosit", () => {
     const firstAppt = await appointment(first.appointmentId);
     await db1.execute(sql`update tier1.appointments set status = 'cancelled' where id = ${first.appointmentId}`);
 
-    const again = await registerWalkInForContext(ctx, {
+    const again = await registerDirectArrivalForContext(ctx, {
       visitTypeId,
       physicianId,
       patient: { patientId: firstAppt.patient_ref },
@@ -187,7 +187,7 @@ describe("Pacient sosit", () => {
         endTime: "23:59",
       });
     }
-    const running = await registerWalkInForContext(ctx, {
+    const running = await registerDirectArrivalForContext(ctx, {
       visitTypeId: vt.id,
       physicianId: busyDoc.id,
       patient: { firstName: "Ion", familyName: "Înainte", name: "Ion Înainte", phone: phone() },
@@ -199,7 +199,7 @@ describe("Pacient sosit", () => {
       .set({ startsAt: new Date(Date.now() - 10 * 60_000), endsAt: new Date(Date.now() + 20 * 60_000) })
       .where(sql`id = ${running.appointmentId}`);
 
-    const result = await registerWalkInForContext(ctx, {
+    const result = await registerDirectArrivalForContext(ctx, {
       visitTypeId: vt.id,
       physicianId: busyDoc.id,
       patient: { firstName: "Elena", familyName: "Așteaptă", name: "Elena Așteaptă", phone: phone() },
@@ -208,14 +208,44 @@ describe("Pacient sosit", () => {
     if (result.ok) return;
     expect(result.error.code).toBe("CONFLICT");
     const today = appDay(new Date());
+    // The physician works all day, so free hours are left unless the day is
+    // nearly over in Romania.
+    if (Number(formatAppTime(new Date(), "H")) < 23) {
+      expect(result.error.alternatives?.length).toBeGreaterThan(0);
+    }
     for (const slot of result.error.alternatives ?? []) {
       expect(appDay(slot.startsAt)).toBe(today);
       expect(new Date(slot.startsAt).getTime()).toBeGreaterThan(Date.now());
     }
   });
 
+  it("refuses another cabinet's physician", async () => {
+    const [other] = await db1
+      .insert(practices)
+      .values({ clerkOrgId: `org_direct_other_${randomUUID().slice(0, 8)}`, name: "Alt cabinet", specialty: "cardiologie" })
+      .returning({ id: practices.id });
+    const [stranger] = await db1
+      .insert(members)
+      .values({
+        practiceId: other.id,
+        clerkUserId: `user_${randomUUID().slice(0, 12)}`,
+        role: "physician",
+        displayName: "Dr. Străin",
+        specialty: "cardiologie",
+      })
+      .returning({ id: members.id });
+    const result = await registerDirectArrivalForContext(ctx, {
+      visitTypeId,
+      physicianId: stranger.id,
+      patient: { firstName: "Dan", familyName: "Greșit", name: "Dan Greșit", phone: phone() },
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error.code).toBe("GONE");
+  });
+
   it("refuses an hour on another day", async () => {
-    const result = await registerWalkInForContext(ctx, {
+    const result = await registerDirectArrivalForContext(ctx, {
       visitTypeId,
       physicianId,
       patient: { firstName: "Mihai", familyName: "Mâine", name: "Mihai Mâine", phone: phone() },

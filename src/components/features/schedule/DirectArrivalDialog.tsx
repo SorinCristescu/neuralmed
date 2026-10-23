@@ -26,7 +26,7 @@ import {
   NMSelectValue,
 } from "@/components/nm/select";
 import type { PatientCandidate } from "@/features/patients/server/identity";
-import { registerWalkIn } from "@/features/schedule/server/actions";
+import { registerDirectArrival } from "@/features/schedule/server/actions";
 import type { CalendarPhysician, CalendarVisitType } from "@/features/schedule/server/appointments";
 import type { Slot } from "@/features/schedule/server/slots";
 import { formatAppTime } from "@/lib/datetime";
@@ -35,8 +35,8 @@ import { notify } from "@/lib/toast";
 import { eligiblePhysicians, patientInput, type BookingPatientInput } from "./calendar/booking";
 import { PatientPicker, type PatientChoice } from "./calendar/PatientPicker";
 
-// «Pacient sosit» (spec #1, D7; ticket #10): a patient who walks in without
-// an appointment. The same patient form as «Programare nouă», without a date
+// «Pacient sosit» (spec #1, D7; ticket #10): a patient Venit direct, with no
+// appointment. The same patient form as «Programare nouă», without a date
 // or an hour: the appointment is now, on the Canal «direct». Once booked, the
 // dialog turns into the forms on the spot — the QR or a tablet — because the
 // patient is standing at the desk and nothing is sent to their phone.
@@ -52,7 +52,7 @@ function nameOf(choice: PatientChoice): string {
   return "";
 }
 
-export function WalkInDialog({
+export function DirectArrivalDialog({
   children,
   physicians,
   visitTypes,
@@ -73,7 +73,8 @@ export function WalkInDialog({
   const [saving, setSaving] = React.useState(false);
   const [patient, setPatient] = React.useState<PatientChoice>({ kind: "none" });
   const [confirm, setConfirm] = React.useState<{ message: string; candidates: PatientCandidate[] } | null>(null);
-  const [busy, setBusy] = React.useState<Slot[] | null>(null);
+  // The physician is busy now: the server's message and today's free hours.
+  const [busy, setBusy] = React.useState<{ message: string; slots: Slot[] } | null>(null);
   const [done, setDone] = React.useState<Done | null>(null);
   const [visitTypeId, setVisitTypeId] = React.useState(visitTypes[0]?.id ?? "");
   const [physicianId, setPhysicianId] = React.useState(defaultPhysicianId ?? physicians[0]?.id ?? "");
@@ -98,7 +99,7 @@ export function WalkInDialog({
     if (!input) {
       notify.error(
         patient.kind === "new"
-          ? "Completați datele pacientului nou."
+          ? "Completați prenumele, numele și telefonul pacientului."
           : "Alegeți pacientul sau adăugați un pacient nou.",
       );
       return;
@@ -109,7 +110,7 @@ export function WalkInDialog({
     }
     setSaving(true);
     try {
-      const result = await registerWalkIn({
+      const result = await registerDirectArrival({
         visitTypeId,
         physicianId: effectivePhysicianId,
         patient: input,
@@ -129,7 +130,7 @@ export function WalkInDialog({
       } else if (result.error.code === "CONFIRM_PATIENT" && "candidates" in result.error && result.error.candidates) {
         setConfirm({ message: result.error.message, candidates: result.error.candidates });
       } else if (result.error.code === "CONFLICT" && "alternatives" in result.error) {
-        setBusy(result.error.alternatives ?? []);
+        setBusy({ message: result.error.message, slots: result.error.alternatives ?? [] });
       } else {
         notify.error(result.error.message);
       }
@@ -152,14 +153,14 @@ export function WalkInDialog({
         {done ? (
           <>
             <NMDialogHeader>
-              <NMDialogTitle>Programarea e creată</NMDialogTitle>
+              <NMDialogTitle>Programarea a fost creată</NMDialogTitle>
               <NMDialogDescription>
                 {[done.patientName, `azi, ${hour(done.at)}`, done.physician].filter(Boolean).join(" · ")}
               </NMDialogDescription>
             </NMDialogHeader>
-            <section aria-labelledby="walk-in-forms" className="grid border border-border">
+            <section aria-labelledby="direct-arrival-forms" className="grid border border-border">
               <div className="grid gap-1 border-b border-border-muted bg-surface-card px-4 py-3">
-                <h3 id="walk-in-forms" className={LABEL}>
+                <h3 id="direct-arrival-forms" className={LABEL}>
                   Formularele, la cabinet
                 </h3>
                 <p className="text-sm text-muted-foreground">
@@ -173,7 +174,7 @@ export function WalkInDialog({
                 </div>
               </div>
               <div className="grid gap-3 border-t border-border-muted px-4 py-4 sm:grid-cols-[11rem_1fr] sm:items-center">
-                <p className="text-sm">Pe tableta cabinetului</p>
+                <p className="text-sm">Pe tableta de la recepție</p>
                 <HandOverButton patientId={done.patientId} appointmentId={done.appointmentId} />
               </div>
             </section>
@@ -190,7 +191,7 @@ export function WalkInDialog({
             <NMDialogHeader>
               <NMDialogTitle>Pacient sosit</NMDialogTitle>
               <NMDialogDescription>
-                Pentru pacientul venit fără programare: îl programați acum și completează formularele la cabinet.
+                Pacientul e la recepție: îl programați acum, iar formularele le completează la cabinet.
               </NMDialogDescription>
             </NMDialogHeader>
 
@@ -225,9 +226,9 @@ export function WalkInDialog({
               )}
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <NMField label="Tip de vizită" htmlFor="walk-in-visit-type">
+                <NMField label="Tip de vizită" htmlFor="direct-arrival-visit-type">
                   <NMSelect value={visitTypeId} onValueChange={(v) => { setVisitTypeId(v); setBusy(null); }}>
-                    <NMSelectTrigger id="walk-in-visit-type" aria-label="Tip de vizită">
+                    <NMSelectTrigger id="direct-arrival-visit-type" aria-label="Tip de vizită">
                       <NMSelectValue placeholder="Alegeți…" />
                     </NMSelectTrigger>
                     <NMSelectContent>
@@ -239,9 +240,9 @@ export function WalkInDialog({
                     </NMSelectContent>
                   </NMSelect>
                 </NMField>
-                <NMField label="Medic" htmlFor="walk-in-physician">
+                <NMField label="Medic" htmlFor="direct-arrival-physician">
                   <NMSelect value={effectivePhysicianId} onValueChange={(v) => { setPhysicianId(v); setBusy(null); }}>
-                    <NMSelectTrigger id="walk-in-physician" aria-label="Medic">
+                    <NMSelectTrigger id="direct-arrival-physician" aria-label="Medic">
                       <NMSelectValue placeholder="Alegeți…" />
                     </NMSelectTrigger>
                     <NMSelectContent>
@@ -261,16 +262,16 @@ export function WalkInDialog({
               {busy ? (
                 <div role="alert" className="grid gap-3 border border-warning bg-warning-soft p-4">
                   <div className="grid gap-1">
-                    <p className="text-sm font-medium">Medicul este ocupat acum.</p>
+                    <p className="text-sm font-medium">{busy.message}</p>
                     <p className="text-sm text-foreground/80">
-                      {busy.length > 0
+                      {busy.slots.length > 0
                         ? "Alegeți o oră liberă de azi; programarea se face pe ora aleasă."
                         : "Nu mai are ore libere azi. Alegeți alt medic sau programați din calendar, pe altă zi."}
                     </p>
                   </div>
-                  {busy.length > 0 && (
+                  {busy.slots.length > 0 && (
                     <div className="flex flex-wrap gap-2">
-                      {busy.map((s) => (
+                      {busy.slots.map((s) => (
                         <NMButton
                           key={s.startsAt}
                           type="button"

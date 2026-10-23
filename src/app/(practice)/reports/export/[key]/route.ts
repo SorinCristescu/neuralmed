@@ -1,7 +1,7 @@
 import { Workbook } from "exceljs";
 import { NextResponse } from "next/server";
 
-import { CHANNEL_LABEL_RO, type AppointmentChannel } from "@/components/features/schedule/calendar/types";
+import { channelLabel } from "@/features/schedule/channels";
 import { canClinical, canManage, canOpen, isPhysician } from "@/lib/auth/capabilities";
 import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
 import {
@@ -151,7 +151,7 @@ async function buildExport(
             ["Rată neprezentare %", s.noShowRatePct],
             ["Anulate", s.cancelled],
             ...s.byChannel.map((c): (string | number | null)[] => [
-              `Canal: ${CHANNEL_LABEL_RO[c.channel as AppointmentChannel] ?? c.channel}`,
+              `Canal: ${channelLabel(c.channel)}`,
               c.count,
             ]),
           ],

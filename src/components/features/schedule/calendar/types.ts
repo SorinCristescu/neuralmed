@@ -36,13 +36,7 @@ export const STATUS_LABEL_RO: Record<AppointmentStatus, string> = {
   cancelled: "Anulat",
 };
 
-export const CHANNEL_LABEL_RO: Record<AppointmentChannel, string> = {
-  whatsapp: "WhatsApp",
-  phone_ai: "Telefon (AI)",
-  staff: "Recepție",
-  portal: "Portal",
-  direct: "Venit direct",
-};
+export { CHANNEL_LABEL_RO } from "@/features/schedule/channels";
 
 export type { AppointmentChannel, AppointmentStatus };
 export type {

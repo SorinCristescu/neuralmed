@@ -96,7 +96,7 @@ export function ReportsDashboard({
   const range = { fromIso: filters.fromIso, toIso: filters.toIso };
 
   const scheduling = fillGaps(data.scheduling, bucket, range.fromIso, range.toIso, {
-    booked: 0, completed: 0, cancelled: 0, noShow: 0, whatsapp: 0, phone: 0, web: 0, direct: 0, manual: 0,
+    booked: 0, completed: 0, cancelled: 0, noShow: 0, whatsapp: 0, phone: 0, portal: 0, direct: 0, manual: 0,
   });
   const ai = fillGaps(data.ai, bucket, range.fromIso, range.toIso, {
     chat: 0, extract: 0, formDraft: 0, classify: 0, scribeDrafts: 0, sttMinutes: 0, ttsChars: 0, tokens: 0,
@@ -163,13 +163,13 @@ export function ReportsDashboard({
             />
             <BarChartInteractive
               title="Canale de programare"
-              description="De unde vin programările: WhatsApp și telefon sunt recepția AI, «Venit direct» sunt pacienții veniți fără programare."
+              description="De unde vin programările: WhatsApp și telefon sunt recepția AI, «Venit direct» sunt pacienții programați pe loc, la sosire."
               data={scheduling}
               bucket={bucket}
               series={[
                 { key: "whatsapp", label: "WhatsApp", color: CHART_COLORS.primary },
                 { key: "phone", label: "Telefon", color: CHART_COLORS.strong },
-                { key: "web", label: "Portal", color: CHART_COLORS.light },
+                { key: "portal", label: "Portal", color: CHART_COLORS.light },
                 { key: "direct", label: "Venit direct", color: CHART_COLORS.pale },
                 { key: "manual", label: "Manual", color: CHART_COLORS.faint },
               ]}

@@ -84,7 +84,12 @@ export type ScheduleFailure = {
   };
 };
 
-function failure(
+/** A booking made: the appointment, and the record it went on. */
+export type BookingResult =
+  | { ok: true; appointmentId: string; patientId: string; notice?: string }
+  | ScheduleFailure;
+
+export function failure(
   code: ScheduleFailure["error"]["code"],
   message: string,
   alternatives?: Slot[],
@@ -476,12 +481,12 @@ export async function bookAppointmentForContext(
     /** «Trimite formularele»: off, the forms are assigned but no invitation goes out. */
     sendForms?: boolean;
   },
-): Promise<{ ok: true; appointmentId: string; patientId: string; notice?: string } | ScheduleFailure> {
+): Promise<BookingResult> {
   const startsAt = new Date(params.startsAt);
   // Venit direct (spec #1, D7): the patient is at the desk. The appointment is
   // confirmed (never a no-show) and nothing is sent; the forms wait for the
   // QR or the tablet.
-  const walkIn = params.channel === "direct";
+  const direct = params.channel === "direct";
   if (Number.isNaN(startsAt.getTime())) {
     return failure("VALIDATION", "Data programării este invalidă.");
   }
@@ -531,7 +536,7 @@ export async function bookAppointmentForContext(
         startsAt,
         endsAt,
         channel: params.channel,
-        ...(walkIn ? { status: "confirmed" as const } : {}),
+        ...(direct ? { status: "confirmed" as const } : {}),
       })
       .returning({ id: appointments.id });
 
@@ -561,7 +566,7 @@ export async function bookAppointmentForContext(
       // A patient chosen from the list: the invitation uses the phone and
       // email on their record (assign.ts falls back to them).
       contact: "phone" in params.patient ? { phone: toE164(params.patient.phone) } : undefined,
-      invite: walkIn ? false : (params.sendForms ?? true),
+      invite: direct ? false : (params.sendForms ?? true),
     }).catch((err: unknown) => {
       console.error(
         `[schedule] form assignment failed for appointment ${row.id}:`,

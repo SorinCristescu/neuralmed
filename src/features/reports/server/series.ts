@@ -29,7 +29,7 @@ export type SchedulingPoint = {
   noShow: number;
   whatsapp: number;
   phone: number;
-  web: number;
+  portal: number;
   /** Venit direct (ticket #10): patients who came without an appointment. */
   direct: number;
   manual: number;
@@ -98,7 +98,7 @@ export async function schedulingSeries(
       -- AI on the phone; «Manual» is a booking a member made in the calendar.
       count(*) filter (where a.channel = 'whatsapp')::int as whatsapp,
       count(*) filter (where a.channel = 'phone_ai')::int as phone,
-      count(*) filter (where a.channel = 'portal')::int as web,
+      count(*) filter (where a.channel = 'portal')::int as portal,
       count(*) filter (where a.channel = 'direct')::int as direct,
       count(*) filter (where a.channel not in ('whatsapp','phone_ai','portal','direct'))::int as manual
     from tier1.appointments a
@@ -115,7 +115,7 @@ export async function schedulingSeries(
     noShow: Number(r.no_show),
     whatsapp: Number(r.whatsapp),
     phone: Number(r.phone),
-    web: Number(r.web),
+    portal: Number(r.portal),
     direct: Number(r.direct),
     manual: Number(r.manual),
   }));
