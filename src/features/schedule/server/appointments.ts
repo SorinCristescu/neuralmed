@@ -667,6 +667,9 @@ export async function rescheduleAppointmentForContext(
   const durationMs =
     new Date(appt.endsAt).getTime() - new Date(appt.startsAt).getTime();
   const endsAt = new Date(startsAt.getTime() + durationMs);
+  // A new time is reminded again (#52): the stamps were for the old one. A
+  // change of physician at the same time keeps them — no reminder twice.
+  const timeChanged = startsAt.getTime() !== new Date(appt.startsAt).getTime();
 
   try {
     await db1
@@ -677,6 +680,7 @@ export async function rescheduleAppointmentForContext(
         physicianId,
         rescheduledAt: new Date(),
         rescheduleCount: sql`${appointments.rescheduleCount} + 1`,
+        ...(timeChanged ? { reminderT24SentAt: null, reminderT2SentAt: null } : {}),
       })
       .where(
         and(

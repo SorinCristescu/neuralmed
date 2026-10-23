@@ -7,7 +7,7 @@ import {
   sendBookingConfirmation,
   type OutboundTransport,
 } from "@/features/reception/server/messages";
-import { bookAppointmentForContext } from "@/features/schedule/server/appointments";
+import { bookAppointmentForContext, rescheduleAppointmentForContext } from "@/features/schedule/server/appointments";
 import { sendDueReminders } from "@/inngest/send-reminders";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithPracticeContext } from "@/lib/db/session";
@@ -275,5 +275,57 @@ describe("send-reminders (TASK-052, time-warped)", () => {
     // (TASK-056). The link path is covered in intake.test.ts + reception-messages.
     expect(mine[0].body).not.toContain("/intake/");
     expect(mine[0].body).toContain("Control cardiologie");
+  });
+});
+
+// #52: a moved appointment is reminded again for its new time; a change of
+// physician at the same time sends nothing twice.
+describe("reminders after a reschedule (#52)", () => {
+  it("a T-24 already sent, then the appointment moves two days: the T-24 goes out again for the new time", async () => {
+    const clinic = await seedClinic();
+    const appt = await bookAt(clinic, inDays(2, 10));
+    const { sent, transport } = collector();
+
+    await sendDueReminders({ now: new Date(appt.startsAt.getTime() - 23 * 3600_000), transport });
+    expect(toMine(sent, appt.phone)).toHaveLength(1);
+
+    const moved = new Date(appt.startsAt.getTime() + 2 * 86_400_000);
+    expect(await rescheduleAppointmentForContext(clinic.staffCtx, { appointmentId: appt.appointmentId, startsAt: moved })).toEqual({ ok: true });
+
+    await sendDueReminders({ now: new Date(moved.getTime() - 23 * 3600_000), transport });
+    const mine = toMine(sent, appt.phone);
+    expect(mine).toHaveLength(2);
+    expect(mine[1].body).toContain("reamintim");
+  });
+
+  it("only the physician changes, same time: no reminder twice", async () => {
+    const clinic = await seedClinic();
+    const [other] = await db1
+      .insert(members)
+      .values({
+        practiceId: clinic.practiceId,
+        clerkUserId: `user_${randomUUID().slice(0, 12)}`,
+        role: "physician",
+        displayName: "Dr. Alt",
+        specialty: "cardiologie",
+      })
+      .returning({ id: members.id });
+    const appt = await bookAt(clinic, inDays(2, 11));
+    const { sent, transport } = collector();
+    const t24 = new Date(appt.startsAt.getTime() - 23 * 3600_000);
+
+    await sendDueReminders({ now: t24, transport });
+    expect(toMine(sent, appt.phone)).toHaveLength(1);
+
+    expect(
+      await rescheduleAppointmentForContext(clinic.staffCtx, {
+        appointmentId: appt.appointmentId,
+        startsAt: appt.startsAt,
+        physicianId: other.id,
+      }),
+    ).toEqual({ ok: true });
+
+    await sendDueReminders({ now: t24, transport });
+    expect(toMine(sent, appt.phone)).toHaveLength(1);
   });
 });
