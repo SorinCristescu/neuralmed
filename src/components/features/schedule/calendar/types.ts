@@ -41,6 +41,7 @@ export const CHANNEL_LABEL_RO: Record<AppointmentChannel, string> = {
   phone_ai: "Telefon (AI)",
   staff: "Recepție",
   portal: "Portal",
+  direct: "Venit direct",
 };
 
 export type { AppointmentChannel, AppointmentStatus };

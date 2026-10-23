@@ -30,7 +30,7 @@ export type AppointmentStatus =
   | "completed"
   | "no_show"
   | "cancelled";
-export type AppointmentChannel = "whatsapp" | "phone_ai" | "staff" | "portal";
+export type AppointmentChannel = "whatsapp" | "phone_ai" | "staff" | "portal" | "direct";
 
 export type CalendarPhysician = {
   id: string;
@@ -476,8 +476,12 @@ export async function bookAppointmentForContext(
     /** «Trimite formularele»: off, the forms are assigned but no invitation goes out. */
     sendForms?: boolean;
   },
-): Promise<{ ok: true; appointmentId: string; notice?: string } | ScheduleFailure> {
+): Promise<{ ok: true; appointmentId: string; patientId: string; notice?: string } | ScheduleFailure> {
   const startsAt = new Date(params.startsAt);
+  // Venit direct (spec #1, D7): the patient is at the desk. The appointment is
+  // confirmed (never a no-show) and nothing is sent; the forms wait for the
+  // QR or the tablet.
+  const walkIn = params.channel === "direct";
   if (Number.isNaN(startsAt.getTime())) {
     return failure("VALIDATION", "Data programării este invalidă.");
   }
@@ -527,6 +531,7 @@ export async function bookAppointmentForContext(
         startsAt,
         endsAt,
         channel: params.channel,
+        ...(walkIn ? { status: "confirmed" as const } : {}),
       })
       .returning({ id: appointments.id });
 
@@ -556,7 +561,7 @@ export async function bookAppointmentForContext(
       // A patient chosen from the list: the invitation uses the phone and
       // email on their record (assign.ts falls back to them).
       contact: "phone" in params.patient ? { phone: toE164(params.patient.phone) } : undefined,
-      invite: params.sendForms ?? true,
+      invite: walkIn ? false : (params.sendForms ?? true),
     }).catch((err: unknown) => {
       console.error(
         `[schedule] form assignment failed for appointment ${row.id}:`,
@@ -577,7 +582,12 @@ export async function bookAppointmentForContext(
       );
     }
 
-    return { ok: true, appointmentId: row.id, ...(resolved.notice ? { notice: resolved.notice } : {}) };
+    return {
+      ok: true,
+      appointmentId: row.id,
+      patientId: resolved.id,
+      ...(resolved.notice ? { notice: resolved.notice } : {}),
+    };
   } catch (err) {
     if (isDoubleBooking(err)) {
       return failure(

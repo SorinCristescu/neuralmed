@@ -104,6 +104,8 @@ async function claimWindow(
       and t.whatsapp_sender_id is not null
       and t.ai_reception_enabled
       and a.status in ('booked', 'confirmed')
+      -- Venit direct (spec #1, D7): the patient is already at the desk.
+      and a.channel <> 'direct'
       and a.starts_at > ${nowIso}::timestamptz
       and ${due}
     ${CLAIM_RETURNING}

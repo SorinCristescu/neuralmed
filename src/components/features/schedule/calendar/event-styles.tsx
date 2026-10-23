@@ -1,5 +1,5 @@
 import { cva } from "class-variance-authority";
-import { ClipboardPen, Globe, MessageCircle, Phone } from "lucide-react";
+import { ClipboardPen, DoorOpen, Globe, MessageCircle, Phone } from "lucide-react";
 
 import type { AppointmentChannel, TEventColor } from "./types";
 
@@ -64,6 +64,8 @@ export function ChannelIcon({
         ? Phone
         : channel === "portal"
           ? Globe
-          : ClipboardPen;
+          : channel === "direct"
+            ? DoorOpen
+            : ClipboardPen;
   return <Icon className={className} aria-label={channel} />;
 }
