@@ -118,7 +118,13 @@ const CLINICAL_READS: [string, Read][] = [
 
 const refused = (r: unknown) => {
   if (r === null || r === undefined) return true;
-  const o = r as { ok?: boolean; error?: { code?: string } | string };
+  const o = r as {
+    ok?: boolean;
+    error?: { code?: string } | string;
+    data?: { isPhysician?: boolean; items?: unknown[] };
+  };
+  // getReviewQueue answers a non-physician with an empty queue, read from nowhere.
+  if (o.ok === true && o.data?.isPhysician === false) return (o.data.items ?? []).length === 0;
   return o.ok === false && (typeof o.error !== "object" || o.error?.code === "FORBIDDEN");
 };
 const forbidden = (r: unknown) => {
