@@ -4,8 +4,13 @@ import * as React from "react";
 
 import { NMField, NMInput } from "@/components/nm/input";
 import { isMinorOn } from "@/features/patients/match";
-import { GUARDIAN_RELATIONS, RELATION_LABEL, statedBirthDate, type GuardianRelation } from "@/features/patients/minor";
-import { MINOR_NEEDS_GUARDIAN } from "@/features/patients/newPatientSchema";
+import {
+  GUARDIAN_RELATIONS,
+  MINOR_NEEDS_GUARDIAN,
+  RELATION_LABEL,
+  statedBirthDate,
+  type GuardianRelation,
+} from "@/features/patients/minor";
 import { NMSelect, NMSelectContent, NMSelectItem, NMSelectTrigger, NMSelectValue } from "@/components/nm/select";
 import { cnpFacts } from "@/lib/cnp";
 
