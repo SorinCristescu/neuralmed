@@ -502,7 +502,7 @@ export default async function PatientPage({
           </div>
         </header>
 
-        <DuplicateNotices notices={duplicates} />
+        <DuplicateNotices notices={duplicates} patientId={patient.id} canMerge={clinicalView} />
 
         {!patient.phone && (
           // «Fără telefon» (spec #1, D9): nothing reaches this patient by
