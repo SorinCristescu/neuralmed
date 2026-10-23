@@ -13,3 +13,7 @@ The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Definition of done
+
+A ticket is done only when its migration (if any) is applied on production and on the demo, the demo is redeployed from `main`, and the feature is checked on demo.neuralmed.io. See `docs/agents/definition-of-done.md`.
