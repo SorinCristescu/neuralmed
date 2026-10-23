@@ -328,4 +328,28 @@ describe("reminders after a reschedule (#52)", () => {
     await sendDueReminders({ now: t24, transport });
     expect(toMine(sent, appt.phone)).toHaveLength(1);
   });
+
+  it("a confirmed appointment moved to a new time waits for a new confirmation; a physician change keeps it", async () => {
+    const clinic = await seedClinic();
+    const appt = await bookAt(clinic, inDays(3, 9));
+    await db1.execute(sql`update tier1.appointments set status = 'confirmed' where id = ${appt.appointmentId}`);
+    const statusNow = async () =>
+      ((await db1.execute(sql`select status from tier1.appointments where id = ${appt.appointmentId}`)) as unknown as { status: string }[])[0]
+        .status;
+
+    // Same time, other physician: still confirmed.
+    const [other] = await db1
+      .insert(members)
+      .values({ practiceId: clinic.practiceId, clerkUserId: `user_${randomUUID().slice(0, 12)}`, role: "physician", displayName: "Dr. Doi", specialty: "cardiologie" })
+      .returning({ id: members.id });
+    await rescheduleAppointmentForContext(clinic.staffCtx, { appointmentId: appt.appointmentId, startsAt: appt.startsAt, physicianId: other.id });
+    expect(await statusNow()).toBe("confirmed");
+
+    // New time: back to booked, the patient confirms the new time.
+    await rescheduleAppointmentForContext(clinic.staffCtx, {
+      appointmentId: appt.appointmentId,
+      startsAt: new Date(appt.startsAt.getTime() + 86_400_000),
+    });
+    expect(await statusNow()).toBe("booked");
+  });
 });
