@@ -596,7 +596,7 @@ describe("W9 — form assignment", () => {
     );
     const opened = await resolveInvitation(token!);
     if ("reason" in opened) throw new Error(opened.reason);
-    expect(opened.forChild).toEqual({ child: "Andrei", guardianName: "Elena Minor" });
+    expect(opened.forChild).toBe("Andrei");
 
     const consent = opened.assignments.find((a) => a.isConsent)!;
     expect((await submitViaLink(token!, consent.assignmentId, fill(consent.schema))).ok).toBe(true);

@@ -274,7 +274,7 @@ export function KioskSurface({ initial }: { initial: KioskState }) {
     >
       <header className="flex items-center justify-between gap-4">
         <h1 className="font-sans text-xl font-bold tracking-tight">
-          {state.forChild ? `Formularele pentru ${state.forChild.child}` : "Formularele dumneavoastră"}
+          {state.forChild ? `Formularele pentru ${state.forChild}` : "Formularele dumneavoastră"}
         </h1>
         <span className="font-mono text-xs uppercase tracking-[0.04em] text-faint">
           {state.secondsLeft > 0 ? `~${minutes} min` : "Se verifică…"}

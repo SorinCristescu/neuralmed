@@ -12,7 +12,8 @@ import {
   consentKindForTemplate,
   recordConsent,
 } from "@/features/onboarding/server/consent-record";
-import { readMessageSubject } from "@/features/patients/server/messageSubject";
+import { messageSubject } from "@/features/patients/messageSubject";
+import { childToName } from "@/features/patients/server/messageSubject";
 import type { PracticeContext } from "@/lib/auth/context";
 import {
   runWithAuditedPracticeContext,
@@ -362,7 +363,11 @@ async function deviceIsActiveIn(deviceId: string, practiceId: string): Promise<b
   return Boolean(device);
 }
 
-export type LiveSession = KioskSessionView & { locked: boolean };
+export type LiveSession = KioskSessionView & {
+  locked: boolean;
+  /** A minor's session: the child's first name (#40); null for an adult. */
+  forChild: string | null;
+};
 
 /**
  * The device's current session, if it is genuinely live.
@@ -380,11 +385,13 @@ export async function liveSessionForDevice(
     { action: "kiosk_session.read", resourceTable: "tier2.kiosk_session" },
     async (tx) =>
       (await tx.execute(sql`
-        select id, patient_id, expires_at, assignments, last_activity_at
-        from tier2.kiosk_session
-        where device_ref = ${deviceId}
-          and ended_at is null
-          and expires_at > now()
+        select s.id, s.patient_id, s.expires_at, s.assignments, s.last_activity_at,
+               p.first_name, p.full_name, p.date_of_birth::text as date_of_birth, p.legal_guardian
+        from tier2.kiosk_session s
+        left join tier2.patients p on p.id = s.patient_id
+        where s.device_ref = ${deviceId}
+          and s.ended_at is null
+          and s.expires_at > now()
         limit 1
       `)) as unknown as {
         id: string;
@@ -392,6 +399,10 @@ export async function liveSessionForDevice(
         expires_at: string | Date;
         assignments: string[];
         last_activity_at: string | Date;
+        first_name: string | null;
+        full_name: string | null;
+        date_of_birth: string | null;
+        legal_guardian: { name: string | null } | null;
       }[],
   );
   const row = rows?.[0];
@@ -406,6 +417,17 @@ export async function liveSessionForDevice(
     expiresAt: new Date(row.expires_at).toISOString(),
     assignmentIds: row.assignments,
     locked: idleMs > INACTIVITY_LOCK_MINUTES * 60_000,
+    // Read with the session, not on every poll (#40): whose session it is
+    // cannot change while it lasts.
+    forChild:
+      row.full_name === null
+        ? null
+        : (messageSubject({
+            firstName: row.first_name,
+            fullName: row.full_name,
+            dateOfBirth: row.date_of_birth,
+            guardian: row.legal_guardian,
+          })?.child ?? null),
   };
 }
 
@@ -529,10 +551,7 @@ export async function completeAssignment(
   // A minor's forms are filled by the Aparținător (#40). The tablet only
   // ever says "patient"; the server knows whose session it is.
   const completedBy =
-    input.completedBy === "patient" &&
-    (await readMessageSubject(practiceId, target.patientId).catch(() => null))
-      ? "guardian"
-      : input.completedBy;
+    input.completedBy === "patient" && (await childToName(practiceId, target.patientId)) ? "guardian" : input.completedBy;
 
   const rows = await runWithAuditedSystemContext(
     practiceId,

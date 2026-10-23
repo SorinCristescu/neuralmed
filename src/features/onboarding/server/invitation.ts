@@ -8,8 +8,7 @@ import {
   recordConsent,
 } from "@/features/onboarding/server/consent-record";
 import { persistSubmission } from "@/features/forms/server/submit";
-import type { MessageSubject } from "@/features/patients/messageSubject";
-import { readMessageSubject } from "@/features/patients/server/messageSubject";
+import { childToName } from "@/features/patients/server/messageSubject";
 import {
   lookupAccessKey,
   type KeyFailure,
@@ -57,8 +56,8 @@ export type ResolvedInvitation = {
   assignments: InvitationAssignment[];
   /** Titles of the forms that are signed only at the cabinet (recording consent). */
   inOffice: string[];
-  /** A minor (or a patient with an Aparținător): the forms are filled for them (#40). */
-  forChild: MessageSubject;
+  /** A minor (or a patient with an Aparținător): the child's first name; their Aparținător fills the forms (#40). */
+  forChild: string | null;
 };
 
 export type InvitationFailure = KeyFailure;
@@ -179,8 +178,8 @@ export async function resolveInvitation(
     appointmentRef: row.appointment_ref,
     assignments: resolved,
     inOffice,
-    // Best effort: an unreadable record leaves the page as it speaks to anyone.
-    forChild: await readMessageSubject(row.practice_id, row.patient_id).catch(() => null),
+    // Best effort (logged): an unreadable record leaves the page as it speaks to anyone.
+    forChild: await childToName(row.practice_id, row.patient_id),
   };
 }
 
@@ -298,7 +297,7 @@ export async function submitViaLink(
   const patientId = row.patient_id;
   // A minor's forms are filled by the Aparținător (#40): the server says so,
   // the browser never claims it.
-  const completedBy = (await readMessageSubject(row.practice_id, patientId).catch(() => null)) ? "guardian" : "patient";
+  const completedBy = (await childToName(row.practice_id, patientId)) ? "guardian" : "patient";
   const remaining = await runWithAuditedSystemContext(
     row.practice_id,
     {
