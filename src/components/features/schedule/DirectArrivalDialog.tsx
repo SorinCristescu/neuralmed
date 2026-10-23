@@ -167,13 +167,13 @@ export function DirectArrivalDialog({
                   Pacientului nu i se trimite nimic. Le completează în sala de așteptare.
                 </p>
               </div>
-              <div className="grid gap-3 px-4 py-4 sm:grid-cols-[11rem_1fr] sm:items-center">
+              <div className="grid gap-2 px-4 py-4">
                 <p className="text-sm">Pe telefonul pacientului</p>
                 <div>
                   <ShowFormsQrButton appointmentId={done.appointmentId} size="md" />
                 </div>
               </div>
-              <div className="grid gap-3 border-t border-border-muted px-4 py-4 sm:grid-cols-[11rem_1fr] sm:items-center">
+              <div className="grid gap-2 border-t border-border-muted px-4 py-4">
                 <p className="text-sm">Pe tableta de la recepție</p>
                 <HandOverButton patientId={done.patientId} appointmentId={done.appointmentId} />
               </div>
@@ -225,7 +225,7 @@ export function DirectArrivalDialog({
                 />
               )}
 
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4">
                 <NMField label="Tip de vizită" htmlFor="direct-arrival-visit-type">
                   <NMSelect value={visitTypeId} onValueChange={(v) => { setVisitTypeId(v); setBusy(null); }}>
                     <NMSelectTrigger id="direct-arrival-visit-type" aria-label="Tip de vizită">
