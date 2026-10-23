@@ -51,8 +51,8 @@ export const PRIMII_PASI: ShotDef[] = [
   },
   {
     id: "primii-pasi/azi-receptie",
-    // A non-physician admin (the demo assistant, made admin by
-    // scripts/docs/prepare-cabinet.ts): the only role with this list.
+    // A non-physician (the demo assistant): Azi with the whole cabinet's day
+    // and the Formulare de completat list, as Recepție sees it (#38).
     persona: "asistent",
     route: "/dashboard",
     note: "Azi pentru recepție: cel puțin un pacient cu formulare necompletate (În așteptare).",
