@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 
+import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { PracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
-import { memberAvailability, members, practices, visitTypes } from "@/lib/db/tier1/schema";
+import { appointments, memberAvailability, members, practices, visitTypes } from "@/lib/db/tier1/schema";
 
 // Ticket #4 (spec #1, D19): every calendar action checks the right to
 // schedule on the server. An admin without a clinical role schedules like
@@ -28,7 +29,13 @@ const {
 let practiceId = "";
 let physicianId = "";
 let visitTypeId = "";
-const ids: Record<"physician" | "pureAdmin" | "noRole", string> = { physician: "", pureAdmin: "", noRole: "" };
+const ids: Record<"physician" | "pureAdmin" | "noRole" | "receptionist" | "assistant", string> = {
+  physician: "",
+  pureAdmin: "",
+  noRole: "",
+  receptionist: "",
+  assistant: "",
+};
 
 const as = (who: keyof typeof ids, isAdmin: boolean, clinicalRole: PracticeContext["clinicalRole"]) => {
   state.ctx = { practiceId, memberId: ids[who], isAdmin, clinicalRole };
@@ -42,7 +49,7 @@ beforeAll(async () => {
     .values({ clerkOrgId: `org_roles_${randomUUID().slice(0, 12)}`, name: "Cabinet Roluri", specialty: "cardiologie" })
     .returning({ id: practices.id });
   practiceId = p.id;
-  const add = async (role: "physician" | "none", isAdmin: boolean, displayName: string) =>
+  const add = async (role: "physician" | "assistant" | "receptionist" | "none", isAdmin: boolean, displayName: string) =>
     (
       await db1
         .insert(members)
@@ -52,6 +59,8 @@ beforeAll(async () => {
   ids.physician = await add("physician", false, "Dr. Roluri");
   ids.pureAdmin = await add("none", true, "Admin Recepție");
   ids.noRole = await add("none", false, "Fără rol");
+  ids.receptionist = await add("receptionist", false, "Recepție");
+  ids.assistant = await add("assistant", false, "Asistentă");
   physicianId = ids.physician;
   const [vt] = await db1
     .insert(visitTypes)
@@ -81,6 +90,30 @@ describe("calendar actions by role", () => {
     for (const r of results) {
       expect(r.ok).toBe(false);
       if (!r.ok) expect(r.error.code).toBe("FORBIDDEN");
+    }
+
+    // Nothing the refused calls asked for happened.
+    const [row] = await db1
+      .select({ status: appointments.status, startsAt: appointments.startsAt })
+      .from(appointments)
+      .where(eq(appointments.id, appointmentId));
+    expect(row.status).toBe("booked");
+    expect(row.startsAt.toISOString()).toBe(new Date(day(3)).toISOString());
+  });
+
+  it("lets reception and an assistant book", async () => {
+    for (const [who, role, offset] of [
+      ["receptionist", "receptionist", 8],
+      ["assistant", "assistant", 9],
+    ] as const) {
+      as(who, false, role);
+      const booked = await bookAppointment({
+        visitTypeId,
+        physicianId,
+        startsAt: day(offset),
+        patient: { name: `Pacient ${role}`, phone: phone() },
+      });
+      expect(booked.ok, role).toBe(true);
     }
   });
 

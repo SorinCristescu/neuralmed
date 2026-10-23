@@ -9,7 +9,7 @@ import {
   type OutstandingForm,
   type ReadinessRow,
 } from "@/features/onboarding/server/assign";
-import { canSchedule } from "@/lib/auth/capabilities";
+import { canSchedule, NO_SCHEDULE_RIGHT } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 
 // Form-assignment actions (W9 UI). The wrapper layer that did not exist —
@@ -31,10 +31,7 @@ export type ActionErrorCode = "FORBIDDEN" | "VALIDATION" | "GONE";
 const fail = (code: ActionErrorCode, message: string) =>
   ({ ok: false as const, error: { code, message } });
 
-const FORBIDDEN = fail(
-  "FORBIDDEN",
-  "Rolul dumneavoastră nu are acces la programări.",
-);
+const FORBIDDEN = fail("FORBIDDEN", NO_SCHEDULE_RIGHT);
 
 /**
  * Readiness counts for a set of appointments — "who is ready, who is not".

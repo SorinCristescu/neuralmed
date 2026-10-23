@@ -10,7 +10,7 @@ import {
   rescheduleAppointmentForContext,
 } from "@/features/schedule/server/appointments";
 import { appInstant } from "@/features/schedule/appInstant";
-import { canSchedule } from "@/lib/auth/capabilities";
+import { canSchedule, NO_SCHEDULE_RIGHT } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 
 // Schedule actions (TASK-047, PRD § API — schedule.*). Thin Clerk + Zod
@@ -24,12 +24,12 @@ const FORBIDDEN = {
   ok: false as const,
   error: {
     code: "FORBIDDEN" as const,
-    message: "Contul dumneavoastră nu are drept de programare în acest cabinet.",
+    message: NO_SCHEDULE_RIGHT,
   },
 };
 
 /** The member's context when they may work the calendar, else null. */
-async function scheduler() {
+async function requireSchedule() {
   const ctx = await getPracticeContext();
   return canSchedule(ctx) ? ctx : null;
 }
@@ -47,7 +47,7 @@ export async function getCalendarData(input: z.infer<typeof rangeSchema>) {
       error: { code: "VALIDATION" as const, message: "Date invalide." },
     };
   }
-  const ctx = await scheduler();
+  const ctx = await requireSchedule();
   if (!ctx) return FORBIDDEN;
   return listCalendarDataForContext(ctx, parsed.data);
 }
@@ -70,7 +70,7 @@ export async function bookAppointment(input: z.infer<typeof bookSchema>) {
       error: { code: "VALIDATION" as const, message: "Date invalide." },
     };
   }
-  const ctx = await scheduler();
+  const ctx = await requireSchedule();
   if (!ctx) return FORBIDDEN;
   return bookAppointmentForContext(ctx, { ...parsed.data, channel: "staff" });
 }
@@ -91,7 +91,7 @@ export async function rescheduleAppointment(
       error: { code: "VALIDATION" as const, message: "Date invalide." },
     };
   }
-  const ctx = await scheduler();
+  const ctx = await requireSchedule();
   if (!ctx) return FORBIDDEN;
   return rescheduleAppointmentForContext(ctx, parsed.data);
 }
@@ -106,7 +106,7 @@ export async function cancelAppointment(input: z.infer<typeof cancelSchema>) {
       error: { code: "VALIDATION" as const, message: "Date invalide." },
     };
   }
-  const ctx = await scheduler();
+  const ctx = await requireSchedule();
   if (!ctx) return FORBIDDEN;
   return cancelAppointmentForContext(ctx, parsed.data);
 }
@@ -119,7 +119,7 @@ export async function confirmAppointment(input: z.infer<typeof cancelSchema>) {
       error: { code: "VALIDATION" as const, message: "Date invalide." },
     };
   }
-  const ctx = await scheduler();
+  const ctx = await requireSchedule();
   if (!ctx) return FORBIDDEN;
   return confirmAppointmentForContext(ctx, parsed.data);
 }

@@ -24,6 +24,9 @@ export const canClinical = (c: MemberCaps) =>
 // clinical records.
 export const canSchedule = (c: MemberCaps) => c.clinicalRole !== "none" || c.isAdmin;
 
+/** What a member without the right to schedule is told, wherever it is refused. */
+export const NO_SCHEDULE_RIGHT = "Contul dumneavoastră nu are încă un rol în cabinet.";
+
 // Signing clinical content: scribe capture/review/confirm, prescriptions.
 export const isPhysician = (c: MemberCaps) => c.clinicalRole === "physician";
 
