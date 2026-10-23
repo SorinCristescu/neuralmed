@@ -57,8 +57,18 @@ function realDay(v: string): boolean {
   return DAY.test(v) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 }
 
+// Every key a Datele de identitate proposal may carry. Anything else is shown
+// as a problem rather than accepted with nothing applied (D11: nothing is
+// lost or overwritten in silence).
+const KNOWN_KEYS = new Set([
+  "source", "firstName", "familyName", "cnp", "dateOfBirth", "phone", "email", "sex", "citizenship",
+  "idDocType", "idDocNumber", "address", "addressLine", "addressCity", "addressCounty", "familyDoctor", "insurance",
+]);
+
 export function proposalChanges(payload: Record<string, unknown>, today: Date = new Date()): ProposalChanges {
   const problems: string[] = [];
+  const unknown = Object.keys(payload).filter((k) => !KNOWN_KEYS.has(k));
+  if (unknown.length > 0) problems.push(`Câmpuri pe care fișa nu le are: ${unknown.join(", ")}.`);
   const identity: IdentityChanges = {};
   const bounded = (key: keyof IdentityChanges, label: string, max: number) => {
     const v = text(payload[key]);
@@ -101,7 +111,7 @@ export function proposalChanges(payload: Record<string, unknown>, today: Date = 
     if (SEX.has(sex)) identity.sex = sex;
     else problems.push("Sex: valoare necunoscută.");
   } else if (facts?.sex) {
-    // …and the sex.
+    // The CNP also says the sex.
     identity.sex = facts.sex;
   }
   const doc = text(payload.idDocType);
@@ -210,6 +220,17 @@ function shown(key: string, v: string | boolean | null | undefined): string | nu
     return `${d}.${m}.${y}`;
   }
   return v;
+}
+
+/**
+ * What the proposal contradicts in the record as it stands: a birth date
+ * other than the one the record's CNP says.
+ */
+export function recordProblems(record: IdentitySnapshot, changes: ProposalChanges): string[] {
+  const born = changes.identity.dateOfBirth;
+  if (!born || changes.identity.cnp || !record.cnp) return [];
+  const facts = cnpFacts(record.cnp);
+  return facts && facts.dateOfBirth !== born ? ["Data nașterii nu se potrivește cu CNP-ul din fișă."] : [];
 }
 
 /** Old → new for every value the proposal would change; unchanged values are left out. */

@@ -6,6 +6,7 @@ import { confirmAllergyForContext } from "@/features/patients/server/allergies";
 import {
   confirmDeclarationForContext,
   reviewProposalForContext,
+  type ReviewErrorCode,
 } from "@/features/patients/server/declarations-review";
 import { canSchedule, isPhysician, NO_ROLE_YET } from "@/lib/auth/capabilities";
 import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
@@ -17,7 +18,7 @@ import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
 // is decided by any working member, Recepția included; a clinical one only by
 // the physician (spec #1, D12) — reviewProposalForContext checks per proposal.
 
-type ErrorCode = "FORBIDDEN" | "VALIDATION" | "GONE" | "CONFLICT";
+type ErrorCode = ReviewErrorCode;
 export type ReviewActionResult =
   | { ok: true; applied?: number }
   | { ok: false; error: { code: ErrorCode; message: string } };

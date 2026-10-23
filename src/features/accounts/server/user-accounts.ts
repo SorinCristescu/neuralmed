@@ -27,6 +27,22 @@ export async function upsertUserAccountForPatient(input: {
   `);
 }
 
+// The same mirror after an accepted Propunere de modificare changed the
+// name, phone or email (spec #1, D12): automations read the contact here.
+export async function refreshUserAccountForPatient(input: {
+  patientRef: string;
+  fullName: string;
+  phone: string | null;
+  email: string | null;
+}): Promise<void> {
+  await db1.execute(sql`
+    insert into tier1.user_accounts (patient_ref, full_name, email, phone, status)
+    values (${input.patientRef}, ${input.fullName}, ${input.email}, ${input.phone}, 'active')
+    on conflict (patient_ref) where patient_ref is not null
+    do update set full_name = excluded.full_name, email = excluded.email, phone = excluded.phone
+  `);
+}
+
 export type UserAccountRow = {
   id: string;
   fullName: string;

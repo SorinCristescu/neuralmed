@@ -113,6 +113,11 @@ describe("a Propunere de modificare applies whole", () => {
       family_doctor: "Dr. Ene",
     });
     expect(await status(proposalId)).toBe("accepted");
+    // The contact the automations read (tier1) follows.
+    const [account] = (await db1.execute(sql`
+      select full_name, phone, email from tier1.user_accounts where patient_ref = ${patientId}
+    `)) as unknown as { full_name: string; phone: string | null; email: string | null }[];
+    expect(account).toEqual({ full_name: "Ioana Pop-Marin", phone: "+40723111222", email: "ioana.pop@example.com" });
   });
 
   it("saves the family doctor of a patient the cabinet never linked explicitly", async () => {
