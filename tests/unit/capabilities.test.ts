@@ -18,12 +18,18 @@ const menu = (c: MemberCaps) =>
   navHrefsFor(Object.fromEntries(PAGES.map((p) => [p, canOpen(c, p)])) as Record<AppPage, boolean>);
 
 describe("capabilities", () => {
-  it("pure admin: manage yes, clinical no", () => {
+  it("pure admin: manage and schedule yes, clinical no (spec #1, D19)", () => {
     const c = C(true, "none");
     expect(canManage(c)).toBe(true);
     expect(canClinical(c)).toBe(false);
-    expect(canSchedule(c)).toBe(false);
+    expect(canSchedule(c)).toBe(true);
     expect(isPhysician(c)).toBe(false);
+  });
+  it("a member with no role and no admin right cannot schedule", () => {
+    const c = C(false, "none");
+    expect(canSchedule(c)).toBe(false);
+    expect(menu(c)).toEqual(["/documentatie"]);
+    expect(homeFor(c)).toBe("/documentatie");
   });
   it("admin+physician: everything", () => {
     const c = C(true, "physician");
@@ -69,6 +75,15 @@ describe("capabilities", () => {
     ]);
     expect(menu(C(false, "assistant"))).toEqual(["/appointments", "/patients", "/documentatie"]);
     expect(menu(C(false, "receptionist"))).toEqual(["/appointments", "/documentatie"]);
+    // A pure admin works the front desk in a small cabinet: Programări too.
+    expect(menu(C(true, "none"))).toEqual([
+      "/dashboard",
+      "/appointments",
+      "/forms",
+      "/reports",
+      "/account",
+      "/documentatie",
+    ]);
   });
   it("home: Azi for doctors and admins, Programări for assistants and reception", () => {
     expect(homeFor(C(false, "physician"))).toBe("/dashboard");

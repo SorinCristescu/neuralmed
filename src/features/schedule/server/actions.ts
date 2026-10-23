@@ -10,14 +10,29 @@ import {
   rescheduleAppointmentForContext,
 } from "@/features/schedule/server/appointments";
 import { appInstant } from "@/features/schedule/appInstant";
+import { canSchedule } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 
 // Schedule actions (TASK-047, PRD § API — schedule.*). Thin Clerk + Zod
-// boundary over appointments.ts. The whole staff works the calendar
-// (physicians, assistants, owner-admins), so the gate is practice
-// membership, not a role. Channel provenance is decided HERE — a staff
-// session always books as 'staff'; the WhatsApp agent uses its own worker
-// path with channel 'whatsapp'.
+// boundary over appointments.ts. Every action checks the right to schedule
+// (canSchedule, ticket #4): the page guard alone left the actions callable by
+// a member with no role. Channel provenance is decided HERE — a staff session
+// always books as 'staff'; the WhatsApp agent uses its own worker path with
+// channel 'whatsapp'.
+
+const FORBIDDEN = {
+  ok: false as const,
+  error: {
+    code: "FORBIDDEN" as const,
+    message: "Contul dumneavoastră nu are drept de programare în acest cabinet.",
+  },
+};
+
+/** The member's context when they may work the calendar, else null. */
+async function scheduler() {
+  const ctx = await getPracticeContext();
+  return canSchedule(ctx) ? ctx : null;
+}
 
 // The calendar sends Romania wall time; appInstant turns it into a UTC instant.
 const isoDate = appInstant;
@@ -32,7 +47,8 @@ export async function getCalendarData(input: z.infer<typeof rangeSchema>) {
       error: { code: "VALIDATION" as const, message: "Date invalide." },
     };
   }
-  const ctx = await getPracticeContext();
+  const ctx = await scheduler();
+  if (!ctx) return FORBIDDEN;
   return listCalendarDataForContext(ctx, parsed.data);
 }
 
@@ -54,7 +70,8 @@ export async function bookAppointment(input: z.infer<typeof bookSchema>) {
       error: { code: "VALIDATION" as const, message: "Date invalide." },
     };
   }
-  const ctx = await getPracticeContext();
+  const ctx = await scheduler();
+  if (!ctx) return FORBIDDEN;
   return bookAppointmentForContext(ctx, { ...parsed.data, channel: "staff" });
 }
 
@@ -74,7 +91,8 @@ export async function rescheduleAppointment(
       error: { code: "VALIDATION" as const, message: "Date invalide." },
     };
   }
-  const ctx = await getPracticeContext();
+  const ctx = await scheduler();
+  if (!ctx) return FORBIDDEN;
   return rescheduleAppointmentForContext(ctx, parsed.data);
 }
 
@@ -88,7 +106,8 @@ export async function cancelAppointment(input: z.infer<typeof cancelSchema>) {
       error: { code: "VALIDATION" as const, message: "Date invalide." },
     };
   }
-  const ctx = await getPracticeContext();
+  const ctx = await scheduler();
+  if (!ctx) return FORBIDDEN;
   return cancelAppointmentForContext(ctx, parsed.data);
 }
 
@@ -100,6 +119,7 @@ export async function confirmAppointment(input: z.infer<typeof cancelSchema>) {
       error: { code: "VALIDATION" as const, message: "Date invalide." },
     };
   }
-  const ctx = await getPracticeContext();
+  const ctx = await scheduler();
+  if (!ctx) return FORBIDDEN;
   return confirmAppointmentForContext(ctx, parsed.data);
 }
