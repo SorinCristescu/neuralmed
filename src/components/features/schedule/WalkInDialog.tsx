@@ -44,6 +44,7 @@ import { PatientPicker, type PatientChoice } from "./calendar/PatientPicker";
 type Done = { appointmentId: string; patientId: string; patientName: string; at: string; physician: string };
 
 const hour = (iso: string | Date) => formatAppTime(iso, "HH:mm");
+const LABEL = "font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground";
 
 function nameOf(choice: PatientChoice): string {
   if (choice.kind === "chosen") return choice.patient.fullName;
@@ -151,21 +152,28 @@ export function WalkInDialog({
         {done ? (
           <>
             <NMDialogHeader>
-              <NMDialogTitle>{done.patientName || "Pacientul"} e programat</NMDialogTitle>
+              <NMDialogTitle>Programarea e creată</NMDialogTitle>
               <NMDialogDescription>
-                Azi, {hour(done.at)} · {done.physician}
+                {[done.patientName, `azi, ${hour(done.at)}`, done.physician].filter(Boolean).join(" · ")}
               </NMDialogDescription>
             </NMDialogHeader>
-            <section className="grid gap-3 border border-border p-4">
-              <p className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
-                Formularele, la cabinet
-              </p>
-              <p className="text-sm">
-                Nu i se trimite nimic pe telefon. Arătați-i codul QR sau predați-i o tabletă, ca să le completeze în
-                sala de așteptare.
-              </p>
-              <div className="flex flex-wrap items-center gap-3">
-                <ShowFormsQrButton appointmentId={done.appointmentId} size="md" />
+            <section aria-labelledby="walk-in-forms" className="grid border border-border">
+              <div className="grid gap-1 border-b border-border-muted bg-surface-card px-4 py-3">
+                <h3 id="walk-in-forms" className={LABEL}>
+                  Formularele, la cabinet
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  Pacientului nu i se trimite nimic. Le completează în sala de așteptare.
+                </p>
+              </div>
+              <div className="grid gap-3 px-4 py-4 sm:grid-cols-[11rem_1fr] sm:items-center">
+                <p className="text-sm">Pe telefonul pacientului</p>
+                <div>
+                  <ShowFormsQrButton appointmentId={done.appointmentId} size="md" />
+                </div>
+              </div>
+              <div className="grid gap-3 border-t border-border-muted px-4 py-4 sm:grid-cols-[11rem_1fr] sm:items-center">
+                <p className="text-sm">Pe tableta cabinetului</p>
                 <HandOverButton patientId={done.patientId} appointmentId={done.appointmentId} />
               </div>
             </section>
@@ -251,12 +259,15 @@ export function WalkInDialog({
               )}
 
               {busy ? (
-                <div role="alert" className="grid gap-3 border border-warning bg-warning-soft p-3">
-                  <p className="text-sm">
-                    {busy.length > 0
-                      ? "Medicul este ocupat acum. Alegeți o oră liberă de azi:"
-                      : "Medicul este ocupat acum și nu mai are ore libere azi. Alegeți alt medic."}
-                  </p>
+                <div role="alert" className="grid gap-3 border border-warning bg-warning-soft p-4">
+                  <div className="grid gap-1">
+                    <p className="text-sm font-medium">Medicul este ocupat acum.</p>
+                    <p className="text-sm text-foreground/80">
+                      {busy.length > 0
+                        ? "Alegeți o oră liberă de azi; programarea se face pe ora aleasă."
+                        : "Nu mai are ore libere azi. Alegeți alt medic sau programați din calendar, pe altă zi."}
+                    </p>
+                  </div>
                   {busy.length > 0 && (
                     <div className="flex flex-wrap gap-2">
                       {busy.map((s) => (
@@ -265,6 +276,7 @@ export function WalkInDialog({
                           type="button"
                           size="sm"
                           variant="ghost"
+                          className="tabular-nums"
                           disabled={saving}
                           onClick={() => void book(patientInput(patient), s.startsAt)}
                         >
@@ -275,10 +287,10 @@ export function WalkInDialog({
                   )}
                 </div>
               ) : (
-                <p className="font-mono text-sm">
-                  <span className="text-muted-foreground uppercase tracking-[0.04em] text-xs">Ora · </span>
-                  Acum, {hour(now)}
-                </p>
+                <div className="flex items-baseline justify-between gap-3 border-y border-border-muted py-3">
+                  <span className={LABEL}>Ora</span>
+                  <span className="font-mono text-sm tabular-nums">Acum, {hour(now)}</span>
+                </div>
               )}
 
               <NMDialogFooter>
