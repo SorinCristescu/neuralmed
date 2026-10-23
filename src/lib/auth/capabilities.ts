@@ -17,10 +17,12 @@ export const canManage = (c: MemberCaps) => c.isAdmin;
 export const canClinical = (c: MemberCaps) =>
   c.clinicalRole === "physician" || c.clinicalRole === "assistant";
 
-// Shared calendar / appointments: physicians, assistants AND receptionists —
-// everyone with a clinical function except a pure admin. Kept separate from
-// canClinical: a receptionist schedules but never touches clinical records.
-export const canSchedule = (c: MemberCaps) => c.clinicalRole !== "none";
+// Shared calendar / appointments: physicians, assistants, receptionists AND
+// an admin without a clinical role (spec #1, D19: in a small cabinet the
+// owner works the front desk). Only a member with no role and no admin right
+// is left out. Kept separate from canClinical: scheduling never opens
+// clinical records.
+export const canSchedule = (c: MemberCaps) => c.clinicalRole !== "none" || c.isAdmin;
 
 // Signing clinical content: scribe capture/review/confirm, prescriptions.
 export const isPhysician = (c: MemberCaps) => c.clinicalRole === "physician";
@@ -32,7 +34,8 @@ export const isPhysician = (c: MemberCaps) => c.clinicalRole === "physician";
 //   Medic                    everything except Organizație
 //   Asistent                 Programări, Pacienți, Documentație, Profil
 //   Recepție                 Programări, Documentație, Profil
-//   Administrator (no role)  Azi, Formulare, Rapoarte, Organizație, Documentație, Profil
+//   Administrator (no role)  Azi, Programări, Formulare, Rapoarte, Organizație, Documentație, Profil
+//   No role, no admin        Documentație, Profil
 //
 // Documentație and Profil are open to everyone.
 export type AppPage =

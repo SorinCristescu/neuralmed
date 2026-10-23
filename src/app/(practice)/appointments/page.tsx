@@ -36,15 +36,13 @@ export default async function AppointmentsPage({
 
   const ctx = await getPracticeContext();
 
-  // The calendar is a clinical surface: physicians and assistants work it,
-  // admins have none (mirrors the patients page and the layout's `schedule`
-  // Calendar access = physicians, assistants and receptionists (canSchedule);
-  // a pure admin has no clinical function and no reason to see the calendar.
+  // Calendar access = anyone with a role, plus an admin without one
+  // (canSchedule, spec #1 D19). Only a member with neither is turned away.
   if (!canSchedule(ctx)) {
     return (
       <main className="flex flex-1 flex-col items-center justify-center p-8">
         <p className="font-mono text-sm uppercase tracking-[0.04em] text-muted-foreground">
-          Rolul de administrator nu are acces la calendarul programărilor.
+          Contul dumneavoastră nu are încă un rol în cabinet. Cereți administratorului un rol pentru a lucra în calendar.
         </p>
       </main>
     );
