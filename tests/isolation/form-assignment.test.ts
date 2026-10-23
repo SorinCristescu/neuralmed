@@ -511,6 +511,30 @@ describe("W9 — form assignment", () => {
     return values;
   }
 
+  // Spec #1, D4: «Trimite formularele» off assigns the forms (completed at the
+  // cabinet) but sends no invitation.
+  it("with «Trimite formularele» off, the forms are assigned and no invitation is issued", async () => {
+    const booked = await bookAppointmentForContext(ctx, {
+      visitTypeId,
+      physicianId,
+      startsAt: new Date(Date.now() + 46 * 86_400_000),
+      patient: { name: "Oana Fără Link", phone: "+40740333888" },
+      channel: "staff",
+      sendForms: false,
+    });
+    expect(booked.ok).toBe(true);
+    if (!booked.ok) return;
+    const [counts] = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select
+          (select count(*)::int from tier2.form_assignment where appointment_ref = ${booked.appointmentId}) as assigned,
+          (select count(*)::int from tier2.patient_invitation where appointment_ref = ${booked.appointmentId}) as invited
+      `)) as unknown as { assigned: number; invited: number }[],
+    );
+    expect(counts.assigned).toBeGreaterThan(0);
+    expect(counts.invited).toBe(0);
+  });
+
   // Spec #1, D3: a number typed in national form at the front desk reaches
   // the invitation as E.164 — Twilio refuses anything else (21211).
   it("the invitation carries the phone in E.164 when the desk typed 07…", async () => {

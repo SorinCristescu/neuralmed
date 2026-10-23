@@ -5,7 +5,7 @@ import { Search, UserPlus, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { PatientCandidate } from "@/features/patients/server/matching";
+import type { PatientCandidate } from "@/features/patients/server/identity";
 import { searchPatientsForBooking } from "@/features/schedule/server/actions";
 import { cn } from "@/lib/utils";
 
@@ -28,7 +28,7 @@ export type PatientChoice =
   | { kind: "chosen"; patient: PatientCandidate }
   | { kind: "new"; fields: NewPatientFields };
 
-export const EMPTY_NEW: NewPatientFields = {
+const EMPTY_NEW: NewPatientFields = {
   firstName: "",
   familyName: "",
   phone: "",

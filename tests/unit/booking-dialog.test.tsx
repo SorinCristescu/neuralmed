@@ -86,7 +86,7 @@ describe("booking dialog", () => {
     vi.mocked(bookAppointment)
       .mockResolvedValueOnce({
         ok: false,
-        error: { code: "CONFIRM_PATIENT", message: "", reason: "same-phone", candidates: [elena] },
+        error: { code: "CONFIRM_PATIENT", message: "Pe acest număr există deja:", reason: "same-phone", candidates: [elena] },
       })
       .mockResolvedValueOnce({ ok: true, appointmentId: "a2" });
     openDialog();
@@ -114,7 +114,7 @@ describe("booking dialog", () => {
     vi.mocked(bookAppointment)
       .mockResolvedValueOnce({
         ok: false,
-        error: { code: "CONFIRM_PATIENT", message: "", reason: "same-phone", candidates: [elena] },
+        error: { code: "CONFIRM_PATIENT", message: "Pe acest număr există deja:", reason: "same-phone", candidates: [elena] },
       })
       .mockResolvedValueOnce({ ok: true, appointmentId: "a3" });
     openDialog();

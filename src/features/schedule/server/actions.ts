@@ -9,7 +9,7 @@ import {
   listCalendarDataForContext,
   rescheduleAppointmentForContext,
 } from "@/features/schedule/server/appointments";
-import { searchPatients } from "@/features/patients/server/matching";
+import { searchPatients } from "@/features/patients/server/identity";
 import { appInstant } from "@/features/schedule/appInstant";
 import { canSchedule, NO_SCHEDULE_RIGHT } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
@@ -57,7 +57,6 @@ export async function getCalendarData(input: z.infer<typeof rangeSchema>) {
 // Câmpurile minime (spec #1, D4/D5). A new patient goes through Potrivirea
 // pacientului with "ask": the calendar gets CONFIRM_PATIENT back when the
 // phone belongs to someone else, and resubmits with the choice.
-const optional = (max: number) => z.string().trim().max(max).optional().nullable();
 const bookSchema = z.object({
   visitTypeId: z.uuid(),
   physicianId: z.uuid(),
@@ -69,7 +68,7 @@ const bookSchema = z.object({
       familyName: z.string().trim().min(1).max(120),
       phone: z.string().trim().min(6).max(32),
       email: z.union([z.email().max(255), z.literal("")]).optional().nullable(),
-      cnp: optional(13),
+      cnp: z.string().trim().max(13).optional().nullable(),
       dateOfBirth: z.union([z.iso.date(), z.literal("")]).optional().nullable(),
       confirmedNew: z.boolean().optional(),
     }),
