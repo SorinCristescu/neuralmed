@@ -273,13 +273,28 @@ describe("W11 — kiosk hand-over", () => {
     if (!opened.ok) throw new Error("session not opened");
     const consent = (await assignmentsForSession(practiceId, opened.session.sessionId)).find((a) => a.isConsent)!;
 
+    // #46: without the Aparținător's declaration, a minor's consent is refused.
+    const undeclared = await completeAssignment(practiceId, {
+      sessionId: opened.session.sessionId,
+      assignmentId: consent.id,
+      completedBy: "patient",
+    });
+    expect(!undeclared.ok && undeclared.error.code).toBe("VALIDATION");
+
     // The tablet says "patient"; the server knows it is a minor.
     const done = await completeAssignment(practiceId, {
       sessionId: opened.session.sessionId,
       assignmentId: consent.id,
       completedBy: "patient",
+      guardianDeclared: true,
     });
     expect(done.ok).toBe(true);
+    const signed = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select signed_by, signer_name, signer_relation from tier2.consents where patient_id = ${s.patientId}
+      `)) as unknown as { signed_by: string; signer_name: string; signer_relation: string }[],
+    );
+    expect(signed).toEqual([{ signed_by: "guardian", signer_name: "Elena Kiosk", signer_relation: "mamă" }]);
     const [row] = await runWithPracticeContext(ctx, async (tx) =>
       (await tx.execute(sql`
         select completed_by, channel from tier2.form_assignment where id = ${consent.id}

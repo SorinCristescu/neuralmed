@@ -12,8 +12,9 @@ import {
   consentKindForTemplate,
   recordConsent,
 } from "@/features/onboarding/server/consent-record";
+import { consentSignerFor, guardianDeclaration, type ConsentSigner } from "@/features/patients/consentSigner";
 import { messageSubject } from "@/features/patients/messageSubject";
-import { childToName } from "@/features/patients/server/messageSubject";
+import { readConsentSigner } from "@/features/patients/server/messageSubject";
 import type { PracticeContext } from "@/lib/auth/context";
 import {
   runWithAuditedPracticeContext,
@@ -367,7 +368,29 @@ export type LiveSession = KioskSessionView & {
   locked: boolean;
   /** A minor's session: the child's first name (#40); null for an adult. */
   forChild: string | null;
+  /** What the Aparținător ticks before signing a consent (#46); null for the patient. */
+  guardianDeclaration: string | null;
 };
+
+/** Whose session it is (#40, #46), read with the session row, not on every poll. */
+function whoFills(row: {
+  first_name: string | null;
+  full_name: string | null;
+  date_of_birth: string | null;
+  legal_guardian: { name: string | null; relation: string | null } | null;
+}): { forChild: string | null; guardianDeclaration: string | null } {
+  if (row.full_name === null) return { forChild: null, guardianDeclaration: null };
+  const patient = {
+    firstName: row.first_name,
+    fullName: row.full_name,
+    dateOfBirth: row.date_of_birth,
+    guardian: row.legal_guardian,
+  };
+  return {
+    forChild: messageSubject(patient)?.child ?? null,
+    guardianDeclaration: guardianDeclaration(consentSignerFor(patient)),
+  };
+}
 
 /**
  * The device's current session, if it is genuinely live.
@@ -402,7 +425,7 @@ export async function liveSessionForDevice(
         first_name: string | null;
         full_name: string | null;
         date_of_birth: string | null;
-        legal_guardian: { name: string | null } | null;
+        legal_guardian: { name: string | null; relation: string | null } | null;
       }[],
   );
   const row = rows?.[0];
@@ -419,15 +442,7 @@ export async function liveSessionForDevice(
     locked: idleMs > INACTIVITY_LOCK_MINUTES * 60_000,
     // Read with the session, not on every poll (#40): whose session it is
     // cannot change while it lasts.
-    forChild:
-      row.full_name === null
-        ? null
-        : (messageSubject({
-            firstName: row.first_name,
-            fullName: row.full_name,
-            dateOfBirth: row.date_of_birth,
-            guardian: row.legal_guardian,
-          })?.child ?? null),
+    ...whoFills(row),
   };
 }
 
@@ -505,6 +520,8 @@ export async function completeAssignment(
     completedBy: "patient" | "guardian" | "staff";
     /** The answers. Absent only for the legacy status-only path. */
     values?: unknown;
+    /** The Aparținător ticked the declaration (#46): required on a minor's consent. */
+    guardianDeclared?: boolean;
   },
 ): Promise<{ ok: true } | { ok: false; error: KioskFailure }> {
   const allowed = await assignmentsForSession(practiceId, input.sessionId);
@@ -526,6 +543,20 @@ export async function completeAssignment(
       "Consimțământul se semnează personal de pacient. Dacă pacientul nu poate, " +
         "consimțământul se ia pe hârtie și se atașează la dosar.",
     );
+  }
+
+  // Who signs (#46), from the record: a minor's Aparținător signs a consent
+  // only after the declaration. An unreadable record refuses rather than
+  // guessing who signed a legal record.
+  let signer: ConsentSigner;
+  try {
+    signer = await readConsentSigner(practiceId, target.patientId);
+  } catch (err) {
+    console.error("[kiosk] reading who signs failed:", err instanceof Error ? err.message : err);
+    return fail("GONE", "Formularul nu mai poate fi completat.");
+  }
+  if (target.isConsent && signer.signedBy === "guardian" && !input.guardianDeclared) {
+    return fail("VALIDATION", "Bifați declarația de aparținător ca să semnați consimțământul.");
   }
 
   // The ANSWERS, through the same tail the link and the legacy intake use, so
@@ -550,8 +581,7 @@ export async function completeAssignment(
 
   // A minor's forms are filled by the Aparținător (#40). The tablet only
   // ever says "patient"; the server knows whose session it is.
-  const completedBy =
-    input.completedBy === "patient" && (await childToName(practiceId, target.patientId)) ? "guardian" : input.completedBy;
+  const completedBy = input.completedBy === "patient" ? signer.signedBy : input.completedBy;
 
   const rows = await runWithAuditedSystemContext(
     practiceId,
@@ -586,6 +616,7 @@ export async function completeAssignment(
             formTemplateVersionId: resolved.versionId,
             documentVersion: String(resolved.version),
             method: "in_office",
+            signer,
           });
         }
       }
