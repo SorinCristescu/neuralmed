@@ -236,7 +236,7 @@ export async function getPatient(params: { id: string }) {
     async (tx: Tier2Tx) => {
       const patients = (await tx.execute(sql`
         select id, first_name, family_name, full_name, phone, email, cnp,
-               date_of_birth::text as date_of_birth, created_at
+               date_of_birth::text as date_of_birth, created_at, legal_guardian
         from tier2.patients where id = ${params.id}
       `)) as unknown as {
         id: string;
@@ -248,6 +248,7 @@ export async function getPatient(params: { id: string }) {
         cnp: string | null;
         date_of_birth: string | null;
         created_at: string;
+        legal_guardian: { name: string | null; relation: string; phone: string } | null;
       }[];
       if (patients.length === 0) return null;
 
@@ -303,6 +304,8 @@ export async function getPatient(params: { id: string }) {
         cnp: data.patient.cnp,
         dateOfBirth: data.patient.date_of_birth,
         createdAt: String(data.patient.created_at),
+        /** A minor's Aparținător (spec #1, D10). */
+        legalGuardian: data.patient.legal_guardian,
       },
       consents: data.consents.map(
         (c): ConsentRow => ({

@@ -3,6 +3,8 @@
 import * as React from "react";
 
 import { NMField, NMInput } from "@/components/nm/input";
+import { isMinorOn } from "@/features/patients/match";
+import { GUARDIAN_RELATIONS, statedBirthDate } from "@/features/patients/minor";
 import { cnpFacts } from "@/lib/cnp";
 
 // The one «Pacient nou» form (spec #1, D5): Câmpurile minime — first name,
@@ -19,6 +21,10 @@ export type NewPatientValues = {
   email: string;
   cnp: string;
   dateOfBirth: string;
+  /** A minor's Aparținător (D10): their phone is the child's. */
+  guardianName: string;
+  guardianRelation: "" | (typeof GUARDIAN_RELATIONS)[number];
+  guardianPhone: string;
 };
 
 export const EMPTY_NEW_PATIENT: NewPatientValues = {
@@ -29,17 +35,34 @@ export const EMPTY_NEW_PATIENT: NewPatientValues = {
   email: "",
   cnp: "",
   dateOfBirth: "",
+  guardianName: "",
+  guardianRelation: "",
+  guardianPhone: "",
 };
+
+/** A minor by the CNP or the birth date typed. */
+export function isMinorPatient(v: Pick<NewPatientValues, "cnp" | "dateOfBirth">): boolean {
+  return isMinorOn(statedBirthDate({ cnp: v.cnp.trim(), dateOfBirth: v.dateOfBirth }));
+}
 
 /** What the server actions take, or null while Câmpurile minime are incomplete. */
 export function newPatientInput(v: NewPatientValues) {
   if (!v.firstName.trim() || !v.familyName.trim()) return null;
-  if (!v.noPhone && !v.phone.trim()) return null;
+  const minor = isMinorPatient(v);
+  if (minor) {
+    if (!v.guardianName.trim() || !v.guardianRelation || !v.guardianPhone.trim()) return null;
+  } else if (!v.noPhone && !v.phone.trim()) {
+    return null;
+  }
   return {
     firstName: v.firstName.trim(),
     familyName: v.familyName.trim(),
-    phone: v.noPhone ? null : v.phone.trim(),
-    noPhone: v.noPhone,
+    // A minor's phone is the Aparținător's.
+    phone: minor ? v.guardianPhone.trim() : v.noPhone ? null : v.phone.trim(),
+    noPhone: minor ? false : v.noPhone,
+    guardian: minor
+      ? { name: v.guardianName.trim(), relation: v.guardianRelation as (typeof GUARDIAN_RELATIONS)[number], phone: v.guardianPhone.trim() }
+      : null,
     email: v.email.trim() || null,
     cnp: v.cnp.trim() || null,
     dateOfBirth: v.dateOfBirth || null,
@@ -56,7 +79,7 @@ export function NewPatientFields({
   /** Keeps ids unique when two forms could share a page. */
   idPrefix?: string;
 }) {
-  const set = (key: Exclude<keyof NewPatientValues, "noPhone">) => (e: React.ChangeEvent<HTMLInputElement>) => {
+  const set = (key: Exclude<keyof NewPatientValues, "noPhone" | "guardianRelation">) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const next = { ...value, [key]: e.target.value };
     // The CNP fills the birth date (D5) while that date is still the CNP's
     // own — empty, or what the previous CNP gave — so correcting a CNP
@@ -69,6 +92,7 @@ export function NewPatientFields({
     onChange(next);
   };
   const sex = cnpFacts(value.cnp.trim())?.sex;
+  const minor = isMinorPatient(value);
   const id = (name: string) => `${idPrefix}-${name}`;
 
   return (
@@ -84,26 +108,62 @@ export function NewPatientFields({
         />
         <Field id={id("family")} label="Nume" value={value.familyName} onChange={set("familyName")} />
       </div>
-      <div className="grid gap-2">
-        <Field
-          id={id("phone")}
-          label="Telefon"
-          value={value.noPhone ? "" : value.phone}
-          onChange={set("phone")}
-          placeholder="07xx xxx xxx"
-          inputMode="tel"
-          disabled={value.noPhone}
-        />
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          <input
-            type="checkbox"
-            className="size-4 accent-primary"
-            checked={value.noPhone}
-            onChange={(e) => onChange({ ...value, noPhone: e.target.checked })}
+      {minor ? (
+        // A minor (D10): the Aparținător is asked for, and their phone is the child's.
+        <fieldset className="grid gap-3 border border-border p-3" data-doc="apartinator">
+          <legend className="px-1 font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
+            Aparținător — pacientul este minor
+          </legend>
+          <Field id={id("guardian-name")} label="Numele aparținătorului" value={value.guardianName} onChange={set("guardianName")} />
+          <div className="grid grid-cols-2 gap-3">
+            <NMField label="Relația" htmlFor={id("guardian-relation")}>
+              <select
+                id={id("guardian-relation")}
+                value={value.guardianRelation}
+                onChange={(e) => onChange({ ...value, guardianRelation: e.target.value as NewPatientValues["guardianRelation"] })}
+                className="h-10 w-full border border-border bg-background px-3 text-sm"
+              >
+                <option value="">Alegeți…</option>
+                <option value="mamă">Mamă</option>
+                <option value="tată">Tată</option>
+                <option value="tutore">Tutore</option>
+              </select>
+            </NMField>
+            <Field
+              id={id("guardian-phone")}
+              label="Telefonul aparținătorului"
+              value={value.guardianPhone}
+              onChange={set("guardianPhone")}
+              placeholder="07xx xxx xxx"
+              inputMode="tel"
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Mesajele despre copil (programări, mementouri, formulare) merg pe acest telefon.
+          </p>
+        </fieldset>
+      ) : (
+        <div className="grid gap-2">
+          <Field
+            id={id("phone")}
+            label="Telefon"
+            value={value.noPhone ? "" : value.phone}
+            onChange={set("phone")}
+            placeholder="07xx xxx xxx"
+            inputMode="tel"
+            disabled={value.noPhone}
           />
-          Fără telefon — pacientul nu va primi mesaje
-        </label>
-      </div>
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              className="size-4 accent-primary"
+              checked={value.noPhone}
+              onChange={(e) => onChange({ ...value, noPhone: e.target.checked })}
+            />
+            Fără telefon — pacientul nu va primi mesaje
+          </label>
+        </div>
+      )}
       <p className="border-t border-border-muted pt-3 text-xs text-muted-foreground">
         Opționale — se pot completa și mai târziu în fișă.
       </p>

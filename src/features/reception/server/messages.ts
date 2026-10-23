@@ -14,6 +14,7 @@ import { formatAppTime } from "@/lib/datetime";
 import { isDemo, simulatedId } from "@/lib/demo/mode";
 import { serviceEnabled } from "@/features/platform/serviceSwitches";
 import { canonicalPhone } from "@/lib/phone";
+import { readMessageSubject } from "@/features/patients/server/messageSubject";
 
 // Outbound WhatsApp (TASK-052, FR-019). All business-initiated copy here is
 // FIXED templates — reminders and confirmations are never model-generated.
@@ -371,6 +372,8 @@ type AppointmentDetails = {
   physicianName: string;
   visitTypeName: string;
   startsAt: Date;
+  /** A minor's first name (spec #1, D10): the message names the child. */
+  forChild: string | null;
 };
 
 export async function appointmentDetails(
@@ -388,6 +391,7 @@ export async function appointmentDetails(
       physicianName: members.displayName,
       visitTypeName: visitTypes.name,
       startsAt: appointments.startsAt,
+      patientRef: appointments.patientRef,
     })
     .from(appointments)
     .innerJoin(practices, eq(practices.id, appointments.practiceId))
@@ -403,7 +407,11 @@ export async function appointmentDetails(
         eq(appointments.practiceId, practiceId),
       ),
     );
-  return row ?? null;
+  if (!row) return null;
+  const { patientRef, ...details } = row;
+  // Best effort: a failed read sends the message as it always was.
+  const subject = await readMessageSubject(practiceId, patientRef).catch(() => null);
+  return { ...details, forChild: subject?.child ?? null };
 }
 
 export function bookingConfirmationBody(d: {
@@ -412,6 +420,8 @@ export function bookingConfirmationBody(d: {
   startsAt: Date;
   practiceName: string;
   intakeUrl?: string;
+  /** A minor (spec #1, D10): the child's first name; the Aparținător reads it. */
+  forChild?: string | null;
 }): string {
   // Real pre-visit intake link when the visit type has a published intake
   // form (TASK-056); nothing promised otherwise.
@@ -419,7 +429,7 @@ export function bookingConfirmationBody(d: {
     ? `Completați formularul de pre-consultație înainte de vizită: ${d.intakeUrl} `
     : "";
   return (
-    `Programarea dumneavoastră a fost confirmată: ${d.visitTypeName} cu ${d.physicianName}, ` +
+    `Programarea ${d.forChild ? `pentru ${d.forChild}` : "dumneavoastră"} a fost confirmată: ${d.visitTypeName} cu ${d.physicianName}, ` +
     `${formatAppTime(d.startsAt, "EEEE, d MMMM yyyy, 'ora' HH:mm")}, la ${d.practiceName}. ` +
     intakeLine +
     `Pentru reprogramare sau anulare, scrieți-ne în acest chat.`
@@ -474,18 +484,21 @@ export function reminderBody(
     // T-24h only: appended when the pre-visit intake is still unsubmitted —
     // one gentle nudge, never a blocker (US-012 edge).
     intakeUrl?: string;
+    /** A minor (spec #1, D10): the child's first name; the Aparținător reads it. */
+    forChild?: string | null;
   },
 ): string {
   const when = formatAppTime(d.startsAt, "EEEE, d MMMM, 'ora' HH:mm");
+  const forWhom = d.forChild ? ` pentru ${d.forChild}` : "";
   if (kind === "t24") {
     const nudge = d.intakeUrl
       ? ` Dacă nu ați completat formularul de pre-consultație, îl găsiți aici: ${d.intakeUrl}`
       : "";
     return (
-      `Vă reamintim programarea de la ${d.practiceName}: ${d.visitTypeName} cu ${d.physicianName}, ${when}. ` +
+      `Vă reamintim programarea${forWhom} de la ${d.practiceName}: ${d.visitTypeName} cu ${d.physicianName}, ${when}. ` +
       `Dacă nu mai puteți ajunge, răspundeți la acest mesaj și vă reprogramăm sau anulăm.` +
       nudge
     );
   }
-  return `Programarea dumneavoastră la ${d.practiceName} este astăzi: ${d.visitTypeName} cu ${d.physicianName}, ${when}. Vă așteptăm!`;
+  return `Programarea ${d.forChild ? `pentru ${d.forChild}` : "dumneavoastră"} la ${d.practiceName} este astăzi: ${d.visitTypeName} cu ${d.physicianName}, ${when}. Vă așteptăm!`;
 }

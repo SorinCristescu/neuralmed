@@ -33,7 +33,10 @@ export type InvitationForm = {
 
 export type FormInvitationInput = {
   practiceName: string;
+  /** Who the e-mail greets: the patient, or a minor's Aparținător. */
   patientName?: string | null;
+  /** A minor (spec #1, D10): the child the forms are for, by first name. */
+  forChild?: string | null;
   /** Forms to fill in through the link, consents first. */
   forms: InvitationForm[];
   /** Forms that can only be signed at the cabinet (audio recording consent). */
@@ -70,17 +73,18 @@ export function formInvitationEmail(input: FormInvitationInput): FormInvitationE
   const inOffice = input.inOffice ?? [];
   const when = input.appointmentAt ? fmtWhen(input.appointmentAt) : null;
   const until = fmtDate(input.expiresAt);
+  const forWhom = input.forChild ? ` pentru ${input.forChild.trim()}` : "";
 
   const plainSubject = reminder
-    ? `${practice}: mai aveți ${formsWord(forms.length)} de completat${input.appointmentAt ? ` înainte de ${fmtDay(input.appointmentAt)}` : ""}`
-    : `${practice}: formulare de completat înainte de ${input.appointmentAt ? `programarea din ${fmtDay(input.appointmentAt)}` : "consultație"}`;
+    ? `${practice}: mai aveți ${formsWord(forms.length)}${forWhom} de completat${input.appointmentAt ? ` înainte de ${fmtDay(input.appointmentAt)}` : ""}`
+    : `${practice}: formulare${forWhom} de completat înainte de ${input.appointmentAt ? `programarea din ${fmtDay(input.appointmentAt)}` : "consultație"}`;
   const subject = input.demo ? demoSubject(plainSubject) : plainSubject;
   const preheader = reminder
     ? "Durează câteva minute. Le puteți completa de pe telefon sau la cabinet."
     : "Durează câteva minute. Le puteți completa de pe telefon.";
   const intro = reminder
-    ? `Mai aveți ${formsWord(forms.length)} de completat înainte de ${when ? `programarea de ${when}` : "consultație"} la ${practice}.`
-    : `${practice} vă roagă să completați câteva formulare înainte de ${when ? `programarea de ${when}` : "consultație"}. Durează câteva minute și ne ajută să vă primim mai repede.`;
+    ? `Mai aveți ${formsWord(forms.length)}${forWhom} de completat înainte de ${when ? `programarea de ${when}` : "consultație"} la ${practice}.`
+    : `${practice} vă roagă să completați câteva formulare${forWhom} înainte de ${when ? `programarea de ${when}` : "consultație"}. Durează câteva minute și ne ajută să vă primim mai repede.`;
   const inOfficeLine = inOffice.length
     ? `${inOffice.map((f) => f.title).join(", ")} se semnează la cabinet, înainte de consultație.`
     : null;
