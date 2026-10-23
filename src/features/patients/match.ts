@@ -187,11 +187,13 @@ export type AccountLinkDecision = { kind: "bind"; id: string } | { kind: "ask" }
 
 /**
  * Which record a portal account links to (D13). candidates: oldest first.
- * Without what the person stated: the oldest record, when it is the only
- * one of its cabinet on the contact (the same person at another cabinet is
- * linked later, by the CNP); a family on one contact means asking. With the
- * full name and birth date: the record they fit, never a guess — nothing
- * fitting, or two records of one cabinet fitting, links nothing.
+ * Without what the person stated: the oldest record, when every record on
+ * the contact carries its name (the same person; at another cabinet that
+ * record is linked later, by the CNP) and no cabinet holds two. Any other
+ * name on the contact — a family, even across cabinets — means asking. With
+ * the full name and birth date: the oldest record both fit, never a guess.
+ * Nothing fitting, a record without a birth date, or two records of one
+ * cabinet fitting links nothing.
  */
 export function chooseAccountRecord(
   candidates: AccountCandidate[],
@@ -201,13 +203,16 @@ export function chooseAccountRecord(
     ? candidates.filter(
         (c) =>
           sameFullName(c.fullName, stated.fullName) &&
-          (!c.dateOfBirth || isoDay(c.dateOfBirth) === stated.dateOfBirth),
+          c.dateOfBirth !== null &&
+          isoDay(c.dateOfBirth) === stated.dateOfBirth,
       )
     : candidates;
   const first = pool[0];
   if (!first) return { kind: "none" };
-  const alone = pool.filter((c) => c.practiceId === first.practiceId).length === 1;
-  if (alone) return { kind: "bind", id: first.id };
+  const unsure =
+    pool.filter((c) => c.practiceId === first.practiceId).length > 1 ||
+    pool.some((c) => !sameWords(c.fullName, first.fullName));
+  if (!unsure) return { kind: "bind", id: first.id };
   return stated ? { kind: "none" } : { kind: "ask" };
 }
 

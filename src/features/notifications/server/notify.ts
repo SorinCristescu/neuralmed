@@ -18,8 +18,9 @@ import type { NotificationType } from "@/features/notifications/types";
 // visit sweep pushes an ops-level nudge that is not one of the member-routable
 // types, so it has no preference to honour and reaches everyone entitled.
 
-// Every current task source is a HIGH-priority notification (role matrix
-// §3.1/§3.2): follow-up escalations, reception handoffs, urgency triage.
+// Task sources are HIGH-priority notifications (role matrix §3.1/§3.2):
+// follow-up escalations, reception handoffs, urgency triage. portal_link is
+// normal: its push starts off in the preferences.
 const MINIMAL_PAYLOAD: PushPayload = {
   title: "NeuralMed",
   body: "Aveți o alertă nouă în aplicație.",

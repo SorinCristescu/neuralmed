@@ -52,11 +52,13 @@ export type NotificationItem = {
   dismissible: boolean;
 };
 
-function taskDetail(detail: Record<string, unknown>): string | null {
-  const d = detail as { matched?: string; patientPhone?: string; reason?: string };
+function taskDetail(source: string, detail: Record<string, unknown>): string | null {
+  const d = detail as { matched?: string; patientPhone?: string; reason?: string; details?: string };
   const parts = [
     d.matched ? `cuvânt-cheie: „${d.matched}"` : null,
     d.reason ?? null,
+    // A portal link names the records on the contact: who to call about.
+    source === "portal_link" ? (d.details ?? null) : null,
     d.patientPhone ?? null,
   ].filter((p): p is string => Boolean(p));
   return parts.length > 0 ? parts.join(" · ") : null;
@@ -83,7 +85,7 @@ export async function getNotifications(): Promise<{
         id: t.id,
         priority: meta.priority,
         title: meta.title,
-        detail: taskDetail(t.detail),
+        detail: taskDetail(t.source, t.detail),
         href: meta.href,
         createdAt: t.createdAt,
         dismissible: true,

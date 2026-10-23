@@ -65,9 +65,10 @@ export async function createSystemTask(input: {
                 ${input.source}, ${detail}::jsonb)
       `),
   );
-  // Every task source is a HIGH-priority notification (role matrix §3) — send
-  // the assignees a content-minimal Web Push, minus anyone who turned push off
-  // for this source. Best-effort and non-blocking: the in-app task above is
+  // Every task source but portal_link is a HIGH-priority notification (role
+  // matrix §3); portal_link's push starts off. Send the assignees a
+  // content-minimal Web Push, minus anyone who turned push off for this
+  // source. Best-effort and non-blocking: the in-app task above is
   // the durable channel (TASK-063), and it is not preference-gated.
   await pushHighPriorityTask({
     practiceId: input.practiceId,

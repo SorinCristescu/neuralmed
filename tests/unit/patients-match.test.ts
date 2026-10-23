@@ -165,6 +165,8 @@ describe("chooseAccountRecord (spec #1, D13: Legarea contului din portal)", () =
 
   it("asks for the name and birth date when a family shares the contact", () => {
     expect(chooseAccountRecord([mother, child])).toEqual({ kind: "ask" });
+    // Even when each is a patient of another cabinet (pediatrician, family doctor).
+    expect(chooseAccountRecord([{ ...child, practiceId: "B" }, mother])).toEqual({ kind: "ask" });
   });
 
   it("links only the record the name and birth date fit", () => {
@@ -176,9 +178,12 @@ describe("chooseAccountRecord (spec #1, D13: Legarea contului din portal)", () =
       kind: "bind",
       id: "c",
     });
-    // A record without a birth date is recognised by the full name.
+    // Her oldest record; her record at the other cabinet waits for the CNP (portability).
     expect(
-      chooseAccountRecord([{ ...mother, dateOfBirth: null }, child], { fullName: "Elena Pop", dateOfBirth: "1980-03-02" }),
+      chooseAccountRecord([child, { ...mother, practiceId: "B" }, { ...mother, id: "m2" }], {
+        fullName: "Elena Pop",
+        dateOfBirth: "1980-03-02",
+      }),
     ).toEqual({ kind: "bind", id: "m" });
   });
 
@@ -193,6 +198,10 @@ describe("chooseAccountRecord (spec #1, D13: Legarea contului din portal)", () =
     expect(chooseAccountRecord([mother, twin, child], { fullName: "Elena Pop", dateOfBirth: "1980-03-02" })).toEqual({
       kind: "none",
     });
+    // A record without a birth date cannot be confirmed: a name alone never links.
+    expect(
+      chooseAccountRecord([{ ...mother, dateOfBirth: null }, child], { fullName: "Elena Pop", dateOfBirth: "1980-03-02" }),
+    ).toEqual({ kind: "none" });
     expect(chooseAccountRecord([])).toEqual({ kind: "none" });
   });
 });
