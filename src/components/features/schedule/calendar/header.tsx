@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import { format } from "date-fns";
+
+import { appNow } from "@/lib/datetime";
 import { ro } from "date-fns/locale";
 import {
   CalendarRange,
@@ -40,7 +42,7 @@ function deLinker(n: number): string {
 
 export function TodayButton() {
   const { setSelectedDate } = useCalendar();
-  const today = new Date();
+  const today = appNow();
 
   return (
     <button

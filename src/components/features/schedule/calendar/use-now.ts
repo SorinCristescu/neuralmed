@@ -2,6 +2,8 @@
 
 import * as React from "react";
 
+import { toAppTime } from "@/lib/datetime";
+
 import { confirmationAlert, type ConfirmationAlert } from "./helpers";
 import type { CalendarAppointment } from "./types";
 
@@ -39,7 +41,8 @@ export function useNow(): Date | null {
     () => now,
     () => 0,
   );
-  return React.useMemo(() => (ms === 0 ? null : new Date(ms)), [ms]);
+  // Romania wall time, like the appointments it is compared with (lib/datetime).
+  return React.useMemo(() => (ms === 0 ? null : toAppTime(new Date(ms))), [ms]);
 }
 
 /** The live confirmation alert for one appointment (null before hydration). */

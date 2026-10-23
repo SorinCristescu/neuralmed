@@ -28,6 +28,8 @@ import {
 } from "date-fns";
 import { ro } from "date-fns/locale";
 
+import { appNow } from "@/lib/datetime";
+
 import type {
   CalendarAppointment,
   ICalendarCell,
@@ -140,7 +142,7 @@ export function getAppointmentsCount(
 // ── Week / day views ────────────────────────────────────────────────────────
 
 export function getCurrentAppointments(appointments: CalendarAppointment[]) {
-  const now = new Date();
+  const now = appNow();
   return appointments.filter((a) =>
     isWithinInterval(now, { start: parseISO(a.startsAt), end: parseISO(a.endsAt) }),
   );
@@ -434,4 +436,16 @@ export function getAppointmentsBreakdown(
     cancelled: cancelled.filter((c) => inPeriod(c.startsAt)).length,
     rescheduled: live.filter((a) => a.rescheduled).length,
   };
+}
+
+/**
+ * The start a booking or reschedule dialog sends: the picked day and hour as
+ * Romania wall time ("2026-10-23T10:00:00"), never an instant computed in
+ * the browser's own time zone. Null when either is missing or impossible.
+ */
+export function bookingWallTime(dateStr: string, timeStr: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || !/^\d{2}:\d{2}$/.test(timeStr)) return null;
+  const local = new Date(`${dateStr}T${timeStr}`);
+  if (Number.isNaN(local.getTime()) || format(local, "yyyy-MM-dd") !== dateStr) return null;
+  return `${dateStr}T${timeStr}:00`;
 }
