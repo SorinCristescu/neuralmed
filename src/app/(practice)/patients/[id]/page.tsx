@@ -6,6 +6,7 @@ import { and, asc, eq } from "drizzle-orm";
 
 import { AllergyBanner } from "@/components/features/patients/AllergyBanner";
 import { GuardianPanel } from "@/components/features/patients/GuardianPanel";
+import { PatientEmailPanel } from "@/components/features/patients/PatientEmailPanel";
 import { isMinorOn } from "@/features/patients/match";
 import { DuplicateNotices, FlagDuplicateDialog } from "@/components/features/patients/DuplicatePanel";
 import { listDuplicatesOf } from "@/features/patients/server/duplicates";
@@ -480,7 +481,7 @@ export default async function PatientPage({
           </h1>
           <dl className="flex flex-wrap items-center gap-x-8 gap-y-3">
             <Field label="Telefon" value={patient.phone} />
-            <Field label="Email" value={patient.email} />
+            <Field label="Email" value={patient.email ?? (patient.noEmailReason ? "Fără email" : null)} />
             <Field
               label="Data nașterii"
               value={
@@ -511,6 +512,9 @@ export default async function PatientPage({
           guardian={patient.legalGuardian}
           minor={isMinorOn(patient.dateOfBirth)}
         />
+
+        {/* «Fără email» with its reason, or «Lipsește emailul» (#75). */}
+        <PatientEmailPanel patientId={patient.id} email={patient.email} noEmailReason={patient.noEmailReason} />
 
         {!patient.phone && (
           // «Fără telefon» (spec #1, D9): nothing reaches this patient by

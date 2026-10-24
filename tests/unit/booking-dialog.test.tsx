@@ -9,7 +9,8 @@ import { QuickBookDialog } from "@/components/features/schedule/calendar/dialogs
 import { bookAppointment, searchPatientsForBooking } from "@/features/schedule/server/actions";
 
 // Ticket #7 (spec #1, D4): the booking dialog starts with a search of the
-// cabinet's patients; a new patient takes Câmpurile minime; a phone that
+// cabinet's patients; a new patient takes Câmpurile minime (the email
+// included, #75); a phone that
 // belongs to someone else asks «E aceeași persoană?».
 
 vi.mock("@/lib/toast", () => ({ notify: { success: vi.fn(), error: vi.fn() } }));
@@ -100,6 +101,7 @@ describe("booking dialog", () => {
     expect(screen.getByLabelText("Prenume")).toHaveProperty("value", "Maria");
     expect(screen.getByLabelText("Nume")).toHaveProperty("value", "Pop");
     fireEvent.change(screen.getByLabelText("Telefon"), { target: { value: "0722 111 222" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "maria.pop@example.ro" } });
     fireEvent.click(screen.getByRole("switch", { name: "Trimite formularele" }));
     submit();
 
@@ -109,7 +111,7 @@ describe("booking dialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Nu, pacient nou" }));
     await waitFor(() => expect(bookAppointment).toHaveBeenCalledTimes(2), slow);
     expect(vi.mocked(bookAppointment).mock.calls[1][0]).toMatchObject({
-      patient: { firstName: "Maria", familyName: "Pop", phone: "0722 111 222", confirmedNew: true },
+      patient: { firstName: "Maria", familyName: "Pop", phone: "0722 111 222", email: "maria.pop@example.ro", confirmedNew: true },
       sendForms: false,
     });
   });
@@ -126,6 +128,8 @@ describe("booking dialog", () => {
     fireEvent.change(screen.getByLabelText("Prenume"), { target: { value: "Elena" } });
     fireEvent.change(screen.getByLabelText("Nume"), { target: { value: "Pop-Ionescu" } });
     fireEvent.change(screen.getByLabelText("Telefon"), { target: { value: "0722111222" } });
+    fireEvent.click(screen.getByLabelText(/Fără email/));
+    fireEvent.change(screen.getByLabelText("Motivul"), { target: { value: "Nu are email" } });
     submit();
     fireEvent.click(await screen.findByRole("button", { name: "Da, e aceeași persoană" }, slow));
     await waitFor(() => expect(bookAppointment).toHaveBeenCalledTimes(2), slow);

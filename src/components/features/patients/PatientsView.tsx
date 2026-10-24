@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, CopyPlus, Plus, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, CopyPlus, MailX, Plus, Search } from "lucide-react";
 
 import {
   createPatient,
@@ -107,8 +107,8 @@ function NewPatientDialog() {
         <NMDialogHeader>
           <NMDialogTitle>Pacient nou</NMDialogTitle>
           <NMDialogDescription>
-            Prenumele, numele și telefonul ajung pentru fișă. Restul se completează oricând în fișă sau
-            din formularele trimise pacientului.
+            Prenumele, numele, telefonul și emailul ajung pentru fișă. Restul se completează oricând în
+            fișă sau din formularele trimise pacientului.
           </NMDialogDescription>
         </NMDialogHeader>
         <form
@@ -161,10 +161,14 @@ function NewPatientDialog() {
   );
 }
 
-function patientsHref(q: string, page: number, onlyDuplicates: boolean) {
+/** Which patients the list shows: all, «Posibile duplicate» or «Lipsește emailul». */
+export type PatientsFilter = "all" | "duplicates" | "missing-email";
+
+function patientsHref(q: string, page: number, filter: PatientsFilter) {
   const params = new URLSearchParams();
   if (q) params.set("q", q);
-  if (onlyDuplicates) params.set("dup", "1");
+  if (filter === "duplicates") params.set("dup", "1");
+  if (filter === "missing-email") params.set("email", "lipsa");
   if (page > 1) params.set("page", String(page));
   const qs = params.toString();
   return qs ? `/patients?${qs}` : "/patients";
@@ -173,7 +177,7 @@ function patientsHref(q: string, page: number, onlyDuplicates: boolean) {
 export function PatientsView({
   patients,
   q,
-  onlyDuplicates,
+  filter,
   showMergeLog = false,
   page,
   pageSize,
@@ -181,8 +185,8 @@ export function PatientsView({
 }: {
   patients: PatientRow[];
   q: string;
-  /** Only the patients with an open Posibil duplicat. */
-  onlyDuplicates: boolean;
+  /** All, only an open Posibil duplicat, or «Lipsește emailul» (#75). */
+  filter: PatientsFilter;
   /** The admin and Personalul clinic read the log of joined records. */
   showMergeLog?: boolean;
   page: number;
@@ -203,10 +207,10 @@ export function PatientsView({
     const next = query.trim();
     if (next === q) return;
     const t = setTimeout(() => {
-      router.replace(patientsHref(next, 1, onlyDuplicates));
+      router.replace(patientsHref(next, 1, filter));
     }, 250);
     return () => clearTimeout(t);
-  }, [query, q, onlyDuplicates, router]);
+  }, [query, q, filter, router]);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-6">
@@ -241,15 +245,26 @@ export function PatientsView({
             />
           </form>
           <Link
-            href={patientsHref(q, 1, !onlyDuplicates)}
-            aria-pressed={onlyDuplicates}
+            href={patientsHref(q, 1, filter === "duplicates" ? "all" : "duplicates")}
+            aria-pressed={filter === "duplicates"}
             data-doc="filtru-duplicate"
             className={cn(
-              nmButtonVariants({ variant: onlyDuplicates ? "dark" : "ghost" }),
+              nmButtonVariants({ variant: filter === "duplicates" ? "dark" : "ghost" }),
               "shrink-0 whitespace-nowrap",
             )}
           >
             <CopyPlus aria-hidden /> Posibile duplicate
+          </Link>
+          <Link
+            href={patientsHref(q, 1, filter === "missing-email" ? "all" : "missing-email")}
+            aria-pressed={filter === "missing-email"}
+            data-doc="filtru-lipseste-emailul"
+            className={cn(
+              nmButtonVariants({ variant: filter === "missing-email" ? "dark" : "ghost" }),
+              "shrink-0 whitespace-nowrap",
+            )}
+          >
+            <MailX aria-hidden /> Lipsește emailul
           </Link>
           <NewPatientDialog />
         </div>
@@ -257,10 +272,14 @@ export function PatientsView({
 
       {patients.length === 0 ? (
         <p className="border border-dashed border-border-muted p-8 text-center font-mono text-xs uppercase tracking-[0.04em] text-faint">
-          {onlyDuplicates
+          {filter === "duplicates"
             ? q
               ? "Niciun posibil duplicat pentru căutarea curentă."
               : "Niciun posibil duplicat deschis."
+            : filter === "missing-email"
+            ? q
+              ? "Niciun pacient fără email pentru căutarea curentă."
+              : "Toți pacienții au email sau sunt marcați „Fără email”."
             : q
             ? "Niciun rezultat pentru căutarea curentă."
             : "Niciun pacient încă — apar la prima programare sau vizită."}
@@ -315,7 +334,17 @@ export function PatientsView({
                     {p.phone ?? "—"}
                   </td>
                   <td className="px-3 py-2 text-muted-foreground group-hover:text-white">
-                    {p.email ?? "—"}
+                    {p.email ??
+                      (p.noEmailReason ? (
+                        <span
+                          title={p.noEmailReason}
+                          className="inline-block bg-warning-soft px-1.5 py-0.5 text-xs font-medium uppercase tracking-[0.04em] text-foreground"
+                        >
+                          Fără email
+                        </span>
+                      ) : (
+                        "—"
+                      ))}
                   </td>
                   <td className="px-3 py-2 text-muted-foreground group-hover:text-white">
                     {p.dateOfBirth
@@ -338,7 +367,7 @@ export function PatientsView({
             variant="ghost"
             size="sm"
             disabled={page <= 1}
-            onClick={() => router.push(patientsHref(q, page - 1, onlyDuplicates))}
+            onClick={() => router.push(patientsHref(q, page - 1, filter))}
           >
             <ChevronLeft aria-hidden /> Înapoi
           </NMButton>
@@ -349,7 +378,7 @@ export function PatientsView({
             variant="ghost"
             size="sm"
             disabled={page >= totalPages}
-            onClick={() => router.push(patientsHref(q, page + 1, onlyDuplicates))}
+            onClick={() => router.push(patientsHref(q, page + 1, filter))}
           >
             Înainte <ChevronRight aria-hidden />
           </NMButton>

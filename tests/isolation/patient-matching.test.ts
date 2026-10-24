@@ -56,10 +56,10 @@ async function nameOf(id: string): Promise<string> {
 describe("Potrivirea pacientului", () => {
   it("puts the mother and the child on the same phone on separate records", async () => {
     const shared = phone();
-    const mother = await registerPatient(ctx, { name: "Elena Pop", firstName: "Elena", familyName: "Pop", phone: shared }, { whenUnsure: "ask" });
+    const mother = await registerPatient(ctx, { name: "Elena Pop", firstName: "Elena", familyName: "Pop", phone: shared, email: "elena.pop@example.ro" }, { whenUnsure: "ask" });
     expect(mother.kind).toBe("created");
 
-    const child = { name: "Maria Pop", firstName: "Maria", familyName: "Pop", phone: shared };
+    const child = { name: "Maria Pop", firstName: "Maria", familyName: "Pop", phone: shared, email: "maria.pop@example.ro" };
     const asked = await registerPatient(ctx, child, { whenUnsure: "ask" });
     expect(asked.kind).toBe("ask");
     if (asked.kind !== "ask" || mother.kind !== "created") return;
@@ -105,7 +105,7 @@ describe("Potrivirea pacientului", () => {
   });
 
   it("books the patient chosen in the calendar", async () => {
-    const chosen = await registerPatient(ctx, { name: "Vlad Ene", phone: phone() }, { whenUnsure: "ask" });
+    const chosen = await registerPatient(ctx, { name: "Vlad Ene", phone: phone(), email: "vlad.ene@example.ro" }, { whenUnsure: "ask" });
     if (chosen.kind !== "created") throw new Error("setup");
     const booked = await bookAppointmentForContext(ctx, {
       visitTypeId,
@@ -125,7 +125,7 @@ describe("Potrivirea pacientului", () => {
     const tel = phone();
     const stefan = await registerPatient(
       ctx,
-      { name: "Ștefan Popescu", firstName: "Ștefan", familyName: "Popescu", phone: tel },
+      { name: "Ștefan Popescu", firstName: "Ștefan", familyName: "Popescu", phone: tel, email: "stefan.popescu@example.ro" },
       { whenUnsure: "ask" },
     );
     if (stefan.kind !== "created") throw new Error("setup");

@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 
 import { upsertUserAccountForPatient } from "@/features/accounts/server/user-accounts";
 import { decideMatch, type MatchReason, type MatchRow } from "@/features/patients/match";
+import { EMAIL_REQUIRED } from "@/features/patients/newPatientSchema";
 import { flagDuplicates } from "@/features/patients/server/duplicates";
 import type { PracticeContext } from "@/lib/auth/context";
 import { cnpFacts, isValidCnp } from "@/lib/cnp";
@@ -35,6 +36,8 @@ export type NewPerson = {
   /** Null only for «Fără telefon», which a person (never the AI) ticks. */
   phone: string | null;
   email?: string | null;
+  /** «Fără email» (#75): why there is none. A person's call, like «Fără telefon». */
+  noEmailReason?: string | null;
   cnp?: string | null;
   dateOfBirth?: string | null;
   guardian?: { name: string | null; relation: string; phone: string } | null;
@@ -139,6 +142,9 @@ export async function registerPatient(
     return { kind: "invalid", message: "Telefonul pacientului lipsește." };
   }
   const phone = person.phone === null ? null : toE164(person.phone);
+  const email = person.email?.trim() || null;
+  // «Fără email» is a person's call too: the AI never ticks it.
+  const noEmailReason = email || opts.whenUnsure !== "ask" ? null : person.noEmailReason?.trim() || null;
   if (person.phone !== null && !phone) return { kind: "invalid", message: INVALID_PHONE };
   const cnp = person.cnp?.trim() || null;
   if (cnp && !isValidCnp(cnp)) return { kind: "invalid", message: "CNP invalid." };
@@ -210,6 +216,13 @@ export async function registerPatient(
             candidates: decision.ids.map((i) => toCandidate(byId.get(i)!)),
           };
         }
+        // The email is one of the Câmpuri minime (#75): a person at the desk
+        // records it or ticks «Fără email» with a reason. The AI books anyway
+        // and Recepția is asked to get it (1.9). Checked here, on creation
+        // only: a patient the cabinet already has is found without it.
+        if (opts.whenUnsure === "ask" && !email && !noEmailReason) {
+          return { kind: "invalid", message: EMAIL_REQUIRED };
+        }
         // A new patient. App-generated id and no RETURNING: under FORCE RLS
         // the SELECT policy cannot see the row inside its own statement.
         const parts =
@@ -225,10 +238,10 @@ export async function registerPatient(
         // valid CNPs, per cabinet (ADR 0001).
         await tx.execute(sql`
           insert into tier2.patients
-            (id, first_name, family_name, full_name, phone, email, cnp, cnp_valid, sex,
+            (id, first_name, family_name, full_name, phone, email, no_email_reason, cnp, cnp_valid, sex,
              created_by_practice_id, date_of_birth, legal_guardian)
           values (${id}, ${parts.firstName}, ${parts.familyName}, ${fullName}, ${phone},
-                  ${person.email?.trim() || null}, ${cnp}, ${cnp ? true : null},
+                  ${email}, ${noEmailReason}, ${cnp}, ${cnp ? true : null},
                   ${fromCnp?.sex ?? null}, ${ctx.practiceId},
                   ${dateOfBirth}::date, ${guardian ? JSON.stringify(guardian) : null}::jsonb)
         `);
@@ -271,7 +284,7 @@ export async function registerPatient(
         patientRef: outcome.id,
         fullName: name,
         phone,
-        email: person.email?.trim() || null,
+        email,
       });
     } catch (err) {
       console.error("user_accounts dual-write failed", err);

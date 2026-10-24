@@ -38,6 +38,7 @@ beforeAll(async () => {
 });
 
 const phone = () => `07${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
+const mail = () => `pacient.${randomUUID().slice(0, 8)}@example.ro`;
 
 async function row(id: string) {
   const [r] = await runWithPracticeContext(reception, async (tx) =>
@@ -51,13 +52,14 @@ async function row(id: string) {
 
 describe("Minori și Aparținător", () => {
   it("a minor without an Aparținător is refused", async () => {
-    const r = await createPatient({ firstName: "Andrei", familyName: "Pop", dateOfBirth: "2016-04-02", phone: phone() });
+    const r = await createPatient({ email: mail(), firstName: "Andrei", familyName: "Pop", dateOfBirth: "2016-04-02", phone: phone() });
     expect(!r.ok && r.error.code).toBe("VALIDATION");
   });
 
   it("with one, the child's phone is the Aparținător's, in the one format", async () => {
     const tel = phone();
     const r = await createPatient({
+      email: mail(),
       firstName: "Ioana",
       familyName: "Marin",
       dateOfBirth: "2015-09-09",
@@ -89,6 +91,7 @@ describe("Minori și Aparținător", () => {
   it("a new Aparținător takes over the phone that was the old one's; a child's own number stays", async () => {
     const first = phone();
     const r = await createPatient({
+      email: mail(),
       firstName: "Sara",
       familyName: "Dinu",
       dateOfBirth: "2017-03-03",
@@ -101,6 +104,7 @@ describe("Minori și Aparținător", () => {
 
     const own = phone();
     const teen = await createPatient({
+      email: mail(),
       firstName: "Matei",
       familyName: "Dinu",
       dateOfBirth: "2010-03-03",
@@ -115,9 +119,10 @@ describe("Minori și Aparținător", () => {
 
   it("a child on the mother's number: asked once, then registered with her as Aparținător", async () => {
     const tel = phone();
-    const mother = await createPatient({ firstName: "Elena", familyName: "Rusu", dateOfBirth: "1985-05-05", phone: tel });
+    const mother = await createPatient({ email: mail(), firstName: "Elena", familyName: "Rusu", dateOfBirth: "1985-05-05", phone: tel });
     expect(mother.ok).toBe(true);
     const child = {
+      email: mail(),
       firstName: "Maria",
       familyName: "Rusu",
       dateOfBirth: "2016-06-06",
@@ -131,7 +136,7 @@ describe("Minori și Aparținător", () => {
   });
 
   it("an adult's messages stay as they are", async () => {
-    const r = await createPatient({ firstName: "Mihai", familyName: "Stan", dateOfBirth: "1980-01-01", phone: phone() });
+    const r = await createPatient({ email: mail(), firstName: "Mihai", familyName: "Stan", dateOfBirth: "1980-01-01", phone: phone() });
     if (!r.ok) throw new Error(JSON.stringify(r));
     expect(await readMessageSubject(reception.practiceId, r.data.id)).toBeNull();
   });

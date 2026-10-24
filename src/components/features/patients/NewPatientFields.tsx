@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { NMField, NMInput } from "@/components/nm/input";
 import { isMinorOn } from "@/features/patients/match";
+import { NO_EMAIL_REASON_REQUIRED } from "@/features/patients/newPatientSchema";
 import {
   GUARDIAN_RELATIONS,
   MINOR_NEEDS_GUARDIAN,
@@ -14,8 +15,8 @@ import {
 import { NMSelect, NMSelectContent, NMSelectItem, NMSelectTrigger, NMSelectValue } from "@/components/nm/select";
 import { cnpFacts } from "@/lib/cnp";
 
-// The one «Pacient nou» form (spec #1, D5): Câmpurile minime — first name,
-// family name, phone — then what can wait (email, CNP, birth date). The
+// The one «Pacient nou» form (spec #1, D5; #75): Câmpurile minime — first
+// name, family name, phone, email — then what can wait (CNP, birth date). The
 // booking dialog, the Pacienți list and «Pacient sosit» all use it, so a
 // patient is the same record whichever door they came in by.
 
@@ -26,6 +27,9 @@ export type NewPatientValues = {
   /** «Fără telefon» (D9): only a person ticks it; the patient gets no messages. */
   noPhone: boolean;
   email: string;
+  /** «Fără email» (#75): only a person ticks it, with a reason shown on the Fișă. */
+  noEmail: boolean;
+  noEmailReason: string;
   cnp: string;
   dateOfBirth: string;
   /** A minor's Aparținător (D10): their phone is the child's. */
@@ -40,6 +44,8 @@ export const EMPTY_NEW_PATIENT: NewPatientValues = {
   phone: "",
   noPhone: false,
   email: "",
+  noEmail: false,
+  noEmailReason: "",
   cnp: "",
   dateOfBirth: "",
   guardianName: "",
@@ -59,9 +65,13 @@ export function isMinorPatient(v: Pick<NewPatientValues, "cnp" | "dateOfBirth">)
 export function newPatientGap(v: NewPatientValues): string | null {
   if (!v.firstName.trim() || !v.familyName.trim()) return "Completați prenumele și numele pacientului.";
   if (isMinorPatient(v)) {
-    return !v.guardianName.trim() || !v.guardianRelation || !v.guardianPhone.trim() ? MINOR_NEEDS_GUARDIAN : null;
+    if (!v.guardianName.trim() || !v.guardianRelation || !v.guardianPhone.trim()) return MINOR_NEEDS_GUARDIAN;
+  } else if (!v.noPhone && !v.phone.trim()) {
+    return "Completați telefonul pacientului sau bifați «Fără telefon».";
   }
-  return !v.noPhone && !v.phone.trim() ? "Completați telefonul pacientului sau bifați «Fără telefon»." : null;
+  if (!v.noEmail && !v.email.trim()) return "Completați emailul pacientului sau bifați «Fără email».";
+  if (v.noEmail && !v.noEmailReason.trim()) return NO_EMAIL_REASON_REQUIRED;
+  return null;
 }
 
 /** What the server actions take, or null while Câmpurile minime are incomplete (newPatientGap says what). */
@@ -77,7 +87,9 @@ export function newPatientInput(v: NewPatientValues) {
     guardian: minor
       ? { name: v.guardianName.trim(), relation: v.guardianRelation as GuardianRelation, phone: v.guardianPhone.trim() }
       : null,
-    email: v.email.trim() || null,
+    email: v.noEmail ? null : v.email.trim() || null,
+    noEmail: v.noEmail,
+    noEmailReason: v.noEmail ? v.noEmailReason.trim() : null,
     cnp: v.cnp.trim() || null,
     dateOfBirth: v.dateOfBirth || null,
   };
@@ -93,7 +105,7 @@ export function NewPatientFields({
   /** Keeps ids unique when two forms could share a page. */
   idPrefix?: string;
 }) {
-  const set = (key: Exclude<keyof NewPatientValues, "noPhone" | "guardianRelation">) => (e: React.ChangeEvent<HTMLInputElement>) => {
+  const set = (key: Exclude<keyof NewPatientValues, "noPhone" | "noEmail" | "guardianRelation">) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const next = { ...value, [key]: e.target.value };
     // The CNP fills the birth date (D5) while that date is still the CNP's
     // own — empty, or what the previous CNP gave — so correcting a CNP
@@ -182,10 +194,40 @@ export function NewPatientFields({
           </label>
         </div>
       )}
+      <div className="grid gap-2" data-doc="camp-email">
+        <Field
+          id={id("email")}
+          label="Email"
+          value={value.noEmail ? "" : value.email}
+          onChange={set("email")}
+          type="email"
+          disabled={value.noEmail}
+          hint={minor ? "Al aparținătorului: aici ajung emailurile despre copil." : undefined}
+        />
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          <input
+            type="checkbox"
+            className="size-4 accent-primary"
+            checked={value.noEmail}
+            onChange={(e) => onChange({ ...value, noEmail: e.target.checked })}
+            data-doc="fara-email"
+          />
+          Fără email — pacientul nu primește nimic automat
+        </label>
+        {value.noEmail && (
+          <Field
+            id={id("no-email-reason")}
+            label="Motivul"
+            value={value.noEmailReason}
+            onChange={set("noEmailReason")}
+            placeholder="ex.: nu folosește email"
+            maxLength={200}
+          />
+        )}
+      </div>
       <p className="border-t border-border-muted pt-3 text-xs text-muted-foreground">
         Opționale — se pot completa și mai târziu în fișă.
       </p>
-      <Field id={id("email")} label="Email" value={value.email} onChange={set("email")} type="email" />
       <div className="grid grid-cols-2 gap-3">
         <Field
           id={id("cnp")}

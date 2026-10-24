@@ -50,6 +50,9 @@ export const patients = tier2.table(
       sql`encode(sha256(phone::bytea), 'hex')`,
     ),
     email: varchar("email", { length: 255 }),
+    // «Fără email» (0117): why the patient has no email. Cleared by a
+    // trigger once an email is recorded.
+    noEmailReason: text("no_email_reason"),
     cnp: char("cnp", { length: 13 }),
     // Set by the CNP checksum validator. The unique index on cnp is PARTIAL on
     // this flag: an invalid CNP must not claim the slot, because a mistyped one

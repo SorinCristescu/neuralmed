@@ -1,6 +1,6 @@
 ---
 title: Căutarea și adăugarea unui pacient
-description: Cum găsiți un pacient în listă și cum înregistrați un pacient nou.
+description: Cum găsiți un pacient în listă, cum înregistrați un pacient nou și cum completați emailurile care lipsesc.
 routes: ["/patients"]
 ---
 
@@ -39,7 +39,10 @@ Lista arată câte 25 de pacienți pe pagină. Folosiți <Buton secundar>Înaint
     În lista de pacienți, apăsați <Buton>Pacient nou</Buton>.
   </Pas>
   <Pas titlu="Completați datele">
-    Completați **Prenume**, **Nume** și **Telefon**. Dacă pacientul nu are telefon, bifați **Fără telefon**: nu va primi mesaje. **Email**, **CNP** și **Data nașterii** sunt opționale; din CNP se completează singură data nașterii.
+    Completați câmpurile minime: **Prenume**, **Nume**, **Telefon** și **Email**. Pe email primește pacientul confirmările, mementourile și formularele. Pentru un minor, scrieți emailul aparținătorului. **CNP** și **Data nașterii** sunt opționale; din CNP se completează singură data nașterii.
+  </Pas>
+  <Pas titlu="Dacă pacientul nu are telefon sau email">
+    Bifați **Fără telefon**: pacientul nu va primi mesaje. Dacă omul chiar nu are email, bifați **Fără email** și scrieți **Motivul**, de exemplu „nu folosește email”. Nu inventați o adresă. Fișa arată semnul „Fără email”, cu motivul, iar pacientul nu primește nimic automat pe email.
   </Pas>
   <Pas titlu="Salvați" tinta="salveaza-pacient">
     Apăsați <Buton>Înregistrează pacientul</Buton>. Se deschide direct fișa noului pacient.
@@ -50,9 +53,27 @@ Lista arată câte 25 de pacienți pe pagină. Folosiți <Buton secundar>Înaint
 </Pasi>
 
 <Ecran id="pacienti/pacient-nou" alt="Formularul Pacient nou">
-  <Marcaj tinta="camp-prenume" nr={2} eticheta="Completați prenumele, numele și telefonul." />
+  <Marcaj tinta="camp-prenume" nr={2} eticheta="Completați prenumele, numele, telefonul și emailul." />
   <Sageata tinta="buton-inregistreaza" eticheta="3. Apăsați Înregistrează pacientul" pozitie="sus" />
 </Ecran>
+
+## Pacienții fără email
+
+Emailul este unul dintre câmpurile minime la orice intrare: **Pacient nou**, programarea din calendar și **Pacient sosit**. Pacienții înregistrați înainte, sau programați de recepția telefonică fără email, apar în lista **Lipsește emailul**. Nimic nu se completează singur: cereți emailul pacientului.
+
+<Pasi ecran="patients">
+  <Pas titlu="Deschideți lista" tinta="filtru-lipseste-emailul">
+    În lista de pacienți, apăsați <Buton secundar>Lipsește emailul</Buton>. Vedeți doar pacienții fără email care nu sunt marcați „Fără email”. Apăsați din nou ca să vedeți toți pacienții.
+  </Pas>
+  <Pas titlu="Deschideți fișa">
+    Apăsați pe rândul pacientului. Fișa arată „Lipsește emailul”.
+  </Pas>
+  <Pas titlu="Completați emailul">
+    Apăsați <Buton secundar>Completează emailul</Buton>, scrieți **Email** și apăsați <Buton>Salvează</Buton>. Pacientul iese din listă. Dacă omul nu are email, bifați **Fără email**, scrieți **Motivul** și salvați.
+  </Pas>
+</Pasi>
+
+Un pacient marcat „Fără email” are semnul pe fișă și în coloana **Email** din listă. Dacă află mai târziu o adresă, apăsați <Buton secundar>Adaugă emailul</Buton> pe fișă: semnul dispare.
 
 ## Ce se întâmplă după
 
@@ -75,6 +96,7 @@ Lista arată câte 25 de pacienți pe pagină. Folosiți <Buton secundar>Înaint
 
 ## Vezi și
 
+- [Programare nouă](/documentatie/programari/programare-noua)
 - [Fișa medicală](/documentatie/pacienti/fisa-medicala)
 - [Consimțăminte](/documentatie/pacienti/consimtaminte)
 - [Începerea consultației](/documentatie/consultatia/inceperea-consultatiei)
