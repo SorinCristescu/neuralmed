@@ -2,8 +2,9 @@ import { z } from "zod";
 
 import { isMinorOn } from "@/features/patients/match";
 import { GUARDIAN_RELATIONS, MINOR_NEEDS_GUARDIAN, statedBirthDate } from "@/features/patients/minor";
+import { EMAIL_REQUIRED, NO_EMAIL_REASON_REQUIRED } from "@/features/patients/noEmail";
 
-export { MINOR_NEEDS_GUARDIAN };
+export { EMAIL_REQUIRED, MINOR_NEEDS_GUARDIAN, NO_EMAIL_REASON_REQUIRED };
 
 // What «Pacient nou» sends, from the Pacienți list and the booking dialog
 // alike (spec #1, D5, D9, D10): Câmpurile minime, then what can wait. A phone
@@ -11,9 +12,6 @@ export { MINOR_NEEDS_GUARDIAN };
 // was ticked with a reason (#75). A minor — by the CNP or the birth date —
 // comes with an Aparținător, whose phone is the child's; the email on a
 // minor's Fișă is the Aparținător's.
-
-export const EMAIL_REQUIRED = "Emailul este obligatoriu (sau bifați «Fără email»).";
-export const NO_EMAIL_REASON_REQUIRED = "Scrieți de ce pacientul nu are email.";
 
 export const guardianSchema = z.object({
   name: z.string().trim().min(3).max(160),

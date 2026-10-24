@@ -4,7 +4,7 @@ import * as React from "react";
 
 import { NMField, NMInput } from "@/components/nm/input";
 import { isMinorOn } from "@/features/patients/match";
-import { NO_EMAIL_REASON_REQUIRED } from "@/features/patients/newPatientSchema";
+import { NO_EMAIL_REASON_REQUIRED } from "@/features/patients/noEmail";
 import {
   GUARDIAN_RELATIONS,
   MINOR_NEEDS_GUARDIAN,
