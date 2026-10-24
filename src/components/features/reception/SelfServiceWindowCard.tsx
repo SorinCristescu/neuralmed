@@ -58,8 +58,8 @@ export function SelfServiceWindowCard() {
         Mutări și anulări făcute de pacient
       </h2>
       <p className="text-sm text-muted-foreground">
-        Pacienții își pot muta sau anula singuri programarea prin asistent (telefon sau WhatsApp) și o pot anula din
-        linkul din email, doar dacă mai este destul timp până la ea. Mai aproape de oră, asistentul le face legătura cu
+        Pacienții își pot muta sau anula singuri programarea prin asistent (telefon sau WhatsApp) și din linkul din
+        email, doar dacă mai este destul timp până la ea. Mai aproape de oră, asistentul le face legătura cu
         un coleg sau lasă un mesaj pentru recepție, iar pagina din email le cere să sune la cabinet.
       </p>
       <label className="grid gap-1 text-sm">

@@ -46,22 +46,23 @@ describe("appointmentConfirmationEmail", () => {
     expect(noPhone.html).toContain("anunțați cabinetul");
   });
 
-  it("links to the Programare's page, to confirm or cancel (ticket #71)", () => {
+  it("links to the Programare's page, to confirm, move or cancel (tickets #71, #72)", () => {
     const url = "https://neuralmed.io/programare/11111111-2222-3333-4444-555555555555.abc_DEF-123";
     const m = appointmentConfirmationEmail({ ...base, pageUrl: url });
     expect(m.html).toContain(`<a href="${url}"`);
-    expect(m.html).toContain("Confirmați prezența sau anulați");
-    expect(m.html).toContain("Nu mai puteți ajunge? Anulați programarea din butonul de mai sus");
-    expect(m.text).toContain(`Confirmați prezența sau anulați: ${url}`);
-    expect(m.text).toContain("Nu mai puteți ajunge? Anulați programarea din linkul de mai sus");
-    // Moving it still takes a call.
-    expect(m.html).toMatch(/ca să o mutați, sunați la cabinet, la <a href="tel:\+40213001000"/);
+    expect(m.html).toContain("Confirmați, mutați sau anulați");
+    expect(m.html).toContain("Nu mai puteți ajunge? Mutați sau anulați programarea din butonul de mai sus.");
+    expect(m.text).toContain(`Confirmați, mutați sau anulați: ${url}`);
+    expect(m.text).toContain("Nu mai puteți ajunge? Mutați sau anulați programarea din linkul de mai sus.");
+    // The phone stays, for a question; moving no longer needs a call.
+    expect(m.html).toMatch(/Pentru o întrebare, sunați la cabinet, la <a href="tel:\+40213001000"/);
+    expect(m.html).not.toContain("ca să o mutați, sunați");
   });
 
   it("without a page link, sends the Pacient to the phone as before", () => {
     const m = appointmentConfirmationEmail(base);
     expect(m.html).not.toContain("/programare/");
-    expect(m.html).not.toContain("Confirmați prezența sau anulați");
+    expect(m.html).not.toContain("Confirmați, mutați sau anulați");
     expect(m.text).toContain("Nu mai puteți ajunge? Sunați la cabinet");
   });
 
