@@ -4,7 +4,8 @@
 
 - **Decizia de fond:** `docs/adr/0002-fara-whatsapp-doar-portal-si-email.md`.
 - **Termenii** sunt cei din `GLOSSARY.md`: Cont de pacient, Persoană în grijă, Portalul pacientului, Mesaj, Câmpuri minime, Legarea contului.
-- **Deciziile Q1–Q29** vin din interviul din 24 oct. (`/grill-with-docs`).
+- **Deciziile Q1–Q30** vin din interviul din 24 oct. (`/grill-with-docs`).
+- **Telemedicina** (Q31–Q51) are planul ei: `docs/plans/telemedicina.md`.
 - **Următorul pas:** `/to-spec` pentru etapele 1 și 2, apoi `/to-tickets`.
 
 ## Reguli de lucru (din memorie)
@@ -64,7 +65,7 @@
   - portalul arată „Încă nu sunteți pacientul unui cabinet NeuralMed”;
   - omul își completează profilul o singură dată;
   - la legare, profilul ajunge la Cabinet ca **Propunere de modificare**.
-- **Contul vede doar Cabinetele unde omul e deja Pacient.** Lista publică a cabinetelor e în etapa 7 (Q17).
+- **Contul vede doar Cabinetele unde omul e deja Pacient.** Excepție: marketplace-ul de Teleconsultații din etapa 5 (Q32).
 
 ### Portalul (Q13, Q15, Q21–Q24, Q26–Q27)
 - **Programări:**
@@ -101,9 +102,8 @@
   - persoana nouă **„Pacient”** în Configurator;
   - emailurile apar într-o **căsuță de email simulată** și nu pleacă.
 
-### Deschis
-- **Q30:** unde ajunge mesajul pe care medicul îl aprobă în asistent? Mesajele (Q22) sunt doar cu Recepția și fără nimic clinic, iar un mesaj de la medic poate fi clinic.
-  - Propunerea mea: devine o **„Notă de la medic”** în Fișa din portal, anunțată pe email, și nu un Mesaj.
+### Nota de la medic (Q30)
+- Mesajul pe care medicul îl aprobă în asistent devine o **Notă de la medic** în Fișa din portal, anunțată pe email. Nu e un Mesaj.
 
 ## Ordinea (Q16)
 
@@ -113,9 +113,10 @@
 | 2 | Portalul pacientului | mare |
 | 3 | Asistentul doctorului (vechiul 1.4) | mare |
 | 4 | Stripe și GDPR (vechiul 1.8), onboarding cabinet și membru (vechiul 1.9) | mare |
-| 5 | Landing (vechiul 1.10) | mare |
-| 6 | Îmbunătățiri de produs (vechiul lot 2) | mic-mediu, independente |
-| 7 | Mai târziu (vechiul lot 3 + noutăți) | mare |
+| 5 | Telemedicina, v1 (`docs/plans/telemedicina.md`) | mare |
+| 6 | Landing (vechiul 1.10), cu telemedicina | mare |
+| 7 | Îmbunătățiri de produs (vechiul lot 2) | mic-mediu, independente |
+| 8 | Mai târziu (vechiul lot 3 + noutăți) | mare |
 | În paralel | Recepția vocală în producție (vechiul 1.6), starea formularelor pe card (vechiul 1.5), #49, spec #1 | mic |
 
 ## Etapa 1 — Comunicare pe email și ștergerea WhatsApp
@@ -147,7 +148,7 @@ Pe skill-ul `email-template`, cu previzualizare aprobată de tine, de la `progra
   - triajul pe WhatsApp, STOP/START;
   - coada din afara ferestrei de 24 h (`queueOutboundMessage`, `flushQueuedOutbound`);
   - `sendTwilioWhatsApp`, `sendPracticeWhatsApp`, `outboundSenderFor`, variabilele de șablon;
-  - trimiterile WhatsApp din `send-reminders`, `send-followups`, `generate-visit-summary`, `labs.ts`, `send-invitations`/`dispatch`, `formStep`, plus `confirmActions` (până la Q30);
+  - trimiterile WhatsApp din `send-reminders`, `send-followups`, `generate-visit-summary`, `labs.ts`, `send-invitations`/`dispatch`, `formStep`, plus `confirmActions` (până la Nota de la medic din etapa 2, mesajul din asistent nu se mai poate trimite);
   - `reconfirm.ts` (înlocuit de butonul Confirm prezența).
 - **Platformă:** coloana și comutatorul „WhatsApp” din Clienți (serviciul „voce” rămâne).
 - **Demo:** firele WhatsApp din seed și blueprint, `blockedRoutes`, laboratorul de recepție.
@@ -215,7 +216,7 @@ Partea vizuală se face întâi cu `/prototype` și impeccable, pe telefon (mobi
   - documentele;
   - pentru fiecare document nou, un anunț pe email și push.
 - **Follow-up:** chestionar în portal, anunțat pe email și push; clasificarea și sarcinile pentru medic rămân.
-- **Q30:** mesajul aprobat de medic în asistent.
+- **Nota de la medic** (Q30): mesajul aprobat de medic în asistent apare în Fișa din portal, anunțat pe email și push.
 
 ### 2.7 Rechemare pe email
 Emailul „E timpul pentru control”, doar cu consimțământ de contact și cu dezabonare. Înlocuiește sarcina internă de azi.
@@ -234,7 +235,7 @@ Emailul „E timpul pentru control”, doar cu consimțământ de contact și cu
 - **Corecții:** ora în Europe/Bucharest în `getSchedule` și `findAppointment`.
 - **Date noi:** medicație, alergii, diagnostice, documente, răspunsuri la formulare.
 - **Protecții:** limită de rată, `requireTier`, set de evaluare de 30–50 de întrebări rulat în CI.
-- Tool-ul „mesaj către pacient” urmează Q30.
+- Tool-ul „mesaj către pacient” propune o Notă de la medic (Q30).
 
 ## Etapa 4 — Stripe, GDPR, onboarding (vechile 1.8 și 1.9)
 - **Stripe:** mut munca din `neuralmed-stripe-onboarding` pe codul actual, fixez versiunea de API, testez în sandbox, migrarea Stripe.
@@ -247,12 +248,15 @@ Emailul „E timpul pentru control”, doar cu consimțământ de contact și cu
   - audit al emailului de invitație;
   - onboarding scurt (profil, parafă pentru medic).
 
-## Etapa 5 — Landing (vechiul 1.10)
+## Etapa 5 — Telemedicina, v1
+Planul separat: `docs/plans/telemedicina.md`. Depinde de etapele 2 (Contul de pacient, portalul) și 4 (Stripe).
+
+## Etapa 6 — Landing (vechiul 1.10)
 - Audit impeccable, direcție vizuală aprobată, texte noi de la tine.
 - Capturi reale în locul celor 23 de `ScreenshotPlaceholder`, prin pipeline-ul de documentație.
-- Mesajul central: pacientul are aplicația lui, fără WhatsApp.
+- Mesajul central: pacientul are aplicația lui, fără WhatsApp, și poate face Teleconsultații.
 
-## Etapa 6 — Îmbunătățiri de produs (vechiul lot 2)
+## Etapa 7 — Îmbunătățiri de produs (vechiul lot 2)
 1. **Pagina Azi:**
    - „Programările de azi” și „Schițe de revizuit” sus;
    - aceeași componentă de rând;
@@ -306,10 +310,10 @@ Emailul „E timpul pentru control”, doar cu consimțământ de contact și cu
     - antetele planurilor vechi;
     - curățenia worktree-urilor.
 
-## Etapa 7 — Mai târziu
+## Etapa 8 — Mai târziu
 1. **Recepția AI v2**, doar voce (spec pe `docs/receptie-ai-v2`). Depinde de recepția vocală în producție.
 2. **Import CSV/Excel** (cu `migrare-date.md`). Emailul devine coloană obligatorie, cu excepția „Fără email”.
-3. **Lista publică a cabinetelor** și programarea la un cabinet nou din portal (Q17).
+3. **Lista publică pentru consultațiile la cabinet.** Pentru Teleconsultații, lista vine în etapa 5 (Q32 o aduce înainte față de Q17).
 4. **AI în Mesaje** (Q14).
 5. **Restul:** suport cabinete, recepție autoservire, automatizări C–E, e-rețeta CNAS, documentație contextuală, piața SUA.
 
