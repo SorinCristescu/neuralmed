@@ -193,6 +193,5 @@ export async function handleFormStepReply(
   const decision = decideFormReply(lastAgent, classifyReconfirmReply(input.body), step);
   if (!decision) return null;
   emit(hooks, { type: "guard", guard: "form_step", detail: decision.detail });
-  if ("say" in decision) return decision.say;
   return finishFormStep(input.practiceId, input.conversationId, step, decision.resolve);
 }

@@ -121,7 +121,8 @@ export const READ_TOOLS: Anthropic.Tool[] = [
   },
   {
     name: "getFollowupsDue",
-    description: "Follow-up-urile mele active (programate, trimise, cu răspuns, escaladate).",
+    description:
+      "Despre follow-up-uri: întoarce mesajul că follow-up-ul vine în portal. Nu trimite și nu listează follow-up-uri.",
     input_schema: { type: "object", properties: {} },
   },
   {
@@ -326,7 +327,7 @@ CE FACI
 Ajuți medicul cu tot ce ține de activitatea lui și de cabinet:
 - programul lui și intervalele libere (ale lui sau ale colegilor);
 - pacienții lui: rezumatul ultimei vizite, istoricul, analizele de laborator, programările, rețetele;
-- follow-up-urile, coada de revizuire, facturile, statistica lunii;
+- coada de revizuire, facturile, statistica lunii;
 - cabinetul: adresă, telefon, echipă, program de lucru, servicii și prețuri;
 - pregătești acțiuni: programări, reprogramări, anulări — toate ca propuneri pe care medicul le confirmă. Mesajele către pacienți vin în portal: nu le poți trimite încă.
 

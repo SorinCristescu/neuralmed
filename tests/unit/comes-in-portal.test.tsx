@@ -16,6 +16,8 @@ vi.mock("@/lib/toast", () => ({ notify: { success: vi.fn(), error: vi.fn() } }))
 
 import { FollowupDialog } from "@/components/features/scribe/FollowupDialog";
 import { LabResultsPanel } from "@/components/features/lab/LabResultsPanel";
+import { executeReadTool } from "@/features/assistant/server/tools.read";
+import type { PracticeContext } from "@/lib/auth/context";
 
 // No WhatsApp (ADR-0002): until the patient portal, nothing reaches the
 // patient after the visit. The screens say so instead of offering a send.
@@ -56,5 +58,12 @@ describe("lab results", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirmă valoarea" }));
     await vi.waitFor(() => expect(lab.confirmLabResult).toHaveBeenCalled());
     expect(lab.confirmLabResult).toHaveBeenCalledWith({ resultId: draft.id });
+  });
+});
+
+describe("the assistant", () => {
+  it("answers that the follow-up comes in the portal instead of listing follow-ups", async () => {
+    const ctx = { practiceId: "pr-1", memberId: "m-1", role: "physician" } as unknown as PracticeContext;
+    expect(await executeReadTool(ctx, "getFollowupsDue", {})).toEqual({ message: "Follow-up-ul vine în portal." });
   });
 });

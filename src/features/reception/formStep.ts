@@ -48,10 +48,7 @@ export function formStepOpening(ch: FormChannels): { line: string; resolved?: "i
   };
 }
 
-export type FormReplyDecision =
-  | { resolve: FormChoice; detail: string }
-  | { say: string; detail: string }
-  | null;
+export type FormReplyDecision = { resolve: FormChoice; detail: string } | null;
 
 /**
  * A plain "nu" to the step's own question, decided in code. Anything else —
@@ -65,9 +62,8 @@ export function decideFormReply(
   ch: FormChannels,
 ): FormReplyDecision {
   const last = lastAgentLine.trim();
-  if (ch.email && last.endsWith(FORM_ASK_EMAIL_RO)) {
-    if (intent === "decline") return { resolve: { channel: "in_office" }, detail: "in_office" };
-    return null;
+  if (ch.email && last.endsWith(FORM_ASK_EMAIL_RO) && intent === "decline") {
+    return { resolve: { channel: "in_office" }, detail: "in_office" };
   }
   return null;
 }
