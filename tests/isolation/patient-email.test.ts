@@ -141,9 +141,24 @@ describe("the email on the Fișă", () => {
     expect(await contact(id)).toEqual({ email: "julian@example.ro", no_email_reason: null });
   });
 
+  it("«Fără email» never erases an email recorded meanwhile", async () => {
+    const id = await patient(reception, "Kira Între Timp");
+    // Another receptionist records it while the Fișă is still open.
+    expect(await setPatientEmail({ patientId: id, email: "kira@example.ro" })).toEqual({ ok: true });
+    expect(await setPatientEmail({ patientId: id, noEmail: true, noEmailReason: "Nu are email" })).toEqual({
+      ok: false,
+      error: "Pacientul are deja un email. Reîncărcați pagina.",
+    });
+    expect(await contact(id)).toEqual({ email: "kira@example.ro", no_email_reason: null });
+  });
+
   it("another cabinet's patient cannot be changed", async () => {
     const theirs = await patient(elsewhere, "Laura Străină");
     expect(await setPatientEmail({ patientId: theirs, email: "laura@example.ro" })).toEqual({
+      ok: false,
+      error: "Pacientul nu a fost găsit.",
+    });
+    expect(await setPatientEmail({ patientId: theirs, noEmail: true, noEmailReason: "Nu are email" })).toEqual({
       ok: false,
       error: "Pacientul nu a fost găsit.",
     });

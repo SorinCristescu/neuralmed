@@ -38,12 +38,12 @@ export function PatientEmailPanel({
         <span className="font-mono text-xs font-medium uppercase tracking-[0.04em]">Fără email · </span>
         {noEmailReason}. Pacientul nu primește nimic automat pe email.
       </p>
-      <EmailDialog patientId={patientId} reason={noEmailReason} label="Adaugă emailul" />
+      <EmailDialog key="fara-email" patientId={patientId} reason={noEmailReason} label="Adaugă emailul" />
     </div>
   ) : (
     <div role="status" className="flex flex-wrap items-center justify-between gap-3 border border-warning bg-warning-soft p-3" data-doc="lipseste-emailul-fisa">
       <p className="text-sm">Lipsește emailul: pacientul nu primește confirmări și mementouri. Cereți-l pacientului.</p>
-      <EmailDialog patientId={patientId} reason={null} label="Completează emailul" />
+      <EmailDialog key="lipseste-emailul" patientId={patientId} reason={null} label="Completează emailul" />
     </div>
   );
 }
