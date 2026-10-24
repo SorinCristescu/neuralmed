@@ -729,10 +729,11 @@ export async function rescheduleAppointmentForContext(
       );
     await moveFormsDue(ctx.practiceId, params.appointmentId, startsAt);
     // The move e-mail (ticket #70): the new time and the old one, whoever
-    // moved it — only when the time or the Medic changed. Never for Venit
-    // direct, the demo or the reception test cabinet (appointment-change.ts);
-    // it never throws, and a failed send leaves the move as it is.
-    if (timeChanged || physicianId !== appt.physicianId) {
+    // moved it — only when the time changed; a change of Medic at the same
+    // time sends none. Never for Venit direct, the demo or the reception test
+    // cabinet (appointment-change.ts); it never throws, and a failed send
+    // leaves the move as it is.
+    if (timeChanged) {
       await sendAppointmentMoved(
         {
           practiceId: ctx.practiceId,
@@ -766,7 +767,7 @@ export async function cancelAppointmentForContext(
   deps: BookingDeps = {},
 ): Promise<{ ok: true } | ScheduleFailure> {
   const [appt] = await db1
-    .select({ status: appointments.status, startsAt: appointments.startsAt, channel: appointments.channel })
+    .select({ status: appointments.status, channel: appointments.channel })
     .from(appointments)
     .where(
       and(
@@ -791,10 +792,9 @@ export async function cancelAppointmentForContext(
   // Its form link stops: no invitation for an appointment that will not happen.
   await revokeFormsForCancelled(ctx.practiceId, params.appointmentId);
   // The cancellation e-mail (ticket #70), whoever cancelled it: once (not
-  // for an already cancelled one) and only while it was still ahead — a
-  // past Programare tidied up later is no news to the Pacient. The same
-  // exceptions as the confirmation (appointment-change.ts); never throws.
-  if (appt.status !== "cancelled" && new Date(appt.startsAt).getTime() > Date.now()) {
+  // for an already cancelled one). The same exceptions as the confirmation
+  // (appointment-change.ts); never throws.
+  if (appt.status !== "cancelled") {
     await sendAppointmentCancelled(
       { practiceId: ctx.practiceId, appointmentId: params.appointmentId, channel: appt.channel as AppointmentChannel },
       deps.email,

@@ -256,6 +256,34 @@ describe("the move e-mail (ticket #70)", () => {
     expect(mailbox.sent).toHaveLength(0);
     expect(other.appointmentId).toBeTruthy();
   });
+
+  it("a change of Medic at the same time sends nothing", async () => {
+    const mailbox = collector();
+    const appt = await booked(cabinet, { startsAt: slot(21) });
+    const [colleague] = await db1
+      .insert(members)
+      .values({
+        practiceId: cabinet.practiceId,
+        clerkUserId: `user_${randomUUID().slice(0, 12)}`,
+        role: "physician",
+        displayName: "Dr. Mihai Georgescu",
+        specialty: "cardiologie",
+      })
+      .returning({ id: members.id });
+    expect(
+      await rescheduleAppointmentForContext(
+        cabinet.receptionCtx,
+        { appointmentId: appt.appointmentId, startsAt: slot(21), physicianId: colleague.id },
+        { email: mailbox.send },
+      ),
+    ).toEqual({ ok: true });
+    const [row] = await db1
+      .select({ physicianId: appointments.physicianId })
+      .from(appointments)
+      .where(eq(appointments.id, appt.appointmentId));
+    expect(row.physicianId).toBe(colleague.id);
+    expect(mailbox.sent).toHaveLength(0);
+  });
 });
 
 describe("the cancellation e-mail (ticket #70)", () => {
@@ -318,7 +346,7 @@ describe("the cancellation e-mail (ticket #70)", () => {
     expect(mailbox.cancelled()).toHaveLength(1);
   });
 
-  it("a Programare whose time has passed: cancelling it sends nothing", async () => {
+  it("a Programare whose time has passed: cancelling it still sends the cancellation", async () => {
     const mailbox = collector();
     const appt = await booked(cabinet, { startsAt: slot(14) });
     const past = new Date(Date.now() - 2 * 86_400_000);
@@ -329,7 +357,8 @@ describe("the cancellation e-mail (ticket #70)", () => {
     expect(
       await cancelAppointmentForContext(cabinet.receptionCtx, { appointmentId: appt.appointmentId }, { email: mailbox.send }),
     ).toEqual({ ok: true });
-    expect(mailbox.sent).toHaveLength(0);
+    expect(mailbox.cancelled()).toHaveLength(1);
+    expectCancelled(mailbox.cancelled()[0], appt.email);
   });
 });
 
