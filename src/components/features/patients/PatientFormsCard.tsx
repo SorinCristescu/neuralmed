@@ -8,6 +8,7 @@ import { ShowFormsQrButton } from "@/components/features/onboarding/ShowFormsQrB
 import { NMButton } from "@/components/nm/button";
 import { resendFormsLink } from "@/features/onboarding/server/patient-forms-actions";
 import type { PatientFormItem, PatientFormsAppointment } from "@/features/onboarding/server/patient-forms";
+import { MAX_SEND_ATTEMPTS, SEND_ERROR_TEXT } from "@/features/onboarding/send-attempts";
 import { notify } from "@/lib/toast";
 
 // Formulare și consimțăminte → «Formulare»: per appointment, what the patient
@@ -38,6 +39,18 @@ export function formStatus(f: PatientFormItem): { label: string; tone: "done" | 
   return { label: f.status === "in_progress" ? "Început" : "De completat", tone: "todo" };
 }
 
+/** The job gave up on the link (#74): Recepția has to resend it by hand. */
+export function invitationFailed(a: PatientFormsAppointment): boolean {
+  const inv = a.invitation;
+  return Boolean(
+    inv &&
+      !inv.sentAt &&
+      inv.sendFailedAt &&
+      (inv.hasEmail || inv.hasPhone) &&
+      (inv.status === "sent" || inv.status === "opened"),
+  );
+}
+
 export function invitationLine(a: PatientFormsAppointment): string {
   const inv = a.invitation;
   if (!inv) return "Fără link: nu e nimic de completat online.";
@@ -46,6 +59,14 @@ export function invitationLine(a: PatientFormsAppointment): string {
   // Made only for the front desk's QR (form-qr.ts): nothing to send it to.
   if (!inv.sentAt && !inv.hasEmail && !inv.hasPhone) {
     return "Fără telefon sau email: formularele se completează la cabinet, cu codul QR sau pe tabletă.";
+  }
+  if (!inv.sentAt && inv.lastSendError) {
+    const why = SEND_ERROR_TEXT[inv.lastSendError] ?? SEND_ERROR_TEXT.not_sent;
+    if (inv.sendFailedAt) {
+      const last = inv.lastSendAttemptAt ? ` (ultima ${when(inv.lastSendAttemptAt)})` : "";
+      return `Linkul nu a putut fi trimis după ${inv.sendAttempts} încercări${last}: ${why} Nu se mai reîncearcă automat: retrimiteți-l manual.`;
+    }
+    return `Linkul nu a plecat: ${why} Încercarea ${inv.sendAttempts} din ${MAX_SEND_ATTEMPTS}; se reîncearcă automat.`;
   }
   if (!inv.sentAt) return "Linkul nu a fost trimis încă (pleacă automat, după regulile cabinetului).";
   const via = inv.channels.map((c) => CHANNEL[c] ?? c).join(" și ") || "—";
@@ -82,6 +103,7 @@ export function PatientFormsCard({ patientId, rows }: { patientId: string; rows:
             const online = pending.some((f) => !f.inOfficeOnly);
             const canResend =
               online && a.invitation && (a.invitation.status === "sent" || a.invitation.status === "opened");
+            const failed = invitationFailed(a);
             return (
               <li key={a.appointmentId} className="grid gap-3 border border-border-muted bg-card p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -91,7 +113,16 @@ export function PatientFormsCard({ patientId, rows }: { patientId: string; rows:
                       {a.visitTypeName ? ` · ${a.visitTypeName}` : ""}
                       {a.appointmentStatus === "cancelled" ? " · anulată" : ""}
                     </p>
-                    <p className="font-mono text-[11px] text-muted-foreground">{invitationLine(a)}</p>
+                    <p
+                      className={`font-mono text-[11px] ${failed ? "text-destructive" : "text-muted-foreground"}`}
+                    >
+                      {failed && (
+                        <span className="mr-2 bg-danger-soft px-1.5 py-0.5 uppercase tracking-[0.04em] text-foreground">
+                          Netrimis
+                        </span>
+                      )}
+                      {invitationLine(a)}
+                    </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {canResend && a.invitation && (

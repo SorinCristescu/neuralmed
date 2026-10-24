@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, eq, inArray, sql } from "drizzle-orm";
 
+import type { SendError } from "@/features/onboarding/send-attempts";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
@@ -39,6 +40,13 @@ export type PatientFormsAppointment = {
     expiresAt: string;
     hasEmail: boolean;
     hasPhone: boolean;
+    /** Attempts at the first message, by the job or by hand (0116). */
+    sendAttempts: number;
+    /** Why the last attempt failed; null once the link went out. */
+    lastSendError: SendError | null;
+    lastSendAttemptAt: string | null;
+    /** Set after MAX_SEND_ATTEMPTS failures: the job no longer retries it (#74). */
+    sendFailedAt: string | null;
   } | null;
   forms: PatientFormItem[];
 };
@@ -73,7 +81,8 @@ export async function patientFormsForContext(
       }[];
       const invitations = (await tx.execute(sql`
         select id, appointment_ref, status, sent_at, opened_at, channels, expires_at,
-               email is not null as has_email, phone is not null as has_phone
+               email is not null as has_email, phone is not null as has_phone,
+               send_attempts, last_send_error, last_send_attempt_at, send_failed_at
         from tier2.patient_invitation
         where patient_id = ${patientId} and practice_id = ${ctx.practiceId}
         order by created_at desc
@@ -87,6 +96,10 @@ export async function patientFormsForContext(
         expires_at: string | Date;
         has_email: boolean;
         has_phone: boolean;
+        send_attempts: number;
+        last_send_error: SendError | null;
+        last_send_attempt_at: string | Date | null;
+        send_failed_at: string | Date | null;
       }[];
       return { forms, invitations };
     },
@@ -144,6 +157,10 @@ export async function patientFormsForContext(
               expiresAt: new Date(inv.expires_at).toISOString(),
               hasEmail: inv.has_email,
               hasPhone: inv.has_phone,
+              sendAttempts: inv.send_attempts,
+              lastSendError: inv.last_send_error,
+              lastSendAttemptAt: iso(inv.last_send_attempt_at),
+              sendFailedAt: iso(inv.send_failed_at),
             }
           : null,
         forms: data.forms
