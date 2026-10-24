@@ -18,6 +18,7 @@ import { appointments, memberAvailability, members, practices, visitTypes } from
 
 const { bookAppointmentForContext } = await import("@/features/schedule/server/appointments");
 const { mintAppointmentKey } = await import("@/features/schedule/server/action-key");
+const { listSlots } = await import("@/features/schedule/server/slots");
 const { freeSlotsByKey, moveAppointmentByKey, openAppointmentByKey } = await import(
   "@/features/schedule/server/action-link"
 );
@@ -118,6 +119,7 @@ async function rowOf(appointmentId: string) {
     .select({
       status: appointments.status,
       startsAt: appointments.startsAt,
+      endsAt: appointments.endsAt,
       physicianId: appointments.physicianId,
       visitTypeId: appointments.visitTypeId,
     })
@@ -309,6 +311,48 @@ describe("«Mut»: the visit type", () => {
 
     expect(await moveAppointmentByKey(key, iso(at(6, 9)), new Date(), { email: collector().send })).toEqual({ ok: true });
     expect(await rowOf(appointmentId)).toMatchObject({ startsAt: at(6, 9), visitTypeId: c.controlVisitTypeId });
+  });
+});
+
+describe("«Mut»: the Programare's own duration", () => {
+  it("booked longer than its visit type is now, it is not offered, and cannot move to, a start whose span runs past the Medic's hours or into busy time", async () => {
+    const c = await seedCabinet();
+    // Booked at 60 minutes; the Cabinet then shortens the visit type to 30.
+    const { appointmentId, key } = await bookWithKey(c, at(5), { visitTypeId: c.controlVisitTypeId });
+    await db1.update(visitTypes).set({ durationMin: 30 }).where(eq(visitTypes.id, c.controlVisitTypeId));
+    await bookWithKey(c, at(6, 9)); // the Medic is busy 09:00–09:30
+    const day6 = await listSlots({
+      practiceId: c.practiceId,
+      visitTypeId: c.controlVisitTypeId,
+      physicianId: c.physicianId,
+      from: at(6, 0),
+      to: at(6, 23),
+    });
+    const lastHalfHour = new Date(day6[day6.length - 1].startsAt);
+    const hourBeforeClose = new Date(lastHalfHour.getTime() - 30 * 60_000);
+    const mailbox = collector();
+
+    const result = await freeSlotsByKey(key);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const starts = result.slots.map((s) => iso(s.startsAt));
+    expect(starts).not.toContain(iso(lastHalfHour)); // runs past the Medic's hours
+    expect(starts).not.toContain(iso(at(6, 8, 30))); // runs into 09:00
+    expect(starts).toContain(iso(hourBeforeClose));
+    expect(starts).toContain(iso(at(6, 8)));
+    expect(starts).toContain(iso(at(6, 9, 30)));
+
+    for (const wanted of [lastHalfHour, at(6, 8, 30)]) {
+      expect(await moveAppointmentByKey(key, iso(wanted), new Date(), { email: mailbox.send })).toEqual({
+        ok: false,
+        reason: "unavailable",
+      });
+    }
+    expect(await rowOf(appointmentId)).toMatchObject({ startsAt: at(5), endsAt: at(5, 9) });
+    expect(mailbox.sent).toHaveLength(0);
+
+    expect(await moveAppointmentByKey(key, iso(at(6, 8)), new Date(), { email: mailbox.send })).toEqual({ ok: true });
+    expect(await rowOf(appointmentId)).toMatchObject({ startsAt: at(6, 8), endsAt: at(6, 9) });
   });
 });
 

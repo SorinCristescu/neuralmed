@@ -193,13 +193,24 @@ function changeRefusal(
   return null;
 }
 
-function moveSlots(appt: { practiceId: string; physicianId: string; visitTypeId: string }, now: Date): Promise<Slot[]> {
-  return listSlots({
+async function moveSlots(
+  appt: { practiceId: string; physicianId: string; visitTypeId: string; startsAt: Date; endsAt: Date },
+  now: Date,
+): Promise<Slot[]> {
+  const slots = await listSlots({
     practiceId: appt.practiceId,
     visitTypeId: appt.visitTypeId,
     physicianId: appt.physicianId,
     from: now,
     to: new Date(now.getTime() + MOVE_WINDOW_DAYS * 86_400_000),
+  });
+  const durationMs = appt.endsAt.getTime() - appt.startsAt.getTime();
+  const endByStart = new Map(slots.map((s) => [new Date(s.startsAt).getTime(), new Date(s.endsAt).getTime()]));
+  return slots.filter((s) => {
+    const start = new Date(s.startsAt).getTime();
+    let covered: number | undefined = start;
+    while (covered !== undefined && covered < start + durationMs) covered = endByStart.get(covered);
+    return covered !== undefined;
   });
 }
 
@@ -217,6 +228,7 @@ async function findByKey(key: string) {
       practiceId: appointments.practiceId,
       status: appointments.status,
       startsAt: appointments.startsAt,
+      endsAt: appointments.endsAt,
       physicianId: appointments.physicianId,
       visitTypeId: appointments.visitTypeId,
       physicianName: members.displayName,
