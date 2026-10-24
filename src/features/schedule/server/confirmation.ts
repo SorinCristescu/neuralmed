@@ -6,6 +6,7 @@ import { sendPatientEmail, type PatientEmailSender } from "@/features/notificati
 import { messageSubject } from "@/features/patients/messageSubject";
 import { isReceptionTestSettings } from "@/features/reception-lab/testCabinet";
 import { appointmentConfirmationEmail } from "@/features/schedule/confirmation-email";
+import { appointmentPagePath, mintAppointmentKey } from "@/features/schedule/server/action-key";
 import type { AppointmentChannel } from "@/features/schedule/server/appointments";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
@@ -24,6 +25,10 @@ import { isDemo } from "@/lib/demo/mode";
 //   - a Pacient with no e-mail on the Fișa.
 // The recipient is the e-mail on the Fișa; for a minor that is the address
 // the Aparținător gave (the Aparținător's own e-mail comes in stage 2).
+//
+// The e-mail links to the Programare's page (ticket #71), on a key minted for
+// this e-mail; without a key (or without APP_URL) it still goes, without the
+// link, pointing at the Cabinet's phone as before.
 //
 // The send goes through the one patient sender, which logs every attempt in
 // the jurnalul emailurilor. Never throws: a failed confirmation must not undo
@@ -81,6 +86,7 @@ export async function sendAppointmentConfirmation(
       dateOfBirth: patient.date_of_birth,
       guardian: patient.legal_guardian,
     });
+    const pageUrl = await appointmentPageUrl(input.practiceId, input.appointmentId);
     const message = appointmentConfirmationEmail({
       practiceName: row.practiceName,
       patientName: subject ? subject.guardianName : patient.full_name,
@@ -90,6 +96,7 @@ export async function sendAppointmentConfirmation(
       visitTypeName: row.visitTypeName,
       address: [row.addressLine, row.city, row.county].filter(Boolean).join(", ") || null,
       practicePhone: row.contactPhone,
+      pageUrl,
       assetBase: process.env.APP_URL,
     });
     return await email({
@@ -106,5 +113,21 @@ export async function sendAppointmentConfirmation(
       err instanceof Error ? err.message : err,
     );
     return false;
+  }
+}
+
+/** A fresh key's page for this e-mail, or null: the e-mail never waits on it. */
+async function appointmentPageUrl(practiceId: string, appointmentId: string): Promise<string | null> {
+  const base = (process.env.APP_URL ?? "").trim().replace(/\/$/, "");
+  if (!base) return null;
+  try {
+    const key = await mintAppointmentKey({ practiceId, appointmentId });
+    return key ? `${base}${appointmentPagePath(key)}` : null;
+  } catch (err) {
+    console.error(
+      `[schedule] no page link for appointment ${appointmentId}:`,
+      err instanceof Error ? err.message : err,
+    );
+    return null;
   }
 }

@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 
 import { eq } from "drizzle-orm";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+import type { PatientEmail } from "@/features/notifications/server/patient-email";
 
 import type { PracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
@@ -90,7 +92,7 @@ async function bookWithKey(c: Cabinet, inHours: number) {
   if (!booked.ok) throw new Error(booked.error.message);
   const key = await mintAppointmentKey({ practiceId: c.practiceId, appointmentId: booked.appointmentId });
   if (!key) throw new Error("no key");
-  return { appointmentId: booked.appointmentId, key, startsAt };
+  return { appointmentId: booked.appointmentId, key, startsAt, physicianId: doc.id };
 }
 
 async function statusOf(appointmentId: string) {
@@ -119,6 +121,37 @@ describe("the Programare's page, opened from the e-mail", () => {
     });
     if (page.found) expect(page.startsAt.getTime()).toBe(startsAt.getTime());
     expect(await statusOf(appointmentId)).toBe("booked");
+  });
+});
+
+describe("the confirmation e-mail", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("links to the Programare's page, and the link opens that Programare", async () => {
+    vi.stubEnv("APP_URL", "https://app.neuralmed.test");
+    const sent: PatientEmail[] = [];
+    const startsAt = hours(72);
+    startsAt.setUTCMinutes(0, 0, 0);
+    const booked = await bookAppointmentForContext(
+      cabinet.ctx,
+      {
+        visitTypeId: cabinet.visitTypeId,
+        physicianId: (await bookWithKey(cabinet, 1)).physicianId,
+        startsAt,
+        channel: "staff",
+        patient: { name: "Maria Ionescu", phone: phone(), email: "maria.ionescu@example.com" },
+      },
+      { email: async (e) => (sent.push(e), true) },
+    );
+    expect(booked.ok).toBe(true);
+
+    expect(sent).toHaveLength(1);
+    const link = /https:\/\/app\.neuralmed\.test\/programare\/([^\s"]+)/.exec(sent[0].text);
+    expect(link).not.toBeNull();
+    expect(sent[0].html).toContain(`href="${link![0]}"`);
+    const page = await openAppointmentByKey(decodeURIComponent(link![1]));
+    expect(page).toMatchObject({ found: true, state: "booked" });
+    if (page.found) expect(page.startsAt.getTime()).toBe(startsAt.getTime());
   });
 });
 
