@@ -34,6 +34,7 @@ Every e-mail NeuralMed sends wears one frame and speaks Romanian. The frame is c
 3. **Write the plain-text twin.** It carries the same content and the raw link. The mailto fallback reuses it, and so do clients without HTML.
 4. **Send through `sendViaResend({ to, subject, text, html })`.**
    - The sender (`RESEND_FROM`, office@neuralmed.io) and the reply-to come from the environment.
+   - E-mail to a Pacient goes through `sendPatientEmail` (`src/features/notifications/server/patient-email.ts`) instead, never `sendViaResend`. It sets the sender to „Cabinet X (prin NeuralMed)” <programari@neuralmed.io> and writes the row in the jurnalul emailurilor. A new patient e-mail adds its kind and label in `src/features/notifications/patient-email-kinds.ts`.
    - Pass `assetBase` from `APP_URL`, so the brand images resolve.
 5. **Test.** Add a unit test next to `tests/unit/demo-email.test.ts`. It must check:
    - the subject;
