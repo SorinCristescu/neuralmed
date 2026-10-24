@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -39,7 +39,7 @@ async function seedPractice() {
   await db1.insert(cabinetTelephony).values({
     practiceId: practice.id,
     realPhone: "+40212000000",
-    twilioNumber: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
+    twilioNumber: `+4031${String(randomInt(1e7)).padStart(7, "0")}`,
     forwardingVerified: true,
     aiReceptionEnabled: true,
   });
