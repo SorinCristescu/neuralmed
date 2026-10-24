@@ -700,7 +700,7 @@ export async function rescheduleAppointmentForContext(
   const endsAt = new Date(startsAt.getTime() + durationMs);
   // A new time is reminded again (#52): the stamps were for the old one, and
   // a confirmation was for the old time too, so the patient confirms again
-  // (a «da» to the new reminder). A change of physician at the same time
+  // (the new memento's «Confirm prezența»). A change of physician at the same time
   // keeps both — no reminder twice, no confirmation lost.
   const timeChanged = startsAt.getTime() !== new Date(appt.startsAt).getTime();
 

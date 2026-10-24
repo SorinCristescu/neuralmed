@@ -7,7 +7,7 @@ import {
   assignForAppointment,
   readinessForAppointments,
 } from "@/features/onboarding/server/assign";
-import { sendFormsReminderEmail, sendInvitation } from "@/features/onboarding/server/dispatch";
+import { reminderForms, sendInvitation } from "@/features/onboarding/server/dispatch";
 import { sendDueInvitations } from "@/inngest/send-invitations";
 import type { PatientEmailSender } from "@/features/notifications/server/patient-email";
 import {
@@ -889,7 +889,7 @@ describe("W9 — form assignment", () => {
     expect(m.text).toContain("/f/");
   });
 
-  it("T-24h: forms still open ⇒ the reminder e-mail, with a new key; the first link still works", async () => {
+  it("T-24h: forms still open ⇒ the memento lists them, with a new key; the first link still works (#73)", async () => {
     const { booked, token, invitationId } = await bookWithInvitation("Ioana Memento", "+40740333106", 36);
     await runWithAuditedSystemContext(
       practiceId,
@@ -901,25 +901,16 @@ describe("W9 — form assignment", () => {
           where id = ${invitationId}
         `),
     );
-    const mails: Parameters<PatientEmailSender>[0][] = [];
-    const sent = await sendFormsReminderEmail(practiceId, booked.appointmentId, {
-      email: async (m) => {
-        mails.push(m);
-        return true;
-      },
-    });
-    expect(sent).toBe(true);
-    expect(mails).toHaveLength(1);
-    expect(mails[0]).toMatchObject({ kind: "form_reminder", practiceId });
-    expect(mails[0].subject).toMatch(/mai aveți .* de completat/);
-    const link = /\/f\/(\S+)/.exec(mails[0].text)?.[1];
+    const forms = await reminderForms(practiceId, booked.appointmentId);
+    expect(forms?.forms.length).toBeGreaterThan(0);
+    const link = /\/f\/(\S+)/.exec(forms!.link)?.[1];
     expect(link).toBeTruthy();
     expect(link).not.toBe(token);
     expect("reason" in (await resolveInvitation(link!))).toBe(false);
     expect("reason" in (await resolveInvitation(token!))).toBe(false);
   });
 
-  it("T-24h: no reminder e-mail before the first message went out", async () => {
+  it("T-24h: the memento lists no forms before the first message went out (#73)", async () => {
     const { booked, invitationId } = await bookWithInvitation("Mihai Netrimis", "+40740333107", 37);
     await runWithAuditedSystemContext(
       practiceId,
@@ -931,9 +922,7 @@ describe("W9 — form assignment", () => {
           where id = ${invitationId}
         `),
     );
-    const mail = vi.fn(async () => true);
-    expect(await sendFormsReminderEmail(practiceId, booked.appointmentId, { email: mail })).toBe(false);
-    expect(mail).not.toHaveBeenCalled();
+    expect(await reminderForms(practiceId, booked.appointmentId)).toBeNull();
   });
 
   it("cancelling the appointment stops its link; nothing is sent for it", async () => {

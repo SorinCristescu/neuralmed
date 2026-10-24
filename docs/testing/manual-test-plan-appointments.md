@@ -49,17 +49,16 @@ Every item below is known-by-design. Filing one is a wasted round trip.
    staff calendar never calls `listSlots`; the shaded working hours come from
    `localStorage` (`nm-calendar-prefs`, `calendar/context.tsx:28-52`), per-device,
    not practice config. A-10 / A-11 assert this.
-2. **Reschedule has no availability or time-off check either**, does not reset
-   `reminder_t24_sent_at` / `reminder_t2_sent_at` (A-22), and does not re-run the
-   form-assignment engine (A-23).
+2. **Reschedule has no availability or time-off check either**, and does not re-run
+   the form-assignment engine (A-23).
 3. **Cancel is completely silent** — no patient notification, no audit row, no
    Inngest event. The appointment INSERT is unaudited too; only the tier2
    `patient.read` / `patient.write` rows appear.
 4. **Cancelled appointments vanish** from the calendar rather than greying out, and
    the slot is instantly re-bookable (`appointments.ts:188`). Confirm with
    `npm run q` before assuming data loss.
-5. **Where the statuses come from:** `confirmed` from reception's «Confirmă» or a
-   plain «da» to a reminder (`handleReminderReply`, `reception/server/reconfirm.ts`);
+5. **Where the statuses come from:** `confirmed` from reception's «Confirmă» or the
+   memento's «Confirm prezența» on the Programare's page (`schedule/server/action-link.ts`);
    `no_show` from the no-show sweep (`schedule/server/no-show.ts`); `completed` when
    a consultation on the appointment is completed.
 6. **Changing the visit type can silently change the selected physician**
@@ -265,7 +264,7 @@ an appointment to 04:00, and into the A-11 time-off window.
 ✓ Both accepted — reschedule performs no availability check whatsoever. Expected —
 trap 2. Run this late: it leaves junk that makes later screenshots confusing.
 
-**A-22 Reminder stamps survive a reschedule** *(gap probe — the one worth filing)*
+**A-22 A reschedule resets the memento stamp**
 
 1. Ensure an appointment sits ~24 h out.
 2. In the Inngest dev UI, trigger `send-reminders`.
@@ -278,11 +277,10 @@ trap 2. Run this late: it leaves junk that makes later screenshots confusing.
    that selects them*, so the stamp persists even when the send fails. That is
    deliberate (at-most-once), and it is what makes this probe cheap.
 4. Now reschedule that appointment 5 days out and re-query.
-   ✓ The stamp is **still set**, so re-triggering `send-reminders` sends nothing.
+   ✓ The stamp is **cleared** (#52), so `send-reminders` reminds the new time.
 
-Net effect: the patient was reminded of a time that no longer exists, and will never
-be reminded of the new one. Also note T-2 back-stamps T-24 (`send-reminders.ts:70-71`),
-so a late booking only ever gets the T-2 message.
+Since ticket #73 the memento is ONE e-mail 24 h before, at every cabinet; there is
+no T-2 reminder and `reminder_t2_sent_at` is no longer written.
 
 **A-23 Reschedule does not re-run form assignment** *(gap probe)* — Before and after
 a reschedule:

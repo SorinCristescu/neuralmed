@@ -216,7 +216,7 @@ export async function generateAndDeliverSummary(
   // Delivery — best-effort; the portal record above is the durable outcome.
   const [practice] = await db1
     // WhatsApp sender, never the voice number — a voice number as From is
-    // Twilio error 63007 on every send (same fix as send-reminders).
+    // Twilio error 63007 on every send (see outboundSenderFor, telephony.ts).
     .select({ receptionPhone: cabinetTelephony.whatsappSenderId })
     .from(cabinetTelephony)
     .where(eq(cabinetTelephony.practiceId, practiceId))

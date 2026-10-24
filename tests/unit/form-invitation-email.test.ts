@@ -59,13 +59,6 @@ describe("formInvitationEmail", () => {
     expect(m.text).toContain("Cu stimă,\nCabinet Cardio Vita");
   });
 
-  it("the reminder lists only what is left", () => {
-    const m = formInvitationEmail({ ...base, variant: "reminder", forms: [base.forms[2]] });
-    expect(m.subject).toBe("Cabinet Cardio Vita: mai aveți un formular de completat înainte de 23 octombrie");
-    expect(m.html).toContain("Ce mai rămâne");
-    expect(m.html).not.toContain("Consimțământ contact");
-  });
-
   it("works without a name or an appointment time", () => {
     const m = formInvitationEmail({ ...base, patientName: null, appointmentAt: null });
     expect(m.subject).toBe("Cabinet Cardio Vita: formulare de completat înainte de consultație");
@@ -104,7 +97,7 @@ describe("formInvitationEmail for a minor", () => {
     appointmentAt: new Date("2026-10-28T08:30:00Z"),
   };
 
-  it("names the child in the subject, the intro and the reminder", () => {
+  it("names the child in the subject and the intro", () => {
     const m = formInvitationEmail(minor);
     expect(m.subject).toBe(
       "Clinica Sănătatea: formulare pentru Andrei de completat înainte de programarea din 28 octombrie",
@@ -112,11 +105,6 @@ describe("formInvitationEmail for a minor", () => {
     expect(m.html).toContain("Bună ziua, Elena Pop");
     expect(m.html).toContain(
       "Clinica Sănătatea vă roagă să completați câteva formulare pentru Andrei înainte de programarea de miercuri, 28 octombrie, ora 10:30.",
-    );
-    const r = formInvitationEmail({ ...minor, variant: "reminder", forms: base.forms.slice(0, 2) });
-    expect(r.subject).toBe("Clinica Sănătatea: mai aveți 2 formulare pentru Andrei de completat înainte de 28 octombrie");
-    expect(r.text).toContain(
-      "Mai aveți 2 formulare pentru Andrei de completat înainte de programarea de miercuri, 28 octombrie, ora 10:30, la Clinica Sănătatea.",
     );
   });
 

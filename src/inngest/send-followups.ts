@@ -108,7 +108,7 @@ export async function sendDueFollowups(
   const practiceRows = await db1
     .select({
       id: practices.id,
-      // The WhatsApp sender, never the voice number — see send-reminders.ts.
+      // The WhatsApp sender, never the voice number — see outboundSenderFor (telephony.ts).
       receptionPhone: cabinetTelephony.whatsappSenderId,
     })
     .from(practices)

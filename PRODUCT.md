@@ -100,8 +100,9 @@ Roadmap: 115/120 tasks done (`docs/product-roadmap.md`).
 | Statuses Programat → Confirmat → Finalizat / Neprezentat / Anulat; **Confirmă** button | Shipped | `calendar/types.ts`, `dialogs.tsx` |
 | Confirmation alert: unconfirmed appointment pulses orange↔red from 30 min before start; orange border after | Shipped | `calendar/helpers.ts` `confirmationAlert` |
 | Automatic **Neprezentat** for booked appointments past their start (cron, 5 min) | Shipped | `src/features/schedule/server/no-show.ts`, `src/inngest/mark-no-shows.ts` |
-| WhatsApp reception: booking, deterministic urgency triage, T-24h / T-2h reminders, hand-off to staff | Shipped | `src/features/reception` |
-| WhatsApp reconfirmation by reply („da”) | **Partial** — `reconfirmNextAppointment` never called | §11 |
+| WhatsApp reception: booking, deterministic urgency triage, hand-off to staff | Shipped | `src/features/reception` |
+| Memento e-mail 24 h before, at every Cabinet, with the forms still missing (no T-2h) | Shipped | `src/inngest/send-reminders.ts`, `src/features/schedule/server/reminder.ts` |
+| Patient confirms from the memento („Confirm prezența” on the Programare's page); a WhatsApp „da” never confirms | Shipped | `src/features/schedule/server/action-link.ts` |
 | AI phone line (Twilio + ElevenLabs), forwarding, emergency keywords | Shipped, **Premium** | `src/features/voice`, `services/voice-relay` |
 | Kiosk tablet at reception (pairing, patient fills forms) | Shipped | `src/app/(kiosk)`, `src/features/kiosk` |
 
@@ -249,8 +250,6 @@ writers.
 - `README.md` status line was stale (fixed to point here).
 
 **App issues found while writing the in-app docs (2026-10-19):**
-- WhatsApp reconfirmation by reply is not wired (`reconfirmNextAppointment`
-  unused) — only the Confirmă button confirms.
 - A conversation handed off to staff stays frozen: the bot never answers it
   again and nothing in the app releases it; the hand-off task says
   „WhatsApp” even for phone calls.

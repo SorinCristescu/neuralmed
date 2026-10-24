@@ -18,7 +18,8 @@ import { db1 } from "@/lib/db/tier1/client";
 import { appointments } from "@/lib/db/tier1/schema";
 
 // Twilio delivery-status callback (spec §15.1). The send stamps this URL
-// with IDs-only query params (send-reminders.ts reminderStatusCallbackUrl);
+// with IDs-only query params. Only WhatsApp reminders sent before ticket #73
+// (the memento is an e-mail now) can still call back here;
 // Twilio signs the FULL URL including the query, so the params are
 // tamper-evident. On a terminal WhatsApp failure the reminder falls back to
 // email — the one channel cascade the platform supports today.

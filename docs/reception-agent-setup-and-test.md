@@ -16,7 +16,7 @@ Companion to `docs/brief-reception-agent.md`. Written 2026-07-27.
 | **C** — deterministic urgency gate | ✅ Runs in code before any model call |
 | **D** — gated writes | ✅ `stage_* → read-back → commit_action` |
 | **E** — WhatsApp channel | ✅ Same core, same gate |
-| **F** — outbound reconfirmation | 🟡 WhatsApp T-24h/T-2h + reconfirmation status; **outbound voice calls not built** |
+| **F** — outbound reconfirmation | 🟡 reconfirmation status (the T-24h memento is an e-mail since #73, no T-2h); **outbound voice calls not built** |
 
 **Known gaps, deliberately:**
 

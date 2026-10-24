@@ -17,7 +17,8 @@ import { DEMO_MAIL_FOOTER, demoSubject } from "@/lib/demo/mail";
 // (docs/plans/formulare-pacient-e2e.md, Pas 2). One e-mail per appointment:
 // it lists what is owed, carries ONE button to /f/<key> and, for the visit
 // itself, a QR code the cabinet's tablet scans to open the same forms.
-// The reminder (T-24h) is the same message listing only what is left.
+// The memento 24 h before (ticket #73) lists what is still missing itself
+// (features/schedule/reminder-email.ts): one e-mail, not a second one.
 //
 // It speaks for the CABINET (the patient knows the cabinet, not us), inside
 // the NeuralMed frame. CONTENT RULE (dispatch.ts): nothing clinical — form
@@ -46,8 +47,6 @@ export type FormInvitationInput = {
   expiresAt: Date;
   /** The QR image: "cid:…" when sent, a data: URI in previews. Omitted → no QR block. */
   qrSrc?: string;
-  /** "reminder": the T-24h nudge listing only what is left. */
-  variant?: "invitation" | "reminder";
   /** The demo deployment: marked in the subject and the footer (plan Pas 7). */
   demo?: boolean;
   assetBase?: string;
@@ -63,28 +62,20 @@ const fmtWhen = (d: Date) =>
   `${d.toLocaleDateString("ro-RO", { weekday: "long", day: "numeric", month: "long", timeZone: TZ })}, ora ${d.toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit", timeZone: TZ })}`;
 const fmtDay = (d: Date) => d.toLocaleDateString("ro-RO", { day: "numeric", month: "long", timeZone: TZ });
 const fmtDate = (d: Date) => d.toLocaleDateString("ro-RO", { day: "numeric", month: "long", year: "numeric", timeZone: TZ });
-const formsWord = (n: number) => (n === 1 ? "un formular" : `${n} formulare`);
 
 export function formInvitationEmail(input: FormInvitationInput): FormInvitationEmail {
   const practice = input.practiceName.trim();
   const name = input.patientName?.trim() || null;
-  const reminder = input.variant === "reminder";
   const forms = input.forms;
   const inOffice = input.inOffice ?? [];
   const when = input.appointmentAt ? fmtWhen(input.appointmentAt) : null;
   const until = fmtDate(input.expiresAt);
   const forWhom = input.forChild ? ` pentru ${input.forChild.trim()}` : "";
 
-  const plainSubject = reminder
-    ? `${practice}: mai aveți ${formsWord(forms.length)}${forWhom} de completat${input.appointmentAt ? ` înainte de ${fmtDay(input.appointmentAt)}` : ""}`
-    : `${practice}: formulare${forWhom} de completat înainte de ${input.appointmentAt ? `programarea din ${fmtDay(input.appointmentAt)}` : "consultație"}`;
+  const plainSubject = `${practice}: formulare${forWhom} de completat înainte de ${input.appointmentAt ? `programarea din ${fmtDay(input.appointmentAt)}` : "consultație"}`;
   const subject = input.demo ? demoSubject(plainSubject) : plainSubject;
-  const preheader = reminder
-    ? "Durează câteva minute. Le puteți completa de pe telefon sau la cabinet."
-    : "Durează câteva minute. Le puteți completa de pe telefon.";
-  const intro = reminder
-    ? `Mai aveți ${formsWord(forms.length)}${forWhom} de completat înainte de ${when ? `programarea de ${when},` : "consultație"} la ${practice}.`
-    : `${practice} vă roagă să completați câteva formulare${forWhom} înainte de ${when ? `programarea de ${when}` : "consultație"}. Durează câteva minute și ne ajută să vă primim mai repede.`;
+  const preheader = "Durează câteva minute. Le puteți completa de pe telefon.";
+  const intro = `${practice} vă roagă să completați câteva formulare${forWhom} înainte de ${when ? `programarea de ${when}` : "consultație"}. Durează câteva minute și ne ajută să vă primim mai repede.`;
   const inOfficeLine = inOffice.length
     ? `${inOffice.map((f) => f.title).join(", ")} se semnează la cabinet, înainte de consultație.`
     : null;
@@ -116,7 +107,7 @@ export function formInvitationEmail(input: FormInvitationInput): FormInvitationE
     ...(input.demo ? [DEMO_MAIL_FOOTER] : []),
   ].join("\n");
 
-  return { subject, preheader, text, html: renderHtml({ ...input, practice, name, intro, until, inOfficeLine, qrLine, reminder, whyYou: whyYou(escapeHtml(practice), child && escapeHtml(child)) }) };
+  return { subject, preheader, text, html: renderHtml({ ...input, practice, name, intro, until, inOfficeLine, qrLine, preheader, whyYou: whyYou(escapeHtml(practice), child && escapeHtml(child)) }) };
 }
 
 function renderHtml(v: FormInvitationInput & {
@@ -126,7 +117,7 @@ function renderHtml(v: FormInvitationInput & {
   until: string;
   inOfficeLine: string | null;
   qrLine: string;
-  reminder: boolean;
+  preheader: string;
   /** The footer's «why you receive this» line, already escaped. */
   whyYou: string;
 }): string {
@@ -159,13 +150,13 @@ function renderHtml(v: FormInvitationInput & {
     : "";
 
   const rows = `${introRow({
-    eyebrow: v.reminder ? "Memento · formulare" : "Înainte de consultație",
+    eyebrow: "Înainte de consultație",
     title: v.name ? `Bună ziua, ${e(v.name)}` : "Bună ziua",
     intro: e(v.intro),
   })}
         <tr>
           <td style="${PAD}padding-bottom:8px;">
-            <p style="${LABEL}margin:0 0 16px 0;">${v.reminder ? "Ce mai rămâne" : "De completat"}</p>
+            <p style="${LABEL}margin:0 0 16px 0;">De completat</p>
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${items}
             </table>
           </td>
@@ -180,9 +171,7 @@ function renderHtml(v: FormInvitationInput & {
 
   return brandedEmail({
     title: `Formulare · ${e(v.practice)}`,
-    preheader: v.reminder
-      ? "Durează câteva minute. Le puteți completa de pe telefon sau la cabinet."
-      : "Durează câteva minute. Le puteți completa de pe telefon.",
+    preheader: v.preheader,
     tag: e(v.practice),
     rows,
     assetBase: v.assetBase,
