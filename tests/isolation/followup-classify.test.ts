@@ -1,12 +1,11 @@
 import { randomUUID } from "node:crypto";
 
 import { sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { classifyFollowupResponse } from "@/inngest/classify-followup-response";
 import type { FollowupClass } from "@/lib/ai/prompts/classification";
 import type { runClaude } from "@/lib/ai/client";
-import type { OutboundTransport } from "@/features/reception/server/messages";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
@@ -19,9 +18,19 @@ import {
 
 // TASK-062 (CI-blocking, live DB): classification routes a follow-up
 // response into stable / needs_attention / urgent with the correct side
-// effects — no task for stable, a physician task otherwise, and a 112
-// template for urgent. The model is faked; the deterministic structured-map
-// and status transitions are exercised for real.
+// effects — no task for stable, a physician task otherwise (high priority
+// for urgent). Nothing goes to the patient (#54). The model is faked; the
+// deterministic structured-map and status transitions are exercised for real.
+
+// The patient-message edge only: record what would leave, send nothing.
+const sent = vi.hoisted(() => [] as { to: string; body: string }[]);
+vi.mock("@/features/reception/server/messages", async (orig) => ({
+  ...(await orig<typeof import("@/features/reception/server/messages")>()),
+  sendPracticeWhatsApp: vi.fn(async (input: { patientPhone: string; body: string }) => {
+    sent.push({ to: input.patientPhone, body: input.body });
+    return true;
+  }),
+}));
 
 // Fake Claude returning a classify_followup tool call.
 const fakeClassifier =
@@ -32,15 +41,6 @@ const fakeClassifier =
         { type: "tool_use", id: "t", name: "classify_followup", input: { classification: cls } },
       ],
     }) as unknown as Awaited<ReturnType<typeof runClaude>>;
-
-function collector() {
-  const sent: { to: string; body: string }[] = [];
-  const transport: OutboundTransport = async (input) => {
-    sent.push({ to: input.to, body: input.body });
-    return { sid: `SMcl${sent.length}` };
-  };
-  return { sent, transport };
-}
 
 async function seed(response: Record<string, unknown>, phone: string) {
   const suffix = randomUUID().slice(0, 12);
@@ -137,13 +137,16 @@ const physicianTasks = (ctx: PracticeContext, physicianId: string) =>
   );
 
 describe("classify-followup-response (TASK-062)", () => {
+  beforeEach(() => {
+    sent.length = 0;
+  });
+
   it("structured 'well' → stable, closed, NO task", async () => {
     const phone = `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
     const s = await seed({ choice: "well" }, phone);
-    const { sent, transport } = collector();
     const r = await classifyFollowupResponse(
       { followupId: s.followupId, practiceId: s.practiceId },
-      { runClaudeFn: fakeClassifier("stable"), transport },
+      { runClaudeFn: fakeClassifier("stable") },
     );
     expect(r).toEqual({ ok: true, classification: "stable", taskCreated: false });
     expect((await readFollowup(s.ctx, s.followupId))[0]).toEqual({ classification: "stable", status: "closed" });
@@ -154,12 +157,11 @@ describe("classify-followup-response (TASK-062)", () => {
   it("structured 'needs_help' → needs_attention, escalated, physician task (no LLM)", async () => {
     const phone = `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
     const s = await seed({ choice: "needs_help" }, phone);
-    const { sent, transport } = collector();
     // The classifier must NOT be consulted for a structured reply — pass one
     // that would mislabel it stable to prove the structured map wins.
     const r = await classifyFollowupResponse(
       { followupId: s.followupId, practiceId: s.practiceId },
-      { runClaudeFn: fakeClassifier("stable"), transport },
+      { runClaudeFn: fakeClassifier("stable") },
     );
     expect(r.ok && r.classification).toBe("needs_attention");
     expect((await readFollowup(s.ctx, s.followupId))[0].status).toBe("escalated");
@@ -173,10 +175,9 @@ describe("classify-followup-response (TASK-062)", () => {
   it("free-text classified urgent → escalated, high-priority task; nothing goes to the patient", async () => {
     const phone = `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
     const s = await seed({ freeText: "am dureri mari în piept și nu pot respira" }, phone);
-    const { sent, transport } = collector();
     const r = await classifyFollowupResponse(
       { followupId: s.followupId, practiceId: s.practiceId },
-      { runClaudeFn: fakeClassifier("urgent"), transport },
+      { runClaudeFn: fakeClassifier("urgent") },
     );
     expect(r).toMatchObject({ ok: true, classification: "urgent", taskCreated: true });
     expect((await readFollowup(s.ctx, s.followupId))[0].status).toBe("escalated");
@@ -192,10 +193,9 @@ describe("classify-followup-response (TASK-062)", () => {
   it("free-text classified stable → closed, no task, no send", async () => {
     const phone = `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
     const s = await seed({ freeText: "totul e bine, mulțumesc" }, phone);
-    const { sent, transport } = collector();
     const r = await classifyFollowupResponse(
       { followupId: s.followupId, practiceId: s.practiceId },
-      { runClaudeFn: fakeClassifier("stable"), transport },
+      { runClaudeFn: fakeClassifier("stable") },
     );
     expect(r).toEqual({ ok: true, classification: "stable", taskCreated: false });
     expect(await physicianTasks(s.ctx, s.physicianId)).toHaveLength(0);
@@ -205,14 +205,13 @@ describe("classify-followup-response (TASK-062)", () => {
   it("a re-run after classification is a no-op (already_classified)", async () => {
     const phone = `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
     const s = await seed({ choice: "well" }, phone);
-    const { transport } = collector();
     await classifyFollowupResponse(
       { followupId: s.followupId, practiceId: s.practiceId },
-      { runClaudeFn: fakeClassifier("stable"), transport },
+      { runClaudeFn: fakeClassifier("stable") },
     );
     const again = await classifyFollowupResponse(
       { followupId: s.followupId, practiceId: s.practiceId },
-      { runClaudeFn: fakeClassifier("stable"), transport },
+      { runClaudeFn: fakeClassifier("stable") },
     );
     expect(again).toEqual({ ok: false, reason: "already_classified" });
   });

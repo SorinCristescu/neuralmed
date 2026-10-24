@@ -9,7 +9,6 @@ import {
   readClassification,
   type FollowupClass,
 } from "@/lib/ai/prompts/classification";
-import type { OutboundTransport } from "@/features/reception/server/messages";
 import { createSystemTask } from "@/features/tasks/server/tasks";
 import { parseFormSchema } from "@/features/forms/schema";
 import { trackServer } from "@/lib/analytics-server";
@@ -72,9 +71,7 @@ async function classifyFreeText(
 
 export async function classifyFollowupResponse(
   params: { followupId: string; practiceId: string },
-  // transport: never used — kept so the tests pin that a follow-up sends
-  // the patient nothing (#54).
-  deps: { runClaudeFn?: typeof runClaude; transport?: OutboundTransport } = {},
+  deps: { runClaudeFn?: typeof runClaude } = {},
 ): Promise<ClassifyResult> {
   const runClaudeFn = deps.runClaudeFn ?? runClaude;
   const { followupId, practiceId } = params;
