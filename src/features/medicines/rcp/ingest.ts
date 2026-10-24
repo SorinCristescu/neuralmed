@@ -1,7 +1,7 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 
 import { db1 } from "@/lib/db/tier1/client";
-import { medicineRcp, medicines } from "@/lib/db/tier1/schema";
+import { medicineRcp } from "@/lib/db/tier1/schema";
 
 import { sha256Hex } from "../sync/fingerprint";
 import { sliceSection45 } from "./slice";
