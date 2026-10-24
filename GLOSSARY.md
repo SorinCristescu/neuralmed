@@ -1,6 +1,6 @@
 # NeuralMed
 
-Platformă pentru cabinetele medicale private din România: programări, recepție AI (telefon și WhatsApp), fișa pacientului, formulare și asistentul medicului.
+Platformă pentru cabinetele medicale private din România: programări, recepție AI la telefon, fișa pacientului, formulare, portalul pacientului și asistentul medicului. Cu pacienții comunică doar prin portal și email.
 
 ## Cabinet și oameni
 
@@ -20,7 +20,7 @@ Membrul care se ocupă de programări și de primirea pacienților, fără acces
 _Avoid_: recepționer, secretariat
 
 **Recepția AI**:
-Agentul care răspunde pacienților la telefon și pe WhatsApp în numele Cabinetului. Nu e un Membru.
+Agentul care răspunde pacienților la telefon în numele Cabinetului. Nu e un Membru.
 _Avoid_: robot, bot
 
 ## Pacient
@@ -46,7 +46,7 @@ Adultul care răspunde pentru un Pacient minor (sau care are grijă de un Pacien
 _Avoid_: tutore (ca termen general), părinte, însoțitor
 
 **Câmpuri minime**:
-Prenumele, numele și telefonul: singurele cerute ca să existe un Pacient, oricare ar fi intrarea.
+Prenumele, numele, telefonul și emailul (al Pacientului sau al Aparținătorului): singurele cerute ca să existe un Pacient, oricare ar fi intrarea. Singura excepție e un Pacient marcat „Fără email”, care nu are cont și nu primește nimic automat.
 
 **Potrivirea pacientului**:
 Decizia că o persoană care intră acum (la telefon, în calendar, la ușă) este un Pacient pe care Cabinetul îl are deja.
@@ -66,8 +66,24 @@ _Avoid_: merge, combinare, deduplicare
 **Fișa principală**:
 Pacientul care rămâne după Unirea fișelor; celălalt dispare, iar tot ce avea trece la el.
 
+**Portalul pacientului**:
+Locul din NeuralMed unde Pacientul își vede și își gestionează Programările, formularele, Fișa și Mesajele cu Cabinetul. Orice comunicare cu Pacientul pleacă de aici; emailul doar o anunță.
+_Avoid_: aplicația pacientului, dosarul meu
+
+**Mesaj**:
+Un text scris liber între Pacient și Recepția Cabinetului, în Portalul pacientului, pentru chestiuni administrative. Nu e un canal pentru întrebări sau date clinice.
+_Avoid_: chat, conversație WhatsApp
+
+**Cont de pacient**:
+Contul unei persoane în Portalul pacientului. O persoană are un singur Cont de pacient, legat de toți Pacienții care o reprezintă și de cei pentru care e Aparținător, în orice Cabinet. Îl creează Cabinetul la înregistrarea Pacientului sau persoana însăși.
+_Avoid_: pacient global, utilizator, cont de portal
+
+**Persoană în grijă**:
+Un Pacient legat de un Cont de pacient prin Aparținătorul lui, nu prin el însuși.
+_Avoid_: dependent, membru de familie
+
 **Legarea contului**:
-Asocierea contului din portal al unei persoane cu Pacientul care o reprezintă într-un Cabinet.
+Asocierea unui Cont de pacient cu un Pacient dintr-un Cabinet, după emailul verificat al contului. Legarea nu mută date între Cabinete.
 _Avoid_: binding, asociere
 
 ## Programare
@@ -77,7 +93,7 @@ O oră rezervată unui Pacient la un Medic.
 _Avoid_: rezervare, consultație
 
 **Canal** (al Programării):
-Pe unde a venit Programarea: telefon (Recepția AI), WhatsApp, personal (Membru), portal, direct.
+Pe unde a venit Programarea: telefon (Recepția AI), personal (Membru), portal, direct.
 
 **Venit direct**:
 Un Pacient care vine la Cabinet fără Programare și primește pe loc o Programare cu Canalul „direct”.

@@ -1,5 +1,7 @@
 # Plan general NeuralMed — loturile 1, 2, 3 (oct. 2026)
 
+> **Înlocuit pe 24 oct. 2026 de `docs/plans/plan-unic.md`**, după decizia de a renunța la WhatsApp (ADR 0002). Păstrat doar ca istoric.
+
 ## Ruta de lucru (aleasă de utilizator: setup + wayfinder)
 1. **Utilizatorul rulează `/setup-matt-pocock-skills`**, o singură dată. Fluxul propus: GitHub Issues în `SorinCristescu/neuralmed`, etichetele implicite de triaj, `GLOSSARY.md` și `docs/adr/` la rădăcină. Skill-ul se invocă doar manual, nu de către model.
 2. **Utilizatorul rulează `/wayfinder` într-o sesiune nouă**, cu destinația „planul pe loturile 1–3, cu toate deciziile închise”.
