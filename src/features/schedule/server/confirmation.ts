@@ -34,75 +34,118 @@ import { isDemo } from "@/lib/demo/mode";
 // the jurnalul emailurilor. Never throws: a failed confirmation must not undo
 // a booking. Returns true only when Resend accepted the message.
 
+/** A Programare and its recipient, as every e-mail about it needs them. */
+export type AppointmentEmailContext = {
+  practiceId: string;
+  startsAt: Date;
+  physicianName: string;
+  visitTypeName: string;
+  practiceName: string;
+  address: string | null;
+  practicePhone: string | null;
+  /** The e-mail on the Fișa (for a minor, the address the Aparținător gave). */
+  to: string;
+  /** Who the e-mail greets: the patient, or a minor's Aparținător. */
+  patientName: string | null;
+  /** A minor: the child's first name. */
+  forChild: string | null;
+};
+
+/**
+ * Loads a Programare for an e-mail to its Pacient, or null when none may
+ * leave: the reception test cabinet, or no e-mail on the Fișa. The Canal
+ * («direct») and the demo are the caller's to check, before any read.
+ * Shared by the confirmation (#69) and the move and cancellation e-mails (#70).
+ */
+export async function loadAppointmentEmailContext(input: {
+  practiceId: string;
+  appointmentId: string;
+}): Promise<AppointmentEmailContext | null> {
+  const [row] = await db1
+    .select({
+      startsAt: appointments.startsAt,
+      patientRef: appointments.patientRef,
+      physicianName: members.displayName,
+      visitTypeName: visitTypes.name,
+      practiceName: practices.name,
+      settings: practices.settings,
+      addressLine: practices.addressLine,
+      city: practices.city,
+      county: practices.county,
+      contactPhone: practices.contactPhone,
+    })
+    .from(appointments)
+    .innerJoin(practices, eq(practices.id, appointments.practiceId))
+    .innerJoin(members, eq(members.id, appointments.physicianId))
+    .innerJoin(visitTypes, eq(visitTypes.id, appointments.visitTypeId))
+    .where(and(eq(appointments.id, input.appointmentId), eq(appointments.practiceId, input.practiceId)))
+    .limit(1);
+  if (!row || isReceptionTestSettings(row.settings)) return null;
+
+  const [patient] = (await runWithAuditedSystemContext(
+    input.practiceId,
+    { action: "patient.read", resourceTable: "tier2.patients", patientId: row.patientRef },
+    (tx) =>
+      tx.execute(sql`
+        select email, first_name, full_name, date_of_birth::text as date_of_birth, legal_guardian
+        from tier2.patients where id = ${row.patientRef}
+      `),
+  )) as unknown as {
+    email: string | null;
+    first_name: string | null;
+    full_name: string;
+    date_of_birth: string | null;
+    legal_guardian: { name: string | null } | null;
+  }[];
+  const to = patient?.email?.trim();
+  if (!to) return null;
+
+  // A minor (spec #1, D10): the e-mail greets the Aparținător and names the child.
+  const subject = messageSubject({
+    firstName: patient.first_name,
+    fullName: patient.full_name,
+    dateOfBirth: patient.date_of_birth,
+    guardian: patient.legal_guardian,
+  });
+  return {
+    practiceId: input.practiceId,
+    startsAt: row.startsAt,
+    physicianName: row.physicianName,
+    visitTypeName: row.visitTypeName,
+    practiceName: row.practiceName,
+    address: [row.addressLine, row.city, row.county].filter(Boolean).join(", ") || null,
+    practicePhone: row.contactPhone,
+    to,
+    patientName: subject ? subject.guardianName : patient.full_name,
+    forChild: subject?.child ?? null,
+  };
+}
+
 export async function sendAppointmentConfirmation(
   input: { practiceId: string; appointmentId: string; channel: AppointmentChannel },
   email: PatientEmailSender = sendPatientEmail,
 ): Promise<boolean> {
   if (input.channel === "direct" || isDemo()) return false;
   try {
-    const [row] = await db1
-      .select({
-        startsAt: appointments.startsAt,
-        patientRef: appointments.patientRef,
-        physicianName: members.displayName,
-        visitTypeName: visitTypes.name,
-        practiceName: practices.name,
-        settings: practices.settings,
-        addressLine: practices.addressLine,
-        city: practices.city,
-        county: practices.county,
-        contactPhone: practices.contactPhone,
-      })
-      .from(appointments)
-      .innerJoin(practices, eq(practices.id, appointments.practiceId))
-      .innerJoin(members, eq(members.id, appointments.physicianId))
-      .innerJoin(visitTypes, eq(visitTypes.id, appointments.visitTypeId))
-      .where(and(eq(appointments.id, input.appointmentId), eq(appointments.practiceId, input.practiceId)))
-      .limit(1);
-    if (!row || isReceptionTestSettings(row.settings)) return false;
-
-    const [patient] = (await runWithAuditedSystemContext(
-      input.practiceId,
-      { action: "patient.read", resourceTable: "tier2.patients", patientId: row.patientRef },
-      (tx) =>
-        tx.execute(sql`
-          select email, first_name, full_name, date_of_birth::text as date_of_birth, legal_guardian
-          from tier2.patients where id = ${row.patientRef}
-        `),
-    )) as unknown as {
-      email: string | null;
-      first_name: string | null;
-      full_name: string;
-      date_of_birth: string | null;
-      legal_guardian: { name: string | null } | null;
-    }[];
-    const to = patient?.email?.trim();
-    if (!to) return false;
-
-    // A minor (spec #1, D10): the e-mail greets the Aparținător and names the child.
-    const subject = messageSubject({
-      firstName: patient.first_name,
-      fullName: patient.full_name,
-      dateOfBirth: patient.date_of_birth,
-      guardian: patient.legal_guardian,
-    });
+    const a = await loadAppointmentEmailContext(input);
+    if (!a) return false;
     const pageUrl = await appointmentPageUrl(input.practiceId, input.appointmentId);
     const message = appointmentConfirmationEmail({
-      practiceName: row.practiceName,
-      patientName: subject ? subject.guardianName : patient.full_name,
-      forChild: subject?.child ?? null,
-      startsAt: row.startsAt,
-      physicianName: row.physicianName,
-      visitTypeName: row.visitTypeName,
-      address: [row.addressLine, row.city, row.county].filter(Boolean).join(", ") || null,
-      practicePhone: row.contactPhone,
+      practiceName: a.practiceName,
+      patientName: a.patientName,
+      forChild: a.forChild,
+      startsAt: a.startsAt,
+      physicianName: a.physicianName,
+      visitTypeName: a.visitTypeName,
+      address: a.address,
+      practicePhone: a.practicePhone,
       pageUrl,
       assetBase: process.env.APP_URL,
     });
     return await email({
       kind: "appointment_confirmation",
       practiceId: input.practiceId,
-      to,
+      to: a.to,
       subject: message.subject,
       text: message.text,
       html: message.html,

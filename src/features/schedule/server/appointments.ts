@@ -8,6 +8,7 @@ import { assignForAppointment } from "@/features/onboarding/server/assign";
 import { moveFormsDue, revokeFormsForCancelled } from "@/features/onboarding/server/appointment-forms";
 import { listSlots, type Slot } from "@/features/schedule/server/slots";
 import { sendAppointmentConfirmation } from "@/features/schedule/server/confirmation";
+import { sendAppointmentCancelled, sendAppointmentMoved } from "@/features/schedule/server/appointment-change";
 import type { PatientEmailSender } from "@/features/notifications/server/patient-email";
 import { sameFullName, type MatchReason } from "@/features/patients/match";
 import {
@@ -92,7 +93,7 @@ export type BookingResult =
   | { ok: true; appointmentId: string; patientId: string; notice?: string; confirmationEmailed?: boolean }
   | ScheduleFailure;
 
-/** What the funnel sends through; tests pass a mailbox that collects. */
+/** What the funnel (booking, move, cancellation) sends through; tests pass a mailbox that collects. */
 export type BookingDeps = { email?: PatientEmailSender };
 
 export function failure(
@@ -642,6 +643,7 @@ export async function bookAppointmentForContext(
 export async function rescheduleAppointmentForContext(
   ctx: PracticeContext,
   params: { appointmentId: string; startsAt: Date | string; physicianId?: string },
+  deps: BookingDeps = {},
 ): Promise<{ ok: true } | ScheduleFailure> {
   const startsAt = new Date(params.startsAt);
   if (Number.isNaN(startsAt.getTime())) {
@@ -656,6 +658,7 @@ export async function rescheduleAppointmentForContext(
       physicianId: appointments.physicianId,
       startsAt: appointments.startsAt,
       endsAt: appointments.endsAt,
+      channel: appointments.channel,
     })
     .from(appointments)
     .where(
@@ -725,6 +728,22 @@ export async function rescheduleAppointmentForContext(
         ),
       );
     await moveFormsDue(ctx.practiceId, params.appointmentId, startsAt);
+    // The move e-mail (ticket #70): the new time and the old one, whoever
+    // moved it — only when the time changed; a change of Medic at the same
+    // time sends none. Never for Venit direct, the demo or the reception test
+    // cabinet (appointment-change.ts); it never throws, and a failed send
+    // leaves the move as it is.
+    if (timeChanged) {
+      await sendAppointmentMoved(
+        {
+          practiceId: ctx.practiceId,
+          appointmentId: params.appointmentId,
+          channel: appt.channel as AppointmentChannel,
+          previousStartsAt: new Date(appt.startsAt),
+        },
+        deps.email,
+      );
+    }
     return { ok: true };
   } catch (err) {
     if (isDoubleBooking(err)) {
@@ -745,9 +764,10 @@ export async function rescheduleAppointmentForContext(
 export async function cancelAppointmentForContext(
   ctx: PracticeContext,
   params: { appointmentId: string },
+  deps: BookingDeps = {},
 ): Promise<{ ok: true } | ScheduleFailure> {
   const [appt] = await db1
-    .select({ status: appointments.status })
+    .select({ status: appointments.status, channel: appointments.channel })
     .from(appointments)
     .where(
       and(
@@ -771,6 +791,15 @@ export async function cancelAppointmentForContext(
     );
   // Its form link stops: no invitation for an appointment that will not happen.
   await revokeFormsForCancelled(ctx.practiceId, params.appointmentId);
+  // The cancellation e-mail (ticket #70), whoever cancelled it: once (not
+  // for an already cancelled one). The same exceptions as the confirmation
+  // (appointment-change.ts); never throws.
+  if (appt.status !== "cancelled") {
+    await sendAppointmentCancelled(
+      { practiceId: ctx.practiceId, appointmentId: params.appointmentId, channel: appt.channel as AppointmentChannel },
+      deps.email,
+    );
+  }
   return { ok: true };
 }
 

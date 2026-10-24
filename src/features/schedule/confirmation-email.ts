@@ -29,9 +29,35 @@ export type AppointmentConfirmationInput = {
 
 export type AppointmentConfirmationEmail = { subject: string; preheader: string; text: string; html: string };
 
-const day = (d: Date) => formatAppTime(d, "EEEE, d MMMM yyyy");
-const dayShort = (d: Date) => formatAppTime(d, "EEEE, d MMMM");
-const time = (d: Date) => formatAppTime(d, "HH:mm");
+// Shared with the move and cancellation e-mails (change-email.ts).
+export const day = (d: Date) => formatAppTime(d, "EEEE, d MMMM yyyy");
+export const dayShort = (d: Date) => formatAppTime(d, "EEEE, d MMMM");
+export const time = (d: Date) => formatAppTime(d, "HH:mm");
+
+/** Why this inbox: a minor's appointment reaches the Aparținător. */
+export function whyYou(practice: string, child: string | null): string {
+  return child
+    ? `Primiți acest e-mail ca aparținător al lui ${child}, care are o programare la ${practice}.`
+    : `Primiți acest e-mail pentru că aveți o programare la ${practice}.`;
+}
+
+/** The cabinet's phone as a tel: link; null when it has none. */
+export function phoneLinkHtml(phone: string | null): string | null {
+  const e = escapeHtml;
+  return phone
+    ? `<a href="tel:${e(phone.replace(/[^\d+]/g, ""))}" style="color:${C.primary};text-decoration:underline;white-space:nowrap;">${e(phone)}</a>`
+    : null;
+}
+
+/** «Cu stimă, Cabinet X»: the cabinet signs, escaped. */
+export function practiceSignatureRow(practice: string): string {
+  return `
+        <tr>
+          <td style="${PAD}padding-top:32px;padding-bottom:32px;">
+            <p style="${BODY}margin:0;">Cu stimă,<br><span style="${SANS}font-weight:600;color:${C.foreground};">${escapeHtml(practice)}</span></p>
+          </td>
+        </tr>`;
+}
 
 export function appointmentConfirmationEmail(input: AppointmentConfirmationInput): AppointmentConfirmationEmail {
   const practice = input.practiceName.trim();
@@ -63,11 +89,6 @@ export function appointmentConfirmationEmail(input: AppointmentConfirmationInput
       ? `Nu mai puteți ajunge? Sunați la cabinet, la ${phoneHtml}, ca să mutați sau să anulați programarea. ${AUTO}`
       : `Nu mai puteți ajunge? Vă rugăm să anunțați cabinetul, ca să mutați sau să anulați programarea. ${AUTO}`;
   };
-  // Why this inbox: a minor's appointment reaches the Aparținător.
-  const whyYou = (p: string, c: string | null) =>
-    c
-      ? `Primiți acest e-mail ca aparținător al lui ${c}, care are o programare la ${p}.`
-      : `Primiți acest e-mail pentru că aveți o programare la ${p}.`;
 
   const text = [
     name ? `Bună ziua, ${name},` : "Bună ziua,",
@@ -86,19 +107,12 @@ export function appointmentConfirmationEmail(input: AppointmentConfirmationInput
   ].join("\n");
 
   const e = escapeHtml;
-  const phoneHtml = phone
-    ? `<a href="tel:${e(phone.replace(/[^\d+]/g, ""))}" style="color:${C.primary};text-decoration:underline;white-space:nowrap;">${e(phone)}</a>`
-    : null;
+  const phoneHtml = phoneLinkHtml(phone);
   const rows = `${introRow({ eyebrow: "Programare confirmată", title: name ? `Bună ziua, ${e(name)}` : "Bună ziua", intro: e(intro) })}${detailsRow({
     heading: "Programarea",
     rows: details.map(([label, value]) => [label, e(value)]),
     top: 0,
-  })}${pageUrl ? actionRow({ href: e(pageUrl), label: ACTION, top: 24 }) : ""}${noteRow(changeLine(phoneHtml, "butonul"))}
-        <tr>
-          <td style="${PAD}padding-top:32px;padding-bottom:32px;">
-            <p style="${BODY}margin:0;">Cu stimă,<br><span style="${SANS}font-weight:600;color:${C.foreground};">${e(practice)}</span></p>
-          </td>
-        </tr>`;
+  })}${pageUrl ? actionRow({ href: e(pageUrl), label: ACTION, top: 24 }) : ""}${noteRow(changeLine(phoneHtml, "butonul"))}${practiceSignatureRow(practice)}`;
 
   const html = brandedEmail({
     title: `Programare confirmată · ${e(practice)}`,
