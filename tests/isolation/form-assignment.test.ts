@@ -1165,7 +1165,8 @@ describe("W9 — form assignment", () => {
       { action: "invitation.write", resourceTable: "tier2.patient_invitation", resourceId: invitationId! },
       (tx) =>
         tx.execute(sql`
-          update tier2.patient_invitation set phone = null, email = null where id = ${invitationId}
+          -- Like a QR-only invitation (form-qr.ts): no address, no channel.
+          update tier2.patient_invitation set phone = null, email = null, channels = '{}' where id = ${invitationId}
         `),
     );
     for (let i = 0; i < 3; i++) {
