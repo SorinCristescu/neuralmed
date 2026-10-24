@@ -82,6 +82,10 @@ _Avoid_: pacient global, utilizator, cont de portal
 Un Pacient legat de un Cont de pacient prin Aparținătorul lui, nu prin el însuși.
 _Avoid_: dependent, membru de familie
 
+**Notă de la medic**:
+Un text pe care Medicul îl scrie sau îl aprobă pentru Pacient și care apare în Fișa din Portalul pacientului. Poate conține Date clinice; nu e un Mesaj.
+_Avoid_: mesaj de follow-up, mesaj WhatsApp
+
 **Legarea contului**:
 Asocierea unui Cont de pacient cu un Pacient dintr-un Cabinet, după emailul verificat al contului. Legarea nu mută date între Cabinete.
 _Avoid_: binding, asociere
