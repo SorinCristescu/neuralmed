@@ -6,7 +6,7 @@ import { dispatchSettingsFrom } from "@/features/onboarding/dispatch-settings";
 
 import { sql } from "drizzle-orm";
 
-import { sendFormsEmailViaResend, sendViaResend } from "@/features/notifications/server/email";
+import { sendPatientEmail, type PatientEmailSender } from "@/features/notifications/server/patient-email";
 import { DEMO_MAIL_DAILY_CAP, DEMO_RESERVED_DOMAINS_SQL } from "@/lib/demo/mail";
 import { isDemo } from "@/lib/demo/mode";
 import { mintAccessKey, revokeAccessKey } from "@/features/onboarding/server/access-keys";
@@ -166,11 +166,11 @@ export async function sendInvitation(input: {
   /** Injectable for tests; defaults to the real transports. */
   transports?: {
     whatsapp?: typeof sendPracticeWhatsApp;
-    email?: typeof sendViaResend;
+    email?: PatientEmailSender;
   };
 }): Promise<DispatchOutcome> {
   const whatsapp = input.transports?.whatsapp ?? sendPracticeWhatsApp;
-  const email = input.transports?.email ?? sendFormsEmailViaResend;
+  const email = input.transports?.email ?? sendPatientEmail;
 
   const [row] = await runWithAuditedSystemContext(
     input.practiceId,
@@ -356,7 +356,7 @@ async function sendFormsEmail(input: {
   url: string;
   expiresAt: Date;
   variant: "invitation" | "reminder";
-  email: typeof sendViaResend;
+  email: PatientEmailSender;
 }): Promise<boolean> {
   try {
     if (isDemo() && !(await demoMailQuotaLeft(input.practiceId))) {
@@ -380,6 +380,8 @@ async function sendFormsEmail(input: {
     });
     const qr = await QRCode.toBuffer(input.url, { type: "png", margin: 1, width: 272, errorCorrectionLevel: "M" });
     return await input.email({
+      kind: input.variant === "invitation" ? "form_invitation" : "form_reminder",
+      practiceId: input.practiceId,
       to: input.to,
       subject: message.subject,
       text: message.text,
@@ -405,7 +407,7 @@ async function sendFormsEmail(input: {
 export async function sendFormsReminderEmail(
   practiceId: string,
   appointmentId: string,
-  deps: { email?: typeof sendViaResend } = {},
+  deps: { email?: PatientEmailSender } = {},
 ): Promise<boolean> {
   const rows = await runWithAuditedSystemContext(
     practiceId,
@@ -456,7 +458,7 @@ export async function sendFormsReminderEmail(
     url: invitationUrl(minted.key),
     expiresAt: new Date(row.expires_at),
     variant: "reminder",
-    email: deps.email ?? sendFormsEmailViaResend,
+    email: deps.email ?? sendPatientEmail,
   });
 }
 

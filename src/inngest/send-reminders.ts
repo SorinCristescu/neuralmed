@@ -10,7 +10,7 @@ import {
   pendingInvitationUrl,
   sendFormsReminderEmail,
 } from "@/features/onboarding/server/dispatch";
-import type { sendViaResend } from "@/features/notifications/server/email";
+import type { PatientEmailSender } from "@/features/notifications/server/patient-email";
 import { toE164 } from "@/lib/phone";
 import { formatAppTime } from "@/lib/datetime";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
@@ -132,7 +132,7 @@ async function patientPhone(
 }
 
 export async function sendDueReminders(
-  opts: { now?: Date; transport?: OutboundTransport; email?: typeof sendViaResend } = {},
+  opts: { now?: Date; transport?: OutboundTransport; email?: PatientEmailSender } = {},
 ): Promise<{ t24: number; t2: number }> {
   const nowIso = (opts.now ?? new Date()).toISOString();
   const sent = { t24: 0, t2: 0 };

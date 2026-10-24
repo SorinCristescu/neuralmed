@@ -1,7 +1,6 @@
 import "server-only";
 
-import { demoMailAddressAllowed, demoSubject } from "@/lib/demo/mail";
-import { RESEND_SEND_URL, demoMailFetch, isDemo } from "@/lib/demo/mode";
+import { RESEND_SEND_URL, isDemo } from "@/lib/demo/mode";
 
 import { eq } from "drizzle-orm";
 
@@ -29,35 +28,34 @@ export type EmailSender = (input: {
 
 export const sendViaResend: EmailSender = async (input) => {
   // Demo deployment: never e-mail anyone (docs/plans/cabinet-demo.md). The
-  // one exception, the forms e-mail, has its own sender below.
+  // one exception, e-mail to a Pacient, has its own sender (patient-email.ts).
   if (isDemo()) return true;
-  return postToResend(input, fetch);
+  return (await postToResend(input, { post: fetch, apiKey: process.env.RESEND_API_KEY })).ok;
 };
+
+/** How Resend's send endpoint is reached; tests and the demo pass their own. */
+export type ResendPost = (url: string, init: RequestInit) => Promise<Response>;
+
+/** What one POST to Resend came to: its message id, or why it did not leave. */
+export type ResendResult =
+  | { ok: true; id: string | null }
+  | { ok: false; error: "no_key" | `http_${number}` };
 
 /**
- * The patient forms e-mail (plan Pas 7). Outside the demo, the ordinary
- * sender. On the demo it really sends, to a real-looking address only, with
- * the subject marked; the per-cabinet daily cap is the caller's (dispatch.ts).
+ * One message to Resend's send endpoint. A network error throws; every other
+ * outcome is in the result. The status only, never the body or the recipient,
+ * reaches the log.
  */
-export const sendFormsEmailViaResend: EmailSender = async (input) => {
-  if (!isDemo()) return sendViaResend(input);
-  if (!demoMailAddressAllowed(input.to)) return false;
-  return postToResend({ ...input, subject: demoSubject(input.subject) }, (url, init) =>
-    demoMailFetch(String(url), init ?? {}),
-  );
-};
-
-async function postToResend(
+export async function postToResend(
   input: Parameters<EmailSender>[0],
-  doFetch: (url: string, init: RequestInit) => Promise<Response>,
-): Promise<boolean> {
-  const key = process.env.RESEND_API_KEY;
+  opts: { post: ResendPost; apiKey: string | undefined },
+): Promise<ResendResult> {
   const from = input.from ?? process.env.RESEND_FROM ?? "NeuralMed <office@neuralmed.io>";
-  if (!key) return false;
-  const res = await doFetch(RESEND_SEND_URL, {
+  if (!opts.apiKey) return { ok: false, error: "no_key" };
+  const res = await opts.post(RESEND_SEND_URL, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${key}`,
+      Authorization: `Bearer ${opts.apiKey}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
@@ -81,11 +79,11 @@ async function postToResend(
     }),
   });
   if (!res.ok) {
-    // Status only — no body echo, no recipient in the error.
     console.error(`[email] send failed: HTTP ${res.status}`);
-    return false;
+    return { ok: false, error: `http_${res.status}` };
   }
-  return true;
+  const body = (await res.json().catch(() => null)) as { id?: unknown } | null;
+  return { ok: true, id: typeof body?.id === "string" ? body.id : null };
 }
 
 export async function sendPracticeAdminEmail(

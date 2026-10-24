@@ -7,7 +7,7 @@ import {
   reminderBody,
 } from "@/features/reception/server/messages";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
-import { sendViaResend } from "@/features/notifications/server/email";
+import { sendPatientEmail } from "@/features/notifications/server/patient-email";
 import {
   validateTwilioSignature,
   webhookUrlFromRequest,
@@ -109,13 +109,15 @@ export async function POST(request: NextRequest) {
     const details = await appointmentDetails(practiceId, appointmentId);
     const email = details ? await patientEmail(practiceId, appointmentId) : null;
     if (details && email) {
-      const delivered = await sendViaResend({
+      const delivered = await sendPatientEmail({
+        kind: "appointment_reminder",
+        practiceId,
         to: email,
         subject: `Programarea ${whose(details.forChild)} — ${details.practiceName}`,
         text: reminderBody(kind === "reminder_t24" ? "t24" : "t2", details),
       });
       console.log(
-        `[status] reminder ${kind} for appointment ${appointmentId}: WhatsApp ${status}, email fallback ${delivered ? "sent" : "skipped"}`,
+        `[status] reminder ${kind} for appointment ${appointmentId}: WhatsApp ${status}, email fallback ${delivered ? "sent" : "not sent"}`,
       );
     } else {
       console.warn(

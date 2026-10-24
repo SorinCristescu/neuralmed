@@ -63,7 +63,7 @@ describe("demo fetch guard", () => {
   });
 });
 
-describe("demo forms e-mail path (plan Pas 7)", () => {
+describe("demo patient e-mail path (plan Pas 7)", () => {
   it("reaches Resend's send endpoint and nothing else", async () => {
     const { demoMailFetch } = await import("@/lib/demo/mode");
     expect(() => demoMailFetch("https://api.twilio.com/2010-04-01/Messages.json", {})).toThrow();
@@ -81,25 +81,8 @@ describe("demo forms e-mail path (plan Pas 7)", () => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   }, 60_000);
-
-  it("the forms sender skips seed addresses and marks the subject", async () => {
-    // Fresh modules: an earlier test installed the guard and kept real fetch.
-    vi.resetModules();
-    vi.stubEnv("DEMO_MODE", "1");
-    vi.stubEnv("RESEND_API_KEY", "re_test");
-    const spy = vi.fn(async () => new Response("{}", { status: 200 }));
-    vi.stubGlobal("fetch", spy);
-    const { sendFormsEmailViaResend } = await import("@/features/notifications/server/email");
-    expect(await sendFormsEmailViaResend({ to: "ion@example.com", subject: "Cabinet: formulare", text: "y" })).toBe(false);
-    expect(spy).not.toHaveBeenCalled();
-    expect(await sendFormsEmailViaResend({ to: "prospect@gmail.com", subject: "Cabinet: formulare", text: "y" })).toBe(true);
-    expect(spy).toHaveBeenCalledTimes(1);
-    const [url, init] = spy.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("https://api.resend.com/emails");
-    expect(JSON.parse(String(init.body)).subject).toBe("[Demo] Cabinet: formulare");
-    vi.unstubAllGlobals();
-    vi.unstubAllEnvs();
-  }, 60_000);
+  // The patient sender's demo rule (seed addresses skipped, [Demo] subject)
+  // is tested with its log, in tests/isolation/patient-email-log.test.ts.
 });
 
 describe("demo database guard", () => {
