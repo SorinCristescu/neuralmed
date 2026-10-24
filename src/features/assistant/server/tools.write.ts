@@ -4,6 +4,7 @@ import { and, eq, gte, inArray } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 
 import { findOwnPatient } from "@/features/assistant/server/tools.read";
+import { PATIENT_MESSAGE_IN_PORTAL_RO } from "@/features/portal/comesInPortal";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
@@ -38,14 +39,7 @@ export type Proposal =
       patientName: string;
       summary: string;
     }
-  | {
-      kind: "followup_message";
-      patientRef: string;
-      patientName: string;
-      patientPhone: string;
-      body: string;
-      summary: string;
-    };
+;
 
 export type ProposeResult =
   | { ok: true; proposal: Proposal }
@@ -225,31 +219,12 @@ export async function proposeCancellation(
   };
 }
 
-export async function proposeFollowupMessage(
-  ctx: PracticeContext,
-  input: { patientName: string; message: string },
-): Promise<ProposeResult> {
-  const body = input.message.trim();
-  if (!body || body.length > 1000) {
-    return { ok: false, reason: "Mesajul este gol sau prea lung." };
-  }
-  const patient = await resolveOnePatient(ctx, input.patientName);
-  if ("error" in patient) return { ok: false, reason: patient.error };
-  const phone = await patientPhone(ctx, patient.id);
-  if (!phone) {
-    return { ok: false, reason: "Pacientul nu are un număr de telefon în fișă." };
-  }
-  return {
-    ok: true,
-    proposal: {
-      kind: "followup_message",
-      patientRef: patient.id,
-      patientName: patient.fullName,
-      patientPhone: phone,
-      body,
-      summary: `Mesaj către ${patient.fullName}: „${body.slice(0, 80)}${body.length > 80 ? "…" : ""}"`,
-    },
-  };
+/**
+ * A message to a patient: there is no WhatsApp any more (ADR-0002), so nothing
+ * is proposed. The model relays that messages come with the patient portal.
+ */
+export async function proposeFollowupMessage(): Promise<ProposeResult> {
+  return { ok: false, reason: PATIENT_MESSAGE_IN_PORTAL_RO };
 }
 
 export async function executeWriteTool(
@@ -265,7 +240,7 @@ export async function executeWriteTool(
     case "proposeCancellation":
       return proposeCancellation(ctx, input as Parameters<typeof proposeCancellation>[1]);
     case "proposeFollowupMessage":
-      return proposeFollowupMessage(ctx, input as Parameters<typeof proposeFollowupMessage>[1]);
+      return proposeFollowupMessage();
     default:
       throw new Error(`unknown write tool: ${name}`);
   }

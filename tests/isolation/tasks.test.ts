@@ -4,7 +4,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it } from "vitest";
 
 import { runReceptionAgent } from "@/features/reception/server/agent";
-import { recordInboundWhatsAppMessage } from "@/features/reception/server/conversation";
+import { recordInboundMessage } from "@/features/reception/server/conversation";
 import {
   createSystemTask,
   listOpenTasksForContext,
@@ -72,7 +72,8 @@ async function seedPractice() {
   };
 }
 
-const sid = () => `SM${randomUUID().replace(/-/g, "")}`;
+let seq = 0;
+const sid = () => `CA${randomUUID().replace(/-/g, "")}#${++seq}`;
 const phone = () =>
   `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
 
@@ -80,7 +81,7 @@ describe("tier2.tasks (TASK-053)", () => {
   it("agent handoff creates an assistant-visible task with conversation context", async () => {
     const clinic = await seedPractice();
     const patientPhone = phone();
-    const recorded = await recordInboundWhatsAppMessage({
+    const recorded = await recordInboundMessage({
       practiceId: clinic.practiceId,
       patientPhone,
       body: "buna ziua",
@@ -97,7 +98,7 @@ describe("tier2.tasks (TASK-053)", () => {
       { runClaudeFn: never },
     );
     expect(greeting).toContain("asistentul virtual");
-    await recordInboundWhatsAppMessage({
+    await recordInboundMessage({
       practiceId: clinic.practiceId,
       patientPhone,
       body: "vreau sa vorbesc cu cineva",

@@ -14,7 +14,6 @@ import {
   type ProxyDetails,
   type ConversationMessage,
 } from "@/features/reception/server/conversation";
-import { sendBookingConfirmation } from "@/features/reception/server/messages";
 import { stampSessionOutcome } from "@/features/reception/server/sessionLog";
 import {
   bookingSummary,
@@ -23,6 +22,7 @@ import {
   formatWhen,
   rescheduleSummary,
   stageAction,
+  type CommitResult,
 } from "@/features/reception/server/staging";
 import { classifyReconfirmReply } from "@/features/reception/server/reconfirm";
 import { createSystemTask } from "@/features/tasks/server/tasks";
@@ -70,10 +70,10 @@ import { replyProblem } from "@/features/reception/replyGuards";
 import { callerOnNumber, isMinorOn } from "@/features/patients/match";
 import type { BookingDependent } from "@/features/schedule/server/appointments";
 import { finishFormStep, openFormStep } from "@/features/reception/server/formStep";
-import { sendsBookingConfirmation } from "@/features/reception/commitOutcome";
 
-// WhatsApp reception agent (TASK-051, FR-016/US-011a): Claude tool-use over
-// the calendar functions, running under the member-less SYSTEM context.
+// Reception agent behind Recepția AI on the phone (TASK-051/074, FR-016):
+// Claude tool-use over the calendar functions, running under the
+// member-less SYSTEM context. There is no chat channel (ADR-0002).
 // Invariants enforced HERE, not in the prompt:
 //   - triage already ran (TASK-050) and a frozen thread never reaches a model;
 //   - the patient's phone comes from the conversation row — `book` takes only
@@ -231,18 +231,17 @@ export const TOOLS: Anthropic.Tool[] = [
   },
 ];
 
-// Voice-only tools (docs/plans/receptie-ai-v2.md §4.7): a message for the
-// cabinet, a live transfer to a person, and hanging up. WhatsApp keeps
-// `handoff` alone.
+// Voice-only tools (docs/plans/receptie-ai-v2.md §4.7): the form step, a
+// message for the cabinet, a live transfer to a person, and hanging up.
 export const VOICE_TOOLS: Anthropic.Tool[] = [
   {
     name: "set_form_delivery",
     description:
-      "DOAR în etapa formularului de pre-consultație (pacient nou, după programare): cum primește pacientul linkul. whatsapp = folosește WhatsApp pe numărul de pe care sună; email = nu folosește WhatsApp și a dat o adresă (citită înapoi și confirmată); in_office = nici WhatsApp, nici email — completează la cabinet și vine cu 15 minute mai devreme. Întoarce în \"say\" fraza de spus.",
+      "DOAR în etapa formularului de pre-consultație (pacient nou, după programare): cum primește pacientul linkul. email = a dat o adresă (citită înapoi și confirmată); in_office = nu are email sau nu vrea să-l dea — completează la cabinet și vine cu 15 minute mai devreme. Întoarce în \"say\" fraza de spus.",
     input_schema: {
       type: "object",
       properties: {
-        channel: { type: "string", enum: ["whatsapp", "email", "in_office"] },
+        channel: { type: "string", enum: ["email", "in_office"] },
         email: { type: "string", description: "Adresa de email, doar pentru channel email." },
       },
       required: ["channel"],
@@ -344,7 +343,6 @@ const takeMessageInput = z.object({
   urgent: z.boolean().optional(),
 });
 const formDeliveryInput = z.discriminatedUnion("channel", [
-  z.object({ channel: z.literal("whatsapp") }),
   z.object({ channel: z.literal("email"), email: z.string().trim().toLowerCase().email().max(200) }),
   z.object({ channel: z.literal("in_office") }),
 ]);
@@ -578,8 +576,8 @@ async function minHoursBeforeFor(practiceId: string): Promise<number> {
   return selfServiceHours(row?.settings);
 }
 
-function tooCloseError(minHours: number, channel: "whatsapp" | "phone_ai") {
-  return { ok: false as const, error: tooCloseMessage(minHours, channel) };
+function tooCloseError(minHours: number) {
+  return { ok: false as const, error: tooCloseMessage(minHours) };
 }
 
 /**
@@ -689,7 +687,6 @@ async function executeTool(
   practiceId: string,
   patientPhone: string,
   sessionId: string | null,
-  channel: "whatsapp" | "phone_ai",
   name: string,
   rawInput: unknown,
   hooks: AgentDeps = {},
@@ -821,7 +818,7 @@ async function executeTool(
       if (!appt) return NOT_YOUR_APPOINTMENT;
       const minHours = await minHoursBeforeFor(practiceId);
       if (appt.startsAt.getTime() - Date.now() < minHours * 3_600_000) {
-        return tooCloseError(minHours, channel);
+        return tooCloseError(minHours);
       }
       return stageAction({
         practiceId,
@@ -849,7 +846,7 @@ async function executeTool(
       if (!appt) return NOT_YOUR_APPOINTMENT;
       const minHours = await minHoursBeforeFor(practiceId);
       if (appt.startsAt.getTime() - Date.now() < minHours * 3_600_000) {
-        return tooCloseError(minHours, channel);
+        return tooCloseError(minHours);
       }
       return stageAction({
         practiceId,
@@ -873,30 +870,15 @@ async function executeTool(
         patientPhone,
         stagedId: input.stagedId,
         patientConfirmed: input.patientConfirmed,
-        channel,
         dependent: dependentFor(state?.proxyDetails, input.stagedId, patientPhone),
         email: hooks.mailbox,
       });
-      if (sendsBookingConfirmation(result) && result.ok && result.appointmentId && !hooks.testMode) {
+      if (isNewBooking(result) && !hooks.testMode) {
         await trackServer("booking_completed", {
           practiceId,
           appointmentId: result.appointmentId,
-          channel: "whatsapp",
+          channel: "phone_ai",
         });
-        // Deterministic confirmation with the intake placeholder (TASK-052)
-        // — best-effort, never unwinds the booking.
-        try {
-          await sendBookingConfirmation({
-            practiceId,
-            appointmentId: result.appointmentId,
-            patientPhone,
-          });
-        } catch (err) {
-          console.error(
-            `[reception] booking confirmation failed for ${result.appointmentId}:`,
-            err instanceof Error ? err.message : err,
-          );
-        }
       }
       // The confirmation e-mail left (ticket #69): the model says so, in the
       // same words as the code-decided path (confirmedReply).
@@ -907,7 +889,7 @@ async function executeTool(
               confirmationEmail: `Confirmarea a plecat pe email: după ce spui că programarea e făcută, spune EXACT: «${CONFIRMATION_EMAILED_RO}»`,
             }
           : result;
-      if (result.ok && result.kind === "booking" && result.appointmentId && channel === "phone_ai" && hooks.conversationId) {
+      if (result.ok && result.kind === "booking" && result.appointmentId && hooks.conversationId) {
         const formLine = await openFormStep(
           { practiceId, conversationId: hooks.conversationId, appointmentId: result.appointmentId },
           hooks,
@@ -1161,7 +1143,6 @@ async function runTurn(
     practiceId: string;
     patientPhone: string;
     sessionId: string | null;
-    channel: "whatsapp" | "phone_ai";
     system: string;
     history: Anthropic.MessageParam[];
     /** A staged action was already waiting when the turn started. */
@@ -1186,7 +1167,7 @@ async function runTurn(
       practiceId: input.practiceId,
       system: input.system,
       messages,
-      tools: input.channel === "phone_ai" ? [...TOOLS, ...VOICE_TOOLS] : TOOLS,
+      tools: [...TOOLS, ...VOICE_TOOLS],
       maxTokens: 1024,
       // The configured reception model replaces the default tier for the
       // first attempt only; the escalation stays on the Sonnet tier.
@@ -1247,7 +1228,7 @@ async function runTurn(
           return { outcome: { kind: "low_confidence", why: problem.guard }, mutated, staged };
         }
       }
-      if (text && input.channel === "phone_ai" && usesInformalAddress(text)) {
+      if (text && usesInformalAddress(text)) {
         // "tu" instead of "dumneavoastră": retry once on the stronger model;
         // if that one slips too, speak it rather than fail the turn.
         emit(hooks, { type: "guard", guard: "informal_address", detail: text });
@@ -1301,7 +1282,6 @@ async function runTurn(
           input.practiceId,
           input.patientPhone,
           input.sessionId ?? null,
-          input.channel,
           call.name,
           call.input,
           hooks,
@@ -1412,7 +1392,6 @@ export async function handleConfirmationReply(input: {
     patientPhone: input.patientPhone,
     stagedId: pending.id,
     patientConfirmed: true,
-    channel: conversation.channel === "voice" ? "phone_ai" : "whatsapp",
     dependent: dependentFor(conversation.state.proxyDetails, pending.id, input.patientPhone),
     email: hooks.mailbox,
   });
@@ -1434,37 +1413,29 @@ export async function handleConfirmationReply(input: {
     return `Îmi pare rău, ${result.error} Reluăm: ce zi și ce oră vă convin?`;
   }
 
-  // The WhatsApp confirmation with the intake link is a BOOKING artefact —
-  // sending it after a cancellation would tell the patient the opposite of
-  // what just happened.
-  if (sendsBookingConfirmation(result) && result.ok && result.appointmentId && !hooks.testMode) {
+  if (isNewBooking(result) && !hooks.testMode) {
     await trackServer("booking_completed", {
       practiceId: input.practiceId,
       appointmentId: result.appointmentId,
-      channel: "whatsapp",
+      channel: "phone_ai",
     });
-    try {
-      await sendBookingConfirmation({
-        practiceId: input.practiceId,
-        appointmentId: result.appointmentId,
-        patientPhone: input.patientPhone,
-      });
-    } catch (err) {
-      console.error(
-        `[reception] booking confirmation failed for ${result.appointmentId}:`,
-        err instanceof Error ? err.message : err,
-      );
-    }
   }
   // A new patient's phone booking goes straight on to the form step.
   const followUp =
-    result.kind === "booking" && result.appointmentId && conversation.channel === "voice"
+    result.kind === "booking" && result.appointmentId
       ? await openFormStep(
           { practiceId: input.practiceId, conversationId: input.conversationId, appointmentId: result.appointmentId },
           hooks,
         )
       : null;
   return confirmedReply(result.summary, { emailed: result.confirmationEmailed === true, followUp });
+}
+
+/** A committed NEW booking (not a move or a cancellation), for analytics. */
+function isNewBooking(
+  result: CommitResult,
+): result is Extract<CommitResult, { ok: true }> & { appointmentId: string } {
+  return result.ok && result.kind === "booking" && result.appointmentId !== null;
 }
 
 /** Said after a booking whose confirmation e-mail left (ticket #69). */
@@ -1559,7 +1530,7 @@ export async function buildAgentSystemPrompt(args: {
   /** Read-back summaries of actions already committed in this call. */
   committed?: string[];
   /** Voice: the new-patient form step is open. */
-  formStep?: { whatsapp: boolean; email: boolean } | null;
+  formStep?: { email: boolean } | null;
   /** Configurare recepție: an edited reception template. */
   template?: string;
 }): Promise<string> {
@@ -1661,7 +1632,7 @@ export async function runReceptionAgent(
     systemExtra: deps.systemExtra,
     pending: conversation.state.pendingStaged ?? null,
     committed: (conversation.state.committed ?? []).map((c) => c.summary),
-    formStep: conversation.channel === "voice" ? (conversation.state.formStep ?? null) : null,
+    formStep: conversation.state.formStep ?? null,
     template: deps.config?.basePrompt,
   });
   const history = toModelMessages(conversation.messages);
@@ -1674,11 +1645,6 @@ export async function runReceptionAgent(
     // Staged actions hang off the reception session, so the audit trail
     // links what was read back to what was committed.
     sessionId: input.sessionId ?? null,
-    // Channel provenance: a voice conversation books as phone_ai, not
-    // whatsapp — the appointment row records where it really came from.
-    channel: (conversation.channel === "voice" ? "phone_ai" : "whatsapp") as
-      | "whatsapp"
-      | "phone_ai",
     system,
     history,
     hasPending: Boolean(conversation.state.pendingStaged),

@@ -9,7 +9,7 @@ import {
 import { handleFormStepReply } from "@/features/reception/server/formStep";
 import {
   appendAgentMessage,
-  recordInboundWhatsAppMessage,
+  recordInboundMessage,
 } from "@/features/reception/server/conversation";
 import { triageMessage, triageSettingsFrom } from "@/features/reception/triage";
 import { createSystemTask } from "@/features/tasks/server/tasks";
@@ -28,9 +28,9 @@ import { renderOpeningLine, resolveReceptionConfig } from "@/features/reception/
 import type { ReceptionConfig } from "@/features/reception/config/schema";
 import { RECEPTION_TRANSFER_FAILED_RO } from "@/lib/ai/prompts/reception";
 
-// Voice agent (TASK-074, FR-020): ONE reception implementation, three
-// channels. Each utterance runs the SAME deterministic triage as WhatsApp
-// (FR-017 — spoken 112 redirect + staff alert, thread frozen), persists into
+// Voice agent (TASK-074, FR-020): Recepția AI on the phone. Each utterance
+// runs the deterministic triage first (FR-017 — spoken 112 redirect + staff
+// alert, thread frozen), persists into
 // the caller's tier2.conversations thread (channel 'voice', sid = CallSid#seq
 // so Twilio-level replays are idempotent), and then runs the SAME reception
 // agent with a spoken-style system addendum. The relay never touches the DB —
@@ -55,7 +55,7 @@ export async function openVoiceCall(
       // What the cabinet calls ITSELF to patients on the phone. practices.name
       // is the internal record name ("Cabinet Dr. House"); greeting_name is the
       // name staff chose for callers to hear. Patient-facing copy uses the
-      // latter wherever it is set — same rule in agent.ts for WhatsApp.
+      // latter wherever it is set — same rule in agent.ts.
       greetingName: cabinetTelephony.greetingName,
       // The relay has no DB access, so the cabinet's reception voice can
       // only reach TTS by riding along with the opening line.
@@ -148,8 +148,7 @@ export async function handleVoiceUtterance(
   if (!practice) return { reply: null, urgent: false };
 
   // Deterministic triage on EVERY utterance (FR-017), per-practice keyword
-  // extensions + confirmed removals included — identical to the WhatsApp
-  // webhook (TASK-083).
+  // extensions + confirmed removals included (TASK-083).
   const triageSettings = triageSettingsFrom(practice.settings);
   const triage = triageMessage(
     input.transcript,
@@ -157,12 +156,11 @@ export async function handleVoiceUtterance(
     triageSettings.removedSeeded,
   );
 
-  const recorded = await recordInboundWhatsAppMessage({
+  const recorded = await recordInboundMessage({
     practiceId: ctx.practiceId,
     patientPhone: ctx.callerPhone,
     body: input.transcript,
     twilioSid: `${ctx.callSid}#${input.seq}`,
-    channel: "voice",
     triage: triage.urgent
       ? { matched: triage.matched, reply: config.phrases.emergency }
       : undefined,
@@ -190,7 +188,7 @@ export async function handleVoiceUtterance(
         );
       }
     }
-    // Spoken 112 redirect — repeated on replays, like WhatsApp.
+    // Spoken 112 redirect — repeated on replays.
     try {
       await logReceptionSession({
         practiceId: ctx.practiceId,

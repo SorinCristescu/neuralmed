@@ -20,8 +20,8 @@ import { isDemo } from "@/lib/demo/mode";
 // ⚠️ PER-PRACTICE, NOT ONE GLOBAL CLAIM. patient_invitation is tier2 with FORCE
 // RLS: a sweep without `app.practice_id` set returns ZERO ROWS and no error, so
 // the cron would run green forever while sending nothing. The claim therefore
-// happens inside a per-practice system context — the send-followups.ts shape,
-// not the send-reminders.ts one (that table is tier1).
+// happens inside a per-practice system context, not one global sweep like
+// send-reminders.ts (that table is tier1).
 //
 // ⚠️ THE CLAIM IS NOT THE STAMP HERE. The reminder cron stamps as it selects,
 // accepting at-most-once. This one cannot: the link SECRET is minted at send
@@ -115,8 +115,8 @@ export async function sendDueInvitations(
   let sent = 0;
   let failed = 0;
 
-  // ponytail: per-practice scan, same ceiling as send-followups — shard via
-  // practiceIds if the practice count outgrows a 15-minute window.
+  // ponytail: per-practice scan — shard via practiceIds if the practice
+  // count outgrows a 15-minute window.
   const rows = await db1
     .select({ id: practices.id, settings: practices.settings })
     .from(practices)
@@ -160,8 +160,8 @@ export async function sendDueInvitations(
       if (result.ok) sent += 1;
       else {
         failed += 1;
-        // Not an error: a practice with no WhatsApp sender and a patient with
-        // no email has nothing to send on. sendInvitation kept the attempt and
+        // Not an error: a patient with no email (or a cabinet that does not
+        // send forms by e-mail) has nothing to send on. sendInvitation kept the attempt and
         // why; it is retried up to MAX_SEND_ATTEMPTS times, then marked failed and
         // shown on the Fișă.
         console.warn(

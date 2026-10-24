@@ -1,6 +1,6 @@
 import "server-only";
 
-import { childToName, readMessageSubject } from "@/features/patients/server/messageSubject";
+import { readMessageSubject } from "@/features/patients/server/messageSubject";
 
 import { dispatchSettingsFrom } from "@/features/onboarding/dispatch-settings";
 
@@ -10,8 +10,6 @@ import { sendPatientEmail, type PatientEmailSender } from "@/features/notificati
 import { DEMO_MAIL_DAILY_CAP, DEMO_RESERVED_DOMAINS_SQL } from "@/lib/demo/mail";
 import { isDemo } from "@/lib/demo/mode";
 import { mintAccessKey, revokeAccessKey } from "@/features/onboarding/server/access-keys";
-import { sendPracticeWhatsApp } from "@/features/reception/server/messages";
-import { outboundSenderFor } from "@/features/reception/server/telephony";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { appointments, formTemplates, practices } from "@/lib/db/tier1/schema";
@@ -26,9 +24,8 @@ import { MAX_SEND_ATTEMPTS, type SendError } from "@/features/onboarding/send-at
 // Delivering the invitation — the half 0069 never had.
 //
 // ⚠️ THE MESSAGE CARRIES NO CLINICAL CONTENT: never the reason a form is owed,
-// a diagnosis or an answer. The WhatsApp line stays minimal ("your practice
-// needs a few things, here is the link"): a lock-screen preview is read by
-// whoever holds the phone. The e-mail (formInvitationEmail, approved
+// a diagnosis or an answer. The invitation goes by e-mail only — there is no
+// WhatsApp (ADR-0002). The e-mail (formInvitationEmail, approved
 // 2026-10-22) names the forms (consent titles, "chestionar de
 // pre-consultație") and the appointment time, which are not medical data,
 // and carries the QR code the cabinet's tablet scans. The forms themselves
@@ -74,14 +71,6 @@ async function recordFailedAttempt(practiceId: string, invitationId: string, err
 function invitationUrl(token: string): string {
   const base = (process.env.APP_URL ?? "").replace(/\/$/, "");
   return `${base}/f/${token}`;
-}
-
-function whatsappBody(practiceName: string, url: string, forChild?: string | null): string {
-  return (
-    `${practiceName}: înainte de consultație, vă rugăm să completați ` +
-    `formularele${forChild ? ` pentru ${forChild}` : " necesare"} aici: ${url}\n\n` +
-    "Linkul este personal — nu îl transmiteți mai departe."
-  );
 }
 
 // What the e-mail lists for each form, by the starter it was forked from.
@@ -182,24 +171,20 @@ async function invitationContent(practiceId: string, invitationId: string) {
 }
 
 /**
- * Send one invitation on every channel it has an address for.
+ * Send one invitation by e-mail, when it has an address. A patient with only
+ * a phone has nothing to send on: there is no WhatsApp (ADR-0002).
  *
- * Partial success counts: a patient reachable by WhatsApp but whose email
- * bounces has still been invited. `channels` records what ACTUALLY delivered,
- * not what was configured — the 0069 CHECK constraints treat the column as
- * evidence of delivery, and stamping an aspirational channel would make
- * `sent_at IS NOT NULL` mean "we tried" instead of "it went".
+ * `channels` records what ACTUALLY delivered, not what was configured — the
+ * 0069 CHECK constraints treat the column as evidence of delivery, and
+ * stamping an aspirational channel would make `sent_at IS NOT NULL` mean "we
+ * tried" instead of "it went".
  */
 export async function sendInvitation(input: {
   practiceId: string;
   invitationId: string;
-  /** Injectable for tests; defaults to the real transports. */
-  transports?: {
-    whatsapp?: typeof sendPracticeWhatsApp;
-    email?: PatientEmailSender;
-  };
+  /** Injectable for tests; defaults to the real sender. */
+  transports?: { email?: PatientEmailSender };
 }): Promise<DispatchOutcome> {
-  const whatsapp = input.transports?.whatsapp ?? sendPracticeWhatsApp;
   const email = input.transports?.email ?? sendPatientEmail;
 
   const [row] = await runWithAuditedSystemContext(
@@ -227,8 +212,6 @@ export async function sendInvitation(input: {
       }[],
   );
   if (!row) return { ok: false, reason: "no_channel" };
-  // A minor (spec #1, D10): the Aparținător fills the forms, so the message names the child.
-  const forChild = await childToName(input.practiceId, row.patient_id);
   // Belt and braces: a cancellation revokes the link (appointment-forms.ts),
   // but one cancelled before that existed must not be invited either.
   if (row.appointment_ref) {
@@ -246,6 +229,7 @@ export async function sendInvitation(input: {
     await recordFailedAttempt(input.practiceId, input.invitationId, reason);
     return { ok: false, reason };
   };
+  // No address at all (a QR-only invitation): not an attempt.
   if (!row.phone && !row.email) return { ok: false, reason: "no_channel" };
 
   const [practice] = await db1
@@ -266,14 +250,10 @@ export async function sendInvitation(input: {
       .flatMap((k) => k.channels),
   );
 
-  // WhatsApp needs a REGISTERED sender — outboundSenderFor returns null rather
-  // than falling back to the voice number, which Twilio rejects with 63007.
-  const sender =
-    row.phone && allowedChannels.has("whatsapp") ? await outboundSenderFor(input.practiceId) : null;
   const tryEmail = Boolean(row.email && allowedChannels.has("email"));
   // Nothing to attempt: no key is made. It counts as a failed attempt, so
   // the job gives up after MAX_SEND_ATTEMPTS instead of asking forever.
-  if (!sender && !tryEmail) return fail("no_channel");
+  if (!tryEmail) return fail("no_channel");
 
   // A new key per send (0102): the patient's earlier messages keep working.
   const minted = await mintAccessKey({
@@ -286,28 +266,6 @@ export async function sendInvitation(input: {
 
   const delivered: string[] = [];
   let capped = false;
-
-  if (row.phone && sender) {
-    try {
-      const sent = await whatsapp({
-        practiceId: input.practiceId,
-        fromNumber: sender,
-        patientPhone: row.phone,
-        body: whatsappBody(practiceName, url, forChild),
-        // Approved-template path (spec §15.2): 1 practice name, 2 link.
-        template: {
-          name: "form_invitation",
-          variables: { "1": practiceName, "2": url },
-        },
-      });
-      if (sent) delivered.push("whatsapp");
-    } catch (err) {
-      console.error(
-        `[invitation] whatsapp send failed for ${input.invitationId}:`,
-        err instanceof Error ? err.message : err,
-      );
-    }
-  }
 
   if (row.email && tryEmail) {
     const sent = await sendFormsEmail({

@@ -448,9 +448,10 @@ export const visitSummaries = tier2.table("visit_summaries", {
 });
 
 // Physician-triggered follow-ups (0033, TASK-060, FR-022): scheduled at
-// note-confirm time, sent by the send-followups cron, responses classified
+// note-confirm time, sent and answered on WhatsApp, responses classified
 // into stable/needs_attention/urgent. status: scheduled→sent→responded→
-// closed|escalated.
+// closed|escalated. Nothing writes here since WhatsApp went (ADR-0002): the
+// follow-up comes back with the patient portal; old rows stay as history.
 export const followups = tier2.table("followups", {
   id: uuid("id").primaryKey().defaultRandom(),
   visitId: uuid("visit_id").notNull(),

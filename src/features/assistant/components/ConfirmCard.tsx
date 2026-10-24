@@ -15,7 +15,6 @@ const KIND_LABEL: Record<Proposal["kind"], string> = {
   booking: "Programare propusă",
   reschedule: "Reprogramare propusă",
   cancellation: "Anulare propusă",
-  followup_message: "Mesaj propus",
 };
 
 export function ConfirmCard({ proposal }: { proposal: Proposal }) {
@@ -48,11 +47,6 @@ export function ConfirmCard({ proposal }: { proposal: Proposal }) {
         {KIND_LABEL[proposal.kind]} — necesită confirmarea dumneavoastră
       </span>
       <p className="text-sm">{proposal.summary}</p>
-      {proposal.kind === "followup_message" && (
-        <p className="whitespace-pre-wrap border border-border-muted bg-background p-2 text-xs text-muted-foreground">
-          {proposal.body}
-        </p>
-      )}
       {state === "done" ? (
         <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-success">
           Confirmat ✓

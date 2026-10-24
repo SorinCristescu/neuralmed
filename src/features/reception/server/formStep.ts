@@ -12,7 +12,6 @@ import {
 } from "@/features/reception/formStep";
 import { loadConversation } from "@/features/reception/server/conversation";
 import { classifyReconfirmReply } from "@/features/reception/server/reconfirm";
-import { outboundSenderFor } from "@/features/reception/server/telephony";
 import { emit, type ReceptionHooks } from "@/features/reception/server/trace";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
@@ -21,8 +20,8 @@ import { practices } from "@/lib/db/tier1/schema";
 // Database side of the pre-consultation form step (formStep.ts has the
 // wording and the da/nu rules). The booking already minted a form invitation
 // with the caller's phone (assignForAppointment); the patient's answer only
-// re-routes it: WhatsApp keeps it as is, an e-mail replaces the phone, "at
-// the cabinet" revokes the link. send-invitations.ts delivers what is left.
+// re-routes it: an e-mail replaces the phone, "at the cabinet" revokes the
+// link. send-invitations.ts delivers what is left.
 
 export type FormStepState = FormChannels & {
   appointmentId: string;
@@ -38,7 +37,6 @@ export type FormStepState = FormChannels & {
 export async function prepareFormStep(input: {
   practiceId: string;
   appointmentId: string;
-  testMode?: boolean;
 }): Promise<FormStepState | null> {
   const earlier = (await db1.execute(sql`
     select count(*)::int as n
@@ -76,15 +74,9 @@ export async function prepareFormStep(input: {
       .filter((k) => k.enabled)
       .flatMap((k) => k.channels),
   );
-  // WhatsApp needs a registered sender. The lab's test cabinet has none on
-  // purpose, so in test mode the question is still asked.
-  const whatsapp =
-    allowed.has("whatsapp") && (input.testMode || (await outboundSenderFor(input.practiceId)) !== null);
-
   return {
     appointmentId: input.appointmentId,
     invitationId: invitation[0].id,
-    whatsapp,
     email: allowed.has("email"),
     at: new Date().toISOString(),
   };
@@ -96,7 +88,6 @@ export async function applyFormChoice(
   step: Pick<FormStepState, "invitationId">,
   choice: FormChoice,
 ): Promise<void> {
-  if (choice.channel === "whatsapp") return; // minted with the caller's phone
   await runWithAuditedSystemContext(
     practiceId,
     {
@@ -113,8 +104,8 @@ export async function applyFormChoice(
         `);
         return;
       }
-      // No WhatsApp: the link goes by e-mail only, and the address is kept
-      // on the patient record (never overwriting one already there).
+      // The link goes by e-mail only, and the address is kept on the
+      // patient record (never overwriting one already there).
       await tx.execute(sql`
         update tier2.patient_invitation
         set email = ${choice.email}, phone = null, channels = '{email}', updated_at = now()
@@ -158,7 +149,7 @@ export async function openFormStep(
   hooks: ReceptionHooks = {},
 ): Promise<string | null> {
   try {
-    const step = await prepareFormStep({ ...input, testMode: hooks.testMode });
+    const step = await prepareFormStep(input);
     if (!step) return null;
     const opening = formStepOpening(step);
     if (opening.resolved) {
@@ -166,7 +157,7 @@ export async function openFormStep(
       emit(hooks, { type: "guard", guard: "form_step", detail: "in_office" });
     } else {
       await setFormStep(input.practiceId, input.conversationId, step);
-      emit(hooks, { type: "guard", guard: "form_step", detail: step.whatsapp ? "ask_whatsapp" : "ask_email" });
+      emit(hooks, { type: "guard", guard: "form_step", detail: "ask_email" });
     }
     return opening.line;
   } catch (err) {

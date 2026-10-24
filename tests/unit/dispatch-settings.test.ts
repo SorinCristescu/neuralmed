@@ -54,6 +54,22 @@ describe("dispatchSettingsFrom — reading what a practice stored", () => {
     expect(mixed.kinds.consent.channels).toEqual(["email"]);
   });
 
+  it("sends by e-mail only: a stored WhatsApp channel is dropped (ADR-0002)", () => {
+    for (const kind of ["consent", "previsit_intake", "admin_doc"] as const) {
+      expect(DEFAULT_DISPATCH.kinds[kind].channels).toEqual(["email"]);
+    }
+    const s = dispatchSettingsFrom({
+      formDispatch: {
+        kinds: {
+          consent: { channels: ["whatsapp", "email"] },
+          previsit_intake: { channels: ["whatsapp"] },
+        },
+      },
+    });
+    expect(s.kinds.consent.channels).toEqual(["email"]);
+    expect(s.kinds.previsit_intake.channels).toEqual(["email"]);
+  });
+
   it("clamps hours and TTL instead of trusting them", () => {
     const s = dispatchSettingsFrom({
       formDispatch: {

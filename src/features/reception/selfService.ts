@@ -1,5 +1,5 @@
 // How close to an appointment a patient may still move or cancel it ON THEIR
-// OWN: through the assistant (phone or WhatsApp) and from the Programare's
+// OWN: through Recepția AI on the phone and from the Programare's
 // page in the e-mail (ticket #71, schedule/server/action-link.ts) —
 // practices.settings.minHoursBefore, set in Organizație › Recepție. Inside the
 // window the change goes to a person.
@@ -26,13 +26,11 @@ export function hoursRo(n: number): string {
  * tell the caller WHY (the existing appointment is too close — another date
  * changes nothing) and offer a person, instead of retrying other dates.
  */
-export function tooCloseMessage(minHours: number, channel: "whatsapp" | "phone_ai"): string {
+export function tooCloseMessage(minHours: number): string {
   const rule =
     `Programarea pacientului este peste mai puțin de ${hoursRo(minHours)}. Cabinetul permite ` +
     `mutarea sau anularea prin asistent doar cu cel puțin ${hoursRo(minHours)} înainte de ora ` +
     `programării existente — noua dată propusă nu schimbă nimic, deci NU mai propune alte date și ` +
     `NU mai încerca această modificare. Explică-i pacientului asta într-o frază.`;
-  return channel === "phone_ai"
-    ? `${rule} Apoi oferă: în program, legătura cu un coleg (transfer_to_human); altfel un mesaj pentru cabinet (take_message).`
-    : `${rule} Apoi apelează handoff, ca un coleg de la recepție să preia cererea.`;
+  return `${rule} Apoi oferă: în program, legătura cu un coleg (transfer_to_human); altfel un mesaj pentru cabinet (take_message).`;
 }

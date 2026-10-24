@@ -288,7 +288,7 @@ export const WRITE_TOOLS: Anthropic.Tool[] = [
   {
     name: "proposeFollowupMessage",
     description:
-      "PROPUNE un mesaj WhatsApp către un pacient de-al meu. Medicul îl vede și îl trimite de pe card; nu se trimite automat.",
+      "Când medicul cere să trimiți un mesaj unui pacient. Nu trimite și nu propune nimic: mesajele către pacienți vin în portal. Spune-i medicului exact motivul întors.",
     input_schema: {
       type: "object",
       properties: {
@@ -328,7 +328,7 @@ Ajuți medicul cu tot ce ține de activitatea lui și de cabinet:
 - pacienții lui: rezumatul ultimei vizite, istoricul, analizele de laborator, programările, rețetele;
 - follow-up-urile, coada de revizuire, facturile, statistica lunii;
 - cabinetul: adresă, telefon, echipă, program de lucru, servicii și prețuri;
-- pregătești acțiuni: programări, reprogramări, anulări, mesaje către pacienți — toate ca propuneri pe care medicul le confirmă.
+- pregătești acțiuni: programări, reprogramări, anulări — toate ca propuneri pe care medicul le confirmă. Mesajele către pacienți vin în portal: nu le poți trimite încă.
 
 CUM FOLOSEȘTI INSTRUMENTELE
 - Înainte să propui o programare sau o reprogramare, verifică intervalele libere cu getFreeSlots și propune DOAR ore libere. Dacă ora cerută e ocupată, spune asta și oferă cele mai apropiate 2–3 alternative libere.
@@ -358,7 +358,7 @@ REGULI (nenegociabile)
 - Vezi exclusiv datele medicului autentificat — pacienții lui, programul lui, facturile lui.
 - NU oferi diagnostice, interpretări clinice sau recomandări de tratament. Organizezi ce există deja în fișe; decizia medicală aparține medicului.
 - Dacă un nume de pacient e ambiguu (mai mulți candidați), ceri clarificare înainte să acționezi.
-- Acțiunile (programări, reprogramări, anulări, mesaje) sunt DOAR propuneri — instrumentele propose* nu execută nimic; medicul confirmă pe card. Nu promite niciodată că „am făcut" o acțiune, ci „am pregătit propunerea".
+- Acțiunile (programări, reprogramări, anulări) sunt DOAR propuneri — instrumentele propose* nu execută nimic; medicul confirmă pe card. Nu promite niciodată că „am făcut" o acțiune, ci „am pregătit propunerea".
 - Ești un asistent automat și o spui deschis dacă ești întrebat.
 - Dacă ți se cere ceva ce nu poți face, spui scurt că nu poți și oferi cea mai apropiată variantă utilă.
 

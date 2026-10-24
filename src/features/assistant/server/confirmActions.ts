@@ -8,8 +8,6 @@ import {
   cancelAppointmentForContext,
   rescheduleAppointmentForContext,
 } from "@/features/schedule/server/appointments";
-import { sendPracticeWhatsApp } from "@/features/reception/server/messages";
-import { outboundSenderFor } from "@/features/reception/server/telephony";
 import { isPhysician } from "@/lib/auth/capabilities";
 import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
@@ -38,11 +36,6 @@ const proposalSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("cancellation"),
     appointmentId: z.uuid(),
-  }),
-  z.object({
-    kind: z.literal("followup_message"),
-    patientPhone: z.string().min(5).max(32),
-    body: z.string().min(1).max(1000),
   }),
 ]);
 
@@ -117,30 +110,6 @@ export async function commitProposal(input: {
       return "ok" in result && result.ok
         ? { ok: true }
         : { ok: false, error: result.error.message };
-    }
-    case "followup_message": {
-      // The WhatsApp sender, never the voice number: Twilio rejects a
-      // WhatsApp message from a voice-only number (63007, #54).
-      const fromNumber = await outboundSenderFor(ctx.practiceId);
-      if (!fromNumber) {
-        return { ok: false, error: "Cabinetul nu are WhatsApp activ; mesajul nu poate fi trimis." };
-      }
-      // Self-identification rule (assistant spec §5): assistant-drafted
-      // content that reaches a patient reads as automated.
-      const body = `${p.body}\n\n(mesaj redactat automat, trimis la cererea medicului)`;
-      try {
-        const sent = await sendPracticeWhatsApp({
-          practiceId: ctx.practiceId,
-          fromNumber,
-          patientPhone: p.patientPhone,
-          body,
-        });
-        return sent
-          ? { ok: true }
-          : { ok: false, error: "Mesajul nu a putut fi trimis (canal neconfigurat)." };
-      } catch {
-        return { ok: false, error: "Mesajul nu a putut fi trimis." };
-      }
     }
   }
 }

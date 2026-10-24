@@ -2,9 +2,9 @@ import { createHmac } from "node:crypto";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Platform → Clienți: Voce / WhatsApp switches (0103). Off means nothing
-// reaches Twilio for that cabinet: calls are rejected unanswered, messages are
-// never handed to the transport. The demo reads its one row from production.
+// Platform → Clienți: the Voce switch (0103). Off means nothing reaches
+// Twilio for that cabinet: calls are rejected unanswered. The demo reads its
+// one row from production.
 
 const sw = vi.hoisted(() => ({
   enabled: vi.fn<(practiceId: string, service: "voice" | "whatsapp") => Promise<boolean>>(),
@@ -34,7 +34,6 @@ vi.mock("@/features/reception/server/telephony", async (orig) => ({
 
 import { POST } from "@/app/api/webhooks/twilio/voice/route";
 import { parseServiceSwitches } from "@/features/platform/serviceSwitchesShape";
-import { sendPracticeWhatsApp } from "@/features/reception/server/messages";
 
 const PRACTICE = "0b6f8f2e-1c2d-4e5f-8a9b-0c1d2e3f4a5b";
 
@@ -44,20 +43,6 @@ describe("parseServiceSwitches", () => {
     expect(parseServiceSwitches({ voice: "false", whatsapp: true })).toBeNull();
     expect(parseServiceSwitches({ voice: true })).toBeNull();
     expect(parseServiceSwitches(null)).toBeNull();
-  });
-});
-
-describe("sendPracticeWhatsApp with «WhatsApp» off", () => {
-  it("never hands the message to Twilio", async () => {
-    sw.enabled.mockResolvedValue(false);
-    const transport = vi.fn();
-    const sent = await sendPracticeWhatsApp(
-      { practiceId: PRACTICE, fromNumber: "+40310000000", patientPhone: "+40721000000", body: "Vă reamintim…" },
-      transport,
-    );
-    expect(sent).toBe(false);
-    expect(transport).not.toHaveBeenCalled();
-    expect(sw.enabled).toHaveBeenCalledWith(PRACTICE, "whatsapp");
   });
 });
 

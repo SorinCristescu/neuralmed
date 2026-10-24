@@ -69,7 +69,7 @@ export async function getFormDispatchSettings(): Promise<FormDispatchSettings | 
 
 const dispatchRuleSchema = z.object({
   enabled: z.boolean(),
-  channels: z.array(z.enum(["whatsapp", "email"])).max(2),
+  channels: z.array(z.enum(["email"])).max(1),
   afterRegistrationHours: z.number().int().min(0).max(720),
   beforeAppointmentHours: z.number().int().min(0).max(720),
 });

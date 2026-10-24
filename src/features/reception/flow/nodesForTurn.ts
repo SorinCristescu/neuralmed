@@ -20,9 +20,7 @@ const commitNode = (kind: unknown): string =>
 
 // Where each form-step outcome sits on the map.
 const FORM_NODE: Record<string, string> = {
-  ask_whatsapp: "form",
-  whatsapp: "form",
-  ask_email: "form2",
+  ask_email: "form",
   email: "form2",
   in_office: "form3",
 };

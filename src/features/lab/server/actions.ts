@@ -16,7 +16,6 @@ import {
   uploadLabDocumentForContext,
   type LabDocumentView,
 } from "@/features/lab/server/documents";
-import { sendLabAvailabilityNotification } from "@/features/notifications/server/labs";
 import { inngest } from "@/inngest/client";
 import { isPhysician } from "@/lib/auth/capabilities";
 import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
@@ -57,12 +56,9 @@ export async function addLabResult(input: z.infer<typeof addSchema>) {
   return { ok: true as const, data: { resultId: result.resultId } };
 }
 
-const confirmSchema = z.object({
-  resultId: z.uuid(),
-  // The availability nudge (TASK-094) rides the human confirmation and is
-  // opt-in per confirm — never automatic.
-  notifyPatient: z.boolean(),
-});
+// The patient is not told the results are ready until the portal (no
+// WhatsApp, ADR-0002): confirming only confirms.
+const confirmSchema = z.object({ resultId: z.uuid() });
 
 export async function confirmLabResult(input: z.infer<typeof confirmSchema>) {
   const parsed = confirmSchema.safeParse(input);
@@ -73,22 +69,7 @@ export async function confirmLabResult(input: z.infer<typeof confirmSchema>) {
   const result = await confirmLabResultForContext(ctx, parsed.data);
   if (!result.ok) return fail(result.error.code, result.error.message);
 
-  let notified = false;
-  if (parsed.data.notifyPatient) {
-    try {
-      const outcome = await sendLabAvailabilityNotification(ctx, {
-        patientId: result.patientId,
-      });
-      notified = outcome.sent;
-    } catch (err) {
-      // The confirmation is durable; the nudge is best-effort.
-      console.error(
-        "[labs] availability notification failed:",
-        err instanceof Error ? err.message : err,
-      );
-    }
-  }
-  return { ok: true as const, data: { notified } };
+  return { ok: true as const, data: {} };
 }
 
 const listSchema = z.object({ patientId: z.uuid() });

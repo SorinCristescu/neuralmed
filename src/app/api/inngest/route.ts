@@ -5,7 +5,6 @@ import { DEMO_FUNCTION_IDS, DEMO_ONLY_FUNCTION_IDS } from "@/inngest/demo-functi
 import { demoReset } from "@/inngest/demo-reset";
 import { draftFormFromUpload } from "@/inngest/draft-form-from-upload";
 import { generateVisitSummary } from "@/inngest/generate-visit-summary";
-import { classifyFollowupResponseFn } from "@/inngest/classify-followup-response";
 import { generateInvoices } from "@/inngest/generate-invoices";
 import { monthlyReport } from "@/inngest/monthly-report";
 import { heartbeat } from "@/inngest/heartbeat";
@@ -16,7 +15,6 @@ import { markNoShowsFn } from "@/inngest/mark-no-shows";
 import { recallInactivePatients } from "@/inngest/recall-inactive-patients";
 import { reconcileReceptionNumbersFn } from "@/inngest/reconcile-reception-numbers";
 import { platformRollup } from "@/inngest/platform-rollup";
-import { sendFollowups } from "@/inngest/send-followups";
 import { sendInvitations } from "@/inngest/send-invitations";
 import { checkMedicinesStaleness } from "@/inngest/check-medicines-staleness";
 import { syncAnmdmr } from "@/inngest/sync-anmdmr";
@@ -42,9 +40,7 @@ const ALL_FUNCTIONS = [
     recallInactivePatients,
     platformRollup,
     sendReminders,
-    sendFollowups,
     sendInvitations,
-    classifyFollowupResponseFn,
     generateInvoices,
     monthlyReport,
     syncAnmdmr,

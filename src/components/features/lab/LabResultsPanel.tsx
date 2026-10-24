@@ -23,11 +23,12 @@ import {
 } from "@/components/nm/dialog";
 import { NMInput, NMLabel } from "@/components/nm/input";
 import { PdfViewer } from "@/components/features/lab/PdfViewer";
+import { LAB_NOTICE_IN_PORTAL_RO } from "@/features/portal/comesInPortal";
 import { notify } from "@/lib/toast";
 
 // Lab results on the patient record (W2 + TASK-094). Entry is manual v1;
-// each value is confirmed INDIVIDUALLY (🔴), and the patient-availability
-// nudge is an explicit checkbox on the confirm — nothing fires on save.
+// each value is confirmed INDIVIDUALLY (🔴). The patient is not told the
+// results are ready until the portal (no WhatsApp, ADR-0002).
 // Deliberately absent: any normal/abnormal styling — the range is shown
 // exactly as the issuing lab printed it, judgment stays with the physician.
 //
@@ -287,7 +288,6 @@ export function LabResultsPanel({
   const [results, setResults] = React.useState(initialResults);
   const [adding, setAdding] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
-  const [notifyOnConfirm, setNotifyOnConfirm] = React.useState(true);
 
   const [form, setForm] = React.useState({
     labTestRef: null as string | null,
@@ -360,10 +360,7 @@ export function LabResultsPanel({
     if (busy) return;
     setBusy(true);
     try {
-      const result = await confirmLabResult({
-        resultId: id,
-        notifyPatient: notifyOnConfirm,
-      });
+      const result = await confirmLabResult({ resultId: id });
       if (!result.ok) return void notify.error(result.error.message);
       setResults(
         results.map((r) =>
@@ -376,11 +373,7 @@ export function LabResultsPanel({
             : r,
         ),
       );
-      if (result.data.notified) {
-        notify.success("Rezultat confirmat — pacientul a fost anunțat.");
-      } else {
-        notify.success("Rezultat confirmat.");
-      }
+      notify.success("Rezultat confirmat.");
     } finally {
       setBusy(false);
     }
@@ -534,15 +527,7 @@ export function LabResultsPanel({
           </p>
         ) : (
           <>
-            <label className="flex items-center gap-2 text-sm text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={notifyOnConfirm}
-                onChange={(e) => setNotifyOnConfirm(e.target.checked)}
-              />
-              La confirmare, anunță pacientul pe WhatsApp că rezultatele sunt
-              disponibile (fără valori — doar disponibilitatea).
-            </label>
+            <p className="text-sm text-muted-foreground">{LAB_NOTICE_IN_PORTAL_RO}</p>
             <ul className="grid gap-px border border-border-muted bg-border-muted">
               {results.map((r) => (
                 <li

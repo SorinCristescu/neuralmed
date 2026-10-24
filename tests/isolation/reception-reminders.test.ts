@@ -5,10 +5,6 @@ import { describe, expect, it } from "vitest";
 
 import type { PatientEmail, PatientEmailSender } from "@/features/notifications/server/patient-email";
 import { resolveInvitation } from "@/features/onboarding/server/invitation";
-import {
-  sendBookingConfirmation,
-  type OutboundTransport,
-} from "@/features/reception/server/messages";
 import { bookAppointmentForContext, rescheduleAppointmentForContext } from "@/features/schedule/server/appointments";
 import { sendDueReminders } from "@/inngest/send-reminders";
 import type { PracticeContext } from "@/lib/auth/context";
@@ -399,42 +395,5 @@ describe("the memento after a move (#52)", () => {
       startsAt: new Date(appt.startsAt.getTime() + 86_400_000),
     });
     expect(await statusNow()).toBe("booked");
-  });
-});
-
-describe("booking confirmation on WhatsApp (reception)", () => {
-  it("mirrors to the thread (no intake link when the visit type has none)", async () => {
-    const clinic = await seedClinic({ whatsapp: true });
-    const patientPhone = phone();
-    const appt = await bookAppointmentForContext(
-      clinic.staffCtx,
-      {
-        visitTypeId: clinic.visitTypeId,
-        physicianId: clinic.physicianId,
-        startsAt: inDays(2, 11),
-        patient: { name: "Pacient Reminder", phone: patientPhone },
-        channel: "staff",
-      },
-      { email: confirmations.send },
-    );
-    if (!("ok" in appt) || !appt.ok) throw new Error("seed booking failed");
-    const sent: { to: string; body: string }[] = [];
-    const transport: OutboundTransport = async (input) => {
-      sent.push(input);
-      return { sid: `SMfake${sent.length}` };
-    };
-
-    const ok = await sendBookingConfirmation(
-      { practiceId: clinic.practiceId, appointmentId: appt.appointmentId, patientPhone },
-      transport,
-    );
-    expect(ok).toBe(true);
-    const mine = sent.filter((m) => m.to === patientPhone);
-    expect(mine).toHaveLength(1);
-    expect(mine[0].body).toContain("confirmată");
-    // This clinic's visit type has no published intake form → no intake link
-    // (TASK-056). The link path is covered in intake.test.ts + reception-messages.
-    expect(mine[0].body).not.toContain("/intake/");
-    expect(mine[0].body).toContain("Control cardiologie");
   });
 });
