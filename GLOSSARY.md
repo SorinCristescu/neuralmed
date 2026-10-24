@@ -99,6 +99,14 @@ _Avoid_: rezervare, consultație
 **Canal** (al Programării):
 Pe unde a venit Programarea: telefon (Recepția AI), personal (Membru), portal, direct.
 
+**Teleconsultație**:
+O Programare care se ține pe video în Portalul pacientului, plătită de Pacient prin platformă. Conversația din ea e cu Medicul și conține Date clinice; nu e un Mesaj.
+_Avoid_: consultație online, call, video-consult
+
+**Taxa de serviciu**:
+Suma pe care Pacientul o plătește platformei la o Teleconsultație, separat de tariful Medicului.
+_Avoid_: comision (când plătește Pacientul), taxă de rezervare
+
 **Venit direct**:
 Un Pacient care vine la Cabinet fără Programare și primește pe loc o Programare cu Canalul „direct”.
 _Avoid_: walk-in, fără programare
