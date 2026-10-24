@@ -19,6 +19,7 @@ import { eq, inArray } from "drizzle-orm";
 import QRCode from "qrcode";
 
 import { FORM_QR_CID, formInvitationEmail, type InvitationForm } from "@/features/onboarding/email";
+import type { ReminderForms } from "@/features/schedule/reminder-email";
 import { revokeFormsForCancelled } from "@/features/onboarding/server/appointment-forms";
 import { MAX_SEND_ATTEMPTS, type SendError } from "@/features/onboarding/send-attempts";
 
@@ -316,7 +317,6 @@ export async function sendInvitation(input: {
       to: row.email,
       url,
       expiresAt: new Date(row.expires_at),
-      variant: "invitation",
       email,
     });
     if (sent === "sent") delivered.push("email");
@@ -401,7 +401,6 @@ async function sendFormsEmail(input: {
   to: string;
   url: string;
   expiresAt: Date;
-  variant: "invitation" | "reminder";
   email: PatientEmailSender;
 }): Promise<"sent" | "not_sent" | "capped"> {
   try {
@@ -420,13 +419,12 @@ async function sendFormsEmail(input: {
       appointmentAt: content.appointmentAt,
       expiresAt: input.expiresAt,
       qrSrc: `cid:${FORM_QR_CID}`,
-      variant: input.variant,
       demo: isDemo(),
       assetBase: process.env.APP_URL,
     });
     const qr = await QRCode.toBuffer(input.url, { type: "png", margin: 1, width: 272, errorCorrectionLevel: "M" });
     const sent = await input.email({
-      kind: input.variant === "invitation" ? "form_invitation" : "form_reminder",
+      kind: "form_invitation",
       practiceId: input.practiceId,
       to: input.to,
       subject: message.subject,
@@ -437,7 +435,7 @@ async function sendFormsEmail(input: {
     return sent ? "sent" : "not_sent";
   } catch (err) {
     console.error(
-      `[invitation] ${input.variant} e-mail failed for ${input.invitationId}:`,
+      `[invitation] e-mail failed for ${input.invitationId}:`,
       err instanceof Error ? err.message : err,
     );
     return "not_sent";
@@ -445,30 +443,28 @@ async function sendFormsEmail(input: {
 }
 
 /**
- * T-24h: the forms are still not filled, and the patient gave an e-mail. The
- * reminder carries a NEW key, so the link they already have keeps working.
+ * The memento's forms (ticket #73): what is still missing for this
+ * Programare, with a fresh link, or null when nothing is. The memento is ONE
+ * e-mail; this is the part of it that used to be a second one.
+ *
  * Only for an invitation that already went out (a first message is the
- * sender's job, not the reminder's) and only for forms that can be filled at
- * home. Best-effort, like every reminder.
+ * sender's job, not the memento's), only for forms that can be filled at home,
+ * and only when the practice lets the forms go by e-mail. The link carries a
+ * NEW key (0102), so the one the patient already has keeps working.
  */
-export async function sendFormsReminderEmail(
-  practiceId: string,
-  appointmentId: string,
-  deps: { email?: PatientEmailSender } = {},
-): Promise<boolean> {
+export async function reminderForms(practiceId: string, appointmentId: string): Promise<ReminderForms | null> {
   const rows = await runWithAuditedSystemContext(
     practiceId,
     { action: "invitation.read", resourceTable: "tier2.patient_invitation" },
     async (tx) =>
       (await tx.execute(sql`
-        select i.id, i.email, i.expires_at
+        select i.id, i.expires_at
         from tier2.patient_invitation i
         where i.appointment_ref = ${appointmentId}
           and i.practice_id = ${practiceId}
           and i.status in ('sent', 'opened')
           and i.expires_at > now()
           and i.sent_at is not null
-          and i.email is not null
           and exists (
             select 1 from tier2.form_assignment a
             where a.patient_id = i.patient_id
@@ -479,72 +475,30 @@ export async function sendFormsReminderEmail(
           )
         order by i.created_at desc
         limit 1
-      `)) as unknown as { id: string; email: string; expires_at: string | Date }[],
+      `)) as unknown as { id: string; expires_at: string | Date }[],
   );
   const row = rows[0];
-  if (!row) return false;
+  if (!row) return null;
 
   const [practice] = await db1
-    .select({ name: practices.name, settings: practices.settings })
+    .select({ settings: practices.settings })
     .from(practices)
     .where(eq(practices.id, practiceId))
     .limit(1);
-  // The practice's channel choice holds for reminders too.
+  // The practice's channel choice for the forms holds in the memento too.
   const emailAllowed = Object.values(dispatchSettingsFrom(practice?.settings).kinds).some(
     (k) => k.enabled && k.channels.includes("email"),
   );
-  if (!emailAllowed) return false;
+  if (!emailAllowed) return null;
 
+  const content = await invitationContent(practiceId, row.id);
+  if (!content.forms.length) return null;
   const minted = await mintAccessKey({ practiceId, invitationId: row.id, purpose: "message" });
-  if (!minted) return false;
-  const sent = await sendFormsEmail({
-    practiceId,
-    invitationId: row.id,
-    practiceName: practice?.name ?? "Cabinetul dumneavoastră",
-    to: row.email,
-    url: invitationUrl(minted.key),
+  if (!minted) return null;
+  return {
+    link: invitationUrl(minted.key),
     expiresAt: new Date(row.expires_at),
-    variant: "reminder",
-    email: deps.email ?? sendPatientEmail,
-  });
-  return sent === "sent";
-}
-
-/**
- * A fresh link for an appointment that still has outstanding forms, or null.
- *
- * Used by the T-24h reminder to nudge with the invitation instead of the legacy
- * appointment-scoped intake token. Returns null when nothing is outstanding, so
- * the reminder simply omits the line.
- *
- * The reminder carries a NEW key (0102); the link the patient already has
- * keeps working, so a reminder never breaks a form they are halfway through.
- */
-export async function pendingInvitationUrl(
-  practiceId: string,
-  appointmentId: string,
-): Promise<string | null> {
-  const rows = await runWithAuditedSystemContext(
-    practiceId,
-    { action: "invitation.read", resourceTable: "tier2.patient_invitation" },
-    async (tx) =>
-      (await tx.execute(sql`
-        select i.id
-        from tier2.patient_invitation i
-        where i.appointment_ref = ${appointmentId}
-          and i.status in ('sent', 'opened')
-          and i.expires_at > now()
-          and exists (
-            select 1 from tier2.form_assignment a
-            where a.patient_id = i.patient_id
-              and a.practice_id = i.practice_id
-              and a.status in ('pending', 'in_progress')
-              and not a.in_office_only
-          )
-        limit 1
-      `)) as unknown as { id: string }[],
-  );
-  if (rows.length === 0) return null;
-  const minted = await mintAccessKey({ practiceId, invitationId: rows[0].id, purpose: "message" });
-  return minted ? invitationUrl(minted.key) : null;
+    forms: content.forms,
+    inOffice: content.inOffice,
+  };
 }

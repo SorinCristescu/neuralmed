@@ -98,7 +98,7 @@ export async function resolveCabinetByWhatsAppSender(
  * ⚠️ There is deliberately NO fallback to `twilioNumber`. A voice number in
  * the From field is rejected by Twilio with error 63007 ("no channel for the
  * From address"), so falling back turns "this cabinet cannot do WhatsApp"
- * into a failed send with a misleading cause. Same rule as send-reminders.ts.
+ * into a failed send with a misleading cause.
  */
 export async function outboundSenderFor(
   practiceId: string,

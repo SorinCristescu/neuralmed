@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
+import type { PatientEmail, PatientEmailSender } from "@/features/notifications/server/patient-email";
+import { resolveInvitation } from "@/features/onboarding/server/invitation";
 import {
   sendBookingConfirmation,
   type OutboundTransport,
@@ -10,33 +12,48 @@ import {
 import { bookAppointmentForContext, rescheduleAppointmentForContext } from "@/features/schedule/server/appointments";
 import { sendDueReminders } from "@/inngest/send-reminders";
 import type { PracticeContext } from "@/lib/auth/context";
-import { runWithPracticeContext } from "@/lib/db/session";
+import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import {
   cabinetTelephony,
+  formTemplates,
+  formTemplateVersions,
   members,
   practices,
   visitTypes,
 } from "@/lib/db/tier1/schema";
 
-// TASK-052 (CI-blocking, live DB): time-warped reminder runs — each window
-// fires EXACTLY once per appointment (claim-first stamps), a late booking
-// inside the 2h window gets only the T-2 reminder, and outbound messages
-// mirror into the patient's conversation thread.
+// Ticket #73 (spec #65, CI-blocking, live DB): the memento is ONE e-mail per
+// Programare, 24 h before, at every Cabinet (with or without WhatsApp), to
+// every Pacient with an e-mail. The forms reminder is folded into it: the
+// forms appear only while some are missing. There is no T-2h memento any
+// more. A move to a new time resets the memento (#52), a change of Medic at
+// the same time does not.
 //
+// The time and the mailbox are injected: sendDueReminders({ now, email }).
 // The DB is shared across test files, so every assertion is scoped to this
-// test's unique patient phone — global counters would see other seeds.
+// test's own recipient address.
 
-function collector() {
-  const sent: { from: string; to: string; body: string }[] = [];
-  const transport: OutboundTransport = async (input) => {
-    sent.push(input);
-    return { sid: `SMfake${sent.length}` };
+function mailbox() {
+  const sent: PatientEmail[] = [];
+  const send: PatientEmailSender = async (email) => {
+    sent.push(email);
+    return true;
   };
-  return { sent, transport };
+  const to = (address: string) => sent.filter((m) => m.to === address);
+  return { sent, send, to };
 }
 
-async function seedClinic() {
+/** The booking's own confirmation e-mail goes here, out of the way. */
+const confirmations = mailbox();
+
+const CONSENT_SCHEMA = {
+  title: "Consimțământ",
+  locale: "ro",
+  fields: [{ key: "acord", label: "Sunt de acord", type: "checkbox", required: true, legalCore: true }],
+};
+
+async function seedClinic(opts: { whatsapp?: boolean; settings?: Record<string, unknown> } = {}) {
   const suffix = randomUUID().slice(0, 12);
   const [practice] = await db1
     .insert(practices)
@@ -44,20 +61,22 @@ async function seedClinic() {
       clerkOrgId: `org_rem_${suffix}`,
       name: "Cabinet Reminders",
       specialty: "cardiologie",
+      addressLine: "Str. Lalelelor 4",
+      city: "București",
+      contactPhone: "+40 21 300 1000",
+      settings: opts.settings ?? {},
     })
     .returning({ id: practices.id });
-  await db1.insert(cabinetTelephony).values({
-    practiceId: practice.id,
-    realPhone: "+40212000000",
-    twilioNumber: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
-    // A REGISTERED WhatsApp sender, because this suite asserts WhatsApp
-    // delivery. The fixture used to set only twilioNumber — modelling a
-    // cabinet that has no WhatsApp channel — and the cron sent anyway by
-    // falling back to the voice number, which live Twilio rejects with 63007.
-    whatsappSenderId: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
-    forwardingVerified: true,
-    aiReceptionEnabled: true,
-  });
+  if (opts.whatsapp) {
+    await db1.insert(cabinetTelephony).values({
+      practiceId: practice.id,
+      realPhone: "+40212000000",
+      twilioNumber: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
+      whatsappSenderId: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
+      forwardingVerified: true,
+      aiReceptionEnabled: true,
+    });
+  }
   const [doc] = await db1
     .insert(members)
     .values({
@@ -95,24 +114,49 @@ async function seedClinic() {
   return { practiceId: practice.id, physicianId: doc.id, visitTypeId: vt.id, staffCtx };
 }
 
+type Clinic = Awaited<ReturnType<typeof seedClinic>>;
+
+/** The cabinet adopts a starter consent, so a booking is assigned a form to fill in at home. */
+async function adoptConsent(clinic: Clinic) {
+  const [tpl] = await db1
+    .insert(formTemplates)
+    .values({
+      practiceId: clinic.practiceId,
+      kind: "consent",
+      name: "Consimțământ contact",
+      status: "active",
+      currentVersion: 1,
+      source: "starter_template",
+      sourceStarterKey: "consent_gdpr_contact",
+      sourceVersion: 1,
+      lockedFieldKeys: ["acord"],
+    })
+    .returning({ id: formTemplates.id });
+  await db1.insert(formTemplateVersions).values({ templateId: tpl.id, version: 1, schema: CONSENT_SCHEMA, publishedAt: new Date() });
+}
+
+const address = () => `pacient.${randomUUID().slice(0, 8)}@gmail.com`;
+const phone = () => `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
+
 async function bookAt(
-  clinic: Awaited<ReturnType<typeof seedClinic>>,
+  clinic: Clinic,
   startsAt: Date,
-  phoneOverride?: string,
-  channel: "staff" | "direct" = "staff",
+  opts: { email?: string | null; channel?: "staff" | "direct" } = {},
 ) {
-  const phone =
-    phoneOverride ??
-    `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
-  const result = await bookAppointmentForContext(clinic.staffCtx, {
-    visitTypeId: clinic.visitTypeId,
-    physicianId: clinic.physicianId,
-    startsAt,
-    patient: { name: "Pacient Reminder", phone },
-    channel,
-  });
-  if (!("ok" in result) || !result.ok) throw new Error("seed booking failed");
-  return { phone, appointmentId: result.appointmentId, startsAt };
+  const email = opts.email === undefined ? address() : opts.email;
+  const result = await bookAppointmentForContext(
+    clinic.staffCtx,
+    {
+      visitTypeId: clinic.visitTypeId,
+      physicianId: clinic.physicianId,
+      startsAt,
+      patient: { name: "Pacient Reminder", phone: phone(), ...(email ? { email } : {}) },
+      channel: opts.channel ?? "staff",
+    },
+    { email: confirmations.send },
+  );
+  if (!("ok" in result) || !result.ok) throw new Error(`seed booking failed: ${JSON.stringify(result)}`);
+  return { email: email ?? "", appointmentId: result.appointmentId, startsAt };
 }
 
 const inDays = (days: number, hour: number) => {
@@ -120,185 +164,199 @@ const inDays = (days: number, hour: number) => {
   d.setHours(hour, 0, 0, 0);
   return d;
 };
+const before = (d: Date, hours: number) => new Date(d.getTime() - hours * 3600_000);
 
-const toMine = (sent: { to: string; body: string }[], phone: string) =>
-  sent.filter((m) => m.to === phone);
+async function stamps(appointmentId: string) {
+  const [row] = (await db1.execute(sql`
+    select reminder_t24_sent_at, reminder_t2_sent_at from tier1.appointments where id = ${appointmentId}
+  `)) as unknown as { reminder_t24_sent_at: string | null; reminder_t2_sent_at: string | null }[];
+  return row;
+}
 
-describe("send-reminders (TASK-052, time-warped)", () => {
-  it("T-24 then T-2 each fire exactly once; re-runs send nothing", async () => {
+describe("the memento, 24 h before, by e-mail (ticket #73)", () => {
+  it("goes out once, at a Cabinet without WhatsApp, 24 h before; re-runs send nothing", async () => {
     const clinic = await seedClinic();
-    const appt = await bookAt(clinic, inDays(2, 10)); // safely outside both windows now
-    const { sent, transport } = collector();
+    const appt = await bookAt(clinic, inDays(3, 10));
+    const box = mailbox();
 
-    // Warp to 23h before start → T-24 fires once.
-    const t24Now = new Date(appt.startsAt.getTime() - 23 * 3600_000);
-    await sendDueReminders({ now: t24Now, transport });
-    let mine = toMine(sent, appt.phone);
+    // Two days before: not yet.
+    await sendDueReminders({ now: before(appt.startsAt, 48), email: box.send });
+    expect(box.to(appt.email)).toHaveLength(0);
+
+    const t24 = before(appt.startsAt, 23);
+    await sendDueReminders({ now: t24, email: box.send });
+    const mine = box.to(appt.email);
     expect(mine).toHaveLength(1);
-    expect(mine[0].body).toContain("reamintim");
-    expect(mine[0].body).toContain("Dr. Reminder");
+    expect(mine[0]).toMatchObject({ kind: "appointment_reminder", practiceId: clinic.practiceId });
+    expect(mine[0].subject).toMatch(/^Memento: .*, la Cabinet Reminders$/);
+    expect(mine[0].html).toContain("Dr. Reminder");
+    expect(mine[0].html).toContain("Control cardiologie");
+    expect(mine[0].html).toContain("Str. Lalelelor 4, București");
 
-    // Same warp again → idempotent, nothing new.
-    await sendDueReminders({ now: t24Now, transport });
-    expect(toMine(sent, appt.phone)).toHaveLength(1);
-
-    // Warp to 1h before start → T-2 fires once, then never again.
-    const t2Now = new Date(appt.startsAt.getTime() - 3600_000);
-    await sendDueReminders({ now: t2Now, transport });
-    mine = toMine(sent, appt.phone);
-    expect(mine).toHaveLength(2);
-    expect(mine[1].body).toContain("astăzi");
-    await sendDueReminders({ now: t2Now, transport });
-    expect(toMine(sent, appt.phone)).toHaveLength(2);
-
-    // Both stamps are set on the row.
-    const [row] = (await db1.execute(sql`
-      select reminder_t24_sent_at, reminder_t2_sent_at
-      from tier1.appointments where id = ${appt.appointmentId}
-    `)) as unknown as {
-      reminder_t24_sent_at: string | null;
-      reminder_t2_sent_at: string | null;
-    }[];
-    expect(row.reminder_t24_sent_at).not.toBeNull();
-    expect(row.reminder_t2_sent_at).not.toBeNull();
+    await sendDueReminders({ now: t24, email: box.send });
+    expect(box.to(appt.email)).toHaveLength(1);
+    expect((await stamps(appt.appointmentId)).reminder_t24_sent_at).not.toBeNull();
   });
 
-  it("a booking already inside the 2h window gets ONLY the T-2 reminder", async () => {
-    const clinic = await seedClinic();
-    const appt = await bookAt(clinic, inDays(2, 14));
-    const { sent, transport } = collector();
-
-    // First-ever run happens 90 minutes before start.
-    const now = new Date(appt.startsAt.getTime() - 90 * 60_000);
-    await sendDueReminders({ now, transport });
-    const mine = toMine(sent, appt.phone);
-    expect(mine).toHaveLength(1);
-    expect(mine[0].body).toContain("astăzi"); // T-2 copy, not "tomorrow"
-
-    // The back-stamp means no later run can send the stale T-24.
-    await sendDueReminders({ now, transport });
-    expect(toMine(sent, appt.phone)).toHaveLength(1);
+  it("goes out at a Cabinet with WhatsApp too, by e-mail only", async () => {
+    const clinic = await seedClinic({ whatsapp: true });
+    const appt = await bookAt(clinic, inDays(3, 11));
+    const box = mailbox();
+    await sendDueReminders({ now: before(appt.startsAt, 23), email: box.send });
+    expect(box.to(appt.email)).toHaveLength(1);
   });
 
-  // Pacient sosit (spec #1, D7): the patient is already at the desk. Even
-  // booked for later today, a «direct» appointment gets no reminder.
-  it("a «direct» appointment (Venit direct) gets no reminder", async () => {
+  it("there is no T-2h memento: nothing more an hour before, and its stamp is never written", async () => {
     const clinic = await seedClinic();
-    const appt = await bookAt(clinic, inDays(2, 11), undefined, "direct");
-    const { sent, transport } = collector();
+    const appt = await bookAt(clinic, inDays(3, 12));
+    const box = mailbox();
 
-    await sendDueReminders({ now: new Date(appt.startsAt.getTime() - 23 * 3600_000), transport });
-    await sendDueReminders({ now: new Date(appt.startsAt.getTime() - 3600_000), transport });
-    expect(toMine(sent, appt.phone)).toHaveLength(0);
+    await sendDueReminders({ now: before(appt.startsAt, 23), email: box.send });
+    await sendDueReminders({ now: before(appt.startsAt, 1), email: box.send });
+    expect(box.to(appt.email)).toHaveLength(1);
+    expect((await stamps(appt.appointmentId)).reminder_t2_sent_at).toBeNull();
   });
 
-  it("sent reminders mirror into the patient's conversation thread", async () => {
-    const clinic = await seedClinic();
-    const appt = await bookAt(clinic, inDays(2, 9));
-    const { transport } = collector();
-
-    await sendDueReminders({
-      now: new Date(appt.startsAt.getTime() - 20 * 3600_000),
-      transport,
-    });
-
-    const thread = await runWithPracticeContext(clinic.staffCtx, async (tx) => {
-      const rows = (await tx.execute(sql`
-        select messages from tier2.conversations
-        where patient_phone = ${appt.phone} and channel = 'whatsapp'
-      `)) as unknown as { messages: { role: string; body: string }[] }[];
-      return rows[0];
-    });
-    expect(thread.messages).toHaveLength(1);
-    expect(thread.messages[0].role).toBe("agent");
-    expect(thread.messages[0].body).toContain("reamintim");
+  it("links to the Programare's page, to confirm or cancel", async () => {
+    const prev = process.env.APP_URL;
+    process.env.APP_URL = "https://app.neuralmed.test";
+    try {
+      const clinic = await seedClinic();
+      const appt = await bookAt(clinic, inDays(3, 13));
+      const box = mailbox();
+      await sendDueReminders({ now: before(appt.startsAt, 23), email: box.send });
+      const [m] = box.to(appt.email);
+      expect(m.html).toMatch(/<a href="https:\/\/app\.neuralmed\.test\/programare\/[^"]+"/);
+      expect(m.html).toContain("Confirmați prezența sau anulați");
+    } finally {
+      if (prev === undefined) delete process.env.APP_URL;
+      else process.env.APP_URL = prev;
+    }
   });
 
-  it("a staff-typed national number is stored canonically and reminded at E.164", async () => {
+  it("a Pacient without an e-mail gets nothing, and the run does not fail", async () => {
     const clinic = await seedClinic();
-    const national = `07${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
-    const appt = await bookAt(clinic, inDays(2, 12), national);
-    const { sent, transport } = collector();
-
-    await sendDueReminders({
-      now: new Date(appt.startsAt.getTime() - 20 * 3600_000),
-      transport,
-    });
-    // Delivered to the E.164 spelling, not the national one.
-    const mine = sent.filter((m) => m.to === `+4${national}`);
-    expect(mine).toHaveLength(1);
-    expect(sent.filter((m) => m.to === national)).toHaveLength(0);
+    const appt = await bookAt(clinic, inDays(3, 14), { email: null });
+    const box = mailbox();
+    await sendDueReminders({ now: before(appt.startsAt, 23), email: box.send });
+    expect(box.sent.filter((m) => m.practiceId === clinic.practiceId)).toHaveLength(0);
   });
 
-  it("a failed send reverts the stamp so the next run retries (no silent loss)", async () => {
+  it("Venit direct and the reception test cabinet get no memento", async () => {
     const clinic = await seedClinic();
-    const appt = await bookAt(clinic, inDays(2, 15));
-    const { sent, transport } = collector();
-    let failures = 0;
-    const flaky: OutboundTransport = async (input) => {
-      if (input.to === appt.phone && failures === 0) {
-        failures++;
-        throw new Error("[twilio] send failed: HTTP 400");
-      }
-      return transport(input);
+    const direct = await bookAt(clinic, inDays(3, 15), { channel: "direct" });
+    const lab = await seedClinic({ settings: { receptionTest: true } });
+    const labAppt = await bookAt(lab, inDays(3, 15));
+    const box = mailbox();
+    await sendDueReminders({ now: before(direct.startsAt, 23), email: box.send });
+    expect(box.to(direct.email)).toHaveLength(0);
+    expect(box.to(labAppt.email)).toHaveLength(0);
+  });
+
+  it("a Programare booked inside the last 24 h gets no memento: its confirmation just went", async () => {
+    const clinic = await seedClinic();
+    const soon = new Date(Date.now() + 20 * 3600_000);
+    soon.setMinutes(0, 0, 0);
+    const appt = await bookAt(clinic, soon);
+    const box = mailbox();
+    await sendDueReminders({ now: new Date(), email: box.send });
+    expect(box.to(appt.email)).toHaveLength(0);
+  });
+
+  it("a failed send is not retried: one memento per Programare", async () => {
+    const clinic = await seedClinic();
+    const appt = await bookAt(clinic, inDays(3, 16));
+    let calls = 0;
+    const failing: PatientEmailSender = async (m) => {
+      if (m.to === appt.email) calls++;
+      return false;
     };
+    const now = before(appt.startsAt, 23);
+    await sendDueReminders({ now, email: failing });
+    await sendDueReminders({ now, email: failing });
+    expect(calls).toBe(1);
+  });
+});
 
-    const now = new Date(appt.startsAt.getTime() - 20 * 3600_000);
-    await sendDueReminders({ now, transport: flaky }); // fails → stamp reverted
-    expect(toMine(sent, appt.phone)).toHaveLength(0);
+describe("the forms, folded into the memento (ticket #73)", () => {
+  async function bookWithSentInvitation(clinic: Clinic, startsAt: Date) {
+    const appt = await bookAt(clinic, startsAt);
+    // The invitation already went out (the dispatcher's job): sent, by e-mail.
+    const [inv] = (await runWithAuditedSystemContext(
+      clinic.practiceId,
+      { action: "invitation.write", resourceTable: "tier2.patient_invitation" },
+      (tx) =>
+        tx.execute(sql`
+          update tier2.patient_invitation
+          set email = ${appt.email}, channels = '{email}', status = 'sent', sent_at = now()
+          where appointment_ref = ${appt.appointmentId}
+          returning id
+        `),
+    )) as unknown as { id: string }[];
+    if (!inv) throw new Error("no invitation was minted for the booking");
+    return { ...appt, invitationId: inv.id };
+  }
 
-    await sendDueReminders({ now, transport: flaky }); // retry succeeds
-    expect(toMine(sent, appt.phone)).toHaveLength(1);
+  it("forms still missing: ONE e-mail, the memento, listing them with a fresh link", async () => {
+    const clinic = await seedClinic();
+    await adoptConsent(clinic);
+    const appt = await bookWithSentInvitation(clinic, inDays(3, 9));
+    const box = mailbox();
 
-    await sendDueReminders({ now, transport: flaky }); // and only once
-    expect(toMine(sent, appt.phone)).toHaveLength(1);
+    await sendDueReminders({ now: before(appt.startsAt, 23), email: box.send });
+    const mine = box.to(appt.email);
+    expect(mine).toHaveLength(1);
+    expect(mine[0].kind).toBe("appointment_reminder");
+    expect(mine[0].html).toContain("Formulare de completat");
+    expect(mine[0].html).toContain("Consimțământ");
+    const key = /\/f\/(\S+)/.exec(mine[0].text)?.[1];
+    expect(key).toBeTruthy();
+    expect("reason" in (await resolveInvitation(key!))).toBe(false);
   });
 
-  it("booking confirmation mirrors to the thread (no intake link when the visit type has none)", async () => {
+  it("every form filled in: the memento says nothing about forms", async () => {
     const clinic = await seedClinic();
-    const appt = await bookAt(clinic, inDays(2, 11));
-    const { sent, transport } = collector();
-
-    const ok = await sendBookingConfirmation(
-      {
-        practiceId: clinic.practiceId,
-        appointmentId: appt.appointmentId,
-        patientPhone: appt.phone,
-      },
-      transport,
+    await adoptConsent(clinic);
+    const appt = await bookWithSentInvitation(clinic, inDays(3, 10));
+    await runWithAuditedSystemContext(
+      clinic.practiceId,
+      { action: "form_assignment.write", resourceTable: "tier2.form_assignment" },
+      (tx) =>
+        tx.execute(sql`
+          update tier2.form_assignment
+          set status = 'completed', completed_at = now(), completed_by = 'patient', channel = 'link'
+          where appointment_ref = ${appt.appointmentId}
+        `),
     );
-    expect(ok).toBe(true);
-    const mine = toMine(sent, appt.phone);
+    const box = mailbox();
+    await sendDueReminders({ now: before(appt.startsAt, 23), email: box.send });
+    const mine = box.to(appt.email);
     expect(mine).toHaveLength(1);
-    expect(mine[0].body).toContain("confirmată");
-    // This clinic's visit type has no published intake form → no intake link
-    // (TASK-056). The link path is covered in intake.test.ts + reception-messages.
-    expect(mine[0].body).not.toContain("/intake/");
-    expect(mine[0].body).toContain("Control cardiologie");
+    expect(mine[0].html).not.toContain("Formulare de completat");
+    expect(mine[0].text).not.toContain("/f/");
   });
 });
 
 // #52: a moved appointment is reminded again for its new time; a change of
 // physician at the same time sends nothing twice.
-describe("reminders after a reschedule (#52)", () => {
-  it("a T-24 already sent, then the appointment moves two days: the T-24 goes out again for the new time", async () => {
+describe("the memento after a move (#52)", () => {
+  it("a memento already sent, then the Programare moves two days: it goes out again for the new time", async () => {
     const clinic = await seedClinic();
-    const appt = await bookAt(clinic, inDays(2, 10));
-    const { sent, transport } = collector();
+    const appt = await bookAt(clinic, inDays(3, 10));
+    const box = mailbox();
 
-    await sendDueReminders({ now: new Date(appt.startsAt.getTime() - 23 * 3600_000), transport });
-    expect(toMine(sent, appt.phone)).toHaveLength(1);
+    await sendDueReminders({ now: before(appt.startsAt, 23), email: box.send });
+    expect(box.to(appt.email)).toHaveLength(1);
 
     const moved = new Date(appt.startsAt.getTime() + 2 * 86_400_000);
     expect(await rescheduleAppointmentForContext(clinic.staffCtx, { appointmentId: appt.appointmentId, startsAt: moved })).toEqual({ ok: true });
+    expect((await stamps(appt.appointmentId)).reminder_t24_sent_at).toBeNull();
 
-    await sendDueReminders({ now: new Date(moved.getTime() - 23 * 3600_000), transport });
-    const mine = toMine(sent, appt.phone);
-    expect(mine).toHaveLength(2);
-    expect(mine[1].body).toContain("reamintim");
+    await sendDueReminders({ now: before(moved, 23), email: box.send });
+    expect(box.to(appt.email)).toHaveLength(2);
   });
 
-  it("only the physician changes, same time: no reminder twice", async () => {
+  it("only the physician changes, same time: no memento twice", async () => {
     const clinic = await seedClinic();
     const [other] = await db1
       .insert(members)
@@ -310,12 +368,12 @@ describe("reminders after a reschedule (#52)", () => {
         specialty: "cardiologie",
       })
       .returning({ id: members.id });
-    const appt = await bookAt(clinic, inDays(2, 11));
-    const { sent, transport } = collector();
-    const t24 = new Date(appt.startsAt.getTime() - 23 * 3600_000);
+    const appt = await bookAt(clinic, inDays(3, 11));
+    const box = mailbox();
+    const t24 = before(appt.startsAt, 23);
 
-    await sendDueReminders({ now: t24, transport });
-    expect(toMine(sent, appt.phone)).toHaveLength(1);
+    await sendDueReminders({ now: t24, email: box.send });
+    expect(box.to(appt.email)).toHaveLength(1);
 
     expect(
       await rescheduleAppointmentForContext(clinic.staffCtx, {
@@ -325,8 +383,8 @@ describe("reminders after a reschedule (#52)", () => {
       }),
     ).toEqual({ ok: true });
 
-    await sendDueReminders({ now: t24, transport });
-    expect(toMine(sent, appt.phone)).toHaveLength(1);
+    await sendDueReminders({ now: t24, email: box.send });
+    expect(box.to(appt.email)).toHaveLength(1);
   });
 
   it("a confirmed appointment moved to a new time waits for a new confirmation; a physician change keeps it", async () => {
@@ -351,5 +409,42 @@ describe("reminders after a reschedule (#52)", () => {
       startsAt: new Date(appt.startsAt.getTime() + 86_400_000),
     });
     expect(await statusNow()).toBe("booked");
+  });
+});
+
+describe("booking confirmation on WhatsApp (reception)", () => {
+  it("mirrors to the thread (no intake link when the visit type has none)", async () => {
+    const clinic = await seedClinic({ whatsapp: true });
+    const patientPhone = phone();
+    const appt = await bookAppointmentForContext(
+      clinic.staffCtx,
+      {
+        visitTypeId: clinic.visitTypeId,
+        physicianId: clinic.physicianId,
+        startsAt: inDays(2, 11),
+        patient: { name: "Pacient Reminder", phone: patientPhone },
+        channel: "staff",
+      },
+      { email: confirmations.send },
+    );
+    if (!("ok" in appt) || !appt.ok) throw new Error("seed booking failed");
+    const sent: { to: string; body: string }[] = [];
+    const transport: OutboundTransport = async (input) => {
+      sent.push(input);
+      return { sid: `SMfake${sent.length}` };
+    };
+
+    const ok = await sendBookingConfirmation(
+      { practiceId: clinic.practiceId, appointmentId: appt.appointmentId, patientPhone },
+      transport,
+    );
+    expect(ok).toBe(true);
+    const mine = sent.filter((m) => m.to === patientPhone);
+    expect(mine).toHaveLength(1);
+    expect(mine[0].body).toContain("confirmată");
+    // This clinic's visit type has no published intake form → no intake link
+    // (TASK-056). The link path is covered in intake.test.ts + reception-messages.
+    expect(mine[0].body).not.toContain("/intake/");
+    expect(mine[0].body).toContain("Control cardiologie");
   });
 });

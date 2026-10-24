@@ -160,7 +160,7 @@ export async function sendAppointmentConfirmation(
 }
 
 /** A fresh key's page for this e-mail, or null: the e-mail never waits on it. */
-async function appointmentPageUrl(practiceId: string, appointmentId: string): Promise<string | null> {
+export async function appointmentPageUrl(practiceId: string, appointmentId: string): Promise<string | null> {
   const base = (process.env.APP_URL ?? "").trim().replace(/\/$/, "");
   if (!base) return null;
   try {
