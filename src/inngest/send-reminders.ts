@@ -27,11 +27,9 @@ import { inngest } from "./client";
 // Nothing is claimed for:
 //   - Venit direct (Canal «direct»): the patient is at the desk;
 //   - the demo: its patients are invented (spec #65, story 25);
-//   - the reception test cabinet: its bookings are lab runs;
-//   - a Programare booked inside the last 24 h before it: the confirmation
-//     e-mail just told the Pacient the same thing. It is stamped, not sent.
+//   - the reception test cabinet: its bookings are lab runs.
 
-type Claimed = { id: string; practice_id: string; late: boolean };
+type Claimed = { id: string; practice_id: string };
 
 async function claimDue(nowIso: string): Promise<Claimed[]> {
   return (await db1.execute(sql`
@@ -45,7 +43,7 @@ async function claimDue(nowIso: string): Promise<Claimed[]> {
       and a.reminder_t24_sent_at is null
       and a.starts_at > ${nowIso}::timestamptz
       and a.starts_at <= ${nowIso}::timestamptz + interval '24 hours'
-    returning a.id, a.practice_id, a.created_at > a.starts_at - interval '24 hours' as late
+    returning a.id, a.practice_id
   `)) as unknown as Claimed[];
 }
 
@@ -56,7 +54,6 @@ export async function sendDueReminders(
   const nowIso = (opts.now ?? new Date()).toISOString();
   let t24 = 0;
   for (const claimed of await claimDue(nowIso)) {
-    if (claimed.late) continue;
     if (await sendAppointmentReminder({ practiceId: claimed.practice_id, appointmentId: claimed.id }, opts.email)) t24++;
   }
   return { t24 };

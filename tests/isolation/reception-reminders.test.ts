@@ -253,16 +253,6 @@ describe("the memento, 24 h before, by e-mail (ticket #73)", () => {
     expect(box.to(labAppt.email)).toHaveLength(0);
   });
 
-  it("a Programare booked inside the last 24 h gets no memento: its confirmation just went", async () => {
-    const clinic = await seedClinic();
-    const soon = new Date(Date.now() + 20 * 3600_000);
-    soon.setMinutes(0, 0, 0);
-    const appt = await bookAt(clinic, soon);
-    const box = mailbox();
-    await sendDueReminders({ now: new Date(), email: box.send });
-    expect(box.to(appt.email)).toHaveLength(0);
-  });
-
   it("a failed send is not retried: one memento per Programare", async () => {
     const clinic = await seedClinic();
     const appt = await bookAt(clinic, inDays(3, 16));

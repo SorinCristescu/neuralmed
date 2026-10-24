@@ -281,8 +281,7 @@ trap 2. Run this late: it leaves junk that makes later screenshots confusing.
    ✓ The stamp is **cleared** (#52), so `send-reminders` reminds the new time.
 
 Since ticket #73 the memento is ONE e-mail 24 h before, at every cabinet; there is
-no T-2 reminder and `reminder_t2_sent_at` is no longer written. A Programare booked
-inside the last 24 h is stamped without a memento (its confirmation just went).
+no T-2 reminder and `reminder_t2_sent_at` is no longer written.
 
 **A-23 Reschedule does not re-run form assignment** *(gap probe)* — Before and after
 a reschedule:
