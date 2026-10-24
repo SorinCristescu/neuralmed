@@ -16,7 +16,10 @@
 --
 -- Only an invitation that never reached the patient (sent_at IS NULL) counts
 -- attempts: a failed resend of a link that already went out is reported to
--- whoever pressed the button, not recorded as a failed invitation.
+-- whoever pressed the button, not recorded as a failed invitation. Two
+-- refusals are not attempts either: an invitation with no phone and no email
+-- (QR only, nothing to send to), and a demo e-mail held back by the daily cap
+-- (a deferral: a later job run sends it).
 --
 -- Run as `postgres`.
 

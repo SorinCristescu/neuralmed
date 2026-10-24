@@ -326,6 +326,8 @@ export async function sendInvitation(input: {
   if (delivered.length === 0) {
     // The key reached nobody: closed, so it never opens anything.
     await revokeAccessKey(input.practiceId, minted.id);
+    // The demo's daily e-mail cap is a deferral, not a failed send: no
+    // attempt is kept, so a later job run sends it once the cap resets.
     if (capped) return { ok: false, reason: "not_sent" };
     return fail("not_sent");
   }
