@@ -116,7 +116,7 @@ describe("booking dialog", () => {
     });
   });
 
-  it("«Da, e aceeași persoană» books the existing patient", async () => {
+  it("«Da, e aceeași persoană» books the existing patient, with the «Fără email» typed for the new one", async () => {
     vi.mocked(bookAppointment)
       .mockResolvedValueOnce({
         ok: false,
@@ -133,6 +133,8 @@ describe("booking dialog", () => {
     submit();
     fireEvent.click(await screen.findByRole("button", { name: "Da, e aceeași persoană" }, slow));
     await waitFor(() => expect(bookAppointment).toHaveBeenCalledTimes(2), slow);
-    expect(vi.mocked(bookAppointment).mock.calls[1][0]).toMatchObject({ patient: { patientId: "p-elena" } });
+    expect(vi.mocked(bookAppointment).mock.calls[1][0]).toMatchObject({
+      patient: { patientId: "p-elena", email: null, noEmail: true, noEmailReason: "Nu are email" },
+    });
   });
 });

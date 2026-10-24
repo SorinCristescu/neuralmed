@@ -2,7 +2,7 @@ import "server-only";
 
 import { sql } from "drizzle-orm";
 
-import { upsertUserAccountForPatient } from "@/features/accounts/server/user-accounts";
+import { refreshUserAccountForPatient, upsertUserAccountForPatient } from "@/features/accounts/server/user-accounts";
 import { decideMatch, type MatchReason, type MatchRow } from "@/features/patients/match";
 import { EMAIL_REQUIRED } from "@/features/patients/newPatientSchema";
 import { flagDuplicates } from "@/features/patients/server/duplicates";
@@ -273,9 +273,12 @@ export async function registerPatient(
     if (!cnp || !uniqueViolation(err)?.constraint.includes("cnp")) throw err;
     const holder = await findByCnp(ctx, cnp);
     if (!holder) throw err;
-    return { kind: "existing", id: holder.id, matchedBy: "cnp", patient: holder };
+    outcome = { kind: "existing", id: holder.id, matchedBy: "cnp", patient: holder };
   }
 
+  if (outcome.kind === "existing" && opts.whenUnsure === "ask") {
+    await fillMissingEmail(ctx, outcome.id, { email, noEmailReason });
+  }
   if (outcome.kind === "created") {
     // The person's platform-visible account (tier1, separate connection).
     // Best effort: it must never fail the registration.
@@ -291,6 +294,44 @@ export async function registerPatient(
     }
   }
   return outcome;
+}
+
+/**
+ * What a person at the desk typed for a patient the cabinet already has
+ * (#75): an email fills only a record without one, «Fără email» only a
+ * record with neither an email nor the mark. Nothing on record is overwritten.
+ */
+export async function fillMissingEmail(
+  ctx: PracticeContext,
+  patientId: string,
+  contact: { email?: string | null; noEmailReason?: string | null },
+): Promise<void> {
+  const email = contact.email?.trim() || null;
+  const noEmailReason = email ? null : contact.noEmailReason?.trim() || null;
+  if (!email && !noEmailReason) return;
+  const [filled] = await runWithAuditedPracticeContext(
+    ctx,
+    { action: "patient.write", resourceTable: "tier2.patients", patientId },
+    async (tx) =>
+      (await tx.execute(
+        email
+          ? sql`
+              update tier2.patients set email = ${email}
+              where id = ${patientId} and nullif(btrim(email), '') is null
+              returning id, full_name, phone
+            `
+          : sql`
+              update tier2.patients set no_email_reason = ${noEmailReason}
+              where id = ${patientId} and nullif(btrim(email), '') is null and no_email_reason is null
+              returning id, full_name, phone
+            `,
+      )) as unknown as { id: string; full_name: string; phone: string | null }[],
+  );
+  if (!email || !filled) return;
+  // The tier1 mirror the automations read follows (best effort).
+  await refreshUserAccountForPatient({ patientRef: filled.id, fullName: filled.full_name, phone: filled.phone, email }).catch(
+    (err: unknown) => console.error("[patient email] user_accounts refresh failed:", err instanceof Error ? err.message : err),
+  );
 }
 
 async function findByCnp(ctx: PracticeContext, cnp: string): Promise<PatientCandidate | null> {

@@ -34,7 +34,7 @@ import { notify } from "@/lib/toast";
 
 import { newPatientGap } from "@/components/features/patients/NewPatientFields";
 
-import { eligiblePhysicians, patientInput, type BookingPatientInput } from "./calendar/booking";
+import { eligiblePhysicians, patientInput, sameAsCandidate, type BookingPatientInput } from "./calendar/booking";
 import { PatientPicker, type PatientChoice } from "./calendar/PatientPicker";
 
 // «Pacient sosit» (spec #1, D7; ticket #10): a patient Venit direct, with no
@@ -216,9 +216,10 @@ export function DirectArrivalDialog({
                   chooseLabel="Da, e aceeași persoană"
                   pending={saving}
                   onChoose={(c) => {
+                    const input = sameAsCandidate(patient, c.id);
                     setPatient({ kind: "chosen", patient: c });
                     setConfirm(null);
-                    void book({ patientId: c.id });
+                    void book(input);
                   }}
                   onNew={() => {
                     const input = patientInput(patient);
