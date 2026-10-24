@@ -20,6 +20,7 @@ import QRCode from "qrcode";
 
 import { FORM_QR_CID, formInvitationEmail, type InvitationForm } from "@/features/onboarding/email";
 import { revokeFormsForCancelled } from "@/features/onboarding/server/appointment-forms";
+import { MAX_SEND_ATTEMPTS, type SendError } from "@/features/onboarding/send-attempts";
 
 // Delivering the invitation — the half 0069 never had.
 //
@@ -40,6 +41,34 @@ import { revokeFormsForCancelled } from "@/features/onboarding/server/appointmen
 export type DispatchOutcome =
   | { ok: true; channels: string[] }
   | { ok: false; reason: "no_channel" | "no_token" | "not_sent" | "cancelled" };
+
+/**
+ * Keep the outcome of an attempt at the FIRST message (0116): the count, when,
+ * and why it failed; the third failure marks the invitation failed. A
+ * delivered message clears the error and the mark. An invitation that already
+ * reached the patient is left as it is: a failed resend of a link that went
+ * out is reported to whoever pressed the button, not recorded as a failure.
+ */
+async function recordFailedAttempt(practiceId: string, invitationId: string, error: SendError) {
+  await runWithAuditedSystemContext(
+    practiceId,
+    { action: "invitation.write", resourceTable: "tier2.patient_invitation", resourceId: invitationId },
+    (tx) =>
+      tx.execute(sql`
+        update tier2.patient_invitation
+        set send_attempts = send_attempts + 1,
+            last_send_error = ${error},
+            last_send_attempt_at = now(),
+            send_failed_at = case
+              when send_attempts + 1 >= ${MAX_SEND_ATTEMPTS} then coalesce(send_failed_at, now())
+              else send_failed_at
+            end,
+            updated_at = now()
+        where id = ${invitationId}
+          and sent_at is null
+      `),
+  );
+}
 
 function invitationUrl(token: string): string {
   const base = (process.env.APP_URL ?? "").replace(/\/$/, "");
@@ -212,7 +241,11 @@ export async function sendInvitation(input: {
       return { ok: false, reason: "cancelled" };
     }
   }
-  if (!row.phone && !row.email) return { ok: false, reason: "no_channel" };
+  const fail = async (reason: SendError): Promise<DispatchOutcome> => {
+    await recordFailedAttempt(input.practiceId, input.invitationId, reason);
+    return { ok: false, reason };
+  };
+  if (!row.phone && !row.email) return fail("no_channel");
 
   const [practice] = await db1
     .select({ name: practices.name, settings: practices.settings })
@@ -237,8 +270,9 @@ export async function sendInvitation(input: {
   const sender =
     row.phone && allowedChannels.has("whatsapp") ? await outboundSenderFor(input.practiceId) : null;
   const tryEmail = Boolean(row.email && allowedChannels.has("email"));
-  // Nothing to attempt: no key is made (the cron retries every 15 minutes).
-  if (!sender && !tryEmail) return { ok: false, reason: "no_channel" };
+  // Nothing to attempt: no key is made. It counts as a failed attempt, so
+  // the job gives up after MAX_SEND_ATTEMPTS instead of asking forever.
+  if (!sender && !tryEmail) return fail("no_channel");
 
   // A new key per send (0102): the patient's earlier messages keep working.
   const minted = await mintAccessKey({
@@ -246,7 +280,7 @@ export async function sendInvitation(input: {
     invitationId: input.invitationId,
     purpose: "message",
   });
-  if (!minted) return { ok: false, reason: "no_token" };
+  if (!minted) return fail("no_token");
   const url = invitationUrl(minted.key);
 
   const delivered: string[] = [];
@@ -290,7 +324,7 @@ export async function sendInvitation(input: {
   if (delivered.length === 0) {
     // The key reached nobody: closed, so it never opens anything.
     await revokeAccessKey(input.practiceId, minted.id);
-    return { ok: false, reason: "not_sent" };
+    return fail("not_sent");
   }
 
   await runWithAuditedSystemContext(
@@ -308,6 +342,12 @@ export async function sendInvitation(input: {
               `ARRAY[${delivered.map((c) => `'${c}'`).join(",")}]::text[]`,
             )},
             resent_count = case when sent_at is null then resent_count else resent_count + 1 end,
+            -- The first message counts as an attempt (0116); a delivery
+            -- clears the failure, even one the job had given up on.
+            send_attempts = case when sent_at is null then send_attempts + 1 else send_attempts end,
+            last_send_attempt_at = case when sent_at is null then now() else last_send_attempt_at end,
+            last_send_error = null,
+            send_failed_at = null,
             updated_at = now()
         where id = ${input.invitationId}
       `),

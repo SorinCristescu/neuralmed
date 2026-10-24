@@ -17,6 +17,7 @@ import {
   mintAccessKey,
 } from "@/features/onboarding/server/access-keys";
 import { resolveInvitation, submitViaLink } from "@/features/onboarding/server/invitation";
+import { patientFormsForContext } from "@/features/onboarding/server/patient-forms";
 import { bookAppointmentForContext, cancelAppointmentForContext } from "@/features/schedule/server/appointments";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedSystemContext, runWithPracticeContext } from "@/lib/db/session";
@@ -1041,6 +1042,138 @@ describe("W9 — form assignment", () => {
     const other = randomUUID();
     const result = await sendDueInvitations({ practiceIds: [other] });
     expect(result).toEqual({ sent: 0, failed: 0 });
+  });
+
+  // -------------------------------------------------------------------------
+  // An invitation that cannot be sent (#74, replaces #58)
+  // -------------------------------------------------------------------------
+
+  type SendState = {
+    sent_at: string | null;
+    send_attempts: number;
+    last_send_error: string | null;
+    last_send_attempt_at: string | null;
+    send_failed_at: string | null;
+  };
+  async function sendState(invitationId: string): Promise<SendState> {
+    const [row] = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select sent_at, send_attempts, last_send_error, last_send_attempt_at, send_failed_at
+        from tier2.patient_invitation where id = ${invitationId}
+      `)) as unknown as SendState[],
+    );
+    return row;
+  }
+  const failing = { whatsapp: async () => false, email: async () => false };
+
+  it("a failed send keeps the attempt and the last error", async () => {
+    const { invitationId } = await bookWithInvitation("Petru Încercare", "+40740333201", 50);
+    const result = await sendInvitation({ practiceId, invitationId: invitationId!, transports: failing });
+    expect(result).toEqual({ ok: false, reason: "not_sent" });
+
+    const row = await sendState(invitationId!);
+    expect(row.sent_at).toBeNull();
+    expect(row.send_attempts).toBe(1);
+    expect(row.last_send_error).toBe("not_sent");
+    expect(row.last_send_attempt_at).toBeTruthy();
+    // One failure is not the end: the job tries again.
+    expect(row.send_failed_at).toBeNull();
+  });
+
+  it("🔴 after 3 failures the job no longer retries the invitation", { timeout: 120_000 }, async () => {
+    // A phone no earlier run used: the patient must be new, so the only
+    // invitation reaching it is this one.
+    const phone = `+4074${String(Date.now()).slice(-7)}`;
+    const { invitationId } = await bookWithInvitation("Radu Eșuat", phone, 51);
+    const toThisPatient: string[] = [];
+    const transports = {
+      whatsapp: async (m: { patientPhone: string }) => {
+        if (m.patientPhone === phone) toThisPatient.push(m.patientPhone);
+        return false;
+      },
+      email: async () => false,
+    };
+
+    for (let run = 0; run < 3; run++) {
+      await sendDueInvitations({ practiceIds: [practiceId], transports });
+    }
+    expect(toThisPatient).toHaveLength(3);
+    const failed = await sendState(invitationId!);
+    expect(failed.send_attempts).toBe(3);
+    expect(failed.last_send_error).toBe("not_sent");
+    expect(failed.send_failed_at).toBeTruthy();
+
+    // The fourth run leaves it alone: no message, no new key, no new attempt.
+    await sendDueInvitations({ practiceIds: [practiceId], transports });
+    expect(toThisPatient).toHaveLength(3);
+    expect((await sendState(invitationId!)).send_attempts).toBe(3);
+  });
+
+  it("the Fișă shows the failed invitation, how many attempts and why", async () => {
+    const { invitationId, patientId, booked } = await bookWithInvitation("Ana Fișă", "+40740333203", 52);
+    for (let i = 0; i < 3; i++) {
+      await sendInvitation({ practiceId, invitationId: invitationId!, transports: failing });
+    }
+    const rows = await patientFormsForContext(ctx, patientId!);
+    const inv = rows.find((r) => r.appointmentId === booked.appointmentId)?.invitation;
+    expect(inv).toMatchObject({ sentAt: null, sendAttempts: 3, lastSendError: "not_sent" });
+    expect(inv?.sendFailedAt).toBeTruthy();
+    expect(inv?.lastSendAttemptAt).toBeTruthy();
+  });
+
+  it("Recepția can still resend a failed invitation by hand; a delivery clears the failure", async () => {
+    const { invitationId } = await bookWithInvitation("Mara Manual", "+40740333204", 53);
+    for (let i = 0; i < 3; i++) {
+      await sendInvitation({ practiceId, invitationId: invitationId!, transports: failing });
+    }
+    expect((await sendState(invitationId!)).send_failed_at).toBeTruthy();
+
+    const result = await sendInvitation({
+      practiceId,
+      invitationId: invitationId!,
+      transports: { whatsapp: async () => true, email: async () => false },
+    });
+    expect(result).toEqual({ ok: true, channels: ["whatsapp"] });
+    const row = await sendState(invitationId!);
+    expect(row.sent_at).toBeTruthy();
+    expect(row.send_attempts).toBe(4);
+    expect(row.send_failed_at).toBeNull();
+    expect(row.last_send_error).toBeNull();
+  });
+
+  it("a failed resend of a link that already went out is not a failed invitation", async () => {
+    const { invitationId } = await bookWithInvitation("Ion Retrimis", "+40740333205", 54);
+    await sendInvitation({ practiceId, invitationId: invitationId!, transports: { whatsapp: async () => true } });
+    const before = await sendState(invitationId!);
+    for (let i = 0; i < 3; i++) {
+      await sendInvitation({ practiceId, invitationId: invitationId!, transports: failing });
+    }
+    const after = await sendState(invitationId!);
+    expect(after.sent_at).toBeTruthy();
+    expect(after.send_attempts).toBe(before.send_attempts);
+    expect(after.send_failed_at).toBeNull();
+    expect(after.last_send_error).toBeNull();
+  });
+
+  it("🔴 another practice cannot record an attempt on this practice's invitation", async () => {
+    const { invitationId } = await bookWithInvitation("Dana Străin", "+40740333206", 55);
+    const [other] = await db1
+      .insert(practices)
+      .values({ clerkOrgId: `org_retry_${randomUUID().slice(0, 10)}`, name: "Alt cabinet", specialty: "cardiologie" })
+      .returning({ id: practices.id });
+    const result = await sendInvitation({ practiceId: other.id, invitationId: invitationId!, transports: failing });
+    expect(result.ok).toBe(false);
+    const row = await sendState(invitationId!);
+    expect(row.send_attempts).toBe(0);
+    expect(row.last_send_error).toBeNull();
+
+    // Nor does it see the failure of one.
+    const seen = await runWithPracticeContext({ ...ctx, practiceId: other.id }, async (tx) =>
+      (await tx.execute(sql`
+        select id from tier2.patient_invitation where send_attempts > 0 and practice_id = ${practiceId}
+      `)) as unknown as { id: string }[],
+    );
+    expect(seen).toHaveLength(0);
   });
 
   it("another practice sees no assignments", async () => {

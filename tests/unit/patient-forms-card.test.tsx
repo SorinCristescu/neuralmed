@@ -6,7 +6,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/features/onboarding/server/patient-forms-actions", () => ({ resendFormsLink: vi.fn() }));
 vi.mock("@/components/features/kiosk/HandOverButton", () => ({ HandOverButton: () => null }));
 
-import { formStatus, invitationLine } from "@/components/features/patients/PatientFormsCard";
+import { formStatus, invitationFailed, invitationLine } from "@/components/features/patients/PatientFormsCard";
 import type { PatientFormItem, PatientFormsAppointment } from "@/features/onboarding/server/patient-forms";
 
 // The profile's «Formulare»: each form says whether it is done and HOW.
@@ -55,6 +55,10 @@ describe("invitationLine", () => {
       expiresAt: "2026-11-04T10:00:00Z",
       hasEmail: true,
       hasPhone: false,
+      sendAttempts: 1,
+      lastSendError: null,
+      lastSendAttemptAt: "2026-10-21T10:00:00Z",
+      sendFailedAt: null,
     },
   };
 
@@ -68,6 +72,30 @@ describe("invitationLine", () => {
     );
     expect(invitationLine({ ...base, invitation: { ...base.invitation!, sentAt: null } })).toMatch(/nu a fost trimis încă/);
     expect(invitationLine({ ...base, invitation: null })).toMatch(/Fără link/);
+  });
+
+  it("a failed attempt says why and that the job tries again", () => {
+    const retrying = { ...base.invitation!, sentAt: null, sendAttempts: 1, lastSendError: "not_sent" as const };
+    const line = invitationLine({ ...base, invitation: retrying });
+    expect(line).toMatch(/^Linkul nu a plecat: emailul sau mesajul nu a fost livrat\./);
+    expect(line).toMatch(/Încercarea 1 din 3; se reîncearcă automat\.$/);
+  });
+
+  it("🔴 a failed invitation (#74) says so, why, and that it is no longer retried", () => {
+    const failed = {
+      ...base.invitation!,
+      sentAt: null,
+      sendAttempts: 3,
+      lastSendError: "no_channel" as const,
+      lastSendAttemptAt: "2026-10-21T10:30:00Z",
+      sendFailedAt: "2026-10-21T10:30:00Z",
+    };
+    const line = invitationLine({ ...base, invitation: failed });
+    expect(line).toMatch(/^Linkul nu a putut fi trimis după 3 încercări/);
+    expect(line).toMatch(/nu avem pe ce trimite/i);
+    expect(line).toMatch(/Nu se mai reîncearcă automat: retrimiteți-l manual\.$/);
+    expect(invitationFailed({ ...base, invitation: failed })).toBe(true);
+    expect(invitationFailed(base)).toBe(false);
   });
 
   it("an invitation made only for the front desk's QR says where the forms are filled", () => {

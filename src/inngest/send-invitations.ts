@@ -31,6 +31,11 @@ import { isDemo } from "@/lib/demo/mode";
 // up next run, and the price is at-LEAST-once (a duplicate invitation message,
 // which is a nuisance) instead of at-most-once (a patient never asked for
 // consent, which is a compliance gap).
+//
+// ⚠️ BUT NOT FOREVER (#74). Each failed attempt is kept on the invitation
+// (send_attempts, last_send_error, 0116), and the third marks it failed
+// (send_failed_at): the claim skips it from then on. Recepția sees the
+// failure on the Fișă and can resend by hand («Retrimite linkul»).
 
 const BATCH_PER_PRACTICE = 50;
 
@@ -50,6 +55,7 @@ async function claimDue(
         select id, created_at
         from tier2.patient_invitation
         where sent_at is null
+          and send_failed_at is null
           and status in ('sent', 'opened')
           -- An invitation made only for the front desk's QR has no address
           -- (form-qr.ts): there is nothing to send it to.
@@ -98,7 +104,12 @@ async function appointmentsInsideWindow(
 }
 
 export async function sendDueInvitations(
-  opts: { now?: Date; practiceIds?: string[] } = {},
+  opts: {
+    now?: Date;
+    practiceIds?: string[];
+    /** Injectable for tests; defaults to the real transports. */
+    transports?: Parameters<typeof sendInvitation>[0]["transports"];
+  } = {},
 ): Promise<{ sent: number; failed: number }> {
   const nowIso = (opts.now ?? new Date()).toISOString();
   let sent = 0;
@@ -144,13 +155,15 @@ export async function sendDueInvitations(
       const result = await sendInvitation({
         practiceId: practice.id,
         invitationId: invitation.id,
+        transports: opts.transports,
       });
       if (result.ok) sent += 1;
       else {
         failed += 1;
         // Not an error: a practice with no WhatsApp sender and a patient with
-        // no email has nothing to send on. It stays unsent and is retried,
-        // which is also what surfaces on the front desk's readiness view.
+        // no email has nothing to send on. sendInvitation kept the attempt and
+        // why; it is retried up to MAX_SEND_ATTEMPTS times, then marked failed and
+        // shown on the Fișă.
         console.warn(
           `[invitations] ${invitation.id} not sent (${result.reason})`,
         );
