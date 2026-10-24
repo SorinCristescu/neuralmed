@@ -9,14 +9,11 @@ import {
   rescheduleAppointmentForContext,
 } from "@/features/schedule/server/appointments";
 import { sendPracticeWhatsApp } from "@/features/reception/server/messages";
+import { outboundSenderFor } from "@/features/reception/server/telephony";
 import { isPhysician } from "@/lib/auth/capabilities";
 import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
-import {
-  appointments,
-  cabinetTelephony,
-  practices,
-} from "@/lib/db/tier1/schema";
+import { appointments } from "@/lib/db/tier1/schema";
 
 // 🔴 The confirmation commit (TASK-103, spec §4). The agent turn only ever
 // produced a PROPOSAL; this action runs on the physician's explicit click,
@@ -122,13 +119,11 @@ export async function commitProposal(input: {
         : { ok: false, error: result.error.message };
     }
     case "followup_message": {
-      const [practice] = await db1
-        .select({ receptionPhone: cabinetTelephony.twilioNumber })
-        .from(cabinetTelephony)
-        .where(eq(cabinetTelephony.practiceId, ctx.practiceId))
-        .limit(1);
-      if (!practice?.receptionPhone) {
-        return { ok: false, error: "Cabinetul nu are un număr WhatsApp configurat." };
+      // The WhatsApp sender, never the voice number: Twilio rejects a
+      // WhatsApp message from a voice-only number (63007, #54).
+      const fromNumber = await outboundSenderFor(ctx.practiceId);
+      if (!fromNumber) {
+        return { ok: false, error: "Cabinetul nu are WhatsApp activ; mesajul nu poate fi trimis." };
       }
       // Self-identification rule (assistant spec §5): assistant-drafted
       // content that reaches a patient reads as automated.
@@ -136,7 +131,7 @@ export async function commitProposal(input: {
       try {
         const sent = await sendPracticeWhatsApp({
           practiceId: ctx.practiceId,
-          fromNumber: practice.receptionPhone,
+          fromNumber,
           patientPhone: p.patientPhone,
           body,
         });

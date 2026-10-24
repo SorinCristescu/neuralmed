@@ -9,22 +9,13 @@ import {
   readClassification,
   type FollowupClass,
 } from "@/lib/ai/prompts/classification";
-import {
-  sendPracticeWhatsApp,
-  type OutboundTransport,
-} from "@/features/reception/server/messages";
-import { EMERGENCY_RESPONSE_RO } from "@/features/reception/triage";
+import type { OutboundTransport } from "@/features/reception/server/messages";
 import { createSystemTask } from "@/features/tasks/server/tasks";
-import { toE164 } from "@/lib/phone";
 import { parseFormSchema } from "@/features/forms/schema";
 import { trackServer } from "@/lib/analytics-server";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
-import {
-  cabinetTelephony,
-  formTemplateVersions,
-  practices,
-} from "@/lib/db/tier1/schema";
+import { formTemplateVersions } from "@/lib/db/tier1/schema";
 
 import { inngest } from "./client";
 
@@ -36,12 +27,11 @@ import { inngest } from "./client";
 //   stable          → log only, status 'closed'. No task.
 //   needs_attention → physician task (source followup_attention),
 //                     status 'escalated'.
-//   urgent          → deterministic 112 template to the patient + HIGH
-//                     priority physician task (source followup_urgent),
+//   urgent          → HIGH priority physician task (source followup_urgent),
 //                     status 'escalated'.
-// The physician notification is the in-app task (content-full, tier2); the
-// only off-platform message is the fixed 112 template (no PHI). Web push is
-// TASK-063.
+// The physician notification is the in-app task (content-full, tier2).
+// Nothing goes to the patient: a 112 message on an urgent follow-up was
+// removed at the user's decision (#54). Web push is TASK-063.
 
 type FollowupRow = {
   patient_id: string;
@@ -58,7 +48,7 @@ const STRUCTURED_MAP: Record<string, FollowupClass> = {
 };
 
 export type ClassifyResult =
-  | { ok: true; classification: FollowupClass; taskCreated: boolean; emergencySent: boolean }
+  | { ok: true; classification: FollowupClass; taskCreated: boolean }
   | { ok: false; reason: "gone" | "already_classified" };
 
 async function classifyFreeText(
@@ -82,6 +72,8 @@ async function classifyFreeText(
 
 export async function classifyFollowupResponse(
   params: { followupId: string; practiceId: string },
+  // transport: never used — kept so the tests pin that a follow-up sends
+  // the patient nothing (#54).
   deps: { runClaudeFn?: typeof runClaude; transport?: OutboundTransport } = {},
 ): Promise<ClassifyResult> {
   const runClaudeFn = deps.runClaudeFn ?? runClaude;
@@ -140,7 +132,7 @@ export async function classifyFollowupResponse(
   );
 
   if (classification === "stable") {
-    return { ok: true, classification, taskCreated: false, emergencySent: false };
+    return { ok: true, classification, taskCreated: false };
   }
 
   // needs_attention / urgent → a physician task (clinically scoped to the
@@ -165,47 +157,7 @@ export async function classifyFollowupResponse(
     classification,
   });
 
-  let emergencySent = false;
-  if (classification === "urgent") {
-    // Deterministic 112 template to the patient — never model-generated, no
-    // PHI. Best-effort; the physician task is the durable escalation.
-    const [practice] = await db1
-      .select({ receptionPhone: cabinetTelephony.twilioNumber })
-      .from(cabinetTelephony)
-      .where(eq(cabinetTelephony.practiceId, practiceId))
-      .limit(1);
-    const phone = await runWithAuditedSystemContext(
-      practiceId,
-      { action: "patient.read", resourceTable: "tier2.patients", patientId: f.patient_id },
-      async (tx) =>
-        (
-          (await tx.execute(sql`
-            select phone from tier2.patients where id = ${f.patient_id}
-          `)) as unknown as { phone: string | null }[]
-        )[0]?.phone ?? null,
-    );
-    const e164 = phone ? toE164(phone) : null;
-    if (practice?.receptionPhone && e164) {
-      try {
-        emergencySent = await sendPracticeWhatsApp(
-          {
-            practiceId,
-            fromNumber: practice.receptionPhone,
-            patientPhone: e164,
-            body: EMERGENCY_RESPONSE_RO,
-          },
-          deps.transport,
-        );
-      } catch (err) {
-        console.error(
-          `[followups] urgent 112 template failed for ${followupId}:`,
-          err instanceof Error ? err.message : err,
-        );
-      }
-    }
-  }
-
-  return { ok: true, classification, taskCreated: true, emergencySent };
+  return { ok: true, classification, taskCreated: true };
 }
 
 export const classifyFollowupResponseFn = inngest.createFunction(

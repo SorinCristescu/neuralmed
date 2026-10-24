@@ -145,7 +145,7 @@ describe("classify-followup-response (TASK-062)", () => {
       { followupId: s.followupId, practiceId: s.practiceId },
       { runClaudeFn: fakeClassifier("stable"), transport },
     );
-    expect(r).toEqual({ ok: true, classification: "stable", taskCreated: false, emergencySent: false });
+    expect(r).toEqual({ ok: true, classification: "stable", taskCreated: false });
     expect((await readFollowup(s.ctx, s.followupId))[0]).toEqual({ classification: "stable", status: "closed" });
     expect(await physicianTasks(s.ctx, s.physicianId)).toHaveLength(0);
     expect(sent).toHaveLength(0);
@@ -167,10 +167,10 @@ describe("classify-followup-response (TASK-062)", () => {
     expect(tasks).toHaveLength(1);
     expect(tasks[0].source).toBe("followup_attention");
     expect(tasks[0].physician_id).toBe(s.physicianId);
-    expect(sent).toHaveLength(0); // only urgent sends the 112 template
+    expect(sent).toHaveLength(0); // a follow-up sends the patient nothing
   });
 
-  it("free-text classified urgent → escalated, high-priority task + 112 template", async () => {
+  it("free-text classified urgent → escalated, high-priority task; nothing goes to the patient", async () => {
     const phone = `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
     const s = await seed({ freeText: "am dureri mari în piept și nu pot respira" }, phone);
     const { sent, transport } = collector();
@@ -178,15 +178,15 @@ describe("classify-followup-response (TASK-062)", () => {
       { followupId: s.followupId, practiceId: s.practiceId },
       { runClaudeFn: fakeClassifier("urgent"), transport },
     );
-    expect(r).toMatchObject({ ok: true, classification: "urgent", taskCreated: true, emergencySent: true });
+    expect(r).toMatchObject({ ok: true, classification: "urgent", taskCreated: true });
     expect((await readFollowup(s.ctx, s.followupId))[0].status).toBe("escalated");
     const tasks = await physicianTasks(s.ctx, s.physicianId);
     expect(tasks).toHaveLength(1);
     expect(tasks[0].source).toBe("followup_urgent");
     expect(tasks[0].detail.priority).toBe("high");
-    expect(sent).toHaveLength(1);
-    expect(sent[0].to).toBe(phone);
-    expect(sent[0].body).toContain("112");
+    // The user's decision (#54): no 112 message to the patient; the
+    // physician's urgent task is the escalation.
+    expect(sent).toHaveLength(0);
   });
 
   it("free-text classified stable → closed, no task, no send", async () => {
@@ -197,7 +197,7 @@ describe("classify-followup-response (TASK-062)", () => {
       { followupId: s.followupId, practiceId: s.practiceId },
       { runClaudeFn: fakeClassifier("stable"), transport },
     );
-    expect(r).toEqual({ ok: true, classification: "stable", taskCreated: false, emergencySent: false });
+    expect(r).toEqual({ ok: true, classification: "stable", taskCreated: false });
     expect(await physicianTasks(s.ctx, s.physicianId)).toHaveLength(0);
     expect(sent).toHaveLength(0);
   });
