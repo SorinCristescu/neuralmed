@@ -55,6 +55,14 @@ Aflați cum mutați o programare când pacientul cere altă oră.
 - Dacă se schimbă ora, pacientul primește un email cu ora nouă și cu ora veche, dacă are email în fișă. Emailul pleacă oricine a mutat programarea: recepția, agentul telefonic sau medicul, prin asistent. Dacă se schimbă doar medicul, la aceeași oră, nu pleacă niciun email.
 - Nu pleacă niciun email pentru o programare cu canalul **Venit direct**.
 
+## Pacientul mută din email
+
+Emailul de confirmare a programării are butonul **Confirmați, mutați sau anulați**. Pe pagina programării, pacientul apasă **Mut**. Vede orele libere ale aceluiași medic, pentru același tip de vizită,, în următoarele 4 săptămâni, după programul de lucru al medicului. Alege ziua și ora, apoi apasă **Da, mut**.
+
+Programarea se mută exact ca din calendar: o programare **Confirmat** revine la **Programat**, mementoul se trimite din nou pentru ora nouă, iar pacientul primește emailul cu ora nouă și ora veche. Medicul și tipul vizitei rămân aceleași. Pentru alt medic sau alt tip de vizită, pacientul sună la cabinet.
+
+Pacientul poate muta de aici doar până la termenul cabinetului, ca la anulare: cu cel puțin atâtea ore înainte de programare cât ați ales în <Meniu>Organizație › Recepție</Meniu>, la **Mutări și anulări făcute de pacient** (implicit 24 de ore). Termenul se socotește față de ora programării de acum, nu față de ora nouă. După termen, pagina nu mai are butonul **Mut** și îi cere pacientului să sune la cabinet.
+
 ## Probleme frecvente
 
 <Intrebari>
@@ -63,6 +71,9 @@ Aflați cum mutați o programare când pacientul cere altă oră.
   </Intrebare>
   <Intrebare intrebare="Nu pot trage un card și nu văd butonul Mută.">
     Programările **Finalizat** și **Neprezentat** nu se mai pot muta. Ele rămân în calendar ca istoric.
+  </Intrebare>
+  <Intrebare intrebare="Pacientul spune că nu vede nicio oră liberă pe pagina din email.">
+    Medicul nu are ore libere pentru acel tip de vizită în următoarele 4 săptămâni, după programul lui de lucru. Mutați dumneavoastră programarea din calendar, când pacientul sună.
   </Intrebare>
   <Intrebare intrebare="Nu văd câmpul Medic.">
     Câmpul apare doar dacă alt medic din cabinet are aceeași specialitate ca medicul programării.
