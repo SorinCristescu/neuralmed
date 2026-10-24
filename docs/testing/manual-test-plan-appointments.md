@@ -57,8 +57,8 @@ Every item below is known-by-design. Filing one is a wasted round trip.
 4. **Cancelled appointments vanish** from the calendar rather than greying out, and
    the slot is instantly re-bookable (`appointments.ts:188`). Confirm with
    `npm run q` before assuming data loss.
-5. **Where the statuses come from:** `confirmed` from reception's «Confirmă» or a
-   plain «da» to a reminder (`handleReminderReply`, `reception/server/reconfirm.ts`);
+5. **Where the statuses come from:** `confirmed` from reception's «Confirmă» or the
+   memento's «Confirm prezența» on the Programare's page (`schedule/server/action-link.ts`);
    `no_show` from the no-show sweep (`schedule/server/no-show.ts`); `completed` when
    a consultation on the appointment is completed.
 6. **Changing the visit type can silently change the selected physician**

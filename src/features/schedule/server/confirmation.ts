@@ -55,7 +55,8 @@ export type AppointmentEmailContext = {
  * Loads a Programare for an e-mail to its Pacient, or null when none may
  * leave: the reception test cabinet, or no e-mail on the Fișa. The Canal
  * («direct») and the demo are the caller's to check, before any read.
- * Shared by the confirmation (#69) and the move and cancellation e-mails (#70).
+ * Shared by the confirmation (#69), the move and cancellation e-mails (#70)
+ * and the memento (#73).
  */
 export async function loadAppointmentEmailContext(input: {
   practiceId: string;
