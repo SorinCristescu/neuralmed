@@ -1,10 +1,10 @@
 ---
 title: Acțiuni cu confirmare
-description: Programări, reprogramări, anulări și mesaje propuse de asistent, pe care le confirmați dumneavoastră.
+description: Programări, reprogramări și anulări propuse de asistent, pe care le confirmați dumneavoastră.
 routes: []
 ---
 
-Aflați cum îi cereți asistentului să facă o programare, să o mute, să o anuleze sau să trimită un mesaj unui pacient.
+Aflați cum îi cereți asistentului să facă o programare, să o mute sau să o anuleze.
 
 ## Pentru cine
 
@@ -17,7 +17,7 @@ Aflați cum îi cereți asistentului să facă o programare, să o mute, să o a
 | „Programează-l pe Ionescu joi la 10.” | **Programare propusă** |
 | „Mută programarea doamnei Popa pe vineri la 12.” | **Reprogramare propusă** |
 | „Anulează programarea lui Ionescu.” | **Anulare propusă** |
-| „Trimite-i lui Ionescu un mesaj să vină cu analizele.” | **Mesaj propus**, cu textul mesajului |
+| „Trimite-i lui Ionescu un mesaj să vină cu analizele.” | Niciun card: asistentul răspunde că mesajele către pacienți vin în portal |
 
 ## Pași
 
@@ -26,7 +26,7 @@ Aflați cum îi cereți asistentului să facă o programare, să o mute, să o a
     Scrieți sau spuneți ce doriți, cu numele pacientului și, unde e cazul, ziua și ora.
   </Pas>
   <Pas titlu="Citiți cardul">
-    Asistentul nu face nimic singur. El afișează un card cu mențiunea „necesită confirmarea dumneavoastră” și un rezumat: pacientul, ziua, ora sau textul mesajului.
+    Asistentul nu face nimic singur. El afișează un card cu mențiunea „necesită confirmarea dumneavoastră” și un rezumat: pacientul, ziua și ora.
   </Pas>
   <Pas titlu="Confirmați sau renunțați">
     Dacă totul este corect, apăsați <Buton>Confirmă</Buton>. Dacă nu, apăsați <Buton secundar>Renunță</Buton> și reformulați cererea.
@@ -43,7 +43,7 @@ Aflați cum îi cereți asistentului să facă o programare, să o mute, să o a
 
 - După <Buton>Confirmă</Buton> apare mesajul „Acțiunea a fost efectuată.”, iar cardul arată **Confirmat ✓**. Programarea apare în calendar ca orice altă programare, iar pacientul primește confirmarea pe email. După o mutare sau o anulare, pacientul primește și el un email: ora nouă și ora veche, respectiv anularea.
 - După <Buton secundar>Renunță</Buton> cardul arată **Renunțat** și nu se mai poate folosi.
-- Un mesaj către pacient pleacă prin WhatsApp, de pe numărul cabinetului. La sfârșitul lui se adaugă „(mesaj redactat automat, trimis la cererea medicului)”.
+- Asistentul nu trimite mesaje pacienților: mesajele vin în portal. Până atunci, Recepția îl poate suna pe pacient.
 - Asistentul nu modifică niciodată fișa medicală, rețetele sau notele.
 
 ## Probleme frecvente
@@ -52,8 +52,8 @@ Aflați cum îi cereți asistentului să facă o programare, să o mute, să o a
   <Intrebare intrebare="Am apăsat Confirmă și a apărut o eroare.">
     Între timp ceva s-a schimbat, de exemplu intervalul a fost ocupat. Cardul rămâne activ. Citiți mesajul, apoi cereți asistentului o altă oră.
   </Intrebare>
-  <Intrebare intrebare="Apare mesajul „Cabinetul nu are un număr WhatsApp configurat.”">
-    Mesajele către pacienți pleacă de pe numărul de telefon al cabinetului. Administratorul cabinetului trebuie să îl configureze mai întâi.
+  <Intrebare intrebare="Asistentul spune că mesajele către pacienți vin în portal.">
+    Mesajele plecau pe WhatsApp, iar aplicația nu mai folosește WhatsApp. Revin în portalul pacientului. Până atunci, rugați Recepția să-l sune pe pacient.
   </Intrebare>
   <Intrebare intrebare="Pot muta programarea unui coleg?">
     Nu. Asistentul propune acțiuni doar pentru programările dumneavoastră.

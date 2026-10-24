@@ -18,11 +18,7 @@ Emailul cu formulare pleacă de-adevăratelea: programați un pacient cu adresa 
 
 După programare, aplicația stabilește singură ce formulare îi trebuie pacientului: consimțăminte, chestionarul de pre-consultație, documente ale cabinetului. Le primește printr-un **link personal**.
 
-**Linkul cu formulare** pleacă pe WhatsApp sau pe email, la momentul ales de cabinet. Mesajul pe WhatsApp arată așa:
-
-> Cabinetul Exemplu: înainte de consultație, vă rugăm să completați formularele necesare aici: [link]
->
-> Linkul este personal — nu îl transmiteți mai departe.
+**Linkul cu formulare** pleacă pe email, la momentul ales de cabinet. Aplicația nu mai trimite mesaje pe WhatsApp.
 
 **Emailul** vine în numele cabinetului, de la „Numele cabinetului (prin NeuralMed)” `programari@neuralmed.io`, cu lista formularelor, data programării, butonul **Completează formularele** și un **cod QR**. Dacă pacientul nu apucă să completeze acasă, arată codul la recepție, iar tableta cabinetului îi deschide formularele.
 
@@ -75,7 +71,7 @@ Consimțămintele care se semnează doar la cabinet, de exemplu cel pentru înre
     Nu mai are nimic de completat. Răspunsurile sunt deja la cabinet.
   </Intrebare>
   <Intrebare intrebare="Pacientul nu a primit niciun link.">
-    Verificați telefonul și emailul din fișă. Fără WhatsApp configurat la cabinet și fără email la pacient, linkul nu are pe unde pleca. Rezolvați la cabinet: apăsați <Buton secundar>Arată codul QR</Buton> sau predați tableta.
+    Verificați emailul din fișă. Fără email la pacient, linkul nu are pe unde pleca. Rezolvați la cabinet: apăsați <Buton secundar>Arată codul QR</Buton> sau predați tableta.
   </Intrebare>
 </Intrebari>
 

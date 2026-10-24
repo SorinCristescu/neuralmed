@@ -38,7 +38,7 @@ import {
 // W9 acceptance (spec Phase I gate, :1157) and audit finding X-4.
 //
 // ⚠️ THE FIRST TEST IS X-4. Intake tokens were issued on the WhatsApp/voice
-// path alone (reception/server/messages.ts:328), so a STAFF-booked appointment
+// path alone (the WhatsApp confirmation, since removed), so a STAFF-booked appointment
 // silently never received one — nothing errored, the patient just never got a
 // form. That is the hardest class of defect to notice, and the only durable
 // fix is placement: the engine runs inside bookAppointmentForContext, the

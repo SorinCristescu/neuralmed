@@ -527,7 +527,9 @@ export function LabResultsPanel({
           </p>
         ) : (
           <>
-            <p className="text-sm text-muted-foreground">{LAB_NOTICE_IN_PORTAL_RO}</p>
+            <p className="text-sm text-muted-foreground" data-doc="anunt-in-portal">
+              {LAB_NOTICE_IN_PORTAL_RO}
+            </p>
             <ul className="grid gap-px border border-border-muted bg-border-muted">
               {results.map((r) => (
                 <li

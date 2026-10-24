@@ -16,7 +16,7 @@ import { receptionSession } from "@/lib/db/tier1/schema";
 //   * raw transcripts are PHI and are NOT stored here (brief §7) — only a
 //     pointer, for the cases where one is retained under tier2 controls.
 //
-// Upsert-by-channel-ref: one call or one WhatsApp thread is ONE session row
+// Upsert-by-channel-ref: one call is ONE session row
 // that gets updated, not a row per utterance.
 
 export type ReceptionOutcome =
@@ -32,7 +32,7 @@ export type ReceptionOutcome =
 
 export async function logReceptionSession(params: {
   practiceId: string;
-  channel: "voice" | "whatsapp";
+  channel: "voice";
   fromPhone: string;
   channelRef: string;
   outcome?: ReceptionOutcome;
@@ -76,7 +76,7 @@ export async function logReceptionSession(params: {
 /** The live session id for a channel key, if one is open. */
 export async function currentSessionId(params: {
   practiceId: string;
-  channel: "voice" | "whatsapp";
+  channel: "voice";
   channelRef: string;
 }): Promise<string | null> {
   const [row] = await db1
@@ -121,7 +121,7 @@ export async function stampSessionOutcome(params: {
  */
 export async function endReceptionSession(params: {
   practiceId: string;
-  channel: "voice" | "whatsapp";
+  channel: "voice";
   channelRef: string;
 }): Promise<void> {
   await db1

@@ -6,8 +6,7 @@ import { practices } from "@/lib/db/tier1/schema";
 // chat runs against (docs/plans/receptie-ai-v2.md §11). It lives in the
 // PRODUCTION database, so it is marked (settings.receptionTest = true) and
 // every platform-wide sweep that bills, reports or lists cabinets skips it.
-// It has no cabinet_telephony row: no real call can reach it and no WhatsApp
-// can leave it. Created by scripts/create-reception-test-cabinet.ts.
+// It has no cabinet_telephony row: no real call can reach it. Created by scripts/create-reception-test-cabinet.ts.
 
 export const RECEPTION_TEST_ORG_ID = "test:reception";
 

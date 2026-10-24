@@ -37,7 +37,7 @@ async function openFirstDraft(page: Page) {
 // shows its buttons), confirms what can be confirmed, fills a field that
 // cannot be confirmed as proposed (an ICD-10 diagnostic gets I10, an empty
 // text a short note), and confirms every medication line. Never rejects: a
-// rejected required field blocks the note. Only for the follow-up shot, which
+// rejected required field blocks the note. Only for the confirmed-note shot, which
 // must confirm the note (it changes the demo data: reset the capture cabinet
 // afterwards).
 async function resolveDraft(page: Page) {
@@ -206,9 +206,12 @@ export const CONSULTATIA: ShotDef[] = [
     },
   },
   {
-    id: "consultatia/follow-up",
+    id: "consultatia/nota-confirmata",
     persona: "medic",
     route: "/dashboard",
+    // The dialog changed with WhatsApp's removal (ADR-0002): it now says the
+    // follow-up and the summary come in the portal. Not captured yet.
+    planned: true,
     setup: async (page) => {
       // Confirming consumes the draft, and the demo keeps one per doctor:
       // the light picture uses Dr. Ioana Marin's, the dark one Dr. Andrei
@@ -221,18 +224,14 @@ export const CONSULTATIA: ShotDef[] = [
       await openFirstDraft(page);
       await resolveDraft(page);
       await page.getByRole("button", { name: "Confirmă nota" }).click();
-      await page.getByRole("dialog", { name: "Programați un follow-up?" }).waitFor({ timeout: 30_000 });
-      // The dialog loads the cabinet's follow-up forms after it opens.
-      await page.locator("#followup-template").waitFor({ timeout: 30_000 });
+      await page.getByRole("dialog", { name: "Nota a fost confirmată" }).waitFor({ timeout: 30_000 });
     },
     clipTo: "role=dialog",
-    note: "Fereastra Programați un follow-up? după confirmarea unei schițe demo (setup-ul rezolvă câmpurile). Confirmă nota: se rulează ultima, apoi se resetează cabinetul de capturi. Folosită și de Comunicare › Follow-up.",
+    note: "Fereastra Nota a fost confirmată după confirmarea unei schițe demo (setup-ul rezolvă câmpurile): follow-up-ul și rezumatul vin în portal. Confirmă nota: se rulează ultima, apoi se resetează cabinetul de capturi. Folosită și de Comunicare › Follow-up.",
     targets: {
       dialog: "role=dialog",
-      formular: "#followup-template",
-      zile: "#followup-days",
-      "buton-programeaza": 'role=button[name="Programează follow-up"]',
-      "buton-sari": 'role=button[name="Sări peste"]',
+      "vine-in-portal": "data-doc:vine-in-portal",
+      "buton-am-inteles": 'role=button[name="Am înțeles"]',
     },
   },
   {
