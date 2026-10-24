@@ -81,6 +81,8 @@ const listSchema = z.object({
   pageSize: z.number().int().min(1).max(100).optional(),
   /** Only the patients with an open Posibil duplicat (D14). */
   duplicates: z.boolean().optional(),
+  /** «Lipsește emailul» (#75): no email, and not marked «Fără email». */
+  missingEmail: z.boolean().optional(),
 });
 
 export type PatientRow = {
@@ -90,6 +92,8 @@ export type PatientRow = {
   fullName: string;
   phone: string | null;
   email: string | null;
+  /** «Fără email» (#75): why the patient has none. */
+  noEmailReason: string | null;
   cnp: string | null;
   dateOfBirth: string | null;
   createdAt: string;
@@ -139,14 +143,18 @@ export async function listPatients(params: z.infer<typeof listSchema> = {}) {
         select 1 from tier2.patient_duplicates d
         where d.status = 'open' and (d.patient_a = tier2.patients.id or d.patient_b = tier2.patients.id)
       )`;
-      const filter = parsed.data.duplicates ? sql`${textFilter} and ${flagged}` : textFilter;
+      // Nothing is filled in for these: Recepția asks the patient (#75).
+      const missingEmail = sql`nullif(btrim(email), '') is null and no_email_reason is null`;
+      const filter = sql`${textFilter}
+        ${parsed.data.duplicates ? sql`and ${flagged}` : sql``}
+        ${parsed.data.missingEmail ? sql`and ${missingEmail}` : sql``}`;
       // Count and page in the same transaction so the footer's total can
       // never disagree with the rows shown beside it.
       const totals = (await tx.execute(sql`
         select count(*)::int as total from tier2.patients where true ${filter}
       `)) as unknown as { total: number }[];
       const rows = (await tx.execute(sql`
-        select id, first_name, family_name, full_name, phone, email, cnp,
+        select id, first_name, family_name, full_name, phone, email, no_email_reason, cnp,
                date_of_birth::text as date_of_birth, created_at,
                ${flagged} as possible_duplicate
         from tier2.patients
@@ -160,6 +168,7 @@ export async function listPatients(params: z.infer<typeof listSchema> = {}) {
         full_name: string;
         phone: string | null;
         email: string | null;
+        no_email_reason: string | null;
         cnp: string | null;
         date_of_birth: string | null;
         created_at: string;
@@ -183,6 +192,7 @@ export async function listPatients(params: z.infer<typeof listSchema> = {}) {
           fullName: r.full_name,
           phone: r.phone,
           email: r.email,
+          noEmailReason: r.no_email_reason,
           cnp: r.cnp,
           dateOfBirth: r.date_of_birth,
           createdAt: String(r.created_at),
@@ -236,7 +246,7 @@ export async function getPatient(params: { id: string }) {
     },
     async (tx: Tier2Tx) => {
       const patients = (await tx.execute(sql`
-        select id, first_name, family_name, full_name, phone, email, cnp,
+        select id, first_name, family_name, full_name, phone, email, no_email_reason, cnp,
                date_of_birth::text as date_of_birth, created_at, legal_guardian
         from tier2.patients where id = ${params.id}
       `)) as unknown as {
@@ -246,6 +256,7 @@ export async function getPatient(params: { id: string }) {
         full_name: string;
         phone: string | null;
         email: string | null;
+        no_email_reason: string | null;
         cnp: string | null;
         date_of_birth: string | null;
         created_at: string;
@@ -302,6 +313,8 @@ export async function getPatient(params: { id: string }) {
         fullName: data.patient.full_name,
         phone: data.patient.phone,
         email: data.patient.email,
+        /** «Fără email» (#75): why the patient has none. */
+        noEmailReason: data.patient.no_email_reason,
         cnp: data.patient.cnp,
         dateOfBirth: data.patient.date_of_birth,
         createdAt: String(data.patient.created_at),

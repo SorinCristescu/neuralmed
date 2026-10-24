@@ -30,6 +30,7 @@ afterAll(async () => {
 });
 
 const phone = () => `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
+const mail = () => `pacient.${randomUUID().slice(0, 8)}@example.ro`;
 
 async function cabinet(label: string): Promise<PracticeContext> {
   const [p] = await db1
@@ -53,7 +54,8 @@ beforeAll(async () => {
 });
 
 async function created(input: Parameters<typeof createPatient>[0]): Promise<string> {
-  const r = await createPatient(input);
+  // The email is one of the Câmpuri minime (#75).
+  const r = await createPatient({ email: mail(), ...input });
   if (!r.ok) throw new Error(`expected a new patient, got ${JSON.stringify(r)}`);
   return r.data.id;
 }
@@ -81,7 +83,7 @@ describe("the system flags a Posibil duplicat", () => {
     const tel = phone();
     const father = await created({ firstName: "Ion", familyName: "Marin", phone: tel, dateOfBirth: "1960-05-01" });
     // Same name, other birth date: a person is asked, says «Nu, pacient nou».
-    const asked = await createPatient({ firstName: "Ion", familyName: "Marin", phone: tel, dateOfBirth: "1990-05-01" });
+    const asked = await createPatient({ email: mail(), firstName: "Ion", familyName: "Marin", phone: tel, dateOfBirth: "1990-05-01" });
     expect(!asked.ok && asked.error.code).toBe("CONFIRM_PATIENT");
     const son = await created({ firstName: "Ion", familyName: "Marin", phone: tel, dateOfBirth: "1990-05-01", confirmedNew: true });
 

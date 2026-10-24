@@ -16,6 +16,16 @@ export function patientInput(choice: PatientChoice): BookingPatientInput | null 
   return newPatientInput(choice.fields);
 }
 
+/**
+ * «Da, e aceeași persoană»: the booking goes on that patient, with the email
+ * (or «Fără email») typed for the new one, filled in only where they have none.
+ */
+export function sameAsCandidate(choice: PatientChoice, patientId: string): BookingPatientInput {
+  const typed = patientInput(choice);
+  if (!typed || !("firstName" in typed)) return { patientId };
+  return { patientId, email: typed.email, noEmail: typed.noEmail, noEmailReason: typed.noEmailReason };
+}
+
 /** The physicians who can take the visit type: same specialty, as the slot engine. */
 export function eligiblePhysicians(
   physicians: CalendarPhysician[],

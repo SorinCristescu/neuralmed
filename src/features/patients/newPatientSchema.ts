@@ -2,13 +2,16 @@ import { z } from "zod";
 
 import { isMinorOn } from "@/features/patients/match";
 import { GUARDIAN_RELATIONS, MINOR_NEEDS_GUARDIAN, statedBirthDate } from "@/features/patients/minor";
+import { EMAIL_REQUIRED, NO_EMAIL_REASON_REQUIRED } from "@/features/patients/noEmail";
 
-export { MINOR_NEEDS_GUARDIAN };
+export { EMAIL_REQUIRED, MINOR_NEEDS_GUARDIAN, NO_EMAIL_REASON_REQUIRED };
 
 // What «Pacient nou» sends, from the Pacienți list and the booking dialog
 // alike (spec #1, D5, D9, D10): Câmpurile minime, then what can wait. A phone
-// is required unless «Fără telefon» was ticked. A minor — by the CNP or the
-// birth date — comes with an Aparținător, whose phone is the child's.
+// is required unless «Fără telefon» was ticked, an email unless «Fără email»
+// was ticked with a reason (#75). A minor — by the CNP or the birth date —
+// comes with an Aparținător, whose phone is the child's; the email on a
+// minor's Fișă is the Aparținător's.
 
 export const guardianSchema = z.object({
   name: z.string().trim().min(3).max(160),
@@ -25,6 +28,10 @@ export const newPatientSchema = z
     /** «Fără telefon»: the patient has no phone; they get no messages. */
     noPhone: z.boolean().optional(),
     email: z.union([z.email("Adresă de email invalidă.").max(255), z.literal("")]).optional().nullable(),
+    /** «Fără email» (#75): the patient truly has no email; they get nothing automatically. */
+    noEmail: z.boolean().optional(),
+    /** Why, as Recepția writes it; shown on the Fișă. */
+    noEmailReason: z.string().trim().max(200, "Motiv prea lung.").optional().nullable(),
     cnp: z.string().trim().max(13).optional().nullable(),
     dateOfBirth: z.union([z.iso.date(), z.literal("")]).optional().nullable(),
     /** A minor's Aparținător (D10). */
@@ -39,6 +46,11 @@ export const newPatientSchema = z
   .refine((v) => v.noPhone || Boolean(v.phone?.trim()) || Boolean(v.guardian?.phone), {
     message: "Telefonul este obligatoriu (sau bifați «Fără telefon»).",
     path: ["phone"],
+  })
+  .refine((v) => v.noEmail || Boolean(v.email?.trim()), { message: EMAIL_REQUIRED, path: ["email"] })
+  .refine((v) => !v.noEmail || Boolean(v.noEmailReason?.trim()), {
+    message: NO_EMAIL_REASON_REQUIRED,
+    path: ["noEmailReason"],
   });
 
 export type NewPatientInput = z.input<typeof newPatientSchema>;
@@ -53,7 +65,8 @@ export function personFrom(p: z.output<typeof newPatientSchema>) {
     familyName: p.familyName,
     // A minor's phone is the Aparținător's unless one of their own was typed.
     phone: p.noPhone ? null : p.phone?.trim() || guardian?.phone || null,
-    email: p.email || null,
+    email: p.noEmail ? null : p.email || null,
+    noEmailReason: p.noEmail ? p.noEmailReason?.trim() || null : null,
     cnp: p.cnp || null,
     dateOfBirth: p.dateOfBirth || null,
     guardian,

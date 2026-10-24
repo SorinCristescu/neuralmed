@@ -1,4 +1,4 @@
-import { PatientsView } from "@/components/features/patients/PatientsView";
+import { PatientsView, type PatientsFilter } from "@/components/features/patients/PatientsView";
 import { listPatients } from "@/features/patients/server/actions";
 import { canClinical, canManage, NO_ROLE_YET } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
@@ -11,16 +11,22 @@ export const metadata = { title: "Pacienți" };
 export default async function PatientsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; page?: string; dup?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; dup?: string; email?: string }>;
 }) {
-  const [{ q, page, dup }, ctx] = await Promise.all([searchParams, getPracticeContext()]);
+  const [{ q, page, dup, email }, ctx] = await Promise.all([searchParams, getPracticeContext()]);
   // «Posibile duplicate» (spec #1, D14): only the patients with an open flag.
-  const onlyDuplicates = dup === "1";
+  // «Lipsește emailul» (#75): those with no email and no «Fără email» mark.
+  const filter: PatientsFilter = dup === "1" ? "duplicates" : email === "lipsa" ? "missing-email" : "all";
 
   // A page number outside 1..∞ (hand-edited URL) falls back to the first page
   // rather than erroring — the list is a browse surface, not a form.
   const pageNumber = Math.max(1, Number(page) || 1);
-  const result = await listPatients({ q: q || undefined, page: pageNumber, duplicates: onlyDuplicates });
+  const result = await listPatients({
+    q: q || undefined,
+    page: pageNumber,
+    duplicates: filter === "duplicates",
+    missingEmail: filter === "missing-email",
+  });
   // A member not yet given a role has no patient register (spec #1, D18).
   if (!result.ok && result.error.code === "FORBIDDEN") {
     return (
@@ -44,7 +50,7 @@ export default async function PatientsPage({
         <PatientsView
           patients={result.data.patients}
           q={q ?? ""}
-          onlyDuplicates={onlyDuplicates}
+          filter={filter}
           showMergeLog={canClinical(ctx) || canManage(ctx)}
           page={result.data.page}
           pageSize={result.data.pageSize}

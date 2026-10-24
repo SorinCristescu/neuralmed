@@ -9,6 +9,7 @@ import { moveFormsDue, revokeFormsForCancelled } from "@/features/onboarding/ser
 import { listSlots, type Slot } from "@/features/schedule/server/slots";
 import { sameFullName, type MatchReason } from "@/features/patients/match";
 import {
+  fillMissingEmail,
   INVALID_PHONE,
   registerPatient,
   type NewPerson,
@@ -379,7 +380,15 @@ export type BookingDependent = {
  * or register by Potrivirea pacientului (features/patients/server/matching).
  */
 export type BookingPatient =
-  | { patientId: string }
+  | {
+      patientId: string;
+      /**
+       * «Da, e aceeași persoană» (#75): what the desk typed for the new
+       * patient, filled in only where the record has nothing.
+       */
+      email?: string | null;
+      noEmailReason?: string | null;
+    }
   | (NewPerson & {
       /**
        * Reception AI, a returning patient verified on a NEW number (reception
@@ -415,7 +424,9 @@ async function resolvePatient(
           select id from tier2.patients where id = ${patient.patientId}
         `)) as unknown as { id: string }[],
     );
-    return row ? { id: row.id } : failure("GONE", "Pacientul nu a fost găsit.");
+    if (!row) return failure("GONE", "Pacientul nu a fost găsit.");
+    await fillMissingEmail(ctx, row.id, patient);
+    return { id: row.id };
   }
 
   if (patient.verifiedPatientId) {
@@ -457,6 +468,7 @@ async function resolvePatient(
         },
       };
     case "existing":
+      if (patient.whenUnsure === "ask") await fillMissingEmail(ctx, result.id, patient);
       // The CNP decides (D2): the visit goes on the record that holds it,
       // even under another typed name — and the person booking is told.
       return result.matchedBy === "cnp" && !sameFullName(result.patient.fullName, patient.name)

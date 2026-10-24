@@ -59,12 +59,24 @@ export async function getCalendarData(input: z.infer<typeof rangeSchema>) {
 // Câmpurile minime (spec #1, D4/D5). A new patient goes through Potrivirea
 // pacientului with "ask": the calendar gets CONFIRM_PATIENT back when the
 // phone belongs to someone else, and resubmits with the choice.
-const patientSchema = z.union([z.object({ patientId: z.uuid() }), newPatientSchema]);
+// «Da, e aceeași persoană» also carries the email typed for the new patient,
+// or «Fără email» with the reason (#75).
+const chosenSchema = z.object({
+  patientId: z.uuid(),
+  email: z.union([z.email("Adresă de email invalidă.").max(255), z.literal("")]).optional().nullable(),
+  noEmail: z.boolean().optional(),
+  noEmailReason: z.string().trim().max(200, "Motiv prea lung.").optional().nullable(),
+});
+const patientSchema = z.union([chosenSchema, newPatientSchema]);
 
 /** A patient from the search, or a new one through Potrivirea pacientului. */
 function bookingPatient(patient: z.infer<typeof patientSchema>) {
   return "patientId" in patient
-    ? { patientId: patient.patientId }
+    ? {
+        patientId: patient.patientId,
+        email: patient.noEmail ? null : patient.email || null,
+        noEmailReason: patient.noEmail ? patient.noEmailReason || null : null,
+      }
     : { ...personFrom(patient), confirmedNew: patient.confirmedNew, whenUnsure: "ask" as const };
 }
 

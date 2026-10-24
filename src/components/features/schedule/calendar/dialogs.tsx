@@ -46,7 +46,7 @@ import { useCalendar } from "./context";
 import { ChannelIcon } from "./event-styles";
 import { newPatientGap } from "@/components/features/patients/NewPatientFields";
 
-import { eligiblePhysicians, patientInput, type BookingPatientInput } from "./booking";
+import { eligiblePhysicians, patientInput, sameAsCandidate, type BookingPatientInput } from "./booking";
 import { bookingWallTime } from "./helpers";
 import { PatientMatchPrompt } from "@/components/features/patients/PatientMatchPrompt";
 import { PatientPicker, type PatientChoice } from "./PatientPicker";
@@ -221,9 +221,10 @@ export function QuickBookDialog({
               chooseLabel="Da, e aceeași persoană"
               pending={saving}
               onChoose={(c) => {
+                const input = sameAsCandidate(patient, c.id);
                 setPatient({ kind: "chosen", patient: c });
                 setConfirm(null);
-                void book({ patientId: c.id });
+                void book(input);
               }}
               onNew={() => {
                 const input = patientInput(patient);

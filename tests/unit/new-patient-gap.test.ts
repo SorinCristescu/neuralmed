@@ -4,10 +4,11 @@ import { EMPTY_NEW_PATIENT, newPatientGap, type NewPatientValues } from "@/compo
 
 // What the «Pacient nou» form still needs, said the way the form is laid out:
 // a minor needs an Aparținător (there is no «Fără telefon» for them), an adult
-// a phone or «Fără telefon» (#37).
+// a phone or «Fără telefon» (#37). Everyone needs an email or «Fără email»
+// with a reason (#75); a minor's is the Aparținător's.
 
 const values = (over: Partial<NewPatientValues>): NewPatientValues => ({ ...EMPTY_NEW_PATIENT, ...over });
-const named = { firstName: "Andrei", familyName: "Toma" };
+const named = { firstName: "Andrei", familyName: "Toma", email: "andrei.toma@example.ro" };
 const MINOR_DOB = "2016-06-01";
 
 describe("newPatientGap", () => {
@@ -23,6 +24,18 @@ describe("newPatientGap", () => {
 
   it("asks an adult for a phone or «Fără telefon»", () => {
     expect(newPatientGap(values(named))).toBe("Completați telefonul pacientului sau bifați «Fără telefon».");
+  });
+
+  it("asks for the email or «Fără email», then for the reason", () => {
+    const noEmail = { ...named, email: "", phone: "0722123456" };
+    expect(newPatientGap(values(noEmail))).toBe("Completați emailul pacientului sau bifați «Fără email».");
+    expect(newPatientGap(values({ ...noEmail, noEmail: true }))).toBe("Scrieți de ce pacientul nu are email.");
+    expect(newPatientGap(values({ ...noEmail, noEmail: true, noEmailReason: "Nu are email" }))).toBeNull();
+  });
+
+  it("asks a minor for the email too, once the Aparținător is there", () => {
+    const child = { ...named, email: "", dateOfBirth: MINOR_DOB, guardianName: "Elena Toma", guardianRelation: "mamă" as const, guardianPhone: "0722123456" };
+    expect(newPatientGap(values(child))).toBe("Completați emailul pacientului sau bifați «Fără email».");
   });
 
   it("has nothing to ask once the form is complete", () => {

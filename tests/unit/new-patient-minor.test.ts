@@ -5,7 +5,7 @@ import { newPatientSchema, personFrom } from "@/features/patients/newPatientSche
 // Minori și Aparținător (spec #1, D10): a minor — by CNP or birth date — is
 // registered with an Aparținător, whose phone is the child's by default.
 
-const child = { firstName: "Andrei", familyName: "Pop", dateOfBirth: "2016-04-02" };
+const child = { firstName: "Andrei", familyName: "Pop", dateOfBirth: "2016-04-02", email: "elena.pop@example.ro" };
 const guardian = { name: "Elena Pop", relation: "mamă", phone: "0723 111 222" };
 
 describe("newPatientSchema for a minor", () => {
@@ -36,7 +36,7 @@ describe("newPatientSchema for a minor", () => {
   });
 
   it("an adult needs no Aparținător", () => {
-    const adult = newPatientSchema.parse({ firstName: "Ion", familyName: "Pop", dateOfBirth: "1980-01-01", phone: "0723 111 222" });
+    const adult = newPatientSchema.parse({ firstName: "Ion", familyName: "Pop", dateOfBirth: "1980-01-01", phone: "0723 111 222", email: "ion.pop@example.ro" });
     expect(personFrom(adult).guardian).toBeNull();
   });
 

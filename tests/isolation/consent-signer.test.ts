@@ -20,6 +20,7 @@ vi.mock("@/lib/auth/context", async (orig) => ({
 const { createPatient, grantConsent } = await import("@/features/patients/server/actions");
 
 const phone = () => `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
+const mail = () => `pacient.${randomUUID().slice(0, 8)}@example.ro`;
 let assistant: PracticeContext;
 
 beforeAll(async () => {
@@ -48,6 +49,7 @@ describe("a paper consent records who signed (#46)", () => {
   it("a minor's: the Aparținător, named, with their relation", async () => {
     const tel = phone();
     const created = await createPatient({
+      email: mail(),
       firstName: "Tudor",
       familyName: "Semnat",
       phone: tel,
@@ -63,7 +65,7 @@ describe("a paper consent records who signed (#46)", () => {
   });
 
   it("an adult's: the patient", async () => {
-    const created = await createPatient({ firstName: "Ioana", familyName: "Semnat", phone: phone() });
+    const created = await createPatient({ email: mail(), firstName: "Ioana", familyName: "Semnat", phone: phone() });
     if (!created.ok) throw new Error(JSON.stringify(created));
     expect((await grantConsent({ patientId: created.data.id, kind: "gdpr_contact", method: "verbal" })).ok).toBe(true);
     expect(await signer(created.data.id)).toEqual([{ signed_by: "patient", signer_name: null, signer_relation: null }]);

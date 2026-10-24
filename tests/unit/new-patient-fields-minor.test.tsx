@@ -14,7 +14,7 @@ import {
 
 afterEach(cleanup);
 
-const child = { ...EMPTY_NEW_PATIENT, firstName: "Andrei", familyName: "Pop", dateOfBirth: "2016-04-02" };
+const child = { ...EMPTY_NEW_PATIENT, firstName: "Andrei", familyName: "Pop", dateOfBirth: "2016-04-02", email: "elena.pop@example.ro" };
 
 describe("NewPatientFields for a minor", () => {
   it("asks for the Aparținător instead of the child's own phone", () => {

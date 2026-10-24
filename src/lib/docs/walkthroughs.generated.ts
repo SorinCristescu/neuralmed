@@ -111,7 +111,11 @@ export const WALKTHROUGHS: Record<string, { title: string; walkthroughs: Walkthr
           },
           {
             "title": "Completați datele",
-            "text": "Completați datele. Completați Prenume, Nume și Telefon. Dacă pacientul nu are telefon, bifați Fără telefon: nu va primi mesaje. Email, CNP și Data nașterii sunt opționale; din CNP se completează singură data nașterii."
+            "text": "Completați datele. Completați câmpurile minime: Prenume, Nume, Telefon și Email. Pe email primește pacientul confirmările, mementourile și formularele. Pentru un minor, scrieți emailul aparținătorului. CNP și Data nașterii sunt opționale; din CNP se completează singură data nașterii."
+          },
+          {
+            "title": "Dacă pacientul nu are telefon sau email",
+            "text": "Dacă pacientul nu are telefon sau email. Bifați Fără telefon: pacientul nu va primi mesaje. Dacă omul chiar nu are email, bifați Fără email și scrieți Motivul, de exemplu „nu folosește email”. Nu inventați o adresă. Fișa arată semnul „Fără email”, cu motivul, iar pacientul nu primește nimic automat pe email."
           },
           {
             "title": "Salvați",
@@ -121,6 +125,24 @@ export const WALKTHROUGHS: Record<string, { title: string; walkthroughs: Walkthr
           {
             "title": "Dacă pacientul există deja",
             "text": "Dacă pacientul există deja. NeuralMed caută întâi în cabinet după CNP, apoi după telefon și nume. Dacă pacientul există, vedeți „Acest CNP este al pacientului …” sau „… este deja pacient al cabinetului” și apăsați Deschide fișa. Dacă pe același număr există altcineva (de exemplu un părinte), alegeți Da, de…"
+          }
+        ]
+      },
+      {
+        "screen": "patients",
+        "steps": [
+          {
+            "title": "Deschideți lista",
+            "text": "Deschideți lista. În lista de pacienți, apăsați Lipsește emailul. Vedeți doar pacienții fără email care nu sunt marcați „Fără email”. Apăsați din nou ca să vedeți toți pacienții.",
+            "target": "filtru-lipseste-emailul"
+          },
+          {
+            "title": "Deschideți fișa",
+            "text": "Deschideți fișa. Apăsați pe rândul pacientului. Fișa arată „Lipsește emailul”."
+          },
+          {
+            "title": "Completați emailul",
+            "text": "Completați emailul. Apăsați Completează emailul, scrieți Email și apăsați Salvează. Pacientul iese din listă. Dacă omul nu are email, bifați Fără email, scrieți Motivul și salvați."
           }
         ]
       }
