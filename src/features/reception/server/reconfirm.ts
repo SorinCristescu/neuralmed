@@ -1,14 +1,9 @@
 import "server-only";
 
-// Reconfirmation (brief §4.2). Closes a real gap: before this, NOTHING in the
-// codebase ever moved an appointment out of 'booked' except cancellation, so
-// `confirmed` and `no_show` were statuses the schema allowed and no code ever
-// wrote. Reports aggregating on them read zero forever.
-//
-// A reconfirmation is not a calendar WRITE in the Invariant #3 sense — it
-// changes no time, doctor or patient, only records that the patient said they
-// are coming — so it does not need the stage/commit gate. Cancelling or
-// moving from a reminder reply still does.
+// The yes/no reading of a patient's reply (brief §4.2), used by the reception
+// agent and the form step while a question is pending. It never changes an
+// appointment's status on its own: a plain «da» confirms nothing (#73); the
+// memento's «Confirm prezența» does (schedule/server/action-link.ts).
 
 const POSITIVE = [
   "da",
