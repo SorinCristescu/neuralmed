@@ -25,7 +25,7 @@ const STATE_LINE: Record<string, string | null> = {
 
 export default async function AppointmentPage({ params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
-  const page = await openAppointmentByKey(decodeURIComponent(key));
+  const page = await openAppointmentByKey(key);
 
   if (!page.found) {
     return (
@@ -79,7 +79,7 @@ export default async function AppointmentPage({ params }: { params: Promise<{ ke
         </p>
       )}
       <AppointmentButtons
-        appointmentKey={decodeURIComponent(key)}
+        appointmentKey={key}
         canConfirm={page.canConfirm}
         canCancel={page.canCancel}
         callLine={callLine}

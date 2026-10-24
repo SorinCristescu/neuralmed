@@ -99,8 +99,9 @@ export async function confirmAppointmentByKey(key: string, now: Date = new Date(
  * «Anulez»: until the Cabinet's deadline (its self-service window). Past it,
  * «too_late», and the page sends the Pacient to the Cabinet's phone. The
  * cancellation goes through the Programare's cancel funnel, like a cancel
- * from the calendar: the forms' link stops, and the cancellation e-mail
- * leaves from there.
+ * from the calendar: the forms' link stops. Ticket #70 (1.3) adds the
+ * cancellation e-mail to that funnel, so a cancel from this page sends it
+ * once #70 lands.
  */
 export async function cancelAppointmentByKey(key: string, now: Date = new Date()): Promise<KeyActionResult> {
   const found = await findByKey(key);
