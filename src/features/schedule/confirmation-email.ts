@@ -1,4 +1,4 @@
-import { BODY, brandedEmail, C, detailsRow, escapeHtml, introRow, noteRow, PAD, SANS } from "@/lib/email/branded";
+import { actionRow, BODY, brandedEmail, C, detailsRow, escapeHtml, introRow, noteRow, PAD, SANS } from "@/lib/email/branded";
 import { formatAppTime } from "@/lib/datetime";
 
 // The confirmation of a new Programare (ticket #69, spec #65): the day, the
@@ -22,6 +22,8 @@ export type AppointmentConfirmationInput = {
   address?: string | null;
   /** The cabinet's phone, for a change or a question; null when it has none. */
   practicePhone?: string | null;
+  /** The Programare's page (/programare/<key>), to confirm or cancel; null when no key was minted. */
+  pageUrl?: string | null;
   assetBase?: string;
 };
 
@@ -49,10 +51,18 @@ export function appointmentConfirmationEmail(input: AppointmentConfirmationInput
     ["Tipul vizitei", input.visitTypeName],
     ...(address ? [["Adresa", address] as [string, string]] : []),
   ];
-  const changeLine = (phoneHtml: string | null) =>
-    phoneHtml
-      ? `Nu mai puteți ajunge? Sunați la cabinet, la ${phoneHtml}, ca să mutați sau să anulați programarea. Acest e-mail este trimis automat, iar un răspuns la el nu este citit.`
-      : "Nu mai puteți ajunge? Vă rugăm să anunțați cabinetul, ca să mutați sau să anulați programarea. Acest e-mail este trimis automat, iar un răspuns la el nu este citit.";
+  const pageUrl = input.pageUrl?.trim() || null;
+  const ACTION = "Confirmați prezența sau anulați";
+  const AUTO = "Acest e-mail este trimis automat, iar un răspuns la el nu este citit.";
+  const changeLine = (phoneHtml: string | null, where: "butonul" | "linkul") => {
+    if (pageUrl) {
+      const move = phoneHtml ? `sunați la cabinet, la ${phoneHtml}` : "anunțați cabinetul";
+      return `Nu mai puteți ajunge? Anulați programarea din ${where} de mai sus sau, ca să o mutați, ${move}. ${AUTO}`;
+    }
+    return phoneHtml
+      ? `Nu mai puteți ajunge? Sunați la cabinet, la ${phoneHtml}, ca să mutați sau să anulați programarea. ${AUTO}`
+      : `Nu mai puteți ajunge? Vă rugăm să anunțați cabinetul, ca să mutați sau să anulați programarea. ${AUTO}`;
+  };
   // Why this inbox: a minor's appointment reaches the Aparținător.
   const whyYou = (p: string, c: string | null) =>
     c
@@ -66,7 +76,8 @@ export function appointmentConfirmationEmail(input: AppointmentConfirmationInput
     "",
     ...details.map(([label, value]) => `${label}: ${value}`),
     "",
-    changeLine(phone),
+    ...(pageUrl ? [`${ACTION}: ${pageUrl}`, ""] : []),
+    changeLine(phone, "linkul"),
     "",
     "Cu stimă,",
     practice,
@@ -82,7 +93,7 @@ export function appointmentConfirmationEmail(input: AppointmentConfirmationInput
     heading: "Programarea",
     rows: details.map(([label, value]) => [label, e(value)]),
     top: 0,
-  })}${noteRow(changeLine(phoneHtml))}
+  })}${pageUrl ? actionRow({ href: e(pageUrl), label: ACTION, top: 24 }) : ""}${noteRow(changeLine(phoneHtml, "butonul"))}
         <tr>
           <td style="${PAD}padding-top:32px;padding-bottom:32px;">
             <p style="${BODY}margin:0;">Cu stimă,<br><span style="${SANS}font-weight:600;color:${C.foreground};">${e(practice)}</span></p>

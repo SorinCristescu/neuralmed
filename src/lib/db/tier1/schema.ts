@@ -1532,3 +1532,21 @@ export const patientEmailLog = tier1.table(
     index("patient_email_log_practice_idx").on(t.practiceId, t.createdAt),
   ],
 );
+
+// Cheile de acces ale Programării (0115, ticket #71): the link in a
+// Programare's e-mail to /programare/<key>. Only the SHA-256 is stored.
+export const appointmentActionKeys = tier1.table(
+  "appointment_action_key",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    practiceId: uuid("practice_id")
+      .notNull()
+      .references(() => practices.id, { onDelete: "cascade" }),
+    appointmentId: uuid("appointment_id")
+      .notNull()
+      .references(() => appointments.id, { onDelete: "cascade" }),
+    keyHash: char("key_hash", { length: 64 }).notNull().unique(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("appointment_action_key_appointment_idx").on(t.appointmentId)],
+);

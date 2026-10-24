@@ -55,12 +55,12 @@ export function SelfServiceWindowCard() {
   return (
     <section className="grid gap-3 border border-border-muted bg-card p-6" data-doc="sectiune-modificari-pacient">
       <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
-        Mutări și anulări prin asistent
+        Mutări și anulări făcute de pacient
       </h2>
       <p className="text-sm text-muted-foreground">
-        Pacienții își pot muta sau anula singuri programarea, prin asistent (telefon sau WhatsApp), doar dacă mai este
-        destul timp până la ea. Mai aproape de oră, asistentul le face legătura cu un coleg sau lasă un mesaj pentru
-        recepție.
+        Pacienții își pot muta sau anula singuri programarea prin asistent (telefon sau WhatsApp) și o pot anula din
+        linkul din email, doar dacă mai este destul timp până la ea. Mai aproape de oră, asistentul le face legătura cu
+        un coleg sau lasă un mesaj pentru recepție, iar pagina din email le cere să sune la cabinet.
       </p>
       <label className="grid gap-1 text-sm">
         <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">Se poate</span>

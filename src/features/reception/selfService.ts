@@ -1,6 +1,8 @@
-// How close to an appointment a patient may still move or cancel it THROUGH
-// THE ASSISTANT (phone or WhatsApp) — practices.settings.minHoursBefore, set
-// in Organizație › Recepție. Inside the window the change goes to a person.
+// How close to an appointment a patient may still move or cancel it ON THEIR
+// OWN: through the assistant (phone or WhatsApp) and from the Programare's
+// page in the e-mail (ticket #71, schedule/server/action-link.ts) —
+// practices.settings.minHoursBefore, set in Organizație › Recepție. Inside the
+// window the change goes to a person.
 // The rule looks at the EXISTING appointment, never at the new date asked for.
 
 export const SELF_SERVICE_DEFAULT_HOURS = 24;
