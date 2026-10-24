@@ -22,7 +22,7 @@ export type AppointmentConfirmationInput = {
   address?: string | null;
   /** The cabinet's phone, for a change or a question; null when it has none. */
   practicePhone?: string | null;
-  /** The Programare's page (/programare/<key>), to confirm or cancel; null when no key was minted. */
+  /** The Programare's page (/programare/<key>), to confirm, move or cancel; null when no key was minted. */
   pageUrl?: string | null;
   assetBase?: string;
 };
@@ -78,12 +78,12 @@ export function appointmentConfirmationEmail(input: AppointmentConfirmationInput
     ...(address ? [["Adresa", address] as [string, string]] : []),
   ];
   const pageUrl = input.pageUrl?.trim() || null;
-  const ACTION = "Confirmați prezența sau anulați";
+  const ACTION = "Confirmați, mutați sau anulați";
   const AUTO = "Acest e-mail este trimis automat, iar un răspuns la el nu este citit.";
   const changeLine = (phoneHtml: string | null, where: "butonul" | "linkul") => {
     if (pageUrl) {
-      const move = phoneHtml ? `sunați la cabinet, la ${phoneHtml}` : "anunțați cabinetul";
-      return `Nu mai puteți ajunge? Anulați programarea din ${where} de mai sus sau, ca să o mutați, ${move}. ${AUTO}`;
+      const ask = phoneHtml ? `sunați la cabinet, la ${phoneHtml}` : "anunțați cabinetul";
+      return `Nu mai puteți ajunge? Mutați sau anulați programarea din ${where} de mai sus. Pentru o întrebare, ${ask}. ${AUTO}`;
     }
     return phoneHtml
       ? `Nu mai puteți ajunge? Sunați la cabinet, la ${phoneHtml}, ca să mutați sau să anulați programarea. ${AUTO}`
