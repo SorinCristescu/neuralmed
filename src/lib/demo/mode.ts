@@ -12,12 +12,13 @@
 // Any one of them alone would be enough. No `server-only` import: the
 // instrumentation hook loads this before anything else.
 //
-// ONE deliberate exception (plan formulare-pacient-e2e, Pas 7): the patient
-// forms e-mail really goes out, so a prospect sees the whole flow. It takes
-// its own path (sendFormsEmailViaResend → demoMailFetch), which reaches only
-// Resend's send endpoint, only for a real-looking address, marked «[Demo]»,
-// capped per cabinet per day (lib/demo/mail.ts). Its key is the demo
-// project's RESEND_API_KEY; every other sender stays simulated.
+// ONE deliberate exception (plan formulare-pacient-e2e, Pas 7): e-mail to a
+// Pacient (the forms e-mail) really goes out, so a prospect sees the whole
+// flow. It takes its own path (the patient sender, patient-email.ts →
+// demoMailFetch), which reaches only Resend's send endpoint, only for a
+// real-looking address, marked «[Demo]»; the forms e-mail is capped per
+// cabinet per day (lib/demo/mail.ts). Its key is the demo project's
+// RESEND_API_KEY; every other sender stays simulated.
 
 import { productionDatabaseVars, productionRefs } from "@/lib/db/production-guard";
 

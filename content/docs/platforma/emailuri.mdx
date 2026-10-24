@@ -1,0 +1,58 @@
+---
+title: Emailuri
+description: Jurnalul emailurilor trimise pacienților, cu filtre pe cabinet și pe rezultat.
+routes: ["/platform/emails"]
+---
+
+Aflați dacă un pacient a primit emailul cabinetului și, dacă nu, de ce.
+
+Orice email către un pacient pleacă de la „Numele cabinetului (prin NeuralMed)” `programari@neuralmed.io` și lasă un rând în acest jurnal: invitația la formulare, mementoul de formulare și mementoul de programare. Jurnalul nu păstrează conținutul emailului, iar adresa destinatarului apare mascată, de exemplu `io***@g***.com`.
+
+## Pentru cine
+
+Super-admin, <Rol>Vânzări</Rol> și <Rol>Financiar</Rol>.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți jurnalul">
+    Apăsați <Meniu>Emailuri</Meniu>. Cele mai noi emailuri sunt sus; titlul arată câte rânduri vedeți.
+  </Pas>
+  <Pas titlu="Alegeți cabinetul">
+    Din lista **Cabinet**, alegeți cabinetul pacientului. Lista are doar cabinetele care au trimis cel puțin un email.
+  </Pas>
+  <Pas titlu="Alegeți rezultatul">
+    Din lista **Rezultat**, alegeți **Trimis**, **Eșuat** sau **Omis (demo)**. Implicit vedeți **Toate**.
+  </Pas>
+</Pasi>
+
+## Ce vedeți în tabel
+
+- **Ora** trimiterii, în ora României;
+- **Cabinet** și **Tip**: **Invitație la formulare**, **Memento formulare** sau **Memento programare**;
+- **Destinatar**, mascat: primele litere, apoi domeniul prescurtat;
+- **Rezultat**:
+  - **Trimis**: Resend a primit emailul;
+  - **Eșuat**: emailul nu a plecat; sub rezultat scrie de ce, de exemplu **Lipsește cheia Resend** sau **Resend a refuzat (HTTP 422)**;
+  - **Omis (demo)**: în demo, o adresă din datele demo nu primește nimic;
+- **ID Resend**: identificatorul mesajului, pentru căutarea în panoul Resend.
+
+## Ce se întâmplă după
+
+Jurnalul este doar pentru consultare. Un email eșuat nu se retrimite de aici. Pagina arată cel mult ultimele 200 de rânduri pentru filtrele alese; restrângeți cu **Cabinet** și **Rezultat** ca să găsiți unul mai vechi.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Pacientul spune că n-a primit nimic">
+    Alegeți cabinetul și căutați după oră și după începutul adresei. Dacă rândul e **Trimis**, emailul a plecat: rugați pacientul să verifice dosarul Spam și adresa din fișă. Dacă e **Eșuat**, motivul e scris sub rezultat. Dacă nu există niciun rând, emailul nu a fost trimis deloc: verificați emailul din fișă și setările de trimitere ale cabinetului.
+  </Intrebare>
+  <Intrebare intrebare="Toate rândurile sunt „Eșuat”, cu „Lipsește cheia Resend”">
+    Serverul nu are cheia Resend configurată, așa că niciun email către pacienți nu pleacă. Anunțați echipa tehnică.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Clienți](/documentatie/platforma/clienti)
+- [Formularele trimise pacientului](/documentatie/comunicare-cu-pacientii/formulare-trimise-pacientului)

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomInt } from "node:crypto";
 
 import { sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
@@ -11,8 +11,9 @@ import { db1 } from "@/lib/db/tier1/client";
 // supersedes the old; the served text matches the served version; a malformed
 // PDF sets slice_ok=false and the read path returns no guessed excerpt.
 
-const RUN = randomUUID().slice(0, 8);
-const CIM = `RCP${RUN}`;
+// Shaped like a real CIM code (a letter + 8 digits): the digits must never be
+// read as the RCP version date.
+const CIM = `W${randomInt(10_000_000, 100_000_000)}`;
 
 const GOOD_V1 = `4.5 Interacțiuni cu alte medicamente și alte forme de interacțiune
 
@@ -39,7 +40,7 @@ const deps = (text: string): RcpDeps => ({
 async function seedMedicine(): Promise<void> {
   await db1.execute(sql`
     INSERT INTO tier1.medicines (cim_code, commercial_name, active)
-    VALUES (${CIM}, ${"RcpMed " + RUN}, true)
+    VALUES (${CIM}, ${"RcpMed " + CIM}, true)
   `);
 }
 
@@ -63,6 +64,7 @@ describe("RCP ingestion + versioning", () => {
     expect(view!.sliceOk).toBe(true);
     expect(view!.section45).toContain("Versiunea 1");
     expect(view!.section45).not.toContain("4.6"); // boundary excluded
+    expect(view!.rcpVersion).toBe("2026-01-01");
   });
 
   it("re-ingesting identical bytes is a no-op (unchanged)", async () => {
@@ -96,6 +98,7 @@ describe("RCP ingestion + versioning", () => {
     const view = await queryCurrentRcp(CIM);
     expect(view!.section45).toContain("Versiunea 2");
     expect(view!.section45).not.toContain("Versiunea 1");
+    expect(view!.rcpVersion).toBe("2026-06-01");
   });
 
   it("a malformed PDF sets slice_ok=false and the view returns no excerpt", async () => {

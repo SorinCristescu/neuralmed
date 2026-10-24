@@ -1,7 +1,7 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 
 import { db1 } from "@/lib/db/tier1/client";
-import { medicineRcp, medicines } from "@/lib/db/tier1/schema";
+import { medicineRcp } from "@/lib/db/tier1/schema";
 
 import { sha256Hex } from "../sync/fingerprint";
 import { sliceSection45 } from "./slice";
@@ -41,8 +41,10 @@ async function defaultUploadRaw(path: string, bytes: Uint8Array): Promise<string
 }
 
 function versionFromUrl(url: string): string {
-  // ANMDMR pattern anm.ro/_/_RCP/RCP_{cim}_{date}.pdf — pull the date suffix.
-  const m = url.match(/(\d{4}-\d{2}-\d{2})|(\d{8})/);
+  // ANMDMR pattern anm.ro/_/_RCP/RCP_{cim}_{date}.pdf — pull the date suffix,
+  // anchored to `.pdf` so the digits of a CIM code (W + 8 digits) never read
+  // as a date.
+  const m = url.match(/_(?:(\d{4}-\d{2}-\d{2})|(\d{8}))\.pdf/i);
   if (m?.[1]) return m[1];
   if (m?.[2]) return `${m[2].slice(0, 4)}-${m[2].slice(4, 6)}-${m[2].slice(6, 8)}`;
   return "1970-01-01"; // unknown; the row still supersedes by fetched_at order

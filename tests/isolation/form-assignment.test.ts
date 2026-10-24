@@ -9,6 +9,7 @@ import {
 } from "@/features/onboarding/server/assign";
 import { sendFormsReminderEmail, sendInvitation } from "@/features/onboarding/server/dispatch";
 import { sendDueInvitations } from "@/inngest/send-invitations";
+import type { PatientEmailSender } from "@/features/notifications/server/patient-email";
 import {
   exchangeScreenKey,
   hashKey,
@@ -857,7 +858,7 @@ describe("W9 — form assignment", () => {
         `),
     );
 
-    const mails: { subject: string; text: string; html?: string; attachments?: { filename: string; contentId?: string }[] }[] = [];
+    const mails: Parameters<PatientEmailSender>[0][] = [];
     const result = await sendInvitation({
       practiceId,
       invitationId: inv.id,
@@ -873,6 +874,8 @@ describe("W9 — form assignment", () => {
     expect(result.ok).toBe(true);
     expect(mails).toHaveLength(1);
     const m = mails[0];
+    // Through the one patient sender (ticket #68), so it lands in the jurnalul emailurilor.
+    expect(m).toMatchObject({ kind: "form_invitation", practiceId, to: "ilinca.mail@example.com" });
     expect(m.subject).toMatch(/formulare de completat înainte de programarea din/);
     expect(m.html).toContain("Bună ziua, Ilinca Mail");
     expect(m.html).toContain("Consimțământ");
@@ -894,7 +897,7 @@ describe("W9 — form assignment", () => {
           where id = ${invitationId}
         `),
     );
-    const mails: { subject: string; text: string }[] = [];
+    const mails: Parameters<PatientEmailSender>[0][] = [];
     const sent = await sendFormsReminderEmail(practiceId, booked.appointmentId, {
       email: async (m) => {
         mails.push(m);
@@ -903,6 +906,7 @@ describe("W9 — form assignment", () => {
     });
     expect(sent).toBe(true);
     expect(mails).toHaveLength(1);
+    expect(mails[0]).toMatchObject({ kind: "form_reminder", practiceId });
     expect(mails[0].subject).toMatch(/mai aveți .* de completat/);
     const link = /\/f\/(\S+)/.exec(mails[0].text)?.[1];
     expect(link).toBeTruthy();

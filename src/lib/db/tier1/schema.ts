@@ -1510,3 +1510,25 @@ export const workflowSendLog = tier1.table(
   },
   (t) => [index("workflow_send_log_recipient_idx").on(t.workflowId, t.recipientHash, t.createdAt)],
 );
+
+// Jurnalul emailurilor (0114, ticket #68): one row per e-mail to a Pacient,
+// written by the one patient sender. The recipient is masked; no content.
+export const patientEmailLog = tier1.table(
+  "patient_email_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: varchar("kind", { length: 40 }).notNull(),
+    practiceId: uuid("practice_id")
+      .notNull()
+      .references(() => practices.id, { onDelete: "cascade" }),
+    recipientMasked: varchar("recipient_masked", { length: 320 }).notNull(),
+    outcome: varchar("outcome", { length: 10 }).notNull(),
+    error: varchar("error", { length: 40 }),
+    resendId: varchar("resend_id", { length: 100 }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("patient_email_log_created_idx").on(t.createdAt),
+    index("patient_email_log_practice_idx").on(t.practiceId, t.createdAt),
+  ],
+);
