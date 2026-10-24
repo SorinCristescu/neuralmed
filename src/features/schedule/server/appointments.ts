@@ -7,6 +7,8 @@ import { appointments, members, visitTypes } from "@/lib/db/tier1/schema";
 import { assignForAppointment } from "@/features/onboarding/server/assign";
 import { moveFormsDue, revokeFormsForCancelled } from "@/features/onboarding/server/appointment-forms";
 import { listSlots, type Slot } from "@/features/schedule/server/slots";
+import { sendAppointmentConfirmation } from "@/features/schedule/server/confirmation";
+import type { PatientEmailSender } from "@/features/notifications/server/patient-email";
 import { sameFullName, type MatchReason } from "@/features/patients/match";
 import {
   fillMissingEmail,
@@ -85,10 +87,13 @@ export type ScheduleFailure = {
   };
 };
 
-/** A booking made: the appointment, and the record it went on. */
+/** A booking made: the appointment, the record it went on, and whether the confirmation e-mail left. */
 export type BookingResult =
-  | { ok: true; appointmentId: string; patientId: string; notice?: string }
+  | { ok: true; appointmentId: string; patientId: string; notice?: string; confirmationEmailed?: boolean }
   | ScheduleFailure;
+
+/** What the funnel sends through; tests pass a mailbox that collects. */
+export type BookingDeps = { email?: PatientEmailSender };
 
 export function failure(
   code: ScheduleFailure["error"]["code"],
@@ -493,11 +498,12 @@ export async function bookAppointmentForContext(
     /** «Trimite formularele»: off, the forms are assigned but no invitation goes out. */
     sendForms?: boolean;
   },
+  deps: BookingDeps = {},
 ): Promise<BookingResult> {
   const startsAt = new Date(params.startsAt);
   // Venit direct (spec #1, D7): the patient is at the desk. The appointment is
-  // confirmed (never a no-show) and nothing is sent; the forms wait for the
-  // QR or the tablet.
+  // confirmed (never a no-show) and nothing is sent, no confirmation e-mail
+  // either; the forms wait for the QR or the tablet.
   const direct = params.channel === "direct";
   if (Number.isNaN(startsAt.getTime())) {
     return failure("VALIDATION", "Data programării este invalidă.");
@@ -599,11 +605,21 @@ export async function bookAppointmentForContext(
       );
     }
 
+    // The confirmation e-mail (ticket #69): here, once, for every Canal that
+    // books — never for Venit direct, the demo or the reception test cabinet
+    // (confirmation.ts decides). It never throws, and a failed send leaves
+    // the booking as it is: the sender logs it in the jurnalul emailurilor.
+    const confirmationEmailed = await sendAppointmentConfirmation(
+      { practiceId: ctx.practiceId, appointmentId: row.id, channel: params.channel },
+      deps.email,
+    );
+
     return {
       ok: true,
       appointmentId: row.id,
       patientId: resolved.id,
       ...(resolved.notice ? { notice: resolved.notice } : {}),
+      confirmationEmailed,
     };
   } catch (err) {
     if (isDoubleBooking(err)) {

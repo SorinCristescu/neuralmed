@@ -1,0 +1,110 @@
+import "server-only";
+
+import { and, eq, sql } from "drizzle-orm";
+
+import { sendPatientEmail, type PatientEmailSender } from "@/features/notifications/server/patient-email";
+import { messageSubject } from "@/features/patients/messageSubject";
+import { isReceptionTestSettings } from "@/features/reception-lab/testCabinet";
+import { appointmentConfirmationEmail } from "@/features/schedule/confirmation-email";
+import type { AppointmentChannel } from "@/features/schedule/server/appointments";
+import { runWithAuditedSystemContext } from "@/lib/db/session";
+import { db1 } from "@/lib/db/tier1/client";
+import { appointments, members, practices, visitTypes } from "@/lib/db/tier1/schema";
+import { isDemo } from "@/lib/demo/mode";
+
+// The confirmation e-mail of a new Programare (ticket #69, spec #65). The
+// booking funnel (bookAppointmentForContext) calls this once, right after the
+// appointment row is written, so every Canal that books gets it by
+// construction and nothing else sends it: one confirmation per Programare.
+//
+// Nothing leaves for:
+//   - Venit direct (Canal «direct»): the patient is at the desk;
+//   - the demo: its patients are invented (spec #65, story 25);
+//   - the reception test cabinet: its bookings are lab runs (testCabinet.ts);
+//   - a Pacient with no e-mail on the Fișa.
+// The recipient is the e-mail on the Fișa; for a minor that is the address
+// the Aparținător gave (the Aparținător's own e-mail comes in stage 2).
+//
+// The send goes through the one patient sender, which logs every attempt in
+// the jurnalul emailurilor. Never throws: a failed confirmation must not undo
+// a booking. Returns true only when Resend accepted the message.
+
+export async function sendAppointmentConfirmation(
+  input: { practiceId: string; appointmentId: string; channel: AppointmentChannel },
+  email: PatientEmailSender = sendPatientEmail,
+): Promise<boolean> {
+  if (input.channel === "direct" || isDemo()) return false;
+  try {
+    const [row] = await db1
+      .select({
+        startsAt: appointments.startsAt,
+        patientRef: appointments.patientRef,
+        physicianName: members.displayName,
+        visitTypeName: visitTypes.name,
+        practiceName: practices.name,
+        settings: practices.settings,
+        addressLine: practices.addressLine,
+        city: practices.city,
+        county: practices.county,
+        contactPhone: practices.contactPhone,
+      })
+      .from(appointments)
+      .innerJoin(practices, eq(practices.id, appointments.practiceId))
+      .innerJoin(members, eq(members.id, appointments.physicianId))
+      .innerJoin(visitTypes, eq(visitTypes.id, appointments.visitTypeId))
+      .where(and(eq(appointments.id, input.appointmentId), eq(appointments.practiceId, input.practiceId)))
+      .limit(1);
+    if (!row || isReceptionTestSettings(row.settings)) return false;
+
+    const [patient] = (await runWithAuditedSystemContext(
+      input.practiceId,
+      { action: "patient.read", resourceTable: "tier2.patients", patientId: row.patientRef },
+      (tx) =>
+        tx.execute(sql`
+          select email, first_name, full_name, date_of_birth::text as date_of_birth, legal_guardian
+          from tier2.patients where id = ${row.patientRef}
+        `),
+    )) as unknown as {
+      email: string | null;
+      first_name: string | null;
+      full_name: string;
+      date_of_birth: string | null;
+      legal_guardian: { name: string | null } | null;
+    }[];
+    const to = patient?.email?.trim();
+    if (!to) return false;
+
+    // A minor (spec #1, D10): the e-mail greets the Aparținător and names the child.
+    const subject = messageSubject({
+      firstName: patient.first_name,
+      fullName: patient.full_name,
+      dateOfBirth: patient.date_of_birth,
+      guardian: patient.legal_guardian,
+    });
+    const message = appointmentConfirmationEmail({
+      practiceName: row.practiceName,
+      patientName: subject ? subject.guardianName : patient.full_name,
+      forChild: subject?.child ?? null,
+      startsAt: row.startsAt,
+      physicianName: row.physicianName,
+      visitTypeName: row.visitTypeName,
+      address: [row.addressLine, row.city, row.county].filter(Boolean).join(", ") || null,
+      practicePhone: row.contactPhone,
+      assetBase: process.env.APP_URL,
+    });
+    return await email({
+      kind: "appointment_confirmation",
+      practiceId: input.practiceId,
+      to,
+      subject: message.subject,
+      text: message.text,
+      html: message.html,
+    });
+  } catch (err) {
+    console.error(
+      `[schedule] confirmation e-mail failed for appointment ${input.appointmentId}:`,
+      err instanceof Error ? err.message : err,
+    );
+    return false;
+  }
+}

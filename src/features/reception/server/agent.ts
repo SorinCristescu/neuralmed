@@ -875,6 +875,7 @@ async function executeTool(
         patientConfirmed: input.patientConfirmed,
         channel,
         dependent: dependentFor(state?.proxyDetails, input.stagedId, patientPhone),
+        email: hooks.mailbox,
       });
       if (sendsBookingConfirmation(result) && result.ok && result.appointmentId && !hooks.testMode) {
         await trackServer("booking_completed", {
@@ -897,6 +898,15 @@ async function executeTool(
           );
         }
       }
+      // The confirmation e-mail left (ticket #69): the model says so, in the
+      // same words as the code-decided path (confirmedReply).
+      const told =
+        result.ok && result.confirmationEmailed
+          ? {
+              ...result,
+              confirmationEmail: `Confirmarea a plecat pe email: după ce spui că programarea e făcută, spune EXACT: «${CONFIRMATION_EMAILED_RO}»`,
+            }
+          : result;
       if (result.ok && result.kind === "booking" && result.appointmentId && channel === "phone_ai" && hooks.conversationId) {
         const formLine = await openFormStep(
           { practiceId, conversationId: hooks.conversationId, appointmentId: result.appointmentId },
@@ -904,12 +914,12 @@ async function executeTool(
         );
         if (formLine) {
           return {
-            ...result,
+            ...told,
             formStep: `Pacient nou: după ce spui că programarea e făcută, spune EXACT: «${formLine}»`,
           };
         }
       }
-      return result;
+      return told;
     }
     case "set_form_delivery": {
       const step = hooks.conversationId
@@ -1404,6 +1414,7 @@ export async function handleConfirmationReply(input: {
     patientConfirmed: true,
     channel: conversation.channel === "voice" ? "phone_ai" : "whatsapp",
     dependent: dependentFor(conversation.state.proxyDetails, pending.id, input.patientPhone),
+    email: hooks.mailbox,
   });
   emit(hooks, {
     type: "tool",
@@ -1426,7 +1437,6 @@ export async function handleConfirmationReply(input: {
   // The WhatsApp confirmation with the intake link is a BOOKING artefact —
   // sending it after a cancellation would tell the patient the opposite of
   // what just happened.
-  let whatsappSent = false;
   if (sendsBookingConfirmation(result) && result.ok && result.appointmentId && !hooks.testMode) {
     await trackServer("booking_completed", {
       practiceId: input.practiceId,
@@ -1434,7 +1444,7 @@ export async function handleConfirmationReply(input: {
       channel: "whatsapp",
     });
     try {
-      whatsappSent = await sendBookingConfirmation({
+      await sendBookingConfirmation({
         practiceId: input.practiceId,
         appointmentId: result.appointmentId,
         patientPhone: input.patientPhone,
@@ -1454,18 +1464,21 @@ export async function handleConfirmationReply(input: {
           hooks,
         )
       : null;
-  return confirmedReply(result.summary, { whatsappSent: whatsappSent && !isDemo(), followUp });
+  return confirmedReply(result.summary, { emailed: result.confirmationEmailed === true, followUp });
 }
+
+/** Said after a booking whose confirmation e-mail left (ticket #69). */
+export const CONFIRMATION_EMAILED_RO = "Primiți confirmarea pe email.";
 
 /**
  * The spoken/written line after a committed action: the summary without its
- * trailing question. The WhatsApp promise is made only when a confirmation
- * was actually sent (bookings only; never on the demo deployment, where
- * outbound messages are simulated, nor for a cabinet without a sender).
+ * trailing question. The e-mail promise is made only when the booking funnel
+ * actually sent the confirmation (bookings only; never for Venit direct, on
+ * the demo, in the reception test cabinet, nor for a Pacient with no e-mail).
  */
 export function confirmedReply(
   summary: string,
-  opts: { whatsappSent: boolean; followUp?: string | null },
+  opts: { emailed: boolean; followUp?: string | null },
 ): string {
   // The read-back templates end "…{when}. Confirmați?": drop the question AND
   // the full stop before it, or the line reads "…09:30.. Vă mai pot…".
@@ -1473,7 +1486,7 @@ export function confirmedReply(
     .replace(/\s*(Confirmați|Sunteți sigur)\?$/u, "")
     .trim()
     .replace(/[.\s]+$/u, "");
-  const whatsapp = opts.whatsappSent ? " Veți primi și o confirmare pe WhatsApp." : "";
+  const emailed = opts.emailed ? ` ${CONFIRMATION_EMAILED_RO}` : "";
   // Say what was DONE, in the past tense, not the read-back again.
   const done = what.startsWith("Deci: pentru ")
     ? `Gata, am făcut programarea pentru ${what.slice("Deci: pentru ".length)}`
@@ -1484,10 +1497,9 @@ export function confirmedReply(
       : what.startsWith("Anulez ")
         ? `Gata, am anulat ${what.slice("Anulez ".length)}`
         : `Gata. ${what}`;
-  // The form step asks about WhatsApp next, so it replaces the WhatsApp
-  // promise and the closing question.
-  if (opts.followUp) return `${done}. ${opts.followUp}`;
-  return `${done}.${whatsapp} Vă mai pot ajuta cu ceva?`;
+  // The form step comes next and carries its own closing question.
+  if (opts.followUp) return `${done}.${emailed} ${opts.followUp}`;
+  return `${done}.${emailed} Vă mai pot ajuta cu ceva?`;
 }
 
 // Out-of-hours awareness (G11): "open" = some physician has an availability

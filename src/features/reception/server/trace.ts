@@ -2,6 +2,8 @@
 // reception lab (Configurare recepție). Optional and side-effect free: the
 // real call path passes no hooks and behaves exactly as before.
 
+import type { PatientEmailSender } from "@/features/notifications/server/patient-email";
+
 export type ReceptionGuard =
   | "triage"
   | "duplicate"
@@ -37,6 +39,8 @@ export type ReceptionHooks = {
   /** Lab runs: no WhatsApp, no product analytics. Calendar writes still happen
    *  (in the dedicated test cabinet only — the lab enforces that). */
   testMode?: boolean;
+  /** Tests: where a booking's confirmation e-mail goes instead of Resend. */
+  mailbox?: PatientEmailSender;
 };
 
 /** Emits without ever letting a faulty trace sink break a real turn. */
