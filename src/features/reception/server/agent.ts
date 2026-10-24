@@ -70,6 +70,7 @@ import { replyProblem } from "@/features/reception/replyGuards";
 import { callerOnNumber, isMinorOn } from "@/features/patients/match";
 import type { BookingDependent } from "@/features/schedule/server/appointments";
 import { finishFormStep, openFormStep } from "@/features/reception/server/formStep";
+import { sendsBookingConfirmation } from "@/features/reception/commitOutcome";
 
 // WhatsApp reception agent (TASK-051, FR-016/US-011a): Claude tool-use over
 // the calendar functions, running under the member-less SYSTEM context.
@@ -875,7 +876,7 @@ async function executeTool(
         channel,
         dependent: dependentFor(state?.proxyDetails, input.stagedId, patientPhone),
       });
-      if (result.ok && result.appointmentId && !hooks.testMode) {
+      if (sendsBookingConfirmation(result) && result.ok && result.appointmentId && !hooks.testMode) {
         await trackServer("booking_completed", {
           practiceId,
           appointmentId: result.appointmentId,
@@ -1426,7 +1427,7 @@ export async function handleConfirmationReply(input: {
   // sending it after a cancellation would tell the patient the opposite of
   // what just happened.
   let whatsappSent = false;
-  if (result.appointmentId && result.kind === "booking" && !hooks.testMode) {
+  if (sendsBookingConfirmation(result) && result.ok && result.appointmentId && !hooks.testMode) {
     await trackServer("booking_completed", {
       practiceId: input.practiceId,
       appointmentId: result.appointmentId,
