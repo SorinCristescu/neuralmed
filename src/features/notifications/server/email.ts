@@ -42,18 +42,19 @@ export type ResendResult =
   | { ok: false; error: "no_key" | `http_${number}` };
 
 /**
- * One message to Resend's send endpoint. A network error throws; every other
- * outcome is in the result. The status only, never the body or the recipient,
+ * One message to Resend's send endpoint. A network error or an aborted
+ * `signal` throws; every other outcome is in the result. The status only, never the body or the recipient,
  * reaches the log.
  */
 export async function postToResend(
   input: Parameters<EmailSender>[0],
-  opts: { post: ResendPost; apiKey: string | undefined },
+  opts: { post: ResendPost; apiKey: string | undefined; signal?: AbortSignal },
 ): Promise<ResendResult> {
   const from = input.from ?? process.env.RESEND_FROM ?? "NeuralMed <office@neuralmed.io>";
   if (!opts.apiKey) return { ok: false, error: "no_key" };
   const res = await opts.post(RESEND_SEND_URL, {
     method: "POST",
+    signal: opts.signal,
     headers: {
       Authorization: `Bearer ${opts.apiKey}`,
       "Content-Type": "application/json",

@@ -114,6 +114,31 @@ describe("the patient e-mail sender", () => {
     expect(rows.some((r) => r.error === "network")).toBe(true);
   });
 
+  it("Resend answering too late is a failed row, and the send returns at once", async () => {
+    let aborted = false;
+    const send = createPatientEmailSender({
+      post: (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener("abort", () => {
+            aborted = true;
+            reject(init.signal?.reason);
+          });
+        }),
+      apiKey: () => "re_test_key",
+      timeoutMs: 50,
+    });
+
+    expect(await send({ ...message("prea.tarziu@gmail.com"), kind: "appointment_confirmation" })).toBe(false);
+
+    expect(aborted).toBe(true);
+    const rows = await listPatientEmailLog({ practiceId, outcome: "failed" });
+    expect(rows.find((r) => r.kind === "appointment_confirmation")).toMatchObject({
+      outcome: "failed",
+      error: "network",
+      resendId: null,
+    });
+  });
+
   it("the recipient is never in the log in clear", async () => {
     const send = createPatientEmailSender({
       post: fakeResend(() => Response.json({ id: "re_mask" })).post,

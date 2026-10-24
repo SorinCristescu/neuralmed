@@ -382,6 +382,37 @@ describe("the confirmation e-mail, from every Canal (ticket #69)", () => {
     expect(failed[0].error).toBe("http_500");
   });
 
+  it("Resend hanging does not hold the booking: the Programare stays, no promise is made", async () => {
+    const hanging = createPatientEmailSender({
+      post: (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        }),
+      apiKey: () => "re_test",
+      timeoutMs: 50,
+    });
+    const result = await bookAppointmentForContext(
+      cabinet.receptionCtx,
+      {
+        visitTypeId: cabinet.visitTypeId,
+        physicianId: cabinet.physicianId,
+        startsAt: slot(14),
+        patient: { name: "Ana Așteaptă", phone: phone(), email: "ana.asteapta@exemplu.ro" },
+        channel: "phone_ai",
+      },
+      { email: hanging },
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.confirmationEmailed).toBe(false);
+
+    const [appt] = await db1
+      .select({ status: appointments.status })
+      .from(appointments)
+      .where(eq(appointments.id, result.appointmentId));
+    expect(appt.status).toBe("booked");
+  });
+
   it("a minor: the e-mail goes to the address on the child's Fișa and names the child", async () => {
     const mailbox = collector();
     const result = await bookAppointmentForContext(
