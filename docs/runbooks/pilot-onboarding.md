@@ -61,7 +61,7 @@ docs: `docs/compliance/dpia.md`, `docs/compliance/dpa-register.md`,
 - [ ] Verify the funnel events landed in PostHog (docs/runbooks/alerting.md
       §3) — `draft_confirmed` with buckets is the number that matters.
 - [ ] Reminders + follow-ups observed live for at least one real appointment
-      cycle (T-24h → T-2h → visit → summary → follow-up).
+      cycle (memento e-mail T-24h → visit → summary → follow-up).
 - [ ] Day ~21: structured feedback conversation; candidates for the
       case-study pipeline noted.
 

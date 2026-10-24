@@ -49,9 +49,8 @@ Every item below is known-by-design. Filing one is a wasted round trip.
    staff calendar never calls `listSlots`; the shaded working hours come from
    `localStorage` (`nm-calendar-prefs`, `calendar/context.tsx:28-52`), per-device,
    not practice config. A-10 / A-11 assert this.
-2. **Reschedule has no availability or time-off check either**, does not reset
-   `reminder_t24_sent_at` / `reminder_t2_sent_at` (A-22), and does not re-run the
-   form-assignment engine (A-23).
+2. **Reschedule has no availability or time-off check either**, and does not re-run
+   the form-assignment engine (A-23).
 3. **Cancel is completely silent** — no patient notification, no audit row, no
    Inngest event. The appointment INSERT is unaudited too; only the tier2
    `patient.read` / `patient.write` rows appear.
@@ -265,7 +264,7 @@ an appointment to 04:00, and into the A-11 time-off window.
 ✓ Both accepted — reschedule performs no availability check whatsoever. Expected —
 trap 2. Run this late: it leaves junk that makes later screenshots confusing.
 
-**A-22 Reminder stamps survive a reschedule** *(gap probe — the one worth filing)*
+**A-22 A reschedule resets the memento stamp**
 
 1. Ensure an appointment sits ~24 h out.
 2. In the Inngest dev UI, trigger `send-reminders`.

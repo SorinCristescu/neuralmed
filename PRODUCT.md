@@ -100,7 +100,8 @@ Roadmap: 115/120 tasks done (`docs/product-roadmap.md`).
 | Statuses Programat → Confirmat → Finalizat / Neprezentat / Anulat; **Confirmă** button | Shipped | `calendar/types.ts`, `dialogs.tsx` |
 | Confirmation alert: unconfirmed appointment pulses orange↔red from 30 min before start; orange border after | Shipped | `calendar/helpers.ts` `confirmationAlert` |
 | Automatic **Neprezentat** for booked appointments past their start (cron, 5 min) | Shipped | `src/features/schedule/server/no-show.ts`, `src/inngest/mark-no-shows.ts` |
-| WhatsApp reception: booking, deterministic urgency triage, T-24h / T-2h reminders, hand-off to staff | Shipped | `src/features/reception` |
+| WhatsApp reception: booking, deterministic urgency triage, hand-off to staff | Shipped | `src/features/reception` |
+| Memento e-mail 24 h before, at every Cabinet, with the forms still missing (no T-2h) | Shipped | `src/inngest/send-reminders.ts`, `src/features/schedule/server/reminder.ts` |
 | WhatsApp reconfirmation by reply („da”) | **Partial** — `reconfirmNextAppointment` never called | §11 |
 | AI phone line (Twilio + ElevenLabs), forwarding, emergency keywords | Shipped, **Premium** | `src/features/voice`, `services/voice-relay` |
 | Kiosk tablet at reception (pairing, patient fills forms) | Shipped | `src/app/(kiosk)`, `src/features/kiosk` |
