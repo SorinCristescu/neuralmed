@@ -8,6 +8,7 @@ import {
   cancelAppointmentForContext,
   rescheduleAppointmentForContext,
 } from "@/features/schedule/server/appointments";
+import type { PatientEmailSender } from "@/features/notifications/server/patient-email";
 import { hashCaller } from "@/features/reception/server/telephony";
 import { stampSessionOutcome } from "@/features/reception/server/sessionLog";
 import type { PracticeContext } from "@/lib/auth/context";
@@ -141,7 +142,14 @@ export async function stageAction(params: {
 }
 
 export type CommitResult =
-  | { ok: true; kind: StageKind; appointmentId: string | null; summary: string }
+  | {
+      ok: true;
+      kind: StageKind;
+      appointmentId: string | null;
+      summary: string;
+      /** A booking only: the confirmation e-mail left (ticket #69), so the patient may be told so. */
+      confirmationEmailed?: boolean;
+    }
   | { ok: false; error: string };
 
 /**
@@ -158,6 +166,8 @@ export async function commitStagedAction(params: {
   channel?: "whatsapp" | "phone_ai";
   /** forOther bookings: what the conversation knows about the patient. */
   dependent?: BookingDependent;
+  /** Where the booking's confirmation e-mail goes; tests pass a mailbox. */
+  email?: PatientEmailSender;
 }): Promise<CommitResult> {
   if (!params.patientConfirmed) {
     return {
@@ -277,7 +287,7 @@ export async function commitStagedAction(params: {
             : {}),
         },
         channel: params.channel ?? "whatsapp",
-      });
+      }, { email: params.email });
       if (!("ok" in result) || !result.ok) {
         await release();
         return { ok: false, error: result.error.message };
@@ -292,6 +302,7 @@ export async function commitStagedAction(params: {
         kind: "booking",
         appointmentId: result.appointmentId,
         summary: row.summary,
+        confirmationEmailed: result.confirmationEmailed ?? false,
       };
     }
 

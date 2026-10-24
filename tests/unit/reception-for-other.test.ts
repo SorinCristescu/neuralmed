@@ -51,7 +51,7 @@ describe("read-back and confirmation for someone else", () => {
       forOther: true,
     });
     expect(summary.startsWith("Deci: pentru Maria Pop, Consultație pediatrie")).toBe(true);
-    expect(confirmedReply(summary, { whatsappSent: false })).toMatch(/^Gata, am făcut programarea pentru Maria Pop, /);
+    expect(confirmedReply(summary, { emailed: false })).toMatch(/^Gata, am făcut programarea pentru Maria Pop, /);
   });
 });
 

@@ -85,22 +85,23 @@ describe("committedBlock", () => {
 
 describe("confirmedReply", () => {
   it("says a reschedule was done in the past tense", () => {
-    expect(confirmedReply("Mut programarea de la luni la marți. Confirmați?", { whatsappSent: false })).toBe(
+    expect(confirmedReply("Mut programarea de la luni la marți. Confirmați?", { emailed: false })).toBe(
       "Gata, am mutat programarea de la luni la marți. Vă mai pot ajuta cu ceva?",
     );
   });
 
   const summary = "Deci: Ion Pop, consultație, cu Dr. Ionescu, marți la 09:30. Confirmați?";
 
-  it("promises WhatsApp only when a confirmation was actually sent", () => {
-    expect(confirmedReply(summary, { whatsappSent: true })).toBe(
-      "Gata, v-am programat: Ion Pop, consultație, cu Dr. Ionescu, marți la 09:30. Veți primi și o confirmare pe WhatsApp. Vă mai pot ajuta cu ceva?",
+  it("promises the e-mail only when the confirmation was actually sent (ticket #69)", () => {
+    expect(confirmedReply(summary, { emailed: true })).toBe(
+      "Gata, v-am programat: Ion Pop, consultație, cu Dr. Ionescu, marți la 09:30. Primiți confirmarea pe email. Vă mai pot ajuta cu ceva?",
     );
   });
 
-  it("makes no WhatsApp promise when nothing was sent (demo, cancellation, no sender)", () => {
-    expect(confirmedReply(summary, { whatsappSent: false })).not.toContain("WhatsApp");
-    expect(confirmedReply("Anulez programarea. Sunteți sigur?", { whatsappSent: false })).toBe(
+  it("makes no promise when nothing was sent (demo, cancellation, no e-mail on the Fișa)", () => {
+    expect(confirmedReply(summary, { emailed: false })).not.toContain("confirmarea");
+    expect(confirmedReply(summary, { emailed: false })).not.toContain("WhatsApp");
+    expect(confirmedReply("Anulez programarea. Sunteți sigur?", { emailed: false })).toBe(
       "Gata, am anulat programarea. Vă mai pot ajuta cu ceva?",
     );
   });
@@ -170,13 +171,15 @@ describe("voice webhook on the demo deployment", () => {
 });
 
 describe("confirmedReply with the new-patient form step", () => {
-  it("drops the WhatsApp promise and the closing question for the form question", () => {
-    const line = confirmedReply("Deci: Ion Pop, consultație, luni la 14:00. Confirmați?", {
-      whatsappSent: true,
-      followUp: "Fiind prima consultație… Folosiți WhatsApp pe numărul de pe care sunați acum?",
-    });
-    expect(line).toBe(
-      "Gata, v-am programat: Ion Pop, consultație, luni la 14:00. Fiind prima consultație… Folosiți WhatsApp pe numărul de pe care sunați acum?",
-    );
+  const followUp = "Fiind prima consultație… Folosiți WhatsApp pe numărul de pe care sunați acum?";
+
+  it("ends on the form question instead of the closing question", () => {
+    const line = confirmedReply("Deci: Ion Pop, consultație, luni la 14:00. Confirmați?", { emailed: false, followUp });
+    expect(line).toBe(`Gata, v-am programat: Ion Pop, consultație, luni la 14:00. ${followUp}`);
+  });
+
+  it("keeps the e-mail promise before the form question", () => {
+    const line = confirmedReply("Deci: Ion Pop, consultație, luni la 14:00. Confirmați?", { emailed: true, followUp });
+    expect(line).toBe(`Gata, v-am programat: Ion Pop, consultație, luni la 14:00. Primiți confirmarea pe email. ${followUp}`);
   });
 });

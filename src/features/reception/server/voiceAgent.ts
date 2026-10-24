@@ -264,6 +264,7 @@ export async function handleVoiceUtterance(
       config,
       trace: deps.trace,
       testMode: deps.testMode,
+      mailbox: deps.mailbox,
       onCallAction: (a) => {
         action = a;
       },

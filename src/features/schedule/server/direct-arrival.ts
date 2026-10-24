@@ -1,6 +1,7 @@
 import {
   bookAppointmentForContext,
   failure,
+  type BookingDeps,
   type BookingPatient,
   type BookingResult,
 } from "@/features/schedule/server/appointments";
@@ -25,6 +26,7 @@ export async function registerDirectArrivalForContext(
     /** A free hour later today, chosen after a conflict. Left out: now. */
     startsAt?: Date | string;
   },
+  deps: BookingDeps = {},
 ): Promise<BookingResult> {
   const now = new Date();
   const startsAt = params.startsAt ? new Date(params.startsAt) : now;
@@ -38,7 +40,7 @@ export async function registerDirectArrivalForContext(
     startsAt,
     patient: params.patient,
     channel: "direct",
-  });
+  }, deps);
   if (result.ok || result.error.code !== "CONFLICT") return result;
 
   // The physician is with someone: offer the free hours left today (Romania's

@@ -53,6 +53,7 @@ Aflați cum faceți o programare pentru un pacient nou sau pentru unul care exis
 ## Ce se întâmplă după
 
 - Programarea are statusul **Programat** și canalul **Recepție**.
+- Pacientul primește pe email confirmarea programării: ziua, ora, medicul, tipul vizitei și adresa cabinetului. Emailul pleacă la adresa din fișă; pentru un copil, la adresa pusă de aparținător. Fără email în fișă, nu pleacă nimic.
 - Aplicația stabilește singură ce formulare are pacientul de completat (de exemplu consimțămintele, la prima vizită). Pacientul le primește printr-un link, după regulile cabinetului. Vedeți [Formulare trimise pacientului](/documentatie/comunicare-cu-pacientii/formulare-trimise-pacientului).
 - Dacă cabinetul are WhatsApp activ, pacientul primește reamintiri cu 24 de ore și cu 2 ore înainte. Vedeți [Mesajele pe WhatsApp](/documentatie/comunicare-cu-pacientii/whatsapp).
 - Cu 30 de minute înainte, dacă programarea nu a fost confirmată, cardul începe să clipească. Vedeți [Confirmarea unei programări](/documentatie/programari/confirmare).
@@ -72,8 +73,8 @@ Aflați cum faceți o programare pentru un pacient nou sau pentru unul care exis
   <Intrebare intrebare="Lista de medici este goală.">
     Sub listă scrie „Niciun medic cu specialitatea …”. Niciun medic din cabinet nu are specialitatea tipului de vizită. Alegeți alt tip de vizită sau cereți administratorului să corecteze specialitatea medicului.
   </Intrebare>
-  <Intrebare intrebare="Pacientul primește un mesaj de confirmare pe WhatsApp?">
-    Nu, nu la programările făcute de recepție. Mesajul de confirmare pleacă doar când pacientul se programează singur, pe WhatsApp sau la telefon. Reamintirile pleacă însă pentru toate programările.
+  <Intrebare intrebare="Pacientul spune că n-a primit emailul de confirmare.">
+    Verificați emailul din fișa pacientului: confirmarea pleacă doar la acea adresă. Rugați pacientul să caute și în dosarul Spam. Un email care nu a putut pleca apare ca **Eșuat** în jurnalul emailurilor; programarea rămâne valabilă.
   </Intrebare>
 </Intrebari>
 

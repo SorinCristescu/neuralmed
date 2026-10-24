@@ -2,13 +2,19 @@
 // the log and Platformă › Emailuri. A new e-mail to a Pacient adds its kind
 // here and its label below.
 
-export const PATIENT_EMAIL_KINDS = ["form_invitation", "form_reminder", "appointment_reminder"] as const;
+export const PATIENT_EMAIL_KINDS = [
+  "form_invitation",
+  "form_reminder",
+  "appointment_reminder",
+  "appointment_confirmation",
+] as const;
 export type PatientEmailKind = (typeof PATIENT_EMAIL_KINDS)[number];
 
 export const PATIENT_EMAIL_KIND_LABEL: Record<PatientEmailKind, string> = {
   form_invitation: "Invitație la formulare",
   form_reminder: "Memento formulare",
   appointment_reminder: "Memento programare",
+  appointment_confirmation: "Confirmare programare",
 };
 
 export const PATIENT_EMAIL_OUTCOMES = ["sent", "failed", "skipped"] as const;
