@@ -30,11 +30,11 @@ const { commitProposal } = await import("@/features/assistant/server/confirmActi
 
 const digits = () => String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
 
-async function seedCabinet(telephony: { whatsappSenderId: string | null }) {
+async function seedCabinet(opts: { whatsappSenderId: string | null; whatsappEnabled?: boolean }) {
   const suffix = randomUUID().slice(0, 12);
   const [practice] = await db1
     .insert(practices)
-    .values({ clerkOrgId: `org_afs_${suffix}`, name: "Cabinet AFS", specialty: "cardiologie", whatsappEnabled: true })
+    .values({ clerkOrgId: `org_afs_${suffix}`, name: "Cabinet AFS", specialty: "cardiologie", whatsappEnabled: opts.whatsappEnabled ?? true })
     .returning({ id: practices.id });
   const [doc] = await db1
     .insert(members)
@@ -44,11 +44,11 @@ async function seedCabinet(telephony: { whatsappSenderId: string | null }) {
   await db1.insert(cabinetTelephony).values({
     practiceId: practice.id,
     twilioNumber: voiceNumber,
-    whatsappSenderId: telephony.whatsappSenderId,
+    whatsappSenderId: opts.whatsappSenderId,
     aiReceptionEnabled: true,
   });
-  state.ctx = { practiceId: practice.id, memberId: doc.id, isAdmin: false, clinicalRole: "physician" };
-  return { voiceNumber };
+  const ctx: PracticeContext = { practiceId: practice.id, memberId: doc.id, isAdmin: false, clinicalRole: "physician" };
+  return { ctx, voiceNumber };
 }
 
 const proposal = (patientPhone: string) => ({
@@ -64,7 +64,8 @@ describe("assistant follow-up message sender (#54)", () => {
 
   it("leaves from the cabinet's WhatsApp sender, not its voice number", async () => {
     const sender = `+4037${digits()}`;
-    const { voiceNumber } = await seedCabinet({ whatsappSenderId: sender });
+    const { ctx, voiceNumber } = await seedCabinet({ whatsappSenderId: sender });
+    state.ctx = ctx;
     const patientPhone = `+407${digits()}`;
 
     const result = await commitProposal({ proposal: proposal(patientPhone) });
@@ -74,8 +75,11 @@ describe("assistant follow-up message sender (#54)", () => {
     expect(sent[0].fromNumber).not.toBe(voiceNumber);
   });
 
-  it("a cabinet without WhatsApp gets a clear error and nothing is sent", async () => {
-    await seedCabinet({ whatsappSenderId: null });
+  it.each([
+    ["has no WhatsApp sender", { whatsappSenderId: null }],
+    ["has WhatsApp switched off in Platform", { whatsappSenderId: `+4037${digits()}`, whatsappEnabled: false }],
+  ])("a cabinet that %s gets a clear error and nothing is sent", async (_label, opts) => {
+    state.ctx = (await seedCabinet(opts)).ctx;
 
     const result = await commitProposal({ proposal: proposal(`+407${digits()}`) });
 

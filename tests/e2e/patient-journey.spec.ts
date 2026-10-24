@@ -345,7 +345,6 @@ describe("🧭 patient journey — intake → visit → summary → follow-up es
         runClaudeFn: async () => {
           throw new Error("structured replies never reach the model");
         },
-        transport: async () => ({ skipped: true }),
       },
     );
     expect(classified.ok).toBe(true);
