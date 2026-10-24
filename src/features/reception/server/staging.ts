@@ -166,7 +166,7 @@ export async function commitStagedAction(params: {
   channel?: "whatsapp" | "phone_ai";
   /** forOther bookings: what the conversation knows about the patient. */
   dependent?: BookingDependent;
-  /** Where the booking's confirmation e-mail goes; tests pass a mailbox. */
+  /** Where the confirmation, move or cancellation e-mail goes; tests pass a mailbox. */
   email?: PatientEmailSender;
 }): Promise<CommitResult> {
   if (!params.patientConfirmed) {
@@ -311,7 +311,7 @@ export async function commitStagedAction(params: {
       const result = await rescheduleAppointmentForContext(params.ctx, {
         appointmentId: p.appointmentId,
         startsAt: p.startsAt,
-      });
+      }, { email: params.email });
       if (!("ok" in result) || !result.ok) {
         await release();
         return { ok: false, error: result.error.message };
@@ -332,7 +332,7 @@ export async function commitStagedAction(params: {
     const p = row.payload as unknown as CancellationPayload;
     const result = await cancelAppointmentForContext(params.ctx, {
       appointmentId: p.appointmentId,
-    });
+    }, { email: params.email });
     if (!("ok" in result) || !result.ok) {
       await release();
       return { ok: false, error: result.error.message };
