@@ -245,7 +245,7 @@ export async function sendInvitation(input: {
     await recordFailedAttempt(input.practiceId, input.invitationId, reason);
     return { ok: false, reason };
   };
-  if (!row.phone && !row.email) return fail("no_channel");
+  if (!row.phone && !row.email) return { ok: false, reason: "no_channel" };
 
   const [practice] = await db1
     .select({ name: practices.name, settings: practices.settings })
@@ -284,6 +284,7 @@ export async function sendInvitation(input: {
   const url = invitationUrl(minted.key);
 
   const delivered: string[] = [];
+  let capped = false;
 
   if (row.phone && sender) {
     try {
@@ -318,12 +319,14 @@ export async function sendInvitation(input: {
       variant: "invitation",
       email,
     });
-    if (sent) delivered.push("email");
+    if (sent === "sent") delivered.push("email");
+    capped = sent === "capped";
   }
 
   if (delivered.length === 0) {
     // The key reached nobody: closed, so it never opens anything.
     await revokeAccessKey(input.practiceId, minted.id);
+    if (capped) return { ok: false, reason: "not_sent" };
     return fail("not_sent");
   }
 
@@ -386,7 +389,8 @@ async function demoMailQuotaLeft(practiceId: string): Promise<boolean> {
 
 /**
  * The branded forms e-mail with its QR (the same link, for the cabinet's
- * tablet to scan, plan Pas 6). Best-effort: false when it did not leave.
+ * tablet to scan, plan Pas 6). Best-effort: "not_sent" when it did not
+ * leave, "capped" when the demo's daily cap held it back.
  */
 async function sendFormsEmail(input: {
   practiceId: string;
@@ -397,11 +401,11 @@ async function sendFormsEmail(input: {
   expiresAt: Date;
   variant: "invitation" | "reminder";
   email: PatientEmailSender;
-}): Promise<boolean> {
+}): Promise<"sent" | "not_sent" | "capped"> {
   try {
     if (isDemo() && !(await demoMailQuotaLeft(input.practiceId))) {
       console.warn(`[invitation] demo cabinet ${input.practiceId}: daily e-mail cap reached`);
-      return false;
+      return "capped";
     }
     const content = await invitationContent(input.practiceId, input.invitationId);
     const message = formInvitationEmail({
@@ -419,7 +423,7 @@ async function sendFormsEmail(input: {
       assetBase: process.env.APP_URL,
     });
     const qr = await QRCode.toBuffer(input.url, { type: "png", margin: 1, width: 272, errorCorrectionLevel: "M" });
-    return await input.email({
+    const sent = await input.email({
       kind: input.variant === "invitation" ? "form_invitation" : "form_reminder",
       practiceId: input.practiceId,
       to: input.to,
@@ -428,12 +432,13 @@ async function sendFormsEmail(input: {
       html: message.html,
       attachments: [{ filename: "formulare-qr.png", content: qr, contentId: FORM_QR_CID }],
     });
+    return sent ? "sent" : "not_sent";
   } catch (err) {
     console.error(
       `[invitation] ${input.variant} e-mail failed for ${input.invitationId}:`,
       err instanceof Error ? err.message : err,
     );
-    return false;
+    return "not_sent";
   }
 }
 
@@ -490,7 +495,7 @@ export async function sendFormsReminderEmail(
 
   const minted = await mintAccessKey({ practiceId, invitationId: row.id, purpose: "message" });
   if (!minted) return false;
-  return sendFormsEmail({
+  const sent = await sendFormsEmail({
     practiceId,
     invitationId: row.id,
     practiceName: practice?.name ?? "Cabinetul dumneavoastră",
@@ -500,6 +505,7 @@ export async function sendFormsReminderEmail(
     variant: "reminder",
     email: deps.email ?? sendPatientEmail,
   });
+  return sent === "sent";
 }
 
 /**

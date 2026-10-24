@@ -15,13 +15,16 @@ import {
   hashKey,
   lookupAccessKey,
   mintAccessKey,
+  revokeAccessKey,
 } from "@/features/onboarding/server/access-keys";
+import { MAX_SEND_ATTEMPTS } from "@/features/onboarding/send-attempts";
 import { resolveInvitation, submitViaLink } from "@/features/onboarding/server/invitation";
 import { patientFormsForContext } from "@/features/onboarding/server/patient-forms";
 import { bookAppointmentForContext, cancelAppointmentForContext } from "@/features/schedule/server/appointments";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedSystemContext, runWithPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
+import { DEMO_MAIL_DAILY_CAP } from "@/lib/demo/mail";
 import {
   cabinetTelephony,
   appointments,
@@ -1153,6 +1156,77 @@ describe("W9 — form assignment", () => {
     expect(after.send_attempts).toBe(before.send_attempts);
     expect(after.send_failed_at).toBeNull();
     expect(after.last_send_error).toBeNull();
+  });
+
+  it("an invitation with no phone and no email records no attempt", async () => {
+    const { invitationId } = await bookWithInvitation("Gheorghe QR", "+40740333207", 56);
+    await runWithAuditedSystemContext(
+      practiceId,
+      { action: "invitation.write", resourceTable: "tier2.patient_invitation", resourceId: invitationId! },
+      (tx) =>
+        tx.execute(sql`
+          update tier2.patient_invitation set phone = null, email = null where id = ${invitationId}
+        `),
+    );
+    for (let i = 0; i < 3; i++) {
+      expect(await sendInvitation({ practiceId, invitationId: invitationId!, transports: failing })).toEqual({
+        ok: false,
+        reason: "no_channel",
+      });
+    }
+    const row = await sendState(invitationId!);
+    expect(row.send_attempts).toBe(0);
+    expect(row.last_send_error).toBeNull();
+    expect(row.send_failed_at).toBeNull();
+  });
+
+  it("🔴 the demo's daily e-mail cap defers the invitation, it is not a failed send", { timeout: 120_000 }, async () => {
+    const { invitationId } = await bookWithInvitation("Lavinia Plafon", "+40740333208", 57);
+    await runWithAuditedSystemContext(
+      practiceId,
+      { action: "invitation.write", resourceTable: "tier2.patient_invitation", resourceId: invitationId! },
+      (tx) =>
+        tx.execute(sql`
+          update tier2.patient_invitation
+          set phone = null, email = 'lavinia.plafon@gmail.com', channels = '{email}'
+          where id = ${invitationId}
+        `),
+    );
+    // Today's cap already used up by this cabinet.
+    const padding: string[] = [];
+    for (let i = 0; i < DEMO_MAIL_DAILY_CAP; i++) {
+      const k = await mintAccessKey({ practiceId, invitationId: invitationId!, purpose: "message" });
+      padding.push(k!.id);
+    }
+    const toThisPatient: string[] = [];
+    const transports = {
+      whatsapp: async () => false,
+      email: async (m: { to: string }) => {
+        if (m.to === "lavinia.plafon@gmail.com") toThisPatient.push(m.to);
+        return true;
+      },
+    };
+
+    vi.stubEnv("DEMO_MODE", "1");
+    try {
+      for (let run = 0; run < MAX_SEND_ATTEMPTS + 1; run++) {
+        await sendDueInvitations({ practiceIds: [practiceId], transports });
+      }
+      expect(toThisPatient).toHaveLength(0);
+      const deferred = await sendState(invitationId!);
+      expect(deferred.sent_at).toBeNull();
+      expect(deferred.send_attempts).toBe(0);
+      expect(deferred.last_send_error).toBeNull();
+      expect(deferred.send_failed_at).toBeNull();
+
+      // The next day the cap is free again, and a later run sends it.
+      for (const id of padding) await revokeAccessKey(practiceId, id);
+      await sendDueInvitations({ practiceIds: [practiceId], transports });
+      expect(toThisPatient).toHaveLength(1);
+      expect((await sendState(invitationId!)).sent_at).toBeTruthy();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("🔴 another practice cannot record an attempt on this practice's invitation", async () => {

@@ -15,7 +15,7 @@ export const MAX_SEND_ATTEMPTS = 3;
 
 /** The reason, as a sentence for the Fișă. */
 export const SEND_ERROR_TEXT: Record<SendError, string> = {
-  no_channel: "nu avem pe ce trimite: pacientul nu are email sau trimiterea e oprită în setările cabinetului.",
+  no_channel: "nu avem pe ce trimite: niciun canal pornit în setările cabinetului nu are o adresă a pacientului.",
   no_token: "linkul nu a putut fi emis.",
   not_sent: "emailul sau mesajul nu a fost livrat.",
 };

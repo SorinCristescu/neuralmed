@@ -42,7 +42,13 @@ export function formStatus(f: PatientFormItem): { label: string; tone: "done" | 
 /** The job gave up on the link (#74): Recepția has to resend it by hand. */
 export function invitationFailed(a: PatientFormsAppointment): boolean {
   const inv = a.invitation;
-  return Boolean(inv && !inv.sentAt && inv.sendFailedAt && (inv.status === "sent" || inv.status === "opened"));
+  return Boolean(
+    inv &&
+      !inv.sentAt &&
+      inv.sendFailedAt &&
+      (inv.hasEmail || inv.hasPhone) &&
+      (inv.status === "sent" || inv.status === "opened"),
+  );
 }
 
 export function invitationLine(a: PatientFormsAppointment): string {

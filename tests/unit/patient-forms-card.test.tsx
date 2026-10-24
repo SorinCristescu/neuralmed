@@ -101,5 +101,7 @@ describe("invitationLine", () => {
   it("an invitation made only for the front desk's QR says where the forms are filled", () => {
     const qrOnly = { ...base.invitation!, sentAt: null, hasEmail: false, hasPhone: false, channels: [] };
     expect(invitationLine({ ...base, invitation: qrOnly })).toMatch(/se completează la cabinet, cu codul QR/);
+    const pressedThrice = { ...qrOnly, sendAttempts: 3, lastSendError: "no_channel" as const, sendFailedAt: "2026-10-21T10:30:00Z" };
+    expect(invitationFailed({ ...base, invitation: pressedThrice })).toBe(false);
   });
 });
