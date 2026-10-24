@@ -278,11 +278,11 @@ trap 2. Run this late: it leaves junk that makes later screenshots confusing.
    that selects them*, so the stamp persists even when the send fails. That is
    deliberate (at-most-once), and it is what makes this probe cheap.
 4. Now reschedule that appointment 5 days out and re-query.
-   ✓ The stamp is **still set**, so re-triggering `send-reminders` sends nothing.
+   ✓ The stamp is **cleared** (#52), so `send-reminders` reminds the new time.
 
-Net effect: the patient was reminded of a time that no longer exists, and will never
-be reminded of the new one. Also note T-2 back-stamps T-24 (`send-reminders.ts:70-71`),
-so a late booking only ever gets the T-2 message.
+Since ticket #73 the memento is ONE e-mail 24 h before, at every cabinet; there is
+no T-2 reminder and `reminder_t2_sent_at` is no longer written. A Programare booked
+inside the last 24 h is stamped without a memento (its confirmation just went).
 
 **A-23 Reschedule does not re-run form assignment** *(gap probe)* — Before and after
 a reschedule:
