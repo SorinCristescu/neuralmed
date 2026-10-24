@@ -4,9 +4,10 @@ import {
   cancelAppointmentByKey,
   confirmAppointmentByKey,
   type KeyActionResult,
+  moveAppointmentByKey,
 } from "@/features/schedule/server/action-link";
 
-// The two buttons of /programare/<key>. The key is the credential: it names
+// The buttons of /programare/<key> and of its «Mut» page. The key is the credential: it names
 // one Programare, and action-link.ts re-derives from it what may be done now.
 
 export async function confirmFromLink(key: string): Promise<KeyActionResult> {
@@ -15,4 +16,8 @@ export async function confirmFromLink(key: string): Promise<KeyActionResult> {
 
 export async function cancelFromLink(key: string): Promise<KeyActionResult> {
   return cancelAppointmentByKey(key);
+}
+
+export async function moveFromLink(key: string, startsAt: string): Promise<KeyActionResult> {
+  return moveAppointmentByKey(key, startsAt);
 }

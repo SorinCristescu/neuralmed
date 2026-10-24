@@ -1,19 +1,20 @@
-import type { ReactNode } from "react";
-
-import { BrandLock } from "@/components/brand/brand-lock";
 import { hoursRo } from "@/features/reception/selfService";
+import { appointmentPagePath } from "@/features/schedule/server/action-key";
 import { openAppointmentByKey } from "@/features/schedule/server/action-link";
 import { formatAppTime } from "@/lib/datetime";
 
 import { AppointmentButtons } from "./AppointmentButtons";
+import { InvalidLink, Shell } from "./Shell";
 
 export const metadata = { title: "Programarea dumneavoastră", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
-// Where the link in a Programare's e-mail lands (ticket #71, spec #65).
-// Opening it changes nothing: mail scanners open links on their own, so only
-// the buttons act (the unsubscribe page's rule). The key is the credential;
-// `/programare` matches none of the protected matchers in src/proxy.ts.
+// Where the link in a Programare's e-mail lands (tickets #71 and #72, spec
+// #65). Opening it changes nothing: mail scanners open links on their own, so
+// only the buttons act (the unsubscribe page's rule). «Mut» opens
+// /programare/<key>/mut, which shows the free hours and moves only on a
+// press. The key is the credential; `/programare` matches none of the
+// protected matchers in src/proxy.ts.
 // Replaced by the patient portal in stage 2.
 
 const STATE_LINE: Record<string, string | null> = {
@@ -23,19 +24,21 @@ const STATE_LINE: Record<string, string | null> = {
   past: "Ora programării a trecut.",
 };
 
-export default async function AppointmentPage({ params }: { params: Promise<{ key: string }> }) {
+export default async function AppointmentPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ key: string }>;
+  searchParams: Promise<{ mutata?: string }>;
+}) {
   const { key } = await params;
+  const { mutata } = await searchParams;
   const page = await openAppointmentByKey(key);
 
   if (!page.found) {
     return (
       <Shell>
-        <div className="grid gap-3">
-          <h1 className="text-2xl font-medium">Linkul nu este valid</h1>
-          <p className="text-sm text-muted-foreground">
-            Deschideți linkul complet din e-mail. Dacă tot nu merge, sunați la cabinet.
-          </p>
-        </div>
+        <InvalidLink />
       </Shell>
     );
   }
@@ -50,7 +53,9 @@ export default async function AppointmentPage({ params }: { params: Promise<{ ke
     ["Tipul vizitei", page.visitTypeName],
     ...(page.address ? [["Adresa", page.address] as [string, string]] : []),
   ];
-  const stateLine = STATE_LINE[page.state];
+  // Back from «Mut»: the details above already show the new hour.
+  const stateLine =
+    mutata && live ? "Programarea a fost mutată. Noua oră este cea de mai sus." : STATE_LINE[page.state];
 
   return (
     <Shell>
@@ -70,7 +75,7 @@ export default async function AppointmentPage({ params }: { params: Promise<{ ke
         <p
           role="status"
           className={
-            page.state === "confirmed"
+            page.state === "confirmed" || (mutata && live)
               ? "border border-success bg-success-soft p-3 text-sm"
               : "border border-border-muted p-3 text-sm"
           }
@@ -82,30 +87,24 @@ export default async function AppointmentPage({ params }: { params: Promise<{ ke
         appointmentKey={key}
         canConfirm={page.canConfirm}
         canCancel={page.canCancel}
+        moveHref={page.canMove ? `${appointmentPagePath(key)}/mut` : null}
         callLine={callLine}
       />
-      {live && <p className="text-sm text-muted-foreground">{deadlineLine(page.canCancel, page.cancelHours, phone)}</p>}
+      {live && (
+        <p className="text-sm text-muted-foreground">
+          {deadlineLine(page.canCancel || page.canMove, page.cancelHours, phone)}
+        </p>
+      )}
     </Shell>
   );
 }
 
-/** Until when the link cancels, and the Cabinet's phone for the rest. */
-function deadlineLine(canCancel: boolean, cancelHours: number, phone: string | null): string {
+/** Until when the link moves or cancels, and the Cabinet's phone for the rest. */
+function deadlineLine(canChange: boolean, cancelHours: number, phone: string | null): string {
   const call = phone ? `sunați la cabinet, la ${phone}` : "vă rugăm să sunați la cabinet";
-  if (!canCancel) {
-    return `Anularea din acest link se poate face cu cel puțin ${hoursRo(cancelHours)} înainte de programare. Acum, pentru anulare sau mutare, ${call}.`;
+  if (!canChange) {
+    return `Mutarea sau anularea din acest link se poate face cu cel puțin ${hoursRo(cancelHours)} înainte de programare. Acum, pentru mutare sau anulare, ${call}.`;
   }
   const until = cancelHours === 0 ? "până la ora programării" : `până cu ${hoursRo(cancelHours)} înainte de programare`;
-  return `Puteți anula de aici ${until}. Pentru mutare, ${call}.`;
-}
-
-function Shell({ children }: { children: ReactNode }) {
-  return (
-    <main className="grid min-h-svh place-items-center bg-background p-4 sm:p-6">
-      <div className="grid w-full max-w-lg gap-6 border border-border-muted bg-card p-6 sm:p-10">
-        <BrandLock />
-        {children}
-      </div>
-    </main>
-  );
+  return `Puteți muta sau anula de aici ${until}. Pentru orice întrebare, ${call}.`;
 }

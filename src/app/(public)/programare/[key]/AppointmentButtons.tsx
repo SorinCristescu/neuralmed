@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 
-import { NMButton } from "@/components/nm/button";
+import { NMButton, nmButtonVariants } from "@/components/nm/button";
 import type { KeyActionResult } from "@/features/schedule/server/action-link";
 
 import { cancelFromLink, confirmFromLink } from "./actions";
@@ -12,6 +13,8 @@ type Props = {
   appointmentKey: string;
   canConfirm: boolean;
   canCancel: boolean;
+  /** «Mut»: the page with the free hours; null past the deadline. */
+  moveHref: string | null;
   /** Said when the press comes too late, e.g. "Sunați la cabinet, la …". */
   callLine: string;
 };
@@ -20,9 +23,10 @@ const FAILED: Record<Exclude<KeyActionResult, { ok: true }>["reason"], string> =
   invalid: "Linkul nu mai este valid.",
   closed: "Programarea nu mai poate fi modificată de aici.",
   too_late: "Termenul pentru anulare a trecut.",
+  unavailable: "Ora aleasă nu mai este liberă.",
 };
 
-export function AppointmentButtons({ appointmentKey, canConfirm, canCancel, callLine }: Props) {
+export function AppointmentButtons({ appointmentKey, canConfirm, canCancel, moveHref, callLine }: Props) {
   const router = useRouter();
   const [busy, setBusy] = React.useState<"confirm" | "cancel" | null>(null);
   const [asking, setAsking] = React.useState(false);
@@ -46,7 +50,7 @@ export function AppointmentButtons({ appointmentKey, canConfirm, canCancel, call
     }
   }
 
-  if (!canConfirm && !canCancel) return null;
+  if (!canConfirm && !canCancel && !moveHref) return null;
   return (
     <div className="grid gap-3">
       {asking ? (
@@ -67,6 +71,15 @@ export function AppointmentButtons({ appointmentKey, canConfirm, canCancel, call
             <NMButton type="button" onClick={() => void run("confirm")} disabled={busy !== null}>
               {busy === "confirm" ? "Se confirmă…" : "Confirm prezența"}
             </NMButton>
+          )}
+          {moveHref && (
+            <Link
+              href={moveHref}
+              aria-disabled={busy !== null}
+              className={nmButtonVariants({ variant: "ghost" })}
+            >
+              Mut
+            </Link>
           )}
           {canCancel && (
             <NMButton type="button" variant="ghost" onClick={() => setAsking(true)} disabled={busy !== null}>
