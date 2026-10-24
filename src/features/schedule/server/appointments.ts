@@ -468,6 +468,7 @@ async function resolvePatient(
         },
       };
     case "existing":
+      if (patient.whenUnsure === "ask") await fillMissingEmail(ctx, result.id, patient);
       // The CNP decides (D2): the visit goes on the record that holds it,
       // even under another typed name — and the person booking is told.
       return result.matchedBy === "cnp" && !sameFullName(result.patient.fullName, patient.name)

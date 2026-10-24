@@ -276,9 +276,6 @@ export async function registerPatient(
     outcome = { kind: "existing", id: holder.id, matchedBy: "cnp", patient: holder };
   }
 
-  if (outcome.kind === "existing" && opts.whenUnsure === "ask") {
-    await fillMissingEmail(ctx, outcome.id, { email, noEmailReason });
-  }
   if (outcome.kind === "created") {
     // The person's platform-visible account (tier1, separate connection).
     // Best effort: it must never fail the registration.

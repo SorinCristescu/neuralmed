@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
+import type { BookingPatient } from "@/features/schedule/server/appointments";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
@@ -19,9 +20,8 @@ vi.mock("@/lib/auth/context", async (orig) => ({
   getPracticeContext: vi.fn(async () => state.ctx),
 }));
 
-const { listPatients, getPatient } = await import("@/features/patients/server/actions");
+const { listPatients, getPatient, createPatient } = await import("@/features/patients/server/actions");
 const { setPatientEmail } = await import("@/features/patients/server/email-actions");
-const { registerPatient } = await import("@/features/patients/server/identity");
 const { bookAppointmentForContext } = await import("@/features/schedule/server/appointments");
 
 let reception: PracticeContext;
@@ -178,46 +178,11 @@ describe("the email on the Fișă", () => {
 });
 
 describe("a returning patient entered as new at the desk", () => {
-  async function again(id: string, typed: { email?: string; noEmailReason?: string }) {
-    const known = await phoneOf(id);
-    return registerPatient(reception, { name: known.full_name, phone: known.phone, ...typed }, { whenUnsure: "ask" });
-  }
+  let physicianId = "";
+  let visitTypeId = "";
+  let day = 1;
 
-  it("the email typed fills a record without one, and the account follows", async () => {
-    const id = await patient(reception, "Mihai Revenit");
-    expect(await again(id, { email: "mihai@example.ro" })).toMatchObject({ kind: "existing", id });
-    expect(await contact(id)).toEqual({ email: "mihai@example.ro", no_email_reason: null });
-    const [account] = (await db1.execute(sql`
-      select email from tier1.user_accounts where patient_ref = ${id}
-    `)) as unknown as { email: string | null }[];
-    expect(account?.email).toBe("mihai@example.ro");
-  });
-
-  it("«Fără email» typed marks a record with neither an email nor the mark", async () => {
-    const id = await patient(reception, "Nelu Revenit");
-    expect(await again(id, { noEmailReason: "Nu folosește email" })).toMatchObject({ kind: "existing", id });
-    expect(await contact(id)).toEqual({ email: null, no_email_reason: "Nu folosește email" });
-  });
-
-  it("never overwrites an email or a «Fără email» on record", async () => {
-    const emailed = await patient(reception, "Oana Știută", { email: "oana@example.ro" });
-    expect(await again(emailed, { email: "alta@example.ro" })).toMatchObject({ kind: "existing", id: emailed });
-    expect(await again(emailed, { noEmailReason: "Nu are email" })).toMatchObject({ kind: "existing", id: emailed });
-    expect(await contact(emailed)).toEqual({ email: "oana@example.ro", no_email_reason: null });
-
-    const marked = await patient(reception, "Petru Marcat", { noEmailReason: "Vârstnic" });
-    expect(await again(marked, { noEmailReason: "Alt motiv" })).toMatchObject({ kind: "existing", id: marked });
-    expect(await contact(marked)).toEqual({ email: null, no_email_reason: "Vârstnic" });
-  });
-
-  it("the AI finding a patient fills nothing in", async () => {
-    const id = await patient(reception, "Radu Sunat");
-    const known = await phoneOf(id);
-    await registerPatient(reception, { name: known.full_name, phone: known.phone, email: "radu@example.ro" }, { whenUnsure: "create" });
-    expect(await contact(id)).toEqual({ email: null, no_email_reason: null });
-  });
-
-  it("«Da, e aceeași persoană» fills the email only where the record has none", async () => {
+  beforeAll(async () => {
     const [doc] = await db1
       .insert(members)
       .values({
@@ -232,25 +197,80 @@ describe("a returning patient entered as new at the desk", () => {
       .insert(visitTypes)
       .values({ practiceId: reception.practiceId, name: "Consult", specialty: "cardiologie", durationMin: 30 })
       .returning({ id: visitTypes.id });
-    let day = 1;
-    const book = (patientId: string, email: string) =>
-      bookAppointmentForContext(reception, {
-        visitTypeId: vt.id,
-        physicianId: doc.id,
-        startsAt: new Date(Date.now() + day++ * 86_400_000),
-        patient: { patientId, email },
-        channel: "staff",
-      });
+    physicianId = doc.id;
+    visitTypeId = vt.id;
+  });
 
+  const book = (patient: BookingPatient) =>
+    bookAppointmentForContext(reception, {
+      visitTypeId,
+      physicianId,
+      startsAt: new Date(Date.now() + day++ * 86_400_000),
+      patient,
+      channel: "staff",
+    });
+
+  /** Booked from the calendar as a new patient, with the name and phone already on record. */
+  async function again(id: string, typed: { email?: string; noEmailReason?: string }) {
+    const known = await phoneOf(id);
+    return book({ name: known.full_name, phone: known.phone, ...typed, whenUnsure: "ask" });
+  }
+
+  it("the email typed fills a record without one, and the account follows", async () => {
+    const id = await patient(reception, "Mihai Revenit");
+    expect(await again(id, { email: "mihai@example.ro" })).toMatchObject({ ok: true, patientId: id });
+    expect(await contact(id)).toEqual({ email: "mihai@example.ro", no_email_reason: null });
+    const [account] = (await db1.execute(sql`
+      select email from tier1.user_accounts where patient_ref = ${id}
+    `)) as unknown as { email: string | null }[];
+    expect(account?.email).toBe("mihai@example.ro");
+  });
+
+  it("«Fără email» typed marks a record with neither an email nor the mark", async () => {
+    const id = await patient(reception, "Nelu Revenit");
+    expect(await again(id, { noEmailReason: "Nu folosește email" })).toMatchObject({ ok: true, patientId: id });
+    expect(await contact(id)).toEqual({ email: null, no_email_reason: "Nu folosește email" });
+  });
+
+  it("never overwrites an email or a «Fără email» on record", async () => {
+    const emailed = await patient(reception, "Oana Știută", { email: "oana@example.ro" });
+    expect(await again(emailed, { email: "alta@example.ro" })).toMatchObject({ ok: true, patientId: emailed });
+    expect(await again(emailed, { noEmailReason: "Nu are email" })).toMatchObject({ ok: true, patientId: emailed });
+    expect(await contact(emailed)).toEqual({ email: "oana@example.ro", no_email_reason: null });
+
+    const marked = await patient(reception, "Petru Marcat", { noEmailReason: "Vârstnic" });
+    expect(await again(marked, { noEmailReason: "Alt motiv" })).toMatchObject({ ok: true, patientId: marked });
+    expect(await contact(marked)).toEqual({ email: null, no_email_reason: "Vârstnic" });
+  });
+
+  it("the AI finding a patient fills nothing in", async () => {
+    const id = await patient(reception, "Radu Sunat");
+    const known = await phoneOf(id);
+    expect(await book({ name: known.full_name, phone: known.phone, email: "radu@example.ro" })).toMatchObject({
+      ok: true,
+      patientId: id,
+    });
+    expect(await contact(id)).toEqual({ email: null, no_email_reason: null });
+  });
+
+  it("«Pacient nou» in Pacienți only says the patient exists: the record is left as it is", async () => {
+    const id = await patient(reception, "Vasile Existent");
+    const known = await phoneOf(id);
+    const reply = await createPatient({ firstName: "Vasile", familyName: "Existent", phone: known.phone, email: "vasile@example.ro" });
+    expect(reply).toMatchObject({ ok: false, error: { code: "EXISTS", patient: { id } } });
+    expect(await contact(id)).toEqual({ email: null, no_email_reason: null });
+  });
+
+  it("«Da, e aceeași persoană» fills the email only where the record has none", async () => {
     const empty = await patient(reception, "Sorina Aleasă");
-    expect(await book(empty, "sorina@example.ro")).toMatchObject({ ok: true });
+    expect(await book({ patientId: empty, email: "sorina@example.ro" })).toMatchObject({ ok: true });
     expect(await contact(empty)).toEqual({ email: "sorina@example.ro", no_email_reason: null });
 
     const known = await patient(reception, "Toma Ales", { email: "toma@example.ro" });
-    expect(await book(known, "alt@example.ro")).toMatchObject({ ok: true });
+    expect(await book({ patientId: known, email: "alt@example.ro" })).toMatchObject({ ok: true });
     expect(await contact(known)).toEqual({ email: "toma@example.ro", no_email_reason: null });
 
     const theirs = await patient(elsewhere, "Ursula Străină");
-    expect(await book(theirs, "ursula@example.ro")).toMatchObject({ ok: false, error: { code: "GONE" } });
+    expect(await book({ patientId: theirs, email: "ursula@example.ro" })).toMatchObject({ ok: false, error: { code: "GONE" } });
   });
 });
