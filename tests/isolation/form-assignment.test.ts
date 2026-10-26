@@ -38,7 +38,7 @@ import {
 // W9 acceptance (spec Phase I gate, :1157) and audit finding X-4.
 //
 // ⚠️ THE FIRST TEST IS X-4. Intake tokens were issued on the WhatsApp/voice
-// path alone (reception/server/messages.ts:328), so a STAFF-booked appointment
+// path alone (the WhatsApp confirmation, since removed), so a STAFF-booked appointment
 // silently never received one — nothing errored, the patient just never got a
 // form. That is the hardest class of defect to notice, and the only durable
 // fix is placement: the engine runs inside bookAppointmentForContext, the
@@ -156,14 +156,10 @@ describe("W9 — form assignment", () => {
       .returning({ id: visitTypes.id });
     visitTypeId = vt.id;
 
-    // A REGISTERED WhatsApp sender, so delivery has a channel. Without this
-    // row outboundSenderFor returns null — correctly, since it refuses to fall
-    // back to the voice number (Twilio 63007).
     await db1.insert(cabinetTelephony).values({
       practiceId,
       realPhone: "+40212000000",
       twilioNumber: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
-      whatsappSenderId: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
       forwardingVerified: true,
       aiReceptionEnabled: true,
     });
@@ -506,6 +502,18 @@ describe("W9 — form assignment", () => {
     return { booked, patientId: appt.patientRef, token, invitationId: invitation?.id ?? null };
   }
 
+  /** Forms go out by e-mail only (no WhatsApp, ADR-0002): give the invitation an address. */
+  async function giveEmail(invitationId: string, email: string) {
+    await runWithAuditedSystemContext(
+      practiceId,
+      { action: "invitation.write", resourceTable: "tier2.patient_invitation", resourceId: invitationId },
+      (tx) =>
+        tx.execute(sql`
+          update tier2.patient_invitation set email = ${email}, channels = '{email}' where id = ${invitationId}
+        `),
+    );
+  }
+
   /** Every answerable field filled, so validation is never what fails. */
   function fill(schema: { fields: { key: string; type: string }[] }) {
     const values: Record<string, unknown> = {};
@@ -796,51 +804,51 @@ describe("W9 — form assignment", () => {
   // Delivery (dispatch.ts) — the other half 0069 never had
   // -------------------------------------------------------------------------
 
-  it("sends the link and records the channels that ACTUALLY delivered", async () => {
-    const { booked } = await bookWithInvitation("Toma Link", "+40740333007", 18);
-    const [inv] = await runWithPracticeContext(ctx, async (tx) =>
-      (await tx.execute(sql`
-        select id from tier2.patient_invitation
-        where appointment_ref = ${booked.appointmentId} limit 1
-      `)) as unknown as { id: string }[],
-    );
+  it("sends the link by e-mail and records the channels that ACTUALLY delivered", async () => {
+    const { invitationId } = await bookWithInvitation("Toma Link", "+40740333007", 18);
+    await giveEmail(invitationId!, "toma.link@example.com");
 
-    const sentBodies: string[] = [];
+    const sentTo: string[] = [];
     const result = await sendInvitation({
       practiceId,
-      invitationId: inv.id,
+      invitationId: invitationId!,
       transports: {
-        whatsapp: async ({ body }) => {
-          sentBodies.push(body);
+        email: async (m) => {
+          sentTo.push(m.to);
           return true;
         },
-        // No email address on this patient, so the email transport must not
-        // even be reached — asserted by it throwing if it is.
+      },
+    });
+
+    expect(result).toEqual({ ok: true, channels: ["email"] });
+    expect(sentTo).toEqual(["toma.link@example.com"]);
+    const [row] = await runWithPracticeContext(ctx, async (tx) =>
+      (await tx.execute(sql`
+        select sent_at, channels from tier2.patient_invitation where id = ${invitationId}
+      `)) as unknown as { sent_at: string | null; channels: string[] }[],
+    );
+    expect(row.sent_at).toBeTruthy();
+    expect(row.channels).toEqual(["email"]);
+  });
+
+  it("🔴 a patient with only a phone is not invited on WhatsApp: there is nothing to send on", async () => {
+    const { invitationId } = await bookWithInvitation("Paul Telefon", "+40740333012", 22);
+    const result = await sendInvitation({
+      practiceId,
+      invitationId: invitationId!,
+      transports: {
         email: async () => {
           throw new Error("email transport must not be called without an address");
         },
       },
     });
-
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.channels).toEqual(["whatsapp"]);
-
+    expect(result).toEqual({ ok: false, reason: "no_channel" });
     const [row] = await runWithPracticeContext(ctx, async (tx) =>
       (await tx.execute(sql`
-        select sent_at, channels from tier2.patient_invitation where id = ${inv.id}
-      `)) as unknown as { sent_at: string | null; channels: string[] }[],
+        select sent_at from tier2.patient_invitation where id = ${invitationId}
+      `)) as unknown as { sent_at: string | null }[],
     );
-    expect(row.sent_at).toBeTruthy();
-    expect(row.channels).toEqual(["whatsapp"]);
-
-    // 🔴 The message carries a LINK and nothing clinical: no form names, no
-    // reason, no appointment. A lock-screen preview is read by whoever holds
-    // the phone.
-    expect(sentBodies).toHaveLength(1);
-    expect(sentBodies[0]).toContain("/f/");
-    expect(sentBodies[0].toLowerCase()).not.toContain("consimț");
-    expect(sentBodies[0].toLowerCase()).not.toContain("gdpr");
+    expect(row.sent_at).toBeNull();
   });
 
   it("e-mails the branded message: the forms owed, the link and the QR for the tablet", async () => {
@@ -857,7 +865,7 @@ describe("W9 — form assignment", () => {
       (tx) =>
         tx.execute(sql`
           update tier2.patient_invitation
-          set email = 'ilinca.mail@example.com', channels = '{whatsapp,email}'
+          set email = 'ilinca.mail@example.com', channels = '{email}'
           where id = ${inv.id}
         `),
     );
@@ -867,7 +875,6 @@ describe("W9 — form assignment", () => {
       practiceId,
       invitationId: inv.id,
       transports: {
-        whatsapp: async () => true,
         email: async (m) => {
           mails.push(m);
           return true;
@@ -939,9 +946,6 @@ describe("W9 — form assignment", () => {
       practiceId,
       invitationId: inv.id,
       transports: {
-        whatsapp: async () => {
-          throw new Error("nothing may be sent for a cancelled appointment");
-        },
         email: async () => {
           throw new Error("nothing may be sent for a cancelled appointment");
         },
@@ -958,13 +962,13 @@ describe("W9 — form assignment", () => {
         where appointment_ref = ${booked.appointmentId} limit 1
       `)) as unknown as { id: string }[],
     );
+    await giveEmail(inv.id, "sorana.link@example.com");
 
     const result = await sendInvitation({
       practiceId,
       invitationId: inv.id,
       transports: {
-        whatsapp: async () => false, // transport reports non-delivery
-        email: async () => false,
+        email: async () => false, // transport reports non-delivery
       },
     });
     expect(result.ok).toBe(false);
@@ -1006,9 +1010,8 @@ describe("W9 — form assignment", () => {
       `)) as unknown as { id: string }[],
     );
 
-    // This practice has no email addresses, so WhatsApp is the only route and
-    // the suite's telephony row supplies the sender. A real transport is not
-    // reachable from a test, so assert on what the job RECORDS.
+    // This patient has no email address, so there is nothing to send on (no
+    // WhatsApp, ADR-0002). Assert on what the job RECORDS.
     const before = await sendDueInvitations({
       // Pretend it is still the moment of booking: the default consent delay is
       // 0h, so it IS due — this asserts the practice filter, not the clock.
@@ -1021,8 +1024,7 @@ describe("W9 — form assignment", () => {
         select sent_at from tier2.patient_invitation where id = ${inv.id}
       `)) as unknown as { sent_at: string | null }[],
     );
-    // Without a live Twilio transport the send reports failure, and a failed
-    // send must leave the row claimable — never stamped.
+    // A send that reached nobody leaves the row claimable — never stamped.
     expect(row.sent_at).toBeNull();
   });
 
@@ -1056,10 +1058,11 @@ describe("W9 — form assignment", () => {
     );
     return row;
   }
-  const failing = { whatsapp: async () => false, email: async () => false };
+  const failing = { email: async () => false };
 
   it("a failed send keeps the attempt and the last error", async () => {
     const { invitationId } = await bookWithInvitation("Petru Încercare", "+40740333201", 50);
+    await giveEmail(invitationId!, "petru.incercare@example.com");
     const result = await sendInvitation({ practiceId, invitationId: invitationId!, transports: failing });
     expect(result).toEqual({ ok: false, reason: "not_sent" });
 
@@ -1077,13 +1080,14 @@ describe("W9 — form assignment", () => {
     // invitation reaching it is this one.
     const phone = `+4074${String(Date.now()).slice(-7)}`;
     const { invitationId } = await bookWithInvitation("Radu Eșuat", phone, 51);
+    const address = `radu.esuat.${phone.slice(-7)}@example.com`;
+    await giveEmail(invitationId!, address);
     const toThisPatient: string[] = [];
     const transports = {
-      whatsapp: async (m: { patientPhone: string }) => {
-        if (m.patientPhone === phone) toThisPatient.push(m.patientPhone);
+      email: async (m: { to: string }) => {
+        if (m.to === address) toThisPatient.push(m.to);
         return false;
       },
-      email: async () => false,
     };
 
     for (let run = 0; run < 3; run++) {
@@ -1103,6 +1107,7 @@ describe("W9 — form assignment", () => {
 
   it("the Fișă shows the failed invitation, how many attempts and why", async () => {
     const { invitationId, patientId, booked } = await bookWithInvitation("Ana Fișă", "+40740333203", 52);
+    await giveEmail(invitationId!, "ana.fisa@example.com");
     for (let i = 0; i < 3; i++) {
       await sendInvitation({ practiceId, invitationId: invitationId!, transports: failing });
     }
@@ -1115,6 +1120,7 @@ describe("W9 — form assignment", () => {
 
   it("Recepția can still resend a failed invitation by hand; a delivery clears the failure", async () => {
     const { invitationId } = await bookWithInvitation("Mara Manual", "+40740333204", 53);
+    await giveEmail(invitationId!, "mara.manual@example.com");
     for (let i = 0; i < 3; i++) {
       await sendInvitation({ practiceId, invitationId: invitationId!, transports: failing });
     }
@@ -1123,9 +1129,9 @@ describe("W9 — form assignment", () => {
     const result = await sendInvitation({
       practiceId,
       invitationId: invitationId!,
-      transports: { whatsapp: async () => true, email: async () => false },
+      transports: { email: async () => true },
     });
-    expect(result).toEqual({ ok: true, channels: ["whatsapp"] });
+    expect(result).toEqual({ ok: true, channels: ["email"] });
     const row = await sendState(invitationId!);
     expect(row.sent_at).toBeTruthy();
     expect(row.send_attempts).toBe(4);
@@ -1135,7 +1141,8 @@ describe("W9 — form assignment", () => {
 
   it("a failed resend of a link that already went out is not a failed invitation", async () => {
     const { invitationId } = await bookWithInvitation("Ion Retrimis", "+40740333205", 54);
-    await sendInvitation({ practiceId, invitationId: invitationId!, transports: { whatsapp: async () => true } });
+    await giveEmail(invitationId!, "ion.retrimis@example.com");
+    await sendInvitation({ practiceId, invitationId: invitationId!, transports: { email: async () => true } });
     const before = await sendState(invitationId!);
     for (let i = 0; i < 3; i++) {
       await sendInvitation({ practiceId, invitationId: invitationId!, transports: failing });
@@ -1190,7 +1197,6 @@ describe("W9 — form assignment", () => {
     }
     const toThisPatient: string[] = [];
     const transports = {
-      whatsapp: async () => false,
       email: async (m: { to: string }) => {
         if (m.to === "lavinia.plafon@gmail.com") toThisPatient.push(m.to);
         return true;

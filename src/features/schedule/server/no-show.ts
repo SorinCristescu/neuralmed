@@ -7,7 +7,7 @@ import { db1 } from "@/lib/db/tier1/client";
 import { appointments } from "@/lib/db/tier1/schema";
 
 // No-show marking. An appointment still BOOKED (never confirmed — not by the
-// patient's WhatsApp reply, not by reception's "Confirmă") whose start time
+// patient from the e-mail, not by reception's "Confirmă") whose start time
 // has passed becomes no_show: the patient did not confirm and did not come.
 // The calendar keeps its orange border and the dialog offers no actions.
 //

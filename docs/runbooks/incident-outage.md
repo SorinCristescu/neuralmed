@@ -24,13 +24,12 @@ degraded path is available, communicate, recover.
 | Deepgram / STT | Draft pipeline stalls at transcription | Recording is preserved; **manual note** from the visit page; retry when vendor recovers (TASK-076 button) | Stuck sweep flags visits ≤35min; physician retries |
 | Anthropic (Claude) | Extraction, reception agent, assistant | Transcripts + manual completion; reception falls back to handoff tasks; scheduling by staff unaffected | Pipeline retries; degraded drafts auto-created with empty fields |
 | spaCy redaction | Pipeline halts BEFORE any LLM call (fail-closed — never bypassed) | Manual note; audio safe | Restart the redaction service; queued extractions resume |
-| Twilio WhatsApp | Inbound/outbound patient messaging | Phone still rings at the practice; staff book in-app; queued sends flush when the window reopens | Vendor recovery; check webhook signature config |
 | Twilio Voice | AI phone fallback | Calls simply ring at the practice as before forwarding; disable forwarding (`##002#`) if misbehaving | docs/runbooks/phone-forwarding.md |
 | Clerk | New logins | Existing sessions (JWT) keep working; intake links (tokenized, no auth) unaffected | Vendor recovery; status page link to practices |
 | Stripe | Checkout/billing webhooks | The product keeps working — billing_status only changes via webhooks, no cliff | Replay webhooks from the Stripe dashboard after recovery |
 | Supabase (DB) | Everything | — (full outage) | Vendor recovery; if data corruption: PITR per docs/runbooks/restore-drill.md |
-| Vercel | The app | WhatsApp bot also down (webhooks) | Vendor recovery; consider `vercel rollback` if it's our deploy |
-| Inngest | Async jobs (pipeline, reminders, followups, sweeps, invoices) | Capture + manual notes work; jobs queue and run on recovery (all idempotent) | Vendor recovery; check the Inngest dashboard for stuck runs |
+| Vercel | The app | AI phone reception also down (webhooks) | Vendor recovery; consider `vercel rollback` if it's our deploy |
+| Inngest | Async jobs (pipeline, reminders, sweeps, invoices) | Capture + manual notes work; jobs queue and run on recovery (all idempotent) | Vendor recovery; check the Inngest dashboard for stuck runs |
 
 ## Deploy-caused incidents
 

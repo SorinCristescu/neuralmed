@@ -25,8 +25,6 @@ type TwilioNumber = {
   friendly_name: string;
   voice_url: string;
   voice_method: string;
-  sms_url: string;
-  sms_method: string;
 };
 
 function required(name: string): string {
@@ -108,7 +106,6 @@ async function main() {
   }
 
   const voiceUrl = `${appUrl}/api/webhooks/twilio/voice`;
-  const smsUrl = `${appUrl}/api/webhooks/twilio/whatsapp`;
   const auth = authHeader(accountSid, authToken);
 
   console.log(`\nPreflight${dry ? " (dry run)" : ""}:`);
@@ -130,7 +127,6 @@ async function main() {
   let changed = 0;
   for (const n of numbers) {
     const needsVoice = n.voice_url !== voiceUrl || n.voice_method !== "POST";
-    const needsSms = n.sms_url !== smsUrl || n.sms_method !== "POST";
     console.log(`\n  ${n.phone_number}  ${n.friendly_name}`);
     // The demo deployment's shared reception number points at demo.neuralmed.io
     // (docs/plans/demo-receptie-vocala.md); re-pointing it would send prospects'
@@ -139,24 +135,15 @@ async function main() {
       console.log("    demo number — left alone");
       continue;
     }
-    if (!needsVoice && !needsSms) {
+    if (!needsVoice) {
       console.log("    already current");
       continue;
     }
-    if (needsVoice) console.log(`    voice  ${n.voice_url || "(unset)"}\n        →  ${voiceUrl}`);
-    if (needsSms) console.log(`    sms    ${n.sms_url || "(unset)"}\n        →  ${smsUrl}`);
+    console.log(`    voice  ${n.voice_url || "(unset)"}\n        →  ${voiceUrl}`);
     changed++;
     if (dry) continue;
 
-    const body = new URLSearchParams();
-    if (needsVoice) {
-      body.set("VoiceUrl", voiceUrl);
-      body.set("VoiceMethod", "POST");
-    }
-    if (needsSms) {
-      body.set("SmsUrl", smsUrl);
-      body.set("SmsMethod", "POST");
-    }
+    const body = new URLSearchParams({ VoiceUrl: voiceUrl, VoiceMethod: "POST" });
     const res = await fetch(
       `${TWILIO_API}/Accounts/${accountSid}/IncomingPhoneNumbers/${n.sid}.json`,
       {

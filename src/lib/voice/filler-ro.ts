@@ -2,7 +2,7 @@
 //
 // A tool-using turn takes a second or more: check_availability hits the database,
 // commit_action writes an appointment, and the model runs either side of it.
-// On WhatsApp that wait is invisible. On a CALL it is dead air, and dead air
+// In writing that wait is invisible. On a CALL it is dead air, and dead air
 // on a phone reads as a dropped line — callers say "alo?" over the agent, which
 // triggers barge-in and cancels the reply that was about to arrive.
 //

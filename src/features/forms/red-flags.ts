@@ -17,8 +17,8 @@ import type { FormField, FormSchema } from "@/features/forms/schema";
 // The spec says "escalation routing" and points at the HITL matrix; it never
 // says to whom, on what channel, or with what SLA. Rather than invent an
 // answer, all three were DERIVED from the escalation this codebase already
-// runs — `followup_urgent` / `followup_attention`
-// (inngest/classify-followup-response.ts:37-40), which is the same shape: a
+// ran — `followup_urgent` / `followup_attention` (the WhatsApp follow-up
+// classifier, removed with WhatsApp, ADR-0002), which is the same shape: a
 // patient's form answer indicating deterioration must reach the treating
 // physician.
 //

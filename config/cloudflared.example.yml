@@ -23,8 +23,6 @@
 #                NEXT_PUBLIC_APP_URL=https://dev.neuralmed.ro
 #                VOICE_STREAM_URL=wss://relay-dev.neuralmed.ro/stream
 #   Twilio voice webhook:     https://dev.neuralmed.ro/api/webhooks/twilio/voice
-#   Twilio WhatsApp inbound:  https://dev.neuralmed.ro/api/webhooks/twilio/whatsapp
-#   Twilio status callback:   https://dev.neuralmed.ro/api/webhooks/twilio/status
 #   ElevenLabs STT webhook:   https://dev.neuralmed.ro/api/webhooks/elevenlabs/stt
 #
 # No Cloudflare-managed domain? Use an ngrok reserved domain instead — the

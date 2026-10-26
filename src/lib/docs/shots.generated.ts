@@ -674,46 +674,6 @@ export const SHOTS: Record<string, Shot> = {
       "dark"
     ]
   },
-  "consultatia/follow-up": {
-    "width": 560,
-    "height": 418,
-    "targets": {
-      "dialog": {
-        "x": 24,
-        "y": 24,
-        "w": 512,
-        "h": 370
-      },
-      "formular": {
-        "x": 49,
-        "y": 187,
-        "w": 462,
-        "h": 46
-      },
-      "zile": {
-        "x": 49,
-        "y": 273,
-        "w": 462,
-        "h": 46
-      },
-      "buton-programeaza": {
-        "x": 316,
-        "y": 335,
-        "w": 195,
-        "h": 34
-      },
-      "buton-sari": {
-        "x": 197,
-        "y": 335,
-        "w": 111,
-        "h": 34
-      }
-    },
-    "themes": [
-      "light",
-      "dark"
-    ]
-  },
   "consultatia/inregistrare": {
     "width": 1440,
     "height": 900,

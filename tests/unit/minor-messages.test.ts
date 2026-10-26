@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { labAvailabilityBody } from "@/features/notifications/labMessage";
 import { formInvitationEmail } from "@/features/onboarding/email";
 import { messageSubject } from "@/features/patients/messageSubject";
-import { bookingConfirmationBody, reminderBody } from "@/features/reception/server/messages";
 
 // Minori și Aparținător (spec #1, D10): a message about a minor goes to the
 // Aparținător, names the child, and never speaks to the child as «dumneavoastră».
@@ -31,30 +29,7 @@ describe("messageSubject", () => {
   });
 });
 
-const appt = {
-  visitTypeName: "Consultație pediatrie",
-  physicianName: "Dr. Ionescu",
-  startsAt: new Date("2026-10-26T09:00:00Z"),
-  practiceName: "Cabinet Pediatrie",
-};
-
 describe("the texts name the child", () => {
-  it("booking confirmation", () => {
-    expect(bookingConfirmationBody({ ...appt, forChild: "Andrei" })).toMatch(/^Programarea pentru Andrei a fost confirmată:/);
-    expect(bookingConfirmationBody(appt)).toMatch(/^Programarea dumneavoastră a fost confirmată:/);
-  });
-
-  it("reminders, the day before and on the day", () => {
-    expect(reminderBody("t24", { ...appt, forChild: "Andrei" })).toMatch(/^Vă reamintim programarea pentru Andrei de la Cabinet Pediatrie:/);
-    expect(reminderBody("t2", { ...appt, forChild: "Andrei" })).toMatch(/^Programarea pentru Andrei la Cabinet Pediatrie este astăzi:/);
-    expect(reminderBody("t2", appt)).not.toContain("pentru");
-  });
-
-  it("lab results", () => {
-    expect(labAvailabilityBody("Cabinet Pediatrie", "Andrei")).toContain("rezultatele analizelor pentru Andrei au fost înregistrate");
-    expect(labAvailabilityBody("Cabinet Pediatrie")).toContain("rezultatele analizelor dumneavoastră");
-  });
-
   it("the forms e-mail greets the Aparținător and names the child", () => {
     const email = formInvitationEmail({
       practiceName: "Cabinet Pediatrie",

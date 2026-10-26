@@ -5,7 +5,7 @@ import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { runReceptionAgent } from "@/features/reception/server/agent";
-import { recordInboundWhatsAppMessage } from "@/features/reception/server/conversation";
+import { recordInboundMessage } from "@/features/reception/server/conversation";
 import type { PracticeContext } from "@/lib/auth/context";
 import type { runClaude, RunClaudeParams } from "@/lib/ai/client";
 import {
@@ -201,12 +201,13 @@ async function seedClinic() {
   return { practiceId, earlyDocId, lateDocId, visitTypeId: vt.id, staffCtx };
 }
 
-const sid = () => `SM${randomUUID().replace(/-/g, "")}`;
+let seq = 0;
+const sid = () => `CA${randomUUID().replace(/-/g, "")}#${++seq}`;
 const phone = () =>
   `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
 
 async function say(practiceId: string, patientPhone: string, body: string) {
-  const recorded = await recordInboundWhatsAppMessage({
+  const recorded = await recordInboundMessage({
     practiceId,
     patientPhone,
     body,
@@ -348,7 +349,8 @@ describe("reception agent (TASK-051 + phase-3 review, scripted model over real c
       where practice_id = ${clinic.practiceId}
     `)) as unknown as { physician_id: string; channel: string }[];
     expect(appt.physician_id).toBe(clinic.earlyDocId);
-    expect(appt.channel).toBe("whatsapp");
+    // Recepția AI books on the phone: there is no WhatsApp (ADR-0002).
+    expect(appt.channel).toBe("phone_ai");
 
     // Thread: patient, greeting, patient, reply; failedTurns reset.
     const row = await readThread(clinic.staffCtx, thread.conversationId);

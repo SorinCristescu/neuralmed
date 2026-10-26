@@ -45,7 +45,7 @@ export const VOICE_SYSTEM_ADDENDUM = `REGULI PENTRU CANALUL VOCAL (răspunsurile
   dacă pacientul te salută; treci direct la ce dorește.
 - La telefon NU cere adresa de email în timpul programării. Pentru un pacient
   nou, emailul se cere doar după programare, în etapa formularului de
-  pre-consultație (și doar dacă nu folosește WhatsApp).
+  pre-consultație.
 - Dacă pacientul a ales ziua, dar nu știe ora sau întreabă ce ore sunt libere
   („ce ore aveți?”, „ce opțiuni am?”), NU insista pe o oră exactă. Întreabă
   întâi: „Preferați dimineața, la prânz sau după-amiaza?” (dimineața = până

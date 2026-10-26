@@ -11,11 +11,12 @@ import {
   members,
   practices,
 } from "@/lib/db/tier1/schema";
-import { recordInboundWhatsAppMessage } from "@/features/reception/server/conversation";
+import { recordInboundMessage } from "@/features/reception/server/conversation";
 
-// TASK-049 (CI-blocking, live DB): the inbound WhatsApp write path — thread
-// creation via the member-less system context, MessageSid replay idempotency,
-// append ordering, and practice isolation of the thread (RLS).
+// TASK-049/074 (CI-blocking, live DB): the caller's utterances on a Recepția
+// AI call — thread creation via the member-less system context, replay
+// idempotency (CallSid#seq), append ordering, and practice isolation of the
+// thread (RLS). Threads are 'voice' only: there is no WhatsApp (ADR-0002).
 
 type ConversationRow = {
   id: string;
@@ -66,20 +67,21 @@ function readThread(ctx: PracticeContext, phone: string) {
     const rows = (await tx.execute(sql`
       select id, patient_phone, channel, messages, state, last_message_at
       from tier2.conversations
-      where patient_phone = ${phone} and channel = 'whatsapp'
+      where patient_phone = ${phone} and channel = 'voice'
     `)) as unknown as ConversationRow[];
     return rows;
   });
 }
 
-const sid = () => `SM${randomUUID().replace(/-/g, "")}`;
+let seq = 0;
+const sid = () => `CA${randomUUID().replace(/-/g, "")}#${++seq}`;
 
 describe("reception conversations (TASK-049)", () => {
   it("first inbound message creates the thread; staff context can read it", async () => {
     const { practiceId, ctx } = await seedPractice();
     const phone = `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
 
-    const result = await recordInboundWhatsAppMessage({
+    const result = await recordInboundMessage({
       practiceId,
       patientPhone: phone,
       body: "Bună ziua, aș dori o programare",
@@ -89,19 +91,19 @@ describe("reception conversations (TASK-049)", () => {
 
     const rows = await readThread(ctx, phone);
     expect(rows).toHaveLength(1);
-    expect(rows[0].channel).toBe("whatsapp");
+    expect(rows[0].channel).toBe("voice");
     expect(rows[0].messages).toHaveLength(1);
     expect(rows[0].messages[0].role).toBe("patient");
     expect(rows[0].messages[0].body).toBe("Bună ziua, aș dori o programare");
     expect(Date.parse(rows[0].messages[0].ts)).not.toBeNaN();
   });
 
-  it("replaying the same MessageSid changes nothing (webhook replay)", async () => {
+  it("replaying the same utterance changes nothing (Twilio replay)", async () => {
     const { practiceId, ctx } = await seedPractice();
     const phone = `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
     const messageSid = sid();
 
-    const first = await recordInboundWhatsAppMessage({
+    const first = await recordInboundMessage({
       practiceId,
       patientPhone: phone,
       body: "prima",
@@ -109,7 +111,7 @@ describe("reception conversations (TASK-049)", () => {
     });
     expect(first.duplicate).toBe(false);
 
-    const replay = await recordInboundWhatsAppMessage({
+    const replay = await recordInboundMessage({
       practiceId,
       patientPhone: phone,
       body: "prima (redelivered)",
@@ -126,7 +128,7 @@ describe("reception conversations (TASK-049)", () => {
     const { practiceId, ctx } = await seedPractice();
     const phone = `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
 
-    await recordInboundWhatsAppMessage({
+    await recordInboundMessage({
       practiceId,
       patientPhone: phone,
       body: "prima",
@@ -134,7 +136,7 @@ describe("reception conversations (TASK-049)", () => {
     });
     const [before] = await readThread(ctx, phone);
 
-    await recordInboundWhatsAppMessage({
+    await recordInboundMessage({
       practiceId,
       patientPhone: phone,
       body: "a doua",
@@ -154,7 +156,7 @@ describe("reception conversations (TASK-049)", () => {
     const phone = `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
     const messageSid = sid();
 
-    const result = await recordInboundWhatsAppMessage({
+    const result = await recordInboundMessage({
       practiceId,
       patientPhone: phone,
       body: "am durere in piept",
@@ -170,7 +172,7 @@ describe("reception conversations (TASK-049)", () => {
     expect(row.state.triage?.matched).toBe("durere in piept");
 
     // Replaying the urgent SID appends nothing.
-    const replay = await recordInboundWhatsAppMessage({
+    const replay = await recordInboundMessage({
       practiceId,
       patientPhone: phone,
       body: "am durere in piept",
@@ -180,7 +182,7 @@ describe("reception conversations (TASK-049)", () => {
     expect(replay.duplicate).toBe(true);
 
     // A later normal message appends but does NOT clear the freeze.
-    await recordInboundWhatsAppMessage({
+    await recordInboundMessage({
       practiceId,
       patientPhone: phone,
       body: "multumesc",
@@ -196,7 +198,7 @@ describe("reception conversations (TASK-049)", () => {
     const { ctx: otherCtx } = await seedPractice();
     const phone = `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
 
-    await recordInboundWhatsAppMessage({
+    await recordInboundMessage({
       practiceId,
       patientPhone: phone,
       body: "confidențial",

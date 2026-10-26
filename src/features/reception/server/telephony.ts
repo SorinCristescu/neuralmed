@@ -6,7 +6,6 @@ import { and, eq } from "drizzle-orm";
 
 import { db1 } from "@/lib/db/tier1/client";
 import { cabinetTelephony, practices } from "@/lib/db/tier1/schema";
-import { serviceEnabled } from "@/features/platform/serviceSwitches";
 
 // Cabinet resolution + the compliance gate that stands in front of the voice
 // pipeline (brief §1, §6.1, Invariant #6).
@@ -71,50 +70,6 @@ export async function resolveCabinetByNumber(
     )
     .limit(1);
   return row ? rowToContext(row) : null;
-}
-
-/** Inbound WhatsApp: the receiving sender id → the cabinet that owns it. */
-export async function resolveCabinetByWhatsAppSender(
-  senderId: string,
-): Promise<CabinetContext | null> {
-  const [row] = await db1
-    .select(SELECTION)
-    .from(cabinetTelephony)
-    .innerJoin(practices, eq(practices.id, cabinetTelephony.practiceId))
-    .where(
-      and(
-        eq(cabinetTelephony.whatsappSenderId, senderId),
-        eq(cabinetTelephony.aiReceptionEnabled, true),
-      ),
-    )
-    .limit(1);
-  return row ? rowToContext(row) : null;
-}
-
-/**
- * The outbound WhatsApp sender for a practice — null when reception is not
- * live OR when no WhatsApp sender is registered.
- *
- * ⚠️ There is deliberately NO fallback to `twilioNumber`. A voice number in
- * the From field is rejected by Twilio with error 63007 ("no channel for the
- * From address"), so falling back turns "this cabinet cannot do WhatsApp"
- * into a failed send with a misleading cause.
- */
-export async function outboundSenderFor(
-  practiceId: string,
-): Promise<string | null> {
-  // Platform → Clienți «WhatsApp» off (0103): no sender, so callers treat
-  // the cabinet as one that cannot do WhatsApp and make nothing for it.
-  if (!(await serviceEnabled(practiceId, "whatsapp"))) return null;
-  const [row] = await db1
-    .select({
-      whatsapp: cabinetTelephony.whatsappSenderId,
-      enabled: cabinetTelephony.aiReceptionEnabled,
-    })
-    .from(cabinetTelephony)
-    .where(eq(cabinetTelephony.practiceId, practiceId))
-    .limit(1);
-  return row?.enabled ? (row.whatsapp ?? null) : null;
 }
 
 // ---------------------------------------------------------------------------

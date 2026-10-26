@@ -159,8 +159,7 @@ describe("assistant read tools scoping (TASK-100)", () => {
     }
     expect((await getPatientSummary(b, { name: "Ana Popescu AT" })).kind).toBe("not_found");
 
-    expect((await getFollowupsDue(a)).items).toHaveLength(1);
-    expect((await getFollowupsDue(b)).items).toHaveLength(0);
+    expect(getFollowupsDue()).toEqual({ message: "Follow-up-ul vine în portal." });
 
     const recallA = await getRecallList(a, { months: 6 });
     expect(recallA.items.map((i) => i.patientName)).toEqual(["Ion Vechi AT"]);

@@ -11,7 +11,8 @@ import {
 
 // The reception prompt became an editable template (Configurare recepție).
 // The default template must reproduce the pre-template prompt byte for byte:
-// tests/fixtures/reception-prompt-v1.json was rendered by the old function.
+// tests/fixtures/reception-prompt-v1.json was rendered by the old function
+// (its opening line since edited with the template: no WhatsApp, ADR-0002).
 
 const fixtures = JSON.parse(readFileSync("tests/fixtures/reception-prompt-v1.json", "utf8")) as Record<
   string,
@@ -24,6 +25,10 @@ describe("reception prompt template", () => {
       expect(buildReceptionSystemPrompt(f.input)).toBe(f.prompt);
     });
   }
+
+  it("the default template never mentions WhatsApp", () => {
+    expect(DEFAULT_RECEPTION_TEMPLATE).not.toMatch(/whatsapp/i);
+  });
 
   it("the default template keeps every placeholder", () => {
     expect(missingPlaceholders(DEFAULT_RECEPTION_TEMPLATE)).toEqual([]);

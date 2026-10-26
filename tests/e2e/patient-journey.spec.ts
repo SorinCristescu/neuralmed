@@ -3,21 +3,15 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
-import { classifyFollowupResponse } from "@/inngest/classify-followup-response";
-import { generateAndDeliverSummary } from "@/inngest/generate-visit-summary";
-import { sendDueFollowups } from "@/inngest/send-followups";
-import { bindFollowupResponse } from "@/features/reception/server/conversation";
-import type { OutboundTransport } from "@/features/reception/server/messages";
+import { generateAndStoreSummary } from "@/inngest/generate-visit-summary";
 import { createIntakeToken, submitIntake } from "@/features/intake/server/tokens";
 import { writeNoteFields } from "@/features/scribe/server/note-fields";
-import { scheduleFollowupForContext } from "@/features/followup/server/followups";
 import { getDraftForContext } from "@/features/scribe/server/capture";
 import { reviewFieldForContext } from "@/features/scribe/server/review";
 import { confirmNoteForContext } from "@/features/scribe/server/confirm";
 import type { runClaude } from "@/lib/ai/client";
 import type { PracticeContext } from "@/lib/auth/context";
 import {
-  runWithAuditedSystemContext,
   runWithPracticeContext,
 } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
@@ -32,10 +26,10 @@ import {
 } from "@/lib/db/tier1/schema";
 
 // TASK-087 — full-system regression of the POST-BOOKING patient journey
-// (PRD Flow: booking → intake → visit → summary → follow-up escalation),
-// stitched through the REAL cores on the live DB with mocked vendors.
-// Complements, not duplicates:
-//   · WhatsApp booking happy path  → tests/e2e/whatsapp-booking.spec.ts
+// (PRD Flow: booking → intake → visit → summary), stitched through the REAL
+// cores on the live DB with mocked vendors. The follow-up and sending the
+// summary to the patient stopped with WhatsApp (ADR-0002) and come back with
+// the patient portal. Complements, not duplicates:
 //   · magic-moment review depth    → tests/isolation/magic-moment.test.ts
 //   · role-based report access     → tests/isolation/reports.test.ts
 //   · patient portal reads         → tests/isolation/patient-portal.test.ts
@@ -43,7 +37,6 @@ import {
 // (SIUI validation waits on TASK-068 — the export format is BLOCKED.)
 
 const PATIENT_PHONE = "+40722000333";
-const PRACTICE_WA = "+40311000333";
 
 const NOTE_SCHEMA = {
   title: "Notă consult",
@@ -58,14 +51,6 @@ const INTAKE_SCHEMA = {
   locale: "ro",
   fields: [
     { key: "simptome", label: "Ce simptome aveți?", type: "textarea", required: true },
-  ],
-};
-
-const FOLLOWUP_SCHEMA = {
-  title: "Follow-up",
-  locale: "ro",
-  fields: [
-    { key: "stare", label: "Cum vă simțiți după consultație?", type: "text" },
   ],
 };
 
@@ -98,7 +83,6 @@ describe("🧭 patient journey — intake → visit → summary → follow-up es
   let patientId = "";
   let appointmentId = "";
   let visitId = "";
-  let followupTemplateId = "";
 
   const ctx = (): PracticeContext => ({
     practiceId,
@@ -121,8 +105,6 @@ describe("🧭 patient journey — intake → visit → summary → follow-up es
     practiceId: practice.id,
     realPhone: "+40212000000",
     twilioNumber: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
-    // Patient messages leave from the WhatsApp sender, never the voice number.
-    whatsappSenderId: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
     forwardingVerified: true,
     aiReceptionEnabled: true,
   });
@@ -159,7 +141,6 @@ describe("🧭 patient journey — intake → visit → summary → follow-up es
       "Chestionar",
       INTAKE_SCHEMA,
     );
-    followupTemplateId = await template("followup", "Follow-up", FOLLOWUP_SCHEMA);
 
     const [vt] = await db1
       .insert(visitTypes)
@@ -191,7 +172,7 @@ describe("🧭 patient journey — intake → visit → summary → follow-up es
         startsAt,
         endsAt: new Date(startsAt.getTime() + 30 * 60_000),
         status: "booked",
-        channel: "whatsapp",
+        channel: "phone_ai",
       })
       .returning({ id: appointments.id });
     appointmentId = appt.id;
@@ -267,104 +248,29 @@ describe("🧭 patient journey — intake → visit → summary → follow-up es
     expect(confirmed.ok).toBe(true);
   });
 
-  it("SUMMARY: grounded plain-language summary generated and delivered on WhatsApp", async () => {
-    const sends: { to: string; body: string }[] = [];
-    const transport: OutboundTransport = async (input) => {
-      sends.push({ to: input.to, body: input.body });
-      return { sid: `SM${randomUUID().replaceAll("-", "").slice(0, 32)}` };
-    };
-
-    const result = await generateAndDeliverSummary(
+  it("SUMMARY: grounded plain-language summary stored for the portal, sent nowhere", async () => {
+    const result = await generateAndStoreSummary(
       { visitId, practiceId, physicianId },
-      { runClaudeFn: async () => claudeText(SUMMARY_TEXT), transport },
+      { runClaudeFn: async () => claudeText(SUMMARY_TEXT) },
     );
-    expect(result).toEqual({ ok: true, delivered: true });
-    expect(sends).toHaveLength(1);
-    expect(sends[0].to).toBe(PATIENT_PHONE);
-    expect(sends[0].body).toContain("durere lombară");
+    expect(result).toEqual({ ok: true });
+    await runWithPracticeContext(ctx(), async (tx) => {
+      const [row] = (await tx.execute(sql`
+        select summary, sent_at from tier2.visit_summaries where visit_id = ${visitId}
+      `)) as unknown as { summary: string; sent_at: string | null }[];
+      expect(row.summary).toContain("durere lombară");
+      expect(row.sent_at).toBeNull();
+    });
 
-    // Idempotent: a replay never re-sends.
-    const replay = await generateAndDeliverSummary(
+    // Idempotent: a replay never re-generates.
+    const replay = await generateAndStoreSummary(
       { visitId, practiceId, physicianId },
       {
         runClaudeFn: async () => {
           throw new Error("must not re-generate");
         },
-        transport: async () => {
-          throw new Error("must not re-send");
-        },
       },
     );
-    expect(replay).toEqual({ ok: true, delivered: true });
-  });
-
-  it("FOLLOW-UP: scheduled → cron sends → patient answers badly → escalated physician task", async () => {
-    const scheduled = await scheduleFollowupForContext(ctx(), {
-      visitId,
-      templateId: followupTemplateId,
-      days: 3,
-    });
-    expect(scheduled.ok).toBe(true);
-
-    // Time-travel: make it due now. Followups UPDATE is system-context-only
-    // (0033 RLS — physicians never edit a scheduled follow-up).
-    await runWithAuditedSystemContext(
-      practiceId,
-      { action: "followup.write", resourceTable: "tier2.followups" },
-      (tx) =>
-        tx.execute(sql`
-          update tier2.followups set scheduled_at = now() - interval '1 hour'
-          where visit_id = ${visitId}
-        `),
-    );
-
-    const sends: string[] = [];
-    const sent = await sendDueFollowups({
-      practiceIds: [practiceId],
-      transport: async (input) => {
-        sends.push(input.body);
-        return { sid: `SM${randomUUID().replaceAll("-", "").slice(0, 32)}` };
-      },
-    });
-    expect(sent.sent).toBe(1);
-    expect(sends[0]).toContain("Cum vă simțiți după consultație?");
-
-    // The patient replies with the structured "need help" quick reply ("2")
-    // — deterministic mapping, the model is never consulted.
-    const bound = await bindFollowupResponse({
-      practiceId,
-      patientPhone: PATIENT_PHONE,
-      body: "2",
-    });
-    expect(bound.matched).toBe(true);
-    if (!bound.matched) return;
-
-    const classified = await classifyFollowupResponse(
-      { followupId: bound.followupId, practiceId },
-      {
-        runClaudeFn: async () => {
-          throw new Error("structured replies never reach the model");
-        },
-      },
-    );
-    expect(classified.ok).toBe(true);
-
-    // The escalation is durable: followup escalated + a physician task.
-    await runWithPracticeContext(ctx(), async (tx) => {
-      const [f] = (await tx.execute(sql`
-        select status, classification from tier2.followups where visit_id = ${visitId}
-      `)) as unknown as { status: string; classification: string }[];
-      expect(f.status).toBe("escalated");
-      expect(["needs_attention", "urgent"]).toContain(f.classification);
-
-      const tasks = (await tx.execute(sql`
-        select id from tier2.tasks
-        where practice_id = ${practiceId}
-          and physician_id = ${physicianId}
-          and source in ('followup_attention', 'followup_urgent')
-          and detail->>'followupId' is not null
-      `)) as unknown as { id: string }[];
-      expect(tasks.length).toBeGreaterThanOrEqual(1);
-    });
+    expect(replay).toEqual({ ok: true });
   });
 });

@@ -15,7 +15,9 @@
 // "which forms"; a second store saying the same thing in different words is
 // how the two drift. This is only "when and by what route".
 
-export type DispatchChannel = "whatsapp" | "email";
+// E-mail is the only route: there is no WhatsApp (ADR-0002). A "whatsapp"
+// stored by an older version is dropped on read.
+export type DispatchChannel = "email";
 
 /** The kinds a practice can time separately. `consent` cannot be disabled. */
 export const DISPATCHABLE_KINDS = ["consent", "previsit_intake", "admin_doc"] as const;
@@ -45,13 +47,13 @@ export const DEFAULT_DISPATCH: FormDispatchSettings = {
   kinds: {
     consent: {
       enabled: true,
-      channels: ["whatsapp", "email"],
+      channels: ["email"],
       afterRegistrationHours: 0,
       beforeAppointmentHours: 24,
     },
     previsit_intake: {
       enabled: true,
-      channels: ["whatsapp", "email"],
+      channels: ["email"],
       afterRegistrationHours: 2,
       beforeAppointmentHours: 24,
     },
@@ -77,7 +79,7 @@ function clampHours(value: unknown, fallback: number): number {
 function readChannels(value: unknown, fallback: DispatchChannel[]): DispatchChannel[] {
   if (!Array.isArray(value)) return fallback;
   const allowed = value.filter(
-    (c): c is DispatchChannel => c === "whatsapp" || c === "email",
+    (c): c is DispatchChannel => c === "email",
   );
   // An empty channel list would mean "send by no route", which is a silent
   // no-op dressed as configuration. Disabling is what `enabled` is for.

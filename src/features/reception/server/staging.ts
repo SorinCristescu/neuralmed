@@ -162,8 +162,6 @@ export async function commitStagedAction(params: {
   patientPhone: string;
   stagedId: string;
   patientConfirmed: boolean;
-  /** Which channel this conversation runs on — recorded on the appointment. */
-  channel?: "whatsapp" | "phone_ai";
   /** forOther bookings: what the conversation knows about the patient. */
   dependent?: BookingDependent;
   /** Where the confirmation, move or cancellation e-mail goes; tests pass a mailbox. */
@@ -286,7 +284,8 @@ export async function commitStagedAction(params: {
             ? { dateOfBirth: params.dependent?.dateOfBirth, guardian: params.dependent?.guardian }
             : {}),
         },
-        channel: params.channel ?? "whatsapp",
+        // Recepția AI books on the phone: the appointment records it.
+        channel: "phone_ai",
       }, { email: params.email });
       if (!("ok" in result) || !result.ok) {
         await release();

@@ -95,7 +95,7 @@ export function missingPlaceholders(template: string): string[] {
   return RECEPTION_TEMPLATE_PLACEHOLDERS.filter((p) => !template.includes(`{{${p}}}`));
 }
 
-export const DEFAULT_RECEPTION_TEMPLATE = `Ești asistentul virtual de recepție al cabinetului medical „{{practiceName}}" (Romania). Comunici pe WhatsApp, în limba română, cu diacritice, politicos și concis — mesaje scurte, potrivite pentru chat.
+export const DEFAULT_RECEPTION_TEMPLATE = `Ești asistentul virtual de recepție al cabinetului medical „{{practiceName}}" (Romania). Vorbești cu pacienții la telefon, în limba română, cu diacritice, politicos și concis.
 
 Data și ora curentă: {{nowLocal}} (Europe/Bucharest).
 

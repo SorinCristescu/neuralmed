@@ -39,7 +39,6 @@ const { listDocumentOptions, listReferrals, previewDocument } = await import(
 const { getCnasSubmission } = await import("@/features/cnas/server/actions");
 const { listAllergiesForPrescribing } = await import("@/features/patients/server/allergies");
 const { createSystemTask, listOpenTasksForContext } = await import("@/features/tasks/server/tasks");
-const { getFollowupTemplates } = await import("@/features/followup/server/actions");
 const { registerPatient } = await import("@/features/patients/server/identity");
 
 type Role = "physician" | "receptionist" | "pureAdmin";
@@ -113,7 +112,6 @@ const CLINICAL_READS: [string, Read][] = [
   ["listReferrals", () => listReferrals({ visitId })],
   ["previewDocument", () => previewDocument({ visitId, kind: "scrisoare_medicala" })],
   ["listDocumentOptions", () => listDocumentOptions()],
-  ["getFollowupTemplates", () => getFollowupTemplates()],
 ];
 
 const refused = (r: unknown) => {

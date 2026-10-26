@@ -36,7 +36,7 @@ export type ReceptionTraceEvent =
 
 export type ReceptionHooks = {
   trace?: (e: ReceptionTraceEvent) => void;
-  /** Lab runs: no WhatsApp, no product analytics. Calendar writes still happen
+  /** Lab runs: no product analytics. Calendar writes still happen
    *  (in the dedicated test cabinet only — the lab enforces that). */
   testMode?: boolean;
   /** Tests: where a booking's confirmation e-mail goes instead of Resend. */

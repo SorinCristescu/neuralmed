@@ -153,20 +153,6 @@ export function ResultCards({ cards }: { cards: AssistantCard[] }) {
               />
             );
           }
-          case "getFollowupsDue": {
-            const d = card.data as { items: { followupId: string; patientName: string; status: string; scheduledAt: string }[] };
-            return (
-              <ListCard
-                key={i}
-                title="Follow-up-uri"
-                rows={d.items.map((x) => ({
-                  key: x.followupId,
-                  left: x.patientName,
-                  right: `${x.status} · ${dateRo(x.scheduledAt)}`,
-                }))}
-              />
-            );
-          }
           case "readHelpPage": {
             const d = card.data as { kind?: string; title?: string; docsHref?: string };
             return d.kind === "page" && d.title && d.docsHref ? <HelpCard key={i} title={d.title} href={d.docsHref} /> : null;
