@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Volume2, VolumeX } from "lucide-react";
 
 import { askAssistant } from "@/features/assistant/server/chatActions";
+import type { TurnTrace } from "@/features/assistant/turnMemory";
 import type { AssistantCard } from "@/features/assistant/server/agent";
 import type { AssistantConfig } from "@/features/assistant/server/config";
 import { buildGreeting } from "@/features/assistant/greeting";
@@ -29,10 +30,15 @@ import { notify } from "@/lib/toast";
 // most latency before the first token anyway; add an SSE route if a real
 // clinic finds the wait unacceptable.
 
+/** How many recent answers send their tools back (#99). */
+const TRACED_ANSWERS = 4;
+
 type ChatMessage = {
   role: "user" | "assistant";
   content: string;
   cards?: AssistantCard[];
+  /** The tools this answer used, sent back so the assistant remembers (#99). */
+  trace?: TurnTrace[];
   // Composed in the browser (the greeting), not part of the conversation the
   // model sees. It MUST be filtered out of the history: the Messages API
   // requires the first message to be from the user, so shipping an assistant
@@ -232,10 +238,18 @@ export function AssistantPanel({
     //    request after the 15th exchange with "Mesaj invalid";
     //  - clamp each message to the 4000-char cap;
     //  - after windowing, still start on a user message.
-    const window = next
-      .filter((m) => !m.local && m.content.trim().length > 0)
-      .slice(-24)
-      .map(({ role, content }) => ({ role, content: content.slice(0, 4000) }));
+    //  - the tools of the last few answers go along (#99), so "și ce analize
+    //    are?" finds the patient of the previous turn; older ones are left
+    //    out to keep the request small.
+    const kept = next.filter((m) => !m.local && m.content.trim().length > 0).slice(-24);
+    const recentAnswers = new Set(
+      kept.filter((m) => m.role === "assistant").slice(-TRACED_ANSWERS),
+    );
+    const window = kept.map((m) => ({
+      role: m.role,
+      content: m.content.slice(0, 4000),
+      ...(m.trace?.length && recentAnswers.has(m) ? { trace: m.trace } : {}),
+    }));
     while (window[0]?.role === "assistant") window.shift();
     void askAssistant({ history: window, page: { path: location.pathname, trail: trail.slice(0, 5) } })
       .then((res) => {
@@ -253,7 +267,7 @@ export function AssistantPanel({
         setMessages((prev) => [
           ...prev,
           res.ok
-            ? { role: "assistant", content: res.text, cards }
+            ? { role: "assistant", content: res.text, cards, trace: res.trace }
             : { role: "assistant", content: res.error },
         ]);
         if (res.ok && speak && res.text) void playAnswer(res.text);

@@ -4,6 +4,12 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { runAssistantTurn, type AssistantCard } from "@/features/assistant/server/agent";
+import {
+  TRACE_CALLS_MAX,
+  TRACE_INPUT_MAX,
+  TRACE_RESULT_MAX,
+  type TurnTrace,
+} from "@/features/assistant/turnMemory";
 import { isPhysician } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
@@ -14,11 +20,25 @@ import { members } from "@/lib/db/tier1/schema";
 // query surface, not a record). History is size-capped so a runaway client
 // can't ship megabytes into the prompt.
 
+// What a past assistant turn found (#99): its tools, replayed to the model
+// (turnMemory.ts). Capped here too — the client is not trusted with size —
+// and the agent drops any tool it does not have.
+const traceSchema = z
+  .array(
+    z.object({
+      tool: z.string().min(1).max(64),
+      input: z.record(z.string(), z.unknown()).refine((v) => JSON.stringify(v).length <= TRACE_INPUT_MAX),
+      result: z.string().max(TRACE_RESULT_MAX + 20),
+    }),
+  )
+  .max(TRACE_CALLS_MAX);
+
 const historySchema = z
   .array(
     z.object({
       role: z.enum(["user", "assistant"]),
       content: z.string().min(1).max(4000),
+      trace: traceSchema.optional(),
     }),
   )
   .min(1)
@@ -32,7 +52,7 @@ const pageSchema = z
   .nullish();
 
 export type AskResult =
-  | { ok: true; text: string; cards: AssistantCard[] }
+  | { ok: true; text: string; cards: AssistantCard[]; trace: TurnTrace[] }
   | { ok: false; error: string };
 
 export async function askAssistant(input: {
@@ -55,10 +75,14 @@ export async function askAssistant(input: {
   try {
     const result = await runAssistantTurn(ctx, {
       physicianName: me?.name ?? "medic",
-      history: parsed.data.map((m) => ({ role: m.role, content: m.content })),
+      history: parsed.data.map((m) => ({
+        role: m.role,
+        content: m.content,
+        ...(m.role === "assistant" && m.trace ? { trace: m.trace as TurnTrace[] } : {}),
+      })),
       page: page.success ? page.data : null,
     });
-    return { ok: true, text: result.text, cards: result.cards };
+    return { ok: true, text: result.text, cards: result.cards, trace: result.trace };
   } catch (err) {
     console.error(
       "[assistant] turn failed:",

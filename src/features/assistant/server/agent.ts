@@ -10,6 +10,7 @@ import {
 import { executeHelpTool, HELP_TOOL_NAMES } from "@/features/assistant/server/tools.help";
 import { executeReadTool, ownPatient } from "@/features/assistant/server/tools.read";
 import { patientIdFromPath, withScreenPatient } from "@/features/assistant/screenPatient";
+import { expandHistory, traceEntry, type HistoryEntry, type TurnTrace } from "@/features/assistant/turnMemory";
 import {
   executeWriteTool,
   WRITE_TOOL_NAMES,
@@ -416,7 +417,14 @@ export type AssistantTurnResult = {
   text: string;
   cards: AssistantCard[];
   escalated: boolean;
+  /** The tools this answer used, for the client to send back (#99). */
+  trace: TurnTrace[];
 };
+
+/** Every tool the assistant has: a replayed history may name only these. */
+const ALL_TOOL_NAMES: ReadonlySet<string> = new Set(
+  [...READ_TOOLS, ...NAVIGATE_TOOLS, ...HELP_TOOLS, ...WRITE_TOOLS].map((t) => t.name),
+);
 
 type AgentDeps = { runClaudeFn?: typeof runClaude };
 
@@ -424,7 +432,9 @@ export async function runAssistantTurn(
   ctx: PracticeContext,
   input: {
     physicianName: string;
-    history: Anthropic.MessageParam[]; // ends with the user's message
+    // Ends with the user's message. Past assistant turns may carry the tools
+    // they used (turnMemory.ts): what the assistant remembers (#99).
+    history: HistoryEntry[];
     page?: { path: string; trail: string[] } | null;
   },
   deps: AgentDeps = {},
@@ -450,8 +460,9 @@ export async function runAssistantTurn(
   const persona = personaAddendum(config);
   const system = persona ? `${base}\n\n${persona}` : base;
 
-  const messages: Anthropic.MessageParam[] = [...input.history];
+  const messages: Anthropic.MessageParam[] = expandHistory(input.history, ALL_TOOL_NAMES);
   const cards: AssistantCard[] = [];
+  const trace: TurnTrace[] = [];
   let toolCalls = 0;
   let escalated = false;
 
@@ -477,7 +488,7 @@ export async function runAssistantTurn(
         .flatMap((b) => (b.type === "text" ? [b.text] : []))
         .join("")
         .trim();
-      return { text, cards, escalated };
+      return { text, cards, escalated, trace };
     }
 
     messages.push({ role: "assistant", content: response.content });
@@ -494,10 +505,12 @@ export async function runAssistantTurn(
               ? await executeHelpTool(ctx, call.name, input)
               : await executeReadTool(ctx, call.name, input);
         cards.push({ tool: call.name, data });
+        const forModel = toolResultForModel(call.name, data);
+        trace.push(traceEntry(call.name, input, forModel));
         results.push({
           type: "tool_result",
           tool_use_id: call.id,
-          content: JSON.stringify(toolResultForModel(call.name, data)),
+          content: JSON.stringify(forModel),
         });
       } catch (err) {
         // Tool failures are surfaced to the model as errors, never crash the
@@ -517,5 +530,6 @@ export async function runAssistantTurn(
     text: "Nu am reușit să închei răspunsul — reformulați, vă rog, întrebarea.",
     cards,
     escalated,
+    trace,
   };
 }
