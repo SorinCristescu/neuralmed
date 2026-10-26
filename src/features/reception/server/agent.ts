@@ -68,6 +68,7 @@ import {
 } from "@/features/reception/callMessages";
 import { formStepBlock } from "@/features/reception/formStep";
 import { bookingEmailBlock, parseBookingEmail } from "@/features/reception/bookingEmail";
+import { parseModelInstant } from "@/features/reception/modelInstant";
 import { calendarBlock } from "@/features/reception/calendarBlock";
 import { replyProblem } from "@/features/reception/replyGuards";
 import { callerOnNumber, isMinorOn } from "@/features/patients/match";
@@ -98,6 +99,21 @@ const HISTORY_LIMIT = 30; // thread messages sent to the model
 // day with free slots. `totalInWindow` still reports the true count.
 const SLOT_LIMIT = 24;
 const DEFAULT_SEARCH_DAYS = 14;
+
+/** What the model is told to put in `startsAt`: the slot's own stamp. */
+const STARTS_AT_DESCRIPTION =
+  "Copiați exact câmpul startsAt al intervalului ales din check_availability. Nu scrieți singur fusul orar.";
+const INVALID_STARTS_AT = "Ora programării nu este validă. Folosiți startsAt din check_availability.";
+
+/**
+ * The model's `startsAt` as the UTC stamp the rest of the code uses, or null
+ * when it is not a time. Its UTC offset is ignored (modelInstant.ts): the
+ * wall clock is Romania's time, the one the patient agreed to.
+ */
+function modelStartsAt(value: string): string | null {
+  const at = parseModelInstant(value);
+  return Number.isNaN(at.getTime()) ? null : at.toISOString();
+}
 
 // Exported for the invariant test: the reception agent has NO tool that writes
 // to tier2.patients. Patient rows are created by the booking funnel at commit,
@@ -141,7 +157,7 @@ export const TOOLS: Anthropic.Tool[] = [
       properties: {
         visitTypeId: { type: "string" },
         physicianId: { type: "string" },
-        startsAt: { type: "string", description: "ISO 8601" },
+        startsAt: { type: "string", description: STARTS_AT_DESCRIPTION },
         patientName: { type: "string", description: "Numele complet al pacientului" },
         email: {
           type: "string",
@@ -187,7 +203,7 @@ export const TOOLS: Anthropic.Tool[] = [
       type: "object",
       properties: {
         appointmentId: { type: "string" },
-        startsAt: { type: "string", description: "ISO 8601" },
+        startsAt: { type: "string", description: STARTS_AT_DESCRIPTION },
       },
       required: ["appointmentId", "startsAt"],
     },
@@ -718,7 +734,7 @@ async function executeTool(
     }
     case "check_availability": {
       const input = parseOrThrow(listSlotsInput, rawInput);
-      const from = input.from ? new Date(input.from) : new Date();
+      const from = input.from ? parseModelInstant(input.from) : new Date();
       if (Number.isNaN(from.getTime())) throw new ToolInputError("from invalid");
       const days = input.days ?? DEFAULT_SEARCH_DAYS;
       const to = new Date(from.getTime() + days * 86_400_000);
@@ -741,7 +757,10 @@ async function executeTool(
       };
     }
     case "stage_booking": {
-      const input = parseOrThrow(stageBookingInput, rawInput);
+      const parsed = parseOrThrow(stageBookingInput, rawInput);
+      const startsAt = modelStartsAt(parsed.startsAt);
+      if (!startsAt) return { ok: false, error: INVALID_STARTS_AT };
+      const input = { ...parsed, startsAt };
       // Resolve the human-readable names HERE so the read-back sentence is
       // built from our data, not from whatever the model chose to call the
       // doctor — the patient must be agreeing to something true.
@@ -833,7 +852,10 @@ async function executeTool(
       return staged;
     }
     case "stage_reschedule": {
-      const input = parseOrThrow(stageRescheduleInput, rawInput);
+      const parsed = parseOrThrow(stageRescheduleInput, rawInput);
+      const startsAt = modelStartsAt(parsed.startsAt);
+      if (!startsAt) return { ok: false, error: INVALID_STARTS_AT };
+      const input = { ...parsed, startsAt };
       if (!(await ownsAppointment(practiceId, patientPhone, input.appointmentId))) {
         return NOT_YOUR_APPOINTMENT;
       }
