@@ -245,6 +245,7 @@ export async function labPrompt(input: { source: LabSource } = { source: "active
     practiceName: practice.name,
     patientPhone: newLabCall().phone,
     systemExtra: config.voiceAddendum,
+    voice: true,
     pending: null,
     template: config.basePrompt,
   });

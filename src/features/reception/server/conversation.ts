@@ -75,6 +75,10 @@ export type ConversationState = {
   // in the tier1 read-back. Kept here (tier2) so a child's birth date never
   // lands in the staged_action payload. Applied when that stagedId commits.
   proxyDetails?: ProxyDetails | null;
+  // The email the caller gave for a staged booking (ticket #76). Here, not
+  // in the staged_action payload, for the same reason. Applied when that
+  // stagedId commits.
+  bookingEmail?: BookingEmail | null;
   /** Records an unverified returning-patient claim pointed at (setUnverifiedClaim). */
   unverifiedClaim?: string[];
   // Voice: a live transfer to a person is under way (transfer_to_human). The
@@ -173,6 +177,26 @@ export async function setUnverifiedClaim(
       tx.execute(sql`
         update tier2.conversations
         set state = jsonb_set(coalesce(state, '{}'::jsonb), '{unverifiedClaim}', ${JSON.stringify(candidateIds)}::jsonb)
+        where id = ${conversationId} and practice_id = ${practiceId}
+      `),
+  );
+}
+
+export type BookingEmail = { stagedId: string; email: string };
+
+export async function setBookingEmail(
+  practiceId: string,
+  conversationId: string,
+  given: BookingEmail | null,
+): Promise<void> {
+  const value = given ? JSON.stringify(given) : "null";
+  await runWithAuditedSystemContext(
+    practiceId,
+    { action: "conversation.write", resourceTable: "tier2.conversations" },
+    (tx) =>
+      tx.execute(sql`
+        update tier2.conversations
+        set state = jsonb_set(coalesce(state, '{}'::jsonb), '{bookingEmail}', ${value}::jsonb)
         where id = ${conversationId} and practice_id = ${practiceId}
       `),
   );

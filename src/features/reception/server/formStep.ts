@@ -20,13 +20,16 @@ import { practices } from "@/lib/db/tier1/schema";
 
 // Database side of the pre-consultation form step (formStep.ts has the
 // wording and the da/nu rules). The booking already minted a form invitation
-// with the caller's phone (assignForAppointment); the patient's answer only
-// re-routes it: WhatsApp keeps it as is, an e-mail replaces the phone, "at
-// the cabinet" revokes the link. send-invitations.ts delivers what is left.
+// with the caller's phone and the email given at the booking
+// (assignForAppointment). An email on it is used without a question; else
+// the patient's answer re-routes it: WhatsApp keeps it as is, "at the
+// cabinet" revokes the link. send-invitations.ts delivers what is left.
 
 export type FormStepState = FormChannels & {
   appointmentId: string;
   invitationId: string;
+  /** The invitation already carries an email (given at the booking, #76). */
+  emailOnFile?: boolean;
   at: string;
 };
 
@@ -56,14 +59,15 @@ export async function prepareFormStep(input: {
     { action: "invitation.read", resourceTable: "tier2.patient_invitation" },
     (tx) =>
       tx.execute(sql`
-        select id from tier2.patient_invitation
+        select id, nullif(btrim(email), '') is not null as has_email
+        from tier2.patient_invitation
         where appointment_ref = ${input.appointmentId}
           and status in ('sent', 'opened')
           and sent_at is null
           and expires_at > now()
         limit 1
       `),
-  )) as unknown as { id: string }[];
+  )) as unknown as { id: string; has_email: boolean }[];
   if (!invitation[0]) return null;
 
   const [practice] = await db1
@@ -85,7 +89,10 @@ export async function prepareFormStep(input: {
     appointmentId: input.appointmentId,
     invitationId: invitation[0].id,
     whatsapp,
-    email: allowed.has("email"),
+    // The email is asked at the booking (ticket #76), not here: the link goes
+    // by email only to an address the caller gave then.
+    email: allowed.has("email") && invitation[0].has_email,
+    emailOnFile: invitation[0].has_email,
     at: new Date().toISOString(),
   };
 }
@@ -160,8 +167,11 @@ export async function openFormStep(
   try {
     const step = await prepareFormStep({ ...input, testMode: hooks.testMode });
     if (!step) return null;
-    const opening = formStepOpening(step);
-    if (opening.resolved) {
+    const opening = formStepOpening(step, { emailOnFile: step.emailOnFile });
+    if (opening.resolved === "email") {
+      // The invitation was minted with the email on the Fișă: nothing to re-route.
+      emit(hooks, { type: "guard", guard: "form_step", detail: "email" });
+    } else if (opening.resolved) {
       await applyFormChoice(input.practiceId, step, { channel: "in_office" });
       emit(hooks, { type: "guard", guard: "form_step", detail: "in_office" });
     } else {

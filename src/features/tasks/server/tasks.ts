@@ -26,7 +26,10 @@ export type TaskSource =
   | "red_flag_response"
   // Spec #1, D13: the portal could not tell which record of a family an
   // account is. Recepția sees it (0108) and calls the person back.
-  | "portal_link";
+  | "portal_link"
+  // Ticket #76: a phone booking left the Fișă without an email. Recepția
+  // sees it (0118) and calls the Pacient for it. One open per Pacient.
+  | "missing_email";
 
 export type StaffTask = {
   id: string;
@@ -42,7 +45,9 @@ export type StaffTask = {
 // off-platform notification about it must stay content-minimal (§4).
 // The id is generated app-side, NOT via RETURNING: an INSERT..RETURNING row
 // must also pass the SELECT policy, and the role-shaped tasks_select_role
-// (rightly) has no arm for the member-less system context.
+// (rightly) has no arm for the member-less system context. A task a unique
+// index already holds open (missing_email, 0118) is not created twice:
+// created is false and nobody is notified again.
 export async function createSystemTask(input: {
   practiceId: string;
   assigneeRole: "physician" | "assistant";
@@ -50,10 +55,10 @@ export async function createSystemTask(input: {
   detail: Record<string, unknown>;
   physicianId?: string;
   patientId?: string;
-}): Promise<{ taskId: string }> {
+}): Promise<{ taskId: string; created: boolean }> {
   const taskId = randomUUID();
   const detail = JSON.stringify(input.detail);
-  await runWithAuditedSystemContext(
+  const inserted = await runWithAuditedSystemContext(
     input.practiceId,
     { action: "task.write", resourceTable: "tier2.tasks", resourceId: taskId },
     (tx) =>
@@ -63,10 +68,12 @@ export async function createSystemTask(input: {
         values (${taskId}, ${input.practiceId}, ${input.assigneeRole},
                 ${input.physicianId ?? null}, ${input.patientId ?? null},
                 ${input.source}, ${detail}::jsonb)
+        on conflict do nothing
       `),
   );
-  // Every task source but portal_link is a HIGH-priority notification (role
-  // matrix §3); portal_link's push starts off. Send the assignees a
+  if ((inserted as unknown as { count?: number }).count === 0) return { taskId, created: false };
+  // Every task source but portal_link and missing_email is a HIGH-priority
+  // notification (role matrix §3); their push starts off. Send the assignees a
   // content-minimal Web Push, minus anyone who turned push off for this
   // source. Best-effort and non-blocking: the in-app task above is
   // the durable channel (TASK-063), and it is not preference-gated.
@@ -76,7 +83,7 @@ export async function createSystemTask(input: {
     physicianId: input.physicianId,
     source: input.source,
   });
-  return { taskId };
+  return { taskId, created: true };
 }
 
 // Open tasks visible to THIS member — RLS does the role shaping.

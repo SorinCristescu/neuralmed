@@ -451,6 +451,8 @@ async function resolvePatient(
         `)) as unknown as { id: string }[],
     );
     if (!found) return failure("GONE", "Pacientul nu a fost găsit.");
+    // The email the caller gave (ticket #76) fills only an empty Fișă.
+    if (patient.email) await fillMissingEmail(ctx, found.id, { email: patient.email });
     // Proposed once the appointment exists (bookAppointmentForContext).
     return { id: found.id, newPhone: phone };
   }
@@ -474,7 +476,11 @@ async function resolvePatient(
         },
       };
     case "existing":
+      // A person at the desk records the email or «Fără email»; the
+      // Recepția AI only the email the caller gave (ticket #76). Either way,
+      // only where the record has nothing.
       if (patient.whenUnsure === "ask") await fillMissingEmail(ctx, result.id, patient);
+      else if (patient.email) await fillMissingEmail(ctx, result.id, { email: patient.email });
       // The CNP decides (D2): the visit goes on the record that holds it,
       // even under another typed name — and the person booking is told.
       return result.matchedBy === "cnp" && !sameFullName(result.patient.fullName, patient.name)

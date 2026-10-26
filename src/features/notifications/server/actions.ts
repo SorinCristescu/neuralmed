@@ -13,6 +13,7 @@ import { getReviewQueueForContext } from "@/features/scribe/server/queue";
 import { listCalendarDataForContext } from "@/features/schedule/server/appointments";
 import { countNotificationsForContext } from "@/features/notifications/server/count";
 import { getNotificationPrefs } from "@/features/notifications/server/prefs";
+import { taskDetail, taskHref } from "@/features/notifications/task-items";
 import {
   isUpcoming,
   NOTIFICATION_META,
@@ -52,18 +53,6 @@ export type NotificationItem = {
   dismissible: boolean;
 };
 
-function taskDetail(source: string, detail: Record<string, unknown>): string | null {
-  const d = detail as { matched?: string; patientPhone?: string; reason?: string; details?: string };
-  const parts = [
-    d.matched ? `cuvânt-cheie: „${d.matched}"` : null,
-    d.reason ?? null,
-    // A portal link names the records on the contact: who to call about.
-    source === "portal_link" ? (d.details ?? null) : null,
-    d.patientPhone ?? null,
-  ].filter((p): p is string => Boolean(p));
-  return parts.length > 0 ? parts.join(" · ") : null;
-}
-
 export async function getNotifications(): Promise<{
   items: NotificationItem[];
 }> {
@@ -86,7 +75,7 @@ export async function getNotifications(): Promise<{
         priority: meta.priority,
         title: meta.title,
         detail: taskDetail(t.source, t.detail),
-        href: meta.href,
+        href: taskHref(t.source, t.detail) ?? meta.href,
         createdAt: t.createdAt,
         dismissible: true,
       };

@@ -9,6 +9,7 @@ import {
   rescheduleAppointmentForContext,
 } from "@/features/schedule/server/appointments";
 import type { PatientEmailSender } from "@/features/notifications/server/patient-email";
+import { askReceptionForMissingEmail } from "@/features/reception/server/missingEmail";
 import { hashCaller } from "@/features/reception/server/telephony";
 import { stampSessionOutcome } from "@/features/reception/server/sessionLog";
 import type { PracticeContext } from "@/lib/auth/context";
@@ -166,6 +167,8 @@ export async function commitStagedAction(params: {
   channel?: "whatsapp" | "phone_ai";
   /** forOther bookings: what the conversation knows about the patient. */
   dependent?: BookingDependent;
+  /** The address the caller gave for this booking (ticket #76). */
+  patientEmail?: string;
   /** Where the confirmation, move or cancellation e-mail goes; tests pass a mailbox. */
   email?: PatientEmailSender;
 }): Promise<CommitResult> {
@@ -277,6 +280,7 @@ export async function commitStagedAction(params: {
         patient: {
           name: p.patientName,
           phone: params.patientPhone,
+          email: params.patientEmail ?? null,
           verifiedPatientId: p.linkPatientId,
           // Potrivirea pacientului by phone AND the confirmed name; unsure,
           // the AI makes a new record rather than guess (spec #1, D2).
@@ -297,6 +301,22 @@ export async function commitStagedAction(params: {
         .set({ appointmentId: result.appointmentId })
         .where(eq(stagedAction.id, row.id));
       await stampOutcome("booked", result.appointmentId);
+      // No email on the Fișă after a phone booking: Recepția gets
+      // «Lipsește emailul» (ticket #76). Never unwinds the booking.
+      if (params.channel === "phone_ai") {
+        await askReceptionForMissingEmail({
+          practiceId: params.ctx.practiceId,
+          patientId: result.patientId,
+          appointmentId: result.appointmentId,
+          callerPhone: params.patientPhone,
+          startsAtLocal: formatWhen(p.startsAt),
+        }).catch((err: unknown) =>
+          console.error(
+            `[staging] missing-email task failed for ${result.appointmentId}:`,
+            err instanceof Error ? err.message : err,
+          ),
+        );
+      }
       return {
         ok: true,
         kind: "booking",
