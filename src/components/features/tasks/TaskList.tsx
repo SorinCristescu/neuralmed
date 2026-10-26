@@ -12,7 +12,7 @@ import { relativeTimeRo } from "@/lib/time/relative";
 // content-minimal. Urgency-triage alerts get the high-priority treatment.
 
 const SOURCE_LABEL: Record<string, string> = {
-  reception_handoff: "Conversație WhatsApp de preluat",
+  reception_handoff: "Pacient de preluat de la recepția AI",
   urgency_triage: "Alertă urgență — pacient redirecționat la 112",
   followup_urgent: "Răspuns follow-up urgent",
   followup_attention: "Răspuns follow-up de verificat",
@@ -36,8 +36,9 @@ type TaskDetail = {
   patientName?: string | null;
 };
 
-/** Reception handoffs say where they came from: a phone message to call back,
- *  a phone call to take over, or a WhatsApp conversation. */
+/** Reception handoffs say where they came from: a phone message to call back
+ *  or a phone call to take over. Older handoffs (from the WhatsApp reception,
+ *  removed by ADR-0002) fall back to the generic label. */
 export function taskLabel(task: Pick<StaffTask, "source" | "detail">): string {
   const d = (task.detail ?? {}) as TaskDetail;
   if (task.source === "reception_handoff") {

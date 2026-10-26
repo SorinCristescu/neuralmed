@@ -5,7 +5,7 @@ import { ReceptionPage } from "@/components/features/marketing/pages/reception";
 export const metadata: Metadata = {
   title: "Recepție virtuală",
   description:
-    "Programări, reprogramări, anulări, remindere și follow-up pe WhatsApp și telefon, 24/7. Recepționera vede totul într-un singur inbox și intervine când vrea.",
+    "Programări, reprogramări și anulări la telefon, 24/7, cu confirmări și remindere pe email. Recepționera primește în aplicație doar ce are nevoie de un om.",
   openGraph: { title: "Recepție — NeuralMed", type: "website", locale: "ro_RO" },
 };
 

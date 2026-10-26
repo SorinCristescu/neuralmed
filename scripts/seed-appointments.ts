@@ -59,7 +59,7 @@ const PATIENTS = [
 ] as const;
 
 const STATUSES = ["booked", "confirmed", "booked"] as const;
-const CHANNELS = ["staff", "whatsapp", "phone_ai"] as const;
+const CHANNELS = ["staff", "phone_ai", "portal"] as const;
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);

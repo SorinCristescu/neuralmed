@@ -1,14 +1,12 @@
 import {
   AGENDA_COUNT,
   agendaPatients,
-  CONVERSATIONS,
   DRAFT_VISITS,
   INTAKE_ANSWERS,
   PROPOSALS,
   TASKS,
   type AgendaPatient,
   type DemoProposal,
-  type DemoConversation,
   type DemoTask,
   type DraftVisit,
 } from "@/lib/demo/blueprint/activity";
@@ -122,7 +120,6 @@ export type Blueprint = {
   appointments: BlueprintAppointment[];
   /** Past consultation i of patient `key` sits on appointment `visit:key:i`. */
   drafts: DraftVisit[];
-  conversations: DemoConversation[];
   tasks: DemoTask[];
   proposals: DemoProposal[];
   intake: typeof INTAKE_ANSWERS;
@@ -309,7 +306,6 @@ export function buildBlueprint(today: Date): Blueprint {
     availability: availability(),
     appointments: calendar.appointments,
     drafts: DRAFT_VISITS.map((d) => ({ ...d, appointmentRef: draftRef(d.patientKey) })),
-    conversations: CONVERSATIONS,
     tasks: TASKS,
     proposals: PROPOSALS,
     intake: INTAKE_ANSWERS,

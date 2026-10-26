@@ -11,9 +11,9 @@ export const COMUNICARE: ShotDef[] = [
     persona: "admin",
     route: "/notifications",
     note:
-      "Centrul de notificări cu o notificare „Conversație WhatsApp de preluat” (motiv + telefon fictiv) deasupra unei „Următorul pacient peste … min”. Seed-demo: o sarcină reception_handoff deschisă.",
+      "Centrul de notificări cu o notificare „Pacient de preluat de la recepția AI” (motiv + telefon fictiv) deasupra unei „Următorul pacient peste … min”. Seed-demo: o sarcină reception_handoff deschisă.",
     targets: {
-      notificare: "text=Conversație WhatsApp de preluat >> nth=0",
+      notificare: "text=Pacient de preluat de la recepția AI >> nth=0",
       "buton-inchide": 'role=button[name="Închide"] >> nth=0',
     },
   },

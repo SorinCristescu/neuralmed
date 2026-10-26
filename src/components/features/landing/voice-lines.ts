@@ -29,7 +29,7 @@ export const NARRATOR = {
     en: "No patient falls through.",
   },
   "s-always": {
-    ro: "Răspund mereu. La orice oră. Partea de recepție a echipei mele nu pleacă niciodată acasă: programări pe WhatsApp, telefon cu preluare automată când nimeni nu poate răspunde, reamintiri trimise la timp. Recepția ta nu mai doarme.",
+    ro: "Răspund mereu. La orice oră. Partea de recepție a echipei mele nu pleacă niciodată acasă: programări la telefon, cu preluare automată când nimeni nu poate răspunde, confirmări și reamintiri pe email, trimise la timp. Recepția ta nu mai doarme.",
     en: "I always answer. Even at 3 a.m.",
   },
   "s-scribe": {

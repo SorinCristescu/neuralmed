@@ -9,10 +9,9 @@ import { platformServiceSwitch, practices } from "@/lib/db/tier1/schema";
 
 import { parseServiceSwitches, type ServiceSwitches, type TwilioService } from "./serviceSwitchesShape";
 
-// Platform → Clienți: the Voce / WhatsApp switches (0103). One question for
-// every Twilio path: "may this cabinet use this service right now?". Off means
-// nothing reaches Twilio for it: calls are rejected unanswered, messages are
-// not sent.
+// Platform → Clienți: the Voce switch (0103). One question for every Twilio
+// path: "may this cabinet use this service right now?". Off means nothing
+// reaches Twilio for it: calls are rejected unanswered.
 //
 // Production reads the cabinet's own row. The demo deployment has its own
 // database and one shared Twilio number for all demo cabinets, so it asks the
@@ -25,7 +24,7 @@ export type { ServiceSwitches, TwilioService } from "./serviceSwitchesShape";
 export async function serviceEnabled(practiceId: string, service: TwilioService): Promise<boolean> {
   if (isDemo()) return (await demoSwitches())[service];
   const [row] = await db1
-    .select({ voice: practices.voiceEnabled, whatsapp: practices.whatsappEnabled })
+    .select({ voice: practices.voiceEnabled })
     .from(practices)
     .where(eq(practices.id, practiceId))
     .limit(1);
@@ -36,11 +35,11 @@ export async function serviceEnabled(practiceId: string, service: TwilioService)
 /** The «Demo» row, read from this (production) database. */
 export async function readDemoSwitches(): Promise<ServiceSwitches> {
   const [row] = await db1
-    .select({ voice: platformServiceSwitch.voiceEnabled, whatsapp: platformServiceSwitch.whatsappEnabled })
+    .select({ voice: platformServiceSwitch.voiceEnabled })
     .from(platformServiceSwitch)
     .where(eq(platformServiceSwitch.scope, "demo"))
     .limit(1);
-  return row ?? { voice: true, whatsapp: true };
+  return row ?? { voice: true };
 }
 
 // ── Demo deployment: the switches come from the production app ─────────────
@@ -73,7 +72,7 @@ export async function demoSwitches(
     // fall through to the last known value
   }
   console.warn("[service-switches] demo switches unreachable — using the last known value");
-  return demoCache?.value ?? { voice: true, whatsapp: true };
+  return demoCache?.value ?? { voice: true };
 }
 
 /** Tests only. */

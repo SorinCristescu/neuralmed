@@ -2,7 +2,7 @@
 // Platform → Configurare recepție (docs/plans/receptie-ai-v2.md §11).
 //
 // Idempotent: keyed on clerk_org_id = "test:reception". No Clerk org, no
-// cabinet_telephony row (so no real call routes here and no WhatsApp leaves),
+// cabinet_telephony row (so no real call routes here and no e-mail leaves),
 // settings.receptionTest = true (so billing, reports and the clients list skip
 // it). Two physicians, Monday–Friday 09:00–17:00, three visit types.
 //

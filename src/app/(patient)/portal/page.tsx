@@ -16,7 +16,7 @@ export const metadata = { title: "Portal pacient" };
 const CONSENT_LABELS: Record<string, string> = {
   audio_recording: "Înregistrare audio a consultațiilor",
   data_processing: "Prelucrarea datelor medicale",
-  contact: "Contact prin WhatsApp/telefon",
+  contact: "Contact prin telefon și email",
 };
 
 const fmtDate = (iso: string) =>

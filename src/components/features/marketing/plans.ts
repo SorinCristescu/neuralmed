@@ -34,13 +34,13 @@ export const MARKETING_PLANS: MarketingPlan[] = [
     short: { ro: "Platforma cabinetului, fără Scrib AI", en: "The practice platform, without Scrib AI" },
     ideal: { ro: "Cabinetul, fără Scrib AI.", en: "The practice, without Scrib AI." },
     blurb: {
-      ro: "Programările, recepția pe WhatsApp, fișele și documentele cabinetului.",
-      en: "Appointments, WhatsApp reception, records and the practice's documents.",
+      ro: "Programările, recepția la telefon, fișele și documentele cabinetului.",
+      en: "Appointments, phone reception, records and the practice's documents.",
     },
     features: [
       { ro: "Locul medicului titular inclus", en: "Owner-physician seat included" },
       { ro: "Calendar și programări", en: "Calendar and appointments" },
-      { ro: "Recepție pe WhatsApp, cu remindere", en: "WhatsApp reception, with reminders" },
+      { ro: "Recepție la telefon, cu remindere pe email", en: "Phone reception, with e-mail reminders" },
       { ro: "Tabletă la recepție, formulare pe link", en: "Reception tablet, form links" },
       { ro: "Fișa pacientului, formulare, documente", en: "Patient record, forms, documents" },
       { ro: "Asistentul virtual al medicului", en: "The physician's virtual assistant" },

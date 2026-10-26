@@ -57,7 +57,6 @@ export async function schedulingReport(
 // --- Reception: AI vs human, content-free ------------------------------------
 
 export type ReceptionReport = {
-  whatsappThreads: number;
   voiceCalls: number;
   handedOffToHuman: number; // threads the bot froze for staff
 };
@@ -74,17 +73,15 @@ export async function receptionReport(
     async (tx) =>
       (await tx.execute(sql`
         select
-          count(*) filter (where channel = 'whatsapp')::int as whatsapp,
           count(*) filter (where channel = 'voice')::int as voice,
           count(*) filter (where (state->>'botFrozen')::boolean is true)::int as frozen
         from tier2.conversations
         where practice_id = ${ctx.practiceId}
           and last_message_at between ${period.fromIso}::timestamptz
                                   and ${period.toIso}::timestamptz
-      `)) as unknown as { whatsapp: number; voice: number; frozen: number }[],
+      `)) as unknown as { voice: number; frozen: number }[],
   );
   return {
-    whatsappThreads: row.whatsapp,
     voiceCalls: row.voice,
     handedOffToHuman: row.frozen,
   };

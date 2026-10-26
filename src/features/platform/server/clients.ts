@@ -26,9 +26,8 @@ export type ClientRow = {
   county: string | null;
   memberCount: number;
   createdAt: Date;
-  /** 0103: Platform → Clienți switches — may this cabinet use Twilio voice / WhatsApp. */
+  /** 0103: Platform → Clienți switch — may this cabinet use Twilio voice. */
   voiceEnabled: boolean;
-  whatsappEnabled: boolean;
 };
 
 // Platform → Clienți: real cabinets only — test fixtures stay in the
@@ -55,7 +54,6 @@ export async function listClients(): Promise<ClientRow[]> {
       memberCount: sql<number>`(SELECT count(*)::int FROM ${members} m WHERE m.practice_id = ${practices}."id")`,
       createdAt: practices.createdAt,
       voiceEnabled: practices.voiceEnabled,
-      whatsappEnabled: practices.whatsappEnabled,
     })
     .from(practices)
     .where(realPracticeSql)

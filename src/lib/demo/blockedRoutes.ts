@@ -2,7 +2,7 @@
 //
 // Blocked: the platform control plane, the patient portal, the kiosk and
 // every inbound webhook that would mirror or act on REAL accounts (Clerk org
-// sync, Stripe, Twilio WhatsApp and message status).
+// sync, Stripe and Twilio message status).
 //
 // Allowed on purpose: the inbound VOICE call (/api/webhooks/twilio/voice) and
 // the voice relay's turn endpoint (/api/voice/turn), so a prospect can phone
@@ -23,7 +23,6 @@ export const DEMO_BLOCKED_PAGES = [
 export const DEMO_BLOCKED_API = [
   "/api/webhooks/clerk(.*)",
   "/api/webhooks/stripe(.*)",
-  "/api/webhooks/twilio/whatsapp(.*)",
   "/api/webhooks/twilio/status(.*)",
   "/api/agent/(.*)",
 ];

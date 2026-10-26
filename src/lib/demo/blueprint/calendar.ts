@@ -165,8 +165,7 @@ export type CalendarOutput = {
 
 const CHANNELS: [AppointmentChannel, number][] = [
   ["staff", 35],
-  ["whatsapp", 30],
-  ["phone_ai", 20],
+  ["phone_ai", 50],
   ["portal", 15],
 ];
 
@@ -231,7 +230,7 @@ export function buildCalendar(input: CalendarInput): CalendarOutput {
         durationMin: duration,
         visitType: s.visitType,
         status: "confirmed",
-        channel: "whatsapp",
+        channel: "phone_ai",
       });
       from = start + 2 * step;
     }

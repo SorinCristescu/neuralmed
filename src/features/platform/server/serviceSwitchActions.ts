@@ -10,12 +10,12 @@ import { logPlatformAction } from "@/lib/db/audit/log";
 import { db1 } from "@/lib/db/tier1/client";
 import { platformServiceSwitch, practices } from "@/lib/db/tier1/schema";
 
-// Platform → Clienți: the Voce / WhatsApp switches (0103). They decide what a
-// cabinet may spend on Twilio, so only superAdmin flips them (the same
+// Platform → Clienți: the Voce switch (0103). It decides what a cabinet may
+// spend on Twilio, so only superAdmin flips them (the same
 // `databases` capability that guards number provisioning); everyone who can
-// see the list sees their state.
+// see the list sees its state.
 
-const SERVICES = ["voice", "whatsapp"] as const;
+const SERVICES = ["voice"] as const;
 
 const clientSchema = z.object({
   practiceId: z.uuid(),
@@ -31,11 +31,11 @@ async function superAdmin(): Promise<string | null> {
   return ctx && platformCaps(ctx).databases ? ctx.clerkUserId : null;
 }
 
-function columnFor(service: (typeof SERVICES)[number], enabled: boolean) {
-  return service === "voice" ? { voiceEnabled: enabled } : { whatsappEnabled: enabled };
+function columnFor(_service: (typeof SERVICES)[number], enabled: boolean) {
+  return { voiceEnabled: enabled };
 }
 
-/** One client's Voce or WhatsApp switch. */
+/** One client's Voce switch. */
 export async function setClientService(input: z.infer<typeof clientSchema>): Promise<Result> {
   const actor = await superAdmin();
   if (!actor) return { ok: false, message: "Doar superAdmin poate porni sau opri serviciile Twilio." };
@@ -60,7 +60,7 @@ export async function setClientService(input: z.infer<typeof clientSchema>): Pro
   return { ok: true };
 }
 
-/** The demo deployment's Voce or WhatsApp switch (one for all demo cabinets). */
+/** The demo deployment's Voce switch (one for all demo cabinets). */
 export async function setDemoService(input: z.infer<typeof demoSchema>): Promise<Result> {
   const actor = await superAdmin();
   if (!actor) return { ok: false, message: "Doar superAdmin poate porni sau opri serviciile Twilio." };

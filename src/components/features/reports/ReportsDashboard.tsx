@@ -96,14 +96,14 @@ export function ReportsDashboard({
   const range = { fromIso: filters.fromIso, toIso: filters.toIso };
 
   const scheduling = fillGaps(data.scheduling, bucket, range.fromIso, range.toIso, {
-    booked: 0, completed: 0, cancelled: 0, noShow: 0, whatsapp: 0, phone: 0, portal: 0, direct: 0, manual: 0,
+    booked: 0, completed: 0, cancelled: 0, noShow: 0, phone: 0, portal: 0, direct: 0, manual: 0,
   });
   const ai = fillGaps(data.ai, bucket, range.fromIso, range.toIso, {
     chat: 0, extract: 0, formDraft: 0, classify: 0, scribeDrafts: 0, sttMinutes: 0, ttsChars: 0, tokens: 0,
   });
   const reception = data.reception
     ? fillGaps(data.reception, bucket, range.fromIso, range.toIso, {
-        whatsapp: 0, voice: 0, booked: 0, rescheduled: 0, cancelled: 0, escalated: 0, abandoned: 0,
+        sessions: 0, booked: 0, rescheduled: 0, cancelled: 0, escalated: 0, abandoned: 0,
       })
     : null;
   const revenue = data.revenue
@@ -147,7 +147,7 @@ export function ReportsDashboard({
               <Kpi label="Vizite" value={int(visits)} hint="programate + efectuate" />
               <Kpi label="Anulări" value={int(sum(scheduling, "cancelled"))} hint={`${pct(sum(scheduling, "cancelled"), visits + lost)} din total`} />
               <Kpi label="Neprezentări" value={int(sum(scheduling, "noShow"))} hint={`${pct(sum(scheduling, "noShow"), visits + sum(scheduling, "noShow"))} rată`} />
-              <Kpi label="Prin recepția AI" value={int(sum(scheduling, "whatsapp") + sum(scheduling, "phone"))} hint={`${pct(sum(scheduling, "whatsapp") + sum(scheduling, "phone"), visits + lost)} din programări`} />
+              <Kpi label="Prin recepția AI" value={int(sum(scheduling, "phone"))} hint={`${pct(sum(scheduling, "phone"), visits + lost)} din programări`} />
             </div>
             <AreaChartInteractive
               title="Programări"
@@ -163,12 +163,11 @@ export function ReportsDashboard({
             />
             <BarChartInteractive
               title="Canale de programare"
-              description="De unde vin programările: WhatsApp și telefon sunt recepția AI, «Venit direct» sunt pacienții programați pe loc, la sosire."
+              description="De unde vin programările: recepția AI la telefon, portalul, recepția din calendar și «Venit direct», pacienții programați pe loc, la sosire."
               data={scheduling}
               bucket={bucket}
               series={[
-                { key: "whatsapp", label: "WhatsApp", color: CHART_COLORS.primary },
-                { key: "phone", label: "Telefon", color: CHART_COLORS.strong },
+                { key: "phone", label: "Recepția AI", color: CHART_COLORS.primary },
                 { key: "portal", label: "Portal", color: CHART_COLORS.light },
                 { key: "direct", label: "Venit direct", color: CHART_COLORS.pale },
                 { key: "manual", label: "Manual", color: CHART_COLORS.faint },
@@ -199,8 +198,7 @@ export function ReportsDashboard({
                   data={reception}
                   bucket={bucket}
                   series={[
-                    { key: "whatsapp", label: "WhatsApp", color: CHART_COLORS.primary },
-                    { key: "voice", label: "Apeluri", color: CHART_COLORS.strong },
+                    { key: "sessions", label: "Conversații", color: CHART_COLORS.strong },
                     { key: "booked", label: "Programate", color: CHART_COLORS.light },
                     { key: "rescheduled", label: "Reprogramate", color: CHART_COLORS.pale },
                     { key: "cancelled", label: "Anulate", color: CHART_COLORS.faint },

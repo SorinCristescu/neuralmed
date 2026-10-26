@@ -10,7 +10,7 @@ import { SELF_SERVICE_HOUR_OPTIONS } from "@/features/reception/selfService";
 import { notify } from "@/lib/toast";
 
 // Organizație › Recepție: how close to an appointment patients may still move
-// or cancel it themselves through the assistant (phone or WhatsApp). Closer
+// or cancel it themselves through the AI front desk on the phone. Closer
 // than this, the assistant offers a colleague or takes a message instead.
 
 const label = (h: number) =>
@@ -58,7 +58,7 @@ export function SelfServiceWindowCard() {
         Mutări și anulări făcute de pacient
       </h2>
       <p className="text-sm text-muted-foreground">
-        Pacienții își pot muta sau anula singuri programarea prin asistent (telefon sau WhatsApp) și din linkul din
+        Pacienții își pot muta sau anula singuri programarea la telefon, prin Recepția AI, și din linkul din
         email, doar dacă mai este destul timp până la ea. Mai aproape de oră, asistentul le face legătura cu
         un coleg sau lasă un mesaj pentru recepție, iar pagina din email le cere să sune la cabinet.
       </p>

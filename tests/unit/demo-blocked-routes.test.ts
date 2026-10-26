@@ -12,9 +12,8 @@ describe("demo deployment API blocklist", () => {
     expect(blocked(req("/api/voice/turn"))).toBe(false);
   });
 
-  it("keeps WhatsApp, message status and real-account webhooks off", () => {
+  it("keeps message status and real-account webhooks off", () => {
     for (const path of [
-      "/api/webhooks/twilio/whatsapp",
       "/api/webhooks/twilio/status",
       "/api/webhooks/clerk",
       "/api/webhooks/stripe",
