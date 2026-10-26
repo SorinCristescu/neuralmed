@@ -47,7 +47,9 @@ export type StaffTask = {
 // must also pass the SELECT policy, and the role-shaped tasks_select_role
 // (rightly) has no arm for the member-less system context. A task a unique
 // index already holds open (missing_email, 0118) is not created twice:
-// created is false and nobody is notified again.
+// created is false and nobody is notified again. An address dictated later
+// is added to that open task, if it has none yet (0118 lets the system
+// context see and update open missing_email tasks, and only those).
 export async function createSystemTask(input: {
   practiceId: string;
   assigneeRole: "physician" | "assistant";
@@ -58,7 +60,8 @@ export async function createSystemTask(input: {
 }): Promise<{ taskId: string; created: boolean }> {
   const taskId = randomUUID();
   const detail = JSON.stringify(input.detail);
-  const inserted = await runWithAuditedSystemContext(
+  const missingEmail = input.source === "missing_email";
+  const written = await runWithAuditedSystemContext(
     input.practiceId,
     { action: "task.write", resourceTable: "tier2.tasks", resourceId: taskId },
     (tx) =>
@@ -69,13 +72,18 @@ export async function createSystemTask(input: {
                 ${input.physicianId ?? null}, ${input.patientId ?? null},
                 ${input.source}, ${detail}::jsonb)
         ${
-          input.source === "missing_email"
-            ? sql`on conflict (practice_id, patient_id) where source = 'missing_email' and status = 'open' do nothing`
+          missingEmail
+            ? sql`on conflict (practice_id, patient_id) where source = 'missing_email' and status = 'open'
+                do update set detail = tier2.tasks.detail || excluded.detail
+                where tier2.tasks.detail->>'dictatedEmail' is null and excluded.detail->>'dictatedEmail' is not null
+                returning (xmax = 0) as inserted`
             : sql``
         }
       `),
   );
-  if ((inserted as unknown as { count?: number }).count === 0) return { taskId, created: false };
+  if (missingEmail && (written as unknown as { inserted: boolean }[])[0]?.inserted !== true) {
+    return { taskId, created: false };
+  }
   // Every task source but portal_link and missing_email is a HIGH-priority
   // notification (role matrix §3); their push starts off. Send the assignees a
   // content-minimal Web Push, minus anyone who turned push off for this

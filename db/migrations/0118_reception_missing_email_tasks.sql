@@ -13,7 +13,11 @@
 --
 -- One open missing_email task per Pacient: a second booking without the
 -- email does not ask Recepția twice (createSystemTask inserts a missing_email
--- task with ON CONFLICT on this index DO NOTHING). Run as `postgres`.
+-- task with ON CONFLICT on this index). An address dictated on a later call
+-- is added to the open task that has none (ON CONFLICT DO UPDATE ...
+-- RETURNING), so the member-less system context (app.member_role 'none', no
+-- member id) may see and update open missing_email tasks of its practice —
+-- those only. Run as `postgres`.
 
 DROP POLICY tasks_select_role ON tier2.tasks;
 DROP POLICY tasks_update_role ON tier2.tasks;
@@ -63,3 +67,30 @@ CREATE POLICY tasks_update_role ON tier2.tasks
 CREATE UNIQUE INDEX tasks_one_open_missing_email
   ON tier2.tasks (practice_id, patient_id)
   WHERE source = 'missing_email' AND status = 'open';
+
+CREATE POLICY tasks_select_system_missing_email ON tier2.tasks
+  FOR SELECT TO tier2_worker
+  USING (
+    practice_id = NULLIF(current_setting('app.practice_id', true), '')::uuid
+    AND source = 'missing_email'
+    AND status = 'open'
+    AND NULLIF(current_setting('app.member_id', true), '') IS NULL
+    AND current_setting('app.member_role', true) = 'none'
+  );
+
+CREATE POLICY tasks_update_system_missing_email ON tier2.tasks
+  FOR UPDATE TO tier2_worker
+  USING (
+    practice_id = NULLIF(current_setting('app.practice_id', true), '')::uuid
+    AND source = 'missing_email'
+    AND status = 'open'
+    AND NULLIF(current_setting('app.member_id', true), '') IS NULL
+    AND current_setting('app.member_role', true) = 'none'
+  )
+  WITH CHECK (
+    practice_id = NULLIF(current_setting('app.practice_id', true), '')::uuid
+    AND source = 'missing_email'
+    AND status = 'open'
+    AND NULLIF(current_setting('app.member_id', true), '') IS NULL
+    AND current_setting('app.member_role', true) = 'none'
+  );

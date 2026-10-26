@@ -759,7 +759,7 @@ async function executeTool(
         .where(and(eq(visitTypes.id, input.visitTypeId), eq(visitTypes.practiceId, practiceId)))
         .limit(1);
       if (!doc || !vt) return { ok: false, error: "Medic sau tip de consultație inexistent." };
-      const contact = parseBookingEmail(input.email);
+      const contact = channel === "phone_ai" ? parseBookingEmail(input.email) : { email: null };
       if ("error" in contact) return { ok: false, error: contact.error };
       const forOther = input.forOther;
       if (forOther) {

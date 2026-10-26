@@ -357,6 +357,38 @@ describe("Recepția AI asks the email on the phone (ticket #76)", () => {
     expect(tasks[0].detail).toMatchObject({ dictatedEmail: "victor.neagu@exemplu.ro" });
   });
 
+  it("an address dictated on a later call is added to the open task that has none", async () => {
+    const caller = phone();
+    const id = await fisaOnPhone(caller, "Sorin Vlad");
+    const open = async () => (await missingEmailTasks(cabinet.reception)).filter((t) => t.detail.patientId === id);
+
+    const first = call(caller);
+    await openVoiceCall(first);
+    const without = stagingModel(13, "Sorin Vlad");
+    await handleVoiceUtterance(first, { transcript: "o programare, nu am email", seq: 1 }, { runClaudeFn: without.fn, mailbox: collector().send });
+    await handleVoiceUtterance(first, { transcript: "da", seq: 2 }, { runClaudeFn: without.fn, mailbox: collector().send });
+    const before = await open();
+    expect(before).toHaveLength(1);
+    expect(before[0].detail.dictatedEmail).toBeUndefined();
+
+    const second = call(caller);
+    await openVoiceCall(second);
+    const dictated = stagingModel(14, "Sorin Vlad", { email: "sorin.vlad@exemplu.ro" });
+    await handleVoiceUtterance(second, { transcript: "o programare", seq: 1 }, { runClaudeFn: dictated.fn, mailbox: collector().send });
+    const done = await handleVoiceUtterance(second, { transcript: "da", seq: 2 }, { runClaudeFn: dictated.fn, mailbox: collector().send });
+    expect(done.reply).toContain(EMAIL_TO_CONFIRM_RO);
+
+    // Still the one open task, now carrying the address for Recepția to confirm.
+    const after = await open();
+    expect(after).toHaveLength(1);
+    expect(after[0].id).toBe(before[0].id);
+    expect(after[0].detail).toMatchObject({
+      dictatedEmail: "sorin.vlad@exemplu.ro",
+      reason: "Adresa dictată la telefon nu e confirmată: confirmați-o cu pacientul",
+    });
+    expect((await patientOnPhone(caller))[0].email).toBeNull();
+  });
+
   it("a Fișă marked «Fără email» still sends a dictated address to Recepția", async () => {
     const caller = phone();
     const id = await fisaOnPhone(caller, "Ileana Matei", "Nu are");
