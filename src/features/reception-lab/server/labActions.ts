@@ -48,7 +48,7 @@ import { speakableRo } from "@/lib/voice/speakable";
 // closeVoiceCall, voice prompt, tools, guardrails, speakable output), against
 // the dedicated Cabinet Test Recepție only. The practice is never taken from
 // the browser: it is RECEPTION_TEST_PRACTICE_ID, re-checked for the
-// receptionTest marker on every call. testMode keeps WhatsApp and analytics
+// receptionTest marker on every call. testMode keeps analytics
 // off; bookings land in the test cabinet's calendar.
 
 type Fail = { ok: false; message: string };

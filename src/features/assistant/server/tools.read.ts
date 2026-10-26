@@ -9,6 +9,7 @@ import {
 } from "@/features/assistant/server/clinicalContext";
 import { listInvoices } from "@/features/billing/server/invoiceViews";
 import { listPatientLabResultsForContext } from "@/features/lab/server/results";
+import { FOLLOWUP_IN_PORTAL_RO } from "@/features/portal/comesInPortal";
 import { listSlots } from "@/features/schedule/server/slots";
 import { getReviewQueueForContext } from "@/features/scribe/server/queue";
 import { ageYears } from "@/lib/age";
@@ -496,37 +497,8 @@ export async function getPatientLabs(
 
 // --- follow-ups + recall ---------------------------------------------------
 
-export async function getFollowupsDue(
-  ctx: PracticeContext,
-): Promise<{ items: { followupId: string; patientName: string; status: string; scheduledAt: string; local: string }[] }> {
-  const rows = await runWithAuditedPracticeContext(
-    ctx,
-    { action: "followup.read", resourceTable: "tier2.followups" },
-    async (tx) =>
-      (await tx.execute(sql`
-        select f.id, f.status, f.scheduled_at, p.full_name
-        from tier2.followups f
-        join tier2.patients p on p.id = f.patient_id
-        where f.physician_id = ${ctx.memberId}
-          and f.status in ('scheduled', 'sent', 'responded', 'escalated')
-        order by f.scheduled_at asc
-        limit 25
-      `)) as unknown as {
-        id: string;
-        status: string;
-        scheduled_at: string | Date;
-        full_name: string;
-      }[],
-  );
-  return {
-    items: rows.map((r) => ({
-      followupId: r.id,
-      patientName: r.full_name,
-      status: r.status,
-      scheduledAt: new Date(r.scheduled_at).toISOString(),
-      local: localRo(r.scheduled_at),
-    })),
-  };
+export function getFollowupsDue(): { message: string } {
+  return { message: FOLLOWUP_IN_PORTAL_RO };
 }
 
 export async function getRecallList(
@@ -652,7 +624,7 @@ export async function executeReadTool(
     case "getPatientHistory":
       return getPatientHistory(ctx, input as { name: string; limit?: number });
     case "getFollowupsDue":
-      return getFollowupsDue(ctx);
+      return getFollowupsDue();
     case "getRecallList":
       return getRecallList(ctx, input as { months?: number });
     case "getBillingStatus":

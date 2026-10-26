@@ -3,7 +3,6 @@ import { sql } from "drizzle-orm";
 import type { PatientEmailSender } from "@/features/notifications/server/patient-email";
 import { sendAppointmentReminder } from "@/features/schedule/server/reminder";
 import { db1 } from "@/lib/db/tier1/client";
-import { isDemo } from "@/lib/demo/mode";
 
 import { inngest } from "./client";
 
@@ -26,8 +25,9 @@ import { inngest } from "./client";
 //
 // Nothing is claimed for:
 //   - Venit direct (Canal «direct»): the patient is at the desk;
-//   - the demo: its patients are invented (spec #65, story 25);
 //   - the reception test cabinet: its bookings are lab runs.
+// The demo runs it too (ticket #115): the one patient sender skips a demo
+// Pacient's invented address and marks a real one «[Demo]».
 
 type Claimed = { id: string; practice_id: string };
 
@@ -50,7 +50,6 @@ async function claimDue(nowIso: string): Promise<Claimed[]> {
 export async function sendDueReminders(
   opts: { now?: Date; email?: PatientEmailSender } = {},
 ): Promise<{ t24: number }> {
-  if (isDemo()) return { t24: 0 };
   const nowIso = (opts.now ?? new Date()).toISOString();
   let t24 = 0;
   for (const claimed of await claimDue(nowIso)) {

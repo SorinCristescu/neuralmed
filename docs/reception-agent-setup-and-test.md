@@ -1,6 +1,6 @@
 # Reception agent — setup & test guide
 
-How to get the patient-facing reception agent (voice + WhatsApp) running, and
+How to get the patient-facing reception agent (voice) running, and
 how to prove each of the brief's invariants actually holds.
 
 Companion to `docs/brief-reception-agent.md`. Written 2026-07-27.
@@ -15,18 +15,13 @@ Companion to `docs/brief-reception-agent.md`. Written 2026-07-27.
 | **B** — read-only agent, media stream | ✅ ElevenLabs Scribe STT ↔ LLM ↔ ElevenLabs TTS, now ZRM-gated |
 | **C** — deterministic urgency gate | ✅ Runs in code before any model call |
 | **D** — gated writes | ✅ `stage_* → read-back → commit_action` |
-| **E** — WhatsApp channel | ✅ Same core, same gate |
+| **E** — WhatsApp channel | ❌ Removed (ADR-0002); voice is the only channel |
 | **F** — outbound reconfirmation | 🟡 reconfirmation status (the T-24h memento is an e-mail since #73, no T-2h); **outbound voice calls not built** |
 
 **Known gaps, deliberately:**
 
-- **Outbound voice reconfirmation is not implemented.** The brief prefers
-  WhatsApp for reminders anyway (§6.4); voice outbound is the smaller half and
-  needs a live Twilio account to be worth building.
-- **WhatsApp reminders are not yet pre-approved templates** (brief §8). They
-  are deterministic non-LLM strings, which satisfies predictability but not
-  WhatsApp's business-initiated template policy. Register templates before
-  sending outside the 24h window at scale.
+- **Outbound voice reconfirmation is not implemented.** Reminders go by
+  e-mail; voice outbound needs a live Twilio account to be worth building.
 - **`docs/analiza-elevenlabs-meddo.md` does not exist in this repo.** The brief
   cites its §6 for the ZRM constraint. The gate is implemented fail-closed on
   the strength of the brief itself; confirm the actual ElevenLabs contract
@@ -74,7 +69,7 @@ NEXT_PUBLIC_APP_URL=http://localhost:3000
 
 # Voice pipeline. WITHOUT THIS THE VOICE PATH REFUSES TO START (Invariant #6).
 # Only set it once ElevenLabs Zero Retention Mode is contractually confirmed
-# on the account — it is Enterprise-only. WhatsApp is unaffected.
+# on the account — it is Enterprise-only.
 ELEVENLABS_ZRM_CONFIRMED=1
 
 # Batch STT callback verification (consultation scribe)
@@ -107,7 +102,6 @@ Twilio validates signatures against the **public** URL, so inbound webhooks
 cannot be tested on bare localhost. Point the tunnel host at:
 
 - Voice: `POST https://<tunnel>/api/webhooks/twilio/voice`
-- WhatsApp: `POST https://<tunnel>/api/webhooks/twilio/whatsapp`
 
 ---
 
@@ -139,7 +133,6 @@ until forwarding is verified.
 npm test                                   # unit — 368 pass, no DB needed
 npx vitest run tests/unit/reception-gates.test.ts
 npx vitest run --config vitest.isolation.config.ts tests/isolation/reception-staging.test.ts
-npx vitest run tests/e2e/whatsapp-booking.spec.ts
 ```
 
 Note: the isolation suite needs a local Postgres with the worker roles;
@@ -171,7 +164,7 @@ six of those tests were already failing on password auth before this work.
 
 ### 6.2 Self-identification (Invariant #2)
 
-Every call and every new WhatsApp thread must open by stating it is an
+Every call must open by stating it is an
 automated assistant. Check before any patient words are processed — the relay
 speaks the opening line on the `start` frame, not after the first utterance.
 
@@ -194,7 +187,7 @@ specifically — it did not trigger before this work.
 
 ### 6.5 The confirmation gate (Invariant #3 — the important one)
 
-Over WhatsApp:
+On a call:
 
 1. *"Aș vrea o programare la cardiologie."*
 2. Agent offers slots. Pick one.
@@ -203,8 +196,8 @@ Over WhatsApp:
 4. **Before answering**, check the calendar → **nothing must exist yet**, and
    `SELECT committed_at FROM tier1.staged_action ORDER BY created_at DESC LIMIT 1;`
    → `NULL`.
-5. Reply *"da"* → appointment appears; `committed_at` set; confirmation message
-   with the intake link arrives.
+5. Say *"da"* → appointment appears; `committed_at` set; the confirmation
+   e-mail arrives.
 
 Then the abort path:
 
@@ -243,8 +236,8 @@ structured clinical fields should be captured.
 1. Book something ~25h out.
 2. Trigger the reminder job from the Inngest dev UI, or call `sendDueReminders({ now })`
    with a synthetic `now` rather than waiting for the 15-minute cron.
-3. Reply *"da"* → `SELECT status FROM tier1.appointments WHERE id = …;`
-   → `confirmed`.
+3. The memento e-mail arrives. There is no reply-to-confirm: it went with
+   WhatsApp (ADR-0002).
 
 ---
 
@@ -254,7 +247,6 @@ structured clinical fields should be captured.
       — `ELEVENLABS_ZRM_CONFIRMED` must not be set on the strength of a guess
 - [ ] ElevenLabs console: logging disabled / zero retention on the account
 - [ ] Twilio RO regulatory bundle complete (required for RO Voice numbers)
-- [ ] WhatsApp templates registered for business-initiated messages
 - [ ] Each cabinet told the carrier may bill the forwarded leg
 - [ ] Romanian medical STT accuracy re-validated — `scripts/stt-benchmark.ts`
       against real consultation audio, since the vendor changed

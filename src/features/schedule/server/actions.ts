@@ -20,8 +20,8 @@ import { getPracticeContext } from "@/lib/auth/context";
 // boundary over appointments.ts. Every action checks the right to schedule
 // (canSchedule, ticket #4): the page guard alone left the actions callable by
 // a member with no role. Channel provenance is decided HERE — a staff session
-// always books as 'staff'; the WhatsApp agent uses its own worker path with
-// channel 'whatsapp'.
+// always books as 'staff'; Recepția AI uses its own worker path with
+// channel 'phone_ai'.
 
 const FORBIDDEN = {
   ok: false as const,

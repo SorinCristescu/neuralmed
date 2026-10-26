@@ -10,6 +10,7 @@ import {
   proposeCancellation,
   proposeFollowupMessage,
 } from "@/features/assistant/server/tools.write";
+import { PATIENT_MESSAGE_IN_PORTAL_RO } from "@/features/portal/comesInPortal";
 import { bookAppointmentForContext } from "@/features/schedule/server/appointments";
 import type { runClaude } from "@/lib/ai/client";
 import type { PracticeContext } from "@/lib/auth/context";
@@ -177,17 +178,12 @@ describe("assistant proposals (TASK-103)", () => {
     expect(foreign.ok).toBe(false);
   });
 
-  it("a follow-up message is a draft proposal — nothing sent on propose", async () => {
+  it("a message to a patient comes in the portal — nothing proposed, nothing sent", async () => {
     const s = await seed();
-    const proposed = await proposeFollowupMessage(s.ctx(s.docA), {
-      patientName: "Maria Ionescu AP",
-      message: "Vă rog să reveniți pentru control luna viitoare.",
-    });
-    expect(proposed.ok).toBe(true);
-    if (proposed.ok && proposed.proposal.kind === "followup_message") {
-      expect(proposed.proposal.patientPhone).toBe(s.phone);
-    }
-    // No conversation thread was touched by the proposal.
+    const proposed = await proposeFollowupMessage();
+    // No WhatsApp (ADR-0002): the assistant tells the physician instead.
+    expect(proposed).toEqual({ ok: false, reason: PATIENT_MESSAGE_IN_PORTAL_RO });
+    expect(PATIENT_MESSAGE_IN_PORTAL_RO).toMatch(/vin în portal/);
     const threads = await runWithPracticeContext(s.ctx(s.docA), async (tx) =>
       (await tx.execute(sql`
         select id from tier2.conversations where patient_phone = ${s.phone}

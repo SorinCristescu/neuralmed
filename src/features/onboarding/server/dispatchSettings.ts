@@ -54,7 +54,7 @@ export async function saveDispatchSettingsForContext(
     if (!rule) return fail("VALIDATION", "Setări incomplete.");
 
     const channels = (rule.channels ?? []).filter(
-      (c): c is DispatchChannel => c === "whatsapp" || c === "email",
+      (c): c is DispatchChannel => c === "email",
     );
     if (channels.length === 0) {
       return fail(

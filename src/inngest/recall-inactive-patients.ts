@@ -13,8 +13,7 @@ import { inngest } from "./client";
 // Weekly job: for each treating physician, patients whose LAST visit is
 // older than the practice's recall window become open `patient_recall`
 // tasks — the human decides whether/how to reach out (no automatic patient
-// messaging in v1: business-initiated WhatsApp needs approved templates,
-// and recall outreach is a judgment call, not a cron's).
+// messaging: recall outreach is a judgment call, not a cron's).
 //
 // Cadence source: practices.settings.recallMonths (default 6, clamp 1–36) —
 // same window the assistant's getRecallList and the recall report use.

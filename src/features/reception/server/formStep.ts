@@ -13,7 +13,6 @@ import {
 import { loadConversation } from "@/features/reception/server/conversation";
 import { askReceptionForMissingEmail, type MissingEmailCall } from "@/features/reception/server/missingEmail";
 import { classifyReconfirmReply } from "@/features/reception/server/reconfirm";
-import { outboundSenderFor } from "@/features/reception/server/telephony";
 import { emit, type ReceptionHooks } from "@/features/reception/server/trace";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
@@ -23,11 +22,11 @@ import { practices } from "@/lib/db/tier1/schema";
 // wording and the da/nu rules). The booking already minted a form invitation
 // with the caller's phone and the email given at the booking
 // (assignForAppointment). An email on it is used without a question; else
-// the patient's answer re-routes it: WhatsApp keeps it as is, an e-mail
-// replaces the phone, "at the cabinet" revokes the link. send-invitations.ts
-// delivers what is left. On a Fișă this booking created the step can still
-// take the email, so «Lipsește emailul» waits for it: filed when the step
-// ends (or the call does) with the Fișă still without one.
+// the patient's answer re-routes it: an e-mail replaces the phone, "at the
+// cabinet" revokes the link. send-invitations.ts delivers what is left. On a
+// Fișă this booking created the step can still take the email, so «Lipsește
+// emailul» waits for it: filed when the step ends (or the call does) with the
+// Fișă still without one.
 
 export type FormStepState = FormChannels & {
   appointmentId: string;
@@ -49,7 +48,6 @@ export async function prepareFormStep(input: {
   appointmentId: string;
   /** The booking created the Fișă: only then may the step write an email on it (#76). */
   patientCreated: boolean;
-  testMode?: boolean;
 }): Promise<FormStepState | null> {
   const earlier = (await db1.execute(sql`
     select count(*)::int as n
@@ -88,15 +86,9 @@ export async function prepareFormStep(input: {
       .filter((k) => k.enabled)
       .flatMap((k) => k.channels),
   );
-  // WhatsApp needs a registered sender. The lab's test cabinet has none on
-  // purpose, so in test mode the question is still asked.
-  const whatsapp =
-    allowed.has("whatsapp") && (input.testMode || (await outboundSenderFor(input.practiceId)) !== null);
-
   return {
     appointmentId: input.appointmentId,
     invitationId: invitation[0].id,
-    whatsapp,
     // A Fișă found, not created, gets no address from the phone: the one
     // dictated goes to «Lipsește emailul» for Recepția to confirm.
     email: allowed.has("email") && (invitation[0].has_email || input.patientCreated),
@@ -111,7 +103,6 @@ export async function applyFormChoice(
   step: Pick<FormStepState, "invitationId">,
   choice: FormChoice,
 ): Promise<void> {
-  if (choice.channel === "whatsapp") return; // minted with the caller's phone
   await runWithAuditedSystemContext(
     practiceId,
     {
@@ -128,8 +119,8 @@ export async function applyFormChoice(
         `);
         return;
       }
-      // No WhatsApp: the link goes by e-mail only, and the address is kept
-      // on the Fișă this booking created (never overwriting one already there).
+      // The link goes by e-mail only, and the address is kept on the Fișă
+      // this booking created (never overwriting one already there).
       await tx.execute(sql`
         update tier2.patient_invitation
         set email = ${choice.email}, phone = null, channels = '{email}', updated_at = now()
@@ -197,7 +188,7 @@ export async function openFormStep(
   let line: string | null = null;
   let asking = false;
   try {
-    const step = await prepareFormStep({ ...input, testMode: hooks.testMode });
+    const step = await prepareFormStep(input);
     if (step) {
       const opening = formStepOpening(step, { emailOnFile: step.emailOnFile });
       if (opening.resolved === "email") {
@@ -209,7 +200,7 @@ export async function openFormStep(
       } else {
         await setFormStep(input.practiceId, input.conversationId, { ...step, missingEmail: input.missingEmail });
         asking = true;
-        emit(hooks, { type: "guard", guard: "form_step", detail: step.whatsapp ? "ask_whatsapp" : "ask_email" });
+        emit(hooks, { type: "guard", guard: "form_step", detail: "ask_email" });
       }
       line = opening.line;
     }
@@ -262,6 +253,5 @@ export async function handleFormStepReply(
   const decision = decideFormReply(lastAgent, classifyReconfirmReply(input.body), step);
   if (!decision) return null;
   emit(hooks, { type: "guard", guard: "form_step", detail: decision.detail });
-  if ("say" in decision) return decision.say;
   return finishFormStep(input.practiceId, input.conversationId, step, decision.resolve);
 }

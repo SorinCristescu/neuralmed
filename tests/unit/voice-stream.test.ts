@@ -71,7 +71,9 @@ describe("voice TwiML", () => {
   it("the unavailable answer says RO copy and hangs up", () => {
     const xml = sayUnavailableTwiml();
     expect(xml).toContain('language="ro-RO"');
-    expect(xml).toContain("WhatsApp");
+    // No WhatsApp any more (ADR-0002): the caller is asked to call again.
+    expect(xml).not.toMatch(/whatsapp/i);
+    expect(xml).toContain("reveniți");
     expect(xml).toContain("<Hangup/>");
     expect(VOICE_UNAVAILABLE_RO).not.toMatch(/[&<>]/); // TwiML-safe copy
   });

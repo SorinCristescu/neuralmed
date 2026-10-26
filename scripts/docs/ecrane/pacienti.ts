@@ -92,7 +92,7 @@ export const PACIENTI: ShotDef[] = [
       "tab-analize": 'role=tab[name="Analize"]',
       "buton-adauga-rezultat": 'role=button[name="Adaugă rezultat"]',
       "buton-confirma-valoare": 'role=button[name="Confirmă valoarea"]',
-      "optiune-whatsapp": "role=checkbox",
+      "anunt-in-portal": "data-doc:anunt-in-portal",
       "buton-incarca-document": 'role=button[name="Încarcă document"]',
     },
   },

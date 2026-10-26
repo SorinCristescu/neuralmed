@@ -7,7 +7,7 @@ routes: ["/account"]
 Alegeți ce formulare primește pacientul automat după programare, pe ce canal și când i se reamintește.
 
 <InDemo>
-În demo, emailul cu formulare **pleacă de-adevăratelea**, ca să vedeți tot drumul: programați un pacient cu adresa dumneavoastră de email și linkul ajunge în cel mult 15 minute. Subiectul începe cu „[Demo]”. Adresele din datele demo (de exemplu cele terminate în `@example.com`) nu primesc nimic, iar un cabinet demo trimite cel mult 20 de emailuri pe zi. Mesajele WhatsApp apar ca trimise, dar nu pleacă.
+În demo, emailul cu formulare **pleacă de-adevăratelea**, ca să vedeți tot drumul: programați un pacient cu adresa dumneavoastră de email și linkul ajunge în cel mult 15 minute. Subiectul începe cu „[Demo]”. Adresele din datele demo (de exemplu cele terminate în `@example.com`) nu primesc nimic, iar un cabinet demo trimite cel mult 20 de emailuri pe zi.
 </InDemo>
 
 ## Pentru cine
@@ -44,8 +44,8 @@ Sunt trei tipuri de formulare:
   <Pas titlu="Porniți sau opriți fiecare tip">
     Folosiți comutatorul din dreptul tipului. **Consimțăminte** este marcat **Obligatoriu** și nu se poate opri.
   </Pas>
-  <Pas titlu="Alegeți canalele">
-    La **Canale**, apăsați **WhatsApp**, **Email** sau ambele. Rămâne cel puțin un canal.
+  <Pas titlu="Canalul">
+    La **Canale** este **Email**, singurul canal: aplicația nu mai trimite mesaje pe WhatsApp. Un tip de formular care era setat doar pe WhatsApp pleacă acum pe email.
   </Pas>
   <Pas titlu="Alegeți momentele">
     Completați **La câte ore după programare** se trimite linkul și **Reamintire cu ore înainte** de consultație.
@@ -78,7 +78,7 @@ Nu există buton de salvare: fiecare modificare se salvează imediat. Apare mesa
     Un tip de formular are nevoie de cel puțin un canal. Ca să nu mai trimiteți acel tip, opriți comutatorul lui.
   </Intrebare>
   <Intrebare intrebare="Pacientul nu a primit linkul.">
-    Linkul pleacă doar pe canalele pentru care pacientul are o adresă: telefon pentru WhatsApp, email pentru Email. WhatsApp are nevoie și de un număr de WhatsApp configurat pentru cabinet. Din fișa pacientului, în **Formulare**, vedeți dacă a plecat și puteți apăsa <Buton secundar>Retrimite linkul</Buton> sau <Buton secundar>Arată codul QR</Buton>.
+    Linkul pleacă doar pe email, deci doar dacă pacientul are email în fișă. Din fișa pacientului, în **Formulare**, vedeți dacă a plecat și puteți apăsa <Buton secundar>Retrimite linkul</Buton> sau <Buton secundar>Arată codul QR</Buton>.
   </Intrebare>
   <Intrebare intrebare="În fișa pacientului, linkul apare „Netrimis”.">
     Linkul nu a putut pleca după 3 încercări, iar rândul spune de ce. Nu se mai reîncearcă automat. Corectați cauza (de exemplu, porniți aici canalul Email), apoi apăsați <Buton secundar>Retrimite linkul</Buton> în fișa pacientului.

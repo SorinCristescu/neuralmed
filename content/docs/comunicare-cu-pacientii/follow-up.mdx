@@ -1,82 +1,36 @@
 ---
 title: Follow-up după consultație
-description: Cum programați un mesaj automat de urmărire și ce se întâmplă cu răspunsul pacientului.
+description: De ce follow-up-ul vine în portal și cum funcționează rechemarea pacienților.
 routes: ["/visits/[id]"]
 ---
 
-Aflați cum îi trimiteți pacientului, la câteva zile după consultație, o întrebare despre cum se simte.
-
-<InDemo>
-Puteți programa un follow-up, dar mesajul WhatsApp nu pleacă la pacient: apare ca trimis, fără să iasă din demo.
-</InDemo>
+Aflați ce se întâmplă cu follow-up-ul după consultație: vine în portal.
 
 ## Pentru cine
 
 <Rol>Medic</Rol>. Asistenții și recepția află de aici ce primește pacientul.
 
-## Înainte să începeți
+## Follow-up-ul vine în portal
 
-- Cabinetul are cel puțin un **formular de follow-up** publicat, în <Meniu>Formulare</Meniu>. Prima întrebare din formular devine mesajul trimis pacientului.
-- Cabinetul are WhatsApp activ, iar pacientul are telefon în fișă.
+Follow-up-ul era o întrebare trimisă pacientului pe WhatsApp, la câteva zile după consultație. Aplicația nu mai folosește WhatsApp, așa că:
 
-## Pași
+- follow-up-ul nu se mai poate programa;
+- pacientul nu primește nimic după consultație;
+- follow-up-urile programate înainte nu mai pleacă.
 
-<Pasi>
-  <Pas titlu="Confirmați nota consultației">
-    După ce confirmați nota, se deschide singură fereastra **Programați un follow-up?**.
-  </Pas>
-  <Pas titlu="Alegeți formularul">
-    La **Formular de follow-up**, alegeți formularul potrivit.
-  </Pas>
-  <Pas titlu="Alegeți când pleacă">
-    La **Trimite peste**, alegeți 3, 7, 14 sau 30 de zile.
-  </Pas>
-  <Pas titlu="Programați">
-    Apăsați <Buton>Programează follow-up</Buton>. Dacă nu vreți follow-up, apăsați <Buton secundar>Sări peste</Buton>.
-  </Pas>
-</Pasi>
+Follow-up-ul revine în portalul pacientului. Până atunci, dacă vreți să aflați cum se simte un pacient, Recepția îl poate suna.
 
-<Ecran id="consultatia/follow-up" alt="Fereastra Programați un follow-up?">
-  <Marcaj tinta="formular" nr={2} eticheta="Formular de follow-up" />
-  <Marcaj tinta="zile" nr={3} eticheta="Trimite peste: 3, 7, 14 sau 30 de zile." />
-  <Sageata tinta="buton-programeaza" eticheta="4. Programează follow-up" pozitie="sus" />
+După ce confirmați nota, fereastra „Nota a fost confirmată” spune același lucru.
+
+<Ecran id="consultatia/nota-confirmata" alt="Fereastra Nota a fost confirmată">
+  <Marcaj tinta="vine-in-portal" nr={1} eticheta="Follow-up-ul și rezumatul vin în portal." />
 </Ecran>
-
-## Ce primește pacientul
-
-În ziua aleasă, pacientul primește pe WhatsApp prima întrebare din formular, urmată de:
-
-> Răspundeți cu:\
-> 1 — Mă simt bine\
-> 2 — Am nevoie de ajutor
-
-## Ce se întâmplă cu răspunsul
-
-| Răspunsul pacientului | Ce face aplicația |
-|---|---|
-| „1” sau „Mă simt bine” | Închide follow-up-ul. Nu primiți nimic. |
-| „2” sau „Am nevoie de ajutor” | Medicul primește notificarea **Răspuns follow-up de verificat**. |
-| Un text liber | Aplicația îl citește. Dacă nu e clar că pacientul e bine, medicul primește **Răspuns follow-up de verificat**. |
-| Un text care descrie o urgență | Medicul primește **Răspuns follow-up urgent**, cu prioritate ridicată. Pacientului nu i se trimite niciun mesaj automat. |
-
-Când primiți o astfel de notificare, contactați pacientul.
 
 ## Rechemarea pacienților
 
 Separat de follow-up, în fiecare luni aplicația caută pacienții care nu au mai venit de mult (implicit 6 luni). Medicul lor primește notificarea **Pacient de rechemat — fără vizită recentă**. Pacientului nu i se trimite nimic automat: decideți dumneavoastră dacă îl contactați.
 
-## Probleme frecvente
-
-<Intrebari>
-  <Intrebare intrebare="Fereastra spune „Niciun formular de follow-up configurat.”">
-    Cabinetul nu are încă un formular de follow-up. Creați unul din <Meniu>Formulare</Meniu>, apoi programați follow-up-ul la următoarea consultație.
-  </Intrebare>
-  <Intrebare intrebare="Am închis fereastra fără să aleg.">
-    Fereastra apare o singură dată, la confirmarea notei. Închiderea ei înseamnă „fără follow-up”.
-  </Intrebare>
-</Intrebari>
-
 ## Vezi și
 
+- [Follow-up în consultație](/documentatie/consultatia/follow-up)
 - [Tipuri de formulare](/documentatie/formulare/tipuri-de-formulare)
-- [Mesajele pe WhatsApp](/documentatie/comunicare-cu-pacientii/whatsapp)

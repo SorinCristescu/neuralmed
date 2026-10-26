@@ -3,9 +3,8 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
-import { generateAndDeliverSummary } from "@/inngest/generate-visit-summary";
+import { generateAndStoreSummary } from "@/inngest/generate-visit-summary";
 import type { runClaude } from "@/lib/ai/client";
-import type { OutboundTransport } from "@/features/reception/server/messages";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
@@ -17,8 +16,10 @@ import {
 } from "@/lib/db/tier1/schema";
 
 // TASK-058 (CI-blocking, live DB): note.confirmed → plain-language summary
-// stored in tier2.visit_summaries (the portal record) + WhatsApp delivery.
-// The model is faked; the groundedness backstop is exercised for real.
+// stored in tier2.visit_summaries (the portal record). Nothing is sent to the
+// patient: there is no WhatsApp (ADR-0002) and the summary comes back to the
+// patient with the portal. The model is faked; the groundedness backstop is
+// exercised for real.
 
 const fakeClaude =
   (text: string): typeof runClaude =>
@@ -26,15 +27,6 @@ const fakeClaude =
     ({ content: [{ type: "text", text }] }) as unknown as Awaited<
       ReturnType<typeof runClaude>
     >;
-
-function collector() {
-  const sent: { to: string; body: string }[] = [];
-  const transport: OutboundTransport = async (input) => {
-    sent.push({ to: input.to, body: input.body });
-    return { sid: `SMsum${sent.length}` };
-  };
-  return { sent, transport };
-}
 
 const NOTE_SCHEMA = {
   title: "Notă cardiologie",
@@ -67,8 +59,6 @@ async function seed() {
     practiceId: practice.id,
     realPhone: "+40212000000",
     twilioNumber: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
-    // Patient messages leave from the WhatsApp sender, never the voice number.
-    whatsappSenderId: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
     forwardingVerified: true,
     aiReceptionEnabled: true,
   });
@@ -137,60 +127,48 @@ const readSummary = (ctx: PracticeContext, visitId: string) =>
   );
 
 describe("generate-visit-summary (TASK-058)", () => {
-  it("stores the portal record, delivers on WhatsApp, and is idempotent", async () => {
+  it("stores the portal record, sends nothing, and is idempotent", async () => {
     const s = await seed();
-    const { sent, transport } = collector();
     const grounded =
       "Ați fost consultat pentru durere toracică. Tensiunea măsurată a fost 145 mmHg.";
 
-    const result = await generateAndDeliverSummary(
+    const result = await generateAndStoreSummary(
       { visitId: s.visitId, practiceId: s.practiceId, physicianId: s.physicianId },
-      { runClaudeFn: fakeClaude(grounded), transport },
+      { runClaudeFn: fakeClaude(grounded) },
     );
-    expect(result).toEqual({ ok: true, delivered: true });
+    expect(result).toEqual({ ok: true });
 
     const rows = await readSummary(s.ctx, s.visitId);
     expect(rows).toHaveLength(1);
     expect(rows[0].summary).toBe(grounded);
-    expect(rows[0].sent_at).not.toBeNull();
+    // Never sent: the summary reaches the patient in the portal.
+    expect(rows[0].sent_at).toBeNull();
 
-    expect(sent).toHaveLength(1);
-    expect(sent[0].to).toBe(s.phone);
-    expect(sent[0].body).toContain(grounded);
-    expect(sent[0].body).toContain("nu conține recomandări noi");
-
-    // Retry after full success: no regeneration, no re-send.
-    const again = await generateAndDeliverSummary(
+    // A retry keeps the stored summary: no regeneration.
+    const again = await generateAndStoreSummary(
       { visitId: s.visitId, practiceId: s.practiceId, physicianId: s.physicianId },
-      { runClaudeFn: fakeClaude("ALT TEXT"), transport },
+      { runClaudeFn: fakeClaude("ALT TEXT") },
     );
-    expect(again).toEqual({ ok: true, delivered: true });
-    expect(sent).toHaveLength(1);
+    expect(again).toEqual({ ok: true });
     expect((await readSummary(s.ctx, s.visitId))[0].summary).toBe(grounded);
   });
 
-  it("refuses an ungrounded summary — nothing stored, nothing sent (FR-024)", async () => {
+  it("refuses an ungrounded summary — nothing stored (FR-024)", async () => {
     const s = await seed();
-    const { sent, transport } = collector();
     // 999 appears nowhere in the note → grounding fails on both attempts.
-    const result = await generateAndDeliverSummary(
+    const result = await generateAndStoreSummary(
       { visitId: s.visitId, practiceId: s.practiceId, physicianId: s.physicianId },
-      {
-        runClaudeFn: fakeClaude("Luați 999mg de paracetamol."),
-        transport,
-      },
+      { runClaudeFn: fakeClaude("Luați 999mg de paracetamol.") },
     );
     expect(result).toEqual({ ok: false, reason: "ungrounded" });
     expect(await readSummary(s.ctx, s.visitId)).toHaveLength(0);
-    expect(sent).toHaveLength(0);
   });
 
   it("unknown visit → no_note", async () => {
     const s = await seed();
-    const { transport } = collector();
-    const result = await generateAndDeliverSummary(
+    const result = await generateAndStoreSummary(
       { visitId: randomUUID(), practiceId: s.practiceId, physicianId: s.physicianId },
-      { runClaudeFn: fakeClaude("x"), transport },
+      { runClaudeFn: fakeClaude("x") },
     );
     expect(result).toEqual({ ok: false, reason: "no_note" });
   });

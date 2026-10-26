@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { personaAddendum } from "@/lib/ai/prompts/assistant-persona";
 import { buildAssistantSystemPrompt, toolResultForModel } from "@/features/assistant/server/agent";
 import { DEFAULT_CONFIG } from "@/features/assistant/server/config";
+import { buildGreeting } from "@/features/assistant/greeting";
 
 // TASK-105: the persona is opt-in (custom name), carries the configured
 // name, and NEVER drops the automated self-identification.
@@ -58,5 +59,18 @@ describe("what the model sees of a proposal", () => {
     expect(forModel).toEqual({ ok: true, proposal: { kind: "message", patientId: "p1", patientName: "Ion Popescu", body: "Bună ziua", summary: "Mesaj" } });
     expect(card.proposal.patientPhone).toBe("+40722000000");
     expect(toolResultForModel("getSchedule", { items: [] })).toEqual({ items: [] });
+  });
+});
+
+describe("follow-ups come in the portal", () => {
+  it("neither the greeting nor the prompt offers follow-ups as something the assistant handles", () => {
+    const greeting = buildGreeting({ assistantName: "Ava", honorific: "none", doctorName: "Pop" });
+    const system = buildAssistantSystemPrompt({
+      physicianName: "Dr. Pop",
+      assistantName: "Ava",
+      nowLocal: "luni, 20 iulie 2026, 09:00",
+    });
+    const persona = personaAddendum({ ...DEFAULT_CONFIG, assistantName: "Ava" });
+    for (const text of [greeting, system, persona]) expect(text).not.toMatch(/follow-up/i);
   });
 });

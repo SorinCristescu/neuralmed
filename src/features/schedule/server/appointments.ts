@@ -569,8 +569,8 @@ export async function bookAppointmentForContext(
 
     // 🔴 W9 / audit X-4 — THE ASSIGNMENT ENGINE RUNS HERE, IN THE FUNNEL.
     //
-    // Intake tokens used to be issued on the WhatsApp/voice path alone
-    // (reception/server/messages.ts:328), so a staff- or assistant-booked
+    // Intake tokens used to be issued on the reception agent's path alone
+    // (the WhatsApp confirmation, since removed), so a staff- or assistant-booked
     // appointment silently never received one. Nothing errored; the patient
     // just never got a form.
     //

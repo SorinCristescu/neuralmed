@@ -109,16 +109,26 @@ describe("demo database guard", () => {
 });
 
 describe("demo background jobs", () => {
-  it("registers only the scribe pipeline, the reset and the forms invitations", () => {
+  it("registers only the scribe pipeline, the reset and the jobs that e-mail through the patient sender", () => {
     expect([...DEMO_FUNCTION_IDS].sort()).toEqual(
-      ["demo-reset", "generate-visit-summary", "process-visit-recording", "send-invitations", "sweep-stuck-visits"].sort(),
+      [
+        "demo-reset",
+        "generate-visit-summary",
+        "process-visit-recording",
+        "send-invitations",
+        "send-reminders",
+        "sweep-stuck-visits",
+      ].sort(),
     );
     expect(DEMO_ONLY_FUNCTION_IDS).toEqual(["demo-reset"]);
   });
 
-  it("never lets a messaging or billing job into the demo", () => {
+  it("runs the memento on the demo (ticket #115)", () => {
+    expect(DEMO_FUNCTION_IDS).toContain("send-reminders");
+  });
+
+  it("messages patients only through the patient e-mail sender: no billing, reporting, sync or other messaging", () => {
     for (const id of [
-      "send-reminders",
       "send-followups",
       "recall-inactive-patients",
       "generate-invoices",

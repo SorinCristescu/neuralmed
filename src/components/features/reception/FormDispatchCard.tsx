@@ -35,8 +35,8 @@ const KIND_HINT: Record<DispatchableKind, string> = {
   admin_doc: "Adeverințe, formulare de cabinet și alte documente ne-clinice.",
 };
 
+// E-mail only: there is no WhatsApp (ADR-0002).
 const CHANNELS: { value: DispatchChannel; label: string }[] = [
-  { value: "whatsapp", label: "WhatsApp" },
   { value: "email", label: "Email" },
 ];
 

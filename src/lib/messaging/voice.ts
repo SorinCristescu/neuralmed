@@ -19,8 +19,8 @@ import { timingSafeEqual } from "node:crypto";
 // The relay learns WHICH practice/call it serves from <Parameter> values on
 // the <Stream> — Twilio forwards them in the WS "start" frame — so the
 // relay itself holds no routing table. VOICE_STREAM_URL unset → the webhook
-// answers with a polite RO "call back / use WhatsApp" message instead of
-// failing the call.
+// answers with a polite RO "please call back" message instead of failing the
+// call.
 
 export const escapeXml = (text: string): string =>
   text
@@ -89,11 +89,11 @@ export function connectStreamTwiml(input: {
 }
 
 // Fallback when the relay is not configured/reachable: a fixed RO message
-// (Twilio's built-in TTS) pointing the caller at WhatsApp — the call is
+// (Twilio's built-in TTS) asking the caller to call again — the call is
 // never dropped silently. Alice reads ro-RO.
 export const VOICE_UNAVAILABLE_RO =
   "Bună ziua. Asistentul vocal nu este disponibil momentan. " +
-  "Vă rugăm să reveniți sau să ne scrieți pe WhatsApp. Mulțumim.";
+  "Vă rugăm să reveniți mai târziu. Mulțumim.";
 
 // Demo deployment: the caller's phone is not tied to any open demo cabinet
 // (unknown, hidden, or the access ended). Say how to fix it and hang up —

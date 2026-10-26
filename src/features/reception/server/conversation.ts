@@ -1,20 +1,15 @@
-import { createHash } from "node:crypto";
 import type { FormStepState } from "@/features/reception/server/formStep";
 
 import { sql } from "drizzle-orm";
 
-import { phoneVariants } from "@/lib/phone";
-import {
-  parseQuickReply,
-  type FollowupResponseValue,
-} from "@/features/followup/server/quick-reply";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 
-// Conversation state for the WhatsApp reception channel (TASK-049, FR-016).
+// Conversation state for Recepția AI calls (TASK-049/074, FR-016).
 // One thread per (practice, patient phone, channel) — tier2.conversations,
 // bodies PHI-treated. Writes run under the member-less SYSTEM context (the
-// webhook acts for a practice, not a member); RLS on the table is
-// practice-scoped only (0016).
+// call acts for a practice, not a member); RLS on the table is
+// practice-scoped only (0016). Only 'voice' threads are written now; old
+// 'whatsapp' threads stay as history (ADR-0002).
 
 export type ConversationMessage = {
   role: "patient" | "agent" | "staff";
@@ -22,27 +17,6 @@ export type ConversationMessage = {
   ts: string; // ISO timestamptz, stamped by the DB
   twilioSid?: string;
 };
-
-// Twilio WhatsApp 24-hour customer-service window (PRD § External deps):
-// free-form outbound is allowed only within 24h of the LAST PATIENT message;
-// everything else (reminders, follow-ups, re-engagement) must use a
-// pre-approved template. NOT yet consulted by the send path — the sandbox
-// accepts freeform bodies, so messages.ts sends those; the production
-// ContentSid routing (required before GA, launch-checklist item) is what
-// must gate on this helper.
-export function outboundMessageKind(
-  messages: ConversationMessage[],
-  now: Date = new Date(),
-): "freeform" | "template" {
-  let lastInbound = -Infinity;
-  for (const m of messages) {
-    if (m.role !== "patient") continue;
-    const t = Date.parse(m.ts);
-    if (!Number.isNaN(t) && t > lastInbound) lastInbound = t;
-  }
-  const windowMs = 24 * 60 * 60 * 1000;
-  return now.getTime() - lastInbound < windowMs ? "freeform" : "template";
-}
 
 export type RecordInboundResult =
   | { duplicate: false; conversationId: string }
@@ -284,10 +258,10 @@ export async function appendAgentMessage(input: {
   return rows.length > 0;
 }
 
-// Append an inbound patient message to its thread, creating the thread on
+// Append a caller's utterance to the call's thread, creating the thread on
 // first contact. SINGLE statement, replay-safe (PRD § Edge Cases — webhook
 // replay): the ON CONFLICT update is guarded by `WHERE NOT messages @> sid`,
-// so a redelivered MessageSid updates nothing and returns no row — that
+// so a replayed sid (CallSid#seq) updates nothing and returns no row — that
 // empty result IS the duplicate signal (TASK-051 must not run an agent turn
 // on it). Concurrent deliveries serialize on the conflict row lock.
 //
@@ -298,17 +272,14 @@ export async function appendAgentMessage(input: {
 // without its freeze. Later non-urgent messages merge '{}' into state, so
 // an existing freeze is never cleared by traffic (unfreezing is a staff
 // action, out of scope here).
-export async function recordInboundWhatsAppMessage(input: {
+export async function recordInboundMessage(input: {
   practiceId: string;
-  patientPhone: string; // normalized E.164 (whatsapp: prefix already stripped)
+  patientPhone: string; // normalized E.164
   body: string;
+  /** CallSid#seq: the same utterance replayed is recorded once. */
   twilioSid: string;
   triage?: { matched: string; reply: string };
-  // 'voice' threads (TASK-074) reuse this recorder — one thread per
-  // (practice, phone, channel); the sid is CallSid#seq there.
-  channel?: "whatsapp" | "voice";
 }): Promise<RecordInboundResult> {
-  const channel = input.channel ?? "whatsapp";
   const sidProbe = JSON.stringify([{ twilioSid: input.twilioSid }]);
   const patientMsg = sql`jsonb_build_object(
     'role', 'patient', 'body', ${input.body}::text,
@@ -333,7 +304,7 @@ export async function recordInboundWhatsAppMessage(input: {
         insert into tier2.conversations
           (practice_id, patient_phone, channel, messages, state, last_message_at)
         values (
-          ${input.practiceId}, ${input.patientPhone}, ${channel},
+          ${input.practiceId}, ${input.patientPhone}, 'voice',
           ${newMessages}, ${stateDelta}, now()
         )
         on conflict on constraint conversations_thread_unique do update
@@ -347,64 +318,4 @@ export async function recordInboundWhatsAppMessage(input: {
   return rows.length > 0
     ? { duplicate: false, conversationId: rows[0].id }
     : { duplicate: true };
-}
-
-// Follow-up response routing (TASK-061, FR-022). An inbound reply from a
-// patient who has a LIVE ('sent') follow-up is a follow-up response, not a
-// reception request: it's logged onto the follow-up (structured when it
-// matches a quick-reply button, else free text), the follow-up flips to
-// 'responded', and the reception agent is bypassed entirely. Classification
-// into stable/needs_attention/urgent (and any human task) is TASK-062's job,
-// driven off the `followup.responded` event — this path creates NO task.
-//
-// All under the member-less system context (the webhook acts for a practice,
-// not a member); the patient is resolved by phone hash, matching reception.
-export type FollowupResponseRouted =
-  | { matched: true; followupId: string; structured: boolean }
-  | { matched: false };
-
-export async function bindFollowupResponse(input: {
-  practiceId: string;
-  patientPhone: string; // normalized E.164
-  body: string;
-}): Promise<FollowupResponseRouted> {
-  const hashes = phoneVariants(input.patientPhone).map((v) =>
-    createHash("sha256").update(v).digest("hex"),
-  );
-  const choice = parseQuickReply(input.body);
-  const response: FollowupResponseValue = choice
-    ? { choice }
-    : { freeText: input.body };
-
-  const rows = await runWithAuditedSystemContext(
-    input.practiceId,
-    { action: "followup.write", resourceTable: "tier2.followups" },
-    async (tx) =>
-      // Claim the patient's most recent live follow-up in ONE statement:
-      // resolve patient by phone hash, pick the newest 'sent' row, flip it to
-      // 'responded' with the parsed reply. Concurrent replies can't both win
-      // (the second sees no 'sent' row). No cross-schema join — the patient
-      // subquery is tier2, hashes are the lookup key (reception's pattern).
-      (await tx.execute(sql`
-        update tier2.followups f
-        set status = 'responded', response = ${JSON.stringify(response)}::jsonb
-        where f.id = (
-          select f2.id from tier2.followups f2
-          where f2.practice_id = ${input.practiceId}
-            and f2.status = 'sent'
-            and f2.patient_id in (
-              select id from tier2.patients
-              where phone_hash in (${sql.join(
-                hashes.map((h) => sql`${h}`),
-                sql`, `,
-              )})
-            )
-          order by f2.sent_at desc nulls last
-          limit 1
-        )
-        returning f.id
-      `)) as unknown as { id: string }[],
-  );
-  if (rows.length === 0) return { matched: false };
-  return { matched: true, followupId: rows[0].id, structured: choice !== null };
 }

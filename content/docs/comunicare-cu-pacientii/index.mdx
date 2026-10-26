@@ -7,7 +7,7 @@ routes: ["/notifications"]
 NeuralMed vorbește cu pacienții în numele cabinetului: pe WhatsApp, la telefon și prin linkuri cu formulare. Aici aflați ce primește pacientul și când trebuie să interveniți.
 
 <InDemo>
-Nimic nu ajunge la pacienți: mesajele WhatsApp apar ca trimise, dar nu pleacă, e-mailurile nu se trimit, iar agentul telefonic nu este conectat la telefonie. Vedeți [Ce este simulat](/documentatie/demo/ce-este-simulat).
+Emailurile din tabelul de mai jos pleacă de-adevăratelea doar la o adresă reală: programați un pacient cu adresa dumneavoastră de email și primiți confirmarea, mutarea, anularea și mementoul, cu subiectul început cu „[Demo]”. Linkurile din ele deschid paginile din demo. Adresele din datele demo (de exemplu cele terminate în `@example.com`) nu primesc nimic, iar un cabinet demo trimite cel mult 20 de emailuri pe zi. Mesajele WhatsApp apar ca trimise, dar nu pleacă, iar agentul telefonic nu este conectat la telefonie. Vedeți [Ce este simulat](/documentatie/demo/ce-este-simulat).
 </InDemo>
 
 ## Pe scurt
@@ -18,15 +18,14 @@ Nimic nu ajunge la pacienți: mesajele WhatsApp apar ca trimise, dar nu pleacă,
 | Mutarea sau anularea programării | Email | Când programarea e mutată (cu ora nouă și ora veche) sau anulată: din calendar, la telefon, prin asistentul medicului sau de pacient, pe pagina programării. Nu pleacă pentru un pacient venit direct. |
 | Pagina programării | Link în emailul de confirmare și în memento | Pacientul apasă **Confirmați, mutați sau anulați** (în memento, **Confirmați prezența sau anulați**) și, pe pagina programării, alege **Confirm prezența**, **Mut** sau **Anulez**. La **Mut** alege o oră liberă la același medic, pentru același tip de vizită. Mutarea și anularea merg până la termenul cabinetului; după el, pagina îi cere să sune la cabinet. |
 | Mementoul programării | Email | Cu 24 de ore înainte de programare, la orice cabinet, pentru programările **Programat** și **Confirmat**. Un singur email: ziua, ora, medicul, butonul **Confirmați prezența sau anulați** și, doar dacă mai sunt formulare de completat, lista lor cu linkul. Nu pleacă pentru un pacient venit direct. |
-| Formulare înainte de consultație | WhatsApp sau email | După programare, după regulile cabinetului. |
-| Mesaj de follow-up | WhatsApp | La câteva zile după consultație, dacă medicul îl programează. |
-| Asistent virtual | WhatsApp și telefon | Oricând pacientul scrie sau sună și recepția nu răspunde. |
+| Formulare înainte de consultație | Email | După programare, după regulile cabinetului. |
+| Follow-up și rezumatul consultației | — | Vin în portal. Până atunci, pacientul nu primește nimic după consultație. |
+| Recepția AI | Telefon | Oricând pacientul sună și recepția nu răspunde. |
 
 ## Când interveniți
 
-- **Conversație WhatsApp de preluat** — asistentul virtual nu a putut rezolva cererea. Sunați pacientul.
+- **Conversație WhatsApp de preluat** — Recepția AI nu a putut rezolva cererea la telefon. Sunați pacientul.
 - **Alertă urgență — pacient redirecționat la 112** — pacientul a descris o urgență. Sunați-l imediat.
-- **Răspuns follow-up de verificat** sau **Răspuns follow-up urgent** — pacientul a răspuns la mesajul de după consultație. Medicul verifică.
 
 Toate apar în clopoțelul din bara de sus.
 
