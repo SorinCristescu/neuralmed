@@ -9,7 +9,7 @@ own number; nothing changes for callers who reach a human.
 
 - A **Premium** subscription (the voice fallback is premium-gated).
 - The practice's **NeuralMed voice number** — shown in Settings → Operațional
-  once Premium is active (it is the same Twilio number used for WhatsApp).
+  once Premium is active.
 
 ## Conditional-forwarding codes (Romanian mobile carriers)
 
@@ -49,6 +49,6 @@ These are **GSM supplementary-service codes** dialed from the practice's phone.
 
 Forwarding is the **practice's** setting, never NeuralMed's — the practice
 dials `##002#` to stop it. Downgrading from Premium disables the AI answer
-(callers hear a polite "call back / use WhatsApp" message), but the carrier
+(callers hear a polite "please call back later" message), but the carrier
 forwarding stays until the practice cancels it, so always remind them to run
 `##002#` on downgrade.

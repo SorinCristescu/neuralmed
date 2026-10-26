@@ -6,7 +6,7 @@
 
 ## 1. What NeuralMed is
 
-NeuralMed is a multi-tenant SaaS for Romanian medical practices ("cabinete"). It combines an AI medical scribe, practice management (appointments, patients, billing, reports), an AI-assisted WhatsApp/phone reception, a patient portal, and a separate operator control plane for running NeuralMed itself as a business.
+NeuralMed is a multi-tenant SaaS for Romanian medical practices ("cabinete"). It combines an AI medical scribe, practice management (appointments, patients, billing, reports), an AI-assisted phone reception, a patient portal, and a separate operator control plane for running NeuralMed itself as a business.
 
 The product is four applications sharing one codebase:
 
@@ -79,7 +79,7 @@ NeuralMed staff identity is separate from practice membership. A **superadmin** 
 The physician's home screen. Three blocks:
 
 - **Review queue** — visits with unconfirmed AI drafts waiting for your 🔴 confirm. The count is your outstanding clinical-review debt; it drops as you confirm.
-- **Task list** — actionable items from every source: WhatsApp reception ("patient needs help"), follow-up replies, patient recalls, manual tasks. Complete a task to clear it; each shows its source label.
+- **Task list** — actionable items from every source: phone reception ("patient needs help"), patient recalls, manual tasks. Complete a task to clear it; each shows its source label.
 - **Feedback card** — appears once around day 30 and once around day 90 of your practice's life: a short structured questionnaire that feeds NeuralMed's product feedback pipeline. Submit once and it disappears.
 
 ---
@@ -94,8 +94,8 @@ The physician's home screen. Three blocks:
 3. From an appointment you can generate an **intake link** (see §6) and see its intake responses once submitted.
 
 **Connected automation:**
-- **Reminders** — a background job runs every 15 minutes and sends WhatsApp reminders for upcoming appointments (idempotent: never duplicates).
-- WhatsApp reception (§16) can create bookings/booking-requests directly from patient messages.
+- **Reminders** — a background job runs every 15 minutes and e-mails a reminder 24 h before each appointment (idempotent: never duplicates).
+- The phone reception (§17) can create bookings/booking-requests directly from patient calls.
 
 ---
 
@@ -104,7 +104,7 @@ The physician's home screen. Three blocks:
 **What it does:** lets a patient fill in a pre-visit questionnaire from home, without an account.
 
 **How to use (staff side):**
-1. From the appointment (or patient record), generate the intake link and send it to the patient (typically via WhatsApp).
+1. From the appointment (or patient record), generate the intake link and send it to the patient (by e-mail).
 2. The patient opens the tokenized URL — no login — fills the form built from your intake template, and submits.
 3. Responses appear attached to the appointment/visit; the physician sees them in the pre-visit context.
 
@@ -117,7 +117,7 @@ The physician's home screen. Three blocks:
 **What it does:** the patient registry (tier 2, RLS-protected per practice).
 
 **How to use:**
-1. **Create**: full name, CNP (validated 13 digits), phone (E.164), email. Phone/email matter — they're how the portal, WhatsApp, and notifications reach the patient.
+1. **Create**: full name, CNP (validated 13 digits), phone (E.164), email. Phone/email matter — they're how the portal and notifications reach the patient.
 2. **Search** the list by name or phone.
 3. **Open the record** (`/patients/[id]`) — the hub for one person: demographics, GDPR **consent status** (record/verify consent here; it's also surfaced to the patient in the portal), the **lab results panel** (§10), the **pre-visit brief** and **Start Visit** button (§8), and — only when portability is enabled — the "Istoric extern" panel (§14).
 
@@ -150,7 +150,7 @@ Review the draft field by field, edit anything, then **confirm**. Only then:
 - the note becomes part of the permanent record (read-only from now on),
 - the visit status becomes `confirmed`,
 - the plain-language **visit summary** is generated for the patient portal,
-- downstream features unlock (referral letter, billing optimization counting, follow-ups).
+- downstream features unlock (referral letter, billing optimization counting).
 
 An unconfirmed draft is never shown to patients and never used by any automation.
 
@@ -177,7 +177,7 @@ The panel does not exist on unconfirmed visits.
 **How to use:**
 1. On `/patients/[id]` → lab panel → **add result**: pick the test from the catalogue, enter value, unit, and the reference range **exactly as printed by the issuing lab**.
 2. The entry saves as a draft; the treating physician **confirms** each value (🔴), locking it.
-3. Optionally tick the notify checkbox on confirm → the patient gets a WhatsApp message saying results are **available** — deliberately with zero clinical content (no values, no test names). Interpretation happens in consultation.
+3. Nothing is sent to the patient: the panel says the notice comes with the patient portal ("Anunțul către pacient vine în portal"); until then results stay with the physician. Interpretation happens in consultation.
 
 **Deliberate design rules:** there is *no* automatic normal/abnormal flagging anywhere — the app stores ranges as issued and never compares. This keeps the feature outside medical-device territory (see `docs/decisions/cds-legal-review.md` for the same posture on clinical decision support: assume it IS a device and do not build).
 
@@ -247,21 +247,14 @@ All reports are tier-1 aggregates: money, counts, and hours — never clinical c
 
 ---
 
-## 16. WhatsApp reception & patient communications
+## 16. Patient communications
 
-**What it does:** the practice's WhatsApp number becomes an AI-assisted receptionist.
+There is no WhatsApp channel (`docs/adr/0002-fara-whatsapp-doar-portal-si-email.md`): patients reach the practice by phone (§17) and the app reaches patients by e-mail.
 
-**Inbound (patient writes to the practice):**
-- Deterministic triage answers first: booking requests, opening-hours questions, quick-reply menus ("1"/"2").
-- **Emergency keywords** (configurable in Setări → Operațional) trigger an immediate escalation script and a staff task — the AI never improvises on urgent messages.
-- Anything needing a human becomes a **task** on the dashboard.
-- The webhook is signature-verified and fails closed; conversation state is per-patient, PHI-safe.
-
-**Outbound (automated, all idempotent, all respecting the WhatsApp 24-hour template window):**
-- **Reminders** for upcoming appointments (every 15 min sweep).
-- **Follow-ups** after confirmed visits; patient replies are classified ("all good" vs "needs help" → task).
+**Outbound (automated, all idempotent):**
+- **Reminders**: one e-mail 24 h before each appointment (every 15 min sweep).
 - **Recalls**: every Monday the recall job finds patients inactive longer than your configured interval (Setări, 1–36 months) and creates recall tasks for the physician — capped at 20 per physician per run, deduplicated against open tasks.
-- **Lab availability notifications** (§10) ride the same queue.
+- **Follow-ups, visit summaries and lab notices** are not sent; the screens say they come with the patient portal ("vine în portal").
 
 Opt-outs and consent are respected before any outreach renders.
 
@@ -320,8 +313,7 @@ Everything scheduled runs through Inngest; locally, the dev server (`npx inngest
 
 | Job | Schedule | Does |
 |---|---|---|
-| send-reminders | every 15 min | WhatsApp appointment reminders |
-| send-followups | every 15 min | Post-visit follow-up messages |
+| send-reminders | every 15 min | Appointment reminder e-mails |
 | sweep-stuck-visits | every 15 min | Recovers visits stuck mid-pipeline |
 | generate-invoices | daily 02:00 | Practice invoice generation |
 | platform-rollup | daily 04:00 | Counts-only stats for platform reports |
@@ -331,7 +323,7 @@ Everything scheduled runs through Inngest; locally, the dev server (`npx inngest
 | sync-anmdmr / sync-rcp | weekly | Medicines nomenclature refresh |
 | sync-lab (Synevo/MedLife) | monthly | Lab catalogue refresh |
 | monthly-report | 1st, 06:00 | Practice monthly report |
-| *(event-driven)* | — | process-visit-recording, generate-visit-summary, classify-followup-response, draft-form-from-upload |
+| *(event-driven)* | — | process-visit-recording, generate-visit-summary, draft-form-from-upload |
 
 All jobs are idempotent (safe to re-run) and iterate per practice — the RLS model forbids cross-practice sweeps by construction.
 
@@ -355,7 +347,7 @@ Every external service is optional-but-degrading, never crashing:
 |---|---|---|
 | Anthropic (Claude) | Note drafting, summaries, referrals, assistant, triage classify | AI features unavailable; manual paths remain |
 | Deepgram | Speech-to-text (scribe, voice line) | Recording path off; manual notes work |
-| Twilio | WhatsApp + voice line | Reception/comms off; webhook fails closed |
+| Twilio | Voice line | Phone reception off; webhook fails closed |
 | Stripe | Subscriptions, billing webhook | Billing UI shows "not configured" |
 | Resend | Email (invites, monthly report) | Emails silently skipped; in-app equivalents remain |
 | ElevenLabs | Landing voice (Ava), TTS | Landing stays silent |
@@ -371,4 +363,4 @@ Every external service is optional-but-degrading, never crashing:
 **Practice** `/onboarding` · `/dashboard` · `/appointments` · `/patients` · `/patients/[id]` · `/visits/[id]` · `/medications` · `/forms` · `/forms/[id]` · `/reports` · `/reports/dashboard` · `/notifications` · `/account` · `/organizations/new` · `/profile` · `/settings/{assistant,billing,invoicing,operational}` · `/referrals/[id]/pdf` · `/reports/export/[key]` · `/settings/invoicing/[id]/pdf`
 **Portal** `/portal` · `/portal/prescriptions/[id]/pdf`
 **Platform** `/today` · `/clients` · `/clients/[id]` · `/users` · `/platform/{databases,databases/anomalies,campaigns,billing,financial,reports,settings}`
-**Webhooks/API** `/api/inngest` · `/api/webhooks/{clerk,stripe,deepgram}` · `/api/webhooks/twilio/{whatsapp,voice}` · `/api/assistant/{voice,tts}` · `/api/tts` · `/api/voice/turn`
+**Webhooks/API** `/api/inngest` · `/api/webhooks/{clerk,stripe,deepgram}` · `/api/webhooks/twilio/voice` · `/api/assistant/{voice,tts}` · `/api/tts` · `/api/voice/turn`

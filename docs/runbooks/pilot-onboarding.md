@@ -8,14 +8,6 @@ docs: `docs/compliance/dpia.md`, `docs/compliance/dpa-register.md`,
 
 ## T-4 weeks — the long-lead items (start the day they sign)
 
-- [ ] **Twilio WhatsApp sender for the practice's number** — the ONE item
-      with real lead time (Meta business verification + sender approval:
-      1–3 weeks). Needed: the practice's legal name, address, CUI, a logo,
-      and the phone number that will carry WhatsApp. Start at Twilio →
-      Messaging → Senders. Message templates (reminders T-24/T-2,
-      confirmations, follow-up openers) go for approval at the same time —
-      the copy is in `src/features/reception/server/messages.ts` and
-      `src/features/followup/server/quick-reply.ts`.
 - [ ] Premium only: a Twilio Voice number for the phone fallback +
       carrier-forwarding validation per `docs/runbooks/phone-forwarding.md`.
 - [ ] DPA signed with the practice (NeuralMed = processor; the practice =
@@ -44,12 +36,11 @@ docs: `docs/compliance/dpia.md`, `docs/compliance/dpa-register.md`,
 2. **Existing patients**: no bulk import — consents collect naturally at
    each patient's next visit (PRD Open Question 7). First weeks = every
    visit starts with the 30-second consent step.
-3. **WhatsApp**: patients who write in are consenting to be answered on
-   that channel; business-initiated messages (reminders) ride the
-   appointment relationship — the reception bot always identifies itself
-   as automated and 112 escalation is deterministic.
+3. **Phone reception**: reminders (e-mail) ride the appointment
+   relationship — the reception bot always identifies itself as automated
+   and 112 escalation is deterministic.
 4. **The patient portal** is opt-in via magic link; plain-language visit
-   summaries only go out if the physician enables the follow-up toggle.
+   summaries are not sent — they come with the patient portal.
 
 ## Week 1–3 — white-glove (the retention window)
 
