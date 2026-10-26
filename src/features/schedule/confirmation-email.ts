@@ -37,7 +37,7 @@ export const time = (d: Date) => formatAppTime(d, "HH:mm");
 /** Why this inbox: a minor's appointment reaches the Aparținător. */
 export function whyYou(practice: string, child: string | null): string {
   return child
-    ? `Primiți acest e-mail ca aparținător al lui ${child}, care are o programare la ${practice}.`
+    ? `Primiți acest e-mail ca aparținător pentru ${child}, care are o programare la ${practice}.`
     : `Primiți acest e-mail pentru că aveți o programare la ${practice}.`;
 }
 

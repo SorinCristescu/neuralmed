@@ -79,7 +79,7 @@ describe("InvitationForms for a minor", () => {
 // #46: the Aparținător declares they sign in the minor's name before agreeing.
 describe("InvitationForms: the Aparținător's declaration", () => {
   const declaration =
-    "Semnez acest consimțământ ca aparținător (mamă) al lui Andrei Toma, în numele lui. Declarațiile de mai jos privesc pacientul minor.";
+    "Ca aparținător (mamă), semnez acest consimțământ în numele pacientului minor Andrei Toma. Declarațiile de mai jos îl privesc pe pacient.";
 
   it("must be ticked before a minor's consent can be signed, and is sent with it", async () => {
     render(<InvitationForms token="t" practiceName="C" forms={[consent]} forChild="Andrei" guardianDeclaration={declaration} />);
@@ -99,7 +99,7 @@ describe("InvitationForms: the Aparținător's declaration", () => {
   it("is not shown to an adult", async () => {
     render(<InvitationForms token="t" practiceName="C" forms={[consent]} />);
     fireEvent.click(screen.getByRole("button", { name: "Completează" }));
-    expect(screen.queryByText(/Semnez acest consimțământ/)).toBeNull();
+    expect(screen.queryByText(/semnez acest consimțământ în numele/)).toBeNull();
     await waitFor(() => expect((screen.getByRole("button", { name: "Sunt de acord" }) as HTMLButtonElement).disabled).toBe(false));
   });
 });

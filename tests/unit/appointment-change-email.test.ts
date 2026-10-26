@@ -79,7 +79,7 @@ describe("appointmentMovedEmail", () => {
     expect(m.subject).toBe("Programare mutată pentru Andrei: luni, 26 octombrie, ora 11:30, la Cabinet Cardio Vita");
     expect(m.html).toContain("Bună ziua, Elena Pop");
     expect(m.html).toContain("Programarea pentru Andrei la Cabinet Cardio Vita a fost mutată.");
-    expect(m.text).toContain("ca aparținător al lui Andrei");
+    expect(m.text).toContain("ca aparținător pentru Andrei");
   });
 });
 
@@ -134,7 +134,7 @@ describe("appointmentCancelledEmail", () => {
     const m = appointmentCancelledEmail({ ...cancelled, patientName: "Elena Pop", forChild: "Andrei" });
     expect(m.subject).toBe("Programare anulată pentru Andrei: vineri, 23 octombrie, ora 14:00, la Cabinet Cardio Vita");
     expect(m.html).toContain("Programarea pentru Andrei la Cabinet Cardio Vita a fost anulată.");
-    expect(m.text).toContain("ca aparținător al lui Andrei, a cărui programare la Cabinet Cardio Vita a fost anulată.");
+    expect(m.text).toContain("ca aparținător pentru Andrei: programarea la Cabinet Cardio Vita a fost anulată.");
   });
 });
 

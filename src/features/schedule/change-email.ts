@@ -173,7 +173,7 @@ export function appointmentCancelledEmail(input: AppointmentCancelledInput): App
     // The Programare is gone: not "aveți o programare".
     why: (practice, child) =>
       child
-        ? `Primiți acest e-mail ca aparținător al lui ${child}, a cărui programare la ${practice} a fost anulată.`
+        ? `Primiți acest e-mail ca aparținător pentru ${child}: programarea la ${practice} a fost anulată.`
         : `Primiți acest e-mail pentru că programarea dumneavoastră la ${practice} a fost anulată.`,
     assetBase: input.assetBase,
   });

@@ -27,7 +27,7 @@ afterEach(() => {
 
 const schema = { title: "Consimțământ contact", locale: "ro" as const, fields: [] };
 const DECLARATION =
-  "Semnez acest consimțământ ca aparținător (mamă) al lui Andrei Toma, în numele lui. Declarațiile de mai jos privesc pacientul minor.";
+  "Ca aparținător (mamă), semnez acest consimțământ în numele pacientului minor Andrei Toma. Declarațiile de mai jos îl privesc pe pacient.";
 const live = (forChild: string | null) => ({
   state: "live" as const,
   secondsLeft: 600,
@@ -88,6 +88,6 @@ describe("KioskSurface: the Aparținător's declaration", () => {
   it("asks nothing of an adult", () => {
     render(<KioskSurface initial={live(null)} />);
     fireEvent.click(screen.getByRole("button", { name: "Completează" }));
-    expect(screen.queryByText(/Semnez acest consimțământ/)).toBeNull();
+    expect(screen.queryByText(/semnez acest consimțământ în numele/)).toBeNull();
   });
 });
