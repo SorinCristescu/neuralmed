@@ -63,7 +63,8 @@ describe("no new 'whatsapp' rows (0119)", () => {
     const s = await seed();
     const err = await db1
       .insert(appointments)
-      .values({ ...appointment(s, 2), channel: "whatsapp" })
+      // A row created after the cutoff, whatever the day the suite runs on.
+      .values({ ...appointment(s, 2), channel: "whatsapp", createdAt: new Date("2026-11-01T09:00:00Z") })
       .then(() => null, (e: unknown) => e);
     expect(errorChain(err)).toMatch(/appointments_no_new_whatsapp/);
   });
