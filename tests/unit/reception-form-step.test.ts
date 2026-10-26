@@ -23,6 +23,20 @@ describe("formStepOpening", () => {
     expect(o.resolved).toBeUndefined();
   });
 
+  it("an email already given at the booking is used without asking (ticket #76)", () => {
+    const o = formStepOpening({ email: true }, { emailOnFile: true });
+    expect(o.resolved).toBe("email");
+    expect(o.line).toMatch(/formular de pre-consultație/);
+    expect(o.line).toContain("Vă trimitem linkul către formular pe email.");
+    expect(o.line).not.toContain(FORM_ASK_EMAIL_RO);
+    // The cabinet does not send forms by email: the address changes nothing.
+    expect(formStepOpening({ email: false }, { emailOnFile: true }).resolved).toBe("in_office");
+  });
+
+  it("asks for an e-mail when none was given at the booking", () => {
+    expect(formStepOpening({ email: true }).line.endsWith(FORM_ASK_EMAIL_RO)).toBe(true);
+  });
+
   it("goes straight to the cabinet, 15 minutes early, when the cabinet does not send by e-mail", () => {
     const o = formStepOpening({ email: false });
     expect(o.resolved).toBe("in_office");

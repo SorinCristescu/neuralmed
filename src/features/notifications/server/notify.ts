@@ -19,17 +19,19 @@ import type { NotificationType } from "@/features/notifications/types";
 // types, so it has no preference to honour and reaches everyone entitled.
 
 // Task sources are HIGH-priority notifications (role matrix §3.1/§3.2):
-// follow-up escalations, reception handoffs, urgency triage. portal_link is
-// normal: its push starts off in the preferences.
+// follow-up escalations, reception handoffs, urgency triage. portal_link and
+// missing_email are normal: their push starts off in the preferences.
 const MINIMAL_PAYLOAD: PushPayload = {
   title: "NeuralMed",
   body: "Aveți o alertă nouă în aplicație.",
   url: "/notifications",
 };
 
+const RECEPTION_SOURCES = new Set<NotificationType>(["portal_link", "missing_email"]);
+
 // physician task → that physician; assistant task → every assistant + admin
-// of the practice, plus Recepția for a portal link (the audience the
-// role-shaped RLS shows it to, 0108).
+// of the practice, plus Recepția for a portal link or a missing email (the
+// audience the role-shaped RLS shows it to, 0108/0118).
 async function resolveAssignees(input: {
   practiceId: string;
   assigneeRole: "physician" | "assistant";
@@ -48,7 +50,7 @@ async function resolveAssignees(input: {
         or(
           eq(members.role, "assistant"),
           eq(members.isAdmin, true),
-          ...(input.source === "portal_link" ? [eq(members.role, "receptionist")] : []),
+          ...(input.source && RECEPTION_SOURCES.has(input.source) ? [eq(members.role, "receptionist")] : []),
         ),
       ),
     );

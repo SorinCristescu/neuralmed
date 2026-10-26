@@ -57,6 +57,11 @@ export const NOTIFICATION_META: Record<
     priority: "normal",
     href: "/notifications",
   },
+  missing_email: {
+    title: "Lipsește emailul — sunați pacientul",
+    priority: "normal",
+    href: "/notifications",
+  },
   draft_ready: {
     title: "Notă gata de revizuire",
     priority: "normal",
@@ -128,6 +133,7 @@ export const DEFAULT_PREFS: NotificationPrefs = {
   patient_recall: channels(true, false),
   red_flag_response: channels(true, true),
   portal_link: channels(true, false),
+  missing_email: channels(true, false),
   draft_ready: channels(true, false),
   appointment_upcoming: {
     inApp: true,

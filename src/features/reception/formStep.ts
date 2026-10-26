@@ -1,9 +1,11 @@
 // The pre-consultation form step, spoken after a NEW patient's phone booking.
 //
-// Every new patient owes a form before the first visit. On the phone the
-// receptionist asks for an e-mail address to send the link to; without one
-// the form is filled in at the cabinet and the patient comes 15 minutes
-// early. There is no WhatsApp (ADR-0002). Code opens the step (so it cannot be
+// Every new patient owes a form before the first visit. The email asked at
+// the booking (ticket #76) is where the link goes, no question asked.
+// Without one, the receptionist asks for an e-mail address (written only onto
+// a Fișă this booking created; ticket #76); without that either, the form is
+// filled in at the cabinet and the patient comes 15 minutes early. There is
+// no WhatsApp (ADR-0002). Code opens the step (so it cannot be
 // skipped) and decides plain da/nu answers to ITS OWN questions; a dictated
 // address or anything vaguer goes to the model, which ends the step with the
 // set_form_delivery tool.
@@ -36,11 +38,22 @@ export function formChoiceLine(choice: FormChoice): string {
 }
 
 /**
- * The line that opens the step, said right after the booking. A cabinet that
- * does not send forms by e-mail skips the question: the patient is told at
- * once to come early (resolved: in_office).
+ * The line that opens the step, said right after the booking. An email the
+ * caller already gave at the booking (ticket #76) is where the link goes, no
+ * question asked (resolved: email). A cabinet that does not send forms by
+ * e-mail skips the question: the patient is told at once to come early
+ * (resolved: in_office).
  */
-export function formStepOpening(ch: FormChannels): { line: string; resolved?: "in_office" } {
+export function formStepOpening(
+  ch: FormChannels,
+  opts: { emailOnFile?: boolean } = {},
+): { line: string; resolved?: "in_office" | "email" } {
+  if (ch.email && opts.emailOnFile) {
+    return {
+      line: `${FORM_INTRO_RO} Vă trimitem linkul către formular pe email. Vă rog să-l completați înainte de consultație. ${ANYTHING_ELSE_RO}`,
+      resolved: "email",
+    };
+  }
   if (ch.email) return { line: `${FORM_INTRO_RO} ${FORM_ASK_EMAIL_RO}` };
   return {
     line: `Fiind prima consultație la noi, formularul de pre-consultație se completează la cabinet, înainte de consultație. ${FORM_EARLY_RO} ${ANYTHING_ELSE_RO}`,

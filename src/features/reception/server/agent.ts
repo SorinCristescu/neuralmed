@@ -9,8 +9,10 @@ import {
   loadConversation,
   recordCommitted,
   setPendingStaged,
+  setBookingEmail,
   setProxyDetails,
   setUnverifiedClaim,
+  type BookingEmail,
   type ProxyDetails,
   type ConversationMessage,
 } from "@/features/reception/server/conversation";
@@ -65,6 +67,7 @@ import {
   MESSAGE_TOPIC_RO,
 } from "@/features/reception/callMessages";
 import { formStepBlock } from "@/features/reception/formStep";
+import { bookingEmailBlock, parseBookingEmail } from "@/features/reception/bookingEmail";
 import { calendarBlock } from "@/features/reception/calendarBlock";
 import { replyProblem } from "@/features/reception/replyGuards";
 import { callerOnNumber, isMinorOn } from "@/features/patients/match";
@@ -140,6 +143,11 @@ export const TOOLS: Anthropic.Tool[] = [
         physicianId: { type: "string" },
         startsAt: { type: "string", description: "ISO 8601" },
         patientName: { type: "string", description: "Numele complet al pacientului" },
+        email: {
+          type: "string",
+          description:
+            "Adresa de email a pacientului (pentru un copil, a părintelui), scrisă corect din ce a dictat și confirmată de el după ce i-ai citit-o literă cu literă. Lipsește când pacientul nu are email sau nu a reușit să-l dicteze.",
+        },
         previousPhone: {
           type: "string",
           description:
@@ -308,6 +316,9 @@ const stageBookingInput = z.object({
   physicianId: z.uuid(),
   startsAt: z.string(),
   patientName: z.string().min(3).max(255),
+  // Checked on its own (parseBookingEmail): a bad address goes back to the model
+  // as a question to ask again, not as a malformed call.
+  email: z.string().max(200).optional(),
   previousPhone: z.string().min(5).max(32).optional(),
   birthYear: z.number().int().min(1900).max(2100).optional(),
   forOther: z
@@ -665,6 +676,14 @@ export function forOtherProblem(
   return null;
 }
 
+/** The address given for the booking being committed, if it was this one. */
+export function emailFor(
+  given: BookingEmail | null | undefined,
+  stagedId: string,
+): string | undefined {
+  return given && given.stagedId === stagedId ? given.email : undefined;
+}
+
 /** The patient details for a someone-else booking being committed. */
 export function dependentFor(
   details: ProxyDetails | null | undefined,
@@ -737,6 +756,8 @@ async function executeTool(
         .where(and(eq(visitTypes.id, input.visitTypeId), eq(visitTypes.practiceId, practiceId)))
         .limit(1);
       if (!doc || !vt) return { ok: false, error: "Medic sau tip de consultație inexistent." };
+      const contact = parseBookingEmail(input.email);
+      if ("error" in contact) return { ok: false, error: contact.error };
       const forOther = input.forOther;
       if (forOther) {
         const problem = forOtherProblem(forOther, input.previousPhone);
@@ -787,9 +808,15 @@ async function executeTool(
           forOther: Boolean(forOther),
         }),
       });
-      // Who the patient is stays in the tier2 conversation until the commit.
+      // Who the patient is stays in the tier2 conversation until the commit:
+      // the address too, never the tier1 payload.
       const stagedId = (staged as { stagedId?: string }).stagedId;
       if (stagedId && hooks.conversationId) {
+        await setBookingEmail(
+          practiceId,
+          hooks.conversationId,
+          contact.email ? { stagedId, email: contact.email } : null,
+        );
         await setProxyDetails(
           practiceId,
           hooks.conversationId,
@@ -871,6 +898,7 @@ async function executeTool(
         stagedId: input.stagedId,
         patientConfirmed: input.patientConfirmed,
         dependent: dependentFor(state?.proxyDetails, input.stagedId, patientPhone),
+        patientEmail: emailFor(state?.bookingEmail, input.stagedId),
         email: hooks.mailbox,
       });
       if (isNewBooking(result) && !hooks.testMode) {
@@ -880,18 +908,31 @@ async function executeTool(
           channel: "phone_ai",
         });
       }
-      // The confirmation e-mail left (ticket #69): the model says so, in the
+      // The confirmation e-mail left (ticket #69), or the address dictated was
+      // not recorded and Recepția confirms it (#76): the model says so, in the
       // same words as the code-decided path (confirmedReply).
-      const told =
-        result.ok && result.confirmationEmailed
-          ? {
-              ...result,
-              confirmationEmail: `Confirmarea a plecat pe email: după ce spui că programarea e făcută, spune EXACT: «${CONFIRMATION_EMAILED_RO}»`,
-            }
-          : result;
+      const emailLine = !result.ok
+        ? null
+        : result.confirmationEmailed
+          ? CONFIRMATION_EMAILED_RO
+          : result.emailToConfirm
+            ? EMAIL_TO_CONFIRM_RO
+            : null;
+      const told = emailLine
+        ? {
+            ...result,
+            confirmationEmail: `După ce spui că programarea e făcută, spune EXACT: «${emailLine}»`,
+          }
+        : result;
       if (result.ok && result.kind === "booking" && result.appointmentId && hooks.conversationId) {
         const formLine = await openFormStep(
-          { practiceId, conversationId: hooks.conversationId, appointmentId: result.appointmentId },
+          {
+            practiceId,
+            conversationId: hooks.conversationId,
+            appointmentId: result.appointmentId,
+            patientCreated: result.patientCreated === true,
+            missingEmail: { callerPhone: patientPhone, dictatedEmail: emailFor(state?.bookingEmail, input.stagedId) },
+          },
           hooks,
         );
         if (formLine) {
@@ -912,7 +953,7 @@ async function executeTool(
       }
       const input = parseOrThrow(formDeliveryInput, rawInput);
       if (input.channel === "email" && !step.email) {
-        return { ok: false, error: "Cabinetul nu trimite formularele pe email. Folosiți in_office." };
+        return { ok: false, error: "Formularul nu pleacă pe email în acest apel. Folosiți in_office." };
       }
       const say = await finishFormStep(practiceId, hooks.conversationId, step, input);
       return { ok: true, channel: input.channel, say };
@@ -1393,6 +1434,7 @@ export async function handleConfirmationReply(input: {
     stagedId: pending.id,
     patientConfirmed: true,
     dependent: dependentFor(conversation.state.proxyDetails, pending.id, input.patientPhone),
+    patientEmail: emailFor(conversation.state.bookingEmail, pending.id),
     email: hooks.mailbox,
   });
   emit(hooks, {
@@ -1420,15 +1462,29 @@ export async function handleConfirmationReply(input: {
       channel: "phone_ai",
     });
   }
-  // A new patient's phone booking goes straight on to the form step.
+  // A new patient's phone booking goes straight on to the form step; a phone
+  // booking that leaves the Fișă without an email, to «Lipsește emailul».
   const followUp =
     result.kind === "booking" && result.appointmentId
       ? await openFormStep(
-          { practiceId: input.practiceId, conversationId: input.conversationId, appointmentId: result.appointmentId },
+          {
+            practiceId: input.practiceId,
+            conversationId: input.conversationId,
+            appointmentId: result.appointmentId,
+            patientCreated: result.patientCreated === true,
+            missingEmail: {
+              callerPhone: input.patientPhone,
+              dictatedEmail: emailFor(conversation.state.bookingEmail, pending.id),
+            },
+          },
           hooks,
         )
       : null;
-  return confirmedReply(result.summary, { emailed: result.confirmationEmailed === true, followUp });
+  return confirmedReply(result.summary, {
+    emailed: result.confirmationEmailed === true,
+    emailToConfirm: result.emailToConfirm === true,
+    followUp,
+  });
 }
 
 /** A committed NEW booking (not a move or a cancellation), for analytics. */
@@ -1441,6 +1497,9 @@ function isNewBooking(
 /** Said after a booking whose confirmation e-mail left (ticket #69). */
 export const CONFIRMATION_EMAILED_RO = "Primiți confirmarea pe email.";
 
+/** Said after a booking whose dictated address was not recorded on the Fișă (#76). */
+export const EMAIL_TO_CONFIRM_RO = "Colegii de la recepție vă vor confirma adresa de email.";
+
 /**
  * The spoken/written line after a committed action: the summary without its
  * trailing question. The e-mail promise is made only when the booking funnel
@@ -1449,7 +1508,7 @@ export const CONFIRMATION_EMAILED_RO = "Primiți confirmarea pe email.";
  */
 export function confirmedReply(
   summary: string,
-  opts: { emailed: boolean; followUp?: string | null },
+  opts: { emailed: boolean; emailToConfirm?: boolean; followUp?: string | null },
 ): string {
   // The read-back templates end "…{when}. Confirmați?": drop the question AND
   // the full stop before it, or the line reads "…09:30.. Vă mai pot…".
@@ -1457,7 +1516,11 @@ export function confirmedReply(
     .replace(/\s*(Confirmați|Sunteți sigur)\?$/u, "")
     .trim()
     .replace(/[.\s]+$/u, "");
-  const emailed = opts.emailed ? ` ${CONFIRMATION_EMAILED_RO}` : "";
+  const emailed = opts.emailed
+    ? ` ${CONFIRMATION_EMAILED_RO}`
+    : opts.emailToConfirm
+      ? ` ${EMAIL_TO_CONFIRM_RO}`
+      : "";
   // Say what was DONE, in the past tense, not the read-back again.
   const done = what.startsWith("Deci: pentru ")
     ? `Gata, am făcut programarea pentru ${what.slice("Deci: pentru ".length)}`
@@ -1529,6 +1592,8 @@ export async function buildAgentSystemPrompt(args: {
   pending: { id: string; summary: string } | null;
   /** Read-back summaries of actions already committed in this call. */
   committed?: string[];
+  /** A phone call: the email is asked at the booking (ticket #76). */
+  voice?: boolean;
   /** Voice: the new-patient form step is open. */
   formStep?: { email: boolean } | null;
   /** Configurare recepție: an edited reception template. */
@@ -1563,6 +1628,7 @@ export async function buildAgentSystemPrompt(args: {
   }, args.template);
   let system = `${base}\n\n${calendarBlock()}`;
   if (args.systemExtra) system += `\n\n${args.systemExtra}`;
+  if (args.voice) system += `\n\n${bookingEmailBlock(upcoming.caller)}`;
   if (args.committed?.length) {
     system += `\n\n${committedBlock(args.committed)}`;
   }
@@ -1632,6 +1698,7 @@ export async function runReceptionAgent(
     systemExtra: deps.systemExtra,
     pending: conversation.state.pendingStaged ?? null,
     committed: (conversation.state.committed ?? []).map((c) => c.summary),
+    voice: conversation.channel === "voice",
     formStep: conversation.state.formStep ?? null,
     template: deps.config?.basePrompt,
   });

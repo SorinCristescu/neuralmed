@@ -253,6 +253,15 @@ describe("a returning patient entered as new at the desk", () => {
     expect(await contact(id)).toEqual({ email: null, no_email_reason: null });
   });
 
+  it("the AI verifying a returning patient on a new number fills nothing in either", async () => {
+    const id = await patient(reception, "Rodica Revenită");
+    const known = await phoneOf(id);
+    expect(
+      await book({ name: known.full_name, phone: "+40799111222", email: "rodica@example.ro", verifiedPatientId: id }),
+    ).toMatchObject({ ok: true, patientId: id });
+    expect(await contact(id)).toEqual({ email: null, no_email_reason: null });
+  });
+
   it("«Pacient nou» in Pacienți only says the patient exists: the record is left as it is", async () => {
     const id = await patient(reception, "Vasile Existent");
     const known = await phoneOf(id);
