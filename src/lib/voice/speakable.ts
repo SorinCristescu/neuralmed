@@ -408,3 +408,76 @@ export function speakableRo(text: string): string {
 
   return out;
 }
+
+// ── The phone voice ─────────────────────────────────────────────────────────
+// The Recepția AI speaks through ElevenLabs Flash v2.5, which does NOT turn
+// digits into words (tts.ts). speakableRo handles "15:30", dates and phone
+// numbers, but the model also writes hours as "15 și 30" or "sau 13", and the
+// voice mumbled them (live demo call, 26 Oct 2026). So on the phone no digit
+// may reach the voice: hours first, then every number left, as words.
+
+const TENS_ALL = [
+  "", "", "douăzeci", "treizeci", "patruzeci", "cincizeci",
+  "șaizeci", "șaptezeci", "optzeci", "nouăzeci",
+] as const;
+
+function under100(n: number): string {
+  if (n < 10) return UNITS[n];
+  if (n < 20) return TEENS[n - 10];
+  const tens = TENS_ALL[Math.floor(n / 10)];
+  const unit = n % 10;
+  return unit === 0 ? tens : `${tens} și ${UNITS[unit]}`;
+}
+
+function under1000(n: number): string {
+  const hundreds = Math.floor(n / 100);
+  const rest = n % 100;
+  const h =
+    hundreds === 0 ? "" : hundreds === 1 ? "o sută" : `${under100(hundreds)} sute`;
+  return [h, rest ? under100(rest) : ""].filter(Boolean).join(" ");
+}
+
+/**
+ * A whole number 0..999 999 in Romanian words, feminine where agreement
+ * applies ("două sute", "două mii", "douăzeci și una de mii") — the form
+ * that reads right before most nouns a receptionist says (ore, locuri, mii).
+ */
+export function cardinalWordsRo(n: number): string {
+  if (!Number.isInteger(n) || n < 0 || n > 999_999) return String(n);
+  if (n === 0) return "zero";
+  const thousands = Math.floor(n / 1000);
+  const rest = n % 1000;
+  let t = "";
+  if (thousands === 1) t = "o mie";
+  else if (thousands > 1) {
+    let w = under1000(thousands);
+    if (thousands % 10 === 1 && thousands % 100 !== 11) w = w.replace(/unu$/, "una");
+    const r = thousands % 100;
+    const de = thousands >= 20 && !(r >= 1 && r <= 19);
+    t = `${w}${de ? " de" : ""} mii`;
+  }
+  return [t, rest ? under1000(rest) : ""].filter(Boolean).join(" ");
+}
+
+// A bare hour after a preposition or a list word ("la 9", "sau 13"), when
+// what follows is not a noun it counts ("la 2 pacienți" stays a count).
+const BARE_HOUR =
+  /\b(la|sau|ori)\s+(\d{1,2})\b(?![:,.]\d)(?!\s+(?!și\b|sau\b|ori\b)[A-Za-zĂÂÎȘȚăâîșț])/g;
+
+/** speakableRo for the phone voice: every number arrives as words. */
+export function speakablePhoneRo(text: string): string {
+  let out = speakableRo(text);
+  // "15 și 30": an hour and its minutes, written the way they are said.
+  out = out.replace(/\b(\d{1,2}) și (\d{2})\b/g, (m, hh: string, mm: string) => {
+    const h = Number(hh);
+    const min = Number(mm);
+    return h <= 23 && min <= 59 ? `${numberWordsRo(h)} și ${numberWordsRo(min)}` : m;
+  });
+  out = out.replace(BARE_HOUR, (m, word: string, hh: string) => {
+    const h = Number(hh);
+    return h <= 23 ? `${word} ora ${numberWordsRo(h)}` : m;
+  });
+  // Decimals before whole numbers: "1,5" is „unu virgulă cinci".
+  out = out.replace(/\b(\d+),(\d+)\b/g, (_m, a: string, b: string) => `${cardinalWordsRo(Number(a))} virgulă ${cardinalWordsRo(Number(b))}`);
+  return out.replace(/\d+/g, (m) => cardinalWordsRo(Number(m)));
+}

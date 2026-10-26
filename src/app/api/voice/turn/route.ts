@@ -10,7 +10,7 @@ import {
   openVoiceCall,
 } from "@/features/reception/server/voiceAgent";
 import { startTransfer } from "@/features/voice/server/transfer";
-import { speakableRo } from "@/lib/voice/speakable";
+import { speakablePhoneRo } from "@/lib/voice/speakable";
 import { recordVoiceUsage } from "@/lib/voice/usage";
 
 // Voice turn endpoint (TASK-074). The relay (services/voice-relay) is pure
@@ -102,13 +102,14 @@ export async function POST(request: NextRequest) {
   };
 
   try {
-    // speakableRo at the TTS boundary ONLY: the relay speaks these strings
-    // verbatim, so times become words („nouă și treizeci") and phone numbers
-    // are dictated digit by digit. The conversation record keeps the original
+    // speakablePhoneRo at the TTS boundary ONLY: the relay speaks these strings
+    // verbatim and the phone voice reads no digits, so every number becomes
+    // words („nouă și treizeci", „ora treisprezece") and phone numbers are
+    // dictated digit by digit. The conversation record keeps the original
     // text — the transform never touches what is stored.
     if (input.event === "start") {
       const opened = await openVoiceCall(ctx, { resume: input.resume === true });
-      const reply = opened ? speakableRo(opened.opening) : null;
+      const reply = opened ? speakablePhoneRo(opened.opening) : null;
       await meterReply(input.practiceId, reply);
       return NextResponse.json({
         reply,
@@ -135,7 +136,7 @@ export async function POST(request: NextRequest) {
       transcript: input.transcript,
       seq: input.seq,
     });
-    const reply = result.reply ? speakableRo(result.reply) : null;
+    const reply = result.reply ? speakablePhoneRo(result.reply) : null;
     await meterReply(input.practiceId, reply);
     return NextResponse.json({
       reply,
