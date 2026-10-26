@@ -68,7 +68,7 @@ import {
 } from "@/features/reception/callMessages";
 import { formStepBlock } from "@/features/reception/formStep";
 import { bookingEmailBlock, parseBookingEmail } from "@/features/reception/bookingEmail";
-import { parseModelInstant } from "@/features/reception/modelInstant";
+import { parseModelInstant } from "@/lib/modelInstant";
 import { calendarBlock } from "@/features/reception/calendarBlock";
 import { replyProblem } from "@/features/reception/replyGuards";
 import { callerOnNumber, isMinorOn } from "@/features/patients/match";
@@ -107,7 +107,7 @@ const INVALID_STARTS_AT = "Ora programării nu este validă. Folosiți startsAt 
 
 /**
  * The model's `startsAt` as the UTC stamp the rest of the code uses, or null
- * when it is not a time. Its UTC offset is ignored (modelInstant.ts): the
+ * when it is not a time. Its UTC offset is ignored (lib/modelInstant.ts): the
  * wall clock is Romania's time, the one the patient agreed to.
  */
 function modelStartsAt(value: string): string | null {

@@ -67,3 +67,47 @@ export function isAppToday(wallTime: Date): boolean {
     wallTime.getDate() === now.getDate()
   );
 }
+
+// ── Romania's day (ticket #98) ───────────────────────────────────────────────
+// "Today", "tomorrow" and day ranges are Romania's calendar days, whatever the
+// server's clock: Vercel runs in UTC, so its midnight is 02:00 or 03:00 in
+// Bucharest and an early-morning "today" used to be yesterday. Days are named
+// by their key ("2026-10-27") and turned into instants only at the edges.
+
+const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Romania's calendar day of an instant, "2026-10-27". */
+export function appDayKey(instant: Date | string): string {
+  return formatInTimeZone(instant, APP_TIMEZONE, "yyyy-MM-dd");
+}
+
+/** The instant Romania's day `dayKey` begins (Bucharest midnight). */
+export function appDayStart(dayKey: string): Date {
+  return fromAppTime(`${dayKey}T00:00:00`);
+}
+
+/** The calendar day `n` days after `dayKey` (a day may last 23 or 25 hours). */
+export function addAppDays(dayKey: string, n: number): string {
+  const d = new Date(`${dayKey}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Romania's day named by a value from a client or a model: a plain day as it
+ * is; a UTC stamp ("…Z") by the day it falls on in Bucharest; any other time
+ * by its own date (the wall clock is Romania's, whatever offset is written —
+ * lib/modelInstant.ts). Null when it is not a date.
+ */
+export function appDayOf(value: string): string | null {
+  const text = value.trim();
+  if (DAY_KEY.test(text)) return text;
+  if (/^\d{4}-\d{2}-\d{2}T/.test(text)) {
+    if (/Z$/i.test(text)) {
+      const at = new Date(text);
+      return Number.isNaN(at.getTime()) ? null : appDayKey(at);
+    }
+    return text.slice(0, 10);
+  }
+  return null;
+}

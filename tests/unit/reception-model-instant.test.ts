@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseModelInstant } from "@/features/reception/modelInstant";
+import { parseModelInstant } from "@/lib/modelInstant";
 
 // The Recepția AI's model writes the time the patient agreed to. Its UTC
 // offsets are not to be trusted: on 26 Oct 2026, the day after Romania went
@@ -36,5 +36,13 @@ describe("parseModelInstant", () => {
 
   it("returns an invalid date for something that is not a time", () => {
     expect(Number.isNaN(parseModelInstant("mâine la 15").getTime())).toBe(true);
+  });
+});
+
+describe("parseModelInstant: a day without a time", () => {
+  it("is that day's Bucharest midnight", () => {
+    // Winter: +02:00. The day Romania went back (25 Oct) still began at +03:00.
+    expect(iso("2026-10-27")).toBe("2026-10-26T22:00:00.000Z");
+    expect(iso("2026-10-25")).toBe("2026-10-24T21:00:00.000Z");
   });
 });

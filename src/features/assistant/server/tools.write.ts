@@ -10,9 +10,11 @@ import {
 } from "@/features/assistant/server/tools.read";
 import { PATIENT_MESSAGE_IN_PORTAL_RO } from "@/features/portal/comesInPortal";
 import type { PracticeContext } from "@/lib/auth/context";
+import { appDayKey, appDayOf, appDayStart } from "@/lib/datetime";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { appointments, visitTypes } from "@/lib/db/tier1/schema";
+import { parseModelInstant } from "@/lib/modelInstant";
 
 // Assistant write tools (TASK-103, spec §3.2/§4): every tool returns a
 // PROPOSAL and writes NOTHING — the 🔴 confirmation card commits through
@@ -106,7 +108,7 @@ export async function proposeBooking(
   ctx: PracticeContext,
   input: { patientName?: string; patientId?: string; visitTypeName?: string; startsAtIso: string },
 ): Promise<ProposeResult> {
-  const startsAt = new Date(input.startsAtIso);
+  const startsAt = parseModelInstant(input.startsAtIso);
   if (Number.isNaN(startsAt.getTime()) || startsAt.getTime() < Date.now()) {
     return { ok: false, reason: "Data propusă este invalidă sau în trecut." };
   }
@@ -169,14 +171,13 @@ async function ownUpcomingAppointment(
   if (rows.length === 0) return null;
   if (!onDateIso) return rows[0];
 
-  const wanted = new Date(onDateIso);
-  if (Number.isNaN(wanted.getTime())) return { error: "Data indicată este invalidă." };
-  const dayKey = (d: Date) =>
-    d.toLocaleDateString("ro-RO", { timeZone: "Europe/Bucharest" });
-  const match = rows.find((r) => dayKey(new Date(r.startsAt)) === dayKey(wanted));
+  // Romania's day the doctor named, whatever offset the model wrote (#98).
+  const wanted = appDayOf(onDateIso);
+  if (!wanted) return { error: "Data indicată este invalidă." };
+  const match = rows.find((r) => appDayKey(new Date(r.startsAt)) === wanted);
   return (
     match ?? {
-      error: `Pacientul nu are o programare pe ${dayKey(wanted)}. Programări viitoare: ${rows
+      error: `Pacientul nu are o programare pe ${appDayStart(wanted).toLocaleDateString("ro-RO", { timeZone: "Europe/Bucharest" })}. Programări viitoare: ${rows
         .map((r) => dateRo(new Date(r.startsAt).toISOString()))
         .join("; ")}.`,
     }
@@ -187,7 +188,7 @@ export async function proposeReschedule(
   ctx: PracticeContext,
   input: { patientName?: string; patientId?: string; startsAtIso: string; currentDateIso?: string },
 ): Promise<ProposeResult> {
-  const startsAt = new Date(input.startsAtIso);
+  const startsAt = parseModelInstant(input.startsAtIso);
   if (Number.isNaN(startsAt.getTime()) || startsAt.getTime() < Date.now()) {
     return { ok: false, reason: "Data propusă este invalidă sau în trecut." };
   }
