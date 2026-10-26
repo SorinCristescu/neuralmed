@@ -1,24 +1,53 @@
 # NeuralMed CI (TASK-013). Blocking gates on every PR: typecheck, lint,
 # unit tests, migration dry-run, and the FR-032 isolation suite against a
 # hermetic Postgres — cross-tier and cross-tenant attempts MUST fail.
-# Configure branch protection so this workflow is required for merge.
 name: ci
 
 on:
   pull_request:
-  push:
-    branches: [main]
-  # Nightly regression (TASK-087): the same blocking gates — including the
-  # tests/e2e/*.spec.ts journeys inside the isolation suite — run at 02:00
-  # UTC on the hermetic Postgres, so vendor-independent drift is caught even
-  # on days with no pushes. "Green two consecutive nights" = two green
-  # scheduled runs in the Actions tab.
+    # Plans, ADRs and other Markdown cannot break a gate. The product docs
+    # (content/docs, .mdx) still run: docs:lint checks them.
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  # No run on push to main: the PR already ran the same gates, and the
+  # nightly run below catches what two merged PRs break together.
+  # Nightly regression (TASK-087): the same blocking gates, including the
+  # tests/e2e/*.spec.ts journeys inside the isolation suite, at 02:00 UTC on
+  # the hermetic Postgres. It runs only when main changed in the last 24 h.
   schedule:
     - cron: "0 2 * * *"
+  workflow_dispatch:
+
+# A new push to a PR cancels the run it supersedes.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  ci:
+  # Nightly only: skip the full run when nothing reached main since yesterday.
+  main-changed:
+    if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      commits: ${{ steps.count.outputs.commits }}
+    steps:
+      - id: count
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          since=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          n=$(gh api "repos/${{ github.repository }}/commits?sha=main&since=$since&per_page=1" --jq length)
+          echo "commits=$n" >> "$GITHUB_OUTPUT"
+
+  ci:
+    needs: main-changed
+    if: >-
+      !cancelled() &&
+      (github.event_name != 'schedule' || needs.main-changed.outputs.commits != '0')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:17
@@ -91,6 +120,15 @@ jobs:
 
       - name: Isolation tests (FR-032 — blocking)
         run: npm run test:isolation
+
+      # Next.js reuses unchanged work from the previous build.
+      - name: Cache Next.js build
+        uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**', 'content/**') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
 
       - name: Build
         run: npm run build
