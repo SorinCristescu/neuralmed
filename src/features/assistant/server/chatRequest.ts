@@ -10,6 +10,7 @@ import {
   TRACE_RESULT_MAX,
   type TurnTrace,
 } from "@/features/assistant/turnMemory";
+import { admitAssistantRequest } from "@/features/assistant/server/limits";
 import { isPhysician } from "@/lib/auth/capabilities";
 import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
@@ -67,7 +68,7 @@ export type PreparedTurn = {
 /** The checked turn, or the Romanian refusal to show. */
 export async function prepareAssistantTurn(
   input: AssistantRequestInput,
-): Promise<{ ok: true; turn: PreparedTurn } | { ok: false; error: string; status: 400 | 403 }> {
+): Promise<{ ok: true; turn: PreparedTurn } | { ok: false; error: string; status: 400 | 403 | 429 }> {
   const parsed = historySchema.safeParse(input.history);
   if (!parsed.success) return { ok: false, error: "Mesaj invalid.", status: 400 };
   const page = pageSchema.safeParse(input.page);
@@ -75,6 +76,10 @@ export async function prepareAssistantTurn(
   if (!ctx || !isPhysician(ctx)) {
     return { ok: false, error: "Asistentul este disponibil doar medicilor.", status: 403 };
   }
+  // The plan and the pace (#103): checked last, so a refused or malformed
+  // request never counts against the limit.
+  const admission = await admitAssistantRequest(ctx);
+  if (!admission.ok) return admission;
   const [me] = await db1
     .select({ name: members.displayName })
     .from(members)

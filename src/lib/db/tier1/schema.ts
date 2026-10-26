@@ -586,6 +586,19 @@ export const feedback = tier1.table(
 );
 
 // Per-practice AI token accounting — task label + counts only, no content.
+// 0136: one row per question to the doctor's assistant, for its per-Membru
+// limits (src/features/assistant/server/limits.ts). Who and when only.
+export const assistantRequest = tier1.table("assistant_request", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  practiceId: uuid("practice_id")
+    .notNull()
+    .references(() => practices.id, { onDelete: "cascade" }),
+  memberId: uuid("member_id")
+    .notNull()
+    .references(() => members.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const aiUsage = tier1.table(
   "ai_usage",
   {
