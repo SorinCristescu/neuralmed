@@ -8,6 +8,7 @@ import {
   NAVIGATE_TOOL_NAMES,
 } from "@/features/assistant/server/tools.navigate";
 import { executeHelpTool, HELP_TOOL_NAMES } from "@/features/assistant/server/tools.help";
+import { CLINICAL_TOOL_NAMES, executeClinicalTool } from "@/features/assistant/server/tools.clinical";
 import { executeReadTool, ownPatient } from "@/features/assistant/server/tools.read";
 import { patientIdFromPath, withScreenPatient } from "@/features/assistant/screenPatient";
 import { expandHistory, traceEntry, type HistoryEntry, type TurnTrace } from "@/features/assistant/turnMemory";
@@ -128,6 +129,66 @@ export const READ_TOOLS: Anthropic.Tool[] = [
         patientId: { type: "string", description: PATIENT_ID_DESCRIPTION },
         name: { type: "string", description: "Numele pacientului, în orice ordine, cu sau fără diacritice." },
         limit: { type: "integer", minimum: 1, maximum: 20 },
+      },
+    },
+  },
+  {
+    name: "getPatientMedication",
+    description:
+      "Medicația unui pacient de-al meu, din Fișa medicală: curentă și oprită, plus suplimentele.",
+    input_schema: {
+      type: "object",
+      properties: {
+        patientId: { type: "string", description: PATIENT_ID_DESCRIPTION },
+        name: { type: "string", description: "Numele pacientului, în orice ordine, cu sau fără diacritice." },
+      },
+    },
+  },
+  {
+    name: "getPatientAllergies",
+    description:
+      "Alergiile unui pacient de-al meu, cele severe primele. Include alergiile declarate de pacient, marcate „neconfirmat”: spune-le medicului, nu le omite.",
+    input_schema: {
+      type: "object",
+      properties: {
+        patientId: { type: "string", description: PATIENT_ID_DESCRIPTION },
+        name: { type: "string", description: "Numele pacientului, în orice ordine, cu sau fără diacritice." },
+      },
+    },
+  },
+  {
+    name: "getPatientDiagnoses",
+    description:
+      "Diagnosticele unui pacient de-al meu: antecedentele din Fișă (cu ICD-10) și diagnosticele din consultațiile mele confirmate.",
+    input_schema: {
+      type: "object",
+      properties: {
+        patientId: { type: "string", description: PATIENT_ID_DESCRIPTION },
+        name: { type: "string", description: "Numele pacientului, în orice ordine, cu sau fără diacritice." },
+      },
+    },
+  },
+  {
+    name: "getPatientDocuments",
+    description:
+      "Documentele unui pacient de-al meu: cele emise de cabinet (scrisori, trimiteri, adeverințe) și fișierele din fișă (analize, imagistică). Doar titlu și dată.",
+    input_schema: {
+      type: "object",
+      properties: {
+        patientId: { type: "string", description: PATIENT_ID_DESCRIPTION },
+        name: { type: "string", description: "Numele pacientului, în orice ordine, cu sau fără diacritice." },
+      },
+    },
+  },
+  {
+    name: "getPatientFormAnswers",
+    description:
+      "Răspunsurile unui pacient de-al meu la chestionarul de pre-consultație, pentru programările cu mine. Fără datele de identitate.",
+    input_schema: {
+      type: "object",
+      properties: {
+        patientId: { type: "string", description: PATIENT_ID_DESCRIPTION },
+        name: { type: "string", description: "Numele pacientului, în orice ordine, cu sau fără diacritice." },
       },
     },
   },
@@ -342,7 +403,7 @@ ${address}
 CE FACI
 Ajuți medicul cu tot ce ține de activitatea lui și de cabinet:
 - programul lui și intervalele libere (ale lui sau ale colegilor);
-- pacienții lui: rezumatul ultimei vizite, istoricul, analizele de laborator, programările, rețetele;
+- pacienții lui: rezumatul ultimei vizite, istoricul, analizele de laborator, programările, rețetele, medicația, alergiile, diagnosticele, documentele și răspunsurile la chestionarul de pre-consultație;
 - coada de revizuire, facturile, statistica lunii;
 - cabinetul: adresă, telefon, echipă, program de lucru, servicii și prețuri;
 - pregătești acțiuni: programări, reprogramări, anulări — toate ca propuneri pe care medicul le confirmă. Mesajele către pacienți vin în portal: nu le poți trimite încă.
@@ -503,7 +564,9 @@ export async function runAssistantTurn(
             ? await executeNavigateTool(ctx, call.name, input)
             : HELP_TOOL_NAMES.has(call.name)
               ? await executeHelpTool(ctx, call.name, input)
-              : await executeReadTool(ctx, call.name, input);
+              : CLINICAL_TOOL_NAMES.has(call.name)
+                ? await executeClinicalTool(ctx, call.name, input)
+                : await executeReadTool(ctx, call.name, input);
         cards.push({ tool: call.name, data });
         const forModel = toolResultForModel(call.name, data);
         trace.push(traceEntry(call.name, input, forModel));
