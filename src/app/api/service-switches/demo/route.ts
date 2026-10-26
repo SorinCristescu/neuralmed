@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { readDemoSwitches } from "@/features/platform/serviceSwitches";
 import { isDemo } from "@/lib/demo/mode";
 
-// The demo deployment's Voce / WhatsApp switches (0103), served by PRODUCTION
+// The demo deployment's Voce switch (0103), served by PRODUCTION
 // to the demo, which has its own database and cannot read the platform's.
 // Two booleans, nothing else: public on purpose, read-only, never cached.
 

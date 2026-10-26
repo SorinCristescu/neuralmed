@@ -306,7 +306,7 @@ export function QuickBookDialog({
                 Trimite formularele
               </label>
               <p className="text-xs text-muted-foreground">
-                Pacientul primește linkul pe WhatsApp sau email. Oprit, le completează la cabinet.
+                Pacientul primește linkul pe email. Oprit, le completează la cabinet.
               </p>
             </div>
             <Switch id="qb-send-forms" checked={sendForms} onCheckedChange={setSendForms} />

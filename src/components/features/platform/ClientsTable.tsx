@@ -15,12 +15,12 @@ import { ONBOARDING_STATES, STEP_LABELS, type OnboardingState } from "@/features
 // small). Same filter row as Cereri demo; only the rows scroll, under a
 // sticky header.
 //
-// Voce / WhatsApp (0103): per-client switches for what the cabinet may use
+// Voce (0103): the per-client switch for what the cabinet may use
 // through Twilio. The «Demo» row above the clients is the demo deployment
 // (one shared number for every demo cabinet); it ignores the filters.
 
-const HEADERS = ["Status", "Nume", "Contact", "Oraș", "Membri", "Voce", "WhatsApp"];
-const CENTERED = new Set(["Voce", "WhatsApp"]);
+const HEADERS = ["Status", "Nume", "Contact", "Oraș", "Membri", "Voce"];
+const CENTERED = new Set(["Voce"]);
 
 type Sort = "newest" | "oldest" | "name";
 const SORT_LABEL: Record<Sort, string> = {
@@ -141,9 +141,6 @@ export function ClientsTable({
                 <td className="p-3 text-center">
                   <ServiceSwitch target="demo" service="voice" initial={demo.voice} canEdit={canEditServices} name="Cabinetul demo" />
                 </td>
-                <td className="p-3 text-center">
-                  <ServiceSwitch target="demo" service="whatsapp" initial={demo.whatsapp} canEdit={canEditServices} name="Cabinetul demo" />
-                </td>
                 <td className="p-3" />
               </tr>
               {shown.map((c) => (
@@ -164,9 +161,6 @@ export function ClientsTable({
                   <td className="p-3 text-right text-sm tabular-nums">{c.memberCount}</td>
                   <td className="p-3 text-center">
                     <ServiceSwitch target={c.id} service="voice" initial={c.voiceEnabled} canEdit={canEditServices} name={c.name} />
-                  </td>
-                  <td className="p-3 text-center">
-                    <ServiceSwitch target={c.id} service="whatsapp" initial={c.whatsappEnabled} canEdit={canEditServices} name={c.name} />
                   </td>
                   <td className="p-3">
                     <Link

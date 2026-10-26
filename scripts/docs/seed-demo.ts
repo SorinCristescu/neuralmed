@@ -34,9 +34,9 @@ const demoPhone = (i: number) => `+4070000${String(i + 1).padStart(4, "0")}`;
 // shows them on a normal working day.
 const PLAN = [
   { at: -180, status: "completed", channel: "staff" },
-  { at: -120, status: "no_show", channel: "whatsapp" },
+  { at: -120, status: "no_show", channel: "phone_ai" },
   { at: 20, status: "booked", channel: "phone_ai" }, // confirmation alert
-  { at: 75, status: "confirmed", channel: "whatsapp" },
+  { at: 75, status: "confirmed", channel: "phone_ai" },
   { at: 135, status: "booked", channel: "portal" },
   { at: 24 * 60 + 60, status: "cancelled", channel: "staff" },
 ] as const;

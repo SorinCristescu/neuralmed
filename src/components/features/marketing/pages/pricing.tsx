@@ -130,7 +130,7 @@ export function PricingPage() {
               title: { ro: "Programări și recepție", en: "Scheduling and reception" },
               rows: [
                 { label: { ro: "Calendar și programări", en: "Calendar and appointments" }, cells: everywhere },
-                { label: { ro: "Recepție pe WhatsApp, cu remindere", en: "WhatsApp reception, with reminders" }, cells: everywhere },
+                { label: { ro: "Recepție la telefon, cu remindere pe email", en: "Phone reception, with e-mail reminders" }, cells: everywhere },
                 { label: { ro: "Tabletă la recepție, formulare pe link", en: "Reception tablet, form links" }, cells: everywhere },
                 { label: { ro: "Recepția AI la telefon", en: "AI phone reception" }, cells: MARKETING_PLANS.map((p) => p.includesPhone) },
                 { label: { ro: "Redirecționarea apelurilor", en: "Call forwarding" }, cells: MARKETING_PLANS.map((p) => p.includesPhone) },

@@ -62,7 +62,7 @@ import { DEMO_PERSONAS, type DemoPersonaIds } from "@/lib/demo/personas";
 //   4. tier2: each physician's clinical records, AS that physician — RLS
 //      scopes notes, prescriptions, lab results and documents to the
 //      physician on the row (owner and doctor run in parallel)
-//   5. tier2: conversations, tasks, proposals, pre-visit answers, the
+//   5. tier2: tasks, proposals, pre-visit answers, the
 //      Posibil duplicat pairs and the forms of today's Pacient sosit (#19)
 // tier2 never references tier1 by FK: ICD-10 labels and specialty codes are
 // read with db1 first and carried in.
@@ -469,29 +469,6 @@ async function writeActivity(
 ): Promise<void> {
   const at = ctx.instant;
   const plus = (iso: string, minutes: number) => new Date(new Date(iso).getTime() + minutes * 60_000).toISOString();
-
-  // Simulated WhatsApp threads (the demo never sends).
-  await insertRows(
-    tx,
-    "tier2.conversations",
-    bp.conversations.map((c) => {
-      const start = at(c.start);
-      const messages = c.messages.map(([role, body, m]) => ({ role, body, ts: plus(start, m) }));
-      const last = messages[messages.length - 1].ts;
-      return {
-        id: ctx.newId(),
-        practice_id: ctx.practiceId,
-        patient_phone: identities.get(c.patientKey)!.phone,
-        patient_id: patientId.get(c.patientKey)!,
-        channel: "whatsapp",
-        messages: json(messages),
-        state: json({}),
-        last_message_at: last,
-        created_at: start,
-        updated_at: last,
-      };
-    }),
-  );
 
   await insertRows(
     tx,

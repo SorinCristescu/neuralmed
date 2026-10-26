@@ -29,7 +29,7 @@ describe("service switch actions — audit rows", () => {
   beforeEach(() => audit.log.mockClear());
 
   it("logs the demo flip without a non-UUID resource id", async () => {
-    expect(await setDemoService({ service: "whatsapp", enabled: false })).toEqual({ ok: true });
+    expect(await setDemoService({ service: "voice", enabled: false })).toEqual({ ok: true });
     const entry = audit.log.mock.calls[0][0];
     expect(entry.resourceId === undefined || UUID.test(entry.resourceId)).toBe(true);
   });

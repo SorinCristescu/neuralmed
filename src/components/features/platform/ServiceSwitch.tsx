@@ -7,7 +7,7 @@ import { setClientService, setDemoService } from "@/features/platform/server/ser
 import { SERVICE_LABEL, type TwilioService } from "@/features/platform/serviceSwitchesShape";
 import { notify } from "@/lib/toast";
 
-// Platform → Clienți: one Voce or WhatsApp switch (0103). Off = nothing goes
+// Platform → Clienți: one Voce switch (0103). Off = nothing goes
 // through Twilio for that cabinet on that channel. The switch moves at once
 // and snaps back if the server refuses.
 

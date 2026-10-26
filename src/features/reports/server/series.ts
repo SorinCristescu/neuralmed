@@ -27,7 +27,7 @@ export type SchedulingPoint = {
   completed: number;
   cancelled: number;
   noShow: number;
-  whatsapp: number;
+  /** Recepția AI: the phone, plus the old WhatsApp bookings (ADR-0002). */
   phone: number;
   portal: number;
   /** Venit direct (ticket #10): patients who came without an appointment. */
@@ -49,8 +49,8 @@ export type AiPoint = {
 
 export type ReceptionPoint = {
   date: string;
-  whatsapp: number;
-  voice: number;
+  /** Every session, including the old WhatsApp ones (ADR-0002). */
+  sessions: number;
   booked: number;
   rescheduled: number;
   cancelled: number;
@@ -95,9 +95,9 @@ export async function schedulingSeries(
       count(*) filter (where a.status = 'cancelled')::int as cancelled,
       count(*) filter (where a.status = 'no_show')::int as no_show,
       -- The appointment Canal values (0015, 0110). 'phone_ai' is the Recepția
-      -- AI on the phone; «Manual» is a booking a member made in the calendar.
-      count(*) filter (where a.channel = 'whatsapp')::int as whatsapp,
-      count(*) filter (where a.channel = 'phone_ai')::int as phone,
+      -- AI on the phone, counted with the old 'whatsapp' rows (ADR-0002);
+      -- «Manual» is a booking a member made in the calendar.
+      count(*) filter (where a.channel in ('phone_ai','whatsapp'))::int as phone,
       count(*) filter (where a.channel = 'portal')::int as portal,
       count(*) filter (where a.channel = 'direct')::int as direct,
       count(*) filter (where a.channel not in ('whatsapp','phone_ai','portal','direct'))::int as manual
@@ -113,7 +113,6 @@ export async function schedulingSeries(
     completed: Number(r.completed),
     cancelled: Number(r.cancelled),
     noShow: Number(r.no_show),
-    whatsapp: Number(r.whatsapp),
     phone: Number(r.phone),
     portal: Number(r.portal),
     direct: Number(r.direct),
@@ -230,8 +229,7 @@ export async function receptionSeries(
 ): Promise<ReceptionPoint[]> {
   const rows = (await db1.execute(sql`
     select ${trunc(f, sql`started_at`)} as date,
-      count(*) filter (where channel = 'whatsapp')::int as whatsapp,
-      count(*) filter (where channel in ('voice','phone'))::int as voice,
+      count(*)::int as sessions,
       count(*) filter (where outcome = 'booked')::int as booked,
       count(*) filter (where outcome = 'rescheduled')::int as rescheduled,
       count(*) filter (where outcome = 'cancelled')::int as cancelled,
@@ -244,8 +242,7 @@ export async function receptionSeries(
   `)) as unknown as Record<string, number | string>[];
   return rows.map((r) => ({
     date: String(r.date),
-    whatsapp: Number(r.whatsapp),
-    voice: Number(r.voice),
+    sessions: Number(r.sessions),
     booked: Number(r.booked),
     rescheduled: Number(r.rescheduled),
     cancelled: Number(r.cancelled),

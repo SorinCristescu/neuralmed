@@ -39,8 +39,8 @@ export function ReceptionPage() {
           en: "The front desk that never puts anyone on hold.",
         }}
         lead={{
-          ro: "Programări, reprogramări, anulări, remindere și follow-up — pe WhatsApp și telefon, 24/7, în română și engleză. Când e nevoie de un om, recepționera ta vede totul într-un singur inbox.",
-          en: "Booking, rescheduling, cancellations, reminders and follow-ups — on WhatsApp and phone, 24/7, in Romanian and English. When a human is needed, your receptionist sees everything in one inbox.",
+          ro: "Programări, reprogramări și anulări la telefon, 24/7, în română și engleză, cu confirmări și remindere pe email. Când e nevoie de un om, recepționera ta primește o sarcină în aplicație.",
+          en: "Booking, rescheduling and cancellations on the phone, 24/7, in Romanian and English, with confirmations and reminders by e-mail. When a human is needed, your receptionist gets a task in the app.",
         }}
         ctas={
           <>
@@ -57,8 +57,8 @@ export function ReceptionPage() {
             lines={[
               { from: "patient", ro: "Bună seara, aș vrea o programare la dr. Ionescu săptămâna viitoare, după 17.", en: "Good evening, I'd like an appointment with Dr. Ionescu next week, after 5 pm.", time: "22:38" },
               { from: "nm", ro: "Bună seara! Sunt asistentul automat al cabinetului. Dr. Ionescu are loc marți la 17:30 sau joi la 18:00. Care vă convine?", en: "Good evening! I'm the practice's automated assistant. Dr. Ionescu is free Tuesday 17:30 or Thursday 18:00. Which suits you?", time: "22:38" },
-              { from: "patient", ro: "Joi la 18.", en: "Thursday at 6.", time: "22:40" },
-              { from: "nm", ro: "Confirmat: joi, 28 aug, 18:00, dr. Ionescu. Vă trimit un reminder cu o zi înainte. Seară bună!", en: "Confirmed: Thursday 28 Aug, 18:00, Dr. Ionescu. I'll send a reminder the day before. Good night!", time: "22:41" },
+              { from: "patient", ro: "Joi la 18.", en: "Thursday at 6.", time: "22:39" },
+              { from: "nm", ro: "Gata: joi, 28 aug, 18:00, dr. Ionescu. Primiți confirmarea pe email și un memento cu o zi înainte. Seară bună!", en: "Done: Thursday 28 Aug, 18:00, Dr. Ionescu. You'll get the confirmation by e-mail and a reminder the day before. Good night!", time: "22:39" },
             ]}
           />
         }
@@ -79,7 +79,7 @@ export function ReceptionPage() {
         id="channels"
         chip={{ number: "02", ro: "Canale", en: "Channels" }}
         title={{ ro: "Pe unde vine pacientul, pe acolo răspundem.", en: "Wherever the patient comes from, that's where we answer." }}
-        lead={{ ro: "Telefon cu voce AI, WhatsApp, SMS, tableta din sala de așteptare, link-uri de formular. Toate scriu în aceeași agendă.", en: "AI-voice phone, WhatsApp, SMS, the waiting-room tablet, form links. All write into the same agenda." }}
+        lead={{ ro: "Telefon cu voce AI, email, portalul pacientului, tableta din sala de așteptare, link-uri de formular. Toate scriu în aceeași agendă.", en: "AI-voice phone, e-mail, the patient portal, the waiting-room tablet, form links. All write into the same agenda." }}
       >
         <DiagramFrame>
           <ChannelsDiagram />
@@ -99,7 +99,7 @@ export function ReceptionPage() {
             { icon: <CalendarClock />, title: { ro: "Reprogramare", en: "Rescheduling" }, body: { ro: "„Nu pot joi” — primește alternative pe loc. Slotul eliberat pleacă spre lista de așteptare.", en: "“I can't do Thursday” — gets alternatives on the spot. The freed slot goes to the waiting list." } },
             { icon: <CalendarX2 />, title: { ro: "Anulare", en: "Cancellation" }, body: { ro: "Anulează politicos, notează motivul, oferă reprogramarea. Medicul află imediat.", en: "Cancels politely, notes the reason, offers to rebook. The doctor knows at once." } },
             { icon: <BellRing />, title: { ro: "Reminder 24 h", en: "24 h reminder" }, body: { ro: "Cu o zi înainte, cu confirmare dintr-un răspuns. Cine nu răspunde primește un telefon.", en: "The day before, confirmed with one reply. Whoever doesn't answer gets a call." } },
-            { icon: <ClipboardList />, title: { ro: "Formulare înainte de vizită", en: "Pre-visit forms" }, body: { ro: "Consimțământ GDPR, anamneză, chestionare de specialitate — trimise pe WhatsApp sau email, completate de acasă.", en: "GDPR consent, intake, specialty questionnaires — sent on WhatsApp or email, filled in from home." } },
+            { icon: <ClipboardList />, title: { ro: "Formulare înainte de vizită", en: "Pre-visit forms" }, body: { ro: "Consimțământ GDPR, anamneză, chestionare de specialitate — trimise pe email, completate de acasă.", en: "GDPR consent, intake, specialty questionnaires — sent by e-mail, filled in from home." } },
             { icon: <PhoneForwarded />, title: { ro: "Follow-up după vizită", en: "Post-visit follow-up" }, body: { ro: "Sumarul pe înțelesul pacientului, reminder pentru control, rechemarea pacienților cronici.", en: "A plain-language summary, a check-up reminder, recall of chronic patients." } },
           ]}
         />
@@ -135,7 +135,7 @@ export function ReceptionPage() {
         <div className="grid gap-8 md:grid-cols-3">
           <ScreenshotPlaceholder id="reception/inbox" caption={{ ro: "Inbox-ul recepției: conversații live, ce a făcut asistentul, ce așteaptă un om.", en: "The reception inbox: live conversations, what the assistant did, what awaits a human." }} />
           <ScreenshotPlaceholder id="reception/staging" caption={{ ro: "Programări propuse de asistent, în așteptarea confirmării — sau confirmate automat, după regulile tale.", en: "Bookings proposed by the assistant, awaiting confirmation — or auto-confirmed, per your rules." }} />
-          <ScreenshotPlaceholder id="schedule/agenda" caption={{ ro: "Agenda pe medic, cu sursele programărilor: WhatsApp, telefon, kiosk, manual.", en: "The per-doctor agenda, with booking sources: WhatsApp, phone, kiosk, manual." }} />
+          <ScreenshotPlaceholder id="schedule/agenda" caption={{ ro: "Agenda pe medic, cu sursele programărilor: telefon, portal, recepție, venit direct.", en: "The per-doctor agenda, with booking sources: phone, portal, front desk, walk-in." }} />
         </div>
         <div className="mt-12">
           <FeatureGrid
@@ -172,9 +172,9 @@ export function ReceptionPage() {
         <FeatureGrid
           columns={4}
           items={[
-            { title: { ro: "Număr dedicat", en: "Dedicated number" }, body: { ro: "Un număr de telefon/WhatsApp al cabinetului, pe numele cabinetului.", en: "A phone/WhatsApp number of the practice, in the practice's name." } },
+            { title: { ro: "Număr dedicat", en: "Dedicated number" }, body: { ro: "Un număr de telefon al cabinetului, pe numele cabinetului.", en: "A phone number of the practice, in the practice's name." } },
             { title: { ro: "Înregistrare anunțată", en: "Recording announced" }, body: { ro: "Apelurile anunță înregistrarea și scopul ei. Consimțământul se notează.", en: "Calls announce recording and its purpose. Consent is recorded." } },
-            { title: { ro: "Șabloane WhatsApp aprobate", en: "Approved WhatsApp templates" }, body: { ro: "Mesajele inițiate de cabinet folosesc șabloane aprobate de Meta — fără blocări.", en: "Practice-initiated messages use Meta-approved templates — no blocks." } },
+            { title: { ro: "Emailuri în numele cabinetului", en: "E-mails in the practice's name" }, body: { ro: "Confirmările și reamintirile pleacă de la cabinet, prin NeuralMed. Fiecare trimitere rămâne în jurnal.", en: "Confirmations and reminders go out from the practice, through NeuralMed. Every send stays in the log." } },
             { title: { ro: "Jurnal de sesiune", en: "Session log" }, body: { ro: "Fiecare conversație, cu ce a făcut asistentul și de ce, păstrată pentru audit.", en: "Every conversation, with what the assistant did and why, kept for audit." } },
           ]}
         />
@@ -186,7 +186,7 @@ export function ReceptionPage() {
             { q: { ro: "Ce se întâmplă cu numărul nostru de telefon actual?", en: "What happens to our current phone number?" }, a: { ro: "Îl păstrezi. Fie îl portezi la NeuralMed, fie redirecționezi apelurile nepreluate către numărul asistentului — tu alegi.", en: "You keep it. Either port it to NeuralMed or forward unanswered calls to the assistant's number — your choice." } },
             { q: { ro: "Poate asistentul să confirme singur programările?", en: "Can the assistant confirm bookings on its own?" }, a: { ro: "Da, dacă activezi confirmarea automată. Altfel propune, iar recepția confirmă dintr-un click.", en: "Yes, if you enable auto-confirmation. Otherwise it proposes and reception confirms with one click." } },
             { q: { ro: "Cum gestionează un pacient care descrie o urgență?", en: "How does it handle a patient describing an emergency?" }, a: { ro: "Oprește programarea, îi spune să sune la 112 când e cazul, și escaladează conversația imediat către un om din cabinet.", en: "Stops the booking, tells them to call 112 when appropriate, and escalates the conversation to a human in the practice at once." } },
-            { q: { ro: "Vorbește și cu pacienții care nu au WhatsApp?", en: "Does it also talk to patients without WhatsApp?" }, a: { ro: "Da — prin telefon cu voce naturală și prin SMS pentru confirmări și remindere.", en: "Yes — by phone with a natural voice and by SMS for confirmations and reminders." } },
+            { q: { ro: "Ce se întâmplă cu pacienții care nu au email?", en: "What about patients without e-mail?" }, a: { ro: "Recepția AI vorbește la telefon cu oricine. Fișa pacientului fără email e marcată, iar recepția știe că trebuie să-l sune ea pentru confirmări.", en: "The AI front desk talks to anyone on the phone. A patient without e-mail is flagged on the record, so the front desk knows to call them for confirmations." } },
           ]}
         />
       </Section>

@@ -2,7 +2,7 @@ import type { Prng } from "@/lib/demo/blueprint/prng";
 import type { CnasClass, DemoAt, DemoPhysicianKey } from "@/lib/demo/blueprint/types";
 
 // Everything in the demo cabinet that is not a patient record: the two
-// draft_ready consultations, WhatsApp threads, tasks, patient-proposed
+// draft_ready consultations, tasks, patient-proposed
 // updates, pre-visit form answers, and the calendar-only "agenda" patients.
 
 // ---------------------------------------------------------------------------
@@ -121,75 +121,6 @@ export const DRAFT_VISITS: Omit<DraftVisit, "appointmentRef">[] = [
       ),
       urmarire: f("Control peste 3 luni, cu analize.", 0.9, "controlul de peste trei luni"),
     },
-  },
-];
-
-// ---------------------------------------------------------------------------
-// WhatsApp threads (simulated — the demo never sends)
-// ---------------------------------------------------------------------------
-
-export type DemoConversation = {
-  patientKey: string;
-  /** [role, body, minutes relative to `start`] */
-  messages: ["patient" | "agent" | "staff", string, number][];
-  start: DemoAt;
-};
-
-export const CONVERSATIONS: DemoConversation[] = [
-  {
-    patientKey: "c07",
-    start: { day: -1, time: "18:12" },
-    messages: [
-      ["agent", "Bună ziua! Vă reamintim de programarea de mâine la Dr. Andrei Pop, cardiologie. Confirmați prezența? Răspundeți DA sau NU.", 0],
-      ["patient", "DA, vin. Să aduc și carnetul cu tensiunile?", 41],
-      ["agent", "Da, vă rugăm să aduceți carnetul cu valorile tensiunii și lista medicamentelor. Vă mulțumim!", 42],
-    ],
-  },
-  {
-    patientKey: "f03",
-    start: { day: -3, time: "09:05" },
-    messages: [
-      ["patient", "Bună ziua, mi se termină pastilele de tensiune. Pot veni pentru rețetă?", 0],
-      ["agent", "Bună ziua! Vă programez la Dr. Ioana Marin pentru reînnoirea rețetei. Vă convine dimineața, înainte de ora 10?", 1],
-      ["patient", "Da, dimineața e bine. Mulțumesc.", 6],
-      ["agent", "Am notat. Recepția vă confirmă ora exactă printr-un mesaj.", 7],
-    ],
-  },
-  {
-    patientKey: "f04",
-    start: { day: -2, time: "20:31" },
-    messages: [
-      ["patient", "Bună seara, sunt mama lui Matei Florea. Ce vaccin urmează la el și când?", 0],
-      ["agent", "Bună seara! Am transmis întrebarea dumneavoastră echipei medicale; asistenta vă răspunde mâine dimineață.", 1],
-      ["staff", "Bună dimineața! Matei are vaccinările la zi. Următorul vaccin din calendarul național (dTpa) este la 14 ani. Vă așteptăm la bilanțul anual.", 760],
-      ["patient", "Mulțumesc frumos!", 790],
-    ],
-  },
-  {
-    patientKey: "f05",
-    start: { day: -1, time: "11:47" },
-    messages: [
-      ["patient", "Bună ziua, încă mă doare spatele. Trebuie să vin la control înainte să mă întorc la muncă?", 0],
-      ["agent", "Bună ziua! Da, Dr. Ioana Marin recomandă control la sfârșitul concediului medical. Vă programez în primele zile libere; recepția vă confirmă ora.", 1],
-      ["patient", "Bine, mulțumesc.", 15],
-    ],
-  },
-  {
-    patientKey: "c02",
-    start: { day: -4, time: "10:02" },
-    messages: [
-      ["patient", "Bună ziua. Nu pot ajunge la controlul de săptămâna viitoare, sunt plecată la fiica mea. Se poate muta?", 0],
-      ["agent", "Bună ziua! Sigur. Vă transfer către recepție pentru o nouă dată.", 1],
-      ["staff", "Bună ziua, doamna Lupu. Am mutat controlul; veți primi confirmarea cu noua oră.", 35],
-    ],
-  },
-  {
-    patientKey: "c06",
-    start: { day: -1, time: "07:55" },
-    messages: [
-      ["patient", "Bună dimineața. Am luat 2 kg în 3 zile și mi s-au umflat gleznele. E normal?", 0],
-      ["agent", "Bună dimineața. Am anunțat medicul. Dacă aveți respirație grea sau durere în piept, sunați imediat la 112.", 1],
-    ],
   },
 ];
 

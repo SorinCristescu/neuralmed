@@ -128,7 +128,7 @@ export function ScribPage() {
       >
         <div className="grid gap-8 md:grid-cols-2">
           <ScreenshotPlaceholder id="scribe/review" caption={{ ro: "Revizuirea: câmpuri propuse, surse din transcriere, un click pentru a accepta.", en: "Review: proposed fields, sources in the transcript, one click to accept." }} />
-          <ScreenshotPlaceholder id="patients/visit-summary" caption={{ ro: "Sumarul semnat, în fișa pacientului, gata de trimis pe WhatsApp.", en: "The signed summary, in the patient record, ready to send on WhatsApp." }} />
+          <ScreenshotPlaceholder id="patients/visit-summary" caption={{ ro: "Sumarul semnat, în fișa pacientului.", en: "The signed summary, in the patient record." }} />
         </div>
       </Section>
 

@@ -23,7 +23,7 @@ export const consentGdprContact: Starter = {
       {
         key: "acord_contact_programari",
         label:
-          "Sunt de acord să fiu contactat de cabinet prin telefon, SMS sau WhatsApp pentru programări, confirmări și reamintiri.",
+          "Sunt de acord să fiu contactat de cabinet prin telefon sau email pentru programări, confirmări și reamintiri.",
         type: "checkbox",
         required: true,
         legalCore: true,

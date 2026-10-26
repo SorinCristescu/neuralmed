@@ -270,8 +270,8 @@ export function AlwaysSection() {
         </h2>
         <p data-rv className={`${BODY} max-w-130 text-(--lp-soft)`}>
           <Bi
-            ro="Partea de recepție a echipei mele nu pleacă niciodată acasă: programări pe WhatsApp, telefon cu preluare automată când nimeni nu poate răspunde, reamintiri trimise la timp. Recepția ta nu mai doarme."
-            en="The reception side of my team never goes home: WhatsApp booking, phone with automated pickup when no one can answer, reminders sent on time. Your front desk never sleeps."
+            ro="Partea de recepție a echipei mele nu pleacă niciodată acasă: programări la telefon, cu preluare automată când nimeni nu poate răspunde, confirmări și reamintiri pe email, trimise la timp. Recepția ta nu mai doarme."
+            en="The reception side of my team never goes home: phone booking with automated pickup when no one can answer, confirmations and reminders by e-mail, sent on time. Your front desk never sleeps."
           />
         </p>
       </div>

@@ -5,7 +5,7 @@ import * as React from "react";
 import { Bi } from "@/components/features/landing/primitives";
 import { cn } from "@/lib/utils";
 
-// A phone-framed WhatsApp-style thread: bubbles pop in one after another
+// A phone-framed call transcript: bubbles pop in one after another
 // (data-pop stagger). Patient on the left, NeuralMed on the right in indigo.
 export function ChatMock({
   lines,

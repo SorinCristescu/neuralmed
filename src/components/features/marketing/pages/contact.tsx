@@ -61,7 +61,7 @@ export function ContactPage() {
       <Section className="pt-0">
         <div className="grid gap-6 md:grid-cols-3">
           <IntentCard href="#demo" icon={<CalendarCheck />} title={{ ro: "Programează o demonstrație", en: "Book a demo" }} body={{ ro: "Acces la un cabinet demo, pentru oricine. La cerere, o oră online sau, în București, la cabinetul tău.", en: "Access to a demo practice, for anyone. On request, one hour online or, in Bucharest, at your practice." }} />
-          <IntentCard href="#talk" icon={<MessageCircle />} title={{ ro: "Vânzări și suport", en: "Sales and support" }} body={{ ro: "Întrebări despre planuri, migrare, integrare. Email sau WhatsApp.", en: "Questions about plans, migration, integration. Email or WhatsApp." }} />
+          <IntentCard href="#talk" icon={<MessageCircle />} title={{ ro: "Vânzări și suport", en: "Sales and support" }} body={{ ro: "Întrebări despre planuri, migrare, integrare. Email sau telefon.", en: "Questions about plans, migration, integration. Email or phone." }} />
           <IntentCard href="#newsletter" icon={<Mail />} title={{ ro: "Newsletter", en: "Newsletter" }} body={{ ro: "Ce am lansat luna asta, într-un singur email.", en: "What we shipped this month, in one email." }} />
         </div>
       </Section>
@@ -103,7 +103,7 @@ export function ContactPage() {
                 <a href="mailto:office@neuralmed.io" className="underline underline-offset-4">office@neuralmed.io</a>
               </p>
               <p className={`${SMALL} text-(--lp-soft)`}>
-                <Bi ro="WhatsApp: scrie-ne pe numărul cabinetului demo — răspunde asistentul, preia un om." en="WhatsApp: message the demo practice number — the assistant answers, a human takes over." />
+                <Bi ro="Telefon: sună la numărul cabinetului demo — răspunde Recepția AI, preia un om." en="Phone: call the demo practice number — the AI front desk answers, a human takes over." />
               </p>
             </div>
             <div data-rv>

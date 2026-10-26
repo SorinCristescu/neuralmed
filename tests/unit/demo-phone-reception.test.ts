@@ -16,7 +16,7 @@ vi.mock("@/features/demo/server/callerRouting", async (orig) => ({
 // production over HTTP, which a unit test must not do.
 vi.mock("@/features/platform/serviceSwitches", async (orig) => ({
   ...(await orig<typeof import("@/features/platform/serviceSwitches")>()),
-  demoSwitches: async () => ({ voice: true, whatsapp: true }),
+  demoSwitches: async () => ({ voice: true }),
 }));
 vi.mock("@/lib/demo/mode", async (orig) => ({
   ...(await orig<typeof import("@/lib/demo/mode")>()),
@@ -171,7 +171,7 @@ describe("voice webhook on the demo deployment", () => {
 });
 
 describe("confirmedReply with the new-patient form step", () => {
-  const followUp = "Fiind prima consultație… Folosiți WhatsApp pe numărul de pe care sunați acum?";
+  const followUp = "Fiind prima consultație… Vi-l putem trimite pe email. Îmi spuneți adresa de email?";
 
   it("ends on the form question instead of the closing question", () => {
     const line = confirmedReply("Deci: Ion Pop, consultație, luni la 14:00. Confirmați?", { emailed: false, followUp });

@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   // brand on the homepage.
   title: { absolute: "NeuralMed — un asistent AI, tot cabinetul" },
   description:
-    "Recepție 24/7 pe WhatsApp și telefon, documentație scrisă în timpul consultației, asistent virtual pentru medic și raportare CNAS pregătită automat. Tu confirmi, tu decizi, tu semnezi.",
+    "Recepție 24/7 la telefon, confirmări și remindere pe email, documentație scrisă în timpul consultației, asistent virtual pentru medic și raportare CNAS pregătită automat. Tu confirmi, tu decizi, tu semnezi.",
   openGraph: {
     title: "NeuralMed — un asistent AI, tot cabinetul",
     description:

@@ -148,12 +148,12 @@ describe("transfer result webhook", () => {
 
 describe("task label for reception handoffs", async () => {
   const { taskLabel } = await import("@/components/features/tasks/TaskList");
-  it("names phone messages, phone calls and WhatsApp conversations apart", () => {
+  it("names phone messages and phone calls apart; older handoffs get the generic label", () => {
     expect(taskLabel({ source: "reception_handoff", detail: { kind: "message", channel: "voice", urgent: true } })).toBe(
       "URGENT · Mesaj de la recepția telefonică — sunați pacientul",
     );
     expect(taskLabel({ source: "reception_handoff", detail: { channel: "voice" } })).toBe("Apel de preluat de la recepția telefonică");
-    expect(taskLabel({ source: "reception_handoff", detail: { channel: "whatsapp" } })).toBe("Conversație WhatsApp de preluat");
+    expect(taskLabel({ source: "reception_handoff", detail: { channel: "whatsapp" } })).toBe("Pacient de preluat de la recepția AI");
   });
 
   it("names late arrivals, complaints and message topics", () => {

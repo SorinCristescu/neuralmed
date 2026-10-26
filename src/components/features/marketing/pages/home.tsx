@@ -92,8 +92,8 @@ export function HomePage() {
             <FloatingCard
               className="-top-2 left-4"
               icon={<MessageSquareText />}
-              ro="WhatsApp · programare confirmată 22:41"
-              en="WhatsApp · booking confirmed 22:41"
+              ro="Telefon · programare confirmată 22:41"
+              en="Phone · booking confirmed 22:41"
             />
             <FloatingCard
               className="right-0 bottom-10"
@@ -117,7 +117,7 @@ export function HomePage() {
         <StatRow
           items={[
             { value: "24/7", label: { ro: "Recepția răspunde. Noaptea, în weekend, de sărbători.", en: "Reception answers. Nights, weekends, holidays." } },
-            { value: "<60 s", label: { ro: "Timp de răspuns pe WhatsApp și telefon.", en: "Response time on WhatsApp and phone." } },
+            { value: "<60 s", label: { ro: "Timp de răspuns la telefon, la orice oră.", en: "Response time on the phone, any hour." } },
             { value: "5–10 min", label: { ro: "Economisite la fiecare pacient, doar din documentație.", en: "Saved per patient, on documentation alone." } },
             { value: "0", label: { ro: "Note care intră în fișă fără semnătura ta.", en: "Notes entering the record without your signature." } },
           ]}
@@ -144,7 +144,7 @@ export function HomePage() {
             {[
               { icon: <Mic />, title: { ro: "Scrib AI", en: "Scrib AI" }, body: { ro: "Ascultă consultația și schițează nota pe formularul tău. Tu o confirmi câmp cu câmp.", en: "Listens to the visit and drafts the note on your form. You confirm it field by field." }, href: "/scrib-ai", dgm: <ScribeDiagram /> },
               { icon: <Sparkles />, title: { ro: "Asistent virtual", en: "Virtual assistant" }, body: { ro: "Întreabă-l orice despre pacienți și agendă, scris sau cu voce. Execută după confirmarea ta.", en: "Ask anything about patients and schedule, by text or voice. Acts after your confirmation." }, href: "/asistent-virtual", dgm: <AskDiagram /> },
-              { icon: <MessageSquareText />, title: { ro: "Recepție", en: "Reception" }, body: { ro: "Programări, reprogramări, anulări, remindere și follow-up pe WhatsApp și telefon — non-stop.", en: "Booking, rescheduling, cancellations, reminders and follow-ups on WhatsApp and phone — around the clock." }, href: "/receptie", dgm: <AlwaysDiagram /> },
+              { icon: <MessageSquareText />, title: { ro: "Recepție", en: "Reception" }, body: { ro: "Programări, reprogramări și anulări la telefon, confirmări și remindere pe email — non-stop.", en: "Booking, rescheduling and cancellations on the phone, confirmations and reminders by e-mail — around the clock." }, href: "/receptie", dgm: <AlwaysDiagram /> },
               { icon: <ScrollText />, title: { ro: "Raportare", en: "Reporting" }, body: { ro: "CNAS/SIUI, facturare, bilete de trimitere — pregătite automat, trimise cu confirmarea ta.", en: "CNAS/SIUI, invoicing, referrals — prepared automatically, sent with your confirmation." }, href: "/raportare", dgm: <PaperDiagram /> },
             ].map((m, i) => (
               <a
@@ -182,7 +182,7 @@ export function HomePage() {
       >
         <StepFlow
           steps={[
-            { title: { ro: "08:00 — Pacientul scrie pe WhatsApp", en: "08:00 — The patient writes on WhatsApp" }, body: { ro: "Recepția îl identifică, îi propune primul loc liber la medicul potrivit și confirmă. Agenda ta se actualizează singură.", en: "Reception identifies them, offers the first free slot with the right doctor and confirms. Your agenda updates itself." } },
+            { title: { ro: "08:00 — Pacientul sună la cabinet", en: "08:00 — The patient calls the practice" }, body: { ro: "Recepția AI îl identifică, îi propune primul loc liber la medicul potrivit și îi trimite confirmarea pe email. Agenda ta se actualizează singură.", en: "The AI front desk identifies them, offers the first free slot with the right doctor and e-mails the confirmation. Your agenda updates itself." } },
             { title: { ro: "09:15 — Consultația, scrisă în timp real", en: "09:15 — The visit, written in real time" }, body: { ro: "Scrib AI ascultă cu consimțământ afișat și schițează anamneza, examenul, diagnosticul și planul. Tu semnezi între pacienți.", en: "Scrib AI listens with consent displayed and drafts history, exam, diagnosis and plan. You sign between patients." } },
             { title: { ro: "12:00 — „Pregătește rețeta doamnei Popescu”", en: "12:00 — “Prepare Mrs. Popescu's prescription”" }, body: { ro: "Asistentul virtual completează documentele din fișă. Le verifici, le semnezi, pleacă la pacient.", en: "The virtual assistant fills documents from the record. You check, sign, and they go to the patient." } },
             { title: { ro: "17:00 — Raportarea zilei, gata", en: "17:00 — The day's reporting, done" }, body: { ro: "Serviciile raportate, facturile pregătite. Un click de confirmare.", en: "Services reported, invoices prepared. One click to confirm." } },
@@ -191,9 +191,9 @@ export function HomePage() {
           aside={
             <div className="grid grid-cols-2 items-end gap-6">
               <ScreenshotPlaceholder
-                id="reception/whatsapp-thread"
+                id="reception/email-confirmation"
                 variant="phone"
-                caption={{ ro: "Conversația de programare, așa cum o vede pacientul.", en: "The booking conversation, as the patient sees it." }}
+                caption={{ ro: "Confirmarea programării, așa cum o primește pacientul pe email.", en: "The booking confirmation, as the patient receives it by e-mail." }}
               />
               <ScreenshotPlaceholder
                 id="scribe/live-session"
@@ -276,10 +276,10 @@ export function HomePage() {
         <FAQ
           items={[
             { q: { ro: "Pune asistentul diagnostice sau recomandă tratamente?", en: "Does the assistant diagnose or recommend treatment?" }, a: { ro: "Nu. Schițează, caută, pregătește și execută administrativ. Orice decizie clinică și orice document semnat rămân ale medicului.", en: "No. It drafts, searches, prepares and executes administrative work. Every clinical decision and every signed document remains the physician's." } },
-            { q: { ro: "Cât durează până pornim?", en: "How long until we're up and running?" }, a: { ro: "Un cabinet individual pornește în aceeași zi: cont, număr de telefon/WhatsApp, formularele tale. Clinicile cu mai mulți medici — de obicei o săptămână, cu migrarea datelor.", en: "A solo practice starts the same day: account, phone/WhatsApp number, your forms. Multi-doctor clinics usually take a week, including data migration." } },
+            { q: { ro: "Cât durează până pornim?", en: "How long until we're up and running?" }, a: { ro: "Un cabinet individual pornește în aceeași zi: cont, număr de telefon, formularele tale. Clinicile cu mai mulți medici — de obicei o săptămână, cu migrarea datelor.", en: "A solo practice starts the same day: account, phone number, your forms. Multi-doctor clinics usually take a week, including data migration." } },
             { q: { ro: "Unde sunt stocate datele pacienților?", en: "Where is patient data stored?" }, a: { ro: "În Uniunea Europeană, criptate, cu acces separat pe cabinet. Audio-ul consultației nu se păstrează fără consimțământ explicit.", en: "In the European Union, encrypted, with per-practice isolation. Visit audio is not kept without explicit consent." } },
             { q: { ro: "Funcționează cu formularele pe care le folosim deja?", en: "Does it work with the forms we already use?" }, a: { ro: "Da. Îți încărcăm formularele existente — consimțăminte, anamneze, scrisori — și Scrib AI scrie direct pe ele.", en: "Yes. We load your existing forms — consents, intake, letters — and Scrib AI writes straight onto them." } },
-            { q: { ro: "Pot începe fără Scrib AI?", en: "Can I start without Scrib AI?" }, a: { ro: "Da. Planul Starter include programările, recepția pe WhatsApp, fișele și documentele. Treceți la Professional când doriți Scrib AI.", en: "Yes. The Starter plan includes appointments, WhatsApp reception, records and documents. Move to Professional when you want Scrib AI." } },
+            { q: { ro: "Pot începe fără Scrib AI?", en: "Can I start without Scrib AI?" }, a: { ro: "Da. Planul Starter include programările, recepția la telefon, fișele și documentele. Treceți la Professional când doriți Scrib AI.", en: "Yes. The Starter plan includes appointments, phone reception, records and documents. Move to Professional when you want Scrib AI." } },
           ]}
         />
       </Section>

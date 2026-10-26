@@ -200,10 +200,10 @@ describe("phase-5 reports (TASK-069/070/071)", () => {
       toIso: new Date(Date.now() + 2 * 86_400_000).toISOString(),
       bucket: "month",
     });
-    const sum = (k: "whatsapp" | "phone" | "portal" | "direct" | "manual") =>
+    const sum = (k: "phone" | "portal" | "direct" | "manual") =>
       points.reduce((n, p) => n + p[k], 0);
-    expect(sum("whatsapp")).toBe(2);
-    expect(sum("phone")).toBe(1);
+    // The old WhatsApp bookings count with the phone as Recepția AI (ADR-0002).
+    expect(sum("phone")).toBe(3);
     expect(sum("portal")).toBe(1);
     expect(sum("direct")).toBe(1);
     expect(sum("manual")).toBe(2);

@@ -135,7 +135,7 @@ export function AlwaysDiagram() {
       <g style={MONO_10}>
         <rect x={380} y={62} width={140} height={34} fill="none" stroke="var(--lp-ink)" strokeWidth={1} data-pop />
         <text x={450} y={83} textAnchor="middle" fill="var(--lp-ink)" data-pop>
-          WHATSAPP
+          EMAIL
         </text>
         <rect x={380} y={133} width={140} height={34} fill="none" stroke="var(--lp-ink)" strokeWidth={1} data-pop />
         <text x={450} y={154} textAnchor="middle" fill="var(--lp-ink)" data-pop>

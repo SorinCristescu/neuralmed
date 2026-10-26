@@ -71,9 +71,9 @@ export function WaveToDocDiagram() {
 export function ChannelsDiagram() {
   const channels = [
     ["TELEFON", "PHONE"],
-    ["WHATSAPP", "WHATSAPP"],
-    ["SMS", "SMS"],
-    ["KIOSK", "KIOSK"],
+    ["EMAIL", "EMAIL"],
+    ["PORTAL", "PORTAL"],
+    ["TABLETĂ", "TABLET"],
     ["LINK", "LINK"],
   ];
   return (

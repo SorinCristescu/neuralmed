@@ -7,8 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // one row from production.
 
 const sw = vi.hoisted(() => ({
-  enabled: vi.fn<(practiceId: string, service: "voice" | "whatsapp") => Promise<boolean>>(),
-  demo: vi.fn<() => Promise<{ voice: boolean; whatsapp: boolean }>>(),
+  enabled: vi.fn<(practiceId: string, service: "voice") => Promise<boolean>>(),
+  demo: vi.fn<() => Promise<{ voice: boolean }>>(),
 }));
 const demo = vi.hoisted(() => ({ on: false }));
 const routing = vi.hoisted(() => ({ resolve: vi.fn<(from: string) => Promise<string | null>>() }));
@@ -38,10 +38,12 @@ import { parseServiceSwitches } from "@/features/platform/serviceSwitchesShape";
 const PRACTICE = "0b6f8f2e-1c2d-4e5f-8a9b-0c1d2e3f4a5b";
 
 describe("parseServiceSwitches", () => {
-  it("takes exactly two booleans", () => {
-    expect(parseServiceSwitches({ voice: false, whatsapp: true })).toEqual({ voice: false, whatsapp: true });
-    expect(parseServiceSwitches({ voice: "false", whatsapp: true })).toBeNull();
-    expect(parseServiceSwitches({ voice: true })).toBeNull();
+  it("takes the voice boolean", () => {
+    expect(parseServiceSwitches({ voice: false })).toEqual({ voice: false });
+    // A production app not yet redeployed still sends the old WhatsApp field.
+    expect(parseServiceSwitches({ voice: false, whatsapp: true })).toEqual({ voice: false });
+    expect(parseServiceSwitches({ voice: "false" })).toBeNull();
+    expect(parseServiceSwitches({})).toBeNull();
     expect(parseServiceSwitches(null)).toBeNull();
   });
 });
@@ -86,7 +88,7 @@ describe("voice webhook with «Voce» off", () => {
 
   it("rejects every demo call while the demo's «Voce» is off, without looking up a cabinet", async () => {
     demo.on = true;
-    sw.demo.mockResolvedValue({ voice: false, whatsapp: true });
+    sw.demo.mockResolvedValue({ voice: false });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const res = await POST(signedCall(call) as any);
     expect(await res.text()).toContain("<Reject");
@@ -106,9 +108,9 @@ describe("demoSwitches (the demo deployment reading production)", () => {
     const { demoSwitches } = await vi.importActual<typeof import("@/features/platform/serviceSwitches")>(
       "@/features/platform/serviceSwitches",
     );
-    const fetchFn = vi.fn(async () => Response.json({ voice: false, whatsapp: true }));
-    expect(await demoSwitches(fetchFn as unknown as typeof fetch, 1_000)).toEqual({ voice: false, whatsapp: true });
-    expect(await demoSwitches(fetchFn as unknown as typeof fetch, 20_000)).toEqual({ voice: false, whatsapp: true });
+    const fetchFn = vi.fn(async () => Response.json({ voice: false }));
+    expect(await demoSwitches(fetchFn as unknown as typeof fetch, 1_000)).toEqual({ voice: false });
+    expect(await demoSwitches(fetchFn as unknown as typeof fetch, 20_000)).toEqual({ voice: false });
     expect(fetchFn).toHaveBeenCalledTimes(1);
     expect(String((fetchFn.mock.calls[0] as unknown[])[0])).toMatch(/\/api\/service-switches\/demo$/);
   });
@@ -117,11 +119,11 @@ describe("demoSwitches (the demo deployment reading production)", () => {
     const { demoSwitches } = await vi.importActual<typeof import("@/features/platform/serviceSwitches")>(
       "@/features/platform/serviceSwitches",
     );
-    const ok = vi.fn(async () => Response.json({ voice: false, whatsapp: false }));
+    const ok = vi.fn(async () => Response.json({ voice: false }));
     await demoSwitches(ok as unknown as typeof fetch, 0);
     const down = vi.fn(async () => {
       throw new Error("offline");
     });
-    expect(await demoSwitches(down as unknown as typeof fetch, 60_000)).toEqual({ voice: false, whatsapp: false });
+    expect(await demoSwitches(down as unknown as typeof fetch, 60_000)).toEqual({ voice: false });
   });
 });

@@ -231,7 +231,7 @@ export function ReceptionLab({
           <p className="font-mono text-xs leading-relaxed text-faint">
             Porniți un apel de test. Scrieți ca pacientul; recepționerul răspunde pe aceeași cale de cod ca la telefon
             (prompt vocal, tool-uri, guardrails), în Cabinet Test Recepție. Programările ajung doar în calendarul acestui
-            cabinet și nu pleacă niciun WhatsApp.
+            cabinet și nu pleacă niciun email.
           </p>
         )}
         {turns.map((t, i) =>

@@ -455,7 +455,7 @@ async function main() {
   // "today" — so for a fixed physician each mock patient index appears at most
   // once across d ∈ [-14, 14] (29 < PATIENT_COUNT), making (physicianId,
   // patientRef) a stable natural key across calendar days.
-  const CHANNELS = ["whatsapp", "phone_ai", "staff", "portal"] as const;
+  const CHANNELS = ["phone_ai", "staff", "portal"] as const;
   const now = new Date();
   const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const physicianIds = [founderMemberId, physician2Id];
@@ -935,35 +935,6 @@ async function main() {
       for (let i = made; i < DRAFT_SEEDS.length; i++) tally("draft visits", false);
     });
   }
-
-  // ── Step 8: WhatsApp conversations (practice-scoped) ──────────────────────
-  const CONVO_MESSAGES = [
-    "Bună ziua, aș dori o programare săptămâna aceasta.",
-    "Bună ziua, pot să văd rezultatele analizelor?",
-    "Bună, aș vrea să reprogramez consultația.",
-    "Bună ziua, am o durere în piept de câteva zile.",
-    "Bună ziua, mai aveți locuri libere mâine?",
-    "Bună, am nevoie de o rețetă nouă pentru tratament.",
-    "Bună ziua, la ce oră este programarea mea?",
-    "Bună, vă mulțumesc pentru consultație!",
-  ];
-  await runWithPracticeContext(founderCtx, async (tx) => {
-    for (let i = 0; i < CONVO_MESSAGES.length; i++) {
-      const phone = patientPhones[i];
-      const messages = [
-        { role: "patient", body: CONVO_MESSAGES[i], ts: new Date(now.getTime() - i * 3_600_000).toISOString() },
-        { role: "agent", body: "Bună ziua! Un moment, verific calendarul.", ts: new Date(now.getTime() - i * 3_600_000 + 60_000).toISOString() },
-      ];
-      const id = randomUUID();
-      const result = await tx.execute(sql`
-        insert into tier2.conversations (id, practice_id, patient_phone, channel, messages, last_message_at)
-        values (${id}, ${practiceId}, ${phone}, 'whatsapp', ${JSON.stringify(messages)}::jsonb, ${messages[1].ts})
-        on conflict (practice_id, patient_phone, channel) do nothing
-        returning id
-      `);
-      tally("conversations", (result as unknown as unknown[]).length > 0);
-    }
-  });
 
   // ── Step 9: tasks (open + done, mixed physician/assistant assignment) ────
   const TASK_DEFS: { role: "physician" | "assistant"; source: string; status: "open" | "done"; note: string }[] = [
