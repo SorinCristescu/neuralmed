@@ -3,7 +3,11 @@ import "server-only";
 import { and, eq, gte, inArray } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 
-import { findOwnPatient } from "@/features/assistant/server/tools.read";
+import {
+  resolveOwnPatient,
+  type AmbiguousCandidate,
+  type PatientRef,
+} from "@/features/assistant/server/tools.read";
 import { PATIENT_MESSAGE_IN_PORTAL_RO } from "@/features/portal/comesInPortal";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
@@ -43,7 +47,9 @@ export type Proposal =
 
 export type ProposeResult =
   | { ok: true; proposal: Proposal }
-  | { ok: false; reason: string }; // RO — the model relays it
+  // RO — the model relays it. Several namesakes come back as candidates with
+  // their id: the doctor picks one, the model proposes again with patientId.
+  | { ok: false; reason: string; candidates?: AmbiguousCandidate[] };
 
 const dateRo = (iso: string) =>
   new Date(iso).toLocaleString("ro-RO", {
@@ -55,20 +61,27 @@ const dateRo = (iso: string) =>
     timeZone: "Europe/Bucharest",
   });
 
-// One own patient or a refusal the model can relay (never guess).
+// One own patient or a refusal the model can relay (never guess). Namesakes
+// come back with their ids, so the next call names exactly one (#96).
 async function resolveOnePatient(
   ctx: PracticeContext,
-  name: string,
-): Promise<{ id: string; fullName: string } | { error: string }> {
-  const { candidates } = await findOwnPatient(ctx, name);
+  ref: PatientRef,
+): Promise<{ id: string; fullName: string } | { error: string; candidates?: AmbiguousCandidate[] }> {
+  const { candidates } = await resolveOwnPatient(ctx, ref);
   if (candidates.length === 0) {
     return { error: "Nu am găsit pacientul printre pacienții dumneavoastră." };
   }
   if (candidates.length > 1) {
     return {
       error: `Mai mulți pacienți se potrivesc: ${candidates
-        .map((c) => c.fullName)
-        .join(", ")}. Cereți medicului să precizeze.`,
+        .map((c) => c.fullName + (c.lastVisitLocal ? ` (ultima vizită ${c.lastVisitLocal})` : ""))
+        .join(", ")}. Cereți medicului să aleagă, apoi propuneți din nou cu patientId.`,
+      candidates: candidates.map((c) => ({
+        id: c.id,
+        fullName: c.fullName,
+        lastVisitLocal: c.lastVisitLocal,
+        nextAppointmentLocal: c.nextAppointmentLocal,
+      })),
     };
   }
   return { id: candidates[0].id, fullName: candidates[0].fullName };
@@ -91,14 +104,14 @@ async function patientPhone(
 
 export async function proposeBooking(
   ctx: PracticeContext,
-  input: { patientName: string; visitTypeName?: string; startsAtIso: string },
+  input: { patientName?: string; patientId?: string; visitTypeName?: string; startsAtIso: string },
 ): Promise<ProposeResult> {
   const startsAt = new Date(input.startsAtIso);
   if (Number.isNaN(startsAt.getTime()) || startsAt.getTime() < Date.now()) {
     return { ok: false, reason: "Data propusă este invalidă sau în trecut." };
   }
-  const patient = await resolveOnePatient(ctx, input.patientName);
-  if ("error" in patient) return { ok: false, reason: patient.error };
+  const patient = await resolveOnePatient(ctx, { patientId: input.patientId, name: input.patientName });
+  if ("error" in patient) return { ok: false, reason: patient.error, ...(patient.candidates ? { candidates: patient.candidates } : {}) };
   const phone = await patientPhone(ctx, patient.id);
   if (!phone) {
     return { ok: false, reason: "Pacientul nu are un număr de telefon în fișă." };
@@ -172,14 +185,14 @@ async function ownUpcomingAppointment(
 
 export async function proposeReschedule(
   ctx: PracticeContext,
-  input: { patientName: string; startsAtIso: string; currentDateIso?: string },
+  input: { patientName?: string; patientId?: string; startsAtIso: string; currentDateIso?: string },
 ): Promise<ProposeResult> {
   const startsAt = new Date(input.startsAtIso);
   if (Number.isNaN(startsAt.getTime()) || startsAt.getTime() < Date.now()) {
     return { ok: false, reason: "Data propusă este invalidă sau în trecut." };
   }
-  const patient = await resolveOnePatient(ctx, input.patientName);
-  if ("error" in patient) return { ok: false, reason: patient.error };
+  const patient = await resolveOnePatient(ctx, { patientId: input.patientId, name: input.patientName });
+  if ("error" in patient) return { ok: false, reason: patient.error, ...(patient.candidates ? { candidates: patient.candidates } : {}) };
   const appt = await ownUpcomingAppointment(ctx, patient.id, input.currentDateIso);
   if (!appt) {
     return { ok: false, reason: "Pacientul nu are o programare viitoare la dumneavoastră." };
@@ -199,10 +212,10 @@ export async function proposeReschedule(
 
 export async function proposeCancellation(
   ctx: PracticeContext,
-  input: { patientName: string; currentDateIso?: string },
+  input: { patientName?: string; patientId?: string; currentDateIso?: string },
 ): Promise<ProposeResult> {
-  const patient = await resolveOnePatient(ctx, input.patientName);
-  if ("error" in patient) return { ok: false, reason: patient.error };
+  const patient = await resolveOnePatient(ctx, { patientId: input.patientId, name: input.patientName });
+  if ("error" in patient) return { ok: false, reason: patient.error, ...(patient.candidates ? { candidates: patient.candidates } : {}) };
   const appt = await ownUpcomingAppointment(ctx, patient.id, input.currentDateIso);
   if (!appt) {
     return { ok: false, reason: "Pacientul nu are o programare viitoare la dumneavoastră." };

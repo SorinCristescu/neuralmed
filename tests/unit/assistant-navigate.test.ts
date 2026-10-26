@@ -32,6 +32,9 @@ vi.mock("@/lib/docs/source", () => ({
 const read = vi.hoisted(() => ({
   findOwnPatient: vi.fn(),
   getSchedule: vi.fn(),
+  // The "my patient" rule itself (a consultation or a booking with me) is
+  // live-DB tested: tests/isolation/assistant-booked-patient.test.ts.
+  ownPatient: vi.fn(async () => (scope.patientName ? { fullName: scope.patientName } : null)),
 }));
 vi.mock("@/features/assistant/server/tools.read", () => read);
 
@@ -91,10 +94,12 @@ describe("openScreen", () => {
 describe("finders", () => {
   it("return ids and names only", async () => {
     read.findOwnPatient.mockResolvedValueOnce({
-      candidates: [{ id: PATIENT, fullName: "Ion Popescu", lastVisit: "2026-10-01T08:00:00.000Z", lastVisitLocal: "1 octombrie 2026" }],
+      candidates: [
+        { id: PATIENT, fullName: "Ion Popescu", lastVisit: null, lastVisitLocal: null, nextAppointmentLocal: "joi, 22 octombrie, 12:00" },
+      ],
     });
     expect(await findPatientForNavigation(ctx, { name: "popescu" })).toEqual({
-      candidates: [{ patientId: PATIENT, fullName: "Ion Popescu", lastVisitLocal: "1 octombrie 2026" }],
+      candidates: [{ patientId: PATIENT, fullName: "Ion Popescu", lastVisitLocal: null, nextAppointmentLocal: "joi, 22 octombrie, 12:00" }],
     });
   });
 
