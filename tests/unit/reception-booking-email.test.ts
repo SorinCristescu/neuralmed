@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { bookingEmailBlock, parseBookingEmail } from "@/features/reception/bookingEmail";
+import { CONFIRMATION_EMAILED_RO, confirmedReply, EMAIL_TO_CONFIRM_RO } from "@/features/reception/server/agent";
 
 // Ticket #76: on the phone the Recepția AI asks the email at the booking and
 // spells it back; stage_booking takes it. The rule is a code-owned prompt
@@ -24,13 +25,11 @@ describe("bookingEmailBlock", () => {
     expect(block).toMatch(/NU i-l cere/);
   });
 
-  it("a known caller without one is asked, without the promise of a confirmation on it", () => {
+  it("a known caller without one is asked like a new caller, and nobody is promised a confirmation before the commit", () => {
     const block = bookingEmailBlock({ hasEmail: false });
-    expect(block).not.toContain("are deja email în fișă");
-    expect(block).toContain("are deja fișă, fără email");
-    expect(block).toContain("Colegii de la recepție o vor confirma");
-    expect(block).toContain("NU-i promite că primește confirmarea pe email");
-    expect(block).toContain("înainte de stage_booking");
+    expect(block).toBe(bookingEmailBlock(null));
+    expect(block).not.toContain("Pe ea vă trimitem confirmarea");
+    expect(block).toContain("Nu promite încă nimic pe email");
   });
 
   it("takes precedence over the other email rules, and leaves moves and cancellations alone", () => {
@@ -55,5 +54,21 @@ describe("parseBookingEmail", () => {
     expect(parsed).toHaveProperty("error");
     expect((parsed as { error: string }).error).toContain("literă cu literă");
     expect((parsed as { error: string }).error).toContain("fără email");
+  });
+});
+
+describe("confirmedReply after a booking with a dictated address", () => {
+  const summary = "Deci: Consultație, cu Dr. Ana Ionescu, joi la 10:00. Confirmați?";
+
+  it("an address not recorded on the Fișă: Recepția confirms it, no confirmation is promised", () => {
+    const line = confirmedReply(summary, { emailed: false, emailToConfirm: true });
+    expect(line).toContain(EMAIL_TO_CONFIRM_RO);
+    expect(line).not.toContain(CONFIRMATION_EMAILED_RO);
+  });
+
+  it("a confirmation that left is said as before", () => {
+    const line = confirmedReply(summary, { emailed: true });
+    expect(line).toContain(CONFIRMATION_EMAILED_RO);
+    expect(line).not.toContain(EMAIL_TO_CONFIRM_RO);
   });
 });

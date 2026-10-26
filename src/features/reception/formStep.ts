@@ -3,8 +3,9 @@
 // Every new patient owes a form before the first visit. The email asked at
 // the booking (ticket #76) is where the link goes, no question asked.
 // Without one, the receptionist asks how to send the link: WhatsApp on the
-// calling number, else an e-mail address, else the form is filled in at the
-// cabinet and the patient comes 15 minutes early. Code opens the step (so it cannot be
+// calling number, else an e-mail address (only onto a Fișă this booking
+// created; ticket #76), else the form is filled in at the cabinet and the
+// patient comes 15 minutes early. Code opens the step (so it cannot be
 // skipped) and decides plain da/nu answers to ITS OWN questions; a dictated
 // address or anything vaguer goes to the model, which ends the step with the
 // set_form_delivery tool.
@@ -103,7 +104,7 @@ export function decideFormReply(
 export function formStepBlock(ch: FormChannels): string {
   const email = ch.email
     ? `- Dacă NU folosește WhatsApp, cere-i adresa de email (o singură dată). Scrie adresa corect din ce dictează („ion punct pop a rond gmail punct com” → ion.pop@gmail.com), citește-o înapoi o dată și, după „da”, apelează set_form_delivery cu channel "email" și email.\n- Dacă nu are email sau nu vrea să-l dea, apelează set_form_delivery cu channel "in_office".`
-    : `- Dacă NU folosește WhatsApp, apelează set_form_delivery cu channel "in_office" (cabinetul nu trimite pe email).`;
+    : `- Dacă NU folosește WhatsApp, apelează set_form_delivery cu channel "in_office". Nu cere aici adresa de email.`;
   return `ETAPA FORMULARULUI DE PRE-CONSULTAȚIE (pacient nou, OBLIGATORIE, în curs):
 Programarea e făcută. Pacientul trebuie să afle cum primește formularul de pre-consultație.
 - Dacă folosește WhatsApp pe numărul de pe care sună, apelează set_form_delivery cu channel "whatsapp".

@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import type { PatientEmail, PatientEmailSender } from "@/features/notifications/server/patient-email";
 import { FORM_ASK_EMAIL_RO } from "@/features/reception/formStep";
+import { CONFIRMATION_EMAILED_RO, EMAIL_TO_CONFIRM_RO } from "@/features/reception/server/agent";
 import { closeVoiceCall, handleVoiceUtterance, openVoiceCall } from "@/features/reception/server/voiceAgent";
 import { bookAppointmentForContext } from "@/features/schedule/server/appointments";
 import { listOpenTasksForContext, resolveTaskForContext } from "@/features/tasks/server/tasks";
@@ -176,6 +177,21 @@ async function patientOnPhone(callerPhone: string) {
   );
 }
 
+/** A Fișă on the caller's number with no appointment yet (registered at the desk, or imported). */
+async function fisaOnPhone(callerPhone: string, name: string, noEmailReason: string | null = null): Promise<string> {
+  const id = randomUUID();
+  await runWithPracticeContext(cabinet.reception, async (tx) => {
+    await tx.execute(sql`
+      insert into tier2.patients (id, full_name, phone, no_email_reason, created_by_practice_id)
+      values (${id}, ${name}, ${callerPhone}, ${noEmailReason}, ${cabinet.practiceId})
+    `);
+    await tx.execute(sql`
+      insert into tier2.practice_patient (practice_id, patient_id) values (${cabinet.practiceId}, ${id})
+    `);
+  });
+  return id;
+}
+
 const missingEmailTasks = (ctx: PracticeContext) =>
   listOpenTasksForContext(ctx).then((tasks) => tasks.filter((t) => t.source === "missing_email"));
 
@@ -208,7 +224,8 @@ describe("Recepția AI asks the email on the phone (ticket #76)", () => {
     expect(await patientOnPhone(caller)).toHaveLength(0);
 
     const done = await handleVoiceUtterance(ctx, { transcript: "da", seq: 2 }, { runClaudeFn: model.fn, mailbox: mailbox.send });
-    expect(done.reply).toContain("Primiți confirmarea pe email.");
+    expect(done.reply).toContain(CONFIRMATION_EMAILED_RO);
+    expect(done.reply).not.toContain(EMAIL_TO_CONFIRM_RO);
     // The form step does not ask the address again: the link goes there.
     expect(done.reply).not.toContain("Îmi spuneți adresa de email?");
     expect(done.reply).toContain("Vă trimitem linkul către formular pe email.");
@@ -289,7 +306,11 @@ describe("Recepția AI asks the email on the phone (ticket #76)", () => {
     await openVoiceCall(ctx);
     const model = stagingModel(4, "Elena Dobre", { email: "elena.dobre@exemplu.ro" });
     await handleVoiceUtterance(ctx, { transcript: "o programare", seq: 1 }, { runClaudeFn: model.fn, mailbox: collector().send });
-    await handleVoiceUtterance(ctx, { transcript: "da", seq: 2 }, { runClaudeFn: model.fn, mailbox: collector().send });
+    const done = await handleVoiceUtterance(ctx, { transcript: "da", seq: 2 }, { runClaudeFn: model.fn, mailbox: collector().send });
+    // Not recorded, so no confirmation is promised on it: Recepția confirms it.
+    expect(done.reply).toContain(EMAIL_TO_CONFIRM_RO);
+    expect(done.reply).not.toContain(CONFIRMATION_EMAILED_RO);
+    expect(String(model.calls[0].system)).not.toContain("Pe ea vă trimitem confirmarea");
 
     const patients = await patientOnPhone(caller);
     expect(patients).toHaveLength(1);
@@ -303,8 +324,6 @@ describe("Recepția AI asks the email on the phone (ticket #76)", () => {
       dictatedEmail: "elena.dobre@exemplu.ro",
       reason: "Adresa dictată la telefon nu e confirmată: confirmați-o cu pacientul",
     });
-    // The caller is not promised a confirmation on an address nobody recorded.
-    expect(String(model.calls[0].system)).toContain("Colegii de la recepție o vor confirma");
 
     // Another address said on a later call changes nothing, and asks Recepția once.
     const later = call(caller);
@@ -314,6 +333,44 @@ describe("Recepția AI asks the email on the phone (ticket #76)", () => {
     await handleVoiceUtterance(later, { transcript: "da", seq: 2 }, { runClaudeFn: other.fn, mailbox: collector().send });
     expect((await patientOnPhone(caller))[0].email).toBeNull();
     expect(await open()).toHaveLength(1);
+  });
+
+  it("a Fișă found, not created, gets no address from the form step either: it goes to Recepția", async () => {
+    const caller = phone();
+    const id = await fisaOnPhone(caller, "Victor Neagu");
+    const ctx = call(caller);
+    await openVoiceCall(ctx);
+    const model = stagingModel(11, "Victor Neagu", { email: "victor.neagu@exemplu.ro" });
+    await handleVoiceUtterance(ctx, { transcript: "o programare", seq: 1 }, { runClaudeFn: model.fn, mailbox: collector().send });
+    const done = await handleVoiceUtterance(ctx, { transcript: "da", seq: 2 }, { runClaudeFn: model.fn, mailbox: collector().send });
+
+    // His first visit here, but the Fișă existed: the step does not ask the
+    // address, and Recepția confirms the one he dictated.
+    expect(done.reply).not.toContain(FORM_ASK_EMAIL_RO);
+    expect(done.reply).toContain("se completează la cabinet");
+    expect(done.reply).toContain(EMAIL_TO_CONFIRM_RO);
+    const patients = await patientOnPhone(caller);
+    expect(patients.map((p) => p.id)).toEqual([id]);
+    expect(patients[0].email).toBeNull();
+    const tasks = (await missingEmailTasks(cabinet.reception)).filter((t) => t.detail.patientId === id);
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0].detail).toMatchObject({ dictatedEmail: "victor.neagu@exemplu.ro" });
+  });
+
+  it("a Fișă marked «Fără email» still sends a dictated address to Recepția", async () => {
+    const caller = phone();
+    const id = await fisaOnPhone(caller, "Ileana Matei", "Nu are");
+    const ctx = call(caller);
+    await openVoiceCall(ctx);
+    const model = stagingModel(12, "Ileana Matei", { email: "ileana.matei@exemplu.ro" });
+    await handleVoiceUtterance(ctx, { transcript: "o programare", seq: 1 }, { runClaudeFn: model.fn, mailbox: collector().send });
+    const done = await handleVoiceUtterance(ctx, { transcript: "da", seq: 2 }, { runClaudeFn: model.fn, mailbox: collector().send });
+    expect(done.reply).toContain(EMAIL_TO_CONFIRM_RO);
+
+    expect((await patientOnPhone(caller))[0].email).toBeNull();
+    const tasks = (await missingEmailTasks(cabinet.reception)).filter((t) => t.detail.patientId === id);
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0].detail).toMatchObject({ dictatedEmail: "ileana.matei@exemplu.ro" });
   });
 
   it("a new caller without an email at the booking who gives one at the form step leaves no task", async () => {

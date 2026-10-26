@@ -13,6 +13,7 @@ import { hashCaller } from "@/features/reception/server/telephony";
 import { stampSessionOutcome } from "@/features/reception/server/sessionLog";
 import type { PracticeContext } from "@/lib/auth/context";
 import { APP_TIMEZONE } from "@/lib/datetime";
+import { runWithAuditedPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { stagedAction } from "@/lib/db/tier1/schema";
 
@@ -149,8 +150,28 @@ export type CommitResult =
       summary: string;
       /** A booking only: the confirmation e-mail left (ticket #69), so the patient may be told so. */
       confirmationEmailed?: boolean;
+      /** A booking only: it registered the patient, so a new Fișă (ticket #76). */
+      patientCreated?: boolean;
+      /**
+       * A booking only: the address dictated for it was not recorded (an
+       * existing Fișă without an email), so Recepția confirms it (#76).
+       */
+      emailToConfirm?: boolean;
     }
   | { ok: false; error: string };
+
+/** The Fișă already holds an email (a dictated one is never written over it). */
+async function hasEmailOnFile(ctx: PracticeContext, patientId: string): Promise<boolean> {
+  const [row] = (await runWithAuditedPracticeContext(
+    ctx,
+    { action: "patient.read", resourceTable: "tier2.patients", patientId },
+    (tx) =>
+      tx.execute(sql`
+        select nullif(btrim(email), '') is not null as has_email from tier2.patients where id = ${patientId}
+      `),
+  )) as unknown as { has_email: boolean }[];
+  return row?.has_email === true;
+}
 
 /**
  * Commit a staged action. Refuses unless the caller explicitly passes
@@ -300,12 +321,16 @@ export async function commitStagedAction(params: {
         .set({ appointmentId: result.appointmentId })
         .where(eq(stagedAction.id, row.id));
       await stampOutcome("booked", result.appointmentId);
+      const patientCreated = result.patientCreated === true;
       return {
         ok: true,
         kind: "booking",
         appointmentId: result.appointmentId,
         summary: row.summary,
         confirmationEmailed: result.confirmationEmailed ?? false,
+        patientCreated,
+        emailToConfirm:
+          Boolean(params.patientEmail) && !patientCreated && !(await hasEmailOnFile(params.ctx, result.patientId)),
       };
     }
 

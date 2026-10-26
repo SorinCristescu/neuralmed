@@ -90,7 +90,15 @@ export type ScheduleFailure = {
 
 /** A booking made: the appointment, the record it went on, and whether the confirmation e-mail left. */
 export type BookingResult =
-  | { ok: true; appointmentId: string; patientId: string; notice?: string; confirmationEmailed?: boolean }
+  | {
+      ok: true;
+      appointmentId: string;
+      patientId: string;
+      notice?: string;
+      confirmationEmailed?: boolean;
+      /** The booking registered the patient: a new Fișă, not one found. */
+      patientCreated?: boolean;
+    }
   | ScheduleFailure;
 
 /** What the funnel (booking, move, cancellation) sends through; tests pass a mailbox that collects. */
@@ -419,7 +427,7 @@ export type BookingPatient =
 async function resolvePatient(
   ctx: PracticeContext,
   patient: BookingPatient,
-): Promise<{ id: string; notice?: string; newPhone?: string } | ScheduleFailure> {
+): Promise<{ id: string; notice?: string; newPhone?: string; created?: true } | ScheduleFailure> {
   if ("patientId" in patient) {
     // Chosen from the cabinet's own list; RLS hides any other cabinet's.
     const [row] = await runWithAuditedPracticeContext(
@@ -484,7 +492,7 @@ async function resolvePatient(
           }
         : { id: result.id };
     case "created":
-      return { id: result.id };
+      return { id: result.id, created: true };
   }
 }
 
@@ -621,6 +629,7 @@ export async function bookAppointmentForContext(
       patientId: resolved.id,
       ...(resolved.notice ? { notice: resolved.notice } : {}),
       confirmationEmailed,
+      patientCreated: resolved.created === true,
     };
   } catch (err) {
     if (isDoubleBooking(err)) {

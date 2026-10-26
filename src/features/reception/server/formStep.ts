@@ -25,9 +25,9 @@ import { practices } from "@/lib/db/tier1/schema";
 // (assignForAppointment). An email on it is used without a question; else
 // the patient's answer re-routes it: WhatsApp keeps it as is, an e-mail
 // replaces the phone, "at the cabinet" revokes the link. send-invitations.ts
-// delivers what is left. The step can still take the email, so «Lipsește
-// emailul» waits for it: filed when the step ends (or the call does) with the
-// Fișă still without one.
+// delivers what is left. On a Fișă this booking created the step can still
+// take the email, so «Lipsește emailul» waits for it: filed when the step
+// ends (or the call does) with the Fișă still without one.
 
 export type FormStepState = FormChannels & {
   appointmentId: string;
@@ -47,6 +47,8 @@ export type FormStepState = FormChannels & {
 export async function prepareFormStep(input: {
   practiceId: string;
   appointmentId: string;
+  /** The booking created the Fișă: only then may the step write an email on it (#76). */
+  patientCreated: boolean;
   testMode?: boolean;
 }): Promise<FormStepState | null> {
   const earlier = (await db1.execute(sql`
@@ -95,7 +97,9 @@ export async function prepareFormStep(input: {
     appointmentId: input.appointmentId,
     invitationId: invitation[0].id,
     whatsapp,
-    email: allowed.has("email"),
+    // A Fișă found, not created, gets no address from the phone: the one
+    // dictated goes to «Lipsește emailul» for Recepția to confirm.
+    email: allowed.has("email") && (invitation[0].has_email || input.patientCreated),
     emailOnFile: invitation[0].has_email,
     at: new Date().toISOString(),
   };
@@ -125,7 +129,7 @@ export async function applyFormChoice(
         return;
       }
       // No WhatsApp: the link goes by e-mail only, and the address is kept
-      // on the patient record (never overwriting one already there).
+      // on the Fișă this booking created (never overwriting one already there).
       await tx.execute(sql`
         update tier2.patient_invitation
         set email = ${choice.email}, phone = null, channels = '{email}', updated_at = now()
@@ -181,7 +185,13 @@ async function fileMissingEmail(
  * failure here never unwinds the booking.
  */
 export async function openFormStep(
-  input: { practiceId: string; conversationId: string; appointmentId: string; missingEmail: MissingEmailCall },
+  input: {
+    practiceId: string;
+    conversationId: string;
+    appointmentId: string;
+    patientCreated: boolean;
+    missingEmail: MissingEmailCall;
+  },
   hooks: ReceptionHooks = {},
 ): Promise<string | null> {
   let line: string | null = null;

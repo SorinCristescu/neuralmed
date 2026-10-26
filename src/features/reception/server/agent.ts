@@ -926,21 +926,29 @@ async function executeTool(
           );
         }
       }
-      // The confirmation e-mail left (ticket #69): the model says so, in the
+      // The confirmation e-mail left (ticket #69), or the address dictated was
+      // not recorded and Recepția confirms it (#76): the model says so, in the
       // same words as the code-decided path (confirmedReply).
-      const told =
-        result.ok && result.confirmationEmailed
-          ? {
-              ...result,
-              confirmationEmail: `Confirmarea a plecat pe email: după ce spui că programarea e făcută, spune EXACT: «${CONFIRMATION_EMAILED_RO}»`,
-            }
-          : result;
+      const emailLine = !result.ok
+        ? null
+        : result.confirmationEmailed
+          ? CONFIRMATION_EMAILED_RO
+          : result.emailToConfirm
+            ? EMAIL_TO_CONFIRM_RO
+            : null;
+      const told = emailLine
+        ? {
+            ...result,
+            confirmationEmail: `După ce spui că programarea e făcută, spune EXACT: «${emailLine}»`,
+          }
+        : result;
       if (result.ok && result.kind === "booking" && result.appointmentId && channel === "phone_ai" && hooks.conversationId) {
         const formLine = await openFormStep(
           {
             practiceId,
             conversationId: hooks.conversationId,
             appointmentId: result.appointmentId,
+            patientCreated: result.patientCreated === true,
             missingEmail: { callerPhone: patientPhone, dictatedEmail: emailFor(state?.bookingEmail, input.stagedId) },
           },
           hooks,
@@ -963,7 +971,7 @@ async function executeTool(
       }
       const input = parseOrThrow(formDeliveryInput, rawInput);
       if (input.channel === "email" && !step.email) {
-        return { ok: false, error: "Cabinetul nu trimite formularele pe email. Folosiți in_office." };
+        return { ok: false, error: "Formularul nu pleacă pe email în acest apel. Folosiți in_office." };
       }
       const say = await finishFormStep(practiceId, hooks.conversationId, step, input);
       return { ok: true, channel: input.channel, say };
@@ -1499,6 +1507,7 @@ export async function handleConfirmationReply(input: {
             practiceId: input.practiceId,
             conversationId: input.conversationId,
             appointmentId: result.appointmentId,
+            patientCreated: result.patientCreated === true,
             missingEmail: {
               callerPhone: input.patientPhone,
               dictatedEmail: emailFor(conversation.state.bookingEmail, pending.id),
@@ -1507,11 +1516,18 @@ export async function handleConfirmationReply(input: {
           hooks,
         )
       : null;
-  return confirmedReply(result.summary, { emailed: result.confirmationEmailed === true, followUp });
+  return confirmedReply(result.summary, {
+    emailed: result.confirmationEmailed === true,
+    emailToConfirm: result.emailToConfirm === true,
+    followUp,
+  });
 }
 
 /** Said after a booking whose confirmation e-mail left (ticket #69). */
 export const CONFIRMATION_EMAILED_RO = "Primiți confirmarea pe email.";
+
+/** Said after a booking whose dictated address was not recorded on the Fișă (#76). */
+export const EMAIL_TO_CONFIRM_RO = "Colegii de la recepție vă vor confirma adresa de email.";
 
 /**
  * The spoken/written line after a committed action: the summary without its
@@ -1521,7 +1537,7 @@ export const CONFIRMATION_EMAILED_RO = "Primiți confirmarea pe email.";
  */
 export function confirmedReply(
   summary: string,
-  opts: { emailed: boolean; followUp?: string | null },
+  opts: { emailed: boolean; emailToConfirm?: boolean; followUp?: string | null },
 ): string {
   // The read-back templates end "…{when}. Confirmați?": drop the question AND
   // the full stop before it, or the line reads "…09:30.. Vă mai pot…".
@@ -1529,7 +1545,11 @@ export function confirmedReply(
     .replace(/\s*(Confirmați|Sunteți sigur)\?$/u, "")
     .trim()
     .replace(/[.\s]+$/u, "");
-  const emailed = opts.emailed ? ` ${CONFIRMATION_EMAILED_RO}` : "";
+  const emailed = opts.emailed
+    ? ` ${CONFIRMATION_EMAILED_RO}`
+    : opts.emailToConfirm
+      ? ` ${EMAIL_TO_CONFIRM_RO}`
+      : "";
   // Say what was DONE, in the past tense, not the read-back again.
   const done = what.startsWith("Deci: pentru ")
     ? `Gata, am făcut programarea pentru ${what.slice("Deci: pentru ".length)}`
