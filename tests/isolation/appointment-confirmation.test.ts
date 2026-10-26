@@ -12,8 +12,9 @@ import { appointments, memberAvailability, members, patientEmailLog, practices, 
 
 // Ticket #69 (spec #65): a Programare made from the calendar, by the Recepția
 // AI on the phone or by the Medic through the assistant sends the Pacient ONE
-// confirmation e-mail, from the booking funnel. Venit direct, the demo and the
-// reception test cabinet send nothing. A failed send keeps the Programare and
+// confirmation e-mail, from the booking funnel. Venit direct and the
+// reception test cabinet send nothing; on the demo it reaches the one patient
+// sender, whose demo rule decides (ticket #115, demo-appointment-emails.test.ts). A failed send keeps the Programare and
 // leaves a 'failed' row in the jurnalul emailurilor.
 //
 // The mailbox is injected: the funnel and the reception agent take a
@@ -309,7 +310,7 @@ describe("the confirmation e-mail, from every Canal (ticket #69)", () => {
     expect(defaultMailbox.sent).toHaveLength(0);
   });
 
-  it("the demo sends nothing", async () => {
+  it("on the demo the confirmation still reaches the one patient sender (ticket #115)", async () => {
     vi.stubEnv("DEMO_MODE", "1");
     const mailbox = collector();
     const result = await bookAppointmentForContext(
@@ -324,7 +325,7 @@ describe("the confirmation e-mail, from every Canal (ticket #69)", () => {
       { email: mailbox.send },
     );
     expect(result.ok).toBe(true);
-    expect(mailbox.sent).toHaveLength(0);
+    expect(mailbox.confirmations()).toHaveLength(1);
   });
 
   it("the reception test cabinet sends nothing", async () => {

@@ -45,5 +45,7 @@ describe("patientEmailErrorLabel", () => {
     expect(patientEmailErrorLabel("no_key")).toBe("Lipsește cheia Resend");
     expect(patientEmailErrorLabel("http_422")).toBe("Resend a refuzat (HTTP 422)");
     expect(patientEmailErrorLabel("network")).toBe("Resend nu a răspuns");
+    expect(patientEmailErrorLabel("demo_address")).toBe("Adresă de test, nu se trimite din demo");
+    expect(patientEmailErrorLabel("demo_cap")).toBe("Limita zilnică de emailuri a demo-ului");
   });
 });

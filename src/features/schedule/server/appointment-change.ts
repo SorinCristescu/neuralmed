@@ -4,7 +4,6 @@ import { sendPatientEmail, type PatientEmailSender } from "@/features/notificati
 import { appointmentCancelledEmail, appointmentMovedEmail } from "@/features/schedule/change-email";
 import type { AppointmentChannel } from "@/features/schedule/server/appointments";
 import { loadAppointmentEmailContext } from "@/features/schedule/server/confirmation";
-import { isDemo } from "@/lib/demo/mode";
 
 // The move and cancellation e-mails of a Programare (ticket #70, spec #65).
 // The funnel's two writers (rescheduleAppointmentForContext,
@@ -13,8 +12,9 @@ import { isDemo } from "@/lib/demo/mode";
 // construction.
 //
 // The same exceptions as the confirmation: nothing for a Programare made as
-// Venit direct (Canal «direct»), on the demo, in the reception test cabinet,
-// or for a Pacient with no e-mail on the Fișa (loadAppointmentEmailContext).
+// Venit direct (Canal «direct»), in the reception test cabinet, or for a
+// Pacient with no e-mail on the Fișa (loadAppointmentEmailContext). The demo
+// is the one patient sender's call (ticket #115).
 // Never throws: a failed e-mail must not undo a move or a cancellation; the
 // one patient sender logs every attempt in the jurnalul emailurilor.
 
@@ -25,7 +25,7 @@ export async function sendAppointmentMoved(
   input: ChangeInput & { previousStartsAt: Date },
   email: PatientEmailSender = sendPatientEmail,
 ): Promise<boolean> {
-  if (input.channel === "direct" || isDemo()) return false;
+  if (input.channel === "direct") return false;
   try {
     const a = await loadAppointmentEmailContext(input);
     if (!a) return false;
@@ -56,7 +56,7 @@ export async function sendAppointmentCancelled(
   input: ChangeInput,
   email: PatientEmailSender = sendPatientEmail,
 ): Promise<boolean> {
-  if (input.channel === "direct" || isDemo()) return false;
+  if (input.channel === "direct") return false;
   try {
     const a = await loadAppointmentEmailContext(input);
     if (!a) return false;

@@ -8,9 +8,9 @@ import {
   type ResendPost,
   type ResendResult,
 } from "@/features/notifications/server/email";
-import { logPatientEmail } from "@/features/notifications/server/patient-email-log";
+import { countPatientEmailsSentToday, logPatientEmail } from "@/features/notifications/server/patient-email-log";
 import type { PatientEmailKind, PatientEmailOutcome } from "@/features/notifications/patient-email-kinds";
-import { demoMailAddressAllowed, demoSubject } from "@/lib/demo/mail";
+import { DEMO_MAIL_DAILY_CAP, demoMailAddressAllowed, demoSubject } from "@/lib/demo/mail";
 import { demoMailFetch, isDemo } from "@/lib/demo/mode";
 import { db1 } from "@/lib/db/tier1/client";
 import { practices } from "@/lib/db/tier1/schema";
@@ -55,11 +55,17 @@ export function createPatientEmailSender(
         },
       );
 
-    // The demo sends for real only to a real-looking address, marked [Demo]
-    // (lib/demo/mail.ts); a seed patient's address is never reached.
+    // The demo sends for real only to a real-looking address, marked [Demo],
+    // at most DEMO_MAIL_DAILY_CAP a day per Cabinet (lib/demo/mail.ts); a
+    // seed patient's address is never reached.
     const demo = isDemo();
     if (demo && !demoMailAddressAllowed(email.to)) {
       await record("skipped", { error: "demo_address" });
+      return false;
+    }
+    if (demo && (await countPatientEmailsSentToday(email.practiceId)) >= DEMO_MAIL_DAILY_CAP) {
+      console.warn(`[patient-email] demo cabinet ${email.practiceId}: daily e-mail limit reached`);
+      await record("skipped", { error: "demo_cap" });
       return false;
     }
 

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, gte, sql, type SQL } from "drizzle-orm";
 
 import { maskEmail } from "@/features/notifications/mask-email";
 import type { PatientEmailKind, PatientEmailOutcome } from "@/features/notifications/patient-email-kinds";
@@ -27,6 +27,27 @@ export async function logPatientEmail(entry: {
     error: entry.outcome === "sent" ? null : (entry.error ?? "unknown"),
     resendId: entry.resendId ?? null,
   });
+}
+
+/**
+ * How many e-mails reached Resend for this Cabinet today (Bucharest day): the
+ * demo's daily limit counts these (patient-email.ts, lib/demo/mail.ts).
+ */
+export async function countPatientEmailsSentToday(practiceId: string): Promise<number> {
+  const [row] = await db1
+    .select({ n: count() })
+    .from(patientEmailLog)
+    .where(
+      and(
+        eq(patientEmailLog.practiceId, practiceId),
+        eq(patientEmailLog.outcome, "sent"),
+        gte(
+          patientEmailLog.createdAt,
+          sql`(date_trunc('day', now() at time zone 'Europe/Bucharest') at time zone 'Europe/Bucharest')`,
+        ),
+      ),
+    );
+  return row?.n ?? 0;
 }
 
 export type PatientEmailLogRow = {
