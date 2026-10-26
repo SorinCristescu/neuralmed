@@ -11,17 +11,14 @@
 //   3. at most DEMO_MAIL_DAILY_CAP per demo cabinet per day, so the demo can
 //      not be used to send mail in our name (the patient sender counts the
 //      day's «sent» rows in the jurnalul emailurilor; the forms invitation
-//      also defers on its own count, dispatch.ts).
+//      defers on the same count, dispatch.ts).
 
 export const DEMO_MAIL_DAILY_CAP = 20;
 
 export const DEMO_MAIL_FOOTER = "Mesaj din cabinetul demo NeuralMed — date fictive.";
 
 // RFC 2606 / 6761 names: reserved for examples and tests, never a real inbox.
-const RESERVED_PATTERN = "(^|\\.)(example\\.(com|org|net)|example|test|invalid|localhost)$";
-const RESERVED = new RegExp(RESERVED_PATTERN, "i");
-/** The same rule for Postgres (`domain !~* …`), so the cap counts what this lets through. */
-export const DEMO_RESERVED_DOMAINS_SQL = RESERVED_PATTERN;
+const RESERVED = /(^|\.)(example\.(com|org|net)|example|test|invalid|localhost)$/i;
 
 export function demoMailAddressAllowed(to: string): boolean {
   const at = to.trim().lastIndexOf("@");

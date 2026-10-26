@@ -7,7 +7,8 @@ import { dispatchSettingsFrom } from "@/features/onboarding/dispatch-settings";
 import { sql } from "drizzle-orm";
 
 import { sendPatientEmail, type PatientEmailSender } from "@/features/notifications/server/patient-email";
-import { DEMO_MAIL_DAILY_CAP, DEMO_RESERVED_DOMAINS_SQL } from "@/lib/demo/mail";
+import { countPatientEmailsSentToday } from "@/features/notifications/server/patient-email-log";
+import { DEMO_MAIL_DAILY_CAP } from "@/lib/demo/mail";
 import { isDemo } from "@/lib/demo/mode";
 import { mintAccessKey, revokeAccessKey } from "@/features/onboarding/server/access-keys";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
@@ -320,31 +321,13 @@ export async function sendInvitation(input: {
 }
 
 /**
- * Demo only (plan Pas 7): at most DEMO_MAIL_DAILY_CAP forms e-mails per demo
- * cabinet per Bucharest day. Every send mints a message key just before it
- * (and a send that reached nobody revokes it), so today's live keys on
- * invitations with a real address count the sends, this one included.
+ * Demo only (plan Pas 7): the patient sender's daily cap (lib/demo/mail.ts),
+ * read from the same count of today's «sent» rows in the jurnalul
+ * emailurilor, so a capped invitation is held back here as a deferral
+ * instead of reaching the sender and coming back as a failed send.
  */
 async function demoMailQuotaLeft(practiceId: string): Promise<boolean> {
-  const rows = await runWithAuditedSystemContext(
-    practiceId,
-    { action: "invitation.read", resourceTable: "tier2.form_access_key" },
-    async (tx) =>
-      (await tx.execute(sql`
-        select count(*)::int as n
-        from tier2.form_access_key k
-        join tier2.patient_invitation i on i.id = k.invitation_id
-        where k.practice_id = ${practiceId}
-          and k.purpose = 'message'
-          and k.revoked_at is null
-          and k.created_at >= (date_trunc('day', now() at time zone 'Europe/Bucharest') at time zone 'Europe/Bucharest')
-          -- Only sends that could reach an inbox: the seed's reserved
-          -- addresses never do (lib/demo/mail.ts, same rule).
-          and i.email is not null
-          and split_part(i.email, '@', 2) !~* ${DEMO_RESERVED_DOMAINS_SQL}
-      `)) as unknown as { n: number }[],
-  );
-  return (rows[0]?.n ?? 0) <= DEMO_MAIL_DAILY_CAP;
+  return (await countPatientEmailsSentToday(practiceId)) < DEMO_MAIL_DAILY_CAP;
 }
 
 /**
