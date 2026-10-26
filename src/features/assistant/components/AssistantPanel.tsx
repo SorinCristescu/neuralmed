@@ -4,7 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Volume2, VolumeX } from "lucide-react";
 
-import { askAssistant } from "@/features/assistant/server/chatActions";
+import { readEvents } from "@/features/assistant/chatStream";
 import type { TurnTrace } from "@/features/assistant/turnMemory";
 import type { AssistantCard } from "@/features/assistant/server/agent";
 import type { AssistantConfig } from "@/features/assistant/server/config";
@@ -39,6 +39,8 @@ type ChatMessage = {
   cards?: AssistantCard[];
   /** The tools this answer used, sent back so the assistant remembers (#99). */
   trace?: TurnTrace[];
+  /** The answer is still being written (#102): not part of the history yet. */
+  streaming?: boolean;
   // Composed in the browser (the greeting), not part of the conversation the
   // model sees. It MUST be filtered out of the history: the Messages API
   // requires the first message to be from the user, so shipping an assistant
@@ -251,37 +253,66 @@ export function AssistantPanel({
       ...(m.trace?.length && recentAnswers.has(m) ? { trace: m.trace } : {}),
     }));
     while (window[0]?.role === "assistant") window.shift();
-    void askAssistant({ history: window, page: { path: location.pathname, trail: trail.slice(0, 5) } })
-      .then((res) => {
-        // Opening a screen changes nothing, so it happens at once. The panel
-        // lives in the layout, outside the page, and stays open across it;
-        // the card remembers where the doctor was, for "Înapoi".
-        let cards = res.ok ? res.cards : undefined;
-        const navigation = cards ? lastNavigation(cards) : null;
-        if (cards && navigation) {
-          cards = withOrigin(cards, `${location.pathname}${location.search}`);
-          router.push(navigation.href);
+    // The answer streams in (#102): a placeholder answer grows as the text
+    // arrives; the cards, navigation, tour and voice wait for the end.
+    const finish = (res: { ok: true; text: string; cards: AssistantCard[]; trace: TurnTrace[] } | { ok: false; error: string }) => {
+      // Opening a screen changes nothing, so it happens at once. The panel
+      // lives in the layout, outside the page, and stays open across it;
+      // the card remembers where the doctor was, for "Înapoi".
+      let cards = res.ok ? res.cards : undefined;
+      const navigation = cards ? lastNavigation(cards) : null;
+      if (cards && navigation) {
+        cards = withOrigin(cards, `${location.pathname}${location.search}`);
+        router.push(navigation.href);
+      }
+      const tour = cards ? lastTour(cards) : null;
+      if (tour) onTour?.(tour, { narrate: speakRef.current });
+      setMessages((prev) => [
+        ...prev.slice(0, -1),
+        res.ok
+          ? { role: "assistant", content: res.text, cards, trace: res.trace }
+          : { role: "assistant", content: res.error },
+      ]);
+      if (res.ok && speak && res.text) void playAnswer(res.text);
+    };
+    const showSoFar = (text: string) =>
+      setMessages((prev) => [...prev.slice(0, -1), { role: "assistant", content: text, streaming: true }]);
+    setMessages((prev) => [...prev, { role: "assistant", content: "", streaming: true }]);
+    void (async () => {
+      try {
+        const res = await fetch("/api/assistant/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ history: window, page: { path: location.pathname, trail: trail.slice(0, 5) } }),
+        });
+        if (!res.ok || !res.body) {
+          const body = (await res.json().catch(() => null)) as { error?: string } | null;
+          finish({ ok: false, error: body?.error ?? "Asistentul nu a putut răspunde — reîncercați." });
+          return;
         }
-        const tour = cards ? lastTour(cards) : null;
-        if (tour) onTour?.(tour, { narrate: speakRef.current });
-        setMessages((prev) => [
-          ...prev,
-          res.ok
-            ? { role: "assistant", content: res.text, cards, trace: res.trace }
-            : { role: "assistant", content: res.error },
-        ]);
-        if (res.ok && speak && res.text) void playAnswer(res.text);
-      })
-      .catch(() =>
-        setMessages((prev) => [
-          ...prev,
-          {
-            role: "assistant",
-            content: "Asistentul nu a putut răspunde — reîncercați.",
-          },
-        ]),
-      )
-      .finally(() => setThinking(false));
+        let soFar = "";
+        for await (const event of readEvents(res.body)) {
+          if (event.type === "text") {
+            soFar += event.delta;
+            showSoFar(soFar);
+          } else if (event.type === "reset") {
+            soFar = "";
+            showSoFar("");
+          } else if (event.type === "done") {
+            finish({ ok: true, text: event.text, cards: event.cards, trace: event.trace });
+            return;
+          } else {
+            finish({ ok: false, error: event.error });
+            return;
+          }
+        }
+        finish({ ok: false, error: "Asistentul nu a putut răspunde — reîncercați." });
+      } catch {
+        finish({ ok: false, error: "Asistentul nu a putut răspunde — reîncercați." });
+      } finally {
+        setThinking(false);
+      }
+    })();
   };
 
   const send = (e: React.FormEvent) => {
@@ -357,7 +388,9 @@ export function AssistantPanel({
             </p>
           ) : (
             <div className="grid gap-3">
-              {messages.map((m, i) => (
+              {messages.map((m, i) =>
+                // An answer still empty is the "Se gândește…" line below.
+                m.streaming && !m.content ? null : (
                 <div key={i} className="grid gap-2">
                   <div
                     className={`max-w-[85%] whitespace-pre-wrap p-2 text-sm ${
@@ -372,8 +405,9 @@ export function AssistantPanel({
                     <ResultCards cards={m.cards} />
                   )}
                 </div>
-              ))}
-              {thinking && (
+                ),
+              )}
+              {thinking && !messages[messages.length - 1]?.content && (
                 <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
                   Se gândește…
                 </p>
