@@ -8,7 +8,6 @@
     "admin"
   ],
   "pages": [
-    "whatsapp",
     "agentul-telefonic",
     "formulare-trimise-pacientului",
     "follow-up",

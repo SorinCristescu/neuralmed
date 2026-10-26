@@ -21,6 +21,12 @@ const nextConfig: NextConfig = {
         destination: "https://neuralmed.io/:path*",
         permanent: true,
       },
+      // The WhatsApp docs page went with WhatsApp (ADR-0002, ticket #79).
+      {
+        source: "/documentatie/comunicare-cu-pacientii/whatsapp",
+        destination: "/documentatie/comunicare-cu-pacientii",
+        permanent: true,
+      },
     ];
   },
   experimental: {

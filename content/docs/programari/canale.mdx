@@ -7,7 +7,7 @@ routes: ["/appointments"]
 Aflați cum ajung programările în calendar și cum vedeți cine a făcut fiecare programare.
 
 <InDemo>
-WhatsApp-ul și agentul telefonic nu sunt conectate la pacienți reali, așa că programările noi le faceți din calendar, cu canalul **Recepție**.
+Agentul telefonic răspunde doar pe numărul demo, de pe telefonul cu care v-ați înscris în demo. Programările de test le faceți de obicei din calendar, cu canalul **Recepție**.
 </InDemo>
 
 ## Pentru cine
@@ -20,20 +20,22 @@ Canalul apare în fereastra programării, la **Canal**, și ca pictogramă mică
 
 | Canal | Pictogramă | Cine face programarea |
 |---|---|---|
-| **WhatsApp** | bulă de mesaj | Pacientul, scriind asistentului virtual pe WhatsApp-ul cabinetului. |
 | **Telefon (AI)** | receptor | Pacientul, vorbind cu agentul telefonic, când recepția nu răspunde. |
 | **Recepție** | clipboard | Un membru al echipei, din calendar. |
 | **Portal** | glob | Rezervat programărilor din portalul pacientului. Portalul nu oferă încă programare online, așa că acest canal nu apare deocamdată. |
+| **Venit direct** | — | Pacientul înregistrat cu <Buton>Pacient sosit</Buton>, cu o programare care începe acum. |
 
-## WhatsApp și Telefon (AI)
+Programările vechi făcute pe WhatsApp, înainte ca aplicația să renunțe la el, își păstrează canalul **WhatsApp**.
 
-- Asistentul virtual se prezintă de la început ca asistent automat.
+## Telefon (AI)
+
+- Agentul telefonic se prezintă de la început ca asistent automat.
 - Înainte să salveze ceva, citește pacientului ce a înțeles (medic, zi, oră, tip de vizită) și îi cere confirmarea. Programarea apare în calendar doar după ce pacientul spune „da”.
-- Pacientul primește apoi confirmarea pe email, dacă are email în fișă. La telefon, agentul îi spune „Primiți confirmarea pe email.”
+- Agentul îi cere pacientului adresa de email și i-o citește înapoi. Pacientul primește apoi confirmarea pe email, iar agentul îi spune „Primiți confirmarea pe email.”
 - Tot așa, pacientul își poate **muta** sau **anula** singur programarea.
 - Programarea apare cu statusul **Programat**. Confirmarea de la recepție rămâne necesară.
 
-Detalii: [Mesajele pe WhatsApp](/documentatie/comunicare-cu-pacientii/whatsapp) și [Agentul telefonic](/documentatie/comunicare-cu-pacientii/agentul-telefonic).
+Detalii: [Agentul telefonic](/documentatie/comunicare-cu-pacientii/agentul-telefonic).
 
 ## Recepție
 
@@ -44,8 +46,8 @@ Un pacient înregistrat cu <Buton>Pacient sosit</Buton> are o programare care î
 ## Probleme frecvente
 
 <Intrebari>
-  <Intrebare intrebare="O programare de pe WhatsApp nu apare în calendar.">
-    Pacientul nu a confirmat încă rezumatul trimis de asistent. Fără „da”, nu se salvează nimic. Dacă asistentul nu a putut rezolva cererea, primiți o notificare „Conversație WhatsApp de preluat”.
+  <Intrebare intrebare="O programare făcută la telefon nu apare în calendar.">
+    Pacientul nu a confirmat rezumatul citit de agent. Fără „da”, nu se salvează nimic. Dacă agentul nu a putut rezolva cererea, primiți o notificare „Pacient de preluat de la recepția AI”.
   </Intrebare>
 </Intrebari>
 

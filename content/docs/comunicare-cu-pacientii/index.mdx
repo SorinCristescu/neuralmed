@@ -1,40 +1,62 @@
 ---
 title: Comunicarea cu pacienții
-description: Ce mesaje primesc pacienții automat și cum interveniți dumneavoastră.
+description: Ce emailuri primesc pacienții automat, în ce ordine, și când interveniți dumneavoastră.
 routes: ["/notifications"]
 ---
 
-NeuralMed vorbește cu pacienții în numele cabinetului: pe WhatsApp, la telefon și prin linkuri cu formulare. Aici aflați ce primește pacientul și când trebuie să interveniți.
+NeuralMed vorbește cu pacienții în numele cabinetului pe două căi: **emailul**, pentru tot ce ține de programare și de formulare, și **telefonul**, unde răspunde Recepția AI când recepția nu preia apelul. Aici aflați ce primește pacientul, în ce ordine, și când trebuie să interveniți.
 
 <InDemo>
-Emailurile din tabelul de mai jos pleacă de-adevăratelea doar la o adresă reală: programați un pacient cu adresa dumneavoastră de email și primiți confirmarea, mutarea, anularea și mementoul, cu subiectul început cu „[Demo]”. Linkurile din ele deschid paginile din demo. Adresele din datele demo (de exemplu cele terminate în `@example.com`) nu primesc nimic, iar un cabinet demo trimite cel mult 20 de emailuri pe zi. Mesajele WhatsApp apar ca trimise, dar nu pleacă, iar agentul telefonic nu este conectat la telefonie. Vedeți [Ce este simulat](/documentatie/demo/ce-este-simulat).
+Emailurile de mai jos pleacă de-adevăratelea doar la o adresă reală: programați un pacient cu adresa dumneavoastră de email și primiți confirmarea, mutarea, anularea și mementoul, cu subiectul început cu „[Demo]”. Linkurile din ele deschid paginile din demo. Adresele din datele demo (de exemplu cele terminate în `@example.com`) nu primesc nimic, iar un cabinet demo trimite cel mult 20 de emailuri pe zi. Vedeți [Ce este simulat](/documentatie/demo/ce-este-simulat).
 </InDemo>
 
-## Pe scurt
+## Cronologia emailurilor
 
-| Ce | Canal | Când |
-|---|---|---|
-| Confirmarea programării | Email | La orice programare nouă: din calendar, la telefon sau prin asistentul medicului. Nu pleacă pentru un pacient venit direct. |
-| Mutarea sau anularea programării | Email | Când programarea e mutată (cu ora nouă și ora veche) sau anulată: din calendar, la telefon, prin asistentul medicului sau de pacient, pe pagina programării. Nu pleacă pentru un pacient venit direct. |
-| Pagina programării | Link în emailul de confirmare și în memento | Pacientul apasă **Confirmați, mutați sau anulați** (în memento, **Confirmați prezența sau anulați**) și, pe pagina programării, alege **Confirm prezența**, **Mut** sau **Anulez**. La **Mut** alege o oră liberă la același medic, pentru același tip de vizită. Mutarea și anularea merg până la termenul cabinetului; după el, pagina îi cere să sune la cabinet. |
-| Mementoul programării | Email | Cu 24 de ore înainte de programare, la orice cabinet, pentru programările **Programat** și **Confirmat**. Un singur email: ziua, ora, medicul, butonul **Confirmați prezența sau anulați** și, doar dacă mai sunt formulare de completat, lista lor cu linkul. Nu pleacă pentru un pacient venit direct. |
-| Formulare înainte de consultație | Email | După programare, după regulile cabinetului. |
-| Follow-up și rezumatul consultației | — | Vin în portal. Până atunci, pacientul nu primește nimic după consultație. |
-| Recepția AI | Telefon | Oricând pacientul sună și recepția nu răspunde. |
+Toate emailurile pleacă de la **„Numele cabinetului (prin NeuralMed)”**, de pe adresa `programari@neuralmed.io`, la adresa de email din fișa pacientului. Pentru un copil, adresa din fișă e cea dată de părinte.
+
+<Pasi>
+  <Pas titlu="La programare: confirmarea">
+    Imediat după o programare nouă, făcută din calendar, la telefon sau prin asistentul medicului. Emailul are ziua, ora, medicul, tipul vizitei, adresa cabinetului și butonul **Confirmați, mutați sau anulați**.
+  </Pas>
+  <Pas titlu="După programare: formularele">
+    Dacă tipul de vizită are formulare de completat, pacientul primește linkul cu formularele la momentul ales de cabinet. Vedeți [Formulare trimise pacientului](/documentatie/comunicare-cu-pacientii/formulare-trimise-pacientului).
+  </Pas>
+  <Pas titlu="Dacă programarea se schimbă: mutarea sau anularea">
+    Când programarea e mutată, pacientul primește un email cu ora nouă și cu ora veche. Când e anulată, primește un email care spune asta clar. Nu contează cine a făcut schimbarea: recepția, Recepția AI la telefon, medicul prin asistent sau pacientul însuși.
+  </Pas>
+  <Pas titlu="Cu 24 de ore înainte: mementoul">
+    Un singur email, pentru programările **Programat** și **Confirmat**: ziua, ora, medicul, butonul **Confirmați prezența sau anulați** și, doar dacă mai sunt formulare de completat, lista lor cu linkul.
+  </Pas>
+  <Pas titlu="Până la vizită: pagina programării">
+    Din butonul din email, pacientul deschide pagina programării și alege **Confirm prezența**, **Mut** sau **Anulez**. Simpla deschidere a paginii nu schimbă nimic: acțiunea pornește abia când pacientul apasă butonul. La **Mut** alege o oră liberă la același medic, pentru același tip de vizită. Mutarea și anularea merg până la termenul cabinetului; după el, pagina îi cere să sune la cabinet.
+  </Pas>
+  <Pas titlu="După consultație: deocamdată nimic">
+    Follow-up-ul, rezumatul consultației și anunțul rezultatelor de analize vin în portalul pacientului. Până atunci, pacientul nu primește nimic după vizită.
+  </Pas>
+</Pasi>
+
+Fiecare email spune că un răspuns la el nu este citit și îi dă pacientului telefonul cabinetului.
+
+## Cine nu primește emailuri
+
+- **Pacientul venit direct**, înregistrat cu <Buton>Pacient sosit</Buton>: programarea începe acum, așa că nu primește confirmare sau memento.
+- **Pacientul fără email**: fișa are semnul **Fără email**, iar recepția trebuie să-l anunțe ea. Butonul <Buton secundar>Lipsește emailul</Buton> din lista de pacienți vă arată pacienții cărora le lipsește adresa.
+
+## La telefon: Recepția AI
+
+Când recepția nu preia apelul, răspunde Recepția AI. Face programări, le mută sau le anulează, iar unui pacient nou îi cere emailul și i-l citește înapoi literă cu literă. Vedeți [Agentul telefonic](/documentatie/comunicare-cu-pacientii/agentul-telefonic).
 
 ## Când interveniți
 
-- **Conversație WhatsApp de preluat** — Recepția AI nu a putut rezolva cererea la telefon. Sunați pacientul.
-- **Alertă urgență — pacient redirecționat la 112** — pacientul a descris o urgență. Sunați-l imediat.
+- **Pacient de preluat de la recepția AI**: agentul nu a putut rezolva cererea la telefon. Sunați pacientul.
+- **Lipsește emailul — sunați pacientul**: după un apel, fișa pacientului a rămas fără email. Sunați-l și completați adresa.
+- **Alertă urgență — pacient redirecționat la 112**: pacientul a descris o urgență. Sunați-l imediat.
 
 Toate apar în clopoțelul din bara de sus.
 
 ## Paginile acestei secțiuni
 
 <Carduri>
-  <Card titlu="Mesajele pe WhatsApp" href="/documentatie/comunicare-cu-pacientii/whatsapp">
-    Anulări prin mesaj și conversațiile de preluat.
-  </Card>
   <Card titlu="Agentul telefonic" href="/documentatie/comunicare-cu-pacientii/agentul-telefonic">
     Cum răspunde asistentul la apelurile pe care recepția nu le preia.
   </Card>
@@ -42,7 +64,7 @@ Toate apar în clopoțelul din bara de sus.
     Linkurile cu formulare și chestionarul de pre-consultație.
   </Card>
   <Card titlu="Follow-up după consultație" href="/documentatie/comunicare-cu-pacientii/follow-up">
-    Mesajul automat de după vizită și răspunsurile pacientului.
+    Ce se întâmplă cu follow-up-ul până la portalul pacientului.
   </Card>
   <Card titlu="Portalul pacientului" href="/documentatie/comunicare-cu-pacientii/portalul-pacientului">
     Ce vede pacientul în dosarul lui online.
