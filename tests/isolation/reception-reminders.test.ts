@@ -20,7 +20,7 @@ import {
 } from "@/lib/db/tier1/schema";
 
 // Ticket #73 (spec #65, CI-blocking, live DB): the memento is ONE e-mail per
-// Programare, 24 h before, at every Cabinet (with or without WhatsApp), to
+// Programare, 24 h before, at every Cabinet (each one, Recepția AI line or not), to
 // every Pacient with an e-mail. The forms reminder is folded into it: the
 // forms appear only while some are missing. There is no T-2h memento any
 // more. A move to a new time resets the memento (#52), a change of Medic at
@@ -49,7 +49,7 @@ const CONSENT_SCHEMA = {
   fields: [{ key: "acord", label: "Sunt de acord", type: "checkbox", required: true, legalCore: true }],
 };
 
-async function seedClinic(opts: { whatsapp?: boolean; settings?: Record<string, unknown> } = {}) {
+async function seedClinic(opts: { telephony?: boolean; settings?: Record<string, unknown> } = {}) {
   const suffix = randomUUID().slice(0, 12);
   const [practice] = await db1
     .insert(practices)
@@ -63,12 +63,11 @@ async function seedClinic(opts: { whatsapp?: boolean; settings?: Record<string, 
       settings: opts.settings ?? {},
     })
     .returning({ id: practices.id });
-  if (opts.whatsapp) {
+  if (opts.telephony) {
     await db1.insert(cabinetTelephony).values({
       practiceId: practice.id,
       realPhone: "+40212000000",
       twilioNumber: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
-      whatsappSenderId: `+4031${randomUUID().replace(/\D/g, "0").slice(0, 7)}`,
       forwardingVerified: true,
       aiReceptionEnabled: true,
     });
@@ -170,7 +169,7 @@ async function stamps(appointmentId: string) {
 }
 
 describe("the memento, 24 h before, by e-mail (ticket #73)", () => {
-  it("goes out once, at a Cabinet without WhatsApp, 24 h before; re-runs send nothing", async () => {
+  it("goes out once, 24 h before; re-runs send nothing", async () => {
     const clinic = await seedClinic();
     const appt = await bookAt(clinic, inDays(3, 10));
     const box = mailbox();
@@ -194,8 +193,8 @@ describe("the memento, 24 h before, by e-mail (ticket #73)", () => {
     expect((await stamps(appt.appointmentId)).reminder_t24_sent_at).not.toBeNull();
   });
 
-  it("goes out at a Cabinet with WhatsApp too, by e-mail only", async () => {
-    const clinic = await seedClinic({ whatsapp: true });
+  it("goes out at a Cabinet with a Recepția AI line too, by e-mail", async () => {
+    const clinic = await seedClinic({ telephony: true });
     const appt = await bookAt(clinic, inDays(3, 11));
     const box = mailbox();
     await sendDueReminders({ now: before(appt.startsAt, 23), email: box.send });

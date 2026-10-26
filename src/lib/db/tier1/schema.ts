@@ -47,10 +47,10 @@ export const practices = tier1.table("practices", {
   demoCallerPhoneAt: timestamp("demo_caller_phone_at", { withTimezone: true }),
   demoSeedClaimedAt: timestamp("demo_seed_claimed_at", { withTimezone: true }),
   demoSeededAt: timestamp("demo_seeded_at", { withTimezone: true }),
-  // 0103: Platform → Clienți switches. Off = nothing goes through Twilio for
-  // this cabinet on that channel (src/features/platform/serviceSwitches.ts).
+  // 0103: Platform → Clienți switch. Off = no call goes through Twilio for
+  // this cabinet (src/features/platform/serviceSwitches.ts). The WhatsApp
+  // switch was dropped by 0119.
   voiceEnabled: boolean("voice_enabled").notNull().default(true),
-  whatsappEnabled: boolean("whatsapp_enabled").notNull().default(true),
   name: varchar("name", { length: 255 }).notNull(),
   specialty: varchar("specialty", { length: 100 }).notNull(),
   // Telephony lives in tier1.cabinet_telephony (0051) — the cabinet's own
@@ -710,6 +710,11 @@ export const appointments = tier1.table(
       "appointments_channel_check",
       sql`${t.channel} IN ('whatsapp','phone_ai','staff','portal','direct')`,
     ),
+    // 0119: 'whatsapp' only on rows from before WhatsApp went (ADR-0002).
+    check(
+      "appointments_no_new_whatsapp",
+      sql`${t.channel} <> 'whatsapp' OR ${t.createdAt} < TIMESTAMPTZ '2026-10-27 00:00:00+02'`,
+    ),
     check("appointments_range_check", sql`${t.endsAt} > ${t.startsAt}`),
   ],
 );
@@ -1027,7 +1032,6 @@ export const cabinetTelephony = tier1.table("cabinet_telephony", {
   realPhone: varchar("real_phone", { length: 32 }),
   twilioNumber: varchar("twilio_number", { length: 32 }).unique(),
   twilioNumberSid: text("twilio_number_sid"),
-  whatsappSenderId: varchar("whatsapp_sender_id", { length: 64 }).unique(),
   carrier: varchar("carrier", { length: 16 }),
   forwardingVerified: boolean("forwarding_verified").notNull().default(false),
   aiReceptionEnabled: boolean("ai_reception_enabled").notNull().default(false),
@@ -1342,7 +1346,6 @@ export const agentJob = tier1.table("agent_job", {
 export const platformServiceSwitch = tier1.table("platform_service_switch", {
   scope: text("scope").primaryKey(),
   voiceEnabled: boolean("voice_enabled").notNull().default(true),
-  whatsappEnabled: boolean("whatsapp_enabled").notNull().default(true),
   updatedBy: text("updated_by"),
   ...timestamps,
 });

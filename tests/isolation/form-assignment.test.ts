@@ -389,7 +389,9 @@ describe("W9 — form assignment", () => {
     // 🔴 Stored HASHED — a database leak must not hand over live invitation
     // links, each of which grants access to a named person's own record.
     expect(invites[0].token_hash).toMatch(/^[0-9a-f]{64}$/);
-    expect(invites[0].channels).toContain("whatsapp");
+    // A phone alone is no channel (ADR-0002): nothing is stamped until an
+    // e-mail exists, and never 'whatsapp' (0119).
+    expect(invites[0].channels).not.toContain("whatsapp");
   });
 
   it("🔴 a REVOKED consent assigns nothing and is reported to the practice", async () => {
