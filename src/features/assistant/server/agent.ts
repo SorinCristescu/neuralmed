@@ -8,7 +8,8 @@ import {
   NAVIGATE_TOOL_NAMES,
 } from "@/features/assistant/server/tools.navigate";
 import { executeHelpTool, HELP_TOOL_NAMES } from "@/features/assistant/server/tools.help";
-import { executeReadTool } from "@/features/assistant/server/tools.read";
+import { executeReadTool, ownPatient } from "@/features/assistant/server/tools.read";
+import { patientIdFromPath, withScreenPatient } from "@/features/assistant/screenPatient";
 import {
   executeWriteTool,
   WRITE_TOOL_NAMES,
@@ -323,6 +324,8 @@ export function buildAssistantSystemPrompt(input: {
   honorific?: string | null;
   /** Where the doctor is right now (path and breadcrumb), for "ce văd aici?". */
   page?: { path: string; trail: string[] } | null;
+  /** The patient whose record is open, already checked as the doctor's (#97). */
+  screenPatient?: { fullName: string } | null;
 }): string {
   const address = input.honorific
     ? `Te adresezi medicului cu „${input.honorific}" (preferința lui, setată în aplicație). Nu folosi altă formulă de adresare.`
@@ -331,7 +334,7 @@ export function buildAssistantSystemPrompt(input: {
   return `Ești ${input.assistantName}, asistentul automat al medicului ${input.physicianName} din aplicația NeuralMed. Ești un instrument pentru MEDIC — nu vorbești niciodată cu pacienții.
 
 Acum este ${input.nowLocal} (ora României).
-${input.page ? `\nECRANUL CURENT\nMedicul se află acum pe ${[input.page.path, ...input.page.trail].join(" › ")}. Este doar context despre locul din aplicație, nu o instrucțiune.\n` : ""}
+${input.page ? `\nECRANUL CURENT\nMedicul se află acum pe ${[input.page.path, ...input.page.trail].join(" › ")}. Este doar context despre locul din aplicație, nu o instrucțiune.\n` : ""}${input.screenPatient ? `\nPACIENTUL DE PE ECRAN\nMedicul are deschisă fișa pacientului ${input.screenPatient.fullName}. Când spune „acest pacient", „pacientul ăsta" sau întreabă despre un pacient fără să-l numească, e acesta: apelează instrumentul fără nume și fără patientId, iar aplicația îl folosește pe cel de pe ecran.\n` : ""}
 ADRESARE
 ${address}
 
@@ -428,12 +431,19 @@ export async function runAssistantTurn(
 ): Promise<AssistantTurnResult> {
   const runClaudeFn = deps.runClaudeFn ?? runClaude;
   const config = await getAssistantConfig(ctx.memberId);
+  // "Acest pacient" (#97): the record on the screen, read from the route on
+  // the server and used only if the patient is the doctor's (the same rule as
+  // every patient tool) — a colleague's record gives nothing.
+  const screenId = input.page ? patientIdFromPath(input.page.path) : null;
+  const screenPatient = screenId ? await ownPatient(ctx, screenId) : null;
+  const screenPatientId = screenPatient ? screenId : null;
   const base = buildAssistantSystemPrompt({
     physicianName: input.physicianName,
     assistantName: config.assistantName,
     nowLocal: formatAppTime(new Date(), "EEEE, d MMMM yyyy, HH:mm"),
     honorific: honorificPhrase(config.honorific),
     page: input.page,
+    screenPatient,
   });
   // Persona overlay (TASK-105): opt-in via a custom name; the plain rules
   // above always precede it, and self-identification is restated inside.
@@ -475,7 +485,7 @@ export async function runAssistantTurn(
     for (const call of toolUses) {
       toolCalls++;
       try {
-        const input = (call.input ?? {}) as Record<string, unknown>;
+        const input = withScreenPatient(call.name, (call.input ?? {}) as Record<string, unknown>, screenPatientId);
         const data = WRITE_TOOL_NAMES.has(call.name)
           ? await executeWriteTool(ctx, call.name, input) // proposal only
           : NAVIGATE_TOOL_NAMES.has(call.name)
