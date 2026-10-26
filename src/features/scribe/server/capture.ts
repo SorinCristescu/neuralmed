@@ -690,7 +690,7 @@ async function intakeCodeLabels(
   return Object.fromEntries(rows.map((r) => [r.code, r.label_clinical]));
 }
 
-async function intakesFor(
+export async function intakesFor(
   practiceId: string,
   responses: {
     responses: Record<string, unknown>;
