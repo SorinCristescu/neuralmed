@@ -61,7 +61,11 @@ export type RunClaudeParams = {
   task: AiTask;
   source: AiSource;
   practiceId: string;
-  system?: string;
+  /**
+   * A plain prompt, or blocks — the way to mark a cache breakpoint
+   * (`cache_control`) after the part that never changes (#101).
+   */
+  system?: string | Anthropic.TextBlockParam[];
   messages: Anthropic.MessageParam[];
   tools?: Anthropic.Tool[];
   toolChoice?: Anthropic.MessageCreateParams["tool_choice"];
@@ -116,6 +120,10 @@ export async function runClaude(
           model,
           inputTokens: response.usage.input_tokens,
           outputTokens: response.usage.output_tokens,
+          // input_tokens counts only what was neither read from nor written
+          // to the cache; these two complete the bill (0135).
+          cacheReadTokens: response.usage.cache_read_input_tokens ?? 0,
+          cacheWriteTokens: response.usage.cache_creation_input_tokens ?? 0,
         });
       } catch (usageErr) {
         console.error("ai_usage logging failed", usageErr);

@@ -164,11 +164,13 @@ export async function aiSeries(ctx: PracticeContext, f: SeriesFilter): Promise<A
   // doctor/specialty filter does not apply here and the UI says so.
   const ai = (await db1.execute(sql`
     select ${trunc(f, sql`created_at`)} as date,
-      count(*) filter (where task = 'chat')::int as chat,
+      -- The doctor's assistant logs its own tasks since 0135 (#101); older
+      -- rows are 'chat' (the reception's chat counted there too).
+      count(*) filter (where task in ('chat', 'chat_escalated', 'assistant', 'assistant_escalated'))::int as chat,
       count(*) filter (where task = 'extract')::int as extract,
       count(*) filter (where task = 'form_draft')::int as form_draft,
       count(*) filter (where task = 'classify')::int as classify,
-      coalesce(sum(input_tokens + output_tokens), 0)::bigint as tokens
+      coalesce(sum(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens), 0)::bigint as tokens
     from tier1.ai_usage
     where practice_id = ${ctx.practiceId}
       and created_at between ${f.fromIso}::timestamptz and ${f.toIso}::timestamptz

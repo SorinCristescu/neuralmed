@@ -97,8 +97,20 @@ describe("usage accounting", () => {
         model: MODEL_BY_TASK.form_draft,
         inputTokens: 100,
         outputTokens: 25,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
       },
     ]);
+  });
+
+  it("records the tokens read from and written to the prompt cache (0135)", async () => {
+    const deps = makeDeps();
+    (deps.anthropic as { messages: { create: unknown } }).messages.create = vi.fn(async () => ({
+      ...fakeResponse(),
+      usage: { input_tokens: 40, output_tokens: 25, cache_read_input_tokens: 3000, cache_creation_input_tokens: 500 },
+    }));
+    await runClaude({ ...base, task: "assistant" }, deps);
+    expect(deps.usageRows[0]).toMatchObject({ task: "assistant", inputTokens: 40, cacheReadTokens: 3000, cacheWriteTokens: 500 });
   });
 });
 

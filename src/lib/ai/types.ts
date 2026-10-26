@@ -12,6 +12,8 @@ export const AI_TASKS = [
   "summary", // confirmed note → plain-language patient summary (FR-024)
   "referral", // confirmed note → referral-letter prose draft (TASK-088)
   "lab_extract", // uploaded lab report (PDF/photo) → draft lab_results rows
+  "assistant", // the doctor's assistant: schedules, lists, navigation (#101)
+  "assistant_escalated", // the doctor's assistant writing up clinical text (#101)
 ] as const;
 export type AiTask = (typeof AI_TASKS)[number];
 
@@ -32,6 +34,10 @@ export const MODEL_BY_TASK: Record<AiTask, string> = {
   referral: SONNET,
   // Reading printed values off a scan is vision + fidelity work — Sonnet.
   lab_extract: SONNET,
+  // The doctor's assistant (#101): the fast model for lookups and lists, the
+  // stronger one when it writes up clinical text (turnShape.ts).
+  assistant: HAIKU,
+  assistant_escalated: SONNET,
 };
 
 // Provenance of the prompt text. tier2 content may ONLY reach an external
@@ -67,4 +73,7 @@ export type AiUsageRow = {
   model: string;
   inputTokens: number;
   outputTokens: number;
+  /** Prompt caching (0135): tokens read from and written to the cache. */
+  cacheReadTokens?: number;
+  cacheWriteTokens?: number;
 };
