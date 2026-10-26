@@ -114,6 +114,11 @@ export const consents = tier2.table(
       "consents_method_check",
       sql`${t.method} IN ('portal','in_office','whatsapp')`,
     ),
+    // 0119: 'whatsapp' only on consents from before WhatsApp went (ADR-0002).
+    check(
+      "consents_no_new_whatsapp",
+      sql`${t.method} <> 'whatsapp' OR ${t.createdAt} < TIMESTAMPTZ '2026-10-27 00:00:00+02'`,
+    ),
   ],
 );
 
@@ -334,6 +339,11 @@ export const conversations = tier2.table(
       t.lastMessageAt,
     ),
     check("conversations_channel_check", sql`${t.channel} IN ('whatsapp','voice')`),
+    // 0119: 'whatsapp' only on threads from before WhatsApp went (ADR-0002).
+    check(
+      "conversations_no_new_whatsapp",
+      sql`${t.channel} <> 'whatsapp' OR ${t.createdAt} < TIMESTAMPTZ '2026-10-27 00:00:00+02'`,
+    ),
   ],
 );
 

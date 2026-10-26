@@ -418,14 +418,12 @@ async function issueInvitation(
   const phone = input.contact?.phone ?? stored[0]?.phone ?? null;
   const email = input.contact?.email ?? stored[0]?.email ?? null;
 
-  // §6.2 sends on BOTH channels — but only those we have an address for. The
-  // 0069 CHECK constraints refuse a channel without its address, so this is
-  // computed rather than assumed.
-  const channels = [
-    ...(phone ? ["whatsapp"] : []),
-    ...(email ? ["email"] : []),
-  ];
-  if (channels.length === 0) return null;
+  // E-mail is the only channel (ADR-0002; 0119 refuses a new 'whatsapp'). A
+  // patient with only a phone still gets the invitation, with no channel: the
+  // Recepția AI's form step can take the e-mail on the call and re-route it
+  // (reception/server/formStep.ts), and the sender skips it until then.
+  if (!phone && !email) return null;
+  const channels = email ? ["email"] : [];
 
   // How long the link stays usable is the practice's call (Recepție →
   // Trimiterea formularelor). Read per invitation rather than cached: a

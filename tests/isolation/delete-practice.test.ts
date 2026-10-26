@@ -52,7 +52,7 @@ async function seedSignedVisit(ctx: PracticeContext, patientId: string): Promise
     `);
     await tx.execute(sql`
       INSERT INTO tier2.conversations (practice_id, patient_phone, channel, messages)
-      VALUES (${ctx.practiceId}, ${"+40700" + String(Math.floor(Math.random() * 1e6)).padStart(6, "0")}, 'whatsapp', '[]'::jsonb)
+      VALUES (${ctx.practiceId}, ${"+40700" + String(Math.floor(Math.random() * 1e6)).padStart(6, "0")}, 'voice', '[]'::jsonb)
     `);
   });
 }

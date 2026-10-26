@@ -71,7 +71,7 @@ describe("Curățarea la lansare (#16)", () => {
       values (${cabinet}, ${a}, ${b}, 'system', 'same-name-dob', 'rejected', now())`;
     await admin`
       insert into tier2.conversations (id, practice_id, patient_phone, channel)
-      values (${ids.thread}, ${cabinet}, '0722333444', 'whatsapp')`;
+      values (${ids.thread}, ${cabinet}, '0722333444', 'voice')`;
     before = await read();
   });
 

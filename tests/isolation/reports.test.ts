@@ -105,7 +105,7 @@ async function seed() {
   });
 
   // Appointments this month: docA booked+no_show (staff), docB booked
-  // (whatsapp) with an issued invoice; one cancelled.
+  // (an old WhatsApp booking) with an issued invoice; one cancelled.
   const mkAppt = async (physicianId: string, hoursAhead: number, status: string, channel: string) => {
     const startsAt = new Date(Date.now() + hoursAhead * 3600_000);
     const [a] = await db1
@@ -119,6 +119,9 @@ async function seed() {
         endsAt: new Date(startsAt.getTime() + 1800_000),
         status,
         channel,
+        // 'whatsapp' is history (0119): only rows created before WhatsApp
+        // went may carry it.
+        ...(channel === "whatsapp" ? { createdAt: new Date("2026-10-01T09:00:00Z") } : {}),
       })
       .returning({ id: appointments.id });
     return a.id;
