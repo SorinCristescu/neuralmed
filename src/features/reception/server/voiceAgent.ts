@@ -6,7 +6,7 @@ import {
   handleConfirmationReply,
   runReceptionAgent,
 } from "@/features/reception/server/agent";
-import { handleFormStepReply } from "@/features/reception/server/formStep";
+import { endFormStepWithCall, handleFormStepReply } from "@/features/reception/server/formStep";
 import {
   appendAgentMessage,
   recordInboundWhatsAppMessage,
@@ -119,8 +119,12 @@ export async function openVoiceCall(
 }
 
 // Call end (Twilio stop): close the session row. A call that reached no
-// outcome is recorded as abandoned; an outcome already stamped is kept.
+// outcome is recorded as abandoned; an outcome already stamped is kept. A
+// form step still open can no longer take the email: «Lipsește emailul».
 export async function closeVoiceCall(ctx: VoiceCallContext): Promise<void> {
+  await endFormStepWithCall({ practiceId: ctx.practiceId, callerPhone: ctx.callerPhone }).catch((err: unknown) =>
+    console.error("[voice] form step close failed:", err instanceof Error ? err.message : err),
+  );
   await endReceptionSession({
     practiceId: ctx.practiceId,
     channel: "voice",

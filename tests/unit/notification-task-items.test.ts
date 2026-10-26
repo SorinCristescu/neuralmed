@@ -30,6 +30,20 @@ describe("taskDetail", () => {
     );
   });
 
+  it("an address dictated on the phone is shown as not yet confirmed", () => {
+    expect(
+      taskDetail("missing_email", {
+        patientName: "Elena Dobre",
+        dictatedEmail: "elena.dobre@exemplu.ro",
+        reason: "Adresa dictată la telefon nu e confirmată: confirmați-o cu pacientul",
+        patientPhone: "+40712345678",
+      }),
+    ).toBe(
+      "Elena Dobre · email dictat la telefon, neconfirmat: elena.dobre@exemplu.ro · Adresa dictată la telefon nu e confirmată: confirmați-o cu pacientul · +40712345678",
+    );
+    expect(taskDetail("portal_link", { reason: "r", dictatedEmail: "x@y.ro" })).toBe("r");
+  });
+
   it("a portal link names the records on the contact; other sources do not show details", () => {
     expect(taskDetail("portal_link", { reason: "r", details: "Pe acest contact: A" })).toBe("r · Pe acest contact: A");
     expect(taskDetail("reception_handoff", { reason: "r", details: "d", patientName: "X" })).toBe("r");

@@ -9,7 +9,6 @@ import {
   rescheduleAppointmentForContext,
 } from "@/features/schedule/server/appointments";
 import type { PatientEmailSender } from "@/features/notifications/server/patient-email";
-import { askReceptionForMissingEmail } from "@/features/reception/server/missingEmail";
 import { hashCaller } from "@/features/reception/server/telephony";
 import { stampSessionOutcome } from "@/features/reception/server/sessionLog";
 import type { PracticeContext } from "@/lib/auth/context";
@@ -301,22 +300,6 @@ export async function commitStagedAction(params: {
         .set({ appointmentId: result.appointmentId })
         .where(eq(stagedAction.id, row.id));
       await stampOutcome("booked", result.appointmentId);
-      // No email on the Fișă after a phone booking: Recepția gets
-      // «Lipsește emailul» (ticket #76). Never unwinds the booking.
-      if (params.channel === "phone_ai") {
-        await askReceptionForMissingEmail({
-          practiceId: params.ctx.practiceId,
-          patientId: result.patientId,
-          appointmentId: result.appointmentId,
-          callerPhone: params.patientPhone,
-          startsAtLocal: formatWhen(p.startsAt),
-        }).catch((err: unknown) =>
-          console.error(
-            `[staging] missing-email task failed for ${result.appointmentId}:`,
-            err instanceof Error ? err.message : err,
-          ),
-        );
-      }
       return {
         ok: true,
         kind: "booking",

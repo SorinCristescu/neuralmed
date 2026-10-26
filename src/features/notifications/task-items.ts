@@ -10,12 +10,15 @@ export function taskDetail(source: string, detail: Record<string, unknown>): str
     details?: string;
     patientName?: string;
     startsAtLocal?: string;
+    dictatedEmail?: string;
   };
   const parts = [
     d.matched ? `cuvânt-cheie: „${d.matched}"` : null,
     // A missing email says whose, and which Programare it came with.
     source === "missing_email" ? (d.patientName ?? null) : null,
     source === "missing_email" && d.startsAtLocal ? `programat ${d.startsAtLocal}` : null,
+    // Read back on the phone, not on the Fișă: Recepția confirms it.
+    source === "missing_email" && d.dictatedEmail ? `email dictat la telefon, neconfirmat: ${d.dictatedEmail}` : null,
     d.reason ?? null,
     // A portal link names the records on the contact: who to call about.
     source === "portal_link" ? (d.details ?? null) : null,

@@ -24,9 +24,12 @@ describe("bookingEmailBlock", () => {
     expect(block).toMatch(/NU i-l cere/);
   });
 
-  it("a known caller without one is asked, like a new caller", () => {
+  it("a known caller without one is asked, without the promise of a confirmation on it", () => {
     const block = bookingEmailBlock({ hasEmail: false });
     expect(block).not.toContain("are deja email în fișă");
+    expect(block).toContain("are deja fișă, fără email");
+    expect(block).toContain("Colegii de la recepție o vor confirma");
+    expect(block).toContain("NU-i promite că primește confirmarea pe email");
     expect(block).toContain("înainte de stage_booking");
   });
 

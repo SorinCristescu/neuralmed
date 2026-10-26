@@ -31,7 +31,7 @@ Agentul nu răspunde niciodată la un apel pe care recepția l-a preluat.
 - **Mută** sau **anulează** o programare a pacientului. Pacientul primește apoi un email cu ora nouă, respectiv cu anularea, dacă are email în fișă.
 - Răspunde la întrebări despre cabinet.
 
-La o programare nouă, agentul cere și **adresa de email** a pacientului (pentru un copil, a părintelui) și o repetă literă cu literă, ca pacientul să confirme că e corectă. Nu o cere dacă pacientul are deja email în fișă. Dacă pacientul nu are email sau adresa nu se înțelege nici a doua oară, programarea se face oricum, iar recepția primește sarcina **Lipsește emailul — sunați pacientul**.
+La o programare nouă, agentul cere și **adresa de email** a pacientului (pentru un copil, a părintelui) și o repetă literă cu literă, ca pacientul să confirme că e corectă. Nu o cere dacă pacientul are deja email în fișă. Unui pacient care are fișă, dar fără email, agentul nu-i promite confirmarea pe email: îi spune că recepția îi va confirma adresa. Dacă pacientul nu are email sau adresa nu se înțelege nici a doua oară, programarea se face oricum, iar recepția primește sarcina **Lipsește emailul — sunați pacientul**.
 
 Înainte de orice modificare, agentul citește rezumatul („Deci: Dr. …, marți, ora 09:30… Confirmați?”). Programarea se salvează doar după ce pacientul spune „da”.
 
@@ -43,8 +43,8 @@ După programarea unui **pacient nou**, agentul îi spune cum primește formular
 
 ## Ce primiți după un apel
 
-- Programarea apare în calendar cu canalul **Telefon (AI)** și statusul **Programat**. Emailul dat la telefon se scrie doar în fișa nouă a unui pacient nou. Pe fișa unui pacient existent agentul nu scrie nimic: dacă fișa nu are email, recepția îl confirmă cu pacientul. Dacă pacientul are email în fișă, primește confirmarea pe email, iar agentul îi spune „Primiți confirmarea pe email.”
-- Dacă fișa a rămas fără email, recepția primește sarcina **Lipsește emailul — sunați pacientul**, cu numele, telefonul și ora programării. Apăsați pe ea ca să deschideți fișa și apăsați <Buton secundar>Completează emailul</Buton>. Pentru același pacient rămâne deschisă o singură sarcină.
+- Programarea apare în calendar cu canalul **Telefon (AI)** și statusul **Programat**. Emailul dat la telefon se scrie doar în fișa nouă a unui pacient nou. Pe fișa unui pacient existent agentul nu scrie nimic: dacă fișa nu are email, adresa dictată ajunge în sarcina de mai jos, ca recepția s-o confirme cu pacientul. Dacă pacientul are email în fișă, primește confirmarea pe email, iar agentul îi spune „Primiți confirmarea pe email.”
+- Dacă fișa a rămas fără email, recepția primește sarcina **Lipsește emailul — sunați pacientul**, cu numele, telefonul și ora programării și, dacă pacientul a dictat-o, cu adresa marcată **email dictat la telefon, neconfirmat**. La un pacient nou, sarcina apare abia după întrebarea despre formular, unde agentul mai cere o dată emailul. Apăsați pe ea ca să deschideți fișa și apăsați <Buton secundar>Completează emailul</Buton>. Pentru același pacient rămâne deschisă o singură sarcină.
 - Dacă pacientul cere să vorbească cu un om, agentul îi face legătura cu **mobilul asistentei** (setat în <Meniu>Organizație › Recepție</Meniu>), doar în program. Înainte de legătură, asistenta aude un rezumat scurt al cererii. Dacă nu răspunde în 20 de secunde, agentul revine și ia un mesaj.
 - Pentru rețete, rezultate, documente sau orice nu poate rezolva singur, agentul **lasă un mesaj** pentru cabinet. Primiți sarcina **Mesaj (rețetă) de la recepția telefonică — sunați pacientul**, cu motivul și telefonul. Agentul nu dă informații medicale la telefon.
 - Dacă pacientul anunță că **întârzie**, primiți sarcina **Pacientul întârzie 10 min — ora, medicul**. Peste limita setată în <Meniu>Organizație › Recepție</Meniu>, sarcina e urgentă, iar pacientul află că îl sunați să-i spuneți dacă medicul îl mai poate primi.

@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import type { PatientEmail, PatientEmailSender } from "@/features/notifications/server/patient-email";
 import { FORM_ASK_EMAIL_RO } from "@/features/reception/formStep";
-import { handleVoiceUtterance, openVoiceCall } from "@/features/reception/server/voiceAgent";
+import { closeVoiceCall, handleVoiceUtterance, openVoiceCall } from "@/features/reception/server/voiceAgent";
 import { bookAppointmentForContext } from "@/features/schedule/server/appointments";
 import { listOpenTasksForContext, resolveTaskForContext } from "@/features/tasks/server/tasks";
 import type { runClaude, RunClaudeParams } from "@/lib/ai/client";
@@ -18,7 +18,8 @@ import { memberAvailability, members, practices, visitTypes } from "@/lib/db/tie
 // Ticket #76 (spec #65, 1.9): at a phone booking the Recepția AI asks the
 // Pacient's email and spells it back. stage_booking takes the email; the
 // booking records it on a Fișă it creates, never on an existing one. When the
-// Fișă has none, the Programare is made anyway and Recepția gets the task
+// Fișă has none once the call can no longer take it (the new-patient form step
+// asks again), the Programare is made anyway and Recepția gets the task
 // «Lipsește emailul» (source missing_email), which a receptionist sees and
 // resolves (0118).
 //
@@ -228,9 +229,13 @@ describe("Recepția AI asks the email on the phone (ticket #76)", () => {
     await handleVoiceUtterance(ctx, { transcript: "o programare, nu am email", seq: 1 }, { runClaudeFn: model.fn, mailbox: mailbox.send });
     const done = await handleVoiceUtterance(ctx, { transcript: "da", seq: 2 }, { runClaudeFn: model.fn, mailbox: mailbox.send });
     expect(done.reply).toContain("Gata");
-    // The form step still asks for it, as a fallback.
+    // The form step still asks for it, as a fallback: no task while it can.
     expect(done.reply).toContain(FORM_ASK_EMAIL_RO);
     expect(mailbox.confirmations()).toHaveLength(0);
+    const [created] = await patientOnPhone(caller);
+    expect((await missingEmailTasks(cabinet.reception)).filter((t) => t.detail.patientId === created.id)).toEqual([]);
+    const noEmail = await handleVoiceUtterance(ctx, { transcript: "nu", seq: 3 }, { runClaudeFn: model.fn, mailbox: mailbox.send });
+    expect(noEmail.reply).toContain("se completează la cabinet");
 
     const [patient] = await patientOnPhone(caller);
     expect(patient.email).toBeNull();
@@ -252,7 +257,7 @@ describe("Recepția AI asks the email on the phone (ticket #76)", () => {
     });
     expect((await missingEmailTasks(cabinet.physician)).filter((t) => t.detail.patientId === patient.id)).toEqual([]);
 
-    // A second booking without the email does not ask twice.
+    // A second booking without the email (no form step now) does not ask twice.
     const again = call(caller);
     await openVoiceCall(again);
     const second = stagingModel(5, "Radu Pavel");
@@ -293,6 +298,13 @@ describe("Recepția AI asks the email on the phone (ticket #76)", () => {
     const open = async () =>
       (await missingEmailTasks(cabinet.reception)).filter((t) => t.detail.patientId === patients[0].id);
     expect(await open()).toHaveLength(1);
+    // Recepția confirms the address read back on the phone instead of asking again.
+    expect((await open())[0].detail).toMatchObject({
+      dictatedEmail: "elena.dobre@exemplu.ro",
+      reason: "Adresa dictată la telefon nu e confirmată: confirmați-o cu pacientul",
+    });
+    // The caller is not promised a confirmation on an address nobody recorded.
+    expect(String(model.calls[0].system)).toContain("Colegii de la recepție o vor confirma");
 
     // Another address said on a later call changes nothing, and asks Recepția once.
     const later = call(caller);
@@ -302,6 +314,44 @@ describe("Recepția AI asks the email on the phone (ticket #76)", () => {
     await handleVoiceUtterance(later, { transcript: "da", seq: 2 }, { runClaudeFn: other.fn, mailbox: collector().send });
     expect((await patientOnPhone(caller))[0].email).toBeNull();
     expect(await open()).toHaveLength(1);
+  });
+
+  it("a new caller without an email at the booking who gives one at the form step leaves no task", async () => {
+    const caller = phone();
+    const ctx = call(caller);
+    const mailbox = collector();
+    await openVoiceCall(ctx);
+    const model = stagingModel(8, "Dan Ilie");
+    await handleVoiceUtterance(ctx, { transcript: "o programare, nu știu emailul acum", seq: 1 }, { runClaudeFn: model.fn, mailbox: mailbox.send });
+    const done = await handleVoiceUtterance(ctx, { transcript: "da", seq: 2 }, { runClaudeFn: model.fn, mailbox: mailbox.send });
+    expect(done.reply).toContain(FORM_ASK_EMAIL_RO);
+
+    const formModel = scripted([
+      () => message([toolUse("set_form_delivery", { channel: "email", email: "dan.ilie@exemplu.ro" })], "tool_use"),
+      (params) => message([{ type: "text", text: (lastToolResult(params) as { say: string }).say }], "end_turn"),
+    ]);
+    const given = await handleVoiceUtterance(ctx, { transcript: "dan punct ilie a rond exemplu punct ro", seq: 3 }, { runClaudeFn: formModel.fn, mailbox: mailbox.send });
+    expect(given.reply).toContain("Vă trimitem linkul către formular pe email.");
+    await closeVoiceCall(ctx);
+
+    const [patient] = await patientOnPhone(caller);
+    expect(patient.email).toBe("dan.ilie@exemplu.ro");
+    expect((await missingEmailTasks(cabinet.reception)).filter((t) => t.detail.patientId === patient.id)).toEqual([]);
+  });
+
+  it("a call that hangs up while the form step asks leaves Recepția «Lipsește emailul»", async () => {
+    const caller = phone();
+    const ctx = call(caller);
+    await openVoiceCall(ctx);
+    const model = stagingModel(10, "Ana Lupu");
+    await handleVoiceUtterance(ctx, { transcript: "o programare", seq: 1 }, { runClaudeFn: model.fn, mailbox: collector().send });
+    const done = await handleVoiceUtterance(ctx, { transcript: "da", seq: 2 }, { runClaudeFn: model.fn, mailbox: collector().send });
+    expect(done.reply).toContain(FORM_ASK_EMAIL_RO);
+    const [patient] = await patientOnPhone(caller);
+    expect((await missingEmailTasks(cabinet.reception)).filter((t) => t.detail.patientId === patient.id)).toEqual([]);
+
+    await closeVoiceCall(ctx);
+    expect((await missingEmailTasks(cabinet.reception)).filter((t) => t.detail.patientId === patient.id)).toHaveLength(1);
   });
 
   it("an address that is not one is refused back to the model, and nothing is staged", async () => {

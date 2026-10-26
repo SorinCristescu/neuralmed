@@ -11,6 +11,7 @@ import {
   type FormChoice,
 } from "@/features/reception/formStep";
 import { loadConversation } from "@/features/reception/server/conversation";
+import { askReceptionForMissingEmail, type MissingEmailCall } from "@/features/reception/server/missingEmail";
 import { classifyReconfirmReply } from "@/features/reception/server/reconfirm";
 import { outboundSenderFor } from "@/features/reception/server/telephony";
 import { emit, type ReceptionHooks } from "@/features/reception/server/trace";
@@ -23,13 +24,18 @@ import { practices } from "@/lib/db/tier1/schema";
 // with the caller's phone and the email given at the booking
 // (assignForAppointment). An email on it is used without a question; else
 // the patient's answer re-routes it: WhatsApp keeps it as is, an e-mail
-// replaces the phone, "at the cabinet" revokes the link. send-invitations.ts delivers what is left.
+// replaces the phone, "at the cabinet" revokes the link. send-invitations.ts
+// delivers what is left. The step can still take the email, so «Lipsește
+// emailul» waits for it: filed when the step ends (or the call does) with the
+// Fișă still without one.
 
 export type FormStepState = FormChannels & {
   appointmentId: string;
   invitationId: string;
   /** The invitation already carries an email (given at the booking, #76). */
   emailOnFile?: boolean;
+  /** For «Lipsește emailul» once the step ends without an email (#76). */
+  missingEmail?: MissingEmailCall;
   at: string;
 };
 
@@ -153,34 +159,55 @@ export async function setFormStep(
   );
 }
 
+/** «Lipsește emailul» for the step's booking, when the Fișă still has no email. Best-effort. */
+async function fileMissingEmail(
+  practiceId: string,
+  appointmentId: string,
+  call: MissingEmailCall | undefined,
+): Promise<void> {
+  if (!call) return;
+  await askReceptionForMissingEmail({ practiceId, appointmentId, ...call }).catch((err: unknown) =>
+    console.error(
+      `[reception] missing-email task failed for ${appointmentId}:`,
+      err instanceof Error ? err.message : err,
+    ),
+  );
+}
+
 /**
- * After a new patient's phone booking: opens the step and returns the line
- * to say after "Gata, v-am programat…", or null when there is no step.
- * Best-effort — a failure here never unwinds the booking.
+ * After a phone booking: opens the step and returns the line to say after
+ * "Gata, v-am programat…", or null when there is no step. Unless the step
+ * stays open to ask, «Lipsește emailul» is filed now. Best-effort — a
+ * failure here never unwinds the booking.
  */
 export async function openFormStep(
-  input: { practiceId: string; conversationId: string; appointmentId: string },
+  input: { practiceId: string; conversationId: string; appointmentId: string; missingEmail: MissingEmailCall },
   hooks: ReceptionHooks = {},
 ): Promise<string | null> {
+  let line: string | null = null;
+  let asking = false;
   try {
     const step = await prepareFormStep({ ...input, testMode: hooks.testMode });
-    if (!step) return null;
-    const opening = formStepOpening(step, { emailOnFile: step.emailOnFile });
-    if (opening.resolved === "email") {
-      // The invitation was minted with the email on the Fișă: nothing to re-route.
-      emit(hooks, { type: "guard", guard: "form_step", detail: "email" });
-    } else if (opening.resolved) {
-      await applyFormChoice(input.practiceId, step, { channel: "in_office" });
-      emit(hooks, { type: "guard", guard: "form_step", detail: "in_office" });
-    } else {
-      await setFormStep(input.practiceId, input.conversationId, step);
-      emit(hooks, { type: "guard", guard: "form_step", detail: step.whatsapp ? "ask_whatsapp" : "ask_email" });
+    if (step) {
+      const opening = formStepOpening(step, { emailOnFile: step.emailOnFile });
+      if (opening.resolved === "email") {
+        // The invitation was minted with the email on the Fișă: nothing to re-route.
+        emit(hooks, { type: "guard", guard: "form_step", detail: "email" });
+      } else if (opening.resolved) {
+        await applyFormChoice(input.practiceId, step, { channel: "in_office" });
+        emit(hooks, { type: "guard", guard: "form_step", detail: "in_office" });
+      } else {
+        await setFormStep(input.practiceId, input.conversationId, { ...step, missingEmail: input.missingEmail });
+        asking = true;
+        emit(hooks, { type: "guard", guard: "form_step", detail: step.whatsapp ? "ask_whatsapp" : "ask_email" });
+      }
+      line = opening.line;
     }
-    return opening.line;
   } catch (err) {
     console.error("[reception] form step failed:", err instanceof Error ? err.message : err);
-    return null;
   }
+  if (!asking) await fileMissingEmail(input.practiceId, input.appointmentId, input.missingEmail);
+  return line;
 }
 
 /** Ends the step with the patient's choice; returns the line to say. */
@@ -192,7 +219,22 @@ export async function finishFormStep(
 ): Promise<string> {
   await applyFormChoice(practiceId, step, choice);
   await setFormStep(practiceId, conversationId, null);
+  await fileMissingEmail(practiceId, step.appointmentId, step.missingEmail);
   return formChoiceLine(choice);
+}
+
+/** The call ended with the step still open: the email can no longer be taken there. */
+export async function endFormStepWithCall(input: { practiceId: string; callerPhone: string }): Promise<void> {
+  const [row] = (await runWithAuditedSystemContext(
+    input.practiceId,
+    { action: "conversation.read", resourceTable: "tier2.conversations" },
+    (tx) =>
+      tx.execute(sql`
+        select state->'formStep' as step from tier2.conversations
+        where practice_id = ${input.practiceId} and patient_phone = ${input.callerPhone} and channel = 'voice'
+      `),
+  )) as unknown as { step: FormStepState | null }[];
+  if (row?.step) await fileMissingEmail(input.practiceId, row.step.appointmentId, row.step.missingEmail);
 }
 
 /**

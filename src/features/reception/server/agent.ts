@@ -937,7 +937,12 @@ async function executeTool(
           : result;
       if (result.ok && result.kind === "booking" && result.appointmentId && channel === "phone_ai" && hooks.conversationId) {
         const formLine = await openFormStep(
-          { practiceId, conversationId: hooks.conversationId, appointmentId: result.appointmentId },
+          {
+            practiceId,
+            conversationId: hooks.conversationId,
+            appointmentId: result.appointmentId,
+            missingEmail: { callerPhone: patientPhone, dictatedEmail: emailFor(state?.bookingEmail, input.stagedId) },
+          },
           hooks,
         );
         if (formLine) {
@@ -1485,11 +1490,20 @@ export async function handleConfirmationReply(input: {
       );
     }
   }
-  // A new patient's phone booking goes straight on to the form step.
+  // A new patient's phone booking goes straight on to the form step; a phone
+  // booking that leaves the Fișă without an email, to «Lipsește emailul».
   const followUp =
     result.kind === "booking" && result.appointmentId && conversation.channel === "voice"
       ? await openFormStep(
-          { practiceId: input.practiceId, conversationId: input.conversationId, appointmentId: result.appointmentId },
+          {
+            practiceId: input.practiceId,
+            conversationId: input.conversationId,
+            appointmentId: result.appointmentId,
+            missingEmail: {
+              callerPhone: input.patientPhone,
+              dictatedEmail: emailFor(conversation.state.bookingEmail, pending.id),
+            },
+          },
           hooks,
         )
       : null;
