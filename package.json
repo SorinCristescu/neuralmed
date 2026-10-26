@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:isolation": "vitest run --config vitest.isolation.config.ts",
+    "eval:assistant": "ASSISTANT_EVAL_LIVE=1 vitest run --config vitest.isolation.config.ts tests/isolation/assistant-eval.test.ts",
     "gen:voice": "node --env-file=.env.local --import tsx scripts/generate-voice.ts",
     "seed:mock": "node --env-file=.env.local --import tsx scripts/seed-mock-data.ts",
     "q": "node --env-file=.env.local --import tsx scripts/q.ts",
