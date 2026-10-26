@@ -613,7 +613,7 @@ describe("W9 — form assignment", () => {
     if ("reason" in opened) throw new Error(opened.reason);
     expect(opened.forChild).toBe("Andrei");
     expect(opened.guardianDeclaration).toBe(
-      "Semnez acest consimțământ ca aparținător (mamă) al lui Andrei Minor, în numele lui. Declarațiile de mai jos privesc pacientul minor.",
+      "Ca aparținător (mamă), semnez acest consimțământ în numele pacientului minor Andrei Minor. Declarațiile de mai jos îl privesc pe pacient.",
     );
 
     const consent = opened.assignments.find((a) => a.isConsent)!;

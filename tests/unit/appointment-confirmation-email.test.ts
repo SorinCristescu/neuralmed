@@ -97,7 +97,7 @@ describe("appointmentConfirmationEmail", () => {
     );
     expect(m.html).toContain("Bună ziua, Elena Pop");
     expect(m.html).toContain("Programarea pentru Andrei la Cabinet Cardio Vita este confirmată.");
-    expect(m.text).toContain("ca aparținător al lui Andrei");
+    expect(m.text).toContain("ca aparținător pentru Andrei");
   });
 
   it("works without a name", () => {

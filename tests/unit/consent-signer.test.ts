@@ -34,7 +34,7 @@ describe("guardianDeclaration", () => {
     expect(
       guardianDeclaration({ signedBy: "guardian", name: "Raluca Zaharia", relation: "mamă", patientName: "Tudor Zaharia", minor: true }),
     ).toBe(
-      "Semnez acest consimțământ ca aparținător (mamă) al lui Tudor Zaharia, în numele lui. Declarațiile de mai jos privesc pacientul minor.",
+      "Ca aparținător (mamă), semnez acest consimțământ în numele pacientului minor Tudor Zaharia. Declarațiile de mai jos îl privesc pe pacient.",
     );
   });
 
@@ -42,14 +42,14 @@ describe("guardianDeclaration", () => {
     expect(
       guardianDeclaration({ signedBy: "guardian", name: null, relation: null, patientName: "Tudor Zaharia", minor: true }),
     ).toBe(
-      "Semnez acest consimțământ ca aparținător al lui Tudor Zaharia, în numele lui. Declarațiile de mai jos privesc pacientul minor.",
+      "Ca aparținător, semnez acest consimțământ în numele pacientului minor Tudor Zaharia. Declarațiile de mai jos îl privesc pe pacient.",
     );
   });
 
   it("speaks of the patient, not a minor, for an adult with an Aparținător", () => {
     expect(
       guardianDeclaration({ signedBy: "guardian", name: "Ion Pop", relation: "tutore", patientName: "Maria Pop", minor: false }),
-    ).toBe("Semnez acest consimțământ ca aparținător (tutore) al lui Maria Pop, în numele lui. Declarațiile de mai jos privesc pacientul.");
+    ).toBe("Ca aparținător (tutore), semnez acest consimțământ în numele pacientului Maria Pop. Declarațiile de mai jos îl privesc pe pacient.");
   });
 
   it("is absent when the patient signs", () => {

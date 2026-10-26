@@ -109,7 +109,7 @@ describe("formInvitationEmail for a minor", () => {
   });
 
   it("tells the Aparținător why they receive it, in the footer and the plain text", () => {
-    const why = "Primiți acest e-mail ca aparținător al lui Andrei, care are o programare la Clinica Sănătatea.";
+    const why = "Primiți acest e-mail ca aparținător pentru Andrei, care are o programare la Clinica Sănătatea.";
     const m = formInvitationEmail(minor);
     expect(m.html).toContain(why);
     expect(m.text).toContain(why);
@@ -130,7 +130,7 @@ describe("formInvitationEmail for a minor", () => {
     const m = formInvitationEmail({ ...minor, forChild: "<b>Andrei</b>", patientName: 'Elena "Pop" & <i>' });
     expect(m.html).not.toContain("<b>Andrei</b>");
     expect(m.html).toContain("pentru &lt;b&gt;Andrei&lt;/b&gt;");
-    expect(m.html).toContain("aparținător al lui &lt;b&gt;Andrei&lt;/b&gt;");
+    expect(m.html).toContain("aparținător pentru &lt;b&gt;Andrei&lt;/b&gt;");
     expect(m.html).toContain("Elena &quot;Pop&quot; &amp; &lt;i&gt;");
   });
 });

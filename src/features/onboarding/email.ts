@@ -83,7 +83,7 @@ export function formInvitationEmail(input: FormInvitationInput): FormInvitationE
   // Why this inbox: a minor's forms reach the Aparținător, not the patient.
   const whyYou = (p: string, c: string | null) =>
     c
-      ? `Primiți acest e-mail ca aparținător al lui ${c}, care are o programare la ${p}.`
+      ? `Primiți acest e-mail ca aparținător pentru ${c}, care are o programare la ${p}.`
       : `Primiți acest e-mail pentru că aveți o programare la ${p}.`;
   const qrLine = "Dacă nu apucați, arătați codul QR din acest e-mail la recepție: tableta cabinetului îl scanează și deschide formularele.";
 

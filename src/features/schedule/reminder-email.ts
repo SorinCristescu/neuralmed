@@ -91,7 +91,7 @@ export function appointmentReminderEmail(input: AppointmentReminderInput): Appoi
   // Why this inbox: a minor's appointment reaches the Aparținător.
   const whyYou = (p: string, c: string | null) =>
     c
-      ? `Primiți acest e-mail ca aparținător al lui ${c}, care are o programare la ${p}.`
+      ? `Primiți acest e-mail ca aparținător pentru ${c}, care are o programare la ${p}.`
       : `Primiți acest e-mail pentru că aveți o programare la ${p}.`;
   const personal = forms ? " Linkurile sunt personale: nu le redirecționați." : "";
 

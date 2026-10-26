@@ -38,12 +38,16 @@ export function consentSignerFor(p: SignerPatient, now: Date = new Date()): Cons
   };
 }
 
-/** What the Aparținător ticks before signing (approved wording, #46); null for the patient. */
+/**
+ * What the Aparținător ticks before signing; null for the patient. Neutral
+ * wording (#49, approved 26 Oct 2026): it reads right for a girl as for a boy
+ * — "al lui Ilinca … în numele lui" did not.
+ */
 export function guardianDeclaration(signer: ConsentSigner): string | null {
   if (signer.signedBy === "patient") return null;
   const relation = signer.relation ? ` (${signer.relation})` : "";
   return (
-    `Semnez acest consimțământ ca aparținător${relation} al lui ${signer.patientName}, în numele lui. ` +
-    `Declarațiile de mai jos privesc ${signer.minor ? "pacientul minor" : "pacientul"}.`
+    `Ca aparținător${relation}, semnez acest consimțământ în numele ${signer.minor ? "pacientului minor" : "pacientului"} ${signer.patientName}. ` +
+    `Declarațiile de mai jos îl privesc pe pacient.`
   );
 }

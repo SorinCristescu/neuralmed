@@ -96,7 +96,7 @@ describe("appointmentReminderEmail", () => {
     expect(m.subject).toBe("Memento pentru Ana: vineri, 23 octombrie, ora 14:00, la Cabinet Cardio Vita");
     expect(m.html).toContain("Bună ziua, Ion Popescu");
     expect(m.html).toContain("Vă reamintim de programarea pentru Ana la Cabinet Cardio Vita.");
-    expect(m.html).toContain("Primiți acest e-mail ca aparținător al lui Ana");
+    expect(m.html).toContain("Primiți acest e-mail ca aparținător pentru Ana");
   });
 
   it("uses absolute brand images", () => {
