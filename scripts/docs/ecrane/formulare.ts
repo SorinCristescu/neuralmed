@@ -161,7 +161,6 @@ export const FORMULARE: ShotDef[] = [
     targets: {
       card: "text=Trimiterea formularelor",
       "comutator-chestionar": 'role=switch[name="Trimite Chestionar pre-consultație"]',
-      "canal-whatsapp": 'role=button[name="WhatsApp"] >> nth=1',
       expirare: 'role=spinbutton[name="Linkul expiră după (zile)"]',
     },
   },
