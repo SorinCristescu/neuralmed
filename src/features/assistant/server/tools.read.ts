@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, eq, gte, inArray, lt } from "drizzle-orm";
 import { sql, type SQL } from "drizzle-orm";
 
 import {
@@ -14,6 +14,8 @@ import { patientNameFilter } from "@/features/patients/server/identity";
 import { listSlots } from "@/features/schedule/server/slots";
 import { getReviewQueueForContext } from "@/features/scribe/server/queue";
 import { ageYears } from "@/lib/age";
+import { addAppDays, appDayKey, appDayOf, appDayStart } from "@/lib/datetime";
+import { parseModelInstant } from "@/lib/modelInstant";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
@@ -107,10 +109,12 @@ export async function getSchedule(
   ctx: PracticeContext,
   input: { fromIso?: string; days?: number },
 ): Promise<{ items: ScheduleItem[] }> {
-  const from = input.fromIso ? new Date(input.fromIso) : new Date();
-  from.setHours(0, 0, 0, 0);
+  // Romania's days, not the server's (#98): Vercel's midnight is 02:00 or
+  // 03:00 in Bucharest, and the early-morning "today" used to be yesterday.
+  const day = (input.fromIso ? appDayOf(input.fromIso) : null) ?? appDayKey(new Date());
   const days = Math.min(Math.max(input.days ?? 1, 1), 14);
-  const to = new Date(from.getTime() + days * DAY_MS);
+  const from = appDayStart(day);
+  const to = appDayStart(addAppDays(day, days));
 
   const rows = await db1
     .select({
@@ -128,7 +132,7 @@ export async function getSchedule(
         eq(appointments.practiceId, ctx.practiceId),
         eq(appointments.physicianId, ctx.memberId), // own schedule only
         gte(appointments.startsAt, from),
-        lte(appointments.startsAt, to),
+        lt(appointments.startsAt, to),
         inArray(appointments.status, ["booked", "confirmed", "completed"]),
       ),
     )
@@ -515,7 +519,8 @@ export async function getFreeSlots(
     physicianId = docs[0].id;
   }
 
-  const from = input.fromIso ? new Date(input.fromIso) : new Date();
+  // The model's offset is a guess; its wall clock is Romania's (#98).
+  const from = input.fromIso ? parseModelInstant(input.fromIso) : new Date();
   if (Number.isNaN(from.getTime())) return { error: "Data de început este invalidă." };
   const days = Math.min(Math.max(input.days ?? 7, 1), 14);
   const slots = await listSlots({
