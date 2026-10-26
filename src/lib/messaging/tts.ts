@@ -108,3 +108,59 @@ export function frameUlaw(buffer: Buffer, frameBytes = 160): Buffer[] {
   }
   return frames;
 }
+
+// Twilio frames are 160 bytes (20 ms). TTS chunks arrive in arbitrary sizes;
+// cutting each chunk on its own sent a short frame in the middle of a line at
+// every chunk boundary. The framer carries the remainder over to the next
+// chunk and only the very end of a line may be short.
+export class UlawFramer {
+  private rest: Buffer = Buffer.alloc(0);
+
+  constructor(private readonly frameBytes = 160) {}
+
+  /** Whole frames from what has arrived so far; the remainder waits. */
+  push(chunk: Buffer): Buffer[] {
+    const data = this.rest.length > 0 ? Buffer.concat([this.rest, chunk]) : chunk;
+    const whole = data.length - (data.length % this.frameBytes);
+    this.rest = Buffer.from(data.subarray(whole));
+    return frameUlaw(data.subarray(0, whole), this.frameBytes);
+  }
+
+  /** The last, possibly short frame of a line. */
+  flush(): Buffer[] {
+    const last = this.rest;
+    this.rest = Buffer.alloc(0);
+    return last.length > 0 ? [last] : [];
+  }
+}
+
+const SPEECH_SEGMENT_MAX = 160;
+const SPEECH_SEGMENT_MIN = 25;
+
+/**
+ * A phone reply in pieces to synthesize one after another: whole sentences,
+ * packed up to ~160 characters, a short sentence never left on its own. A
+ * short reply stays whole. Joining the pieces with a space gives the text
+ * back. (Live call, 26 Oct 2026: the ~60-word closing line of a booking was
+ * hard to understand as one synthesis.)
+ */
+export function splitSpeech(text: string): string[] {
+  const trimmed = text.trim();
+  if (trimmed.length <= SPEECH_SEGMENT_MAX) return [trimmed];
+  const sentences = trimmed.split(/(?<=[.!?])\s+/);
+  const parts: string[] = [];
+  for (const sentence of sentences) {
+    const last = parts[parts.length - 1];
+    if (
+      last !== undefined &&
+      (last.length < SPEECH_SEGMENT_MIN ||
+        sentence.length < SPEECH_SEGMENT_MIN ||
+        last.length + 1 + sentence.length <= SPEECH_SEGMENT_MAX)
+    ) {
+      parts[parts.length - 1] = `${last} ${sentence}`;
+    } else {
+      parts.push(sentence);
+    }
+  }
+  return parts;
+}

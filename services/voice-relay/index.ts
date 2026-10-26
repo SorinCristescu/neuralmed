@@ -12,7 +12,7 @@ import {
   STILL_WAITING_AFTER_MS,
 } from "@/lib/voice/filler-ro";
 import { ScribeStream } from "../../src/lib/stt/scribe-realtime";
-import { frameUlaw, synthesizeUlawStream, ttsConfigured } from "../../src/lib/messaging/tts";
+import { splitSpeech, synthesizeUlawStream, ttsConfigured, UlawFramer } from "../../src/lib/messaging/tts";
 import { authorizeStreamRequest } from "../../src/lib/messaging/voice";
 import {
   heardPortion,
@@ -174,23 +174,28 @@ wss.on("connection", (ws: WebSocket) => {
     let frames = 0;
     let bytes = 0;
     let firstMs: number | null = null;
-    await synthesizeUlawStream(
-      text,
-      (chunk) => {
-        if (seq !== undefined && seq !== turnSeq) return;
-        if (ws.readyState !== ws.OPEN) return;
-        for (const frame of frameUlaw(chunk)) {
-          const msg = session.outboundMediaFrame(frame);
-          if (!msg) continue;
-          ws.send(msg);
-          firstMs ??= Date.now() - t0;
-          frames++;
-          bytes += frame.length;
-        }
-      },
-      fetch,
-      voiceId,
-    );
+    const stale = () => (seq !== undefined && seq !== turnSeq) || ws.readyState !== ws.OPEN;
+    const send = (out: Buffer[]) => {
+      if (stale()) return;
+      for (const frame of out) {
+        const msg = session.outboundMediaFrame(frame);
+        if (!msg) continue;
+        ws.send(msg);
+        firstMs ??= Date.now() - t0;
+        frames++;
+        bytes += frame.length;
+      }
+    };
+    // A long line goes sentence by sentence (splitSpeech), each its own
+    // synthesis, and the audio leaves in whole 20 ms frames across all of
+    // them (UlawFramer): only the line's very last frame may be short. A turn
+    // the caller talked over stops before the next sentence is synthesized.
+    const framer = new UlawFramer();
+    for (const part of splitSpeech(text)) {
+      if (stale()) break;
+      await synthesizeUlawStream(part, (chunk) => send(framer.push(chunk)), fetch, voiceId);
+    }
+    send(framer.flush());
     // Queued audio plays back to back, so a new line starts where the last one
     // ends — unless that moment has already passed.
     speechEndsAt = Math.max(Date.now(), speechEndsAt) + playbackMs(bytes);
