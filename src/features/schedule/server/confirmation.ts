@@ -11,7 +11,6 @@ import type { AppointmentChannel } from "@/features/schedule/server/appointments
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { appointments, members, practices, visitTypes } from "@/lib/db/tier1/schema";
-import { isDemo } from "@/lib/demo/mode";
 
 // The confirmation e-mail of a new Programare (ticket #69, spec #65). The
 // booking funnel (bookAppointmentForContext) calls this once, right after the
@@ -20,9 +19,10 @@ import { isDemo } from "@/lib/demo/mode";
 //
 // Nothing leaves for:
 //   - Venit direct (Canal «direct»): the patient is at the desk;
-//   - the demo: its patients are invented (spec #65, story 25);
 //   - the reception test cabinet: its bookings are lab runs (testCabinet.ts);
 //   - a Pacient with no e-mail on the Fișa.
+// The demo is not stopped here (ticket #115): the one patient sender skips a
+// demo Pacient's invented address and marks a real one «[Demo]».
 // The recipient is the e-mail on the Fișa; for a minor that is the address
 // the Aparținător gave (the Aparținător's own e-mail comes in stage 2).
 //
@@ -54,7 +54,7 @@ export type AppointmentEmailContext = {
 /**
  * Loads a Programare for an e-mail to its Pacient, or null when none may
  * leave: the reception test cabinet, or no e-mail on the Fișa. The Canal
- * («direct») and the demo are the caller's to check, before any read.
+ * («direct») is the caller's to check, before any read.
  * Shared by the confirmation (#69), the move and cancellation e-mails (#70)
  * and the memento (#73).
  */
@@ -126,7 +126,7 @@ export async function sendAppointmentConfirmation(
   input: { practiceId: string; appointmentId: string; channel: AppointmentChannel },
   email: PatientEmailSender = sendPatientEmail,
 ): Promise<boolean> {
-  if (input.channel === "direct" || isDemo()) return false;
+  if (input.channel === "direct") return false;
   try {
     const a = await loadAppointmentEmailContext(input);
     if (!a) return false;

@@ -30,12 +30,13 @@ export const PATIENT_EMAIL_OUTCOME_LABEL: Record<PatientEmailOutcome, string> = 
   skipped: "Omis (demo)",
 };
 
-/** Why a row is not "sent", in words: no_key, http_<status>, network, demo_address. */
+/** Why a row is not "sent", in words: no_key, http_<status>, network, demo_address, demo_cap. */
 export function patientEmailErrorLabel(error: string | null): string | null {
   if (!error) return null;
   if (error === "no_key") return "Lipsește cheia Resend";
   if (error === "network") return "Resend nu a răspuns";
   if (error === "demo_address") return "Adresă de test, nu se trimite din demo";
+  if (error === "demo_cap") return "Limita zilnică de emailuri a demo-ului";
   const http = /^http_(\d{3})$/.exec(error);
   if (http) return `Resend a refuzat (HTTP ${http[1]})`;
   return error;

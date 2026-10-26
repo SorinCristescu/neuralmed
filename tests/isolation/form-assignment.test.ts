@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
@@ -15,7 +15,6 @@ import {
   hashKey,
   lookupAccessKey,
   mintAccessKey,
-  revokeAccessKey,
 } from "@/features/onboarding/server/access-keys";
 import { MAX_SEND_ATTEMPTS } from "@/features/onboarding/send-attempts";
 import { resolveInvitation, submitViaLink } from "@/features/onboarding/server/invitation";
@@ -31,6 +30,7 @@ import {
   formTemplates,
   formTemplateVersions,
   members,
+  patientEmailLog,
   practices,
   visitTypes,
 } from "@/lib/db/tier1/schema";
@@ -1189,12 +1189,19 @@ describe("W9 — form assignment", () => {
           where id = ${invitationId}
         `),
     );
-    // Today's cap already used up by this cabinet.
-    const padding: string[] = [];
-    for (let i = 0; i < DEMO_MAIL_DAILY_CAP; i++) {
-      const k = await mintAccessKey({ practiceId, invitationId: invitationId!, purpose: "message" });
-      padding.push(k!.id);
-    }
+    // Today's cap already used up by this cabinet, by the Programare's
+    // e-mails: the patient sender's one count, whatever the kind.
+    const padding = await db1
+      .insert(patientEmailLog)
+      .values(
+        Array.from({ length: DEMO_MAIL_DAILY_CAP }, () => ({
+          kind: "appointment_confirmation",
+          practiceId,
+          recipientMasked: "vi***@g***.com",
+          outcome: "sent",
+        })),
+      )
+      .returning({ id: patientEmailLog.id });
     const toThisPatient: string[] = [];
     const transports = {
       email: async (m: { to: string }) => {
@@ -1216,7 +1223,7 @@ describe("W9 — form assignment", () => {
       expect(deferred.send_failed_at).toBeNull();
 
       // The next day the cap is free again, and a later run sends it.
-      for (const id of padding) await revokeAccessKey(practiceId, id);
+      await db1.delete(patientEmailLog).where(inArray(patientEmailLog.id, padding.map((r) => r.id)));
       await sendDueInvitations({ practiceIds: [practiceId], transports });
       expect(toThisPatient).toHaveLength(1);
       expect((await sendState(invitationId!)).sent_at).toBeTruthy();

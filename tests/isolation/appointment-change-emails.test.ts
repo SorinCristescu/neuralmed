@@ -15,7 +15,8 @@ import { appointments, memberAvailability, members, patientEmailLog, practices, 
 // through the assistant, or (a cancel) by the Pacient on the Programare's
 // page from the e-mail (ticket #71) — the Pacient gets one e-mail: the new time and the
 // old one, or the cancellation. The same exceptions as the confirmation:
-// nothing for Venit direct, on the demo or in the reception test cabinet.
+// nothing for Venit direct or in the reception test cabinet; on the demo they
+// reach the one patient sender, whose demo rule decides (ticket #115).
 // A move still resets the reminder (as before).
 //
 // The mailbox is injected where there is a seam (the funnel, the reception
@@ -376,13 +377,13 @@ describe("the same exceptions as the confirmation (ticket #70)", () => {
     expect(mailbox.sent).toHaveLength(0);
   });
 
-  it("the demo sends nothing", async () => {
+  it("on the demo the move and the cancellation still reach the one patient sender (ticket #115)", async () => {
     const mailbox = collector();
     const appt = await booked(cabinet, { startsAt: slot(16) });
     vi.stubEnv("DEMO_MODE", "1");
     await rescheduleAppointmentForContext(cabinet.receptionCtx, { appointmentId: appt.appointmentId, startsAt: slot(16, 11) }, { email: mailbox.send });
     await cancelAppointmentForContext(cabinet.receptionCtx, { appointmentId: appt.appointmentId }, { email: mailbox.send });
-    expect(mailbox.sent).toHaveLength(0);
+    expect(mailbox.sent.map((e) => e.kind)).toEqual(["appointment_moved", "appointment_cancelled"]);
   });
 
   it("the reception test cabinet sends nothing", async () => {
