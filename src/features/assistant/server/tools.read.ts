@@ -1,7 +1,7 @@
 import "server-only";
 
 import { and, eq, gte, inArray, lte } from "drizzle-orm";
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 
 import {
   assistantClinicalContext,
@@ -10,6 +10,7 @@ import {
 import { listInvoices } from "@/features/billing/server/invoiceViews";
 import { listPatientLabResultsForContext } from "@/features/lab/server/results";
 import { FOLLOWUP_IN_PORTAL_RO } from "@/features/portal/comesInPortal";
+import { patientNameFilter } from "@/features/patients/server/identity";
 import { listSlots } from "@/features/schedule/server/slots";
 import { getReviewQueueForContext } from "@/features/scribe/server/queue";
 import { ageYears } from "@/lib/age";
@@ -209,24 +210,23 @@ export type OwnPatientCandidate = {
   nextAppointmentLocal: string | null;
 };
 
-// Resolve a spoken/typed name among the physician's OWN patients (the rule
-// above). Returns candidates so the agent can disambiguate rather than guess.
-export async function findOwnPatient(
+/** The physician's OWN patients (the rule above) among those `filter` picks, newest visit first. */
+async function ownPatientCandidates(
   ctx: PracticeContext,
-  name: string,
-): Promise<{ candidates: OwnPatientCandidate[] }> {
-  const pattern = `%${name.trim()}%`;
-  // The practice's patients by name (RLS scopes them), each with my last
+  filter: SQL,
+  audit: { patientId?: string } = {},
+): Promise<OwnPatientCandidate[]> {
+  // The practice's patients (RLS scopes them), each with my last
   // consultation if any; then which of them are booked with me.
   const rows = await runWithAuditedPracticeContext(
     ctx,
-    { action: "patient.read", resourceTable: "tier2.patients" },
+    { action: "patient.read", resourceTable: "tier2.patients", ...audit },
     async (tx) =>
       (await tx.execute(sql`
         select p.id, p.full_name, max(coalesce(v.started_at, v.created_at)) as last_visit
         from tier2.patients p
         left join tier2.visits v on v.patient_id = p.id and v.physician_id = ${ctx.memberId}
-        where p.full_name ilike ${pattern}
+        where ${filter}
         group by p.id, p.full_name
         order by last_visit desc nulls last
         limit 200
@@ -236,22 +236,70 @@ export async function findOwnPatient(
     ctx,
     rows.map((r) => r.id),
   );
-  return {
-    candidates: rows
-      .filter((r) => r.last_visit || booked.has(r.id))
-      .slice(0, 5)
-      .map((r) => {
-        const next = booked.get(r.id) ?? null;
-        return {
-          id: r.id,
-          fullName: r.full_name,
-          lastVisit: r.last_visit ? new Date(r.last_visit).toISOString() : null,
-          lastVisitLocal: r.last_visit ? localDateRo(r.last_visit) : null,
-          nextAppointmentLocal: next ? localRo(next) : null,
-        };
-      }),
-  };
+  return rows
+    .filter((r) => r.last_visit || booked.has(r.id))
+    .slice(0, 5)
+    .map((r) => {
+      const next = booked.get(r.id) ?? null;
+      return {
+        id: r.id,
+        fullName: r.full_name,
+        lastVisit: r.last_visit ? new Date(r.last_visit).toISOString() : null,
+        lastVisitLocal: r.last_visit ? localDateRo(r.last_visit) : null,
+        nextAppointmentLocal: next ? localRo(next) : null,
+      };
+    });
 }
+
+// Resolve a spoken/typed name among the physician's OWN patients (the rule
+// above): any order of the names, without diacritics, a small slip tolerated
+// — the same name search as the patient list (identity.ts). Returns
+// candidates with their id so the agent can disambiguate rather than guess.
+export async function findOwnPatient(
+  ctx: PracticeContext,
+  name: string,
+): Promise<{ candidates: OwnPatientCandidate[] }> {
+  const filter = patientNameFilter(name, sql`p.full_name`);
+  if (!filter) return { candidates: [] };
+  return { candidates: await ownPatientCandidates(ctx, filter) };
+}
+
+/**
+ * Who a tool means: a `patientId` (from earlier candidates — two namesakes
+ * never get mixed up) or a name. The id wins when both are given.
+ */
+export type PatientRef = { patientId?: string; name?: string };
+
+/** The candidates for a reference; one id gives at most one, and only if mine. */
+export async function resolveOwnPatient(
+  ctx: PracticeContext,
+  ref: PatientRef,
+): Promise<{ candidates: OwnPatientCandidate[] }> {
+  const id = ref.patientId?.trim();
+  if (id) {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return { candidates: [] };
+    return { candidates: await ownPatientCandidates(ctx, sql`p.id = ${id}`, { patientId: id }) };
+  }
+  return findOwnPatient(ctx, ref.name ?? "");
+}
+
+/** What the model sees of several namesakes: who they are, never contact data. */
+export type AmbiguousCandidate = {
+  id: string;
+  fullName: string;
+  lastVisitLocal: string | null;
+  nextAppointmentLocal: string | null;
+};
+
+const ambiguous = (candidates: OwnPatientCandidate[]): { kind: "ambiguous"; candidates: AmbiguousCandidate[] } => ({
+  kind: "ambiguous",
+  candidates: candidates.map((c) => ({
+    id: c.id,
+    fullName: c.fullName,
+    lastVisitLocal: c.lastVisitLocal,
+    nextAppointmentLocal: c.nextAppointmentLocal,
+  })),
+});
 
 /** One patient by id, if mine by the rule above (for navigation). */
 export async function ownPatient(
@@ -286,20 +334,17 @@ const noVisits = (c: OwnPatientCandidate): NoVisits => ({
 
 export async function getPatientSummary(
   ctx: PracticeContext,
-  input: { name: string },
+  input: PatientRef,
 ): Promise<
   | { kind: "summary"; context: SanitizedClinicalContext }
-  | { kind: "ambiguous"; candidates: { fullName: string; lastVisit: string | null }[] }
+  | { kind: "ambiguous"; candidates: AmbiguousCandidate[] }
   | NoVisits
   | { kind: "not_found" }
 > {
-  const { candidates } = await findOwnPatient(ctx, input.name);
+  const { candidates } = await resolveOwnPatient(ctx, input);
   if (candidates.length === 0) return { kind: "not_found" };
   if (candidates.length > 1) {
-    return {
-      kind: "ambiguous",
-      candidates: candidates.map((c) => ({ fullName: c.fullName, lastVisit: c.lastVisit })),
-    };
+    return ambiguous(candidates);
   }
   if (!candidates[0].lastVisit) return noVisits(candidates[0]);
   const context = await assistantClinicalContext(ctx, candidates[0].id, {
@@ -312,15 +357,12 @@ export async function getPatientSummary(
 
 export async function getPatientHistory(
   ctx: PracticeContext,
-  input: { name: string; limit?: number },
+  input: PatientRef & { limit?: number },
 ): Promise<Awaited<ReturnType<typeof getPatientSummary>>> {
-  const { candidates } = await findOwnPatient(ctx, input.name);
+  const { candidates } = await resolveOwnPatient(ctx, input);
   if (candidates.length === 0) return { kind: "not_found" };
   if (candidates.length > 1) {
-    return {
-      kind: "ambiguous",
-      candidates: candidates.map((c) => ({ fullName: c.fullName, lastVisit: c.lastVisit })),
-    };
+    return ambiguous(candidates);
   }
   if (!candidates[0].lastVisit) return noVisits(candidates[0]);
   const context = await assistantClinicalContext(ctx, candidates[0].id, {
@@ -335,7 +377,7 @@ export async function getPatientHistory(
 
 // Cabinet identity + team + working hours. Non-PHI tier1 business data — the
 // same information the reception agent reads for patients, so nothing here is
-// more sensitive than what the practice already tells strangers on WhatsApp.
+// more sensitive than what the practice already tells callers on the phone.
 export async function getCabinetInfo(ctx: PracticeContext): Promise<unknown> {
   const [practice] = await db1
     .select({
@@ -501,19 +543,16 @@ export async function getFreeSlots(
 // no contact data (identity-data rule above).
 export async function getPatientAppointments(
   ctx: PracticeContext,
-  input: { name: string },
+  input: PatientRef,
 ): Promise<
   | { kind: "ok"; patientName: string; upcoming: { startsAt: string; local: string; visitTypeName: string; status: string }[]; past: { startsAt: string; local: string; visitTypeName: string; status: string }[] }
-  | { kind: "ambiguous"; candidates: { fullName: string; lastVisit: string | null }[] }
+  | { kind: "ambiguous"; candidates: AmbiguousCandidate[] }
   | { kind: "not_found" }
 > {
-  const { candidates } = await findOwnPatient(ctx, input.name);
+  const { candidates } = await resolveOwnPatient(ctx, input);
   if (candidates.length === 0) return { kind: "not_found" };
   if (candidates.length > 1) {
-    return {
-      kind: "ambiguous",
-      candidates: candidates.map((c) => ({ fullName: c.fullName, lastVisit: c.lastVisit })),
-    };
+    return ambiguous(candidates);
   }
 
   const rows = await db1
@@ -553,19 +592,16 @@ export async function getPatientAppointments(
 // the Analize tab uses. Clinical values only.
 export async function getPatientLabs(
   ctx: PracticeContext,
-  input: { name: string },
+  input: PatientRef,
 ): Promise<
   | { kind: "ok"; patientName: string; results: { testName: string; collectedAt: string; value: string; unit: string | null; referenceRange: string | null; status: string }[] }
-  | { kind: "ambiguous"; candidates: { fullName: string; lastVisit: string | null }[] }
+  | { kind: "ambiguous"; candidates: AmbiguousCandidate[] }
   | { kind: "not_found" }
 > {
-  const { candidates } = await findOwnPatient(ctx, input.name);
+  const { candidates } = await resolveOwnPatient(ctx, input);
   if (candidates.length === 0) return { kind: "not_found" };
   if (candidates.length > 1) {
-    return {
-      kind: "ambiguous",
-      candidates: candidates.map((c) => ({ fullName: c.fullName, lastVisit: c.lastVisit })),
-    };
+    return ambiguous(candidates);
   }
   const results = await listPatientLabResultsForContext(ctx, {
     patientId: candidates[0].id,
@@ -705,13 +741,13 @@ export async function executeReadTool(
         input as { visitTypeName?: string; fromIso?: string; days?: number; physicianName?: string },
       );
     case "getPatientAppointments":
-      return getPatientAppointments(ctx, input as { name: string });
+      return getPatientAppointments(ctx, input as PatientRef);
     case "getPatientLabs":
-      return getPatientLabs(ctx, input as { name: string });
+      return getPatientLabs(ctx, input as PatientRef);
     case "getPatientSummary":
-      return getPatientSummary(ctx, input as { name: string });
+      return getPatientSummary(ctx, input as PatientRef);
     case "getPatientHistory":
-      return getPatientHistory(ctx, input as { name: string; limit?: number });
+      return getPatientHistory(ctx, input as PatientRef & { limit?: number });
     case "getFollowupsDue":
       return getFollowupsDue();
     case "getRecallList":

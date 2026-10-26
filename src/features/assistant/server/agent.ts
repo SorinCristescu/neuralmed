@@ -38,6 +38,10 @@ import { formatAppTime } from "@/lib/datetime";
 const MAX_STEPS = 8;
 const ESCALATE_AFTER_TOOLS = 3;
 
+/** How every patient tool names the patient (#96): an id from earlier candidates wins over a name. */
+const PATIENT_ID_DESCRIPTION =
+  "Id-ul pacientului, din candidații întorși de un apel anterior. Folosește-l când ai mai mulți pacienți cu același nume sau când îl ai deja; altfel dă numele.";
+
 export const READ_TOOLS: Anthropic.Tool[] = [
   {
     name: "getSchedule",
@@ -80,11 +84,13 @@ export const READ_TOOLS: Anthropic.Tool[] = [
   {
     name: "getPatientAppointments",
     description:
-      "Programările (viitoare și recente) ale unui pacient DE-AL MEU, după nume.",
+      "Programările (viitoare și recente) ale unui pacient DE-AL MEU, după patientId sau nume.",
     input_schema: {
       type: "object",
-      properties: { name: { type: "string" } },
-      required: ["name"],
+      properties: {
+        patientId: { type: "string", description: PATIENT_ID_DESCRIPTION },
+        name: { type: "string", description: "Numele pacientului, în orice ordine, cu sau fără diacritice." },
+      },
     },
   },
   {
@@ -93,18 +99,22 @@ export const READ_TOOLS: Anthropic.Tool[] = [
       "Analizele de laborator ale unui pacient de-al meu: test, valoare, unitate, interval de referință.",
     input_schema: {
       type: "object",
-      properties: { name: { type: "string" } },
-      required: ["name"],
+      properties: {
+        patientId: { type: "string", description: PATIENT_ID_DESCRIPTION },
+        name: { type: "string", description: "Numele pacientului, în orice ordine, cu sau fără diacritice." },
+      },
     },
   },
   {
     name: "getPatientSummary",
     description:
-      "Rezumatul ultimei vizite a unui pacient DE-AL MEU, după nume. Poate întoarce candidați multipli — cere clarificare.",
+      "Rezumatul ultimei vizite a unui pacient DE-AL MEU, după patientId sau nume. La mai mulți candidați întoarce lista lor cu id: medicul alege, apoi apelezi din nou cu patientId.",
     input_schema: {
       type: "object",
-      properties: { name: { type: "string" } },
-      required: ["name"],
+      properties: {
+        patientId: { type: "string", description: PATIENT_ID_DESCRIPTION },
+        name: { type: "string", description: "Numele pacientului, în orice ordine, cu sau fără diacritice." },
+      },
     },
   },
   {
@@ -113,10 +123,10 @@ export const READ_TOOLS: Anthropic.Tool[] = [
     input_schema: {
       type: "object",
       properties: {
-        name: { type: "string" },
+        patientId: { type: "string", description: PATIENT_ID_DESCRIPTION },
+        name: { type: "string", description: "Numele pacientului, în orice ordine, cu sau fără diacritice." },
         limit: { type: "integer", minimum: 1, maximum: 20 },
       },
-      required: ["name"],
     },
   },
   {
@@ -246,11 +256,12 @@ export const WRITE_TOOLS: Anthropic.Tool[] = [
     input_schema: {
       type: "object",
       properties: {
+        patientId: { type: "string", description: PATIENT_ID_DESCRIPTION },
         patientName: { type: "string" },
         visitTypeName: { type: "string", description: "Opțional; implicit primul tip activ." },
         startsAtIso: { type: "string", description: "Data/ora propusă, ISO 8601." },
       },
-      required: ["patientName", "startsAtIso"],
+      required: ["startsAtIso"],
     },
   },
   {
@@ -260,6 +271,7 @@ export const WRITE_TOOLS: Anthropic.Tool[] = [
     input_schema: {
       type: "object",
       properties: {
+        patientId: { type: "string", description: PATIENT_ID_DESCRIPTION },
         patientName: { type: "string" },
         startsAtIso: { type: "string", description: "Noua dată/oră, ISO 8601." },
         currentDateIso: {
@@ -267,7 +279,7 @@ export const WRITE_TOOLS: Anthropic.Tool[] = [
           description: "Opțional: ziua programării EXISTENTE de mutat, când pacientul are mai multe.",
         },
       },
-      required: ["patientName", "startsAtIso"],
+      required: ["startsAtIso"],
     },
   },
   {
@@ -277,13 +289,13 @@ export const WRITE_TOOLS: Anthropic.Tool[] = [
     input_schema: {
       type: "object",
       properties: {
+        patientId: { type: "string", description: PATIENT_ID_DESCRIPTION },
         patientName: { type: "string" },
         currentDateIso: {
           type: "string",
           description: "Opțional: ziua programării de anulat, când pacientul are mai multe.",
         },
       },
-      required: ["patientName"],
     },
   },
   {
@@ -334,7 +346,7 @@ Ajuți medicul cu tot ce ține de activitatea lui și de cabinet:
 CUM FOLOSEȘTI INSTRUMENTELE
 - Înainte să propui o programare sau o reprogramare, verifică intervalele libere cu getFreeSlots și propune DOAR ore libere. Dacă ora cerută e ocupată, spune asta și oferă cele mai apropiate 2–3 alternative libere.
 - Întrebări despre cabinet (adresă, program, echipă) → getCabinetInfo. Despre servicii și prețuri → getVisitTypes. Nu le estima din memorie.
-- Când un instrument întoarce „ambiguous" cu mai mulți candidați, prezintă lista și cere medicului să aleagă — nu alege tu.
+- Când un instrument întoarce „ambiguous" (sau o propunere refuzată cu candidați), prezintă lista (nume, ultima vizită, următoarea programare) și cere medicului să aleagă — nu alege tu. După alegere, apelează din nou cu patientId-ul ales, nu cu numele.
 - Când un instrument întoarce „no_visits", pacientul este al medicului (are o programare la el), dar nu are încă nicio consultație: spui asta, cu ora următoarei programări dacă există, și îi poți deschide fișa. Nu spui că nu l-ai găsit.
 - Pentru o întrebare compusă (ex. „ce analize are pacientul de la 14:00?") înlănțuie instrumentele: întâi programul, apoi analizele pacientului găsit.
 

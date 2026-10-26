@@ -1,6 +1,6 @@
 import "server-only";
 
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 
 import { refreshUserAccountForPatient, upsertUserAccountForPatient } from "@/features/accounts/server/user-accounts";
 import { decideMatch, type MatchReason, type MatchRow } from "@/features/patients/match";
@@ -66,6 +66,30 @@ export const INVALID_PHONE =
 const SEARCH_LIMIT = 8;
 
 /**
+ * A name as typed or said, as a filter on `full_name`: every word appears in
+ * the name, in any order, without diacritics, or nearly does ("popesu").
+ * Null when there is no word to look for. Shared by the patient search below
+ * and the doctor's assistant (tools.read.ts).
+ */
+export function patientNameFilter(query: string, column: SQL = sql`full_name`): SQL | null {
+  const like = (v: string) => v.replace(/[\\%_]/g, (m) => "\\" + m);
+  const words = query
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter(Boolean);
+  if (words.length === 0) return null;
+  return sql.join(
+    words.map(
+      (w) => sql`(public.f_unaccent(lower(${column})) like ${"%" + like(w) + "%"}
+        or public.word_similarity(${w}, public.f_unaccent(lower(${column}))) >= 0.6)`,
+    ),
+    sql` and `,
+  );
+}
+
+/**
  * The cabinet's patients for what was typed: a name (any order, without
  * diacritics, a small slip tolerated), a phone in any spelling, or the
  * start of a CNP.
@@ -87,21 +111,9 @@ export async function searchPatients(
       sql` or `,
     )} or cnp like ${like(digits) + "%"})`;
   } else {
-    const words = q
-      .normalize("NFD")
-      .replace(/\p{M}/gu, "")
-      .toLowerCase()
-      .split(/[^a-z]+/)
-      .filter(Boolean);
-    if (words.length === 0) return [];
-    // Every typed word appears in the name, or nearly does ("popesu").
-    filter = sql.join(
-      words.map(
-        (w) => sql`(public.f_unaccent(lower(full_name)) like ${"%" + like(w) + "%"}
-          or public.word_similarity(${w}, public.f_unaccent(lower(full_name))) >= 0.6)`,
-      ),
-      sql` and `,
-    );
+    const byName = patientNameFilter(q);
+    if (!byName) return [];
+    filter = byName;
   }
 
   const rows = await runWithAuditedPracticeContext(
