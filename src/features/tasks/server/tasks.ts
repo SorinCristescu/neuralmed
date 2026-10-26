@@ -68,7 +68,11 @@ export async function createSystemTask(input: {
         values (${taskId}, ${input.practiceId}, ${input.assigneeRole},
                 ${input.physicianId ?? null}, ${input.patientId ?? null},
                 ${input.source}, ${detail}::jsonb)
-        on conflict do nothing
+        ${
+          input.source === "missing_email"
+            ? sql`on conflict (practice_id, patient_id) where source = 'missing_email' and status = 'open' do nothing`
+            : sql``
+        }
       `),
   );
   if ((inserted as unknown as { count?: number }).count === 0) return { taskId, created: false };

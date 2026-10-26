@@ -243,22 +243,23 @@ describe("a returning patient entered as new at the desk", () => {
     expect(await contact(marked)).toEqual({ email: null, no_email_reason: "Vârstnic" });
   });
 
-  it("the AI finding a patient fills only an empty email, never «Fără email» (ticket #76)", async () => {
+  it("the AI finding a patient fills nothing in", async () => {
     const id = await patient(reception, "Radu Sunat");
     const known = await phoneOf(id);
-    // The caller spelled it back and confirmed it at the booking.
     expect(await book({ name: known.full_name, phone: known.phone, email: "radu@example.ro" })).toMatchObject({
       ok: true,
       patientId: id,
     });
-    expect(await contact(id)).toEqual({ email: "radu@example.ro", no_email_reason: null });
-    expect(await book({ name: known.full_name, phone: known.phone, email: "alta@example.ro" })).toMatchObject({ ok: true });
-    expect(await contact(id)).toEqual({ email: "radu@example.ro", no_email_reason: null });
+    expect(await contact(id)).toEqual({ email: null, no_email_reason: null });
+  });
 
-    const unmarked = await patient(reception, "Rodica Sunată");
-    const her = await phoneOf(unmarked);
-    expect(await book({ name: her.full_name, phone: her.phone, noEmailReason: "Nu are" })).toMatchObject({ ok: true });
-    expect(await contact(unmarked)).toEqual({ email: null, no_email_reason: null });
+  it("the AI verifying a returning patient on a new number fills nothing in either", async () => {
+    const id = await patient(reception, "Rodica Revenită");
+    const known = await phoneOf(id);
+    expect(
+      await book({ name: known.full_name, phone: "+40799111222", email: "rodica@example.ro", verifiedPatientId: id }),
+    ).toMatchObject({ ok: true, patientId: id });
+    expect(await contact(id)).toEqual({ email: null, no_email_reason: null });
   });
 
   it("«Pacient nou» in Pacienți only says the patient exists: the record is left as it is", async () => {

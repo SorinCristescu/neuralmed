@@ -12,8 +12,8 @@
 -- one into another.
 --
 -- One open missing_email task per Pacient: a second booking without the
--- email does not ask Recepția twice (createSystemTask inserts with
--- ON CONFLICT DO NOTHING). Run as `postgres`.
+-- email does not ask Recepția twice (createSystemTask inserts a missing_email
+-- task with ON CONFLICT on this index DO NOTHING). Run as `postgres`.
 
 DROP POLICY tasks_select_role ON tier2.tasks;
 DROP POLICY tasks_update_role ON tier2.tasks;

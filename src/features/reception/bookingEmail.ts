@@ -2,8 +2,9 @@ import { z } from "zod";
 
 // The email at a phone booking (ticket #76, spec #65). The Recepția AI asks
 // for it before stage_booking and spells it back; stage_booking takes it and
-// the booking records it on the Fișă. Without one the Programare is made
-// anyway and Recepția gets «Lipsește emailul» (server/missingEmail.ts).
+// the booking records it on a Fișă it creates, never on an existing one. When
+// the Fișă has no email the Programare is made anyway and Recepția gets
+// «Lipsește emailul» (server/missingEmail.ts).
 //
 // The rule is a code-owned block of the voice prompt, like the calendar and
 // the form step: a published Configurare recepție can edit the voice

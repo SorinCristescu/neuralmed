@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import type { PatientEmail, PatientEmailSender } from "@/features/notifications/server/patient-email";
+import { FORM_ASK_EMAIL_RO } from "@/features/reception/formStep";
 import { handleVoiceUtterance, openVoiceCall } from "@/features/reception/server/voiceAgent";
 import { bookAppointmentForContext } from "@/features/schedule/server/appointments";
 import { listOpenTasksForContext, resolveTaskForContext } from "@/features/tasks/server/tasks";
@@ -16,9 +17,10 @@ import { memberAvailability, members, practices, visitTypes } from "@/lib/db/tie
 
 // Ticket #76 (spec #65, 1.9): at a phone booking the Recepția AI asks the
 // Pacient's email and spells it back. stage_booking takes the email; the
-// booking records it on the Fișă. When there is none, the Programare is made
-// anyway and Recepția gets the task «Lipsește emailul» (source
-// missing_email), which a receptionist sees and resolves (0118).
+// booking records it on a Fișă it creates, never on an existing one. When the
+// Fișă has none, the Programare is made anyway and Recepția gets the task
+// «Lipsește emailul» (source missing_email), which a receptionist sees and
+// resolves (0118).
 //
 // Voice harness + simulated model: the model's turns are scripted, the
 // calendar, the patient records and the tasks are the real database.
@@ -226,8 +228,8 @@ describe("Recepția AI asks the email on the phone (ticket #76)", () => {
     await handleVoiceUtterance(ctx, { transcript: "o programare, nu am email", seq: 1 }, { runClaudeFn: model.fn, mailbox: mailbox.send });
     const done = await handleVoiceUtterance(ctx, { transcript: "da", seq: 2 }, { runClaudeFn: model.fn, mailbox: mailbox.send });
     expect(done.reply).toContain("Gata");
-    // The email is not asked a second time at the form step.
-    expect(done.reply).not.toContain("adresa de email");
+    // The form step still asks for it, as a fallback.
+    expect(done.reply).toContain(FORM_ASK_EMAIL_RO);
     expect(mailbox.confirmations()).toHaveLength(0);
 
     const [patient] = await patientOnPhone(caller);
@@ -263,7 +265,7 @@ describe("Recepția AI asks the email on the phone (ticket #76)", () => {
     expect((await missingEmailTasks(cabinet.reception)).filter((t) => t.detail.patientId === patient.id)).toEqual([]);
   });
 
-  it("a known caller without an email on the Fișă gets it filled in; one already there is kept", async () => {
+  it("a known caller without an email keeps none on the Fișă and gets one «Lipsește emailul»", async () => {
     const caller = phone();
     const known = await bookAppointmentForContext(
       cabinet.reception,
@@ -286,16 +288,20 @@ describe("Recepția AI asks the email on the phone (ticket #76)", () => {
 
     const patients = await patientOnPhone(caller);
     expect(patients).toHaveLength(1);
-    expect(patients[0].email).toBe("elena.dobre@exemplu.ro");
+    // The AI writes nothing on a Fișă it did not create: Recepția confirms the address.
+    expect(patients[0].email).toBeNull();
+    const open = async () =>
+      (await missingEmailTasks(cabinet.reception)).filter((t) => t.detail.patientId === patients[0].id);
+    expect(await open()).toHaveLength(1);
 
-    // Another address said later never overwrites the one on record.
+    // Another address said on a later call changes nothing, and asks Recepția once.
     const later = call(caller);
     await openVoiceCall(later);
     const other = stagingModel(6, "Elena Dobre", { email: "alta.adresa@exemplu.ro" });
     await handleVoiceUtterance(later, { transcript: "o programare", seq: 1 }, { runClaudeFn: other.fn, mailbox: collector().send });
     await handleVoiceUtterance(later, { transcript: "da", seq: 2 }, { runClaudeFn: other.fn, mailbox: collector().send });
-    expect((await patientOnPhone(caller))[0].email).toBe("elena.dobre@exemplu.ro");
-    expect((await missingEmailTasks(cabinet.reception)).filter((t) => t.detail.patientId === patients[0].id)).toEqual([]);
+    expect((await patientOnPhone(caller))[0].email).toBeNull();
+    expect(await open()).toHaveLength(1);
   });
 
   it("an address that is not one is refused back to the model, and nothing is staged", async () => {

@@ -958,7 +958,7 @@ async function executeTool(
       }
       const input = parseOrThrow(formDeliveryInput, rawInput);
       if (input.channel === "email" && !step.email) {
-        return { ok: false, error: "Formularul pleacă pe email doar la adresa dată la programare. Folosiți in_office." };
+        return { ok: false, error: "Cabinetul nu trimite formularele pe email. Folosiți in_office." };
       }
       const say = await finishFormStep(practiceId, hooks.conversationId, step, input);
       return { ok: true, channel: input.channel, say };

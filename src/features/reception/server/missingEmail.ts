@@ -7,9 +7,10 @@ import { runWithAuditedSystemContext } from "@/lib/db/session";
 
 // «Lipsește emailul» (ticket #76, spec #65): the Recepția AI asks for the
 // email at a phone booking. When the Fișă still has none afterwards (the
-// caller has no email, or it could not be dictated), the Programare stands
-// and Recepția gets a task to call and record it. Recepția sees and resolves
-// these tasks (0118); one stays open per Pacient.
+// caller has no email, it could not be dictated, or the Fișă already existed
+// and the AI writes nothing on it), the Programare stands and Recepția gets
+// a task to call and record it. Recepția sees and resolves these tasks
+// (0118); one stays open per Pacient.
 
 export const MISSING_EMAIL_REASON = "Recepția AI nu a putut lua adresa de email la telefon";
 
