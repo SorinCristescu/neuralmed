@@ -508,7 +508,15 @@ const ALL_TOOLS: Anthropic.Tool[] = [...READ_TOOLS, ...NAVIGATE_TOOLS, ...HELP_T
 /** A replayed history may name only these. */
 const ALL_TOOL_NAMES: ReadonlySet<string> = new Set(ALL_TOOLS.map((t) => t.name));
 
-type AgentDeps = { runClaudeFn?: typeof runClaude };
+type AgentDeps = {
+  runClaudeFn?: typeof runClaude;
+  /**
+   * The answer as it is written (#102): pieces of text, and a reset when a
+   * step turns to a tool instead of answering. Without it, the turn runs as
+   * before and only the result counts.
+   */
+  onEvent?: (event: { type: "text"; delta: string } | { type: "reset" }) => void;
+};
 
 export async function runAssistantTurn(
   ctx: PracticeContext,
@@ -568,6 +576,7 @@ export async function runAssistantTurn(
       messages: withCacheBreakpoint(messages),
       tools: ALL_TOOLS,
       maxTokens: 1536,
+      ...(deps.onEvent ? { onText: (delta: string) => deps.onEvent?.({ type: "text", delta }) } : {}),
     });
 
     const toolUses = response.content.filter(
@@ -581,6 +590,8 @@ export async function runAssistantTurn(
       return { text, cards, escalated, trace };
     }
 
+    // This step turned to a tool: any text it streamed was not the answer.
+    if (response.content.some((b) => b.type === "text" && b.text.length > 0)) deps.onEvent?.({ type: "reset" });
     messages.push({ role: "assistant", content: response.content });
     // Independent tools of one step run at once (#101); their results go
     // back in the order the model asked for them, in one user message.

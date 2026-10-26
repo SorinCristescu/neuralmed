@@ -150,3 +150,44 @@ describe("retry with backoff", () => {
     expect(calls).toBe(1);
   });
 });
+
+describe("streaming (#102)", () => {
+  function streamingDeps(opts: { failAfterText?: boolean } = {}) {
+    const deps = makeDeps();
+    let calls = 0;
+    (deps.anthropic as unknown as { messages: { stream: unknown } }).messages.stream = vi.fn(() => {
+      calls++;
+      const handlers: ((d: string) => void)[] = [];
+      return {
+        on(event: string, fn: (d: string) => void) {
+          if (event === "text") handlers.push(fn);
+          return this;
+        },
+        async finalMessage() {
+          for (const h of handlers) {
+            h("Bună ");
+            h("ziua.");
+          }
+          if (opts.failAfterText) throw new Anthropic.APIError(529, undefined, "overloaded", undefined);
+          return fakeResponse();
+        },
+      };
+    });
+    return { deps, calls: () => calls };
+  }
+
+  it("hands each piece of text to onText and still logs the usage", async () => {
+    const { deps } = streamingDeps();
+    const pieces: string[] = [];
+    const response = await runClaude({ ...base, task: "assistant", onText: (d) => pieces.push(d) }, deps);
+    expect(pieces).toEqual(["Bună ", "ziua."]);
+    expect(response.usage.output_tokens).toBe(25);
+    expect(deps.usageRows).toHaveLength(1);
+  });
+
+  it("does not retry once text reached the caller: it would show twice", async () => {
+    const { deps, calls } = streamingDeps({ failAfterText: true });
+    await expect(runClaude({ ...base, task: "assistant", onText: () => {} }, deps)).rejects.toThrow();
+    expect(calls()).toBe(1);
+  });
+});

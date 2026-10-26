@@ -72,6 +72,12 @@ export type RunClaudeParams = {
   maxTokens?: number;
   /** Overrides the task's model (Configurare recepție picks the reception model). */
   model?: string;
+  /**
+   * Streams the answer (#102): each piece of text as the model writes it.
+   * The call still resolves with the whole message, so callers that read the
+   * result need no change.
+   */
+  onText?: (delta: string) => void;
 };
 
 // Injectable seams for unit tests; production uses the singletons.
@@ -100,16 +106,31 @@ export async function runClaude(
   const model = params.model ?? MODEL_BY_TASK[params.task];
 
   let lastError: unknown;
+  // Once a streamed piece reached the caller, a retry would show the answer
+  // twice: the error goes up instead.
+  let streamed = false;
+  const onText = params.onText;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
-      const response = await anthropic.messages.create({
+      const request = {
         model,
         max_tokens: params.maxTokens ?? 4096,
         system: params.system,
         messages: params.messages,
         tools: params.tools,
         tool_choice: params.toolChoice,
-      });
+      };
+      let response: Anthropic.Message;
+      if (onText) {
+        const stream = anthropic.messages.stream(request);
+        stream.on("text", (delta) => {
+          streamed = true;
+          onText(delta);
+        });
+        response = await stream.finalMessage();
+      } else {
+        response = await anthropic.messages.create(request);
+      }
 
       // Per-practice token accounting (tier1.ai_usage). Best-effort: an
       // accounting hiccup must not fail the caller's AI result.
@@ -132,7 +153,7 @@ export async function runClaude(
       return response;
     } catch (err) {
       lastError = err;
-      if (!isRetryable(err) || attempt === MAX_ATTEMPTS) throw err;
+      if (streamed || !isRetryable(err) || attempt === MAX_ATTEMPTS) throw err;
       await sleep(BASE_DELAY_MS * 2 ** (attempt - 1));
     }
   }
