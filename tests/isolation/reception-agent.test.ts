@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import type Anthropic from "@anthropic-ai/sdk";
 import { eq, sql } from "drizzle-orm";
+import { formatInTimeZone } from "date-fns-tz";
 import { describe, expect, it } from "vitest";
 
 import { runReceptionAgent } from "@/features/reception/server/agent";
@@ -371,6 +372,68 @@ describe("reception agent (TASK-051 + phase-3 review, scripted model over real c
     expect(script.calls[0].system).toContain(clinic.visitTypeId);
     expect(script.calls[0].task).toBe("chat");
     expect(script.calls[0].source).toBe("patient_direct");
+  });
+
+  it("books the slot the patient heard even when the model writes the wrong UTC offset (26 Oct 2026)", async () => {
+    // Live demo call, the day after Romania went back to +02:00: the model
+    // offered 15:30, then staged "…T15:30:00+03:00" (14:30, a taken slot)
+    // and the call looped on «Intervalul tocmai a fost ocupat».
+    const clinic = await seedClinic();
+    const thread = await startDisclosedThread(
+      clinic.practiceId,
+      "As dori o programare la cardiologie",
+      "Oricare medic e in regula",
+    );
+    let chosen = "";
+    const script = scriptedClaude([
+      () =>
+        assistant(
+          [toolUse("check_availability", { visitTypeId: clinic.visitTypeId, from: TOMORROW })],
+          "tool_use",
+        ),
+      (params) => {
+        const earliest = (lastToolResult(params) as SlotsResult).slots[0];
+        chosen = earliest.startsAt;
+        // Romania's wall clock for the slot, with the OTHER season's offset.
+        const offset = formatInTimeZone(earliest.startsAt, "Europe/Bucharest", "XXX");
+        const wrong = offset === "+02:00" ? "+03:00" : "+02:00";
+        const wall = formatInTimeZone(earliest.startsAt, "Europe/Bucharest", "yyyy-MM-dd'T'HH:mm:ss");
+        return assistant(
+          [
+            toolUse("stage_booking", {
+              visitTypeId: earliest.visitTypeId,
+              physicianId: earliest.physicianId,
+              startsAt: `${wall}${wrong}`,
+              patientName: "Mihai Popescu",
+            }),
+          ],
+          "tool_use",
+        );
+      },
+      (params) => {
+        const staged = lastToolResult(params) as StagedResult;
+        // The read-back names the hour the patient was offered.
+        expect(staged.summary).toContain(formatInTimeZone(chosen, "Europe/Bucharest", "HH:mm"));
+        return assistant(
+          [toolUse("commit_action", { stagedId: staged.stagedId, patientConfirmed: true })],
+          "tool_use",
+        );
+      },
+      (params) => {
+        expect((lastToolResult(params) as CommitResult).ok).toBe(true);
+        return assistant([text("Programarea a fost creată.")], "end_turn");
+      },
+    ]);
+
+    await runReceptionAgent(
+      { practiceId: clinic.practiceId, conversationId: thread.conversationId },
+      { runClaudeFn: script.fn },
+    );
+
+    const [appt] = (await db1.execute(sql`
+      select starts_at from tier1.appointments where practice_id = ${clinic.practiceId}
+    `)) as unknown as { starts_at: Date | string }[];
+    expect(new Date(appt.starts_at).toISOString()).toBe(new Date(chosen).toISOString());
   });
 
   it("staging alone writes nothing to the calendar (Invariant #3, the stage half)", async () => {
