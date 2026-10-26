@@ -66,8 +66,9 @@ async function askAboutThisPatient(ctx: PracticeContext, path: string) {
   let call = 0;
   const scripted: typeof runClaude = async (params) => {
     call++;
-    const p = params as { system: string; messages: { content: unknown }[] };
-    calls.push({ system: p.system });
+    const p = params as { system: string | { text: string }[]; messages: { content: unknown }[] };
+    // The prompt arrives as blocks since #101 (the cached part, then the volatile one).
+    calls.push({ system: typeof p.system === "string" ? p.system : p.system.map((b) => b.text).join("\n") });
     if (call === 1) {
       return {
         content: [{ type: "tool_use", id: "t1", name: "getPatientSummary", input: {} }],

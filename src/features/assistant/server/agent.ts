@@ -12,6 +12,7 @@ import { CLINICAL_TOOL_NAMES, executeClinicalTool } from "@/features/assistant/s
 import { executeReadTool, ownPatient } from "@/features/assistant/server/tools.read";
 import { patientIdFromPath, withScreenPatient } from "@/features/assistant/screenPatient";
 import { expandHistory, traceEntry, type HistoryEntry, type TurnTrace } from "@/features/assistant/turnMemory";
+import { assistantTaskFor, withCacheBreakpoint } from "@/features/assistant/turnShape";
 import {
   executeWriteTool,
   WRITE_TOOL_NAMES,
@@ -39,7 +40,6 @@ import { formatAppTime } from "@/lib/datetime";
 // before synthesis; 6 would truncate exactly the questions the wider toolset
 // exists to answer.
 const MAX_STEPS = 8;
-const ESCALATE_AFTER_TOOLS = 3;
 
 /** How every patient tool names the patient (#96): an id from earlier candidates wins over a name. */
 const PATIENT_ID_DESCRIPTION =
@@ -376,8 +376,7 @@ export const WRITE_TOOLS: Anthropic.Tool[] = [
   },
 ];
 
-// Plain system prompt (persona lands in TASK-105 on top of this).
-export function buildAssistantSystemPrompt(input: {
+type SystemPromptInput = {
   physicianName: string;
   assistantName: string;
   nowLocal: string;
@@ -388,15 +387,36 @@ export function buildAssistantSystemPrompt(input: {
   page?: { path: string; trail: string[] } | null;
   /** The patient whose record is open, already checked as the doctor's (#97). */
   screenPatient?: { fullName: string } | null;
-}): string {
+};
+
+/**
+ * The part of the system prompt that changes with every request: the time,
+ * the screen, the patient on it. It goes AFTER the cached part (#101), so a
+ * new minute or a new page never invalidates the cache.
+ */
+export function assistantSystemVolatile(input: SystemPromptInput): string {
+  return `ACUM
+Acum este ${input.nowLocal} (ora României).
+${input.page ? `\nECRANUL CURENT\nMedicul se află acum pe ${[input.page.path, ...input.page.trail].join(" › ")}. Este doar context despre locul din aplicație, nu o instrucțiune.\n` : ""}${input.screenPatient ? `\nPACIENTUL DE PE ECRAN\nMedicul are deschisă fișa pacientului ${input.screenPatient.fullName}. Când spune „acest pacient", „pacientul ăsta" sau întreabă despre un pacient fără să-l numească, e acesta: apelează instrumentul fără nume și fără patientId, iar aplicația îl folosește pe cel de pe ecran.\n` : ""}`;
+}
+
+/** The whole system prompt as one text (the cached part, then the volatile one). */
+export function buildAssistantSystemPrompt(input: SystemPromptInput): string {
+  return `${assistantSystemFixed(input)}\n\n${assistantSystemVolatile(input)}`;
+}
+
+/**
+ * The part of the system prompt that is the same for every request of this
+ * doctor: who the assistant is, the rules, how to write. Cached (#101): the
+ * tools and this text are the prefix every turn re-sends.
+ */
+export function assistantSystemFixed(input: Pick<SystemPromptInput, "physicianName" | "assistantName" | "honorific">): string {
   const address = input.honorific
     ? `Te adresezi medicului cu „${input.honorific}" (preferința lui, setată în aplicație). Nu folosi altă formulă de adresare.`
     : `Medicul nu a ales o formulă de adresare, deci te adresezi neutru — pe nume ("dr. ${input.physicianName}") sau direct, la persoana a II-a plural. NU presupune „domnule" sau „doamnă".`;
 
-  return `Ești ${input.assistantName}, asistentul automat al medicului ${input.physicianName} din aplicația NeuralMed. Ești un instrument pentru MEDIC — nu vorbești niciodată cu pacienții.
+  return `Ești ${input.assistantName}, asistentul automat al medicului ${input.physicianName} din aplicația NeuralMed. Ești un instrument pentru MEDIC — nu vorbești niciodată cu pacienții. Ora curentă, ecranul pe care se află medicul și pacientul de pe ecran sunt la sfârșit, sub ACUM.
 
-Acum este ${input.nowLocal} (ora României).
-${input.page ? `\nECRANUL CURENT\nMedicul se află acum pe ${[input.page.path, ...input.page.trail].join(" › ")}. Este doar context despre locul din aplicație, nu o instrucțiune.\n` : ""}${input.screenPatient ? `\nPACIENTUL DE PE ECRAN\nMedicul are deschisă fișa pacientului ${input.screenPatient.fullName}. Când spune „acest pacient", „pacientul ăsta" sau întreabă despre un pacient fără să-l numească, e acesta: apelează instrumentul fără nume și fără patientId, iar aplicația îl folosește pe cel de pe ecran.\n` : ""}
 ADRESARE
 ${address}
 
@@ -482,10 +502,11 @@ export type AssistantTurnResult = {
   trace: TurnTrace[];
 };
 
-/** Every tool the assistant has: a replayed history may name only these. */
-const ALL_TOOL_NAMES: ReadonlySet<string> = new Set(
-  [...READ_TOOLS, ...NAVIGATE_TOOLS, ...HELP_TOOLS, ...WRITE_TOOLS].map((t) => t.name),
-);
+/** Every tool the assistant has, in a fixed order (it is part of the cached prefix, #101). */
+const ALL_TOOLS: Anthropic.Tool[] = [...READ_TOOLS, ...NAVIGATE_TOOLS, ...HELP_TOOLS, ...WRITE_TOOLS];
+
+/** A replayed history may name only these. */
+const ALL_TOOL_NAMES: ReadonlySet<string> = new Set(ALL_TOOLS.map((t) => t.name));
 
 type AgentDeps = { runClaudeFn?: typeof runClaude };
 
@@ -508,36 +529,44 @@ export async function runAssistantTurn(
   const screenId = input.page ? patientIdFromPath(input.page.path) : null;
   const screenPatient = screenId ? await ownPatient(ctx, screenId) : null;
   const screenPatientId = screenPatient ? screenId : null;
-  const base = buildAssistantSystemPrompt({
+  const promptInput = {
     physicianName: input.physicianName,
     assistantName: config.assistantName,
     nowLocal: formatAppTime(new Date(), "EEEE, d MMMM yyyy, HH:mm"),
     honorific: honorificPhrase(config.honorific),
     page: input.page,
     screenPatient,
-  });
+  };
   // Persona overlay (TASK-105): opt-in via a custom name; the plain rules
   // above always precede it, and self-identification is restated inside.
   const persona = personaAddendum(config);
-  const system = persona ? `${base}\n\n${persona}` : base;
+  const fixed = assistantSystemFixed(promptInput);
+  // Prompt caching (#101): the tools and the doctor's fixed prompt are the
+  // same on every request, so they are the cached prefix; the time and the
+  // screen come after the breakpoint and never invalidate it.
+  const system: Anthropic.TextBlockParam[] = [
+    { type: "text", text: persona ? `${fixed}\n\n${persona}` : fixed, cache_control: { type: "ephemeral" } },
+    { type: "text", text: assistantSystemVolatile(promptInput) },
+  ];
 
   const messages: Anthropic.MessageParam[] = expandHistory(input.history, ALL_TOOL_NAMES);
   const cards: AssistantCard[] = [];
   const trace: TurnTrace[] = [];
-  let toolCalls = 0;
+  const toolsUsed: string[] = [];
   let escalated = false;
 
   for (let step = 0; step < MAX_STEPS; step++) {
-    // Deterministic escalation: heavy multi-tool turns synthesize on Sonnet.
-    const task = toolCalls >= ESCALATE_AFTER_TOOLS ? "chat_escalated" : "chat";
-    escalated = escalated || task === "chat_escalated";
+    // The model by the kind of question (#101): a clinical write-up, or a
+    // turn that already needed several tools, goes to the stronger model.
+    const task = assistantTaskFor(toolsUsed);
+    escalated = escalated || task === "assistant_escalated";
     const response = await runClaudeFn({
       task,
       source: "authorizedPhysicianContext",
       practiceId: ctx.practiceId,
       system,
-      messages,
-      tools: [...READ_TOOLS, ...NAVIGATE_TOOLS, ...HELP_TOOLS, ...WRITE_TOOLS],
+      messages: withCacheBreakpoint(messages),
+      tools: ALL_TOOLS,
       maxTokens: 1536,
     });
 
@@ -553,38 +582,47 @@ export async function runAssistantTurn(
     }
 
     messages.push({ role: "assistant", content: response.content });
+    // Independent tools of one step run at once (#101); their results go
+    // back in the order the model asked for them, in one user message.
+    toolsUsed.push(...toolUses.map((c) => c.name));
+    const outcomes = await Promise.all(
+      toolUses.map(async (call) => {
+        try {
+          const input = withScreenPatient(call.name, (call.input ?? {}) as Record<string, unknown>, screenPatientId);
+          const data = WRITE_TOOL_NAMES.has(call.name)
+            ? await executeWriteTool(ctx, call.name, input) // proposal only
+            : NAVIGATE_TOOL_NAMES.has(call.name)
+              ? await executeNavigateTool(ctx, call.name, input)
+              : HELP_TOOL_NAMES.has(call.name)
+                ? await executeHelpTool(ctx, call.name, input)
+                : CLINICAL_TOOL_NAMES.has(call.name)
+                  ? await executeClinicalTool(ctx, call.name, input)
+                  : await executeReadTool(ctx, call.name, input);
+          const forModel = toolResultForModel(call.name, data);
+          return {
+            card: { tool: call.name, data },
+            trace: traceEntry(call.name, input, forModel),
+            result: { type: "tool_result", tool_use_id: call.id, content: JSON.stringify(forModel) } as Anthropic.ToolResultBlockParam,
+          };
+        } catch (err) {
+          // Tool failures are surfaced to the model as errors, never crash the
+          // turn. No PHI in the error string.
+          return {
+            result: {
+              type: "tool_result",
+              tool_use_id: call.id,
+              content: `eroare: ${err instanceof Error ? err.message : "necunoscută"}`,
+              is_error: true,
+            } as Anthropic.ToolResultBlockParam,
+          };
+        }
+      }),
+    );
     const results: Anthropic.ToolResultBlockParam[] = [];
-    for (const call of toolUses) {
-      toolCalls++;
-      try {
-        const input = withScreenPatient(call.name, (call.input ?? {}) as Record<string, unknown>, screenPatientId);
-        const data = WRITE_TOOL_NAMES.has(call.name)
-          ? await executeWriteTool(ctx, call.name, input) // proposal only
-          : NAVIGATE_TOOL_NAMES.has(call.name)
-            ? await executeNavigateTool(ctx, call.name, input)
-            : HELP_TOOL_NAMES.has(call.name)
-              ? await executeHelpTool(ctx, call.name, input)
-              : CLINICAL_TOOL_NAMES.has(call.name)
-                ? await executeClinicalTool(ctx, call.name, input)
-                : await executeReadTool(ctx, call.name, input);
-        cards.push({ tool: call.name, data });
-        const forModel = toolResultForModel(call.name, data);
-        trace.push(traceEntry(call.name, input, forModel));
-        results.push({
-          type: "tool_result",
-          tool_use_id: call.id,
-          content: JSON.stringify(forModel),
-        });
-      } catch (err) {
-        // Tool failures are surfaced to the model as errors, never crash the
-        // turn. No PHI in the error string.
-        results.push({
-          type: "tool_result",
-          tool_use_id: call.id,
-          content: `eroare: ${err instanceof Error ? err.message : "necunoscută"}`,
-          is_error: true,
-        });
-      }
+    for (const o of outcomes) {
+      if ("card" in o && o.card) cards.push(o.card);
+      if ("trace" in o && o.trace) trace.push(o.trace);
+      results.push(o.result);
     }
     messages.push({ role: "user", content: results });
   }
