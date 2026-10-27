@@ -200,7 +200,7 @@ export function PersonChips({ people, current, hrefFor }: { people: PortalPerson
 
 // ── Appointments ────────────────────────────────────────────────────────────
 
-const STATUS: Record<PortalAppointment["status"], { label: string; tone: "primary" | "success" | "muted" | "danger" }> = {
+export const STATUS: Record<PortalAppointment["status"], { label: string; tone: "primary" | "success" | "muted" | "danger" }> = {
   booked: { label: "Programată", tone: "primary" },
   confirmed: { label: "Confirmată", tone: "success" },
   completed: { label: "Încheiată", tone: "muted" },
@@ -211,12 +211,17 @@ const STATUS: Record<PortalAppointment["status"], { label: string; tone: "primar
 export const isUpcoming = (a: PortalAppointment, now = Date.now()) =>
   (a.status === "booked" || a.status === "confirmed") && new Date(a.endsAt).getTime() >= now;
 
+/** A Programare in a list; it opens the Programare, with its buttons (#86). */
 export function AppointmentCard({ a, people, showPerson = true }: { a: PortalAppointment; people: PortalPerson[]; showPerson?: boolean }) {
   const color = colorOf(people, a.patientId);
   const person = people.find((p) => p.id === a.patientId);
   const st = STATUS[a.status];
   return (
-    <article className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 rounded-[var(--r-card)] border border-border-muted bg-card p-4 lg:border-border">
+    <Link
+      href={`/portal/programari/${a.id}`}
+      transitionTypes={["nav-forward"]}
+      className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 rounded-[var(--r-card)] border border-border-muted bg-card p-4 transition-colors duration-150 hover:border-primary active:bg-[var(--p-press)] lg:border-border"
+    >
       <span className="nmp-num grid w-14 justify-items-center rounded-[var(--r-ctl)] py-2" style={{ background: famSoft(color), color: famInk(color) }}>
         <span className="font-sans text-2xl font-bold leading-none">{formatAppTime(a.startsAt, "d")}</span>
         <span className="font-mono text-[10px] uppercase tracking-[0.04em]">{formatAppTime(a.startsAt, "LLL")}</span>
@@ -236,8 +241,14 @@ export function AppointmentCard({ a, people, showPerson = true }: { a: PortalApp
             {firstName(person.fullName)}
           </span>
         )}
+        {(a.canConfirm || a.canChange) && (
+          <span className="mt-1 inline-flex items-center gap-1 font-mono text-[11px] text-primary">
+            {a.canConfirm ? "Confirmați prezența" : "Mutați sau anulați"}
+            <ChevronRight className="size-3" aria-hidden />
+          </span>
+        )}
       </span>
-    </article>
+    </Link>
   );
 }
 

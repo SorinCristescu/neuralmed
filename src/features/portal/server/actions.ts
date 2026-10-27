@@ -6,7 +6,14 @@ import { currentUser } from "@clerk/nextjs/server";
 import { sql } from "drizzle-orm";
 
 import { portalLinkState, type PortalLinkState } from "@/features/patients/server/account-link";
-import { listPortalAppointments, type PortalAppointment } from "@/features/portal/server/appointments";
+import {
+  getPortalAppointment,
+  listPortalAppointments,
+  portalFreeSlots,
+  type PortalAppointment,
+  type PortalAppointmentDetail,
+} from "@/features/portal/server/appointments";
+import type { FreeSlotsResult } from "@/features/schedule/server/action-link";
 import { listLinkQuestions, type LinkQuestion } from "@/features/portal/server/link-answers";
 import { listPortalFamily, type PortalPerson } from "@/features/portal/server/practices";
 import { profileFromMetadata, type PatientProfile } from "@/features/portal/patient-profile";
@@ -309,4 +316,16 @@ export async function deliverMyProfile(): Promise<void> {
   } catch (err) {
     console.error("[portal] sending the profile to the cabinets failed:", err instanceof Error ? err.message : err);
   }
+}
+
+/** One Programare of the account (#86), or null when it is not one of its own. */
+export async function getMyAppointment(appointmentId: string): Promise<PortalAppointmentDetail | null> {
+  const ctx = await portalContextFromClerk();
+  return ctx ? getPortalAppointment(ctx, appointmentId) : null;
+}
+
+/** «Mut»: the free hours of that Programare (#86). */
+export async function getMyAppointmentFreeSlots(appointmentId: string): Promise<FreeSlotsResult> {
+  const ctx = await portalContextFromClerk();
+  return ctx ? portalFreeSlots(ctx, appointmentId) : { ok: false, reason: "invalid" };
 }
