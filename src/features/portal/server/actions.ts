@@ -16,6 +16,7 @@ import {
 import type { FreeSlotsResult } from "@/features/schedule/server/action-link";
 import { listLinkQuestions, type LinkQuestion } from "@/features/portal/server/link-answers";
 import { listPortalFamily, type PortalPerson } from "@/features/portal/server/practices";
+import { portalBookingOptions, type BookingPerson } from "@/features/portal/server/booking";
 import { profileFromMetadata, type PatientProfile } from "@/features/portal/patient-profile";
 import { deliverProfile } from "@/features/portal/server/profile";
 import { readPrescriptionLines } from "@/features/scribe/server/prescription-lines";
@@ -328,4 +329,10 @@ export async function getMyAppointment(appointmentId: string): Promise<PortalApp
 export async function getMyAppointmentFreeSlots(appointmentId: string): Promise<FreeSlotsResult> {
   const ctx = await portalContextFromClerk();
   return ctx ? portalFreeSlots(ctx, appointmentId) : { ok: false, reason: "invalid" };
+}
+
+/** «Programare nouă» (#87): who the account may book for, where, and what. */
+export async function getBookingOptions(): Promise<BookingPerson[]> {
+  const ctx = await portalContextFromClerk();
+  return ctx ? portalBookingOptions(ctx) : [];
 }
