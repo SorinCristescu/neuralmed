@@ -189,6 +189,7 @@ describe("axe: W9 outstanding form list", () => {
       inOfficeOnly: true,
       isConsent: true,
       dueAt: null,
+      completedAt: null,
     },
     {
       id: "f2",
@@ -199,6 +200,7 @@ describe("axe: W9 outstanding form list", () => {
       inOfficeOnly: false,
       isConsent: false,
       dueAt: null,
+      completedAt: null,
     },
     {
       id: "f3",
@@ -209,6 +211,7 @@ describe("axe: W9 outstanding form list", () => {
       inOfficeOnly: false,
       isConsent: true,
       dueAt: null,
+      completedAt: null,
     },
   ];
 

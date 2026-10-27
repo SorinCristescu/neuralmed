@@ -12,6 +12,7 @@ import {
 import { ro } from "date-fns/locale";
 import { CalendarX2, Clock, Stethoscope, UserRound } from "lucide-react";
 
+import { ReadinessBadge } from "@/components/features/onboarding/OutstandingWork";
 import { cn } from "@/lib/utils";
 import { useCalendar } from "./context";
 import { AppointmentDetailsDialog } from "./dialogs";
@@ -100,6 +101,8 @@ function AgendaCard({
           <span className="font-mono text-[10px] uppercase tracking-[0.04em]">
             {STATUS_LABEL_RO[appointment.status]}
           </span>
+          {/* The forms' state (#106); nothing while it is unknown. */}
+          {appointment.forms && <ReadinessBadge row={appointment.forms} className="text-[10px]" />}
         </div>
       </div>
     </AppointmentDetailsDialog>

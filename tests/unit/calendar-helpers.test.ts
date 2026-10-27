@@ -29,6 +29,7 @@ function appt(
     patientRef: "r",
     patientPhone: null,
     rescheduled: false,
+    forms: null,
     visitTypeId: "vt",
     visitTypeName: "V",
     status: "booked",

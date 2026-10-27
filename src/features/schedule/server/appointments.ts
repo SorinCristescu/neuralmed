@@ -4,7 +4,8 @@ import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { appointments, members, visitTypes } from "@/lib/db/tier1/schema";
-import { assignForAppointment } from "@/features/onboarding/server/assign";
+import type { FormsCounts } from "@/features/onboarding/formsReadiness";
+import { assignForAppointment, readinessForAppointments } from "@/features/onboarding/server/assign";
 import { moveFormsDue, revokeFormsForCancelled } from "@/features/onboarding/server/appointment-forms";
 import { listSlots, type Slot } from "@/features/schedule/server/slots";
 import { sendAppointmentConfirmation } from "@/features/schedule/server/confirmation";
@@ -65,6 +66,13 @@ export type CalendarAppointment = {
   status: AppointmentStatus;
   channel: AppointmentChannel;
   physician: CalendarPhysician;
+  /**
+   * The forms' state for the card (#106): counts from readinessForAppointments,
+   * zero when none were assigned. Null when unknown (the read failed, or the
+   * year view, which draws no cards): "we do not know" must not read as
+   * "nothing to fill".
+   */
+  forms: FormsCounts | null;
 };
 
 export type CancelledAppointment = {
@@ -277,6 +285,25 @@ export async function listCalendarDataForContext(
 
   const physicianById = new Map(physicians.map((p) => [p.id, p]));
 
+  // The forms on each card (#106). Best effort, after the appointments: the
+  // calendar must draw even when the paperwork lookup fails. Only for a
+  // window with cards to draw (a month at most), not the year view.
+  const withCards = (to.getTime() - from.getTime()) / 86_400_000 <= 45;
+  const formsByAppointment =
+    withCards && rows.length > 0
+      ? await readinessForAppointments(
+          ctx.practiceId,
+          rows.map((r) => r.id),
+        )
+          .then((list) => new Map(list.map((r) => [r.appointmentRef, r])))
+          .catch(() => null)
+      : null;
+  const formsOf = (id: string): FormsCounts | null => {
+    if (!formsByAppointment) return null;
+    const r = formsByAppointment.get(id);
+    return r ? { pending: r.pending, inOfficeOnly: r.inOfficeOnly, total: r.total } : { pending: 0, inOfficeOnly: 0, total: 0 };
+  };
+
   return {
     ok: true,
     physicians,
@@ -298,6 +325,7 @@ export async function listCalendarDataForContext(
         name: "Medic",
         specialty: null,
       },
+      forms: formsOf(r.id),
     })),
     cancelled: cancelledRows.map((c) => ({
       id: c.id,

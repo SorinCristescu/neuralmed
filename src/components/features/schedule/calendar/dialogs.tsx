@@ -37,7 +37,7 @@ import {
   confirmAppointment,
   rescheduleAppointment,
 } from "@/features/schedule/server/actions";
-import { ShowFormsQrButton } from "@/components/features/onboarding/ShowFormsQrButton";
+import { AppointmentFormsSection } from "@/components/features/onboarding/AppointmentFormsSection";
 import { Switch } from "@/components/ui/switch";
 import type { PatientCandidate } from "@/features/patients/server/identity";
 import { appNow, formatAppTime } from "@/lib/datetime";
@@ -642,15 +642,15 @@ export function AppointmentDetailsDialog({
             </div>
           </div>
 
-          {/* Plan Pas 6: the patient is at the desk and has forms to fill.
-              The code opens them on the cabinet's tablet or on the phone;
-              the server says when there is nothing to fill. */}
+          {/* The forms (#106): done ones with their date, or the code (plan
+              Pas 6, for the cabinet's tablet or the phone) and what is still
+              missing, or a success line when nothing was assigned. */}
           {!finished && appointment.status !== "cancelled" && (
             <div className="flex items-start gap-2">
               <QrCode className="mt-1 size-4 shrink-0" />
               <div className="grid gap-1.5">
                 <p className="text-sm font-medium">Formulare</p>
-                <ShowFormsQrButton appointmentId={appointment.id} />
+                <AppointmentFormsSection appointmentId={appointment.id} />
               </div>
             </div>
           )}

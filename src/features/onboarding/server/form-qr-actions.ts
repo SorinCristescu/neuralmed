@@ -21,14 +21,17 @@ export type FormsQr = { qr: string; url: string; expiresAt: string };
 
 export async function showFormsQr(
   input: z.infer<typeof schema>,
-): Promise<{ ok: true; data: FormsQr } | { ok: false; message: string }> {
+): Promise<{ ok: true; data: FormsQr } | { ok: false; message: string; nothingPending?: true }> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { ok: false, message: "Date invalide." };
   const ctx = await getPracticeContext();
   if (!canSchedule(ctx)) return { ok: false, message: "Acces restricționat." };
 
   const result = await screenKeyForAppointment(ctx, parsed.data.appointmentId);
-  if (!result.ok) return { ok: false, message: WHY[result.reason] };
+  if (!result.ok) {
+    // Nothing to fill is good news, not a failure (#106): the button says so as a success.
+    return { ok: false, message: WHY[result.reason], ...(result.reason === "nothing_pending" ? { nothingPending: true as const } : {}) };
+  }
   const qr = await QRCode.toDataURL(result.url, {
     margin: 1,
     width: 320,
