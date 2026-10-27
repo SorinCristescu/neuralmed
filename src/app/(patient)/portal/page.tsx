@@ -9,6 +9,7 @@ import { NotYetAPatient } from "@/components/features/portal/shell/NotYetAPatien
 import {
   deliverMyProfile,
   getLinkQuestions,
+  getMyFollowupsDue,
   getMyFormsDue,
   getPortalAppointments,
   getPortalFamily,
@@ -34,7 +35,7 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
 
   // The questions first: answering them can link records (#83).
   const questions = await getLinkQuestions();
-  const [family, appointments, formsDue] = await Promise.all([getPortalFamily(), getPortalAppointments(), getMyFormsDue()]);
+  const [family, appointments, formsDue, followups] = await Promise.all([getPortalFamily(), getPortalAppointments(), getMyFormsDue(), getMyFollowupsDue()]);
 
   if (family.length === 0 && questions.length > 0) {
     return (
@@ -85,10 +86,19 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
   return (
     <PortalScreen title="Familia mea" subtitle={today.charAt(0).toUpperCase() + today.slice(1)} section={HOME}>
       {questions.length > 0 && <LinkQuestions questions={questions} />}
-      {/* The forms the family still owes (#88), each opening its Programare. */}
-      {toFill.length > 0 && (
+      {/* The forms the family still owes (#88), each opening its Programare,
+          and the follow-ups waiting for an answer (#93). */}
+      {(toFill.length > 0 || followups.length > 0) && (
         <Section title="De completat">
           <List>
+            {followups.map((f) => (
+              <Row
+                key={f.id}
+                href={`/portal/follow-up/${f.id}`}
+                title={`${f.title}${family.length > 1 ? ` · ${f.personName}` : ""}`}
+                subtitle={`Întrebări de la ${f.physicianName} · ${f.practiceName}`}
+              />
+            ))}
             {toFill.map(({ due, appointment, person }) => (
               <Row
                 key={due.appointmentId}
