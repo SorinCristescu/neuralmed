@@ -20,6 +20,10 @@ import { DEMO_MAIL_FOOTER, demoSubject } from "@/lib/demo/mail";
 // The memento 24 h before (ticket #73) lists what is still missing itself
 // (features/schedule/reminder-email.ts): one e-mail, not a second one.
 //
+// With patient accounts on (#88, PATIENT_ACCOUNTS_ENABLED), the button leads
+// to the Programare in the patient portal, where the patient signs in with a
+// code by e-mail; the QR stays the /f/ link the tablet scans.
+//
 // It speaks for the CABINET (the patient knows the cabinet, not us), inside
 // the NeuralMed frame. CONTENT RULE (dispatch.ts): nothing clinical — form
 // names and the appointment time only, never a reason or a diagnosis.
@@ -43,6 +47,8 @@ export type FormInvitationInput = {
   /** Forms that can only be signed at the cabinet (audio recording consent). */
   inOffice?: InvitationForm[];
   link: string;
+  /** Where the button leads (#88): the e-mail's own link, or the patient portal. */
+  via?: "link" | "portal";
   appointmentAt?: Date | null;
   expiresAt: Date;
   /** The QR image: "cid:…" when sent, a data: URI in previews. Omitted → no QR block. */
@@ -74,7 +80,11 @@ export function formInvitationEmail(input: FormInvitationInput): FormInvitationE
 
   const plainSubject = `${practice}: formulare${forWhom} de completat înainte de ${input.appointmentAt ? `programarea din ${fmtDay(input.appointmentAt)}` : "consultație"}`;
   const subject = input.demo ? demoSubject(plainSubject) : plainSubject;
-  const preheader = "Durează câteva minute. Le puteți completa de pe telefon.";
+  const portal = input.via === "portal";
+  const preheader = portal
+    ? "Durează câteva minute. Le completați în portalul pacientului, de pe telefon."
+    : "Durează câteva minute. Le puteți completa de pe telefon.";
+  const signIn = "Cum intrați: deschideți linkul, scrieți această adresă de email și introduceți codul primit pe email. Nu aveți nevoie de parolă.";
   const intro = `${practice} vă roagă să completați câteva formulare${forWhom} înainte de ${when ? `programarea de ${when}` : "consultație"}. Durează câteva minute și ne ajută să vă primim mai repede.`;
   const inOfficeLine = inOffice.length
     ? `${inOffice.map((f) => f.title).join(", ")} se semnează la cabinet, înainte de consultație.`
@@ -94,23 +104,30 @@ export function formInvitationEmail(input: FormInvitationInput): FormInvitationE
     "",
     ...forms.map((f, i) => `${String(i + 1).padStart(2, "0")}. ${f.title}${f.about ? ` — ${f.about}` : ""}`),
     "",
-    "Completați formularele aici:",
-    input.link,
-    `Link personal, valabil până pe ${until}.`,
+    ...(portal
+      ? ["Completați formularele în portalul pacientului:", input.link, signIn]
+      : ["Completați formularele aici:", input.link, `Link personal, valabil până pe ${until}.`]),
     ...(inOfficeLine ? ["", inOfficeLine] : []),
     ...(input.qrSrc ? ["", qrLine] : []),
     "",
     "Cu stimă,",
     practice,
     "",
-    `${whyYou(practice, child)} Linkul este personal: nu îl redirecționați.`,
+    portal ? whyYou(practice, child) : `${whyYou(practice, child)} Linkul este personal: nu îl redirecționați.`,
     ...(input.demo ? [DEMO_MAIL_FOOTER] : []),
   ].join("\n");
 
-  return { subject, preheader, text, html: renderHtml({ ...input, practice, name, intro, until, inOfficeLine, qrLine, preheader, whyYou: whyYou(escapeHtml(practice), child && escapeHtml(child)) }) };
+  return {
+    subject,
+    preheader,
+    text,
+    html: renderHtml({ ...input, portal, signIn, practice, name, intro, until, inOfficeLine, qrLine, preheader, whyYou: whyYou(escapeHtml(practice), child && escapeHtml(child)) }),
+  };
 }
 
 function renderHtml(v: FormInvitationInput & {
+  portal: boolean;
+  signIn: string;
   practice: string;
   name: string | null;
   intro: string;
@@ -160,9 +177,11 @@ function renderHtml(v: FormInvitationInput & {
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${items}
             </table>
           </td>
-        </tr>${actionRow({ href: link, label: "Completează formularele", note: `Link personal · valabil până pe ${e(v.until)}`, top: 8 })}${
-          v.inOfficeLine ? noteRow(e(v.inOfficeLine), 24) : ""
-        }${qr}
+        </tr>${
+          v.portal
+            ? `${actionRow({ href: link, label: "Completează în portal", note: "Portalul pacientului · intrați cu un cod pe email", top: 8 })}${noteRow(e(v.signIn), 24)}`
+            : actionRow({ href: link, label: "Completează formularele", note: `Link personal · valabil până pe ${e(v.until)}`, top: 8 })
+        }${v.inOfficeLine ? noteRow(e(v.inOfficeLine), 24) : ""}${qr}
         <tr>
           <td style="${PAD}padding-top:32px;padding-bottom:32px;">
             <p style="${BODY}margin:0;">Cu stimă,<br><span style="${SANS}font-weight:600;color:${C.foreground};">${e(v.practice)}</span></p>
@@ -176,8 +195,10 @@ function renderHtml(v: FormInvitationInput & {
     rows,
     assetBase: v.assetBase,
     footer: [
-      `Butonul nu funcționează? <a href="${link}" target="_blank" style="color:${C.primary};text-decoration:underline;">Deschideți formularele de aici</a>.`,
-      `${v.whyYou} Linkul este personal: nu îl redirecționați. Mesaj trimis prin NeuralMed în numele cabinetului.`,
+      `Butonul nu funcționează? <a href="${link}" target="_blank" style="color:${C.primary};text-decoration:underline;">${v.portal ? "Deschideți portalul de aici" : "Deschideți formularele de aici"}</a>.`,
+      v.portal
+        ? `${v.whyYou} Mesaj trimis prin NeuralMed în numele cabinetului.`
+        : `${v.whyYou} Linkul este personal: nu îl redirecționați. Mesaj trimis prin NeuralMed în numele cabinetului.`,
       ...(v.demo ? [DEMO_MAIL_FOOTER] : []),
     ],
   });

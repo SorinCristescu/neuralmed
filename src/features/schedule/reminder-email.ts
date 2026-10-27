@@ -14,8 +14,9 @@ import { formatAppTime } from "@/lib/datetime";
 // Everything a person typed is escaped.
 
 export type ReminderForms = {
-  /** The forms link (/f/<key>), a fresh key minted for this e-mail. */
+  /** The forms link (/f/<key>, a fresh key minted for this e-mail), or the portal (#88). */
   link: string;
+  via?: "link" | "portal";
   expiresAt: Date;
   /** Forms still to fill in through the link, consents first. */
   forms: InvitationForm[];
@@ -110,7 +111,7 @@ export function appointmentReminderEmail(input: AppointmentReminderInput): Appoi
           ...forms.forms.map((f, i) => `${String(i + 1).padStart(2, "0")}. ${f.title}${f.about ? ` — ${f.about}` : ""}`),
           "",
           `Completați formularele aici: ${forms.link}`,
-          `Link personal, valabil până pe ${until}.`,
+          forms.via === "portal" ? "În portalul pacientului: intrați cu un cod pe email, fără parolă." : `Link personal, valabil până pe ${until}.`,
           ...(inOfficeLine ? [inOfficeLine] : []),
           "",
         ]
@@ -141,7 +142,7 @@ export function appointmentReminderEmail(input: AppointmentReminderInput): Appoi
                     )
                     .join("")}
                   </table>
-                  <p style="${BODY}margin:6px 0 0 0;"><a href="${e(forms.link)}" target="_blank" style="color:${C.primary};text-decoration:underline;font-weight:500;">Completați formularele&nbsp;&rarr;</a><br><span style="color:${C.muted};">Link personal, valabil până pe ${e(until!)}.</span>${
+                  <p style="${BODY}margin:6px 0 0 0;"><a href="${e(forms.link)}" target="_blank" style="color:${C.primary};text-decoration:underline;font-weight:500;">Completați formularele&nbsp;&rarr;</a><br><span style="color:${C.muted};">${forms.via === "portal" ? "În portalul pacientului: intrați cu un cod pe email, fără parolă." : `Link personal, valabil până pe ${e(until!)}.`}</span>${
                     inOfficeLine ? `<br><br>${e(inOfficeLine)}` : ""
                   }`,
       })

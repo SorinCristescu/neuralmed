@@ -134,3 +134,33 @@ describe("formInvitationEmail for a minor", () => {
     expect(m.html).toContain("Elena &quot;Pop&quot; &amp; &lt;i&gt;");
   });
 });
+
+describe("formInvitationEmail in the patient portal (#88)", () => {
+  const portal = { ...base, link: "https://neuralmed.io/portal/programari/a1#formulare", via: "portal" as const };
+
+  it("leads the button into the portal and says how to sign in, without a password", () => {
+    const m = formInvitationEmail(portal);
+    expect(m.subject).toBe(formInvitationEmail(base).subject);
+    expect(m.html).toMatch(/<a href="https:\/\/neuralmed\.io\/portal\/programari\/a1#formulare"[^>]*>Completează în portal/);
+    expect(m.html).toContain("Portalul pacientului · intrați cu un cod pe email");
+    expect(m.html).toContain("Nu aveți nevoie de parolă.");
+    expect(m.html).toContain("Deschideți portalul de aici");
+    // No key in this link: nothing «personal» to warn about.
+    expect(m.html).not.toContain("Link personal");
+    expect(m.html).not.toContain("nu îl redirecționați");
+    expect(m.text).toContain("Completați formularele în portalul pacientului:\nhttps://neuralmed.io/portal/programari/a1#formulare");
+    expect(m.text).not.toContain("Link personal");
+  });
+
+  it("keeps the QR for the cabinet's tablet", () => {
+    const m = formInvitationEmail(portal);
+    expect(m.html).toContain('src="cid:formulare-qr"');
+    expect(m.text).toContain("tableta cabinetului");
+  });
+
+  it("escapes what a person typed", () => {
+    const m = formInvitationEmail({ ...portal, practiceName: "Cabinet <b>X</b>", patientName: "Ana <script>" });
+    expect(m.html).not.toContain("<script>");
+    expect(m.html).toContain("Cabinet &lt;b&gt;X&lt;/b&gt;");
+  });
+});

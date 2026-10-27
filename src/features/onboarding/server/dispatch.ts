@@ -15,6 +15,7 @@ import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { appointments, formTemplates, practices } from "@/lib/db/tier1/schema";
 import { eq, inArray } from "drizzle-orm";
+import { patientAccountsEnabled } from "@/features/portal/patient-accounts";
 import QRCode from "qrcode";
 
 import { FORM_QR_CID, formInvitationEmail, type InvitationForm } from "@/features/onboarding/email";
@@ -72,6 +73,19 @@ async function recordFailedAttempt(practiceId: string, invitationId: string, err
 function invitationUrl(token: string): string {
   const base = (process.env.APP_URL ?? "").replace(/\/$/, "");
   return `${base}/f/${token}`;
+}
+
+/**
+ * Where the e-mail's button leads (#88): with patient accounts on, the
+ * Programare's forms in the patient portal; otherwise the key's own page. The
+ * QR keeps the key's link either way: the cabinet's tablet scans it.
+ */
+function formsButtonUrl(key: string, appointmentId: string | null): { url: string; via: "link" | "portal" } {
+  if (patientAccountsEnabled() && appointmentId) {
+    const base = (process.env.APP_URL ?? "").replace(/\/$/, "");
+    return { url: `${base}/portal/programari/${appointmentId}#formulare`, via: "portal" };
+  }
+  return { url: invitationUrl(key), via: "link" };
 }
 
 // What the e-mail lists for each form, by the starter it was forked from.
@@ -263,7 +277,7 @@ export async function sendInvitation(input: {
     purpose: "message",
   });
   if (!minted) return fail("no_token");
-  const url = invitationUrl(minted.key);
+  const button = formsButtonUrl(minted.key, row.appointment_ref);
 
   const delivered: string[] = [];
   let capped = false;
@@ -274,7 +288,9 @@ export async function sendInvitation(input: {
       invitationId: input.invitationId,
       practiceName,
       to: row.email,
-      url,
+      url: button.url,
+      via: button.via,
+      qrUrl: invitationUrl(minted.key),
       expiresAt: new Date(row.expires_at),
       email,
     });
@@ -340,7 +356,11 @@ async function sendFormsEmail(input: {
   invitationId: string;
   practiceName: string;
   to: string;
+  /** The button: the key's page, or the portal (#88). */
   url: string;
+  via: "link" | "portal";
+  /** The QR the tablet scans: always the key's own link. */
+  qrUrl: string;
   expiresAt: Date;
   email: PatientEmailSender;
 }): Promise<"sent" | "not_sent" | "capped"> {
@@ -357,13 +377,14 @@ async function sendFormsEmail(input: {
       forms: content.forms.length ? content.forms : [{ title: "Formularele cabinetului" }],
       inOffice: content.inOffice,
       link: input.url,
+      via: input.via,
       appointmentAt: content.appointmentAt,
       expiresAt: input.expiresAt,
       qrSrc: `cid:${FORM_QR_CID}`,
       demo: isDemo(),
       assetBase: process.env.APP_URL,
     });
-    const qr = await QRCode.toBuffer(input.url, { type: "png", margin: 1, width: 272, errorCorrectionLevel: "M" });
+    const qr = await QRCode.toBuffer(input.qrUrl, { type: "png", margin: 1, width: 272, errorCorrectionLevel: "M" });
     const sent = await input.email({
       kind: "form_invitation",
       practiceId: input.practiceId,
@@ -436,8 +457,10 @@ export async function reminderForms(practiceId: string, appointmentId: string): 
   if (!content.forms.length) return null;
   const minted = await mintAccessKey({ practiceId, invitationId: row.id, purpose: "message" });
   if (!minted) return null;
+  const button = formsButtonUrl(minted.key, appointmentId);
   return {
-    link: invitationUrl(minted.key),
+    link: button.url,
+    via: button.via,
     expiresAt: new Date(row.expires_at),
     forms: content.forms,
     inOffice: content.inOffice,
