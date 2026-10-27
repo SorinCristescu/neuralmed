@@ -1,5 +1,7 @@
 import { loadIntakeForm } from "@/features/intake/server/actions";
 import { IntakeForm } from "@/components/features/intake/IntakeForm";
+import { FormsMovedToPortal } from "@/components/features/portal/FormsMovedToPortal";
+import { patientAccountsEnabled } from "@/features/portal/patient-accounts";
 
 export const metadata = { title: "Chestionar pre-consultație" };
 export const dynamic = "force-dynamic";
@@ -17,6 +19,8 @@ export default async function IntakePage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
+  // Once patient accounts are on, the questionnaire is filled in the portal (#88).
+  if (patientAccountsEnabled()) return <FormsMovedToPortal href="/portal" />;
   const result = await loadIntakeForm(token);
 
   return (

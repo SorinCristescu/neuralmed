@@ -2,13 +2,11 @@ import "server-only";
 
 import { sql } from "drizzle-orm";
 
-import { parseFormSchema, type FormSchema } from "@/features/forms/schema";
-import {
-  consentKindForTemplate,
-  recordConsent,
-} from "@/features/onboarding/server/consent-record";
+import type { FormSchema } from "@/features/forms/schema";
+import { pinForms, prepareAssignmentSubmission } from "@/features/onboarding/server/assignment-forms";
+import { recordConsent } from "@/features/onboarding/server/consent-record";
 import { persistSubmission } from "@/features/forms/server/submit";
-import { guardianDeclaration, type ConsentSigner } from "@/features/patients/consentSigner";
+import { guardianDeclaration } from "@/features/patients/consentSigner";
 import { readWhoFills } from "@/features/patients/server/messageSubject";
 import {
   lookupAccessKey,
@@ -17,8 +15,6 @@ import {
 } from "@/features/onboarding/server/access-keys";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
-import { appointments, formTemplateVersions } from "@/lib/db/tier1/schema";
-import { eq } from "drizzle-orm";
 
 // The invitation link: the surface 0069 minted tokens for and never built.
 //
@@ -135,45 +131,7 @@ export async function resolveInvitation(
     },
   );
 
-  // Schemas live in tier1 (non-PHI) and are pinned per assignment: the patient
-  // signs the exact text that was current when the form was assigned, not
-  // whatever the practice has published since.
-  const resolved: InvitationAssignment[] = [];
-  const inOffice: string[] = [];
-  for (const a of assignments) {
-    const [version] = await db1
-      .select({
-        id: formTemplateVersions.id,
-        schema: formTemplateVersions.schema,
-        name: formTemplateVersions.templateId,
-      })
-      .from(formTemplateVersions)
-      .where(
-        sql`${formTemplateVersions.templateId} = ${a.form_template_ref}
-            and ${formTemplateVersions.version} = ${a.form_template_version}`,
-      )
-      .limit(1);
-    if (!version) continue;
-    const parsedSchema = parseFormSchema(version.schema);
-    // A stored schema that no longer parses is a practice-side data problem;
-    // skipping it keeps the rest of the patient's forms fillable rather than
-    // failing the whole page.
-    if (!parsedSchema.success) continue;
-    const schema = parsedSchema.data;
-    // Signed only at the cabinet (Law 46/2003): named on the page, not fillable here.
-    if (a.in_office_only) {
-      inOffice.push(schema.title);
-      continue;
-    }
-    resolved.push({
-      assignmentId: a.id,
-      templateName: schema.title,
-      templateVersionId: version.id,
-      isConsent: a.is_consent,
-      required: a.required,
-      schema,
-    });
-  }
+  const { forms: resolved, inOffice } = await pinForms(assignments.map((a) => ({ ...a, appointment_ref: row.appointment_ref })));
 
   // Who fills and who signs (#40, #46), in one read. Unreadable: the page
   // says to try again rather than open without the declaration a minor's
@@ -255,71 +213,21 @@ export async function submitViaLink(
   // Not this patient's assignment, or not this practice's — same answer as a
   // bad token, so nothing about another record leaks.
   if (!target) return { ok: false, reason: "invalid" };
-  if (target.in_office_only) return { ok: false, reason: "in_office_only" };
-  if (target.status === "completed") return { ok: false, reason: "duplicate" };
-  // intake_responses.appointment_ref is NOT NULL while an assignment's is
-  // nullable. Refuse rather than relax the column: an answer that belongs to no
-  // encounter has nowhere in the record to hang.
-  if (!target.appointment_ref) return { ok: false, reason: "invalid" };
-
-  const [version] = await db1
-    .select({ id: formTemplateVersions.id, schema: formTemplateVersions.schema })
-    .from(formTemplateVersions)
-    .where(
-      sql`${formTemplateVersions.templateId} = ${target.form_template_ref}
-          and ${formTemplateVersions.version} = ${target.form_template_version}`,
-    )
-    .limit(1);
-  if (!version) return { ok: false, reason: "invalid" };
-  const parsedSchema = parseFormSchema(version.schema);
-  if (!parsedSchema.success) return { ok: false, reason: "invalid" };
-  const schema = parsedSchema.data;
-
-  const [appt] = await db1
-    .select({ physicianId: appointments.physicianId })
-    .from(appointments)
-    .where(eq(appointments.id, target.appointment_ref))
-    .limit(1);
-
-  // Resolve the consent kind BEFORE anything is written. An is_consent
-  // assignment whose template carries no recognised starter key cannot produce
-  // a lawful consent record — and completing the form without one would look
-  // done and mean nothing. Refuse loudly instead; by construction the engine
-  // only ever marks is_consent on templates it forked from a starter, so this
-  // is a practice-configuration fault, not a patient-facing one.
-  const consentKind = target.is_consent
-    ? await consentKindForTemplate(target.form_template_ref)
-    : null;
-  if (target.is_consent && !consentKind) {
-    console.error(
-      `[invitation] assignment ${target.id} is a consent but its template ` +
-        `${target.form_template_ref} has no known starter key — refusing to ` +
-        "record an unclassifiable consent",
-    );
-    return { ok: false, reason: "invalid" };
-  }
-
-  // Who signs (#46), from the record: a minor's Aparținător signs a consent
-  // only after the declaration. An unreadable record refuses a CONSENT (a
-  // legal record is never attributed by guess) and lets anything else through
-  // as the patient's.
-  let signer: ConsentSigner;
-  try {
-    signer = (await readWhoFills(row.practice_id, row.patient_id)).signer;
-  } catch (err) {
-    console.error("[invitation] reading who signs failed:", err instanceof Error ? err.message : err);
-    if (target.is_consent) return { ok: false, reason: "unavailable" };
-    signer = { signedBy: "patient" };
-  }
-  if (target.is_consent && signer.signedBy === "guardian" && !opts.guardianDeclared) {
-    return { ok: false, reason: "guardian_declaration" };
-  }
+  const ready = await prepareAssignmentSubmission({
+    practiceId: row.practice_id,
+    patientId: row.patient_id,
+    target,
+    guardianDeclared: opts.guardianDeclared,
+  });
+  if (!ready.ok) return { ok: false, reason: ready.reason };
+  const { version, consentKind, signer } = ready.prepared;
+  const schema = version.schema;
 
   const persisted = await persistSubmission({
     practiceId: row.practice_id,
     patientId: row.patient_id,
-    physicianId: appt?.physicianId ?? null,
-    appointmentRef: target.appointment_ref,
+    physicianId: ready.prepared.physicianId,
+    appointmentRef: ready.prepared.appointmentRef,
     assignmentRef: target.id,
     templateVersionId: version.id,
     schema,

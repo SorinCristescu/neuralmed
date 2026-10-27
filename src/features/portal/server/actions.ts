@@ -17,6 +17,12 @@ import type { FreeSlotsResult } from "@/features/schedule/server/action-link";
 import { listLinkQuestions, type LinkQuestion } from "@/features/portal/server/link-answers";
 import { listPortalFamily, type PortalPerson } from "@/features/portal/server/practices";
 import { portalBookingOptions, type BookingPerson } from "@/features/portal/server/booking";
+import {
+  portalFormsDue,
+  portalFormsForAppointment,
+  type PortalAppointmentForms,
+  type PortalFormsDue,
+} from "@/features/portal/server/forms";
 import { profileFromMetadata, type PatientProfile } from "@/features/portal/patient-profile";
 import { deliverProfile } from "@/features/portal/server/profile";
 import { readPrescriptionLines } from "@/features/scribe/server/prescription-lines";
@@ -335,4 +341,16 @@ export async function getMyAppointmentFreeSlots(appointmentId: string): Promise<
 export async function getBookingOptions(): Promise<BookingPerson[]> {
   const ctx = await portalContextFromClerk();
   return ctx ? portalBookingOptions(ctx) : [];
+}
+
+/** The forms one Programare of the account still owes (#88). */
+export async function getMyAppointmentForms(appointmentId: string): Promise<PortalAppointmentForms | null> {
+  const ctx = await portalContextFromClerk();
+  return ctx ? portalFormsForAppointment(ctx, appointmentId) : null;
+}
+
+/** What each Programare of the account still owes (#88). */
+export async function getMyFormsDue(): Promise<PortalFormsDue[]> {
+  const ctx = await portalContextFromClerk();
+  return ctx ? portalFormsDue(ctx) : [];
 }

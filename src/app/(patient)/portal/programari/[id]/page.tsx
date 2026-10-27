@@ -4,7 +4,9 @@ import { PortalScreen } from "@/components/features/portal/shell/PortalScreen";
 import { Badge, STATUS } from "@/components/features/portal/shell/pieces";
 import { AppointmentButtons } from "@/components/features/schedule/self-service/AppointmentButtons";
 import { cancelMyAppointment, confirmMyAppointment } from "@/features/portal/server/appointment-actions";
-import { getMyAppointment, getPortalFamily } from "@/features/portal/server/actions";
+import { InvitationForms } from "@/components/features/onboarding/InvitationForms";
+import { submitMyForm } from "@/features/portal/server/form-actions";
+import { getMyAppointment, getMyAppointmentForms, getPortalFamily } from "@/features/portal/server/actions";
 import { callLineFor, deadlineLine } from "@/features/schedule/move-days";
 import { formatAppTime } from "@/lib/datetime";
 
@@ -25,7 +27,7 @@ export default async function PortalAppointment({
   searchParams: Promise<{ mutata?: string; noua?: string }>;
 }) {
   const [{ id }, { mutata, noua }] = await Promise.all([params, searchParams]);
-  const [appt, family] = await Promise.all([getMyAppointment(id), getPortalFamily()]);
+  const [appt, family, forms] = await Promise.all([getMyAppointment(id), getPortalFamily(), getMyAppointmentForms(id)]);
   if (!appt) notFound();
 
   const { page } = appt;
@@ -87,6 +89,25 @@ export default async function PortalAppointment({
           </p>
         )}
       </div>
+
+      {/* The forms this Programare owes (#88): where the invitation e-mail leads. */}
+      {live && forms && (forms.forms.length > 0 || forms.inOffice.length > 0) && (
+        <section
+          id="formulare"
+          className="grid gap-4 rounded-[var(--r-card)] border border-primary bg-card p-4 lg:p-6"
+          data-doc="formulare-portal"
+        >
+          <InvitationForms
+            embedded
+            submit={submitMyForm}
+            practiceName="Formulare de completat"
+            forms={forms.forms}
+            inOffice={forms.inOffice}
+            forChild={forms.forChild}
+            guardianDeclaration={forms.guardianDeclaration}
+          />
+        </section>
+      )}
     </PortalScreen>
   );
 }

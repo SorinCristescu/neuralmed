@@ -5,7 +5,7 @@ import * as React from "react";
 import { FormRenderer } from "@/components/features/form-renderer/FormRenderer";
 import { NMButton } from "@/components/nm/button";
 import type { FormSchema } from "@/features/forms/schema";
-import { submitInvitationForm } from "@/features/onboarding/server/invitationActions";
+import { submitInvitationForm, type SubmitFormState } from "@/features/onboarding/server/invitationActions";
 
 // The patient's own list of outstanding forms, opened from a link in a message.
 //
@@ -18,6 +18,10 @@ import { submitInvitationForm } from "@/features/onboarding/server/invitationAct
 //
 // A minor's forms are filled by the Aparținător (#40): with `forChild` the
 // page speaks to them and names the child.
+//
+// Two surfaces (#88): the e-mail link (`token`, its key is the credential) and
+// the patient portal (`submit`, the account's own server action), embedded in
+// the Programare's page.
 
 export type InvitationForm = {
   assignmentId: string;
@@ -27,15 +31,28 @@ export type InvitationForm = {
   schema: FormSchema;
 };
 
+export type SubmitForm = (input: {
+  assignmentId: string;
+  values: Record<string, unknown>;
+  guardianDeclared?: boolean;
+}) => Promise<SubmitFormState>;
+
 export function InvitationForms({
   token,
+  submit,
+  embedded = false,
   practiceName,
   forms,
   inOffice = [],
   forChild = null,
   guardianDeclaration = null,
 }: {
-  token: string;
+  /** The e-mail link's key. */
+  token?: string;
+  /** The portal's server action, in place of the key. */
+  submit?: SubmitForm;
+  /** Inside a page with its own title: the headings step down a level. */
+  embedded?: boolean;
   practiceName: string;
   forms: InvitationForm[];
   /** Signed only at the cabinet: listed, never fillable from a link. */
@@ -53,6 +70,8 @@ export function InvitationForms({
   const [declared, setDeclared] = React.useState(false);
 
   const remaining = forms.filter((f) => !done.includes(f.assignmentId));
+  const Heading = embedded ? "h2" : "h1";
+  const send: SubmitForm = submit ?? ((input) => submitInvitationForm({ token: token ?? "", ...input }));
 
   const atCabinet =
     inOffice.length > 0 ? (
@@ -68,7 +87,7 @@ export function InvitationForms({
     return (
       <div className="grid gap-4">
         <div className="grid gap-2">
-          <h1 className="font-mono text-sm font-medium uppercase tracking-[0.04em]">Mulțumim</h1>
+          <Heading className="font-mono text-sm font-medium uppercase tracking-[0.04em]">Mulțumim</Heading>
           <p className="text-sm text-muted-foreground">
             {done.length > 0
               ? `Am primit ${done.length === 1 ? "formularul" : `cele ${done.length} formulare`}. `
@@ -87,8 +106,7 @@ export function InvitationForms({
     const onSubmit = async (values: Record<string, unknown>) => {
       setError(null);
       setSaving(true);
-      const result = await submitInvitationForm({
-        token,
+      const result = await send({
         assignmentId: active.assignmentId,
         values,
         guardianDeclared: active.isConsent && guardianDeclaration ? declared : undefined,
@@ -107,9 +125,9 @@ export function InvitationForms({
     return (
       <div className="grid gap-5">
         <div className="grid gap-1">
-          <h1 className="font-mono text-sm font-medium uppercase tracking-[0.04em]">
+          <Heading className="font-mono text-sm font-medium uppercase tracking-[0.04em]">
             {active.templateName}
-          </h1>
+          </Heading>
           {active.isConsent && (
             <p className="text-xs text-muted-foreground">
               {forChild ? `Vă dați acordul, ca aparținător, pentru ${forChild}. ` : ""}
@@ -155,9 +173,9 @@ export function InvitationForms({
   return (
     <div className="grid gap-5">
       <div className="grid gap-1">
-        <h1 className="font-mono text-sm font-medium uppercase tracking-[0.04em]">
+        <Heading className="font-mono text-sm font-medium uppercase tracking-[0.04em]">
           {practiceName}
-        </h1>
+        </Heading>
         <p className="text-sm text-muted-foreground">
           {forChild
             ? `Completați, ca aparținător, ${remaining.length === 1 ? "formularul" : "formularele"} pentru ${forChild}, înainte de consultație.`
