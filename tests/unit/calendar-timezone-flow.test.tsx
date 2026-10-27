@@ -37,6 +37,7 @@ const appointment: CalendarAppointment = {
   patientRef: "P-1",
   patientPhone: null,
   rescheduled: false,
+  forms: null,
   visitTypeId: "vt",
   visitTypeName: "Consultație",
   status: "booked",

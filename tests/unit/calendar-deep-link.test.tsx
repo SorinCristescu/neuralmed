@@ -39,6 +39,7 @@ const appt = (id: string, patientName: string): CalendarAppointment => ({
   patientRef: "P-1",
   patientPhone: null,
   rescheduled: false,
+  forms: null,
   visitTypeId: "vt",
   visitTypeName: "Consultație",
   status: "booked",

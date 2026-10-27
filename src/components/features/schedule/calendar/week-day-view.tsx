@@ -22,6 +22,7 @@ import { ro } from "date-fns/locale";
 import { CalendarDays, ChevronLeft, ChevronRight, Clock, UserRound } from "lucide-react";
 
 import { appNow, isAppToday } from "@/lib/datetime";
+import { ReadinessBadge } from "@/components/features/onboarding/OutstandingWork";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useCalendar } from "./context";
@@ -94,9 +95,11 @@ function AppointmentBlock({ appointment }: { appointment: CalendarAppointment })
               <EventDot className="event-dot shrink-0" />
             )}
             <p className="truncate font-semibold">{appointment.patientName}</p>
+            {/* The forms' state (#106): ■ ready, ▶ waiting, ▲ at the cabinet. */}
+            <ReadinessBadge row={appointment.forms} compact className="ml-auto" />
             <ChannelIcon
               channel={appointment.channel}
-              className="ml-auto size-3 shrink-0"
+              className={cn("size-3 shrink-0", !appointment.forms?.total && "ml-auto")}
             />
           </div>
 

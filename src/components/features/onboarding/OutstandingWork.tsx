@@ -1,4 +1,5 @@
-import type { OutstandingForm, ReadinessRow } from "@/features/onboarding/server/assign";
+import { readinessKind, type FormsCounts, type ReadinessKind } from "@/features/onboarding/formsReadiness";
+import type { OutstandingForm } from "@/features/onboarding/server/assign";
 import { cn } from "@/lib/utils";
 
 // Shared readiness display (W9 UI, plan phase A′). Server-safe — no "use
@@ -16,25 +17,6 @@ import { cn } from "@/lib/utils";
 // meaning (grayscale-safe is a hard requirement)". A front desk reading this
 // on a washed-out waiting-room monitor, or a colour-blind receptionist, must
 // get the same answer as anyone else.
-
-type ReadinessKind = "ready" | "chaseable" | "in_office" | "none";
-
-/**
- * ⚠️ The ORDER of these checks is the rule, not an implementation detail.
- *
- * `inOfficeOnly` is tested BEFORE the general pending count, because it is the
- * one state chasing the patient cannot fix — a recording consent (Law
- * 46/2003) has to be taken in person. A front desk that phones a patient about
- * it wastes the call and still has the problem when they arrive. Collapsing
- * the two into "3 pending" is exactly the information loss this badge exists
- * to prevent.
- */
-function classify(row: ReadinessRow | undefined): ReadinessKind {
-  if (!row || row.total === 0) return "none";
-  if (row.inOfficeOnly > 0) return "in_office";
-  if (row.pending > 0) return "chaseable";
-  return "ready";
-}
 
 const PRESENTATION: Record<
   ReadinessKind,
@@ -71,14 +53,31 @@ const PRESENTATION: Record<
 
 export function ReadinessBadge({
   row,
+  compact = false,
   className,
 }: {
-  row: ReadinessRow | undefined;
+  row: FormsCounts | undefined | null;
+  /** The calendar card (#106): the glyph only, the meaning in its title and
+   *  for screen readers; nothing at all when no forms were assigned. */
+  compact?: boolean;
   className?: string;
 }) {
-  const kind = classify(row);
+  const kind = readinessKind(row);
   const p = PRESENTATION[kind];
   const count = kind === "chaseable" || kind === "in_office" ? row?.pending : null;
+
+  if (compact) {
+    if (kind === "none") return null;
+    return (
+      <span className={cn("shrink-0 font-mono text-xs", p.tone, className)} title={p.title}>
+        <span aria-hidden>{p.glyph}</span>
+        <span className="sr-only">
+          Formulare: {p.label}
+          {count ? ` · ${count}` : ""}
+        </span>
+      </span>
+    );
+  }
 
   return (
     <span

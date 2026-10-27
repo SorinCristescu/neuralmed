@@ -509,6 +509,8 @@ export type OutstandingForm = {
   inOfficeOnly: boolean;
   isConsent: boolean;
   dueAt: string | null;
+  /** When it was completed (or waived), for the dialog's done list (#106). */
+  completedAt: string | null;
 };
 
 /**
@@ -537,7 +539,7 @@ export async function outstandingFormsForAppointment(
     async (tx) =>
       (await tx.execute(sql`
         select id, form_template_ref, reason, status, required,
-               in_office_only, is_consent, due_at
+               in_office_only, is_consent, due_at, coalesce(completed_at, updated_at) as completed_at
         from tier2.form_assignment
         where practice_id = ${practiceId}
           and appointment_ref = ${appointmentId}
@@ -557,6 +559,7 @@ export async function outstandingFormsForAppointment(
         in_office_only: boolean;
         is_consent: boolean;
         due_at: string | Date | null;
+        completed_at: string | Date | null;
       }[],
   );
   if (!rows || rows.length === 0) return [];
@@ -573,6 +576,10 @@ export async function outstandingFormsForAppointment(
     inOfficeOnly: r.in_office_only,
     isConsent: r.is_consent,
     dueAt: r.due_at ? new Date(r.due_at).toISOString() : null,
+    completedAt:
+      (r.status === "completed" || r.status === "waived") && r.completed_at
+        ? new Date(r.completed_at).toISOString()
+        : null,
   }));
 }
 

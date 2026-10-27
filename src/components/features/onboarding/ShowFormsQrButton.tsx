@@ -21,7 +21,8 @@ import { showFormsQr, type FormsQr } from "@/features/onboarding/server/form-qr-
 type View =
   | { kind: "loading" }
   | { kind: "ready"; qr: FormsQr }
-  | { kind: "error"; message: string };
+  | { kind: "error"; message: string }
+  | { kind: "nothing"; message: string };
 
 function left(ms: number): string {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -44,7 +45,11 @@ export function ShowFormsQrButton({
     try {
       const result = await showFormsQr({ appointmentId });
       setNow(Date.now());
-      setView(result.ok ? { kind: "ready", qr: result.data } : { kind: "error", message: result.message });
+      setView(
+        result.ok
+          ? { kind: "ready", qr: result.data }
+          : { kind: result.nothingPending ? "nothing" : "error", message: result.message },
+      );
     } catch {
       setView({ kind: "error", message: "Codul nu a putut fi generat. Verificați conexiunea." });
     }
@@ -91,6 +96,12 @@ export function ShowFormsQrButton({
           )}
           {view.kind === "error" && (
             <p role="alert" className="text-sm text-warning">
+              {view.message}
+            </p>
+          )}
+          {view.kind === "nothing" && (
+            <p className="font-mono text-xs uppercase tracking-[0.04em] text-success">
+              <span aria-hidden>■ </span>
               {view.message}
             </p>
           )}
