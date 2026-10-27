@@ -1,51 +1,27 @@
-import Link from "next/link";
+import { currentUser } from "@clerk/nextjs/server";
 
-// Portal chrome (W10 UI, plan phase C).
-//
-// The portal had no layout at all while it was one page — `page.tsx` carried
-// its own `max-w-3xl` wrapper. A second route makes that a copy, so the
-// wrapper moves here.
-//
-// ⚠️ DELIBERATELY NOT THE PRACTICE SHELL. No sidebar, no breadcrumbs, no
-// notification bell, no assistant launcher. A patient is not a user of the
-// clinical application; they are a person reading their own file. The practice
-// layout's three-provider contract (SidebarContext, BreadcrumbTrailContext,
-// TooltipProvider) is exactly what must NOT be inherited here — importing a
-// cabinet component into this tree would fail at runtime, and that failure is
-// a useful fence.
-//
-// Navigation is two links because there are two pages. When there is a third,
-// this is the place to reconsider — not before.
+import { PortalShell } from "@/components/features/portal/shell/PortalShell";
+import { PortalThemeScript } from "@/components/features/portal/shell/PortalTheme";
 
-const LINKS = [
-  { href: "/portal", label: "Dosarul meu" },
-  { href: "/portal/declaratii", label: "Declarațiile mele" },
-];
+import "./portal.css";
 
-export default function PortalLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+// The patient portal's frame (#142, DESIGN.md § 14): the cabinet app's shell
+// on desktop, a native app with a bottom tab bar on phone and tablet.
+//
+// ⚠️ DELIBERATELY NOT THE PRACTICE SHELL. No practice sidebar, breadcrumbs
+// provider, notification bell or assistant launcher: a patient is not a user
+// of the clinical application. PortalShell draws the same look from its own
+// parts, so nothing of the practice layout's provider contract (SidebarContext,
+// BreadcrumbTrailContext, TooltipProvider) is inherited here.
+
+export default async function PortalLayout({ children }: { children: React.ReactNode }) {
+  const user = await currentUser();
+  const email = user?.emailAddresses.find((e) => e.id === user.primaryEmailAddressId)?.emailAddress ?? null;
+  const name = [user?.firstName, user?.lastName].filter(Boolean).join(" ") || email || "Contul meu";
   return (
-    <main className="flex flex-1 flex-col overflow-y-auto">
-      <div className="mx-auto grid w-full max-w-3xl gap-6 p-8">
-        <nav
-          aria-label="Navigare portal"
-          className="flex flex-wrap gap-px border border-border-muted bg-border-muted"
-        >
-          {LINKS.map((l) => (
-            <Link
-              key={l.href}
-              href={l.href}
-              className="flex-1 bg-card px-4 py-3 text-center font-mono text-xs uppercase tracking-[0.04em] transition-colors duration-150 ease-out hover:bg-primary hover:text-white"
-            >
-              {l.label}
-            </Link>
-          ))}
-        </nav>
-        {children}
-      </div>
-    </main>
+    <>
+      <PortalThemeScript />
+      <PortalShell account={{ name, email }}>{children}</PortalShell>
+    </>
   );
 }

@@ -1,0 +1,160 @@
+/* The patient portal's adaptation of the NeuralMed world (DESIGN.md § 14).
+   Phone and tablet: a native app, rounded, on a warm-gray grouped ground.
+   Desktop (≥ 1024px): the cabinet app's square frame, every radius 0. */
+
+.nmp {
+  --r-card: 16px;
+  --r-ctl: 12px;
+  --r-seg: 10px;
+  --r-chip: 999px;
+  --r-badge: 6px;
+  --p-ground: #f2f0ee;
+  --p-bar: color-mix(in oklab, #ffffff 82%, transparent);
+  --p-tile: #f2f0ee;
+  --p-press: #ebe8e4;
+
+  /* One colour per person: never a status colour and never the action
+     indigo. Fills stay deep in both themes (white text ≥ 4.5:1); -ink is the
+     person's colour as text on the page; -soft tints the person's header. */
+  --fam-rose: #b8325e;
+  --fam-sky: #0b6a9e;
+  --fam-olive: #4f6a1a;
+  --fam-plum: #7d3fae;
+  --fam-rose-ink: #b8325e;
+  --fam-sky-ink: #0b6a9e;
+  --fam-olive-ink: #4f6a1a;
+  --fam-plum-ink: #7d3fae;
+  --fam-rose-soft: #fbe9ef;
+  --fam-sky-soft: #e4f2fa;
+  --fam-olive-soft: #eef3e2;
+  --fam-plum-soft: #f3eafa;
+}
+
+.dark .nmp {
+  --p-ground: #141414;
+  --p-bar: color-mix(in oklab, #202020 82%, transparent);
+  --p-tile: #2c2a2a;
+  --p-press: #2c2a2a;
+  --fam-rose-ink: #f08aab;
+  --fam-sky-ink: #7cc4ec;
+  --fam-olive-ink: #b3d27a;
+  --fam-plum-ink: #c9a0ec;
+  --fam-rose-soft: #3a1a26;
+  --fam-sky-soft: #10293a;
+  --fam-olive-soft: #222c12;
+  --fam-plum-soft: #2c1a3a;
+}
+
+@media (min-width: 1024px) {
+  .nmp {
+    --r-card: 0px;
+    --r-ctl: 0px;
+    --r-seg: 0px;
+    --r-chip: 0px;
+    --r-badge: 0px;
+    --p-ground: var(--background);
+  }
+}
+
+/* The NM primitives are square by design; on the phone they take the app's
+   corners and a 44px touch target. */
+@media (max-width: 1023.98px) {
+  .nmp [data-slot="nm-button"],
+  .nmp [data-slot="nm-input"],
+  .nmp [data-slot="nm-textarea"] {
+    border-radius: var(--r-ctl);
+  }
+  .nmp [data-slot="nm-button"] {
+    min-height: 44px;
+  }
+}
+
+.nmp ::selection {
+  background: var(--primary-soft);
+  color: var(--foreground);
+}
+.nmp :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.nmp * {
+  -webkit-tap-highlight-color: transparent;
+}
+.nmp .nmp-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Native motion through React <ViewTransition> (next.config viewTransition):
+   forward pushes the new screen in from the right, back returns it; the
+   folder becomes the person's header (share="morph"). Nothing else moves. */
+::view-transition-old(.nav-forward) {
+  --nmp-slide: -24%;
+  animation: 300ms cubic-bezier(0.22, 1, 0.36, 1) both nmp-slide-out;
+}
+::view-transition-new(.nav-forward) {
+  --nmp-slide: 100%;
+  animation: 340ms cubic-bezier(0.22, 1, 0.36, 1) both nmp-slide-in;
+}
+::view-transition-old(.nav-back) {
+  --nmp-slide: 100%;
+  animation: 300ms cubic-bezier(0.22, 1, 0.36, 1) both nmp-slide-out;
+}
+::view-transition-new(.nav-back) {
+  --nmp-slide: -24%;
+  animation: 340ms cubic-bezier(0.22, 1, 0.36, 1) both nmp-slide-in;
+}
+::view-transition-group(.morph) {
+  animation-duration: 380ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* The tab bar is the spatial anchor: it never slides. */
+::view-transition-group(nmp-tabbar),
+::view-transition-group(nmp-sidebar) {
+  animation: none;
+  z-index: 100;
+}
+::view-transition-old(nmp-tabbar),
+::view-transition-old(nmp-sidebar) {
+  display: none;
+}
+::view-transition-new(nmp-tabbar),
+::view-transition-new(nmp-sidebar) {
+  animation: none;
+}
+
+@keyframes nmp-slide-in {
+  from {
+    translate: var(--nmp-slide) 0;
+  }
+}
+@keyframes nmp-slide-out {
+  to {
+    translate: var(--nmp-slide) 0;
+    opacity: 0.6;
+  }
+}
+
+/* Desktop is the cabinet app: no slides there, a quiet fade at most. */
+@media (min-width: 1024px) {
+  ::view-transition-old(.nav-forward),
+  ::view-transition-old(.nav-back) {
+    animation: 120ms ease-in both nmp-fade reverse;
+  }
+  ::view-transition-new(.nav-forward),
+  ::view-transition-new(.nav-back) {
+    animation: 160ms ease-out both nmp-fade;
+  }
+}
+@keyframes nmp-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

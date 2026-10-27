@@ -1,7 +1,7 @@
 ---
 title: Portalul pacientului
 description: Ce vede și ce poate face pacientul în dosarul lui online.
-routes: ["/portal", "/portal/declaratii"]
+routes: ["/portal", "/portal/persoana", "/portal/programari", "/portal/profil", "/portal/declaratii"]
 ---
 
 Aflați ce găsește pacientul în portal, ca să-l puteți îndruma când întreabă.
@@ -24,19 +24,34 @@ Portalul este pentru pacienți. Echipa cabinetului nu îl folosește direct.
 
 Dacă nu se găsește nicio fișă, pacientul vede un mesaj care îi cere să contacteze cabinetul. Corectați emailul sau telefonul din fișa pacientului.
 
-## Mai multe fișe în același cont
+## Cum arată portalul
 
-Un cont poate avea mai multe fișe, de exemplu fișele aceluiași pacient la mai multe cabinete NeuralMed. Atunci, sus pe pagina principală apare **Familia mea**: lista persoanelor din cont, fiecare cu cabinetele ei. Pacientul apasă pe o persoană și se deschide fișa ei.
+Pe telefon și pe tabletă, portalul arată ca o aplicație: jos sunt trei butoane, **Acasă**, **Programări** și **Profil**. Pe calculator, aceleași trei apar în bara din stânga.
+
+### Acasă: Familia mea
+
+Fiecare persoană din cont are un dosar în culoarea ei: pacientul („eu”) și, dacă e cazul, alte fișe ale lui de la alte cabinete NeuralMed. În dosar apar următoarea programare și cabinetele persoanei. Pacientul apasă pe dosar și se deschide ecranul persoanei.
 
 Fiecare cabinet vede doar fișa de la el. Un cabinet nu află că pacientul merge și la alt cabinet.
 
-## Dosarul meu
+### Ecranul persoanei
 
-Pagina principală are trei părți:
+Are două părți:
 
-- **Vizitele dumneavoastră** — data, medicul, cabinetul și un rezumat pe înțelesul pacientului. Apar doar vizitele cu nota confirmată de medic. Până atunci scrie „Rezumatul vizitei nu este încă disponibil.”
-- **Rețete** — rețetele emise, fiecare cu link **Descarcă PDF**.
-- **Consimțăminte** — fiecare consimțământ, cu „Activ din …” sau „Revocat …”.
+- **Programări**: programările persoanei, cu **Viitoare** și **Trecute**.
+- **Fișa**:
+  - **Vizite**: data, medicul, cabinetul și un rezumat pe înțelesul pacientului. Apar doar vizitele cu nota confirmată de medic. Până atunci scrie „Rezumatul vizitei nu este încă disponibil.”
+  - **Rețete**: rețetele emise, fiecare cu **PDF** de descărcat.
+  - **Consimțăminte**: fiecare consimțământ, activ sau revocat, cu data.
+  - **Declarațiile mele**: ce i-a spus pacientul medicului (doar pe fișa lui).
+
+### Programări
+
+Toate programările familiei, de la toate cabinetele. Pacientul alege o persoană sau **Toți**, apoi **Viitoare** sau **Trecute**. Fiecare programare arată ziua, ora, tipul vizitei, cabinetul, medicul și starea: **Programată**, **Confirmată**, **Încheiată**, **Ratată** sau **Anulată**.
+
+### Profil
+
+Contul cu care e conectat pacientul, persoanele și cabinetele lui, **Declarațiile mele**, **Aspect** (**Ca telefonul**, **Luminos** sau **Întunecat**) și **Ieșire din cont**.
 
 ## Declarațiile mele
 
@@ -54,7 +69,7 @@ Pacientul alege cabinetul și apasă **Trimite declarația**. Fiecare declarați
 
 ## Ce nu face portalul
 
-- Pacientul nu își poate face programări din portal. Se programează la telefon sau la recepție.
+- Pacientul își vede programările, dar nu le poate face, confirma, muta sau anula din portal. Pentru asta sună cabinetul sau vine la recepție.
 - Pacientul nu vede notele brute ale consultației, doar rezumatul.
 
 ## Probleme frecvente
