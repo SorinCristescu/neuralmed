@@ -11,6 +11,7 @@ import { listInvoices } from "@/features/billing/server/invoiceViews";
 import { listPatientLabResultsForContext } from "@/features/lab/server/results";
 import { FOLLOWUP_IN_PORTAL_RO } from "@/features/portal/comesInPortal";
 import { patientNameFilter } from "@/features/patients/server/identity";
+import { bookedWithMe, treatedByMe } from "@/features/patients/server/own-patients";
 import { listSlots } from "@/features/schedule/server/slots";
 import { getReviewQueueForContext } from "@/features/scribe/server/queue";
 import { ageYears } from "@/lib/age";
@@ -168,42 +169,10 @@ export async function getSchedule(
 
 // --- patient resolution + summary/history ---------------------------------
 
-// "My patient" — the ONE rule every assistant tool uses (lookups,
-// navigation, proposals): a patient with a consultation under this physician,
-// or with an appointment with them, upcoming or from the last 12 months,
-// whatever its status. A first-visit patient on today's list is the doctor's
-// patient before any consultation exists. A colleague's patient is neither.
-// Clinical data stays bound to the doctor's own consultations
-// (clinicalContext.ts); this rule only decides who the assistant can find.
-const BOOKING_LOOKBACK_MS = 365 * DAY_MS;
-
-/** Of `patientIds`, the ones booked with me (in the window), with my next appointment. */
-async function bookedWithMe(
-  ctx: PracticeContext,
-  patientIds: string[],
-): Promise<Map<string, Date | null>> {
-  if (patientIds.length === 0) return new Map();
-  const now = Date.now();
-  const rows = await db1
-    .select({ ref: appointments.patientRef, startsAt: appointments.startsAt, status: appointments.status })
-    .from(appointments)
-    .where(
-      and(
-        eq(appointments.practiceId, ctx.practiceId),
-        eq(appointments.physicianId, ctx.memberId),
-        inArray(appointments.patientRef, patientIds),
-        gte(appointments.startsAt, new Date(now - BOOKING_LOOKBACK_MS)),
-      ),
-    );
-  const next = new Map<string, Date | null>();
-  for (const r of rows) {
-    const at = new Date(r.startsAt);
-    const upcoming = at.getTime() >= now && (r.status === "booked" || r.status === "confirmed");
-    const prev = next.get(r.ref) ?? null;
-    next.set(r.ref, upcoming && (!prev || at < prev) ? at : prev);
-  }
-  return next;
-}
+// "My patient": the one rule (own-patients.ts), shared with the patient
+// list's «Pacienții mei». Clinical data stays bound to the doctor's own
+// consultations (clinicalContext.ts); this rule only decides who the
+// assistant can find.
 
 export type OwnPatientCandidate = {
   id: string;
@@ -316,7 +285,7 @@ export async function ownPatient(
     async (tx) =>
       (await tx.execute(sql`
         select p.full_name,
-          exists (select 1 from tier2.visits v where v.patient_id = p.id and v.physician_id = ${ctx.memberId}) as treated
+          ${treatedByMe(ctx, sql`p.id`)} as treated
         from tier2.patients p
         where p.id = ${patientId}
         limit 1

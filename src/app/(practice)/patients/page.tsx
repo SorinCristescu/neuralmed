@@ -11,12 +11,17 @@ export const metadata = { title: "Pacienți" };
 export default async function PatientsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; page?: string; dup?: string; email?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; dup?: string; email?: string; mei?: string }>;
 }) {
-  const [{ q, page, dup, email }, ctx] = await Promise.all([searchParams, getPracticeContext()]);
+  const [{ q, page, dup, email, mei }, ctx] = await Promise.all([searchParams, getPracticeContext()]);
   // «Posibile duplicate» (spec #1, D14): only the patients with an open flag.
   // «Lipsește emailul» (#75): those with no email and no «Fără email» mark.
   const filter: PatientsFilter = dup === "1" ? "duplicates" : email === "lipsa" ? "missing-email" : "all";
+  // «Pacienții mei» (#130): a Medic narrows the list to their own patients, on
+  // top of the search and the filter above. Recepția and Asistenții work with
+  // the whole cabinet, so they have no such button.
+  const physician = ctx.clinicalRole === "physician";
+  const mine = physician && mei === "1";
 
   // A page number outside 1..∞ (hand-edited URL) falls back to the first page
   // rather than erroring — the list is a browse surface, not a form.
@@ -26,6 +31,7 @@ export default async function PatientsPage({
     page: pageNumber,
     duplicates: filter === "duplicates",
     missingEmail: filter === "missing-email",
+    mine,
   });
   // A member not yet given a role has no patient register (spec #1, D18).
   if (!result.ok && result.error.code === "FORBIDDEN") {
@@ -51,6 +57,8 @@ export default async function PatientsPage({
           patients={result.data.patients}
           q={q ?? ""}
           filter={filter}
+          mine={mine}
+          showMine={physician}
           showMergeLog={canClinical(ctx) || canManage(ctx)}
           page={result.data.page}
           pageSize={result.data.pageSize}
