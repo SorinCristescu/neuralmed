@@ -91,15 +91,52 @@ export async function deleteSubscription(endpoint: string): Promise<void> {
 }
 
 // Content-minimal payload — no patient identity, no clinical signal.
-export type PushPayload = { title: string; body: string; url: string };
+export type PushPayload = { title: string; body: string; url: string; tag?: string };
 
-type PushSender = (
+export type PushSender = (
   sub: { endpoint: string; keys: { p256dh: string; auth: string } },
   payload: string,
 ) => Promise<{ statusCode?: number }>;
 
-const defaultSender: PushSender = (sub, payload) =>
+export const defaultSender: PushSender = (sub, payload) =>
   webpush.sendNotification(sub, payload) as Promise<{ statusCode?: number }>;
+
+/**
+ * Whether a send may go out at all: the demo sends nothing to a real device,
+ * and the real transport needs the VAPID keys. An injected sender (tests)
+ * needs neither.
+ */
+export function canSend(sender: PushSender): boolean {
+  if (sender !== defaultSender) return true;
+  return !isDemo() && ensureConfigured();
+}
+
+/**
+ * Send one payload to these devices. Returns how many took it and the
+ * endpoints that are gone (404/410), for the caller to prune from its own
+ * table. Other errors (transient) are swallowed: push is best-effort.
+ */
+export async function deliverPush(
+  subs: { endpoint: string; p256dh: string; auth: string }[],
+  payload: PushPayload,
+  sender: PushSender,
+): Promise<{ sent: number; dead: string[] }> {
+  const body = JSON.stringify(payload);
+  let sent = 0;
+  const dead: string[] = [];
+  await Promise.all(
+    subs.map(async (s) => {
+      try {
+        await sender({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body);
+        sent++;
+      } catch (err) {
+        const status = (err as { statusCode?: number })?.statusCode;
+        if (status === 404 || status === 410) dead.push(s.endpoint);
+      }
+    }),
+  );
+  return { sent, dead };
+}
 
 // Send a content-minimal push to every device of the given members. Dead
 // endpoints (404/410) are pruned. Best-effort: a push failure never blocks
@@ -110,11 +147,9 @@ export async function sendPushToMembers(
   sender: PushSender = defaultSender,
 ): Promise<{ sent: number }> {
   if (memberIds.length === 0) return { sent: 0 };
-  // Demo deployment: no push to anyone's device (docs/plans/cabinet-demo.md).
-  if (isDemo() && sender === defaultSender) return { sent: 0 };
-  // VAPID config gates only the REAL transport; an injected sender (tests)
-  // needs no keys. Absent keys → the default path is a silent no-op.
-  if (sender === defaultSender && !ensureConfigured()) return { sent: 0 };
+  // Demo deployment: no push to anyone's device (docs/plans/cabinet-demo.md);
+  // absent VAPID keys → the real path is a silent no-op.
+  if (!canSend(sender)) return { sent: 0 };
 
   const subs = await db1
     .select({
@@ -125,24 +160,7 @@ export async function sendPushToMembers(
     .from(pushSubscriptions)
     .where(inArray(pushSubscriptions.memberId, memberIds));
 
-  const body = JSON.stringify(payload);
-  let sent = 0;
-  const dead: string[] = [];
-  await Promise.all(
-    subs.map(async (s) => {
-      try {
-        await sender(
-          { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-          body,
-        );
-        sent++;
-      } catch (err) {
-        const status = (err as { statusCode?: number })?.statusCode;
-        if (status === 404 || status === 410) dead.push(s.endpoint);
-        // Other errors (transient) are swallowed — best-effort.
-      }
-    }),
-  );
+  const { sent, dead } = await deliverPush(subs, payload, sender);
   if (dead.length > 0) {
     await db1
       .delete(pushSubscriptions)

@@ -365,6 +365,28 @@ export const platformPushSubscriptions = tier1.table(
   (t) => [index("platform_push_user_idx").on(t.clerkUserId)],
 );
 
+// The Cont de pacient's devices and preferences (0124, #89), keyed on the
+// Clerk user like the platform staff's.
+export const patientPushSubscriptions = tier1.table(
+  "patient_push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clerkUserId: text("clerk_user_id").notNull(),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("patient_push_user_idx").on(t.clerkUserId)],
+);
+
+export const patientNotificationPrefs = tier1.table("patient_notification_prefs", {
+  clerkUserId: text("clerk_user_id").primaryKey(),
+  push: boolean("push").notNull().default(true),
+  recall: boolean("recall").notNull().default(true),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 // 0090: demo requests from the /contact form (Campanii + Baze de date →
 // Cereri demo). Replaced demo_bookings (0045, dropped in 0091); the
 // preferred days are real dates (yyyy-mm-dd), at most 5.

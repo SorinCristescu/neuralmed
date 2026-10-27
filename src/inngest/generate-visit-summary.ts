@@ -12,7 +12,9 @@ import { parseFormSchema, type FormField } from "@/features/forms/schema";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
-import { formTemplateVersions, formTemplates } from "@/lib/db/tier1/schema";
+import { formTemplateVersions, formTemplates, practices } from "@/lib/db/tier1/schema";
+import type { PushSender } from "@/features/notifications/server/push";
+import { notifyPatient } from "@/features/portal/server/push";
 
 import { inngest } from "./client";
 
@@ -88,7 +90,7 @@ export type SummaryResult =
 
 export async function generateAndStoreSummary(
   params: { visitId: string; practiceId: string; physicianId: string },
-  deps: { runClaudeFn?: typeof runClaude } = {},
+  deps: { runClaudeFn?: typeof runClaude; push?: PushSender } = {},
 ): Promise<SummaryResult> {
   const runClaudeFn = deps.runClaudeFn ?? runClaude;
   const { visitId, practiceId } = params;
@@ -187,6 +189,23 @@ export async function generateAndStoreSummary(
                 ${note.physician_id}, ${note.patient_id}, ${summary})
         on conflict (visit_id) do nothing
       `),
+  );
+
+  // The visit is now readable in the portal (#89): a push to the accounts
+  // that see the Pacient. Content-minimal: the cabinet, never the visit.
+  const [practice] = await db1.select({ name: practices.name }).from(practices).where(eq(practices.id, practiceId));
+  await notifyPatient(
+    {
+      practiceId,
+      patientId: note.patient_id,
+      payload: {
+        title: "Document nou",
+        body: `${practice?.name ?? "Cabinetul"}: aveți un document nou în portal.`,
+        url: `/portal/persoana/${note.patient_id}?parte=fisa`,
+        tag: `vizita-${visitId}`,
+      },
+    },
+    deps.push,
   );
 
   return { ok: true };

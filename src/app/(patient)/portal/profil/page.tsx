@@ -5,7 +5,9 @@ import { Avatar, colorOf, List, relationLabel, Row, Section } from "@/components
 import { ProfileForm } from "@/components/features/portal/shell/ProfileForm";
 import { ThemeChoice } from "@/components/features/portal/shell/PortalTheme";
 import { SignOut } from "@/components/features/portal/shell/SignOut";
+import { PortalNotifications } from "@/components/features/portal/shell/PortalNotifications";
 import { getMyProfile, getPortalFamily } from "@/features/portal/server/actions";
+import { getMyNotificationPrefs } from "@/features/portal/server/push-actions";
 
 export const metadata = { title: "Profil" };
 
@@ -14,7 +16,7 @@ export const metadata = { title: "Profil" };
 // a Propunere de modificare; a change is sent to them again.
 
 export default async function PortalProfile() {
-  const [user, family, profile] = await Promise.all([currentUser(), getPortalFamily(), getMyProfile()]);
+  const [user, family, profile, prefs] = await Promise.all([currentUser(), getPortalFamily(), getMyProfile(), getMyNotificationPrefs()]);
   const email = user?.emailAddresses.find((e) => e.id === user.primaryEmailAddressId)?.emailAddress ?? null;
   const self = family.find((p) => p.relation === "self");
   const cabinets = [...new Map(family.flatMap((p) => p.practices).map((c) => [c.id, c])).values()];
@@ -64,6 +66,12 @@ export default async function PortalProfile() {
           <List>
             <Row title="Declarațiile mele" subtitle="Alergii, medicație și suplimente spuse medicului" href="/portal/declaratii" />
           </List>
+        </Section>
+      )}
+
+      {prefs && (
+        <Section title="Notificări">
+          <PortalNotifications prefs={prefs} />
         </Section>
       )}
 
