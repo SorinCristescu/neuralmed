@@ -2,13 +2,14 @@ import { actionRow, brandedEmail, C, escapeHtml, introRow, noteRow } from "@/lib
 import { practiceSignatureRow } from "@/features/schedule/confirmation-email";
 
 // Something new in the Fișa (ticket #91): a document the cabinet issued
-// (scrisoare, trimitere, adeverință) or lab results a Medic confirmed. The
+// (scrisoare, trimitere, adeverință), lab results a Medic confirmed, or a
+// Notă de la medic (#92). The
 // e-mail says only that and leads into the portal: no Date clinice, not even
 // the document's title or the test's name. It cannot be turned off (spec #66):
 // documents and Programări always reach the patient. It speaks for the
 // cabinet; every value a person typed is escaped.
 
-export type RecordNewsKind = "document" | "lab";
+export type RecordNewsKind = "document" | "lab" | "note";
 export type RecordNewsEmail = { subject: string; preheader: string; text: string; html: string };
 
 const COPY: Record<
@@ -30,6 +31,15 @@ const COPY: Record<
     what: "rezultate noi de analize, confirmate de medic",
     find: "Le găsiți",
     action: "Vedeți rezultatele",
+  },
+  // A Notă de la medic (#92): it may hold Date clinice, so not a word of it here.
+  note: {
+    eyebrow: "Notă de la medic",
+    title: "Aveți o notă de la medic",
+    subject: (p) => `${p}: o notă nouă de la medic`,
+    what: "o notă de la medic",
+    find: "O găsiți",
+    action: "Citiți nota",
   },
 };
 

@@ -364,14 +364,15 @@ export const WRITE_TOOLS: Anthropic.Tool[] = [
   {
     name: "proposeFollowupMessage",
     description:
-      "Când medicul cere să trimiți un mesaj unui pacient. Nu trimite și nu propune nimic: mesajele către pacienți vin în portal. Spune-i medicului exact motivul întors.",
+      "Când medicul cere să trimiți un mesaj sau o notă unui pacient: propune o Notă de la medic, care apare în Fișa pacientului din portal. Nu trimite nimic: medicul citește textul pe card și confirmă. Scrie textul în română, adresat pacientului, cu «dumneavoastră». Dacă primești un motiv în loc de propunere, spune-i medicului exact motivul.",
     input_schema: {
       type: "object",
       properties: {
         patientName: { type: "string" },
-        message: { type: "string", description: "Textul mesajului, în română." },
+        patientId: { type: "string", description: "Id-ul pacientului, când medicul a ales dintre mai mulți." },
+        message: { type: "string", description: "Textul notei, în română, exact cum îl va citi pacientul." },
       },
-      required: ["patientName", "message"],
+      required: ["message"],
     },
   },
 ];

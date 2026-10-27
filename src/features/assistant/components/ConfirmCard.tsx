@@ -15,6 +15,7 @@ const KIND_LABEL: Record<Proposal["kind"], string> = {
   booking: "Programare propusă",
   reschedule: "Reprogramare propusă",
   cancellation: "Anulare propusă",
+  physician_note: "Notă de la medic propusă",
 };
 
 export function ConfirmCard({ proposal }: { proposal: Proposal }) {
@@ -47,6 +48,12 @@ export function ConfirmCard({ proposal }: { proposal: Proposal }) {
         {KIND_LABEL[proposal.kind]} — necesită confirmarea dumneavoastră
       </span>
       <p className="text-sm">{proposal.summary}</p>
+      {proposal.kind === "physician_note" && (
+        <>
+          <p className="whitespace-pre-wrap break-words border border-border-muted bg-card p-3 text-sm leading-relaxed">{proposal.body}</p>
+          <p className="text-xs text-muted-foreground">Pacientul o va vedea în portal. O notă trimisă nu se mai poate modifica.</p>
+        </>
+      )}
       {state === "done" ? (
         <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-success">
           Confirmat ✓
