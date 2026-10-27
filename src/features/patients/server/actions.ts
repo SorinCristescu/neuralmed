@@ -19,6 +19,7 @@ import { phoneSearchPrefixes } from "@/lib/phone";
 import { newPatientSchema, personFrom, type NewPatientInput } from "@/features/patients/newPatientSchema";
 import { registerPatient, type MatchedBy, type PatientCandidate } from "@/features/patients/server/identity";
 import { readConsentSigner } from "@/features/patients/server/messageSubject";
+import { ownPatientPredicate } from "@/features/patients/server/own-patients";
 
 // Patients server actions (TASK-032, PRD § API + FR-007). All tier2 access
 // goes through the audited session helper — RLS scopes rows to the
@@ -83,6 +84,8 @@ const listSchema = z.object({
   duplicates: z.boolean().optional(),
   /** «Lipsește emailul» (#75): no email, and not marked «Fără email». */
   missingEmail: z.boolean().optional(),
+  /** «Pacienții mei» (#130): a Medic's own patients (own-patients.ts). Ignored for anyone else. */
+  mine: z.boolean().optional(),
 });
 
 export type PatientRow = {
@@ -111,6 +114,11 @@ export async function listPatients(params: z.infer<typeof listSchema> = {}) {
   const pageSize = parsed.data.pageSize ?? PATIENTS_PAGE_SIZE;
   const page = parsed.data.page ?? 1;
   const offset = (page - 1) * pageSize;
+  // Read before the tier2 transaction: half the rule lives in tier1.
+  const mine =
+    parsed.data.mine && ctx.clinicalRole === "physician"
+      ? await ownPatientPredicate(ctx, sql`tier2.patients.id`)
+      : null;
 
   const result = await runWithAuditedPracticeContext(
     ctx,
@@ -147,7 +155,8 @@ export async function listPatients(params: z.infer<typeof listSchema> = {}) {
       const missingEmail = sql`nullif(btrim(email), '') is null and no_email_reason is null`;
       const filter = sql`${textFilter}
         ${parsed.data.duplicates ? sql`and ${flagged}` : sql``}
-        ${parsed.data.missingEmail ? sql`and ${missingEmail}` : sql``}`;
+        ${parsed.data.missingEmail ? sql`and ${missingEmail}` : sql``}
+        ${mine ? sql`and ${mine}` : sql``}`;
       // Count and page in the same transaction so the footer's total can
       // never disagree with the rows shown beside it.
       const totals = (await tx.execute(sql`

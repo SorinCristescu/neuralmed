@@ -1,6 +1,6 @@
 ---
 title: Căutarea și adăugarea unui pacient
-description: Cum găsiți un pacient în listă, cum înregistrați un pacient nou și cum completați emailurile care lipsesc.
+description: Cum găsiți un pacient în listă, cum vedeți doar pacienții dumneavoastră, cum înregistrați un pacient nou și cum completați emailurile care lipsesc.
 routes: ["/patients"]
 ---
 
@@ -29,6 +29,20 @@ Aflați cum găsiți rapid un pacient și cum îl înregistrați dacă nu exist�
   <Marcaj tinta="primul-pacient" nr={3} eticheta="Apăsați pe un rând ca să deschideți fișa." />
   <Sageata tinta="buton-pacient-nou" eticheta="Înregistrați un pacient nou" pozitie="jos" />
 </Ecran>
+
+## Doar pacienții dumneavoastră
+
+<Rol>Medic</Rol>
+
+Lista arată implicit toți pacienții cabinetului. Ca să vedeți doar pacienții dumneavoastră, apăsați <Buton secundar>Pacienții mei</Buton>, lângă câmpul de căutare.
+
+<Pasi ecran="patients">
+  <Pas titlu="Restrângeți lista" tinta="filtru-pacientii-mei">
+    Apăsați <Buton secundar>Pacienții mei</Buton>. Rămân pacienții pe care i-ați consultat și cei care au o programare la dumneavoastră în ultimele 12 luni sau în viitor, chiar dacă nu i-ați văzut încă. Apăsați din nou ca să vedeți toți pacienții cabinetului.
+  </Pas>
+</Pasi>
+
+Filtrul se combină cu căutarea și cu <Buton secundar>Posibile duplicate</Buton> sau <Buton secundar>Lipsește emailul</Buton>. Sunt aceiași pacienți pe care îi găsește și asistentul când îl întrebați despre pacienții dumneavoastră. Recepția și asistenții nu au butonul: ei lucrează cu toți pacienții cabinetului.
 
 Lista arată câte 25 de pacienți pe pagină. Folosiți <Buton secundar>Înainte</Buton> și <Buton secundar>Înapoi</Buton> ca să treceți la pagina următoare sau la cea anterioară.
 
@@ -85,6 +99,9 @@ Un pacient marcat „Fără email” are semnul pe fișă și în coloana **Emai
 <Intrebari>
   <Intrebare intrebare="Nu găsesc un pacient pe care îl știu.">
     Verificați ortografia sau căutați după telefon ori CNP. Lista arată doar pacienții legați de cabinetul în care lucrați acum. Dacă lucrați în mai multe cabinete, verificați cabinetul selectat.
+  </Intrebare>
+  <Intrebare intrebare="Un pacient de-al meu nu apare la Pacienții mei.">
+    Apar doar pacienții consultați de dumneavoastră și cei cu o programare la dumneavoastră în ultimele 12 luni sau în viitor. Un pacient văzut de un coleg, sau programat la dumneavoastră acum mai mult de un an și neconsultat, nu apare. Apăsați din nou <Buton secundar>Pacienții mei</Buton> și căutați-l în lista cabinetului.
   </Intrebare>
   <Intrebare intrebare="De ce nu văd Fișa medicală, Analizele sau Istoricul vizitelor?">
     Recepția și administratorul fără rol clinic văd doar **Date de identitate**, **Programări** și starea formularelor. Datele clinice sunt vizibile doar pentru medici și asistenți.

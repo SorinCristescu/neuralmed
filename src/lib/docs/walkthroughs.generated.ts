@@ -105,6 +105,16 @@ export const WALKTHROUGHS: Record<string, { title: string; walkthroughs: Walkthr
         "screen": "patients",
         "steps": [
           {
+            "title": "Restrângeți lista",
+            "text": "Restrângeți lista. Apăsați Pacienții mei. Rămân pacienții pe care i-ați consultat și cei care au o programare la dumneavoastră în ultimele 12 luni sau în viitor, chiar dacă nu i-ați văzut încă. Apăsați din nou ca să vedeți toți pacienții cabinetului.",
+            "target": "filtru-pacientii-mei"
+          }
+        ]
+      },
+      {
+        "screen": "patients",
+        "steps": [
+          {
             "title": "Deschideți formularul",
             "text": "Deschideți formularul. În lista de pacienți, apăsați Pacient nou.",
             "target": "buton-pacient-nou"
