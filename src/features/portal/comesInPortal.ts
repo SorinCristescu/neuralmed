@@ -6,7 +6,9 @@
 
 export const FOLLOWUP_IN_PORTAL_RO = "Follow-up-ul vine în portal.";
 export const SUMMARY_IN_PORTAL_RO = "Rezumatul consultației pentru pacient vine în portal.";
+// The portal has the lab results now (#91): only the confirmed values reach
+// it, and the patient is told by e-mail, without any value.
 export const LAB_NOTICE_IN_PORTAL_RO =
-  "Anunțul către pacient vine în portal. Până atunci, rezultatele rămân doar la medic.";
+  "Doar valorile confirmate ajung în portalul pacientului. Pacientul este anunțat pe email, fără valori.";
 export const PATIENT_MESSAGE_IN_PORTAL_RO =
   "Mesajele către pacienți vin în portal. Până atunci, Recepția îl poate suna pe pacient.";
