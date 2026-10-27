@@ -1,6 +1,9 @@
 import { and, eq } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 
+import type { PatientEmailSender } from "@/features/notifications/server/patient-email";
+import { patientAccountsEnabled } from "@/features/portal/patient-accounts";
+import { sendRecallEmails } from "@/features/recall/server/recall";
 import { createSystemTask } from "@/features/tasks/server/tasks";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
@@ -10,10 +13,15 @@ import { members, practices } from "@/lib/db/tier1/schema";
 import { inngest } from "./client";
 
 // Inactive-patient recall (TASK-090, FR data-model note + reports §2.1).
-// Weekly job: for each treating physician, patients whose LAST visit is
-// older than the practice's recall window become open `patient_recall`
-// tasks — the human decides whether/how to reach out (no automatic patient
-// messaging: recall outreach is a judgment call, not a cron's).
+// Weekly job, for each treating physician, over the patients whose LAST
+// visit is older than the practice's recall window:
+//
+//   · with the patient portal on (PATIENT_ACCOUNTS_ENABLED=1, ticket #94):
+//     the e-mail «E timpul pentru control», only with a contact consent and
+//     until the patient unsubscribes (features/recall/server/recall.ts). It
+//     replaces the task below;
+//   · until then: open `patient_recall` tasks — the human decides whether and
+//     how to reach out.
 //
 // Cadence source: practices.settings.recallMonths (default 6, clamp 1–36) —
 // same window the assistant's getRecallList and the recall report use.
@@ -74,8 +82,9 @@ async function duePatients(
 }
 
 export async function runPatientRecall(
-  opts: { practiceIds?: string[] } = {},
-): Promise<{ created: number }> {
+  opts: { practiceIds?: string[]; emails?: boolean; email?: PatientEmailSender } = {},
+): Promise<{ created: number; emailed: number }> {
+  const byEmail = opts.emails ?? patientAccountsEnabled();
   const practiceRows = await db1
     .select({ id: practices.id, settings: practices.settings })
     .from(practices);
@@ -84,6 +93,7 @@ export async function runPatientRecall(
     : practiceRows;
 
   let created = 0;
+  let emailed = 0;
   for (const practice of targets) {
     const months = recallMonthsFrom(practice.settings);
     const physicians = await db1
@@ -93,6 +103,14 @@ export async function runPatientRecall(
 
     for (const physician of physicians) {
       const ctx = physicianContext(practice.id, physician.id);
+      if (byEmail) {
+        try {
+          emailed += (await sendRecallEmails(ctx, months, { email: opts.email, bookInPortal: true })).emailed;
+        } catch (err) {
+          console.error(`[recall] e-mails failed for physician ${physician.id}:`, err instanceof Error ? err.message : err);
+        }
+        continue;
+      }
       try {
         const due = await duePatients(ctx, months);
         for (const patient of due) {
@@ -117,7 +135,7 @@ export async function runPatientRecall(
       }
     }
   }
-  return { created };
+  return { created, emailed };
 }
 
 export const recallInactivePatients = inngest.createFunction(
