@@ -6,22 +6,17 @@ import * as React from "react";
 
 import { NMButton, nmButtonVariants } from "@/components/nm/button";
 import type { KeyActionResult } from "@/features/schedule/server/action-link";
+import type { MoveDay } from "@/features/schedule/move-days";
 import { cn } from "@/lib/utils";
 
-import { moveFromLink } from "../actions";
-
-export type MoveDay = {
-  /** The Cabinet's calendar day, yyyy-MM-dd. */
-  id: string;
-  /** «lun., 26 oct.», on the day chip. */
-  label: string;
-  /** «luni, 26 octombrie», in the question. */
-  longLabel: string;
-  times: { startsAt: string; label: string }[];
-};
+// «Mut»: pick a day, then an hour; «Da, mut» is the only press that moves.
+// Shared by the e-mail's page (#72) and the patient portal (#86), each with
+// its own server action bound to the Programare.
 
 type Props = {
-  appointmentKey: string;
+  onMove: (startsAt: string) => Promise<KeyActionResult>;
+  /** Said when the Programare is not found (an old link, or not the account's). */
+  invalidLine?: string;
   days: MoveDay[];
   backHref: string;
   /** Said when the move fails, e.g. "Sunați la cabinet, la …". */
@@ -35,8 +30,7 @@ const FAILED: Record<Exclude<KeyActionResult, { ok: true }>["reason"], string> =
   unavailable: "Ora aleasă tocmai a fost ocupată. Alegeți altă oră.",
 };
 
-// Pick a day, then an hour; «Da, mut» is the only press that moves.
-export function MoveSlotPicker({ appointmentKey, days, backHref, callLine }: Props) {
+export function MoveSlotPicker({ onMove, invalidLine, days, backHref, callLine }: Props) {
   const router = useRouter();
   const [dayId, setDayId] = React.useState(days[0]?.id);
   const [picked, setPicked] = React.useState<string | null>(null);
@@ -50,12 +44,13 @@ export function MoveSlotPicker({ appointmentKey, days, backHref, callLine }: Pro
     setBusy(true);
     setError(null);
     try {
-      const res = await moveFromLink(appointmentKey, picked);
+      const res = await onMove(picked);
       if (res.ok) {
         router.push(`${backHref}?mutata=1`);
         return;
       }
-      setError(res.reason === "unavailable" ? FAILED.unavailable : `${FAILED[res.reason]} ${callLine}`);
+      const why = res.reason === "invalid" && invalidLine ? invalidLine : FAILED[res.reason];
+      setError(res.reason === "unavailable" ? FAILED.unavailable : `${why} ${callLine}`);
       setPicked(null);
       router.refresh();
     } catch {

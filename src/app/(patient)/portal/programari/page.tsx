@@ -4,8 +4,9 @@ import { getPortalAppointments, getPortalFamily } from "@/features/portal/server
 
 export const metadata = { title: "Programări" };
 
-// Every Programare of the family, at every cabinet (#142), read-only:
-// confirming, moving, cancelling and booking come with #86 and #87.
+// Every Programare of the family, at every cabinet (#142). Each opens its
+// page, with «Confirm prezența», «Mut» and «Anulez» (#86); booking a new one
+// comes with #87.
 
 export default async function PortalAppointments({ searchParams }: { searchParams: Promise<{ persoana?: string; cand?: string }> }) {
   const { persoana, cand } = await searchParams;

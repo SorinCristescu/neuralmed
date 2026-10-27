@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import { selfServiceHours } from "@/features/reception/selfService";
 import { hashAppointmentKey } from "@/features/schedule/server/action-key";
@@ -35,6 +35,10 @@ import { appointmentActionKeys, appointments, members, practices, visitTypes } f
 //     (listSlots), and moves only to one of them.
 // The writes go through the Programare's own funnel functions, so whatever
 // they do (revoking the forms, the e-mails) happens here too.
+//
+// The patient portal (ticket #86) offers the same three buttons on the
+// account's own Programări: the rules below take the Programare found, by
+// its key here, by the account's Pacienți there (portal/server/appointments).
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -62,8 +66,11 @@ export type AppointmentPage =
 /** The Programare a key opens. Reads only. */
 export async function openAppointmentByKey(key: string, now: Date = new Date()): Promise<AppointmentPage> {
   const found = await findByKey(key);
-  if (!found) return { found: false };
-  const { appt } = found;
+  return found ? appointmentView(found.appt, now) : { found: false };
+}
+
+/** What a Programare offers now: its details and which buttons apply. */
+export function appointmentView(appt: SelfServiceAppointment, now: Date = new Date()): AppointmentPage & { found: true } {
   const cancelHours = selfServiceHours(appt.settings);
   const started = appt.startsAt.getTime() <= now.getTime();
   const state =
@@ -102,8 +109,10 @@ export type KeyActionResult =
  */
 export async function confirmAppointmentByKey(key: string, now: Date = new Date()): Promise<KeyActionResult> {
   const found = await findByKey(key);
-  if (!found) return { ok: false, reason: "invalid" };
-  const { appt } = found;
+  return found ? confirmAppointment(found.appt, now) : { ok: false, reason: "invalid" };
+}
+
+export async function confirmAppointment(appt: SelfServiceAppointment, now: Date = new Date()): Promise<KeyActionResult> {
   if (appt.status === "confirmed" && appt.startsAt.getTime() > now.getTime()) return { ok: true };
   if (appt.status !== "booked" || appt.startsAt.getTime() <= now.getTime()) return { ok: false, reason: "closed" };
   const result = await confirmAppointmentForContext(systemPracticeContext(appt.practiceId), {
@@ -121,8 +130,10 @@ export async function confirmAppointmentByKey(key: string, now: Date = new Date(
  */
 export async function cancelAppointmentByKey(key: string, now: Date = new Date()): Promise<KeyActionResult> {
   const found = await findByKey(key);
-  if (!found) return { ok: false, reason: "invalid" };
-  const { appt } = found;
+  return found ? cancelAppointment(found.appt, now) : { ok: false, reason: "invalid" };
+}
+
+export async function cancelAppointment(appt: SelfServiceAppointment, now: Date = new Date()): Promise<KeyActionResult> {
   const refused = changeRefusal(appt, now);
   if (refused) return { ok: false, reason: refused };
   const result = await cancelAppointmentForContext(systemPracticeContext(appt.practiceId), {
@@ -145,8 +156,10 @@ export type FreeSlotsResult = { ok: true; slots: FreeSlot[] } | { ok: false; rea
  */
 export async function freeSlotsByKey(key: string, now: Date = new Date()): Promise<FreeSlotsResult> {
   const found = await findByKey(key);
-  if (!found) return { ok: false, reason: "invalid" };
-  const { appt } = found;
+  return found ? freeSlots(found.appt, now) : { ok: false, reason: "invalid" };
+}
+
+export async function freeSlots(appt: SelfServiceAppointment, now: Date = new Date()): Promise<FreeSlotsResult> {
   const refused = changeRefusal(appt, now);
   if (refused) return { ok: false, reason: refused };
   const slots = await moveSlots(appt, now);
@@ -165,8 +178,15 @@ export async function moveAppointmentByKey(
   deps: BookingDeps = {},
 ): Promise<KeyActionResult> {
   const found = await findByKey(key);
-  if (!found) return { ok: false, reason: "invalid" };
-  const { appt } = found;
+  return found ? moveAppointment(found.appt, startsAt, now, deps) : { ok: false, reason: "invalid" };
+}
+
+export async function moveAppointment(
+  appt: SelfServiceAppointment,
+  startsAt: string | Date,
+  now: Date = new Date(),
+  deps: BookingDeps = {},
+): Promise<KeyActionResult> {
   const refused = changeRefusal(appt, now);
   if (refused) return { ok: false, reason: refused };
   // Only an hour the page offers: the funnel itself moves to any time.
@@ -218,28 +238,80 @@ function beforeDeadline(startsAt: Date, cancelHours: number, now: Date): boolean
   return now.getTime() <= startsAt.getTime() - cancelHours * 3_600_000;
 }
 
-async function findByKey(key: string) {
+const COLUMNS = {
+  id: appointments.id,
+  patientRef: appointments.patientRef,
+  practiceId: appointments.practiceId,
+  status: appointments.status,
+  startsAt: appointments.startsAt,
+  endsAt: appointments.endsAt,
+  physicianId: appointments.physicianId,
+  visitTypeId: appointments.visitTypeId,
+  physicianName: members.displayName,
+  visitTypeName: visitTypes.name,
+  practiceName: practices.name,
+  settings: practices.settings,
+  addressLine: practices.addressLine,
+  city: practices.city,
+  county: practices.county,
+  contactPhone: practices.contactPhone,
+};
+
+/** A Programare with what its page needs: the Cabinet, the Medic, the visit type. */
+export type SelfServiceAppointment = {
+  id: string;
+  patientRef: string;
+  practiceId: string;
+  status: string;
+  startsAt: Date;
+  endsAt: Date;
+  physicianId: string;
+  visitTypeId: string;
+  physicianName: string;
+  visitTypeName: string;
+  practiceName: string;
+  settings: unknown;
+  addressLine: string | null;
+  city: string | null;
+  county: string | null;
+  contactPhone: string | null;
+};
+
+/**
+ * The Programări by id. NO access check: the caller has already decided
+ * these are the account's own (the portal reads them by its Pacienți).
+ */
+export async function findAppointmentsById(ids: string[]): Promise<SelfServiceAppointment[]> {
+  const wanted = ids.filter((id) => UUID_RE.test(id));
+  if (wanted.length === 0) return [];
+  return (await db1
+    .select(COLUMNS)
+    .from(appointments)
+    .innerJoin(practices, eq(practices.id, appointments.practiceId))
+    .innerJoin(members, eq(members.id, appointments.physicianId))
+    .innerJoin(visitTypes, eq(visitTypes.id, appointments.visitTypeId))
+    .where(inArray(appointments.id, wanted))) as SelfServiceAppointment[];
+}
+
+/** Every Programare of these Pacienți, oldest first. Same caveat: no access check. */
+export async function findAppointmentsByPatients(patientIds: string[]): Promise<SelfServiceAppointment[]> {
+  if (patientIds.length === 0) return [];
+  return (await db1
+    .select(COLUMNS)
+    .from(appointments)
+    .innerJoin(practices, eq(practices.id, appointments.practiceId))
+    .innerJoin(members, eq(members.id, appointments.physicianId))
+    .innerJoin(visitTypes, eq(visitTypes.id, appointments.visitTypeId))
+    .where(inArray(appointments.patientRef, patientIds))
+    .orderBy(appointments.startsAt)) as SelfServiceAppointment[];
+}
+
+async function findByKey(key: string): Promise<{ appt: SelfServiceAppointment } | null> {
   if (!key || key.length > 200) return null;
   const practiceId = key.slice(0, key.indexOf("."));
   if (!UUID_RE.test(practiceId)) return null;
   const [appt] = await db1
-    .select({
-      id: appointments.id,
-      practiceId: appointments.practiceId,
-      status: appointments.status,
-      startsAt: appointments.startsAt,
-      endsAt: appointments.endsAt,
-      physicianId: appointments.physicianId,
-      visitTypeId: appointments.visitTypeId,
-      physicianName: members.displayName,
-      visitTypeName: visitTypes.name,
-      practiceName: practices.name,
-      settings: practices.settings,
-      addressLine: practices.addressLine,
-      city: practices.city,
-      county: practices.county,
-      contactPhone: practices.contactPhone,
-    })
+    .select(COLUMNS)
     .from(appointmentActionKeys)
     .innerJoin(appointments, eq(appointments.id, appointmentActionKeys.appointmentId))
     .innerJoin(practices, eq(practices.id, appointments.practiceId))
@@ -254,5 +326,5 @@ async function findByKey(key: string) {
       ),
     )
     .limit(1);
-  return appt ? { appt } : null;
+  return appt ? { appt: appt as SelfServiceAppointment } : null;
 }

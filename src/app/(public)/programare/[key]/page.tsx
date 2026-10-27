@@ -1,9 +1,10 @@
-import { hoursRo } from "@/features/reception/selfService";
+import { AppointmentButtons } from "@/components/features/schedule/self-service/AppointmentButtons";
+import { callLineFor, deadlineLine } from "@/features/schedule/move-days";
 import { appointmentPagePath } from "@/features/schedule/server/action-key";
 import { openAppointmentByKey } from "@/features/schedule/server/action-link";
 import { formatAppTime } from "@/lib/datetime";
 
-import { AppointmentButtons } from "./AppointmentButtons";
+import { cancelFromLink, confirmFromLink } from "./actions";
 import { InvalidLink, Shell } from "./Shell";
 
 export const metadata = { title: "Programarea dumneavoastră", robots: { index: false } };
@@ -15,7 +16,9 @@ export const dynamic = "force-dynamic";
 // /programare/<key>/mut, which shows the free hours and moves only on a
 // press. The key is the credential; `/programare` matches none of the
 // protected matchers in src/proxy.ts.
-// Replaced by the patient portal in stage 2.
+// Once patient accounts are on (PATIENT_ACCOUNTS_ENABLED), the e-mails link to
+// the Programare in the portal instead (#86); this page stays for the links
+// already sent.
 
 const STATE_LINE: Record<string, string | null> = {
   booked: null,
@@ -44,7 +47,7 @@ export default async function AppointmentPage({
   }
 
   const phone = page.practicePhone;
-  const callLine = phone ? `Sunați la cabinet, la ${phone}.` : "Vă rugăm să sunați la cabinet.";
+  const callLine = callLineFor(phone);
   const live = page.state === "booked" || page.state === "confirmed";
   const details: [string, string][] = [
     ["Ziua", formatAppTime(page.startsAt, "EEEE, d MMMM yyyy")],
@@ -84,7 +87,8 @@ export default async function AppointmentPage({
         </p>
       )}
       <AppointmentButtons
-        appointmentKey={key}
+        onConfirm={confirmFromLink.bind(null, key)}
+        onCancel={cancelFromLink.bind(null, key)}
         canConfirm={page.canConfirm}
         canCancel={page.canCancel}
         moveHref={page.canMove ? `${appointmentPagePath(key)}/mut` : null}
@@ -99,12 +103,3 @@ export default async function AppointmentPage({
   );
 }
 
-/** Until when the link moves or cancels, and the Cabinet's phone for the rest. */
-function deadlineLine(canChange: boolean, cancelHours: number, phone: string | null): string {
-  const call = phone ? `sunați la cabinet, la ${phone}` : "vă rugăm să sunați la cabinet";
-  if (!canChange) {
-    return `Mutarea sau anularea din acest link se poate face cu cel puțin ${hoursRo(cancelHours)} înainte de programare. Acum, pentru mutare sau anulare, ${call}.`;
-  }
-  const until = cancelHours === 0 ? "până la ora programării" : `până cu ${hoursRo(cancelHours)} înainte de programare`;
-  return `Puteți muta sau anula de aici ${until}. Pentru orice întrebare, ${call}.`;
-}

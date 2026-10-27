@@ -7,10 +7,15 @@ import * as React from "react";
 import { NMButton, nmButtonVariants } from "@/components/nm/button";
 import type { KeyActionResult } from "@/features/schedule/server/action-link";
 
-import { cancelFromLink, confirmFromLink } from "./actions";
+// «Confirm prezența», «Mut», «Anulez» on a Programare: the page in its e-mail
+// (/programare/<key>, #71) and the patient portal (#86). Each page passes its
+// own server actions, already bound to the Programare.
 
 type Props = {
-  appointmentKey: string;
+  onConfirm: () => Promise<KeyActionResult>;
+  onCancel: () => Promise<KeyActionResult>;
+  /** Said when the Programare is not found (an old link, or not the account's). */
+  invalidLine?: string;
   canConfirm: boolean;
   canCancel: boolean;
   /** «Mut»: the page with the free hours; null past the deadline. */
@@ -26,7 +31,7 @@ const FAILED: Record<Exclude<KeyActionResult, { ok: true }>["reason"], string> =
   unavailable: "Ora aleasă nu mai este liberă.",
 };
 
-export function AppointmentButtons({ appointmentKey, canConfirm, canCancel, moveHref, callLine }: Props) {
+export function AppointmentButtons({ onConfirm, onCancel, invalidLine, canConfirm, canCancel, moveHref, callLine }: Props) {
   const router = useRouter();
   const [busy, setBusy] = React.useState<"confirm" | "cancel" | null>(null);
   const [asking, setAsking] = React.useState(false);
@@ -36,12 +41,12 @@ export function AppointmentButtons({ appointmentKey, canConfirm, canCancel, move
     setBusy(which);
     setError(null);
     try {
-      const res = await (which === "confirm" ? confirmFromLink : cancelFromLink)(appointmentKey);
+      const res = await (which === "confirm" ? onConfirm : onCancel)();
       if (res.ok) {
         setAsking(false);
         router.refresh();
       } else {
-        setError(`${FAILED[res.reason]} ${callLine}`);
+        setError(`${res.reason === "invalid" && invalidLine ? invalidLine : FAILED[res.reason]} ${callLine}`);
       }
     } catch {
       setError(`Nu am putut salva. Încercați din nou. ${callLine}`);
@@ -66,7 +71,8 @@ export function AppointmentButtons({ appointmentKey, canConfirm, canCancel, move
           </div>
         </div>
       ) : (
-        <div className="flex flex-wrap gap-2">
+        // One per row on a phone, full width (a thumb's reach); a row from sm up.
+        <div className="grid gap-2 sm:flex sm:flex-wrap">
           {canConfirm && (
             <NMButton type="button" onClick={() => void run("confirm")} disabled={busy !== null}>
               {busy === "confirm" ? "Se confirmă…" : "Confirm prezența"}
@@ -76,6 +82,7 @@ export function AppointmentButtons({ appointmentKey, canConfirm, canCancel, move
             <Link
               href={moveHref}
               aria-disabled={busy !== null}
+              data-slot="nm-button"
               className={nmButtonVariants({ variant: "ghost" })}
             >
               Mut
