@@ -11,14 +11,16 @@ import { PrescriptionPdf } from "@/lib/pdf/prescription";
 // already requires a signed-in Clerk session for /portal/*.
 
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) {
     return new Response("Not found", { status: 404 });
   }
-  const data = await getPrescriptionForPdf(id);
+  // ?pacient=<id>: a Persoană în grijă's prescription (#82); the holder's otherwise.
+  const patientId = new URL(req.url).searchParams.get("pacient") ?? undefined;
+  const data = await getPrescriptionForPdf(id, patientId);
   if (!data) return new Response("Not found", { status: 404 });
 
   const pdf = await renderToBuffer(

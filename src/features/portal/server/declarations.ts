@@ -67,6 +67,8 @@ function splitSelection(value: string): { code: string | null; freeText: string 
 export async function declareAllergy(
   ctx: PatientPortalContext,
   input: {
+    /** A Persoană în grijă of the account (#82); the holder when absent. */
+    patientId?: string;
     practiceId: string;
     selection: string;
     /**
@@ -119,6 +121,8 @@ export async function declareAllergy(
                 ${input.reaction ?? null}, 'active', 'patient_declared')
         returning id
       `)) as unknown as { id: string }[],
+    undefined,
+    { patientId: input.patientId },
   ).catch(() => null);
   const id = rows?.[0]?.id;
   // ⚠️ A POLICY REFUSAL RAISES, it does not return zero rows — 0073's
@@ -136,6 +140,8 @@ export async function declareAllergy(
 export async function declareHistoryItem(
   ctx: PatientPortalContext,
   input: {
+    /** A Persoană în grijă of the account (#82); the holder when absent. */
+    patientId?: string;
     practiceId: string;
     // The categories 0060 actually defines — not a parallel vocabulary. A
     // portal-only category list would drift from the one the physician surface
@@ -172,6 +178,8 @@ export async function declareHistoryItem(
                 ${code}, ${description}, 'active', 'patient_declared')
         returning id
       `)) as unknown as { id: string }[],
+    undefined,
+    { patientId: input.patientId },
   ).catch(() => null);
   const id = rows?.[0]?.id;
   // See declareAllergy: a 0073 policy refusal raises rather than returning
@@ -191,6 +199,8 @@ export async function declareHistoryItem(
 export async function declareMedication(
   ctx: PatientPortalContext,
   input: {
+    /** A Persoană în grijă of the account (#82); the holder when absent. */
+    patientId?: string;
     practiceId: string;
     name: string;
     dose?: string | null;
@@ -215,6 +225,8 @@ export async function declareMedication(
                 'active', 'patient_declared')
         returning id
       `)) as unknown as { id: string }[],
+    undefined,
+    { patientId: input.patientId },
   ).catch(() => null);
   const id = rows?.[0]?.id;
   // See declareAllergy: a 0073 policy refusal raises rather than returning
@@ -233,7 +245,7 @@ export async function declareMedication(
  */
 export async function declareSupplement(
   ctx: PatientPortalContext,
-  input: { practiceId: string; name: string; dose?: string | null },
+  input: { patientId?: string; practiceId: string; name: string; dose?: string | null },
 ): Promise<{ ok: true; id: string } | { ok: false; error: DeclarationFailure }> {
   const name = input.name.trim();
   if (name === "") return fail("VALIDATION", "Denumirea este obligatorie.");
@@ -252,6 +264,8 @@ export async function declareSupplement(
                 ${input.dose ?? null}, 'active', 'patient_declared')
         returning id
       `)) as unknown as { id: string }[],
+    undefined,
+    { patientId: input.patientId },
   ).catch(() => null);
   const id = rows?.[0]?.id;
   // See declareAllergy: a 0073 policy refusal raises rather than returning
@@ -271,6 +285,8 @@ export async function declareSupplement(
 export async function proposeUpdate(
   ctx: PatientPortalContext,
   input: {
+    /** A Persoană în grijă of the account (#82); the holder when absent. */
+    patientId?: string;
     practiceId: string;
     target: "allergy" | "medication" | "history" | "demographics" | "supplement";
     payload: Record<string, unknown>;
@@ -290,6 +306,8 @@ export async function proposeUpdate(
                 ${JSON.stringify(input.payload)}::jsonb, 'pending')
         returning id
       `)) as unknown as { id: string }[],
+    undefined,
+    { patientId: input.patientId },
   ).catch(() => null);
   const id = rows?.[0]?.id;
   // See declareAllergy: a 0073 policy refusal raises rather than returning
@@ -309,6 +327,8 @@ export async function proposeUpdate(
 export async function grantConsent(
   ctx: PatientPortalContext,
   input: {
+    /** A Persoană în grijă of the account (#82); the holder when absent. */
+    patientId?: string;
     practiceId: string;
     kind: "gdpr_contact" | "gdpr_health_data";
     formTemplateVersionId?: string | null;
@@ -326,6 +346,8 @@ export async function grantConsent(
                 'portal', ${input.formTemplateVersionId ?? null})
         returning id
       `)) as unknown as { id: string }[],
+    undefined,
+    { patientId: input.patientId },
   ).catch(() => null);
   return rows?.[0]
     ? { ok: true }
@@ -343,7 +365,7 @@ export async function grantConsent(
  */
 export async function revokeConsent(
   ctx: PatientPortalContext,
-  input: { practiceId: string; kind: string },
+  input: { patientId?: string; practiceId: string; kind: string },
 ): Promise<{ ok: true; revoked: number } | { ok: false; error: DeclarationFailure }> {
   const rows = await runWithAuditedPatientContext(
     ctx,
@@ -358,6 +380,8 @@ export async function revokeConsent(
           and revoked_at is null
         returning id
       `)) as unknown as { id: string }[],
+    undefined,
+    { patientId: input.patientId },
   );
   return { ok: true, revoked: rows?.length ?? 0 };
 }

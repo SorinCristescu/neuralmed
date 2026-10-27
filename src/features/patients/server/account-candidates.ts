@@ -19,7 +19,12 @@ export async function readAccountCandidates(
     select id, full_name, date_of_birth::text as date_of_birth, created_by_practice_id,
            clerk_user_id is not null as linked
     from tier2.patients
-    where clerk_user_id = ${clerkUserId} or clerk_user_id is null
+    where clerk_user_id = ${clerkUserId}
+       or (clerk_user_id is null
+           -- A Persoană în grijă already linked to this account is never a
+           -- candidate to become the holder's own record (0120).
+           and id not in (select patient_id from tier2.patient_account_link
+                          where clerk_user_id = ${clerkUserId}))
     order by created_at asc, id
   `)) as unknown as {
     id: string;

@@ -1,6 +1,7 @@
 import { PortalIdentityForm } from "@/components/features/portal/PortalIdentityForm";
 import { CONTACT_MESSAGE } from "@/components/features/portal/portalLinkCopy";
-import { getPortalLinkState, getPortalRecord } from "@/features/portal/server/actions";
+import { getPortalFamily, getPortalLinkState, getPortalRecord } from "@/features/portal/server/actions";
+import type { PortalPerson } from "@/features/portal/server/practices";
 import { getPortabilityView } from "@/features/portability/server/actions";
 import { PortabilityCard } from "@/components/features/portability/PortabilityCard";
 
@@ -48,9 +49,51 @@ const Empty = ({ text }: { text: string }) => (
   <p className="text-sm text-faint">{text}</p>
 );
 
-export default async function PatientPortalPage() {
-  const [record, portability] = await Promise.all([
-    getPortalRecord(),
+/**
+ * The account's people (#82): the holder and the Persoane în grijă, each with
+ * the cabinets they attend. Shown only when there is more than one; choosing
+ * one opens their record. The full start screen follows the approved
+ * prototype (#81) in the portal tickets after this one.
+ */
+function Family({ people, current }: { people: PortalPerson[]; current: string }) {
+  return (
+    <Section title="Familia mea">
+      <ul className="grid gap-px border border-border-muted bg-border-muted">
+        {people.map((p) => {
+          const on = p.id === current;
+          return (
+            <li key={p.id}>
+              <a
+                href={`/portal?pacient=${p.id}`}
+                aria-current={on ? "page" : undefined}
+                className={`flex flex-wrap items-center justify-between gap-3 bg-card p-4 transition-colors duration-150 hover:bg-primary hover:text-white ${on ? "outline outline-1 -outline-offset-1 outline-primary" : ""}`}
+              >
+                <span className="grid gap-0.5">
+                  <span className="font-medium">{p.fullName}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {p.relation === "self" ? "Eu" : "În grija mea"}
+                    {p.practices.length > 0 && ` · ${p.practices.map((c) => c.name).join(", ")}`}
+                  </span>
+                </span>
+                {on && <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-primary">Deschis</span>}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </Section>
+  );
+}
+
+export default async function PatientPortalPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ pacient?: string }>;
+}) {
+  const { pacient } = await searchParams;
+  const [record, family, portability] = await Promise.all([
+    getPortalRecord(pacient),
+    getPortalFamily(),
     // Dark until the portability gate completes (PORTABILITY_ENABLED).
     getPortabilityView().catch(() => null),
   ]);
@@ -97,11 +140,16 @@ export default async function PatientPortalPage() {
           <h1 className="font-sans text-2xl font-bold tracking-tight">
             {record.patientName}
           </h1>
+          {record.relation === "care" && (
+            <p className="text-sm text-muted-foreground">În grija dumneavoastră</p>
+          )}
         </header>
 
-        {portability && <PortabilityCard view={portability} />}
+        {family.length > 1 && <Family people={family} current={record.patientId} />}
 
-        <Section title="Vizitele dumneavoastră">
+        {portability && record.relation === "self" && <PortabilityCard view={portability} />}
+
+        <Section title={record.relation === "self" ? "Vizitele dumneavoastră" : "Vizite"}>
           {record.visits.length === 0 ? (
             <Empty text="Nicio vizită documentată încă." />
           ) : (
@@ -147,7 +195,7 @@ export default async function PatientPortalPage() {
                   </span>
                 </div>
                 <a
-                  href={`/portal/prescriptions/${p.id}/pdf`}
+                  href={`/portal/prescriptions/${p.id}/pdf${record.relation === "care" ? `?pacient=${record.patientId}` : ""}`}
                   target="_blank"
                   rel="noopener"
                   className="border border-border px-4 py-2 text-sm font-medium hover:bg-primary hover:text-white"

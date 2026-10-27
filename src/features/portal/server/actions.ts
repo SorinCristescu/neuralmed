@@ -6,6 +6,7 @@ import { currentUser } from "@clerk/nextjs/server";
 import { sql } from "drizzle-orm";
 
 import { portalLinkState, type PortalLinkState } from "@/features/patients/server/account-link";
+import { listPortalFamily, type PortalPerson } from "@/features/portal/server/practices";
 import { readPrescriptionLines } from "@/features/scribe/server/prescription-lines";
 import { inArray } from "drizzle-orm";
 
@@ -45,7 +46,10 @@ export type PortalConsent = {
 };
 
 export type PortalRecord = {
+  patientId: string;
   patientName: string;
+  /** The account holder (self) or a Persoană în grijă (care), #82. */
+  relation: "self" | "care";
   visits: PortalVisit[];
   prescriptions: PortalPrescription[];
   consents: PortalConsent[];
@@ -73,6 +77,12 @@ export async function portalContextFromClerk(): Promise<PatientPortalContext | n
   };
 }
 
+/** Everyone the account sees, with their cabinets: the start of the portal (#82). */
+export async function getPortalFamily(): Promise<PortalPerson[]> {
+  const ctx = await portalContextFromClerk();
+  return ctx ? listPortalFamily(ctx) : [];
+}
+
 /** What the portal shows an account without a record yet (spec #1, D13). */
 export async function getPortalLinkState(): Promise<PortalLinkState> {
   const ctx = await portalContextFromClerk();
@@ -98,7 +108,12 @@ type ConsentRow = {
   revoked_at: string | Date | null;
 };
 
-export async function getPortalRecord(): Promise<PortalRecord | null> {
+/**
+ * The record of one Pacient of the account: the holder by default, or the
+ * Persoană în grijă named by `patientId` (#82). Null when the account is not
+ * linked to that Pacient: the page answers as if there were no record.
+ */
+export async function getPortalRecord(patientId?: string): Promise<PortalRecord | null> {
   const ctx = await portalContextFromClerk();
   if (!ctx) return null;
 
@@ -137,6 +152,8 @@ export async function getPortalRecord(): Promise<PortalRecord | null> {
       `)) as unknown as ConsentRow[];
       return { patient, visits, prescriptions, lines, consents };
     },
+    undefined,
+    { patientId },
   );
   if (!data) return null;
 
@@ -167,7 +184,9 @@ export async function getPortalRecord(): Promise<PortalRecord | null> {
   const physicianName = new Map(memberRows.map((m) => [m.id, m.name]));
 
   return {
+    patientId: data.patient.id,
     patientName: data.patient.fullName,
+    relation: data.patient.relation,
     visits: data.visits.map((v) => ({
       visitId: v.id,
       date: new Date(v.visit_at).toISOString(),
@@ -204,6 +223,8 @@ export type PrescriptionPdfData = {
 // the route 404s, which is exactly the FR-025 verify.
 export async function getPrescriptionForPdf(
   prescriptionId: string,
+  /** The Persoană în grijă the prescription belongs to (#82); the holder when absent. */
+  patientId?: string,
 ): Promise<PrescriptionPdfData | null> {
   const ctx = await portalContextFromClerk();
   if (!ctx) return null;
@@ -229,6 +250,8 @@ export async function getPrescriptionForPdf(
       const lines = await readPrescriptionLines(tx, [rows[0].id]);
       return { row: rows[0], lines: lines.get(rows[0].id) ?? [], patient };
     },
+    undefined,
+    { patientId },
   );
   if (!data) return null;
 
