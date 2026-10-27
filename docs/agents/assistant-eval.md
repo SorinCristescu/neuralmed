@@ -42,8 +42,8 @@ tokens, well under a dollar.
    ```sh
    source ~/firstmate/data/nm-115-demo-emails/env.sh   # a local test database
    export ANTHROPIC_API_KEY=…
-   npm run eval:assistant                                         # the production models
-   AI_MODEL_HAIKU=claude-haiku-5-5 AI_MODEL_SONNET=claude-sonnet-5-5 npm run eval:assistant
+   npm run eval:assistant                       # the assistant's models (MODEL_BY_TASK)
+   AI_MODEL_ASSISTANT=claude-haiku-4-5-20251001 AI_MODEL_ASSISTANT_ESCALATED=claude-sonnet-5 npm run eval:assistant
    ```
 
    Each run writes or overwrites the recording of its pair of models.

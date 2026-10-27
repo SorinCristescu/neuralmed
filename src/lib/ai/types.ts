@@ -21,6 +21,12 @@ export type AiTask = (typeof AI_TASKS)[number];
 // heavy lifting. Overridable per-tier via env without code changes.
 const HAIKU = process.env.AI_MODEL_HAIKU ?? "claude-haiku-4-5-20251001";
 const SONNET = process.env.AI_MODEL_SONNET ?? "claude-sonnet-5";
+// The doctor's assistant runs on its own pair, chosen with the eval set
+// (#104, docs/agents/assistant-eval.md): Haiku 5.5 + Sonnet 5.5 passed 36/42
+// where Haiku 4.5 + Sonnet 5 passed 29/42. The other tasks keep their models
+// until an eval covers them.
+const ASSISTANT = process.env.AI_MODEL_ASSISTANT ?? "claude-haiku-5-5";
+const ASSISTANT_ESCALATED = process.env.AI_MODEL_ASSISTANT_ESCALATED ?? "claude-sonnet-5-5";
 
 export const MODEL_BY_TASK: Record<AiTask, string> = {
   classify: HAIKU,
@@ -36,8 +42,8 @@ export const MODEL_BY_TASK: Record<AiTask, string> = {
   lab_extract: SONNET,
   // The doctor's assistant (#101): the fast model for lookups and lists, the
   // stronger one when it writes up clinical text (turnShape.ts).
-  assistant: HAIKU,
-  assistant_escalated: SONNET,
+  assistant: ASSISTANT,
+  assistant_escalated: ASSISTANT_ESCALATED,
 };
 
 // Provenance of the prompt text. tier2 content may ONLY reach an external
