@@ -10,5 +10,3 @@ export const SUMMARY_IN_PORTAL_RO = "Rezumatul consultației pentru pacient vine
 // it, and the patient is told by e-mail, without any value.
 export const LAB_NOTICE_IN_PORTAL_RO =
   "Doar valorile confirmate ajung în portalul pacientului. Pacientul este anunțat pe email, fără valori.";
-export const PATIENT_MESSAGE_IN_PORTAL_RO =
-  "Mesajele către pacienți vin în portal. Până atunci, Recepția îl poate suna pe pacient.";

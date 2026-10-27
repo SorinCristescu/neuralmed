@@ -10,7 +10,7 @@ import {
   proposeCancellation,
   proposeFollowupMessage,
 } from "@/features/assistant/server/tools.write";
-import { PATIENT_MESSAGE_IN_PORTAL_RO } from "@/features/portal/comesInPortal";
+import { NOTES_OFF_RO } from "@/features/physician-notes/notes";
 import { bookAppointmentForContext } from "@/features/schedule/server/appointments";
 import type { runClaude } from "@/lib/ai/client";
 import type { PracticeContext } from "@/lib/auth/context";
@@ -178,17 +178,33 @@ describe("assistant proposals (TASK-103)", () => {
     expect(foreign.ok).toBe(false);
   });
 
-  it("a message to a patient comes in the portal — nothing proposed, nothing sent", async () => {
+  it("a message to a patient becomes a proposed Notă de la medic — nothing is sent until the Medic confirms (#92)", async () => {
     const s = await seed();
-    const proposed = await proposeFollowupMessage();
-    // No WhatsApp (ADR-0002): the assistant tells the physician instead.
-    expect(proposed).toEqual({ ok: false, reason: PATIENT_MESSAGE_IN_PORTAL_RO });
-    expect(PATIENT_MESSAGE_IN_PORTAL_RO).toMatch(/vin în portal/);
-    const threads = await runWithPracticeContext(s.ctx(s.docA), async (tx) =>
-      (await tx.execute(sql`
-        select id from tier2.conversations where patient_phone = ${s.phone}
-      `)) as unknown as { id: string }[],
+    const booked = await bookAppointmentForContext(s.ctx(s.docA), {
+      visitTypeId: s.visitTypeId,
+      physicianId: s.docA,
+      startsAt: new Date(Date.now() + 6 * 86_400_000),
+      patient: { name: "Elena Nota AP", phone: s.phone },
+      channel: "staff",
+    });
+    expect("ok" in booked && booked.ok).toBe(true);
+    const message = "Rezultatele sunt bune. Continuați tratamentul încă o lună.";
+
+    // The portal off: nowhere to send it, and the assistant says so.
+    expect(await proposeFollowupMessage(s.ctx(s.docA), { patientName: "Elena Nota AP", message }, { enabled: false })).toEqual({
+      ok: false,
+      reason: NOTES_OFF_RO,
+    });
+
+    const proposed = await proposeFollowupMessage(s.ctx(s.docA), { patientName: "Elena Nota AP", message }, { enabled: true });
+    expect(proposed).toMatchObject({ ok: true, proposal: { kind: "physician_note", patientName: "Elena Nota AP", body: message } });
+    // Another physician's patient: refused before anything is proposed.
+    expect((await proposeFollowupMessage(s.ctx(s.docB), { patientName: "Elena Nota AP", message }, { enabled: true })).ok).toBe(false);
+
+    // A proposal writes nothing.
+    const notes = await runWithPracticeContext(s.ctx(s.docA), async (tx) =>
+      (await tx.execute(sql`select id from tier2.physician_notes`)) as unknown as { id: string }[],
     );
-    expect(threads).toHaveLength(0);
+    expect(notes).toHaveLength(0);
   });
 });

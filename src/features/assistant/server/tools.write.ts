@@ -8,7 +8,8 @@ import {
   type AmbiguousCandidate,
   type PatientRef,
 } from "@/features/assistant/server/tools.read";
-import { PATIENT_MESSAGE_IN_PORTAL_RO } from "@/features/portal/comesInPortal";
+import { cleanNote, NOTES_OFF_RO } from "@/features/physician-notes/notes";
+import { patientAccountsEnabled } from "@/features/portal/patient-accounts";
 import type { PracticeContext } from "@/lib/auth/context";
 import { appDayKey, appDayOf, appDayStart } from "@/lib/datetime";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
@@ -19,7 +20,8 @@ import { parseModelInstant } from "@/lib/modelInstant";
 // Assistant write tools (TASK-103, spec §3.2/§4): every tool returns a
 // PROPOSAL and writes NOTHING — the 🔴 confirmation card commits through
 // confirmActions.ts on an explicit click, reusing the schedule/reception
-// commit engines. No clinical writes exist here at all.
+// commit engines. The one clinical write it can PROPOSE is a Notă de la medic
+// (#92): the Medic reads the text on the card and sends it, or not.
 
 export type Proposal =
   | {
@@ -43,6 +45,14 @@ export type Proposal =
       kind: "cancellation";
       appointmentId: string;
       patientName: string;
+      summary: string;
+    }
+  | {
+      kind: "physician_note";
+      patientId: string;
+      patientName: string;
+      /** The text the patient will read, exactly. */
+      body: string;
       summary: string;
     }
 ;
@@ -234,11 +244,30 @@ export async function proposeCancellation(
 }
 
 /**
- * A message to a patient: there is no WhatsApp any more (ADR-0002), so nothing
- * is proposed. The model relays that messages come with the patient portal.
+ * A message to a patient becomes a proposed Notă de la medic (#92, plan Q30):
+ * the Medic reads the exact text on the card and sends it to the patient's
+ * Fișa in the portal. With the portal off there is nowhere to send it.
  */
-export async function proposeFollowupMessage(): Promise<ProposeResult> {
-  return { ok: false, reason: PATIENT_MESSAGE_IN_PORTAL_RO };
+export async function proposeFollowupMessage(
+  ctx: PracticeContext,
+  input: { patientName?: string; patientId?: string; message?: string },
+  opts: { enabled?: boolean } = {},
+): Promise<ProposeResult> {
+  if (!(opts.enabled ?? patientAccountsEnabled())) return { ok: false, reason: NOTES_OFF_RO };
+  const body = cleanNote(input.message);
+  if (!body) return { ok: false, reason: "Textul notei lipsește sau este prea lung." };
+  const patient = await resolveOnePatient(ctx, { patientId: input.patientId, name: input.patientName });
+  if ("error" in patient) return { ok: false, reason: patient.error, ...(patient.candidates ? { candidates: patient.candidates } : {}) };
+  return {
+    ok: true,
+    proposal: {
+      kind: "physician_note",
+      patientId: patient.id,
+      patientName: patient.fullName,
+      body,
+      summary: `Notă de la medic pentru ${patient.fullName}`,
+    },
+  };
 }
 
 export async function executeWriteTool(
@@ -254,7 +283,7 @@ export async function executeWriteTool(
     case "proposeCancellation":
       return proposeCancellation(ctx, input as Parameters<typeof proposeCancellation>[1]);
     case "proposeFollowupMessage":
-      return proposeFollowupMessage();
+      return proposeFollowupMessage(ctx, input as Parameters<typeof proposeFollowupMessage>[1]);
     default:
       throw new Error(`unknown write tool: ${name}`);
   }

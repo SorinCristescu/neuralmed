@@ -8,6 +8,8 @@ import {
   cancelAppointmentForContext,
   rescheduleAppointmentForContext,
 } from "@/features/schedule/server/appointments";
+import { resolveOwnPatient } from "@/features/assistant/server/tools.read";
+import { sendPhysicianNoteForContext } from "@/features/physician-notes/server/notes";
 import { isPhysician } from "@/lib/auth/capabilities";
 import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
@@ -36,6 +38,11 @@ const proposalSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("cancellation"),
     appointmentId: z.uuid(),
+  }),
+  z.object({
+    kind: z.literal("physician_note"),
+    patientId: z.uuid(),
+    body: z.string().min(1).max(4000),
   }),
 ]);
 
@@ -110,6 +117,19 @@ export async function commitProposal(input: {
       return "ok" in result && result.ok
         ? { ok: true }
         : { ok: false, error: result.error.message };
+    }
+    case "physician_note": {
+      // Only the Medic's own Pacient, re-checked: the payload transited the client.
+      const { candidates } = await resolveOwnPatient(ctx, { patientId: p.patientId });
+      if (!candidates.some((c) => c.id === p.patientId)) {
+        return { ok: false, error: "Pacientul nu este al dumneavoastră." };
+      }
+      const result = await sendPhysicianNoteForContext(ctx, { patientId: p.patientId, body: p.body, source: "assistant" });
+      if (result.ok) return { ok: true };
+      return {
+        ok: false,
+        error: result.error === "off" ? "Portalul pacientului nu este încă pornit." : "Nota nu a putut fi trimisă.",
+      };
     }
   }
 }
