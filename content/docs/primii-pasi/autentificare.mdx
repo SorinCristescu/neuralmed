@@ -39,14 +39,19 @@ Toți utilizatorii: <Rol>Medic</Rol> <Rol>Asistent</Rol> <Rol>Recepționer</Rol>
 
 ## Contul nou
 
-Dacă nu aveți încă un cont, apăsați **Creați unul** sub butoane. Ecranul **Creați contul** funcționează la fel: Google sau email, apoi codul primit.
+Dacă nu aveți încă un cont, apăsați **Creați unul** sub butoane. Ecranul **Creați contul** întreabă întâi **Pentru cine este contul?**:
+
+- **Sunt cabinet sau medic**: contul echipei unui cabinet. Alegeți-l pe acesta.
+- **Sunt pacient**: contul din portalul pacientului. După autentificare, pacientul ajunge în portal, nu în aplicația cabinetului. Vedeți [Portalul pacientului](/documentatie/comunicare-cu-pacientii/portalul-pacientului).
+
+Apoi ecranul funcționează la fel: Google sau email, apoi codul primit.
 
 <Taburi items={["Deschideți un cabinet nou", "Ați fost invitat de un coleg"]}>
   <Tab value="Deschideți un cabinet nou">
     După autentificare, creați cabinetul. Pașii sunt în [Crearea cabinetului](/documentatie/configurare-cabinet/creare-cabinet).
   </Tab>
   <Tab value="Ați fost invitat de un coleg">
-    Deschideți emailul de invitație și urmați linkul. Folosiți **aceeași adresă de email** pe care a primit-o invitația. După autentificare, alegeți cabinetul din lista **Cabinetul dumneavoastră**.
+    Deschideți emailul de invitație și urmați linkul. Nu vi se mai cere alegerea dintre pacient și cabinet: linkul vă creează contul pe adresa invitată și vă duce în cabinet. Dacă aveți deja cont pe această adresă, linkul vă autentifică.
   </Tab>
 </Taburi>
 
@@ -56,6 +61,7 @@ Apăsați pe numele dumneavoastră, jos în meniul din stânga. În pagina de pr
 
 ## Ce se întâmplă după
 
+- Un cont de pacient ajunge în portalul pacientului.
 - Dacă aveți un singur cabinet, intrați direct în el.
 - Dacă nu aveți încă un cabinet activ, vedeți ecranul **Cabinetul dumneavoastră**: alegeți un cabinet sau creați unul nou.
 
