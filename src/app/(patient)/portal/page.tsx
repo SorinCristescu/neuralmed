@@ -5,7 +5,14 @@ import { CONTACT_MESSAGE } from "@/components/features/portal/portalLinkCopy";
 import { PortalScreen } from "@/components/features/portal/shell/PortalScreen";
 import { Folder, isUpcoming, List, Row, Section } from "@/components/features/portal/shell/pieces";
 import { LinkQuestions } from "@/components/features/portal/shell/LinkQuestions";
-import { getLinkQuestions, getPortalAppointments, getPortalFamily, getPortalLinkState } from "@/features/portal/server/actions";
+import { NotYetAPatient } from "@/components/features/portal/shell/NotYetAPatient";
+import {
+  deliverMyProfile,
+  getLinkQuestions,
+  getPortalAppointments,
+  getPortalFamily,
+  getPortalLinkState,
+} from "@/features/portal/server/actions";
 import { formatAppTime } from "@/lib/datetime";
 
 export const metadata = { title: "Portal pacient" };
@@ -56,15 +63,15 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
               {CONTACT_MESSAGE}
             </p>
           ) : (
-            <p className="text-sm text-muted-foreground">
-              Nu am găsit o fișă medicală asociată contului dumneavoastră. Fișa se leagă automat de adresa de email sau numărul
-              de telefon verificat, folosit la programare. Dacă ați folosit alte date de contact, contactați cabinetul.
-            </p>
+            <NotYetAPatient />
           )}
         </div>
       </PortalScreen>
     );
   }
+
+  // Records linked since the last visit receive the account's profile (#85).
+  await deliverMyProfile();
 
   const today = formatAppTime(new Date(), "EEEE, d MMMM");
   const nextOf = (id: string) => appointments.filter((a) => a.patientId === id && isUpcoming(a))[0];

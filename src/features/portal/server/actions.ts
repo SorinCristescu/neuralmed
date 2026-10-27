@@ -9,6 +9,8 @@ import { portalLinkState, type PortalLinkState } from "@/features/patients/serve
 import { listPortalAppointments, type PortalAppointment } from "@/features/portal/server/appointments";
 import { listLinkQuestions, type LinkQuestion } from "@/features/portal/server/link-answers";
 import { listPortalFamily, type PortalPerson } from "@/features/portal/server/practices";
+import { profileFromMetadata, type PatientProfile } from "@/features/portal/patient-profile";
+import { deliverProfile } from "@/features/portal/server/profile";
 import { readPrescriptionLines } from "@/features/scribe/server/prescription-lines";
 import { inArray } from "drizzle-orm";
 
@@ -287,4 +289,24 @@ export async function getPrescriptionForPdf(
     date: new Date(data.row.created_at).toISOString(),
     lines: data.lines,
   };
+}
+
+/** The account's own profile (#85), or null when it has none yet. */
+export async function getMyProfile(): Promise<PatientProfile | null> {
+  const user = await currentUser();
+  return user ? profileFromMetadata(user.privateMetadata) : null;
+}
+
+/**
+ * Send the profile to the cabinets of records linked since it was last sent
+ * (#85). Best effort: the portal opens even when it fails, and it is tried
+ * again on the next visit.
+ */
+export async function deliverMyProfile(): Promise<void> {
+  try {
+    const [user, ctx] = await Promise.all([currentUser(), portalContextFromClerk()]);
+    if (user && ctx) await deliverProfile(ctx, user.privateMetadata);
+  } catch (err) {
+    console.error("[portal] sending the profile to the cabinets failed:", err instanceof Error ? err.message : err);
+  }
 }

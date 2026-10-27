@@ -43,6 +43,7 @@ const TARGET_LABEL: Record<string, string> = {
 const SOURCE_NOTE: Record<string, string> = {
   intake: " · din fișa de preconsultație",
   reception_ai: " · de la Recepția AI, numărul de pe care a sunat",
+  portal_profile: " · din profilul pacientului în portal",
 };
 
 
