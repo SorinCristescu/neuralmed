@@ -9,6 +9,7 @@ import { NotYetAPatient } from "@/components/features/portal/shell/NotYetAPatien
 import {
   deliverMyProfile,
   getLinkQuestions,
+  getMyFormsDue,
   getPortalAppointments,
   getPortalFamily,
   getPortalLinkState,
@@ -33,7 +34,7 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
 
   // The questions first: answering them can link records (#83).
   const questions = await getLinkQuestions();
-  const [family, appointments] = await Promise.all([getPortalFamily(), getPortalAppointments()]);
+  const [family, appointments, formsDue] = await Promise.all([getPortalFamily(), getPortalAppointments(), getMyFormsDue()]);
 
   if (family.length === 0 && questions.length > 0) {
     return (
@@ -75,11 +76,30 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
 
   const today = formatAppTime(new Date(), "EEEE, d MMMM");
   const nextOf = (id: string) => appointments.filter((a) => a.patientId === id && isUpcoming(a))[0];
+  const toFill = formsDue.flatMap((due) => {
+    const appointment = appointments.find((a) => a.id === due.appointmentId && isUpcoming(a));
+    return due.toFill > 0 && appointment ? [{ due, appointment, person: family.find((p) => p.id === due.patientId) }] : [];
+  });
   const cabinets = [...new Map(family.flatMap((p) => p.practices).map((c) => [c.id, c])).values()];
 
   return (
     <PortalScreen title="Familia mea" subtitle={today.charAt(0).toUpperCase() + today.slice(1)} section={HOME}>
       {questions.length > 0 && <LinkQuestions questions={questions} />}
+      {/* The forms the family still owes (#88), each opening its Programare. */}
+      {toFill.length > 0 && (
+        <Section title="De completat">
+          <List>
+            {toFill.map(({ due, appointment, person }) => (
+              <Row
+                key={due.appointmentId}
+                href={`/portal/programari/${due.appointmentId}#formulare`}
+                title={`${due.toFill === 1 ? "Un formular" : `${due.toFill} formulare`}${family.length > 1 && person ? ` pentru ${person.fullName}` : ""}`}
+                subtitle={`${appointment.visitTypeName} · ${formatAppTime(appointment.startsAt, "EEEE, d MMMM, 'ora' HH:mm")}`}
+              />
+            ))}
+          </List>
+        </Section>
+      )}
       <div className="grid gap-5 md:grid-cols-2">
         {family.map((p) => (
           <Folder key={p.id} person={p} people={family} next={nextOf(p.id)} />
