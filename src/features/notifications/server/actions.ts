@@ -3,7 +3,7 @@
 import { z } from "zod";
 
 import { getPracticeContext } from "@/lib/auth/context";
-import { isPhysician } from "@/lib/auth/capabilities";
+import { canMessage, isPhysician } from "@/lib/auth/capabilities";
 import { formatAppTime } from "@/lib/datetime";
 import {
   listOpenTasksForContext,
@@ -12,6 +12,7 @@ import {
 import { getReviewQueueForContext } from "@/features/scribe/server/queue";
 import { listCalendarDataForContext } from "@/features/schedule/server/appointments";
 import { countNotificationsForContext } from "@/features/notifications/server/count";
+import { listInboxForContext } from "@/features/messages/server/inbox";
 import { getNotificationPrefs } from "@/features/notifications/server/prefs";
 import { taskDetail, taskHref } from "@/features/notifications/task-items";
 import {
@@ -93,6 +94,23 @@ export async function getNotifications(): Promise<{
         detail: `${q.patientName} · ${q.formName}`,
         href: `/visits/${q.visitId}`,
         createdAt: q.draftReadyAt,
+        dismissible: false,
+      });
+    }
+  }
+
+  // Mesaje (#90): the Recepție and the Admini, one derived item per thread
+  // with an unread Mesaj. Reading the thread clears it; nothing to dismiss.
+  if (canMessage(ctx) && prefs.patient_message.inApp) {
+    for (const t of await listInboxForContext(ctx)) {
+      if (t.unread === 0) continue;
+      items.push({
+        id: `msg:${t.patientId}`,
+        priority: "normal",
+        title: NOTIFICATION_META.patient_message.title,
+        detail: t.unread > 1 ? `${t.patientName} · ${t.unread} mesaje` : t.patientName,
+        href: `/mesaje/${t.patientId}`,
+        createdAt: t.last.createdAt,
         dismissible: false,
       });
     }

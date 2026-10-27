@@ -74,7 +74,7 @@ export default async function PracticeLayout({
   // Demo deployment: the persona and the demo cabinet stand in for the Clerk
   // user and organisation on Profil, Organizație and the shell.
   const demoIdentity = isDemo() ? await getDemoIdentity(ctx) : null;
-  const pages: AppPage[] = ["today", "appointments", "patients", "medications", "forms", "reports", "organization"];
+  const pages: AppPage[] = ["today", "appointments", "patients", "messages", "medications", "forms", "reports", "organization"];
   const caps = Object.fromEntries(pages.map((p) => [p, canOpen(ctx, p)])) as NavCaps;
 
   // Viewport-locked shell on the shadcn SidebarProvider: the collapsible

@@ -9,6 +9,7 @@ import {
   NON_DISABLEABLE_IN_APP,
   NOTIFICATION_META,
   NOTIFICATION_TYPES,
+  MESSAGE_ONLY_TYPES,
   PHYSICIAN_ONLY_TYPES,
   type NotificationPrefs,
   type NotificationType,
@@ -83,9 +84,12 @@ function ChannelSwitch({
 export function NotificationPrefsForm({
   initial,
   isPhysician,
+  canMessage = false,
 }: {
   initial: NotificationPrefs;
   isPhysician: boolean;
+  /** The Recepție and the Admini: the Mesaje row (#90). */
+  canMessage?: boolean;
 }) {
   const [prefs, setPrefs] = React.useState(initial);
   // See AssistantConfigForm: `initial` is a prop and never moves, so the
@@ -95,7 +99,9 @@ export function NotificationPrefsForm({
   const dirty = JSON.stringify(prefs) !== JSON.stringify(saved);
 
   const types = NOTIFICATION_TYPES.filter(
-    (t) => isPhysician || !PHYSICIAN_ONLY_TYPES.includes(t),
+    (t) =>
+      (isPhysician || !PHYSICIAN_ONLY_TYPES.includes(t)) &&
+      (canMessage || !MESSAGE_ONLY_TYPES.includes(t)),
   );
 
   const set = (
