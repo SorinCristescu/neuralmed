@@ -5,9 +5,9 @@ import { eq, sql } from "drizzle-orm";
 
 import { sendViaResend, type EmailSender } from "@/features/notifications/server/email";
 import { portalWelcomeEmail } from "@/features/portal/welcome-email";
+import { patientAccountsEnabled } from "@/features/portal/patient-accounts";
 import { inngest } from "@/inngest/client";
 import { PATIENT_USER_TYPE } from "@/lib/auth/account-kind";
-import { isDemo } from "@/lib/demo/mode";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { practices } from "@/lib/db/tier1/schema";
@@ -23,9 +23,7 @@ import { practices } from "@/lib/db/tier1/schema";
 // until the captain turns it on, and the demo never does (its Pacient
 // persona and simulated inbox are #95).
 
-export function patientAccountsEnabled(): boolean {
-  return process.env.PATIENT_ACCOUNTS_ENABLED === "1" && !isDemo();
-}
+export { patientAccountsEnabled };
 
 /** Ask for the account in the background. Best-effort: registration never waits on it. */
 export async function requestPatientAccount(practiceId: string, patientId: string): Promise<void> {

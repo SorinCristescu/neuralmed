@@ -4,6 +4,7 @@ import { and, eq, sql } from "drizzle-orm";
 
 import { sendPatientEmail, type PatientEmailSender } from "@/features/notifications/server/patient-email";
 import { messageSubject } from "@/features/patients/messageSubject";
+import { patientAccountsEnabled } from "@/features/portal/patient-accounts";
 import { isReceptionTestSettings } from "@/features/reception-lab/testCabinet";
 import { appointmentConfirmationEmail } from "@/features/schedule/confirmation-email";
 import { appointmentPagePath, mintAppointmentKey } from "@/features/schedule/server/action-key";
@@ -161,10 +162,15 @@ export async function sendAppointmentConfirmation(
   }
 }
 
-/** A fresh key's page for this e-mail, or null: the e-mail never waits on it. */
+/**
+ * Where the e-mail's buttons lead, or null: the e-mail never waits on it.
+ * With patient accounts on, the Programare in the portal (#86); otherwise a
+ * fresh key's page (/programare/<key>, #71).
+ */
 export async function appointmentPageUrl(practiceId: string, appointmentId: string): Promise<string | null> {
   const base = (process.env.APP_URL ?? "").trim().replace(/\/$/, "");
   if (!base) return null;
+  if (patientAccountsEnabled()) return `${base}/portal/programari/${appointmentId}`;
   try {
     const key = await mintAppointmentKey({ practiceId, appointmentId });
     return key ? `${base}${appointmentPagePath(key)}` : null;
