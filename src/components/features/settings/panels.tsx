@@ -1,5 +1,6 @@
 import type { FormDispatchSettings } from "@/features/onboarding/dispatch-settings";
 import { DemoCallCard } from "@/components/features/demo/DemoCallCard";
+import { OnlineBookingCard } from "@/components/features/reception/OnlineBookingCard";
 import { SelfServiceWindowCard } from "@/components/features/reception/SelfServiceWindowCard";
 import { LateArrivalCard } from "@/components/features/reception/LateArrivalCard";
 import { AssistantConfigForm } from "@/features/assistant/components/AssistantConfigForm";
@@ -99,6 +100,8 @@ export function ReceptionSettings({
         {/* How close to the appointment patients may still change it
             themselves — the assistant enforces it server-side. */}
         <SelfServiceWindowCard />
+        {/* Which visit types the patient portal books alone (#87). */}
+        <OnlineBookingCard />
         {/* Patients who call to say they are late. */}
         <LateArrivalCard />
         <PriceListCard />
