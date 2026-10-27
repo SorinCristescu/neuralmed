@@ -9,6 +9,7 @@ export const PATIENT_EMAIL_KINDS = [
   "appointment_confirmation",
   "appointment_moved",
   "appointment_cancelled",
+  "message_reply",
 ] as const;
 export type PatientEmailKind = (typeof PATIENT_EMAIL_KINDS)[number];
 
@@ -19,6 +20,7 @@ export const PATIENT_EMAIL_KIND_LABEL: Record<PatientEmailKind, string> = {
   appointment_confirmation: "Confirmare programare",
   appointment_moved: "Programare mutată",
   appointment_cancelled: "Programare anulată",
+  message_reply: "Răspuns la mesaj",
 };
 
 export const PATIENT_EMAIL_OUTCOMES = ["sent", "failed", "skipped"] as const;
