@@ -16,6 +16,7 @@ import {
 import type { FreeSlotsResult } from "@/features/schedule/server/action-link";
 import { listLinkQuestions, type LinkQuestion } from "@/features/portal/server/link-answers";
 import { listPortalFamily, type PortalPerson } from "@/features/portal/server/practices";
+import { portalDocumentFile, portalLabsAndDocuments, type PortalDocument, type PortalLabResult } from "@/features/portal/server/record";
 import { portalBookingOptions, type BookingPerson } from "@/features/portal/server/booking";
 import {
   portalFormsDue,
@@ -71,6 +72,10 @@ export type PortalRecord = {
   visits: PortalVisit[];
   prescriptions: PortalPrescription[];
   consents: PortalConsent[];
+  /** Confirmed by a Medic, as the lab printed them (#91). */
+  labs: PortalLabResult[];
+  /** What the cabinet issued: scrisori, trimiteri, adeverințe (#91). */
+  documents: PortalDocument[];
 };
 
 // Verified identifiers only — Clerk marks each email/phone with a
@@ -186,6 +191,7 @@ export async function getPortalRecord(patientId?: string): Promise<PortalRecord 
     { patientId },
   );
   if (!data) return null;
+  const extra = (await portalLabsAndDocuments(ctx, data.patient.id)) ?? { labs: [], documents: [] };
 
   // Display names are tier1 (non-PHI): practice + physician lookups.
   const practiceIds = [
@@ -236,7 +242,16 @@ export async function getPortalRecord(patientId?: string): Promise<PortalRecord 
       revokedAt: c.revoked_at ? new Date(c.revoked_at).toISOString() : null,
       practiceName: practiceName.get(c.practice_id) ?? "Cabinet medical",
     })),
+    labs: extra.labs,
+    documents: extra.documents,
   };
+}
+
+/** An issued document's PDF (#91): the holder's, or a Persoană în grijă's with `patientId`. */
+export async function getDocumentForPdf(documentId: string, patientId?: string): Promise<{ title: string; bytes: Uint8Array } | null> {
+  const ctx = await portalContextFromClerk();
+  if (!ctx) return null;
+  return portalDocumentFile(ctx, documentId, patientId);
 }
 
 export type PrescriptionPdfData = {

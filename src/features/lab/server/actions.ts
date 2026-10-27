@@ -17,6 +17,7 @@ import {
   type LabDocumentView,
 } from "@/features/lab/server/documents";
 import { inngest } from "@/inngest/client";
+import { requestRecordNews } from "@/features/portal/server/record-news";
 import { isPhysician } from "@/lib/auth/capabilities";
 import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
 
@@ -68,6 +69,10 @@ export async function confirmLabResult(input: z.infer<typeof confirmSchema>) {
 
   const result = await confirmLabResultForContext(ctx, parsed.data);
   if (!result.ok) return fail(result.error.code, result.error.message);
+
+  // Confirmed: the value is now in the portal's Fișa (0126). The patient is
+  // told once per burst of confirmations, without any value (#91).
+  await requestRecordNews({ practiceId: ctx.practiceId, patientId: result.patientId, kind: "lab" });
 
   return { ok: true as const, data: {} };
 }

@@ -9,6 +9,7 @@ import type { PracticeContext } from "@/lib/auth/context";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
 import type { SignatureFormat, SignatureLevel, SignedDocumentKind } from "@/lib/signing/types";
 import { ensureLabDocsBucket, LAB_DOCS_BUCKET, storageAdmin } from "@/lib/storage/client";
+import { requestRecordNews } from "@/features/portal/server/record-news";
 
 // Archiving an issued document (W7, spec §5.4 :961).
 //
@@ -147,6 +148,10 @@ export async function archiveIssuedDocument(
     // nothing an attacker can distinguish (the 0056 precedent).
     return { ok: false, error: "Pacientul nu a fost găsit." };
   }
+
+  // Issued and frozen: the patient finds it in the portal's Fișa and is told
+  // so by e-mail and push (#91), debounced, without the title.
+  await requestRecordNews({ practiceId: ctx.practiceId, patientId: input.patientId, kind: "document" });
 
   return {
     ok: true,
