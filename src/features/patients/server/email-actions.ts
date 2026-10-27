@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { refreshUserAccountForPatient } from "@/features/accounts/server/user-accounts";
+import { requestPatientAccount } from "@/features/portal/server/account-provision";
 import { NO_EMAIL_REASON_REQUIRED } from "@/features/patients/newPatientSchema";
 import { canSchedule, NO_ROLE_YET } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
@@ -58,6 +59,8 @@ export async function setPatientEmail(input: Input): Promise<Result> {
   if (updated.hasEmail) return { ok: false, error: "Pacientul are deja un email. Reîncărcați pagina." };
   const row = updated.rows[0];
   if (!row) return { ok: false, error: "Pacientul nu a fost găsit." };
+  // A new email gets its Cont de pacient (#83), in the background.
+  if (email) await requestPatientAccount(ctx.practiceId, row.id);
   // The tier1 mirror the automations read follows (best effort).
   await refreshUserAccountForPatient({ patientRef: row.id, fullName: row.full_name, phone: row.phone, email }).catch(
     (err: unknown) => console.error("[patient email] user_accounts refresh failed:", err instanceof Error ? err.message : err),
