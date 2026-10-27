@@ -50,9 +50,9 @@ describe("lab results", () => {
     confirmedAt: null,
   };
 
-  it("says the patient's notice comes in the portal and confirms without notifying", async () => {
+  it("says only confirmed values reach the portal, and confirms one value at a time (#91)", async () => {
     render(<LabResultsPanel patientId="p-1" initialResults={[draft]} initialDocuments={[]} />);
-    expect(screen.getByText(/anunțul către pacient vine în portal/i)).toBeTruthy();
+    expect(screen.getByText(/doar valorile confirmate ajung în portalul pacientului/i)).toBeTruthy();
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(screen.queryByText(/whatsapp/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Confirmă valoarea" }));
