@@ -1,4 +1,5 @@
 import { DeclarationsView } from "@/components/features/portal/DeclarationsView";
+import { PortalScreen } from "@/components/features/portal/shell/PortalScreen";
 import { portalContextFromClerk } from "@/features/portal/server/actions";
 import { listMyDeclarations } from "@/features/portal/server/my-record";
 import { listPortalPractices } from "@/features/portal/server/practices";
@@ -13,14 +14,12 @@ export const metadata = { title: "Declarațiile mele" };
 
 export default async function DeclarationsPage() {
   const ctx = await portalContextFromClerk();
+  const screen = { title: "Declarațiile mele", section: { label: "Profil", href: "/portal/profil" }, back: { label: "Profil", href: "/portal/profil" } };
   if (!ctx) {
     return (
-      <div className="grid max-w-md gap-2 border border-border-muted bg-card p-8 text-center">
-        <h1 className="font-sans text-lg font-bold">Declarațiile mele</h1>
-        <p className="text-sm text-muted-foreground">
-          Reconectați-vă pentru a vedea declarațiile dumneavoastră.
-        </p>
-      </div>
+      <PortalScreen {...screen}>
+        <p className="text-sm text-muted-foreground">Reconectați-vă pentru a vedea declarațiile dumneavoastră.</p>
+      </PortalScreen>
     );
   }
 
@@ -37,21 +36,8 @@ export default async function DeclarationsPage() {
   ]);
 
   return (
-    <div className="grid gap-6">
-      <header className="grid gap-1">
-        <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
-          Portal pacient
-        </p>
-        <h1 className="font-sans text-2xl font-bold tracking-tight">
-          Declarațiile mele
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Ce ați spus medicului despre alergii, medicație și suplimente.
-          Medicul confirmă fiecare declarație înainte să intre în dosar.
-        </p>
-      </header>
-
+    <PortalScreen {...screen} subtitle="Ce ați spus medicului despre alergii, medicație și suplimente. Medicul confirmă fiecare declarație înainte să intre în dosar.">
       <DeclarationsView practices={practices} declarations={declarations} />
-    </div>
+    </PortalScreen>
   );
 }

@@ -6,6 +6,7 @@ import { currentUser } from "@clerk/nextjs/server";
 import { sql } from "drizzle-orm";
 
 import { portalLinkState, type PortalLinkState } from "@/features/patients/server/account-link";
+import { listPortalAppointments, type PortalAppointment } from "@/features/portal/server/appointments";
 import { listPortalFamily, type PortalPerson } from "@/features/portal/server/practices";
 import { readPrescriptionLines } from "@/features/scribe/server/prescription-lines";
 import { inArray } from "drizzle-orm";
@@ -75,6 +76,12 @@ export async function portalContextFromClerk(): Promise<PatientPortalContext | n
       ? createHash("sha256").update(e164).digest("hex")
       : undefined,
   };
+}
+
+/** The account's Programări, read-only (#142). */
+export async function getPortalAppointments(): Promise<PortalAppointment[]> {
+  const ctx = await portalContextFromClerk();
+  return ctx ? listPortalAppointments(ctx) : [];
 }
 
 /** Everyone the account sees, with their cabinets: the start of the portal (#82). */

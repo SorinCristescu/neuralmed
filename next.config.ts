@@ -30,6 +30,9 @@ const nextConfig: NextConfig = {
     ];
   },
   experimental: {
+    // React <ViewTransition> on route navigations: the patient portal's
+    // push/pop and folder-to-person morph (#142, DESIGN.md § 14).
+    viewTransition: true,
     serverActions: {
       // Form-source uploads (TASK-021) go through a server action as
       // multipart form data: 10 MB file cap + multipart overhead headroom.
