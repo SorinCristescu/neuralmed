@@ -11,6 +11,8 @@ import { useRouter } from "next/navigation";
 
 import { cn } from "@/lib/utils";
 
+import "./portal.css";
+
 import { Overlay, renderSheet } from "./screens";
 import { StoreProvider } from "./store";
 import { App, registerSheets } from "./ui";
@@ -28,7 +30,7 @@ type Frame = (typeof FRAMES)[number]["key"];
 
 export function PortalPrototype({ initialVariant, initialFrame }: { initialVariant: string; initialFrame: string }) {
   const router = useRouter();
-  const [variant, setVariant] = React.useState(VARIANTS.some((v) => v.key === initialVariant) ? initialVariant : "A");
+  const [variant, setVariant] = React.useState(VARIANTS.some((v) => v.key === initialVariant) ? initialVariant : "B");
   const [frame, setFrame] = React.useState<Frame>(FRAMES.some((f) => f.key === initialFrame) ? (initialFrame as Frame) : "auto");
   const v = VARIANTS.find((x) => x.key === variant)!;
 

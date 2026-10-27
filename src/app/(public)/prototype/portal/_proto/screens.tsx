@@ -42,7 +42,7 @@ import {
   type PersonId,
 } from "./data";
 import { useStore, useTodo, type Screen } from "./store";
-import { Avatar, Badge, Card, Empty, List, Page, PersonChips, Row, Section, Segmented, useShape } from "./ui";
+import { Avatar, Badge, Card, Empty, List, Page, PersonChips, Row, Section, Segmented, fam, famSoft, useShape } from "./ui";
 
 const STATUS: Record<Appointment["status"], { label: string; tone: "primary" | "success" | "muted" | "danger" }> = {
   booked: { label: "De confirmat", tone: "primary" },
@@ -52,6 +52,17 @@ const STATUS: Record<Appointment["status"], { label: string; tone: "primary" | "
 };
 
 const TODAY = "2026-10-27";
+
+/** A list screen on its own (with its title) or inside a person's screen (without). */
+function Frame({ embedded, title, subtitle, action, children }: { embedded: boolean; title: string; subtitle?: string; action?: React.ReactNode; children: React.ReactNode }) {
+  if (!embedded) return <Page title={title} subtitle={subtitle} action={action}>{children}</Page>;
+  return (
+    <div className="grid gap-4">
+      {children}
+      {action}
+    </div>
+  );
+}
 
 export function titleOf(s: Screen): string {
   switch (s.id) {
@@ -87,32 +98,52 @@ export function titleOf(s: Screen): string {
 
 // ── Appointments ────────────────────────────────────────────────────────────
 
-export function ApptCard({ a, compact = false }: { a: Appointment; compact?: boolean }) {
+const MONTHS = ["ian.", "feb.", "mar.", "apr.", "mai", "iun.", "iul.", "aug.", "sept.", "oct.", "nov.", "dec."];
+
+/** The person an item is for, in their colour. */
+export function PersonTag({ personId }: { personId: PersonId }) {
+  const p = personById(personId);
+  return (
+    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+      <span className="size-2 rounded-full" style={{ background: fam(p.color) }} />
+      {p.short}
+    </span>
+  );
+}
+
+export function ApptCard({ a, showPerson = true }: { a: Appointment; showPerson?: boolean }) {
   const s = useStore();
   const c = cabinetById(a.cabinetId);
   const p = personById(a.personId);
   const st = STATUS[a.status];
-  const forms = s.forms.filter((f) => f.appointmentId === a.id && f.status !== "completed");
+  const forms = s.forms.filter((f) => f.appointmentId === a.id && f.status === "pending");
   return (
-    <Card onClick={() => s.dispatch({ type: "push", screen: { id: "appt", apptId: a.id } })}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="grid gap-0.5">
-          <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
-            {a.date} · {a.time}
+    <Card onClick={() => s.dispatch({ type: "push", screen: { id: "appt", apptId: a.id } })} className="grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-3">
+      <span
+        className="nmp-num grid w-14 justify-items-center rounded-[var(--r-ctl)] py-2"
+        style={{ background: famSoft(p.color), color: fam(p.color) }}
+      >
+        <span className="font-sans text-2xl font-bold leading-none">{Number(a.day.slice(8))}</span>
+        <span className="font-mono text-[10px] uppercase tracking-[0.04em]">{MONTHS[Number(a.day.slice(5, 7)) - 1]}</span>
+      </span>
+      <span className="grid min-w-0 gap-1">
+        <span className="flex items-start justify-between gap-2">
+          <span className="font-sans text-base font-semibold leading-snug tracking-tight">{a.visitType}</span>
+          <Badge tone={st.tone}>{st.label}</Badge>
+        </span>
+        <span className="nmp-num font-mono text-xs text-foreground">
+          {a.date.split(", ")[0]}, ora {a.time}
+        </span>
+        <span className="truncate text-xs text-muted-foreground">
+          {c.name} · {a.doctor}
+        </span>
+        {(showPerson || forms.length > 0) && (
+          <span className="mt-1 flex flex-wrap items-center gap-3">
+            {showPerson && <PersonTag personId={a.personId} />}
+            {forms.length > 0 && <span className="font-mono text-[11px] text-warning">▶ {forms.length === 1 ? "un formular de completat" : `${forms.length} formulare de completat`}</span>}
           </span>
-          <span className="font-sans text-base font-semibold tracking-tight">{a.visitType}</span>
-          <span className="text-xs text-muted-foreground">
-            {c.name} · {a.doctor}
-          </span>
-        </div>
-        <Badge tone={st.tone}>{st.label}</Badge>
-      </div>
-      {!compact && (
-        <div className="flex flex-wrap items-center gap-2">
-          {p.relation !== "eu" && <Badge tone="muted">Pentru {p.short}</Badge>}
-          {forms.length > 0 && <Badge tone="warning">▶ {forms.length} {forms.length === 1 ? "formular" : "formulare"}</Badge>}
-        </div>
-      )}
+        )}
+      </span>
     </Card>
   );
 }
@@ -126,18 +157,24 @@ export function AppointmentsScreen({ personFixed }: { personFixed?: PersonId }) 
     .filter((a) => (when === "next" ? a.day >= TODAY && a.status !== "completed" : a.day < TODAY || a.status === "completed"))
     .sort((x, y) => (when === "next" ? x.day.localeCompare(y.day) : y.day.localeCompare(x.day)));
   return (
-    <Page
+    <Frame embedded={!!personFixed}
       title="Programări"
       action={
-        <NMButton size="sm" onClick={() => s.dispatch({ type: "push", screen: { id: "new" } })}>
-          <CalendarPlus /> Nouă
-        </NMButton>
+        personFixed ? (
+          <NMButton variant="ghost" className="w-full" onClick={() => s.dispatch({ type: "push", screen: { id: "new" } })}>
+            <CalendarPlus /> Programare nouă pentru {personById(personFixed).short}
+          </NMButton>
+        ) : (
+          <NMButton size="sm" onClick={() => s.dispatch({ type: "push", screen: { id: "new" } })}>
+            <CalendarPlus /> Nouă
+          </NMButton>
+        )
       }
     >
       {!personFixed && <PersonChips />}
       <Segmented value={when} onChange={setWhen} options={[{ value: "next", label: "Viitoare" }, { value: "past", label: "Trecute" }]} />
-      <div className="grid gap-3">{list.length ? list.map((a) => <ApptCard key={a.id} a={a} />) : <Empty>Nicio programare</Empty>}</div>
-    </Page>
+      <div className="grid gap-3">{list.length ? list.map((a) => <ApptCard key={a.id} a={a} showPerson={!personFixed} />) : <Empty>Nicio programare</Empty>}</div>
+    </Frame>
   );
 }
 
@@ -151,7 +188,7 @@ export function AppointmentScreen({ apptId }: { apptId: string }) {
   const upcoming = a.status === "booked" || a.status === "confirmed";
   const docs = DOCS.filter((d) => d.personId === a.personId && d.cabinetId === a.cabinetId && a.status === "completed");
   return (
-    <Page title={a.visitType} eyebrow={`${a.date} · ${a.time}`}>
+    <Page title={a.visitType} subtitle={`${a.date} · ${a.time}`}>
       <div className="flex flex-wrap gap-2">
         <Badge tone={st.tone}>{st.label}</Badge>
         {p.relation !== "eu" && <Badge tone="muted">Pentru {p.name}</Badge>}
@@ -274,7 +311,7 @@ export function MoveScreen({ apptId }: { apptId: string }) {
   const s = useStore();
   const a = s.appts.find((x) => x.id === apptId)!;
   return (
-    <Page title="Mută programarea" eyebrow={`Acum: ${a.date} · ${a.time}`}>
+    <Page title="Mută programarea" subtitle={`Acum: ${a.date} · ${a.time}`}>
       <p className="text-sm text-muted-foreground">
         Intervalele libere ale medicului {a.doctor}, pentru {a.visitType.toLowerCase()}.
       </p>
@@ -293,7 +330,7 @@ export function NewAppointmentScreen() {
   const step = !personId ? 0 : !cabinetId ? 1 : !visit ? 2 : !doctor ? 3 : 4;
   const crumbs = [personId && personById(personId).short, cabinetId && cabinetById(cabinetId).name, visit, doctor].filter(Boolean);
   return (
-    <Page title="Programare nouă" eyebrow={`Pasul ${step + 1} din 5`}>
+    <Page title="Programare nouă" subtitle={`Pasul ${step + 1} din 5`}>
       {crumbs.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {crumbs.map((c) => (
@@ -310,7 +347,7 @@ export function NewAppointmentScreen() {
         <Section title="Pentru cine?">
           <List>
             {PERSONS.map((p) => (
-              <Row key={p.id} leading={<Avatar name={p.name} tone={p.id === "ana" ? "ink" : "primary"} />} title={p.name} subtitle={p.relation === "eu" ? "Eu" : "În grija mea"} onClick={() => setPerson(p.id)} />
+              <Row key={p.id} leading={<Avatar person={p} />} title={p.name} subtitle={p.relation === "eu" ? "Eu" : "În grija mea"} onClick={() => setPerson(p.id)} />
             ))}
           </List>
         </Section>
@@ -383,7 +420,7 @@ export function FormsScreen({ personFixed }: { personFixed?: PersonId }) {
   const scope = (p: PersonId) => (personFixed ? p === personFixed : s.person === "all" || s.person === p);
   const byAppt = s.appts.filter((a) => scope(a.personId) && s.forms.some((f) => f.appointmentId === a.id));
   return (
-    <Page title="Formulare">
+    <Frame embedded={!!personFixed} title="Formulare">
       {!personFixed && <PersonChips />}
       {byAppt.length === 0 && <Empty>Nimic de completat</Empty>}
       {byAppt.map((a) => {
@@ -406,7 +443,7 @@ export function FormsScreen({ personFixed }: { personFixed?: PersonId }) {
           </Section>
         );
       })}
-    </Page>
+    </Frame>
   );
 }
 
@@ -416,7 +453,7 @@ export function FormScreen({ formId }: { formId: string }) {
   const [agree, setAgree] = React.useState(false);
   const p = personById(f.personId);
   return (
-    <Page title={f.name} eyebrow={p.relation === "eu" ? "Pentru dumneavoastră" : `Pentru ${p.name}, completat de ${ACCOUNT.name}`}>
+    <Page title={f.name} subtitle={p.relation === "eu" ? "Pentru dumneavoastră" : `Pentru ${p.name}, completat de ${ACCOUNT.name}`}>
       {f.kind === "consimțământ" ? (
         <div className="grid gap-4">
           <Card>
@@ -471,7 +508,7 @@ export function MessagesScreen() {
           return (
             <Row
               key={`${t.cabinetId}-${t.personId}`}
-              leading={<Avatar name={c.name} tone="primary" />}
+              leading={<Avatar name={c.name} />}
               title={
                 <span className="flex items-center gap-2">
                   {c.name}
@@ -550,7 +587,7 @@ export function RecordScreen({ personFixed }: { personFixed?: PersonId }) {
   const newNotes = todo.newNotes.filter((n) => n.personId === who).length;
   const fu = todo.followups.filter((f) => f.personId === who);
   return (
-    <Page title="Fișa">
+    <Frame embedded={!!personFixed} title="Fișa">
       {!personFixed && <Segmented value={who} onChange={setWho} options={PERSONS.map((p) => ({ value: p.id, label: p.short }))} />}
       {fu.map((f) => (
         <Card key={f.id} onClick={() => go({ id: "followup", fuId: f.id })} className="border-primary">
@@ -577,7 +614,7 @@ export function RecordScreen({ personFixed }: { personFixed?: PersonId }) {
       <NMButton variant="ghost" className="w-full">
         <Download /> Descarcă toată fișa (PDF)
       </NMButton>
-    </Page>
+    </Frame>
   );
 }
 
@@ -609,7 +646,7 @@ function Spark({ values, out }: { values: number[]; out: boolean }) {
 export function LabsScreen() {
   const s = useStore();
   return (
-    <Page title="Analize" eyebrow="Confirmate de medic · 15 octombrie · Synevo">
+    <Page title="Analize" subtitle="Confirmate de medic · 15 octombrie · Synevo">
       <List>
         {LABS.map((l) => (
           <Row
@@ -637,7 +674,7 @@ export function LabsScreen() {
 export function LabScreen({ labId }: { labId: string }) {
   const l = LABS.find((x) => x.id === labId)!;
   return (
-    <Page title={l.test} eyebrow={`${l.date} · Synevo`}>
+    <Page title={l.test} subtitle={`${l.date} · Synevo`}>
       <Card>
         <span className={cn("font-sans text-4xl font-bold", l.out && "text-warning")}>
           {l.value} <span className="text-base font-medium text-muted-foreground">{l.unit}</span>
@@ -769,7 +806,7 @@ export function FollowupScreen({ fuId }: { fuId: string }) {
   const f = FOLLOWUPS.find((x) => x.id === fuId)!;
   const [score, setScore] = React.useState<number | null>(null);
   return (
-    <Page title={f.title} eyebrow={`De la ${f.doctor} · ${f.due}`}>
+    <Page title={f.title} subtitle={`De la ${f.doctor} · ${f.due}`}>
       <div className="grid gap-2">
         <span className="font-mono text-xs font-medium uppercase tracking-[0.04em]">Cum vă simțiți, de la 1 la 5?</span>
         <div className="grid grid-cols-5 gap-2">
@@ -805,7 +842,7 @@ export function ProfileScreen() {
     <Page title="Profil">
       <Card>
         <div className="flex items-center gap-3">
-          <Avatar name={ACCOUNT.name} />
+          <Avatar person={PERSONS[0]} size="lg" />
           <div className="grid">
             <span className="font-sans text-base font-semibold">{ACCOUNT.name}</span>
             <span className="font-mono text-xs text-muted-foreground">{ACCOUNT.email}</span>
@@ -815,7 +852,7 @@ export function ProfileScreen() {
       <Section title="Persoane">
         <List>
           {PERSONS.map((p) => (
-            <Row key={p.id} leading={<Avatar name={p.name} tone={p.id === "ana" ? "ink" : "primary"} />} title={p.name} subtitle={p.relation === "eu" ? "Eu" : `În grija mea · ${p.age} ani`} />
+            <Row key={p.id} leading={<Avatar person={p} />} title={p.name} subtitle={p.relation === "eu" ? "Eu" : `În grija mea · ${p.age} ani`} />
           ))}
         </List>
       </Section>
@@ -897,7 +934,7 @@ export function InstallScreen() {
   const s = useStore();
   const [os, setOs] = React.useState<"ios" | "android">("ios");
   return (
-    <Page title="Instalează aplicația" eyebrow="NeuralMed pe ecranul telefonului">
+    <Page title="Instalează aplicația" subtitle="NeuralMed pe ecranul telefonului">
       <Segmented value={os} onChange={setOs} options={[{ value: "ios", label: "iPhone" }, { value: "android", label: "Android" }]} />
       {os === "ios" ? (
         <List>
@@ -951,7 +988,7 @@ function SheetBody({ sheet }: { sheet: NonNullable<ReturnType<typeof useStore>["
         <h2 className="font-sans text-xl font-semibold tracking-tight">Pentru cine vedeți portalul?</h2>
         <List>
           {opts.map((o) => (
-            <Row key={o.id} leading={<Avatar name={o.name} tone={o.id === "matei" ? "primary" : "ink"} />} title={o.name} subtitle={o.sub} meta={s.person === o.id ? <Check className="size-4 text-primary" /> : undefined} chevron={false} onClick={() => s.dispatch({ type: "person", person: o.id })} />
+            <Row key={o.id} leading={o.id === "all" ? <Avatar name="Familia" /> : <Avatar person={personById(o.id)} />} title={o.name} subtitle={o.sub} meta={s.person === o.id ? <Check className="size-4 text-primary" /> : undefined} chevron={false} onClick={() => s.dispatch({ type: "person", person: o.id })} />
           ))}
         </List>
       </div>

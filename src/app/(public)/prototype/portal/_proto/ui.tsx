@@ -1,27 +1,44 @@
 "use client";
 
-// PROTOTYPE (#81), throwaway: the two shells and the small pieces every
-// screen uses. Desktop (container ≥ 1024px) is the cabinet app's frame: a
-// 12.5rem sidebar, a 56px top bar with breadcrumb, a max-w page. Phone and
-// tablet are an app: a navigation bar with back, large titles, a bottom tab
-// bar, bottom sheets. Never a hamburger.
+// PROTOTYPE (#81), throwaway: the two shells and the pieces every screen uses.
+// Desktop (≥ 1024px wide) is the cabinet app's frame: a 12.5rem sidebar, a
+// 56px top bar with breadcrumb, square everything. Phone and tablet are a
+// native app: a large title that collapses into the navigation bar, screens
+// pushed from the right, a translucent tab bar, sheets with a grabber.
+// Corners and ground come from portal.css (--r-*, --p-ground).
 
 import * as React from "react";
+import { flushSync } from "react-dom";
 import { Bell, ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 
 import { BrandLock } from "@/components/brand/brand-lock";
 import { cn } from "@/lib/utils";
 
-import { ACCOUNT, PERSONS } from "./data";
+import { ACCOUNT, PERSONS, type FamilyColor, type Person } from "./data";
 import { useStore, useTodo, type Screen } from "./store";
 
 export type Shape = "phone" | "tablet" | "desktop";
 const ShapeCtx = React.createContext<Shape>("phone");
 export const useShape = () => React.useContext(ShapeCtx);
 
+export const fam = (c: FamilyColor) => `var(--fam-${c})`;
+export const famSoft = (c: FamilyColor) => `var(--fam-${c}-soft)`;
+
+/** Runs a navigation inside a view transition when the browser has them; the
+ *  shell skips its own push motion for that one change. */
+let viewTransitionRunning = false;
+export function withViewTransition(go: () => void) {
+  const doc = document as Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void> } };
+  if (!doc.startViewTransition || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return go();
+  viewTransitionRunning = true;
+  doc.startViewTransition(go).finished.finally(() => {
+    viewTransitionRunning = false;
+  });
+}
+
 export type TabDef = { id: string; label: string; icon: LucideIcon; root: Screen; badge?: (t: ReturnType<typeof useTodo>) => number };
 
-export function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
+function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
   const ref = React.useRef<T>(null);
   const [w, setW] = React.useState(0);
   React.useLayoutEffect(() => {
@@ -52,7 +69,7 @@ export function App({
   const shape: Shape = width >= 1024 ? "desktop" : width >= 700 ? "tablet" : "phone";
   return (
     <ShapeCtx.Provider value={shape}>
-      <div ref={ref} className="relative h-full w-full overflow-hidden bg-background text-foreground">
+      <div ref={ref} data-shape={shape} className="nmp relative h-full w-full overflow-hidden bg-[var(--p-ground)] text-foreground">
         {width > 0 &&
           (shape === "desktop" ? (
             <DesktopShell tabs={tabs} render={render} titleOf={titleOf} />
@@ -67,6 +84,9 @@ export function App({
   );
 }
 
+/** Whether the large title has scrolled under the navigation bar. */
+const CollapsedCtx = React.createContext(false);
+
 function MobileShell({ tabs, render, titleOf }: { tabs: TabDef[]; render: (s: Screen) => React.ReactNode; titleOf: (s: Screen) => string }) {
   const s = useStore();
   const todo = useTodo();
@@ -74,39 +94,71 @@ function MobileShell({ tabs, render, titleOf }: { tabs: TabDef[]; render: (s: Sc
   const stack = s.stacks[s.tab] ?? [];
   const prev = stack[stack.length - 2];
   const scroller = React.useRef<HTMLDivElement>(null);
+  const [collapsed, setCollapsed] = React.useState(false);
+
+  // Push from the right when the stack grows, pop when it shrinks, a quiet
+  // fade when the tab changes: the direction of travel is the meaning.
+  // Derived during render from the previous position (React's pattern for
+  // state that follows props), so the class lands on the new screen at once.
+  const [nav, setNav] = React.useState({ tab: s.tab, depth: s.depth, motion: "" });
+  if (nav.tab !== s.tab || nav.depth !== s.depth) {
+    const motion = viewTransitionRunning ? "" : nav.tab !== s.tab ? "nmp-fade" : s.depth > nav.depth ? "nmp-push" : "nmp-pop";
+    setNav({ tab: s.tab, depth: s.depth, motion });
+    setCollapsed(false);
+  }
+  const motion = nav.motion;
   React.useEffect(() => {
     scroller.current?.scrollTo({ top: 0 });
-  }, [s.screen, s.tab]);
+  }, [s.tab, s.depth, s.screen]);
+
   return (
     <div className="flex h-full flex-col">
-      {/* The navigation bar: back to the previous screen, the title once the
-          page is pushed. Root screens carry their own large title. */}
-      <div className="flex h-12 shrink-0 items-center border-b border-border-muted bg-background/95 px-2 pt-[env(safe-area-inset-top)] backdrop-blur">
-        {s.depth > 1 ? (
-          <>
-            <button
-              type="button"
-              onClick={() => s.dispatch({ type: "back" })}
-              className="flex min-w-0 items-center gap-0.5 py-2 pr-2 font-mono text-sm text-primary"
-            >
-              <ChevronLeft className="size-5 shrink-0" />
-              <span className="max-w-28 truncate">{prev ? titleOf(prev) : "Înapoi"}</span>
-            </button>
-            <span className="absolute left-1/2 max-w-[45%] -translate-x-1/2 truncate font-sans text-[15px] font-semibold">
-              {titleOf(s.screen)}
-            </span>
-          </>
-        ) : (
-          <span className="px-2 font-mono text-[11px] uppercase tracking-[0.04em] text-faint">NeuralMed</span>
+      <div
+        className={cn(
+          "relative z-10 flex h-11 shrink-0 items-center px-1 pt-[env(safe-area-inset-top)] transition-[background-color,border-color] duration-200",
+          // Transparent over the large title, a frosted bar once it scrolls under.
+          collapsed ? "border-b border-border-muted bg-[var(--p-bar)] backdrop-blur-xl" : "border-b border-transparent bg-transparent",
         )}
+      >
+        {s.depth > 1 && (
+          <button
+            type="button"
+            onClick={() => {
+              // Back from a person folds their screen into the folder again.
+              const back = () => flushSync(() => s.dispatch({ type: "back" }));
+              if (s.screen.id === "person") withViewTransition(back);
+              else back();
+            }}
+            className="flex min-h-11 min-w-0 items-center gap-0.5 pr-2 font-mono text-[15px] text-primary"
+          >
+            <ChevronLeft className="size-6 shrink-0" strokeWidth={2.2} />
+            <span className="max-w-28 truncate">{prev ? titleOf(prev) : "Înapoi"}</span>
+          </button>
+        )}
+        <span
+          aria-hidden={!collapsed}
+          className={cn(
+            "pointer-events-none absolute left-1/2 max-w-[50%] -translate-x-1/2 truncate font-sans text-[15px] font-semibold transition-opacity duration-200",
+            collapsed ? "opacity-100" : "opacity-0",
+          )}
+        >
+          {titleOf(s.screen)}
+        </span>
       </div>
-      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <div className={cn("mx-auto w-full px-4 pb-10 pt-4", shape === "tablet" && "max-w-2xl px-6")}>{render(s.screen)}</div>
+      <div
+        ref={scroller}
+        onScroll={(e) => setCollapsed(e.currentTarget.scrollTop > 44)}
+        className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain"
+      >
+        <CollapsedCtx.Provider value={collapsed}>
+          <div key={`${s.tab}:${s.depth}`} className={cn("mx-auto w-full px-4 pb-12 pt-1", shape === "tablet" && "max-w-2xl px-6", motion)}>
+            {render(s.screen)}
+          </div>
+        </CollapsedCtx.Provider>
       </div>
-      {/* The tab bar: always there, one tap to each part of the app. */}
       <nav
         aria-label="Navigare"
-        className="grid shrink-0 border-t border-border-muted bg-background pb-[env(safe-area-inset-bottom)]"
+        className="relative z-10 grid shrink-0 border-t border-border-muted bg-[var(--p-bar)] pb-[env(safe-area-inset-bottom)] backdrop-blur-xl"
         style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
       >
         {tabs.map((t) => {
@@ -118,17 +170,18 @@ function MobileShell({ tabs, render, titleOf }: { tabs: TabDef[]; render: (s: Sc
               type="button"
               onClick={() => s.dispatch({ type: "tab", tab: t.id })}
               aria-current={active ? "page" : undefined}
-              className={cn("relative flex flex-col items-center gap-1 pb-1.5 pt-2", active ? "text-primary" : "text-muted-foreground")}
+              aria-label={n ? `${t.label}, ${n} de făcut` : t.label}
+              className={cn("flex min-h-[52px] flex-col items-center justify-center gap-0.5 pt-1.5 pb-1", active ? "text-primary" : "text-muted-foreground")}
             >
               <span className="relative">
-                <t.icon className="size-6" strokeWidth={active ? 2.2 : 1.6} />
+                <t.icon className="size-[26px]" strokeWidth={active ? 2.1 : 1.6} />
                 {n > 0 && (
-                  <span className="absolute -right-2.5 -top-1 min-w-4 rounded-full bg-destructive px-1 text-center font-mono text-[10px] leading-4 text-white">
+                  <span className="nmp-num absolute -right-2.5 -top-1 min-w-[18px] rounded-full bg-destructive px-1 text-center font-mono text-[10px] font-medium leading-[18px] text-white ring-2 ring-[var(--p-ground)]">
                     {n}
                   </span>
                 )}
               </span>
-              <span className="font-mono text-[10px] tracking-[0.02em]">{t.label}</span>
+              <span className="font-mono text-[10px] tracking-[0.01em]">{t.label}</span>
             </button>
           );
         })}
@@ -142,14 +195,14 @@ function DesktopShell({ tabs, render, titleOf }: { tabs: TabDef[]; render: (s: S
   const todo = useTodo();
   const stack = s.stacks[s.tab] ?? [];
   const tab = tabs.find((t) => t.id === s.tab)!;
-  const person = s.person === "all" ? "Toată familia" : PERSONS.find((p) => p.id === s.person)!.short;
+  const waiting = todo.unread + todo.newDocs.length + todo.newNotes.length;
   return (
-    <div className="flex h-full">
+    <div className="flex h-full bg-background">
       <aside className="flex w-[12.5rem] shrink-0 flex-col border-r border-border-muted bg-sidebar">
         <div className="flex h-14 items-center border-b border-border-muted pl-4">
           <BrandLock href="#" />
         </div>
-        <nav className="grid gap-2 px-2 pt-8">
+        <nav className="grid gap-2 px-2 pt-8" aria-label="Navigare">
           {tabs.map((t) => {
             const active = s.tab === t.id;
             const n = t.badge?.(todo) ?? 0;
@@ -158,14 +211,15 @@ function DesktopShell({ tabs, render, titleOf }: { tabs: TabDef[]; render: (s: S
                 key={t.id}
                 type="button"
                 onClick={() => s.dispatch({ type: "tab", tab: t.id })}
+                aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex h-8 items-center gap-2 px-2 font-mono text-xs font-medium uppercase tracking-[0.04em]",
+                  "flex h-8 items-center gap-2 px-2 font-mono text-xs font-medium uppercase tracking-[0.04em] transition-colors duration-150",
                   active ? "bg-primary text-white" : "text-foreground hover:bg-primary hover:text-white",
                 )}
               >
                 <t.icon className="size-4.5" />
                 <span className="flex-1 text-left">{t.label}</span>
-                {n > 0 && <span className="min-w-5 rounded-full bg-destructive px-1 text-center text-[10px] leading-5 text-white">{n}</span>}
+                {n > 0 && <span className="nmp-num min-w-5 rounded-full bg-destructive px-1 text-center text-[10px] leading-5 text-white">{n}</span>}
               </button>
             );
           })}
@@ -174,9 +228,9 @@ function DesktopShell({ tabs, render, titleOf }: { tabs: TabDef[]; render: (s: S
           <button
             type="button"
             onClick={() => s.dispatch({ type: "push", screen: { id: "profile" } })}
-            className="flex w-full items-center gap-2 p-2 text-left hover:bg-surface-deep"
+            className="flex w-full items-center gap-2 p-2 text-left transition-colors duration-150 hover:bg-surface-deep"
           >
-            <Avatar name={ACCOUNT.name} />
+            <Avatar person={PERSONS[0]} size="sm" />
             <span className="min-w-0">
               <span className="block truncate text-xs font-medium">{ACCOUNT.name}</span>
               <span className="block truncate font-mono text-[10px] text-faint">{ACCOUNT.email}</span>
@@ -187,11 +241,7 @@ function DesktopShell({ tabs, render, titleOf }: { tabs: TabDef[]; render: (s: S
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border-muted bg-background px-4">
           <ol className="flex min-w-0 items-center gap-2 font-mono text-xs uppercase tracking-[0.04em]">
-            <li>
-              <button type="button" onClick={() => s.dispatch({ type: "sheet", sheet: { id: "person" } })} className="hover:text-primary">
-                {person} ▾
-              </button>
-            </li>
+            <li className="text-faint">Portal</li>
             {stack.map((sc, i) => (
               <React.Fragment key={i}>
                 <li className="text-faint">/</li>
@@ -201,7 +251,7 @@ function DesktopShell({ tabs, render, titleOf }: { tabs: TabDef[]; render: (s: S
                   ) : (
                     <button
                       type="button"
-                      className="hover:text-primary"
+                      className="uppercase hover:text-primary"
                       onClick={() => {
                         for (let k = stack.length - 1; k > i; k--) s.dispatch({ type: "back" });
                       }}
@@ -213,19 +263,21 @@ function DesktopShell({ tabs, render, titleOf }: { tabs: TabDef[]; render: (s: S
               </React.Fragment>
             ))}
           </ol>
-          <span className="relative">
+          <span className="relative" aria-label={waiting ? `${waiting} noutăți` : "Nicio noutate"}>
             <Bell className="size-5" />
-            {todo.unread + todo.newDocs.length + todo.newNotes.length > 0 && (
-              <span className="absolute -right-2 -top-1.5 min-w-4 rounded-full bg-destructive px-1 text-center font-mono text-[10px] leading-4 text-white">
-                {todo.unread + todo.newDocs.length + todo.newNotes.length}
-              </span>
+            {waiting > 0 && (
+              <span className="nmp-num absolute -right-2 -top-1.5 min-w-4 rounded-full bg-destructive px-1 text-center font-mono text-[10px] leading-4 text-white">{waiting}</span>
             )}
           </span>
         </header>
         <main className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto grid max-w-5xl gap-6 p-8">
             {s.depth > 1 && (
-              <button type="button" onClick={() => s.dispatch({ type: "back" })} className="flex w-fit items-center gap-1 font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground hover:text-primary">
+              <button
+                type="button"
+                onClick={() => s.dispatch({ type: "back" })}
+                className="flex w-fit items-center gap-1 font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground hover:text-primary"
+              >
                 <ChevronLeft className="size-4" /> Înapoi
               </button>
             )}
@@ -239,27 +291,56 @@ function DesktopShell({ tabs, render, titleOf }: { tabs: TabDef[]; render: (s: S
 
 // ── Sheets and toasts ───────────────────────────────────────────────────────
 
-let sheetRenderer: ((id: NonNullable<ReturnType<typeof useStore>["sheet"]>) => React.ReactNode) | null = null;
-export function registerSheets(fn: typeof sheetRenderer) {
+type SheetValue = NonNullable<ReturnType<typeof useStore>["sheet"]>;
+let sheetRenderer: ((sheet: SheetValue) => React.ReactNode) | null = null;
+export function registerSheets(fn: (sheet: SheetValue) => React.ReactNode) {
   sheetRenderer = fn;
 }
 
 function SheetHost() {
   const s = useStore();
   const shape = useShape();
+  const [drag, setDrag] = React.useState(0);
+  const [dragging, setDragging] = React.useState(false);
+  const start = React.useRef(0);
   if (!s.sheet || !sheetRenderer) return null;
-  const close = () => s.dispatch({ type: "sheet", sheet: null });
+  const close = () => {
+    setDrag(0);
+    s.dispatch({ type: "sheet", sheet: null });
+  };
+  const desktop = shape === "desktop";
   return (
-    <div className="absolute inset-0 z-40 flex items-end justify-center bg-ink/40 data-[desktop=true]:items-center" data-desktop={shape === "desktop"} onClick={close}>
+    <div className={cn("nmp-scrim absolute inset-0 z-40 flex justify-center bg-ink/40", desktop ? "items-center" : "items-end")} onClick={close}>
       <div
+        role="dialog"
+        aria-modal="true"
         onClick={(e) => e.stopPropagation()}
+        style={{ transform: drag ? `translateY(${drag}px)` : undefined, transition: dragging ? undefined : "transform 240ms var(--ease-out)" }}
         className={cn(
-          "max-h-[85%] w-full overflow-y-auto border-border bg-card",
-          shape === "desktop" ? "max-w-md border p-6 shadow-lg" : "border-t px-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-2",
-          shape === "tablet" && "max-w-xl border-x",
+          "nmp-sheet max-h-[88%] w-full overflow-y-auto bg-card",
+          desktop ? "max-w-md border border-border p-6 shadow-lg" : "rounded-t-[var(--r-sheet)] px-5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-2 shadow-[0_-8px_32px_rgba(0,0,0,0.12)]",
+          shape === "tablet" && "max-w-xl",
         )}
       >
-        {shape !== "desktop" && <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border-muted" />}
+        {!desktop && (
+          // Drag the grabber down to dismiss, as on iOS.
+          <div
+            className="-mx-5 mb-2 flex cursor-grab touch-none justify-center pb-2 pt-1"
+            onPointerDown={(e) => {
+              start.current = e.clientY;
+              setDragging(true);
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => dragging && setDrag(Math.max(0, e.clientY - start.current))}
+            onPointerUp={() => {
+              setDragging(false);
+              if (drag > 90) close();
+              else setDrag(0);
+            }}
+          >
+            <span className="h-[5px] w-10 rounded-full bg-border-muted" />
+          </div>
+        )}
         {sheetRenderer(s.sheet)}
       </div>
     </div>
@@ -271,27 +352,32 @@ function Toast() {
   const shape = useShape();
   if (!s.toast) return null;
   return (
-    <div className={cn("pointer-events-none absolute inset-x-0 z-50 flex justify-center px-4", shape === "desktop" ? "bottom-8" : "bottom-24")}>
-      <div className="border border-ink bg-ink px-4 py-3 font-mono text-xs text-white">{s.toast}</div>
+    <div role="status" className={cn("pointer-events-none absolute inset-x-0 z-50 flex justify-center px-4", shape === "desktop" ? "bottom-8" : "bottom-[76px]")}>
+      <div className={cn("nmp-sheet bg-ink px-4 py-3 font-mono text-xs text-white shadow-lg", shape !== "desktop" && "rounded-full")}>{s.toast}</div>
     </div>
   );
 }
 
 // ── Pieces ─────────────────────────────────────────────────────────────────
 
-export function Avatar({ name, tone = "ink" }: { name: string; tone?: "ink" | "primary" | "success" }) {
-  const initials = name
+export function Avatar({ person, name, size = "md" }: { person?: Person; name?: string; size?: "sm" | "md" | "lg" | "xl" }) {
+  const label = person?.name ?? name ?? "";
+  const initials = label
     .split(" ")
     .map((p) => p[0])
     .slice(0, 2)
     .join("");
   return (
     <span
+      aria-hidden
+      style={{ background: person ? fam(person.color) : undefined }}
       className={cn(
-        "flex size-8 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-medium text-white",
-        tone === "ink" && "bg-ink",
-        tone === "primary" && "bg-primary",
-        tone === "success" && "bg-success",
+        "flex shrink-0 items-center justify-center rounded-full font-mono font-medium text-white",
+        !person && "bg-ink",
+        size === "sm" && "size-7 text-[10px]",
+        size === "md" && "size-9 text-[11px]",
+        size === "lg" && "size-12 text-sm",
+        size === "xl" && "size-16 text-lg",
       )}
     >
       {initials}
@@ -299,25 +385,18 @@ export function Avatar({ name, tone = "ink" }: { name: string; tone?: "ink" | "p
   );
 }
 
-/** A screen's title: a large title on the phone, the cabinet page header on desktop. */
-export function Page({
-  title,
-  eyebrow,
-  action,
-  children,
-}: {
-  title: string;
-  eyebrow?: string;
-  action?: React.ReactNode;
-  children: React.ReactNode;
-}) {
+/** A screen's title: a large title on the phone (it collapses into the bar
+ *  on scroll), the cabinet page header on desktop. What qualifies the title
+ *  goes under it, never above. */
+export function Page({ title, subtitle, action, children }: { title: string; subtitle?: string; action?: React.ReactNode; children: React.ReactNode }) {
   const shape = useShape();
+  const collapsed = React.useContext(CollapsedCtx);
   return (
-    <div className="grid gap-6">
-      <header className="flex items-end justify-between gap-3">
-        <div className="grid gap-1">
-          {eyebrow && <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">{eyebrow}</p>}
-          <h1 className={cn("font-sans font-bold tracking-tight", shape === "desktop" ? "text-2xl" : "text-[28px] leading-tight")}>{title}</h1>
+    <div className={cn("grid", shape === "desktop" ? "gap-6" : "gap-5")}>
+      <header className={cn("flex items-end justify-between gap-3", shape !== "desktop" && "pt-1")}>
+        <div className={cn("grid min-w-0 gap-1 transition-opacity duration-200", collapsed && "opacity-0")}>
+          <h1 className={cn("text-balance font-sans font-bold tracking-tight", shape === "desktop" ? "text-2xl" : "text-[32px] leading-[1.1]")}>{title}</h1>
+          {subtitle && <p className="font-mono text-xs text-muted-foreground">{subtitle}</p>}
         </div>
         {action}
       </header>
@@ -327,10 +406,11 @@ export function Page({
 }
 
 export function Section({ title, action, children }: { title?: string; action?: React.ReactNode; children: React.ReactNode }) {
+  const shape = useShape();
   return (
     <section className="grid gap-2">
       {(title || action) && (
-        <div className="flex items-center justify-between">
+        <div className={cn("flex items-center justify-between", shape !== "desktop" && "px-1")}>
           {title && <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">{title}</h2>}
           {action}
         </div>
@@ -340,9 +420,9 @@ export function Section({ title, action, children }: { title?: string; action?: 
   );
 }
 
-/** A grouped list, like iOS inset lists but square and ink-bordered. */
+/** A grouped list: an inset list on the phone, the ruled list on desktop. */
 export function List({ children }: { children: React.ReactNode }) {
-  return <div className="grid gap-px border border-border-muted bg-border-muted">{children}</div>;
+  return <div className="grid gap-px overflow-hidden rounded-[var(--r-card)] border border-border-muted bg-border-muted">{children}</div>;
 }
 
 export function Row({
@@ -359,7 +439,7 @@ export function Row({
   meta?: React.ReactNode;
   leading?: React.ReactNode;
   onClick?: () => void;
-  tone?: "warning" | "danger" | "success" | "primary";
+  tone?: "danger" | "primary";
   chevron?: boolean;
 }) {
   const Tag = onClick ? "button" : "div";
@@ -367,14 +447,17 @@ export function Row({
     <Tag
       type={onClick ? "button" : undefined}
       onClick={onClick}
-      className={cn("flex min-h-14 w-full items-center gap-3 bg-card px-4 py-3 text-left", onClick && "active:bg-surface-card hover:bg-surface-card")}
+      className={cn(
+        "flex min-h-[52px] w-full items-center gap-3 bg-card px-4 py-3 text-left transition-colors duration-150",
+        onClick && "hover:bg-surface-card active:bg-surface-deep",
+      )}
     >
       {leading}
       <span className="grid min-w-0 flex-1 gap-0.5">
         <span className={cn("text-sm font-medium", tone === "danger" && "text-danger-strong", tone === "primary" && "text-primary")}>{title}</span>
-        {subtitle && <span className="text-xs text-muted-foreground">{subtitle}</span>}
+        {subtitle && <span className="text-xs leading-snug text-muted-foreground">{subtitle}</span>}
       </span>
-      {meta && <span className="shrink-0 text-right font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">{meta}</span>}
+      {meta && <span className="nmp-num shrink-0 text-right font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">{meta}</span>}
       {onClick && chevron && <ChevronRight className="size-4 shrink-0 text-faint" />}
     </Tag>
   );
@@ -384,7 +467,7 @@ export function Badge({ tone, children }: { tone: "warning" | "danger" | "succes
   return (
     <span
       className={cn(
-        "inline-flex w-fit shrink-0 items-center gap-1 whitespace-nowrap border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.04em]",
+        "inline-flex w-fit shrink-0 items-center gap-1 whitespace-nowrap rounded-[var(--r-badge)] border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.04em]",
         tone === "warning" && "border-warning/40 bg-warning/10 text-warning",
         tone === "danger" && "border-destructive/40 bg-destructive/10 text-danger-strong",
         tone === "success" && "border-success/40 bg-success/10 text-success",
@@ -398,53 +481,112 @@ export function Badge({ tone, children }: { tone: "warning" | "danger" | "succes
 }
 
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+  const desktop = useShape() === "desktop";
   return (
-    <div className="grid border border-border bg-surface-card p-0.5" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          onClick={() => onChange(o.value)}
-          className={cn("truncate px-2 py-1.5 font-mono text-xs uppercase tracking-[0.04em]", value === o.value ? "bg-ink text-white" : "text-foreground")}
-        >
-          {o.label}
-        </button>
-      ))}
+    <div
+      role="tablist"
+      className={cn("grid p-0.5", desktop ? "border border-border bg-surface-card" : "rounded-[var(--r-seg)] bg-surface-deep/70")}
+      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+    >
+      {options.map((o) => {
+        const on = value === o.value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="tab"
+            aria-selected={on}
+            onClick={() => onChange(o.value)}
+            className={cn(
+              "min-h-9 truncate px-2 py-1.5 font-mono text-xs uppercase tracking-[0.04em] transition-colors duration-150",
+              desktop ? (on ? "bg-ink text-white" : "text-foreground") : on ? "rounded-[calc(var(--r-seg)-2px)] bg-card text-foreground shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "text-muted-foreground",
+            )}
+          >
+            {o.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
 
-/** Whose things the list shows: everyone, me, or one person in my care. */
+/** A screen's top-level parts: a segmented control on the phone, the
+ *  cabinet app's underline tabs on desktop. */
+export function Tabs<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+  const desktop = useShape() === "desktop";
+  if (!desktop) return <Segmented value={value} options={options} onChange={onChange} />;
+  return (
+    <div role="tablist" className="flex gap-6 border-b border-border-muted">
+      {options.map((o) => {
+        const on = value === o.value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="tab"
+            aria-selected={on}
+            onClick={() => onChange(o.value)}
+            className={cn(
+              "-mb-px border-b-2 py-3 font-mono text-xs font-medium uppercase tracking-[0.04em] transition-colors duration-150",
+              on ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Whose things the list shows: everyone, or one person, each in their colour. */
 export function PersonChips() {
   const s = useStore();
-  const opts = [{ id: "all" as const, label: "Toți" }, ...PERSONS.map((p) => ({ id: p.id, label: p.short }))];
+  const opts = [{ id: "all" as const, label: "Toți", color: null }, ...PERSONS.map((p) => ({ id: p.id, label: p.short, color: p.color }))];
   return (
     <div className="-mx-4 flex gap-2 overflow-x-auto px-4">
-      {opts.map((o) => (
-        <button
-          key={o.id}
-          type="button"
-          onClick={() => s.dispatch({ type: "person", person: o.id })}
-          className={cn(
-            "shrink-0 rounded-full border px-3.5 py-1.5 font-mono text-xs",
-            s.person === o.id ? "border-ink bg-ink text-white" : "border-border-muted bg-card text-foreground",
-          )}
-        >
-          {o.label}
-        </button>
-      ))}
+      {opts.map((o) => {
+        const on = s.person === o.id;
+        return (
+          <button
+            key={o.id}
+            type="button"
+            aria-pressed={on}
+            onClick={() => s.dispatch({ type: "person", person: o.id })}
+            style={on && o.color ? { background: fam(o.color), borderColor: fam(o.color) } : undefined}
+            className={cn(
+              "flex min-h-9 shrink-0 items-center gap-1.5 rounded-[var(--r-chip)] border px-3.5 font-mono text-xs transition-colors duration-150",
+              on ? "border-ink bg-ink text-white" : "border-border-muted bg-card text-foreground",
+            )}
+          >
+            {o.color && !on && <span className="size-2 rounded-full" style={{ background: fam(o.color) }} />}
+            {o.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
 
 export function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="border border-dashed border-border-muted p-8 text-center font-mono text-xs uppercase tracking-[0.04em] text-faint">{children}</p>;
+  return <p className="rounded-[var(--r-card)] border border-dashed border-border-muted p-8 text-center font-mono text-xs uppercase tracking-[0.04em] text-faint">{children}</p>;
 }
 
-export function Card({ children, className, onClick }: { children: React.ReactNode; className?: string; onClick?: () => void }) {
+export function Card({ children, className, onClick, style }: { children: React.ReactNode; className?: string; onClick?: () => void; style?: React.CSSProperties }) {
+  const desktop = useShape() === "desktop";
   const Tag = onClick ? "button" : "div";
   return (
-    <Tag type={onClick ? "button" : undefined} onClick={onClick} className={cn("grid gap-3 border border-border bg-card p-4 text-left", onClick && "hover:border-primary", className)}>
+    <Tag
+      type={onClick ? "button" : undefined}
+      onClick={onClick}
+      style={style}
+      className={cn(
+        "grid gap-3 rounded-[var(--r-card)] border bg-card p-4 text-left transition-colors duration-150",
+        desktop ? "border-border" : "border-border-muted",
+        onClick && (desktop ? "hover:border-primary" : "active:bg-surface-card"),
+        className,
+      )}
+    >
       {children}
     </Tag>
   );

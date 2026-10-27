@@ -2,13 +2,14 @@
 // database; state lives in memory (store.tsx).
 
 export type PersonId = "ana" | "matei";
-export type Person = { id: PersonId; name: string; short: string; relation: "eu" | "în grija mea"; age: number };
+export type FamilyColor = "rose" | "sky" | "olive" | "plum";
+export type Person = { id: PersonId; name: string; short: string; relation: "eu" | "în grija mea"; age: number; color: FamilyColor };
 
 export const ACCOUNT = { name: "Ana Popescu", email: "ana.popescu@example.com" };
 
 export const PERSONS: Person[] = [
-  { id: "ana", name: "Ana Popescu", short: "Ana", relation: "eu", age: 41 },
-  { id: "matei", name: "Matei Popescu", short: "Matei", relation: "în grija mea", age: 7 },
+  { id: "ana", name: "Ana Popescu", short: "Ana", relation: "eu", age: 41, color: "rose" },
+  { id: "matei", name: "Matei Popescu", short: "Matei", relation: "în grija mea", age: 7, color: "sky" },
 ];
 
 export type Cabinet = { id: string; name: string; specialty: string; address: string; phone: string; doctors: string[] };

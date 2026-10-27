@@ -12,5 +12,5 @@ export default async function PortalPrototypePage({
   searchParams: Promise<{ variant?: string; frame?: string }>;
 }) {
   const { variant, frame } = await searchParams;
-  return <PortalPrototype initialVariant={variant ?? "A"} initialFrame={frame ?? "auto"} />;
+  return <PortalPrototype initialVariant={variant ?? "B"} initialFrame={frame ?? "auto"} />;
 }

@@ -1,0 +1,135 @@
+/* PROTOTYPE (#81), throwaway: the portal's adaptation of the NeuralMed world.
+   Phone and tablet: rounded, warm-gray grouped ground, native motion.
+   Desktop: the cabinet app's square frame (every radius back to 0). */
+
+.nmp {
+  --r-card: 16px;
+  --r-ctl: 12px;
+  --r-seg: 10px;
+  --r-sheet: 22px;
+  --r-chip: 999px;
+  --r-badge: 6px;
+  --p-ground: #f2f0ee;
+  --p-bar: color-mix(in oklab, #ffffff 80%, transparent);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* One colour per person: never a status colour (teal, amber, orange) and
+     never the action indigo. Ink-dark enough for white text on top. */
+  --fam-rose: #b8325e;
+  --fam-sky: #0b72a8;
+  --fam-olive: #56711f;
+  --fam-plum: #7d3fae;
+  --fam-rose-soft: #fbe9ef;
+  --fam-sky-soft: #e4f2fa;
+  --fam-olive-soft: #eef3e2;
+  --fam-plum-soft: #f3eafa;
+}
+
+.dark .nmp {
+  --p-ground: #141414;
+  --p-bar: color-mix(in oklab, #202020 82%, transparent);
+  --fam-rose: #e0628c;
+  --fam-sky: #4fb0e3;
+  --fam-olive: #9cbf5a;
+  --fam-plum: #b583e0;
+  --fam-rose-soft: #3a1a26;
+  --fam-sky-soft: #10293a;
+  --fam-olive-soft: #222c12;
+  --fam-plum-soft: #2c1a3a;
+}
+
+.nmp[data-shape="desktop"] {
+  --r-card: 0px;
+  --r-ctl: 0px;
+  --r-seg: 0px;
+  --r-sheet: 0px;
+  --r-badge: 0px;
+  --p-ground: var(--background);
+}
+
+/* The NM primitives are square by design; on the phone they take the app's
+   corners. Desktop keeps them as the cabinet app draws them. */
+.nmp:not([data-shape="desktop"]) [data-slot="nm-button"],
+.nmp:not([data-shape="desktop"]) [data-slot="nm-input"],
+.nmp:not([data-shape="desktop"]) [data-slot="nm-textarea"] {
+  border-radius: var(--r-ctl);
+}
+.nmp:not([data-shape="desktop"]) [data-slot="nm-button"] {
+  min-height: 44px;
+}
+
+.nmp ::selection {
+  background: var(--primary-soft);
+  color: var(--foreground);
+}
+.nmp :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.nmp * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-muted) transparent;
+  -webkit-tap-highlight-color: transparent;
+}
+.nmp .nmp-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Native motion: push from the right, pop back, sheets rise. Nothing else
+   moves. The content is visible by default; motion only starts from it. */
+@keyframes nmp-push {
+  from {
+    transform: translateX(28%);
+    opacity: 0.4;
+  }
+}
+@keyframes nmp-pop {
+  from {
+    transform: translateX(-18%);
+    opacity: 0.4;
+  }
+}
+@keyframes nmp-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes nmp-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+.nmp .nmp-push {
+  animation: nmp-push 340ms var(--ease-out);
+}
+.nmp .nmp-pop {
+  animation: nmp-pop 300ms var(--ease-out);
+}
+.nmp .nmp-scrim {
+  animation: nmp-fade 240ms ease-out;
+}
+.nmp .nmp-sheet {
+  animation: nmp-rise 420ms var(--ease-sheet);
+}
+.nmp[data-shape="desktop"] .nmp-sheet {
+  animation: nmp-fade 180ms ease-out;
+}
+
+/* The signature: a person's folder becomes their screen's header. */
+::view-transition-group(*) {
+  animation-duration: 380ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nmp .nmp-push,
+  .nmp .nmp-pop,
+  .nmp .nmp-sheet,
+  .nmp .nmp-scrim {
+    animation: none;
+  }
+  ::view-transition-group(*) {
+    animation: none;
+  }
+}

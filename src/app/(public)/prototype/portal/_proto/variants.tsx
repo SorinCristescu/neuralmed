@@ -10,7 +10,10 @@
 // Desktop keeps the cabinet app's sidebar in all three, with the same tabs.
 
 import * as React from "react";
+import { flushSync } from "react-dom";
 import {
+  Check,
+  ChevronRight,
   CalendarDays,
   ClipboardList,
   FolderHeart,
@@ -34,7 +37,7 @@ import {
   titleOf,
 } from "./screens";
 import { useStore, useTodo, type Screen } from "./store";
-import { Avatar, Badge, Card, Empty, List, Page, PersonChips, Row, Section, Segmented, useShape, type TabDef } from "./ui";
+import { Avatar, Badge, Card, Empty, List, Page, PersonChips, Row, Section, fam, famSoft, useShape, Tabs, withViewTransition, type TabDef } from "./ui";
 
 export type Variant = { key: string; name: string; tabs: TabDef[]; render: (s: Screen) => React.ReactNode; titleOf: (s: Screen) => string };
 
@@ -84,10 +87,10 @@ function HomeA() {
   return (
     <Page
       title="Bună ziua, Ana"
-      eyebrow="Marți, 27 octombrie"
+      subtitle="Marți, 27 octombrie"
       action={
         <button type="button" onClick={() => s.dispatch({ type: "push", screen: { id: "profile" } })} aria-label="Profil">
-          <Avatar name="Ana Popescu" />
+          <Avatar person={PERSONS[0]} />
         </button>
       }
     >
@@ -136,48 +139,105 @@ const variantA: Variant = {
 
 // ── Variant B: person first ─────────────────────────────────────────────────
 
-function HomeB() {
+/** What one person is waiting on, in plain words, most urgent first. */
+function waitingFor(personId: PersonId, s: ReturnType<typeof useStore>, t: ReturnType<typeof useTodo>) {
+  const lines: { text: string; tone: "primary" | "warning"; go: Screen }[] = [];
+  for (const a of t.toConfirm.filter((x) => x.personId === personId))
+    lines.push({ text: `Confirmați programarea de ${a.date.split(", ")[0]}`, tone: "primary", go: { id: "appt", apptId: a.id } });
+  const forms = s.forms.filter((f) => f.personId === personId && f.status === "pending");
+  if (forms.length) lines.push({ text: forms.length === 1 ? `Completați: ${forms[0].name}` : `${forms.length} formulare de completat`, tone: "warning", go: forms.length === 1 ? { id: "form", formId: forms[0].id } : { id: "person", personId } });
+  for (const f of t.followups.filter((x) => x.personId === personId)) lines.push({ text: `Răspundeți medicului: ${f.title}`, tone: "primary", go: { id: "followup", fuId: f.id } });
+  const news = t.newDocs.filter((d) => d.personId === personId).length + t.newNotes.filter((n) => n.personId === personId).length;
+  if (news) lines.push({ text: news === 1 ? "Ceva nou în fișă" : `${news} noutăți în fișă`, tone: "primary", go: { id: "person", personId } });
+  return lines;
+}
+
+/** Opening a person morphs their folder into the person screen's header. */
+function openPerson(dispatch: ReturnType<typeof useStore>["dispatch"], personId: PersonId) {
+  const go = () => flushSync(() => dispatch({ type: "push", screen: { id: "person", personId } }));
+  withViewTransition(go);
+}
+
+function Folder({ personId }: { personId: PersonId }) {
   const s = useStore();
   const t = useTodo();
+  const p = personById(personId);
+  const lines = waitingFor(personId, s, t);
+  const next = s.appts.filter((a) => a.personId === personId && (a.status === "booked" || a.status === "confirmed")).sort((x, y) => x.day.localeCompare(y.day))[0];
+  const cabinets = [...new Set(s.appts.filter((a) => a.personId === personId).map((a) => cabinetById(a.cabinetId).name))];
   return (
-    <Page title="Familia mea" eyebrow="Marți, 27 octombrie">
+    <div className="grid grid-rows-[auto_1fr]">
+      {/* The folder's tab: the person, in their colour. */}
+      <span
+        className="nmp-num flex w-fit items-center gap-2 rounded-t-[var(--r-ctl)] px-3.5 pb-1.5 pt-2 font-mono text-xs font-medium uppercase tracking-[0.04em] text-white"
+        style={{ background: fam(p.color) }}
+      >
+        {p.short}
+        <span className="font-normal normal-case tracking-normal text-white/80">{p.relation === "eu" ? "eu" : `în grija mea · ${p.age} ani`}</span>
+      </span>
+      <button
+        type="button"
+        onClick={() => openPerson(s.dispatch, personId)}
+        style={{ viewTransitionName: `person-${personId}` }}
+        className="grid gap-4 rounded-[var(--r-card)] rounded-tl-none border border-border-muted bg-card p-4 text-left transition-colors duration-150 active:bg-surface-card"
+      >
+        <span className="flex items-center justify-between gap-3">
+          <span className="font-sans text-xl font-semibold tracking-tight">{p.name}</span>
+          <ChevronRight className="size-5 shrink-0 text-faint" />
+        </span>
+        {lines.length > 0 ? (
+          <span className="grid gap-2">
+            {lines.slice(0, 3).map((l) => (
+              <span key={l.text} className="flex items-start gap-2.5 text-sm leading-snug">
+                <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", l.tone === "warning" ? "bg-warning" : "bg-primary")} />
+                {l.text}
+              </span>
+            ))}
+          </span>
+        ) : (
+          <span className="flex items-center gap-2 text-sm text-success">
+            <Check className="size-4" /> Nimic de făcut acum
+          </span>
+        )}
+        {next && (
+          <span className="flex items-center gap-3 rounded-[var(--r-ctl)] bg-surface-card px-3 py-2.5">
+            <CalendarDays className="size-4 shrink-0 text-muted-foreground" />
+            <span className="grid min-w-0">
+              <span className="truncate text-sm font-medium">{next.visitType}</span>
+              <span className="nmp-num font-mono text-[11px] text-muted-foreground">
+                {next.date}, ora {next.time}
+              </span>
+            </span>
+          </span>
+        )}
+        <span className="font-mono text-[11px] text-faint">{cabinets.join(" · ")}</span>
+      </button>
+    </div>
+  );
+}
+
+function HomeB() {
+  const s = useStore();
+  const shape = useShape();
+  return (
+    <Page title="Familia mea" subtitle="Marți, 27 octombrie">
       <InstallBanner />
-      <div className="grid gap-3">
-        {PERSONS.map((p) => {
-          const next = s.appts.filter((a) => a.personId === p.id && (a.status === "booked" || a.status === "confirmed")).sort((x, y) => x.day.localeCompare(y.day))[0];
-          const todo = t.toConfirm.filter((a) => a.personId === p.id).length + s.forms.filter((f) => f.personId === p.id && f.status === "pending").length + t.followups.filter((f) => f.personId === p.id).length;
-          const cabinets = [...new Set(s.appts.filter((a) => a.personId === p.id).map((a) => cabinetById(a.cabinetId).name))];
-          return (
-            <Card key={p.id} onClick={() => s.dispatch({ type: "push", screen: { id: "person", personId: p.id } })} className="gap-4 p-5">
-              <div className="flex items-center gap-3">
-                <span className={cn("flex size-12 items-center justify-center rounded-full font-mono text-sm text-white", p.id === "ana" ? "bg-ink" : "bg-primary")}>
-                  {p.short[0]}
-                </span>
-                <div className="grid flex-1">
-                  <span className="font-sans text-lg font-semibold">{p.name}</span>
-                  <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">{p.relation === "eu" ? "Eu" : `În grija mea · ${p.age} ani`}</span>
-                </div>
-                {todo > 0 && <Badge tone="warning">{todo} de făcut</Badge>}
-              </div>
-              {next ? (
-                <div className="grid gap-0.5 border-t border-border-muted pt-3">
-                  <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">Următoarea programare</span>
-                  <span className="text-sm font-medium">
-                    {next.date}, {next.time} · {next.visitType}
-                  </span>
-                </div>
-              ) : (
-                <span className="text-xs text-muted-foreground">Nicio programare viitoare</span>
-              )}
-              <span className="font-mono text-[11px] text-muted-foreground">{cabinets.join(" · ")}</span>
-            </Card>
-          );
-        })}
+      <div className={cn("grid gap-5", shape !== "phone" && "grid-cols-2")}>
+        {PERSONS.map((p) => (
+          <Folder key={p.id} personId={p.id} />
+        ))}
       </div>
-      <Section title="Cabinetele mele">
+      <Section title="Cabinetele dumneavoastră">
         <List>
           {CABINETS.map((c) => (
-            <Row key={c.id} title={c.name} subtitle={c.specialty} onClick={() => s.dispatch({ type: "push", screen: { id: "thread", cabinetId: c.id, personId: c.id === "pedia" ? "matei" : "ana" } })} meta="Mesaj" />
+            <Row
+              key={c.id}
+              leading={<Avatar name={c.name} />}
+              title={c.name}
+              subtitle={c.specialty}
+              meta="Scrieți"
+              onClick={() => s.dispatch({ type: "push", screen: { id: "thread", cabinetId: c.id, personId: c.id === "pedia" ? "matei" : "ana" } })}
+            />
           ))}
         </List>
       </Section>
@@ -186,18 +246,45 @@ function HomeB() {
 }
 
 function PersonScreen({ personId }: { personId: PersonId }) {
+  const s = useStore();
+  const t = useTodo();
   const p = personById(personId);
   const [part, setPart] = React.useState<"appts" | "forms" | "record">("appts");
+  const lines = waitingFor(personId, s, t);
   return (
     <div className="grid gap-5">
-      <div className="flex items-center gap-3">
-        <span className={cn("flex size-14 items-center justify-center rounded-full font-mono text-base text-white", p.id === "ana" ? "bg-ink" : "bg-primary")}>{p.short[0]}</span>
-        <div className="grid">
-          <span className="font-sans text-2xl font-bold tracking-tight">{p.name}</span>
-          <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">{p.relation === "eu" ? "Eu" : `În grija mea · ${p.age} ani`}</span>
+      {/* The folder, opened: the same surface, now the person's header. */}
+      <div
+        style={{ viewTransitionName: `person-${personId}`, background: famSoft(p.color) }}
+        className="grid gap-4 rounded-[var(--r-card)] border border-border-muted p-5"
+      >
+        <div className="flex items-center gap-4">
+          <Avatar person={p} size="xl" />
+          <div className="grid min-w-0">
+            <h1 className="truncate font-sans text-[28px] font-bold leading-tight tracking-tight">{p.name}</h1>
+            <p className="font-mono text-xs" style={{ color: fam(p.color) }}>
+              {p.relation === "eu" ? "Eu" : `În grija mea · ${p.age} ani`}
+            </p>
+          </div>
         </div>
+        {lines.length > 0 && (
+          <div className="grid gap-px overflow-hidden rounded-[var(--r-ctl)] bg-border-muted">
+            {lines.map((l) => (
+              <button
+                key={l.text}
+                type="button"
+                onClick={() => (l.go.id === "person" ? setPart(l.text.includes("formulare") ? "forms" : "record") : s.dispatch({ type: "push", screen: l.go }))}
+                className="flex min-h-11 items-center gap-2.5 bg-card px-3 py-2 text-left text-sm transition-colors duration-150 active:bg-surface-card"
+              >
+                <span className={cn("size-2 shrink-0 rounded-full", l.tone === "warning" ? "bg-warning" : "bg-primary")} />
+                <span className="flex-1">{l.text}</span>
+                <ChevronRight className="size-4 text-faint" />
+              </button>
+            ))}
+          </div>
+        )}
       </div>
-      <Segmented value={part} onChange={setPart} options={[{ value: "appts", label: "Programări" }, { value: "forms", label: "Formulare" }, { value: "record", label: "Fișa" }]} />
+      <Tabs value={part} onChange={setPart} options={[{ value: "appts", label: "Programări" }, { value: "forms", label: "Formulare" }, { value: "record", label: "Fișa" }]} />
       {part === "appts" && <AppointmentsScreen personFixed={personId} />}
       {part === "forms" && <FormsScreen personFixed={personId} />}
       {part === "record" && <RecordScreen personFixed={personId} />}
@@ -237,7 +324,7 @@ function InboxC() {
   const go = (screen: Screen) => s.dispatch({ type: "push", screen });
   const empty = !t.toConfirm.length && !t.formsPending.length && !t.followups.length && !t.newDocs.length && !t.newNotes.length && !t.unread;
   return (
-    <Page title="Azi" eyebrow="Marți, 27 octombrie">
+    <Page title="Azi" subtitle="Marți, 27 octombrie">
       <InstallBanner />
       {t.toConfirm.map((a) => (
         <FeedCard key={a.id} kicker={`Programare · ${personById(a.personId).short}`} title={`${a.visitType}, ${a.date}, ora ${a.time}`} body={`${cabinetById(a.cabinetId).name} · ${a.doctor}. Confirmați că veniți.`} tone="primary">
