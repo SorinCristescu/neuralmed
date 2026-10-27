@@ -88,7 +88,7 @@ export async function loadAppointmentEmailContext(input: {
     { action: "patient.read", resourceTable: "tier2.patients", patientId: row.patientRef },
     (tx) =>
       tx.execute(sql`
-        select email, first_name, full_name, date_of_birth::text as date_of_birth, legal_guardian
+        select message_email as email, first_name, full_name, date_of_birth::text as date_of_birth, legal_guardian
         from tier2.patients where id = ${row.patientRef}
       `),
   )) as unknown as {
@@ -98,6 +98,7 @@ export async function loadAppointmentEmailContext(input: {
     date_of_birth: string | null;
     legal_guardian: { name: string | null } | null;
   }[];
+  // The Aparținător's own email when the Fișă has one (0121), else the Pacient's.
   const to = patient?.email?.trim();
   if (!to) return null;
 

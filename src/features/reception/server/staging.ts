@@ -167,7 +167,7 @@ async function hasEmailOnFile(ctx: PracticeContext, patientId: string): Promise<
     { action: "patient.read", resourceTable: "tier2.patients", patientId },
     (tx) =>
       tx.execute(sql`
-        select nullif(btrim(email), '') is not null as has_email from tier2.patients where id = ${patientId}
+        select message_email is not null as has_email from tier2.patients where id = ${patientId}
       `),
   )) as unknown as { has_email: boolean }[];
   return row?.has_email === true;

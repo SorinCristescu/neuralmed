@@ -70,6 +70,14 @@ export const patients = tier2.table(
     // §7 rule 15: under-18 records carry a guardian; consent flows go through
     // them, with a defined transition at majority.
     legalGuardian: jsonb("legal_guardian"),
+    // 0121: the Aparținător's own email, and where every email about this
+    // Pacient goes (the Aparținător's, else the Pacient's).
+    guardianEmail: text("guardian_email").generatedAlwaysAs(
+      sql`lower(NULLIF(btrim(legal_guardian ->> 'email'), ''))`,
+    ),
+    messageEmail: text("message_email").generatedAlwaysAs(
+      sql`COALESCE(NULLIF(btrim(legal_guardian ->> 'email'), ''), NULLIF(btrim(email), ''))`,
+    ),
     deceasedDate: date("deceased_date"),
     clerkUserId: text("clerk_user_id").unique(),
     // Registering practice — part of the visibility rule and the anti-claim

@@ -174,6 +174,13 @@ async function resolveAccountPatients(ctx: PatientPortalContext, db: Tier2Db): P
     ctx,
     async (tx) => {
       let people = await readAccountPatients(tx, ctx.clerkUserId);
+      // The Aparținător (ticket #84): every Pacient whose Fișă names this
+      // verified email as the Aparținător's is „în grija mea”, before the
+      // email and phone flows below can take the child for the holder.
+      if (ctx.email) {
+        const [linked] = (await tx.execute(sql`select tier2.portal_link_guardian() as n`)) as unknown as { n: number }[];
+        if ((linked?.n ?? 0) > 0) people = await readAccountPatients(tx, ctx.clerkUserId);
+      }
       // The verified email (ticket #83): records of the holder link by
       // themselves; anyone else on the address is a question for the portal
       // (link-questions.ts), so the phone flow below does not guess.
