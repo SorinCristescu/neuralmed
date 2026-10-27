@@ -7,6 +7,7 @@ import { sql } from "drizzle-orm";
 
 import { portalLinkState, type PortalLinkState } from "@/features/patients/server/account-link";
 import { listPortalAppointments, type PortalAppointment } from "@/features/portal/server/appointments";
+import { listLinkQuestions, type LinkQuestion } from "@/features/portal/server/link-answers";
 import { listPortalFamily, type PortalPerson } from "@/features/portal/server/practices";
 import { readPrescriptionLines } from "@/features/scribe/server/prescription-lines";
 import { inArray } from "drizzle-orm";
@@ -76,6 +77,12 @@ export async function portalContextFromClerk(): Promise<PatientPortalContext | n
       ? createHash("sha256").update(e164).digest("hex")
       : undefined,
   };
+}
+
+/** The people on the account's email still waiting for an answer (#83). */
+export async function getLinkQuestions(): Promise<LinkQuestion[]> {
+  const ctx = await portalContextFromClerk();
+  return ctx ? listLinkQuestions(ctx) : [];
 }
 
 /** The account's Programări, read-only (#142). */

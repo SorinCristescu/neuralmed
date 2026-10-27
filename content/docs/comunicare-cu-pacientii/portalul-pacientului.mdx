@@ -20,9 +20,21 @@ Portalul este pentru pacienți. Echipa cabinetului nu îl folosește direct.
 
 1. Pacientul deschide adresa aplicației, urmată de **/portal**.
 2. Se autentifică cu adresa de email, fără parolă: primește un cod pe email.
-3. Contul se leagă singur de fișa lui, după emailul sau telefonul verificat folosit la cabinet.
+3. Contul se leagă de fișele care au acest email, la toate cabinetele NeuralMed.
 
 Dacă nu se găsește nicio fișă, pacientul vede un mesaj care îi cere să contacteze cabinetul. Corectați emailul sau telefonul din fișa pacientului.
+
+### Cine sunt pacienții de pe acest email
+
+Când pe email este o singură persoană adultă, contul se leagă singur de fișele ei, de la fiecare cabinet. Fără nicio întrebare.
+
+Când o familie folosește aceeași adresă, pe email sunt mai multe persoane. La fel și când singura persoană este un copil. Atunci portalul întreabă, pentru fiecare: **Cine sunt acești pacienți?**
+
+- **Eu**: fișa este a pacientului care a intrat în cont. O singură persoană poate fi „eu”.
+- **În grija mea**: un copil sau o altă persoană de care are grijă. Fișa apare în **Familia mea**.
+- **Nu-l cunosc**: fișa nu este a lui. Nu mai este întrebat de ea, iar cabinetul primește sarcina **Email greșit la pacient**.
+
+Răspunsurile se dau o singură dată. O fișă nouă a aceleiași persoane, de la alt cabinet, se adaugă singură în cont.
 
 ## Cum arată portalul
 
@@ -77,6 +89,9 @@ Pacientul alege cabinetul și apasă **Trimite declarația**. Fiecare declarați
 <Intrebari>
   <Intrebare intrebare="Pacientul nu își vede vizita de ieri.">
     Vizita apare după ce medicul confirmă nota și rezumatul este gata.
+  </Intrebare>
+  <Intrebare intrebare="Am primit sarcina „Email greșit la pacient”. Ce fac?">
+    Cine folosește adresa din fișă a spus în portal că nu îl cunoaște pe pacient. Apăsați pe sarcină: se deschide fișa. Sunați pacientul și corectați emailul.
   </Intrebare>
   <Intrebare intrebare="Pacientul a declarat o alergie. Unde o văd?">
     În fișa pacientului, unde medicul confirmă sau respinge declarațiile. Vedeți [Pacienți](/documentatie/pacienti).

@@ -27,8 +27,12 @@ export function taskDetail(source: string, detail: Record<string, unknown>): str
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
-/** «Lipsește emailul» opens the Pacient's Fișă, where the email is recorded. */
+/**
+ * «Lipsește emailul» and «Email greșit la pacient» open the Pacient's Fișă,
+ * where the email is recorded.
+ */
 export function taskHref(source: string, detail: Record<string, unknown>): string | null {
   const patientId = (detail as { patientId?: unknown }).patientId;
-  return source === "missing_email" && typeof patientId === "string" ? `/patients/${patientId}` : null;
+  const opensFisa = source === "missing_email" || source === "portal_link";
+  return opensFisa && typeof patientId === "string" ? `/patients/${patientId}` : null;
 }

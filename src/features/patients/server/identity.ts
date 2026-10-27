@@ -3,6 +3,7 @@ import "server-only";
 import { sql, type SQL } from "drizzle-orm";
 
 import { refreshUserAccountForPatient, upsertUserAccountForPatient } from "@/features/accounts/server/user-accounts";
+import { requestPatientAccount } from "@/features/portal/server/account-provision";
 import { decideMatch, type MatchReason, type MatchRow } from "@/features/patients/match";
 import { EMAIL_REQUIRED } from "@/features/patients/newPatientSchema";
 import { flagDuplicates } from "@/features/patients/server/duplicates";
@@ -302,6 +303,8 @@ export async function registerPatient(
       console.error("user_accounts dual-write failed", err);
     }
   }
+  // A new Pacient with an email gets a Cont de pacient (#83), in the background.
+  if (outcome.kind === "created" && email) await requestPatientAccount(ctx.practiceId, outcome.id);
   return outcome;
 }
 
@@ -337,6 +340,8 @@ export async function fillMissingEmail(
       )) as unknown as { id: string; full_name: string; phone: string | null }[],
   );
   if (!email || !filled) return;
+  // The completed email gets its Cont de pacient (#83), in the background.
+  await requestPatientAccount(ctx.practiceId, filled.id);
   // The tier1 mirror the automations read follows (best effort).
   await refreshUserAccountForPatient({ patientRef: filled.id, fullName: filled.full_name, phone: filled.phone, email }).catch(
     (err: unknown) => console.error("[patient email] user_accounts refresh failed:", err instanceof Error ? err.message : err),
