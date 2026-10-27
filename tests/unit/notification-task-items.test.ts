@@ -10,8 +10,14 @@ describe("taskHref", () => {
     expect(taskHref("missing_email", { patientId: "p-1" })).toBe("/patients/p-1");
   });
 
+  it("«Email greșit la pacient» (ticket #83) opens the Fișă whose email to correct", () => {
+    expect(taskHref("portal_link", { patientId: "p-1" })).toBe("/patients/p-1");
+    // A failed link names several records: it stays on Notificări.
+    expect(taskHref("portal_link", {})).toBeNull();
+  });
+
   it("other tasks keep their type's page", () => {
-    expect(taskHref("portal_link", { patientId: "p-1" })).toBeNull();
+    expect(taskHref("red_flag_response", { patientId: "p-1" })).toBeNull();
     expect(taskHref("missing_email", {})).toBeNull();
   });
 });

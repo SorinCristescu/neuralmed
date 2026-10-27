@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -31,8 +31,13 @@ import {
 // grants that gate cross-org summary reads (no grant → zero rows;
 // revocation immediate), audit rows carrying BOTH practice ids, and the
 // portal's cross-practice visibility.
+//
+// Since ADR-0002 (ticket #83) records on the account's verified EMAIL link at
+// every cabinet by themselves (portal-link-answers.test.ts). The CNP-verified
+// link stays for records the account reaches by its verified PHONE only, so
+// this suite shares a phone across the three practices.
 
-const email = `portab-${randomUUID().slice(0, 8)}@test.ro`;
+const tel = `+407${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
 const clerkId = `user_portab_${randomUUID().slice(0, 8)}`;
 const CNP_B = "1960101223344";
 const CNP_C = "2841203334455";
@@ -47,7 +52,11 @@ let patientA = "";
 let patientB = "";
 let patientC = "";
 
-const portal: PatientPortalContext = { clerkUserId: clerkId, email };
+const portal: PatientPortalContext = {
+  clerkUserId: clerkId,
+  phone: tel,
+  phoneHash: createHash("sha256").update(tel).digest("hex"),
+};
 
 const drCtx = (practiceId: string, memberId: string): PracticeContext => ({
   practiceId,
@@ -78,8 +87,8 @@ async function seedPatient(
   await runWithPracticeContext(drCtx(practiceId, physician), (tx) =>
     tx.execute(sql`
       insert into tier2.patients
-        (id, full_name, email, cnp, created_by_practice_id, created_at)
-      values (${id}, 'Pacient Portabil', ${email}, ${cnp}, ${practiceId},
+        (id, full_name, phone, cnp, created_by_practice_id, created_at)
+      values (${id}, 'Pacient Portabil', ${tel}, ${cnp}, ${practiceId},
               now() - make_interval(days => ${createdDaysAgo}))
     `),
   );
@@ -136,7 +145,7 @@ async function seedSummary(
 }
 
 describe("cross-org portability", () => {
-  it("seeds three practices sharing one patient email", async () => {
+  it("seeds three practices sharing one patient phone", async () => {
     practiceA = await seedPractice("Cabinet Portab A");
     practiceB = await seedPractice("Cabinet Portab B");
     practiceC = await seedPractice("Cabinet Portab C");

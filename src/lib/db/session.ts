@@ -1,7 +1,8 @@
 import { sql } from "drizzle-orm";
 
 import { chooseAccountRecord } from "@/features/patients/match";
-import { readAccountCandidates } from "@/features/patients/server/account-candidates";
+import { readAccountCandidates, readEmailCandidates } from "@/features/patients/server/account-candidates";
+import { decideLinks, groupByPerson } from "@/features/portal/link-questions";
 
 import {
   getPracticeContext,
@@ -173,6 +174,20 @@ async function resolveAccountPatients(ctx: PatientPortalContext, db: Tier2Db): P
     ctx,
     async (tx) => {
       let people = await readAccountPatients(tx, ctx.clerkUserId);
+      // The verified email (ticket #83): records of the holder link by
+      // themselves; anyone else on the address is a question for the portal
+      // (link-questions.ts), so the phone flow below does not guess.
+      if (ctx.email) {
+        const onEmail = groupByPerson(await readEmailCandidates(tx, ctx.clerkUserId, ctx.email));
+        if (onEmail.length > 0) {
+          const holder = people.filter((p) => p.relation === "self").map((p) => p.fullName);
+          const { link } = decideLinks(onEmail, holder);
+          for (const person of link) {
+            for (const r of person.records) await tx.execute(sql`select tier2.portal_answer_link(${r.id}, 'self')`);
+          }
+          return link.length > 0 ? readAccountPatients(tx, ctx.clerkUserId) : people;
+        }
+      }
       if (!people.some((p) => p.relation === "self") && (ctx.phoneHash || ctx.email)) {
         try {
           const { candidates } = await readAccountCandidates(tx, ctx.clerkUserId);

@@ -4,7 +4,8 @@ import { PortalIdentityForm } from "@/components/features/portal/PortalIdentityF
 import { CONTACT_MESSAGE } from "@/components/features/portal/portalLinkCopy";
 import { PortalScreen } from "@/components/features/portal/shell/PortalScreen";
 import { Folder, isUpcoming, List, Row, Section } from "@/components/features/portal/shell/pieces";
-import { getPortalAppointments, getPortalFamily, getPortalLinkState } from "@/features/portal/server/actions";
+import { LinkQuestions } from "@/components/features/portal/shell/LinkQuestions";
+import { getLinkQuestions, getPortalAppointments, getPortalFamily, getPortalLinkState } from "@/features/portal/server/actions";
 import { formatAppTime } from "@/lib/datetime";
 
 export const metadata = { title: "Portal pacient" };
@@ -23,7 +24,17 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
   const { pacient } = await searchParams;
   if (pacient) redirect(`/portal/persoana/${encodeURIComponent(pacient)}`);
 
+  // The questions first: answering them can link records (#83).
+  const questions = await getLinkQuestions();
   const [family, appointments] = await Promise.all([getPortalFamily(), getPortalAppointments()]);
+
+  if (family.length === 0 && questions.length > 0) {
+    return (
+      <PortalScreen title="Bun venit" section={HOME}>
+        <LinkQuestions questions={questions} />
+      </PortalScreen>
+    );
+  }
 
   if (family.length === 0) {
     // Several patients of a cabinet on this phone or email (a family): the
@@ -61,6 +72,7 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
 
   return (
     <PortalScreen title="Familia mea" subtitle={today.charAt(0).toUpperCase() + today.slice(1)} section={HOME}>
+      {questions.length > 0 && <LinkQuestions questions={questions} />}
       <div className="grid gap-5 md:grid-cols-2">
         {family.map((p) => (
           <Folder key={p.id} person={p} people={family} next={nextOf(p.id)} />
