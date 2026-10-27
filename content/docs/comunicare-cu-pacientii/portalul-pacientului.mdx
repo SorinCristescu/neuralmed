@@ -57,6 +57,8 @@ Are două părți:
 - **Programări**: programările persoanei, cu **Viitoare** și **Trecute**.
 - **Fișa**:
   - **Vizite**: data, medicul, cabinetul și un rezumat pe înțelesul pacientului. Apar doar vizitele cu nota confirmată de medic. Până atunci scrie „Rezumatul vizitei nu este încă disponibil.”
+  - **Analize**: rezultatele confirmate de medic, grupate pe zi și laborator, cu valoarea, unitatea și intervalul din buletin. O valoare încă neconfirmată nu apare. Portalul nu le marchează ca normale sau anormale.
+  - **Documente**: documentele emise de cabinet (scrisoare medicală, scrisoare de trimitere, adeverință și altele), fiecare cu **PDF** de descărcat.
   - **Rețete**: rețetele emise, fiecare cu **PDF** de descărcat.
   - **Consimțăminte**: fiecare consimțământ, activ sau revocat, cu data.
   - **Declarațiile mele**: ce i-a spus pacientul medicului (doar pe fișa lui).
@@ -92,14 +94,14 @@ Portalul se instalează pe telefon ca aplicația **NeuralMed**, separată de apl
 - **Pe iPhone**: în Safari, pacientul apasă butonul Partajează, alege „Adaugă pe ecranul principal”, apoi „Adaugă”. Notificările push merg pe iPhone doar din aplicația instalată.
 - **Pe Android**: apasă **Instalează aplicația** sau alege din meniul browserului „Instalează aplicația”.
 
-Cu **Activează pe acest dispozitiv**, telefonul primește o notificare când cabinetul face, mută sau anulează o programare, cu o zi înainte de programare, când apare un document nou, de exemplu rezumatul unei vizite, și când recepția răspunde la un mesaj. Notificarea spune doar cabinetul și ora, fără nimic medical; apăsată, deschide portalul.
+Cu **Activează pe acest dispozitiv**, telefonul primește o notificare când cabinetul face, mută sau anulează o programare, cu o zi înainte de programare, când apare un document nou (rezumatul unei vizite sau un document emis), când medicul confirmă rezultate de analize și când recepția răspunde la un mesaj. Notificarea spune doar cabinetul și ora, fără nimic medical; apăsată, deschide portalul.
 
 Tot acolo, pacientul poate opri:
 
 - **Notificări push**, pe toate dispozitivele contului;
 - **Rechemare la control**, emailul prin care cabinetul îl cheamă la un control.
 
-Emailurile despre programări și documente sosesc oricum.
+Emailurile despre programări și documente sosesc oricum. Pentru un document emis sau pentru rezultate noi de analize, pacientul primește un email care spune doar că a apărut ceva nou în fișă, fără titlul documentului și fără valori.
 
 ## Declarațiile mele
 
