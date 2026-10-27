@@ -28,6 +28,8 @@ import { workflowDispatch } from "@/inngest/workflow-dispatch";
 import { demoAccessExpiry } from "@/inngest/demo-access-expiry";
 import { ensurePatientAccountFn } from "@/inngest/ensure-patient-account";
 import { announceRecordNewsFn } from "@/inngest/announce-record-news";
+import { classifyFollowupResponseFn } from "@/inngest/classify-followup-response";
+import { sendFollowups } from "@/inngest/send-followups";
 
 // Inngest serve endpoint. Requests are verified with INNGEST_SIGNING_KEY in
 // non-dev environments; every function file under src/inngest registers here.
@@ -59,6 +61,8 @@ const ALL_FUNCTIONS = [
     demoAccessExpiry,
     ensurePatientAccountFn,
     announceRecordNewsFn,
+    sendFollowups,
+    classifyFollowupResponseFn,
   ];
 
 

@@ -16,6 +16,7 @@ import {
 import type { FreeSlotsResult } from "@/features/schedule/server/action-link";
 import { listLinkQuestions, type LinkQuestion } from "@/features/portal/server/link-answers";
 import { listPortalFamily, type PortalPerson } from "@/features/portal/server/practices";
+import { getPortalFollowup, portalFollowupsDue, type PortalFollowup } from "@/features/followup/server/portal";
 import {
   portalDocumentFile,
   portalLabsAndDocuments,
@@ -377,4 +378,16 @@ export async function getMyAppointmentForms(appointmentId: string): Promise<Port
 export async function getMyFormsDue(): Promise<PortalFormsDue[]> {
   const ctx = await portalContextFromClerk();
   return ctx ? portalFormsDue(ctx) : [];
+}
+
+/** The follow-ups the family still has to answer (#93). */
+export async function getMyFollowupsDue(): Promise<PortalFollowup[]> {
+  const ctx = await portalContextFromClerk();
+  return ctx ? portalFollowupsDue(ctx) : [];
+}
+
+/** One follow-up waiting for an answer from this account (#93). */
+export async function getMyFollowup(followupId: string): Promise<PortalFollowup | null> {
+  const ctx = await portalContextFromClerk();
+  return ctx ? getPortalFollowup(ctx, followupId) : null;
 }

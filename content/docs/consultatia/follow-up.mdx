@@ -1,56 +1,70 @@
 ---
 title: Follow-up după consultație
-description: Ce apare după ce confirmați nota și de ce follow-up-ul vine în portal.
+description: Cum programați câteva întrebări de urmărire pentru pacient, după ce confirmați nota.
 routes: ["/patients/[id]"]
 audience: [medic]
 ---
 
-Aflați ce se întâmplă după ce confirmați nota unei consultații: follow-up-ul și rezumatul pentru pacient vin în portal.
+Aflați cum îi programați pacientului câteva întrebări de urmărire, la care răspunde în portal la câteva zile după consultație.
+
+<InDemo>
+Portalul pacientului nu este disponibil în demo. După confirmarea notei, fereastra spune că follow-up-ul vine în portal.
+</InDemo>
 
 ## Pentru cine
 
 <Rol>Medic</Rol>
 
-## Ce se întâmplă acum
+## Înainte să începeți
 
-Până la portalul pacientului, nu pleacă nimic către pacient după consultație:
-
-- **Follow-up-ul** nu se mai poate programa. Vine în portal.
-- **Rezumatul consultației** se scrie în fișa pacientului, dar nu i se trimite. Vine în portal.
+- Cabinetul are cel puțin un formular de follow-up publicat în <Meniu>Formulare</Meniu>.
+- Tocmai ați confirmat nota unei consultații înregistrate. Fereastra apare imediat după <Buton>Confirmă nota</Buton>.
+- Portalul pacientului este pornit. Altfel, fereastra spune doar că follow-up-ul vine în portal.
 
 ## Pași
 
 <Pasi>
   <Pas titlu="Confirmați nota">
-    Apăsați <Buton>Confirmă nota</Buton>. Se deschide fereastra „Nota a fost confirmată”.
+    Apăsați <Buton>Confirmă nota</Buton>. Se deschide fereastra „Programați un follow-up?”.
   </Pas>
-  <Pas titlu="Închideți fereastra">
-    Fereastra spune că follow-up-ul și rezumatul vin în portal. Apăsați <Buton>Am înțeles</Buton>.
+  <Pas titlu="Alegeți formularul">
+    La **Formular de follow-up**, alegeți întrebările pe care le primește pacientul.
+  </Pas>
+  <Pas titlu="Alegeți când">
+    La **Trimite peste**, alegeți 3, 7, 14 sau 30 de zile.
+  </Pas>
+  <Pas titlu="Programați">
+    Apăsați <Buton>Programează follow-up</Buton>. Dacă nu este nevoie, apăsați <Buton secundar>Sări peste</Buton>.
   </Pas>
 </Pasi>
 
-<Ecran id="consultatia/nota-confirmata" alt="Fereastra Nota a fost confirmată">
-  <Marcaj tinta="vine-in-portal" nr={1} eticheta="Follow-up-ul și rezumatul vin în portal." />
-  <Marcaj tinta="buton-am-inteles" nr={2} eticheta="Am înțeles închide fereastra." />
-</Ecran>
-
 ## Ce se întâmplă după
 
-- Consultația devine doar de citit.
-- Dacă vreți să aflați cum se simte pacientul, rugați Recepția să-l sune.
+- La data aleasă, pacientul primește un email „Cum vă simțiți după consultație?” și o notificare pe telefon. Răspunde în portal, la **De completat**. Emailul nu conține întrebările.
+- Pentru un copil, emailul pleacă la aparținător, iar întrebarea este „Cum se simte … după consultație?”.
+- Aplicația triază răspunsul:
+  - **stabil**: nu primiți nimic;
+  - **de verificat**: primiți notificarea **Răspuns follow-up de verificat**;
+  - **urgent**: primiți notificarea **Răspuns follow-up urgent**, cu prioritate ridicată. Un câmp marcat ca semnal de alarmă în formular duce direct aici.
+- Orice răspuns neclar se triază ca **de verificat**, niciodată ca stabil.
+- Pacientului i se spune că pentru o urgență sună la 112: răspunsurile nu sunt citite imediat.
 
 ## Probleme frecvente
 
 <Intrebari>
-  <Intrebare intrebare="Nu mai văd alegerea formularului de follow-up.">
-    Follow-up-ul nu se mai programează din aplicație. Revine în portalul pacientului.
+  <Intrebare intrebare="Fereastra spune „Niciun formular de follow-up configurat.”">
+    Cabinetul nu are un formular de follow-up. Creați unul din <Meniu>Formulare</Meniu>, apoi îl veți putea alege la următoarea consultație.
   </Intrebare>
-  <Intrebare intrebare="Nu apare fereastra după o consultație fără înregistrare.">
-    Fereastra apare doar după confirmarea unei note revizuite. Nu apare la salvarea unei note manuale.
+  <Intrebare intrebare="Fereastra spune că follow-up-ul vine în portal.">
+    Portalul pacientului nu este încă pornit. Până atunci, dacă vreți să aflați cum se simte un pacient, rugați Recepția să-l sune.
+  </Intrebare>
+  <Intrebare intrebare="Am închis fereastra din greșeală.">
+    Fereastra apare o singură dată, la confirmarea notei. Dacă o închideți, ați sărit peste follow-up pentru această consultație.
   </Intrebare>
 </Intrebari>
 
 ## Vezi și
 
 - [Semnarea notei](/documentatie/consultatia/semnarea-notei)
+- [Notificările](/documentatie/primii-pasi/notificari)
 - [Formulare](/documentatie/formulare)

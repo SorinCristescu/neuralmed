@@ -12,6 +12,11 @@ const lab = vi.hoisted(() => ({
   uploadLabDocument: vi.fn(),
 }));
 vi.mock("@/features/lab/server/actions", () => lab);
+const followup = vi.hoisted(() => ({
+  getFollowupTemplates: vi.fn(async () => ({ ok: true as const, portal: false, templates: [] as { id: string; name: string }[] })),
+  scheduleFollowup: vi.fn(async () => ({ ok: true as const, scheduledAt: new Date().toISOString() })),
+}));
+vi.mock("@/features/followup/server/actions", () => followup);
 vi.mock("@/lib/toast", () => ({ notify: { success: vi.fn(), error: vi.fn() } }));
 
 import { FollowupDialog } from "@/components/features/scribe/FollowupDialog";
@@ -24,10 +29,19 @@ import type { PracticeContext } from "@/lib/auth/context";
 afterEach(cleanup);
 
 describe("after the note is confirmed", () => {
-  it("says the follow-up and the summary come in the portal, with nothing to schedule", () => {
+  it("with the portal on, offers to schedule a follow-up answered there (#93)", async () => {
+    followup.getFollowupTemplates.mockResolvedValueOnce({ ok: true, portal: true, templates: [{ id: "t-1", name: "Follow-up cardiologie" }] });
     const onDone = vi.fn();
-    render(<FollowupDialog open onDone={onDone} />);
-    expect(screen.getByText(/follow-up-ul.*vine în portal/i)).toBeTruthy();
+    render(<FollowupDialog visitId="v-1" open onDone={onDone} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Programează follow-up" }));
+    await vi.waitFor(() => expect(followup.scheduleFollowup).toHaveBeenCalledWith({ visitId: "v-1", templateId: "t-1", days: 7 }));
+    await vi.waitFor(() => expect(onDone).toHaveBeenCalled());
+  });
+
+  it("with the portal off, says the follow-up and the summary come in the portal, with nothing to schedule", async () => {
+    const onDone = vi.fn();
+    render(<FollowupDialog visitId="v-1" open onDone={onDone} />);
+    expect(await screen.findByText(/follow-up-ul.*vine în portal/i)).toBeTruthy();
     expect(screen.getByText(/rezumatul.*vine în portal/i)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /programează/i })).toBeNull();
     expect(screen.queryByText(/whatsapp/i)).toBeNull();

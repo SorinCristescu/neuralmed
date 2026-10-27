@@ -42,8 +42,8 @@ export function ReviewView({
   const [focusIndex, setFocusIndex] = React.useState(0);
   const [editingKey, setEditingKey] = React.useState<string | null>(null);
   const [confirming, setConfirming] = React.useState(false);
-  // After a successful confirm, say what comes in the portal (follow-up,
-  // summary) before dropping into the read-only view.
+  // After a successful confirm, offer to schedule a follow-up (TASK-060,
+  // answered in the portal since #93) before dropping into the read-only view.
   const [followupOpen, setFollowupOpen] = React.useState(false);
 
   const reviewable = React.useMemo(
@@ -206,7 +206,7 @@ export function ReviewView({
         }
         notify.success("Nota a fost confirmată și semnată.");
         // Keep `confirming` true (button stays disabled) while the
-        // dialog is up; closing it refreshes to read-only.
+        // follow-up dialog is up; closing/scheduling refreshes to read-only.
         setFollowupOpen(true);
       })
       .catch(() => {
@@ -218,6 +218,7 @@ export function ReviewView({
   return (
     <div className="grid gap-4">
       <FollowupDialog
+        visitId={visitId}
         open={followupOpen}
         onDone={() => {
           setFollowupOpen(false);

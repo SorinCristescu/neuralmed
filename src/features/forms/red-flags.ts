@@ -144,7 +144,8 @@ export function detectRedFlags(
   return hits;
 }
 
-function displayAnswer(field: FormField, value: unknown): string {
+/** An answer as a short display string (option labels, «Da»/«Nu»). */
+export function displayAnswer(field: FormField, value: unknown): string {
   const labelFor = (v: string) =>
     field.options?.find((o) => o.value === v)?.label ?? v;
   if (typeof value === "boolean") return value ? "Da" : "Nu";
