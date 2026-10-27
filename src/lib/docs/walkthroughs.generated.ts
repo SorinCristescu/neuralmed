@@ -121,7 +121,7 @@ export const WALKTHROUGHS: Record<string, { title: string; walkthroughs: Walkthr
           },
           {
             "title": "Completați datele",
-            "text": "Completați datele. Completați câmpurile minime: Prenume, Nume, Telefon și Email. Pe email primește pacientul confirmările, mementourile și formularele. Pentru un minor, scrieți emailul aparținătorului. CNP și Data nașterii sunt opționale; din CNP se completează singură data nașterii."
+            "text": "Completați datele. Completați câmpurile minime: Prenume, Nume, Telefon și Email. Pe email primește pacientul confirmările, mementourile și formularele. Pentru un minor, câmpul se numește Emailul aparținătorului: acolo ajung emailurile despre copil. CNP și Data nașterii sunt opționale; din CNP se c…"
           },
           {
             "title": "Dacă pacientul nu are telefon sau email",

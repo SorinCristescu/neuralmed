@@ -29,6 +29,15 @@ export type PatientCandidate = {
 };
 
 /** Someone entering the cabinet: Câmpurile minime plus what is known. */
+/**
+ * The Aparținător as the Fișă keeps it: the phone in the one format (D3),
+ * the email lowercased, or absent (0121).
+ */
+export function guardianRecord(g: NonNullable<NewPerson["guardian"]>) {
+  const email = g.email?.trim().toLowerCase() || null;
+  return { name: g.name, relation: g.relation, phone: toE164(g.phone) ?? g.phone, ...(email ? { email } : {}) };
+}
+
 export type NewPerson = {
   /** The whole name as said or typed; split when the parts are not given. */
   name: string;
@@ -41,7 +50,8 @@ export type NewPerson = {
   noEmailReason?: string | null;
   cnp?: string | null;
   dateOfBirth?: string | null;
-  guardian?: { name: string | null; relation: string; phone: string } | null;
+  /** The Aparținător; their own email (0121) is where emails about the child go. */
+  guardian?: { name: string | null; relation: string; phone: string; email?: string | null } | null;
 };
 
 /** How an existing patient was recognised. */
@@ -233,7 +243,7 @@ export async function registerPatient(
         // records it or ticks «Fără email» with a reason. The AI books anyway
         // and Recepția is asked to get it (1.9). Checked here, on creation
         // only: a patient the cabinet already has is found without it.
-        if (opts.whenUnsure === "ask" && !email && !noEmailReason) {
+        if (opts.whenUnsure === "ask" && !email && !noEmailReason && !person.guardian?.email?.trim()) {
           return { kind: "invalid", message: EMAIL_REQUIRED };
         }
         // A new patient. App-generated id and no RETURNING: under FORCE RLS
@@ -244,9 +254,7 @@ export async function registerPatient(
             : splitPatientName(name);
         const fullName = [parts.firstName, parts.familyName].filter(Boolean).join(" ");
         // The Aparținător's phone in the one format (D3): messages go there.
-        const guardian = person.guardian
-          ? { ...person.guardian, phone: toE164(person.guardian.phone) ?? person.guardian.phone }
-          : null;
+        const guardian = person.guardian ? guardianRecord(person.guardian) : null;
         // A checked CNP is marked valid: the unique index (0105) applies to
         // valid CNPs, per cabinet (ADR 0001).
         await tx.execute(sql`
@@ -304,7 +312,9 @@ export async function registerPatient(
     }
   }
   // A new Pacient with an email gets a Cont de pacient (#83), in the background.
-  if (outcome.kind === "created" && email) await requestPatientAccount(ctx.practiceId, outcome.id);
+  if (outcome.kind === "created" && (email || person.guardian?.email?.trim())) {
+    await requestPatientAccount(ctx.practiceId, outcome.id);
+  }
   return outcome;
 }
 

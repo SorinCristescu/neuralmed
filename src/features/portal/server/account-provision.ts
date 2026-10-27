@@ -79,17 +79,25 @@ export async function ensurePatientAccount(
     { action: "patient.read", resourceTable: "tier2.patients", resourceId: input.patientId },
     async (tx) =>
       (await tx.execute(sql`
-        select full_name, first_name, family_name, email, date_of_birth::text as date_of_birth
+        select full_name, first_name, family_name, message_email as email, guardian_email is not null as for_guardian
         from tier2.patients where id = ${input.patientId}
-      `)) as unknown as { full_name: string; first_name: string | null; family_name: string | null; email: string | null }[],
+      `)) as unknown as {
+        full_name: string;
+        first_name: string | null;
+        family_name: string | null;
+        email: string | null;
+        for_guardian: boolean;
+      }[],
   );
+  // A child with an Aparținător's email (0121): the account is the Aparținător's.
   const email = row?.email?.trim().toLowerCase();
   if (!row || !email) return "no_email";
 
   // One account per address: the first cabinet creates it, every later one finds it.
   const existing = await accounts.findByEmail(email);
   if (existing?.welcomed) return "already_welcomed";
-  const account = existing ?? (await accounts.create({ email, firstName: row.first_name ?? undefined, lastName: row.family_name ?? undefined }));
+  const names = row.for_guardian ? {} : { firstName: row.first_name ?? undefined, lastName: row.family_name ?? undefined };
+  const account = existing ?? (await accounts.create({ email, ...names }));
 
   const [practice] = await db1.select({ name: practices.name }).from(practices).where(eq(practices.id, input.practiceId));
   const base = (process.env.APP_URL ?? "https://neuralmed.io").trim().replace(/\/$/, "");

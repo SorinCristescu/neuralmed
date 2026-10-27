@@ -152,7 +152,7 @@ export async function listPatients(params: z.infer<typeof listSchema> = {}) {
         where d.status = 'open' and (d.patient_a = tier2.patients.id or d.patient_b = tier2.patients.id)
       )`;
       // Nothing is filled in for these: Recepția asks the patient (#75).
-      const missingEmail = sql`nullif(btrim(email), '') is null and no_email_reason is null`;
+      const missingEmail = sql`message_email is null and no_email_reason is null`;
       const filter = sql`${textFilter}
         ${parsed.data.duplicates ? sql`and ${flagged}` : sql``}
         ${parsed.data.missingEmail ? sql`and ${missingEmail}` : sql``}
@@ -269,7 +269,7 @@ export async function getPatient(params: { id: string }) {
         cnp: string | null;
         date_of_birth: string | null;
         created_at: string;
-        legal_guardian: { name: string | null; relation: string; phone: string } | null;
+        legal_guardian: { name: string | null; relation: string; phone: string; email?: string | null } | null;
       }[];
       if (patients.length === 0) return null;
 

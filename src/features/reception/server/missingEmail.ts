@@ -49,7 +49,7 @@ export async function askReceptionForMissingEmail(
     (tx) =>
       tx.execute(sql`
         select full_name,
-               nullif(btrim(email), '') is not null as has_email,
+               message_email is not null as has_email,
                no_email_reason is not null as marked_no_email
         from tier2.patients where id = ${patientId}
       `),

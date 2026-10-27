@@ -411,9 +411,10 @@ async function issueInvitation(
   // this the email channel was unreachable by construction: `channels` could
   // never contain 'email', and the CHECK constraint that guards it never had
   // anything to guard. A patient who gave their email to the front desk months
-  // ago should still be reachable by it.
+  // ago should still be reachable by it. A minor's goes to the Aparținător's
+  // own email when the Fișă has one (0121).
   const stored = (await tx.execute(sql`
-    select phone, email from tier2.patients where id = ${input.patientId}
+    select phone, message_email as email from tier2.patients where id = ${input.patientId}
   `)) as unknown as { phone: string | null; email: string | null }[];
   const phone = input.contact?.phone ?? stored[0]?.phone ?? null;
   const email = input.contact?.email ?? stored[0]?.email ?? null;

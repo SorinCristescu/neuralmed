@@ -513,8 +513,13 @@ export default async function PatientPage({
           minor={isMinorOn(patient.dateOfBirth)}
         />
 
-        {/* «Fără email» with its reason, or «Lipsește emailul» (#75). */}
-        <PatientEmailPanel patientId={patient.id} email={patient.email} noEmailReason={patient.noEmailReason} />
+        {/* «Fără email» with its reason, or «Lipsește emailul» (#75). The
+            Aparținător's own email (0121) is where emails about a child go. */}
+        <PatientEmailPanel
+          patientId={patient.id}
+          email={patient.email ?? patient.legalGuardian?.email ?? null}
+          noEmailReason={patient.noEmailReason}
+        />
 
         {!patient.phone && (
           // «Fără telefon» (spec #1, D9): nothing reaches this patient by
