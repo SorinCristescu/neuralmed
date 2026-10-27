@@ -16,7 +16,13 @@ import {
 import type { FreeSlotsResult } from "@/features/schedule/server/action-link";
 import { listLinkQuestions, type LinkQuestion } from "@/features/portal/server/link-answers";
 import { listPortalFamily, type PortalPerson } from "@/features/portal/server/practices";
-import { portalDocumentFile, portalLabsAndDocuments, type PortalDocument, type PortalLabResult } from "@/features/portal/server/record";
+import {
+  portalDocumentFile,
+  portalLabsAndDocuments,
+  type PortalDocument,
+  type PortalLabResult,
+  type PortalPhysicianNote,
+} from "@/features/portal/server/record";
 import { portalBookingOptions, type BookingPerson } from "@/features/portal/server/booking";
 import {
   portalFormsDue,
@@ -76,6 +82,8 @@ export type PortalRecord = {
   labs: PortalLabResult[];
   /** What the cabinet issued: scrisori, trimiteri, adeverințe (#91). */
   documents: PortalDocument[];
+  /** Note de la medic (#92). */
+  notes: PortalPhysicianNote[];
 };
 
 // Verified identifiers only — Clerk marks each email/phone with a
@@ -191,7 +199,7 @@ export async function getPortalRecord(patientId?: string): Promise<PortalRecord 
     { patientId },
   );
   if (!data) return null;
-  const extra = (await portalLabsAndDocuments(ctx, data.patient.id)) ?? { labs: [], documents: [] };
+  const extra = (await portalLabsAndDocuments(ctx, data.patient.id)) ?? { labs: [], documents: [], notes: [] };
 
   // Display names are tier1 (non-PHI): practice + physician lookups.
   const practiceIds = [
@@ -244,6 +252,7 @@ export async function getPortalRecord(patientId?: string): Promise<PortalRecord 
     })),
     labs: extra.labs,
     documents: extra.documents,
+    notes: extra.notes,
   };
 }
 

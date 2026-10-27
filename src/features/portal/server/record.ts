@@ -5,7 +5,7 @@ import { inArray, sql } from "drizzle-orm";
 import { labDocStore, type DocStore } from "@/features/lab/server/documents";
 import { runWithAuditedPatientContext, type PatientPortalContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
-import { practices } from "@/lib/db/tier1/schema";
+import { members, practices } from "@/lib/db/tier1/schema";
 
 // The Fișa's lab results and documents in the portal (ticket #91). Read in
 // the account's own context: the database shows a result only once a Medic
@@ -31,7 +31,16 @@ export type PortalDocument = {
   practiceName: string;
 };
 
-export type PortalLabsAndDocuments = { labs: PortalLabResult[]; documents: PortalDocument[] };
+/** A Notă de la medic (#92): what the Medic wrote or approved for the Pacient. */
+export type PortalPhysicianNote = {
+  id: string;
+  body: string;
+  sentAt: string; // ISO
+  physicianName: string;
+  practiceName: string;
+};
+
+export type PortalLabsAndDocuments = { labs: PortalLabResult[]; documents: PortalDocument[]; notes: PortalPhysicianNote[] };
 
 async function practiceNames(ids: string[]): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map();
@@ -67,14 +76,33 @@ export async function portalLabsAndDocuments(ctx: PatientPortalContext, patientI
          where patient_id = ${patient.id} and kind = 'issued_document'
          order by created_at desc
       `)) as unknown as { id: string; file_name: string; created_at: string | Date; practice_id: string }[];
-      return { labs, documents };
+      const notes = (await tx.execute(sql`
+        select id, body, created_at, practice_id, physician_id
+          from tier2.physician_notes
+         where patient_id = ${patient.id}
+         order by created_at desc
+      `)) as unknown as { id: string; body: string; created_at: string | Date; practice_id: string; physician_id: string }[];
+      return { labs, documents, notes };
     },
     undefined,
     { patientId },
   );
   if (!data) return null;
-  const names = await practiceNames([...data.labs.map((l) => l.practice_id), ...data.documents.map((d) => d.practice_id)]);
+  const names = await practiceNames([
+    ...data.labs.map((l) => l.practice_id),
+    ...data.documents.map((d) => d.practice_id),
+    ...data.notes.map((n) => n.practice_id),
+  ]);
   const name = (id: string) => names.get(id) ?? "Cabinet medical";
+  const physicianIds = [...new Set(data.notes.map((n) => n.physician_id))];
+  const physicians = physicianIds.length
+    ? new Map(
+        (await db1.select({ id: members.id, name: members.displayName }).from(members).where(inArray(members.id, physicianIds))).map((m) => [
+          m.id,
+          m.name,
+        ]),
+      )
+    : new Map<string, string>();
   return {
     labs: data.labs.map((l) => ({
       id: l.id,
@@ -91,6 +119,13 @@ export async function portalLabsAndDocuments(ctx: PatientPortalContext, patientI
       title: d.file_name,
       issuedAt: new Date(d.created_at).toISOString(),
       practiceName: name(d.practice_id),
+    })),
+    notes: data.notes.map((n) => ({
+      id: n.id,
+      body: n.body,
+      sentAt: new Date(n.created_at).toISOString(),
+      physicianName: physicians.get(n.physician_id) ?? "Medicul",
+      practiceName: name(n.practice_id),
     })),
   };
 }

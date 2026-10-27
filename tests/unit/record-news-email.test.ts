@@ -27,6 +27,14 @@ describe("recordNewsEmail", () => {
     expect(m.html).toMatch(/>Vedeți rezultatele/);
   });
 
+  it("a Notă de la medic (#92): says there is one, not what it says", () => {
+    const m = recordNewsEmail({ ...base, kind: "note" });
+    expect(m.subject).toBe("Cardio Plus: o notă nouă de la medic");
+    expect(m.text).toContain("Cardio Plus a pus în portal o notă de la medic, pentru dumneavoastră. O găsiți în fișa din portalul pacientului.");
+    expect(m.html).toContain("Aveți o notă de la medic");
+    expect(m.html).toMatch(/>Citiți nota/);
+  });
+
   it("names the child when it goes to the Aparținător", () => {
     const m = recordNewsEmail({ ...base, kind: "document", forChild: "Matei" });
     expect(m.text).toContain("un document nou, pentru Matei.");

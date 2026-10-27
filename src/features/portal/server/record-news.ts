@@ -13,7 +13,7 @@ import { db1 } from "@/lib/db/tier1/client";
 import { practices } from "@/lib/db/tier1/schema";
 
 // Something new in a Pacient's Fișa (ticket #91): a document the cabinet
-// issued, or lab results a Medic confirmed. The patient learns it by e-mail
+// issued, lab results a Medic confirmed, or a Notă de la medic (#92). The patient learns it by e-mail
 // (which they cannot turn off) and by push on every device of the accounts
 // that see them. Never a Dată clinică: not the title, not the test, not a value.
 //
@@ -42,7 +42,10 @@ export const recordPath = (patientId: string) => `/portal/persoana/${patientId}?
 const PUSH: Record<RecordNewsKind, { title: string; body: (practice: string) => string }> = {
   document: { title: "Document nou", body: (p) => `${p}: aveți un document nou în portal.` },
   lab: { title: "Rezultate noi", body: (p) => `${p}: aveți rezultate noi de analize în portal.` },
+  note: { title: "Notă de la medic", body: (p) => `${p}: aveți o notă nouă de la medic în portal.` },
 };
+
+const EMAIL_KIND = { document: "document_new", lab: "lab_results_new", note: "physician_note" } as const;
 
 export type RecordNewsOutcome = { emailed: boolean; pushed: number };
 
@@ -85,7 +88,7 @@ export async function announceRecordNews(
       assetBase: process.env.APP_URL,
     });
     emailed = await (deps.email ?? sendPatientEmail)({
-      kind: news.kind === "lab" ? "lab_results_new" : "document_new",
+      kind: EMAIL_KIND[news.kind],
       practiceId: news.practiceId,
       to: patient.message_email,
       subject: mail.subject,

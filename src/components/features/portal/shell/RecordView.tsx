@@ -7,8 +7,8 @@ import { Empty, List, Row, Section } from "./pieces";
 
 // A person's Fișa in the portal (#142): visits with their plain-language
 // summary, the lab results a Medic confirmed and the documents the cabinet
-// issued (#91), prescriptions (PDF), consents, and for the account holder the
-// declarations they made. Note de la medic join here with #92.
+// issued (#91), the Note de la medic (#92), prescriptions (PDF), consents,
+// and for the account holder the declarations they made.
 //
 // Lab values are shown exactly as the lab printed them, with its reference
 // range: the portal never judges a value normal or abnormal.
@@ -65,6 +65,24 @@ export function RecordView({ record }: { record: PortalRecord }) {
           </div>
         )}
       </Section>
+
+      {record.notes.length > 0 && (
+        <Section title="Note de la medic">
+          <div className="grid gap-3" data-doc="note-medic-portal">
+            {record.notes.map((n) => (
+              <article key={n.id} className="grid gap-2 rounded-[var(--r-card)] border border-border-muted bg-card p-4 lg:border-border lg:p-6">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="nmp-num font-sans text-base font-semibold">{day(n.sentAt)}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {n.physicianName} · {n.practiceName}
+                  </span>
+                </div>
+                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{n.body}</p>
+              </article>
+            ))}
+          </div>
+        </Section>
+      )}
 
       <Section title="Analize">
         {record.labs.length === 0 ? (

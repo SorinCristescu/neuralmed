@@ -30,6 +30,9 @@ import { NMButton } from "@/components/nm/button";
 import { IssuedDocumentsPanel } from "@/components/features/documents/IssuedDocumentsPanel";
 import { DeclarationReview } from "@/components/features/patients/DeclarationReview";
 import { PatientTabs } from "@/components/features/patients/PatientTabs";
+import { PhysicianNotesPanel } from "@/components/features/physician-notes/PhysicianNotesPanel";
+import { listPhysicianNotesForContext } from "@/features/physician-notes/server/notes";
+import { patientAccountsEnabled } from "@/features/portal/patient-accounts";
 import { VisitSurface } from "@/components/features/scribe/VisitSurface";
 import { LabResultsPanel } from "@/components/features/lab/LabResultsPanel";
 import {
@@ -268,9 +271,18 @@ export default async function PatientPage({
   const issuedDocuments = isPhysicianView
     ? await listIssuedDocumentsForContext(ctx, patient.id).catch(() => null)
     : null;
+  // #92: the Note de la medic sit with the documents, for the Medic, and only
+  // while the patient portal exists (that is where the patient reads them).
+  const physicianNotes =
+    isPhysicianView && patientAccountsEnabled()
+      ? await listPhysicianNotesForContext(ctx, patient.id).catch(() => null)
+      : null;
   const documentsPanel =
-    isPhysicianView && issuedDocuments ? (
-      <IssuedDocumentsPanel documents={issuedDocuments} />
+    isPhysicianView && (issuedDocuments || physicianNotes) ? (
+      <div className="grid gap-8">
+        {physicianNotes && <PhysicianNotesPanel patientId={patient.id} notes={physicianNotes} />}
+        {issuedDocuments && <IssuedDocumentsPanel documents={issuedDocuments} />}
+      </div>
     ) : null;
 
   // Allergies ride ABOVE the visit surface rather than inside the review pane,
