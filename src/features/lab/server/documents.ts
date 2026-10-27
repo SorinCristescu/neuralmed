@@ -36,7 +36,7 @@ export type DocStore = {
   remove(path: string): Promise<void>;
 };
 
-const supabaseStore: DocStore = {
+export const labDocStore: DocStore = {
   async upload(path, bytes, contentType) {
     await ensureLabDocsBucket();
     const { error } = await storageAdmin.storage
@@ -77,7 +77,7 @@ export type LabDocFailure = {
 export async function uploadLabDocumentForContext(
   ctx: PracticeContext,
   input: { patientId: string; fileName: string; bytes: Uint8Array },
-  store: DocStore = supabaseStore,
+  store: DocStore = labDocStore,
 ): Promise<{ ok: true; document: LabDocumentView } | LabDocFailure> {
   if (input.bytes.length === 0 || input.bytes.length > MAX_LAB_DOC_BYTES) {
     return {
@@ -198,7 +198,7 @@ export async function listLabDocumentsForContext(
 export async function deleteLabDocumentForContext(
   ctx: PracticeContext,
   params: { documentId: string },
-  store: DocStore = supabaseStore,
+  store: DocStore = labDocStore,
 ): Promise<{ ok: true } | { ok: false }> {
   const rows = await runWithAuditedPracticeContext(
     ctx,
@@ -237,7 +237,7 @@ export async function deleteLabDocumentForContext(
 export async function getLabDocumentForContext(
   ctx: PracticeContext,
   params: { documentId: string },
-  store: DocStore = supabaseStore,
+  store: DocStore = labDocStore,
 ): Promise<
   | { fileName: string; contentType: string; bytes: Uint8Array; patientId: string }
   | null
