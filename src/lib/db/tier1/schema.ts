@@ -179,6 +179,8 @@ export const visitTypes = tier1.table(
     noteTemplateId: uuid("note_template_id"),
     intakeTemplateId: uuid("intake_template_id"),
     active: boolean("active").notNull().default(true),
+    // «Se poate programa online» (0122): the patient portal offers it (#87).
+    onlineBooking: boolean("online_booking").notNull().default(false),
     ...timestamps,
   },
   (t) => [index("visit_types_practice_idx").on(t.practiceId)],

@@ -22,9 +22,9 @@ export default async function PortalAppointment({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ mutata?: string }>;
+  searchParams: Promise<{ mutata?: string; noua?: string }>;
 }) {
-  const [{ id }, { mutata }] = await Promise.all([params, searchParams]);
+  const [{ id }, { mutata, noua }] = await Promise.all([params, searchParams]);
   const [appt, family] = await Promise.all([getMyAppointment(id), getPortalFamily()]);
   if (!appt) notFound();
 
@@ -43,7 +43,9 @@ export default async function PortalAppointment({
     ...(page.practicePhone ? [["Telefon", page.practicePhone] as [string, string]] : []),
   ];
   const stateLine =
-    mutata && live
+    noua && live
+      ? "Programarea a fost făcută. Primiți confirmarea pe email."
+      : mutata && live
       ? "Programarea a fost mutată. Noua oră este cea de mai sus."
       : page.state === "confirmed"
         ? "Prezența este confirmată. Vă așteptăm."

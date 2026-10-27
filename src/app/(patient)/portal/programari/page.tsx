@@ -1,16 +1,19 @@
 import { PortalScreen } from "@/components/features/portal/shell/PortalScreen";
 import { AppointmentCard, Empty, isUpcoming, LinkSegments, PersonChips } from "@/components/features/portal/shell/pieces";
-import { getPortalAppointments, getPortalFamily } from "@/features/portal/server/actions";
+import Link from "next/link";
+
+import { nmButtonVariants } from "@/components/nm/button";
+import { getBookingOptions, getPortalAppointments, getPortalFamily } from "@/features/portal/server/actions";
 
 export const metadata = { title: "Programări" };
 
 // Every Programare of the family, at every cabinet (#142). Each opens its
-// page, with «Confirm prezența», «Mut» and «Anulez» (#86); booking a new one
-// comes with #87.
+// page, with «Confirm prezența», «Mut» and «Anulez» (#86); «Programare
+// nouă» books one where a Cabinet allows it online (#87).
 
 export default async function PortalAppointments({ searchParams }: { searchParams: Promise<{ persoana?: string; cand?: string }> }) {
   const { persoana, cand } = await searchParams;
-  const [family, appointments] = await Promise.all([getPortalFamily(), getPortalAppointments()]);
+  const [family, appointments, bookable] = await Promise.all([getPortalFamily(), getPortalAppointments(), getBookingOptions()]);
   const who = family.some((p) => p.id === persoana) ? persoana! : null;
   const past = cand === "trecute";
 
@@ -28,7 +31,17 @@ export default async function PortalAppointments({ searchParams }: { searchParam
   const list = past ? mine.filter((a) => !isUpcoming(a)).reverse() : mine.filter((a) => isUpcoming(a));
 
   return (
-    <PortalScreen title="Programări" section={{ label: "Programări", href: "/portal/programari" }}>
+    <PortalScreen
+      title="Programări"
+      section={{ label: "Programări", href: "/portal/programari" }}
+      action={
+        bookable.length > 0 ? (
+          <Link href="/portal/programari/noua" transitionTypes={["nav-forward"]} data-slot="nm-button" className={nmButtonVariants({ size: "sm" })}>
+            Programare nouă
+          </Link>
+        ) : undefined
+      }
+    >
       {family.length > 1 && <PersonChips people={family} current={who} hrefFor={(id) => href({ persoana: id })} />}
       <LinkSegments
         size="sm"
