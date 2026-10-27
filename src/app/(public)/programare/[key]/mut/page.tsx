@@ -1,11 +1,13 @@
 import { redirect } from "next/navigation";
 
+import { MoveSlotPicker } from "@/components/features/schedule/self-service/MoveSlotPicker";
+import { byDay, callLineFor } from "@/features/schedule/move-days";
 import { appointmentPagePath } from "@/features/schedule/server/action-key";
 import { freeSlotsByKey, openAppointmentByKey } from "@/features/schedule/server/action-link";
 import { formatAppTime } from "@/lib/datetime";
 
+import { moveFromLink } from "../actions";
 import { InvalidLink, Shell } from "../Shell";
-import { MoveSlotPicker, type MoveDay } from "./MoveSlotPicker";
 
 export const metadata = { title: "Mutați programarea", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -30,8 +32,7 @@ export default async function MovePage({ params }: { params: Promise<{ key: stri
   const back = appointmentPagePath(key);
   if (!free.ok) redirect(back);
 
-  const phone = page.practicePhone;
-  const callLine = phone ? `Sunați la cabinet, la ${phone}.` : "Vă rugăm să sunați la cabinet.";
+  const callLine = callLineFor(page.practicePhone);
 
   return (
     <Shell>
@@ -44,7 +45,7 @@ export default async function MovePage({ params }: { params: Promise<{ key: stri
         </p>
       </div>
       {free.slots.length > 0 ? (
-        <MoveSlotPicker appointmentKey={key} days={byDay(free.slots)} backHref={back} callLine={callLine} />
+        <MoveSlotPicker onMove={moveFromLink.bind(null, key)} days={byDay(free.slots)} backHref={back} callLine={callLine} />
       ) : (
         <div className="grid gap-3">
           <p className="border border-border-muted p-3 text-sm">
@@ -56,17 +57,3 @@ export default async function MovePage({ params }: { params: Promise<{ key: stri
   );
 }
 
-/** The free hours, by the Cabinet's calendar day, as the page shows them. */
-function byDay(slots: { startsAt: Date }[]): MoveDay[] {
-  const days: MoveDay[] = [];
-  for (const s of slots) {
-    const id = formatAppTime(s.startsAt, "yyyy-MM-dd");
-    let day = days.at(-1);
-    if (day?.id !== id) {
-      day = { id, label: formatAppTime(s.startsAt, "EEE, d MMM"), longLabel: formatAppTime(s.startsAt, "EEEE, d MMMM"), times: [] };
-      days.push(day);
-    }
-    day.times.push({ startsAt: s.startsAt.toISOString(), label: formatAppTime(s.startsAt, "HH:mm") });
-  }
-  return days;
-}
