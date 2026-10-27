@@ -23,6 +23,8 @@ export const useShape = () => React.useContext(ShapeCtx);
 
 export const fam = (c: FamilyColor) => `var(--fam-${c})`;
 export const famSoft = (c: FamilyColor) => `var(--fam-${c}-soft)`;
+/** The person's colour as text on the page (lighter in the dark theme). */
+export const famInk = (c: FamilyColor) => `var(--fam-${c}-ink)`;
 
 /** Runs a navigation inside a view transition when the browser has them; the
  *  shell skips its own push motion for that one change. */
@@ -96,6 +98,37 @@ function MobileShell({ tabs, render, titleOf }: { tabs: TabDef[]; render: (s: Sc
   const scroller = React.useRef<HTMLDivElement>(null);
   const [collapsed, setCollapsed] = React.useState(false);
 
+  // Back pops one screen, from the button, the device's back or an edge
+  // swipe; leaving a person folds their screen into the folder again.
+  const screenId = s.screen.id;
+  const dispatch = s.dispatch;
+  const popOne = React.useCallback(() => {
+    const back = () => flushSync(() => dispatch({ type: "back" }));
+    if (screenId === "person") withViewTransition(back);
+    else back();
+  }, [screenId, dispatch]);
+  // Each pushed screen is a history entry, so the device's (and the
+  // installed app's) back pops it instead of leaving the portal.
+  const depthSeen = React.useRef(s.depth);
+  React.useEffect(() => {
+    if (s.depth > depthSeen.current) window.history.pushState({ ...window.history.state, nmpDepth: s.depth }, "");
+    depthSeen.current = s.depth;
+  }, [s.depth]);
+  React.useEffect(() => {
+    const onPop = () => {
+      if (depthSeen.current > 1) {
+        depthSeen.current -= 1;
+        popOne();
+      }
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [popOne]);
+  const goBack = () => (window.history.state?.nmpDepth ? window.history.back() : popOne());
+
+  // Swipe from the left edge to go back, as on iOS.
+  const [swipe, setSwipe] = React.useState<{ x0: number; dx: number } | null>(null);
+
   // Push from the right when the stack grows, pop when it shrinks, a quiet
   // fade when the tab changes: the direction of travel is the meaning.
   // Derived during render from the previous position (React's pattern for
@@ -123,12 +156,7 @@ function MobileShell({ tabs, render, titleOf }: { tabs: TabDef[]; render: (s: Sc
         {s.depth > 1 && (
           <button
             type="button"
-            onClick={() => {
-              // Back from a person folds their screen into the folder again.
-              const back = () => flushSync(() => s.dispatch({ type: "back" }));
-              if (s.screen.id === "person") withViewTransition(back);
-              else back();
-            }}
+            onClick={goBack}
             className="flex min-h-11 min-w-0 items-center gap-0.5 pr-2 font-mono text-[15px] text-primary"
           >
             <ChevronLeft className="size-6 shrink-0" strokeWidth={2.2} />
@@ -148,6 +176,17 @@ function MobileShell({ tabs, render, titleOf }: { tabs: TabDef[]; render: (s: Sc
       <div
         ref={scroller}
         onScroll={(e) => setCollapsed(e.currentTarget.scrollTop > 44)}
+        onPointerDown={(e) => {
+          const left = e.currentTarget.getBoundingClientRect().left;
+          if (s.depth > 1 && e.clientX - left < 24) setSwipe({ x0: e.clientX, dx: 0 });
+        }}
+        onPointerMove={(e) => swipe && setSwipe({ ...swipe, dx: Math.max(0, e.clientX - swipe.x0) })}
+        onPointerUp={() => {
+          if (swipe && swipe.dx > 90) goBack();
+          setSwipe(null);
+        }}
+        onPointerCancel={() => setSwipe(null)}
+        style={swipe?.dx ? { transform: `translateX(${swipe.dx}px)` } : undefined}
         className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain"
       >
         <CollapsedCtx.Provider value={collapsed}>
@@ -233,7 +272,7 @@ function DesktopShell({ tabs, render, titleOf }: { tabs: TabDef[]; render: (s: S
             <Avatar person={PERSONS[0]} size="sm" />
             <span className="min-w-0">
               <span className="block truncate text-xs font-medium">{ACCOUNT.name}</span>
-              <span className="block truncate font-mono text-[10px] text-faint">{ACCOUNT.email}</span>
+              <span className="block truncate font-mono text-[10px] text-muted-foreground">{ACCOUNT.email}</span>
             </span>
           </button>
         </div>
@@ -241,10 +280,10 @@ function DesktopShell({ tabs, render, titleOf }: { tabs: TabDef[]; render: (s: S
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border-muted bg-background px-4">
           <ol className="flex min-w-0 items-center gap-2 font-mono text-xs uppercase tracking-[0.04em]">
-            <li className="text-faint">Portal</li>
+            <li className="text-muted-foreground">Portal</li>
             {stack.map((sc, i) => (
               <React.Fragment key={i}>
-                <li className="text-faint">/</li>
+                <li className="text-muted-foreground">/</li>
                 <li className="truncate">
                   {i === stack.length - 1 ? (
                     <span className="text-muted-foreground">{i === 0 ? tab.label : titleOf(sc)}</span>
@@ -263,7 +302,7 @@ function DesktopShell({ tabs, render, titleOf }: { tabs: TabDef[]; render: (s: S
               </React.Fragment>
             ))}
           </ol>
-          <span className="relative" aria-label={waiting ? `${waiting} noutăți` : "Nicio noutate"}>
+          <span className="relative" title="Noutăți: mesaje necitite, documente și note de la medic" aria-label={waiting ? `${waiting} noutăți: mesaje, documente și note` : "Nicio noutate"}>
             <Bell className="size-5" />
             {waiting > 0 && (
               <span className="nmp-num absolute -right-2 -top-1.5 min-w-4 rounded-full bg-destructive px-1 text-center font-mono text-[10px] leading-4 text-white">{waiting}</span>
@@ -303,6 +342,35 @@ function SheetHost() {
   const [drag, setDrag] = React.useState(0);
   const [dragging, setDragging] = React.useState(false);
   const start = React.useRef(0);
+  const panel = React.useRef<HTMLDivElement>(null);
+  const open = !!s.sheet;
+  const dispatch = s.dispatch;
+  // Focus moves into the sheet, stays there, and Escape closes it.
+  React.useEffect(() => {
+    if (!open) return;
+    const before = document.activeElement as HTMLElement | null;
+    const first = panel.current?.querySelector<HTMLElement>("button, [href], input, textarea, select");
+    first?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") dispatch({ type: "sheet", sheet: null });
+      if (e.key !== "Tab" || !panel.current) return;
+      const items = [...panel.current.querySelectorAll<HTMLElement>("button, [href], input, textarea, select")];
+      if (!items.length) return;
+      const [a, z] = [items[0], items[items.length - 1]];
+      if (e.shiftKey && document.activeElement === a) {
+        e.preventDefault();
+        z.focus();
+      } else if (!e.shiftKey && document.activeElement === z) {
+        e.preventDefault();
+        a.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      before?.focus();
+    };
+  }, [open, dispatch]);
   if (!s.sheet || !sheetRenderer) return null;
   const close = () => {
     setDrag(0);
@@ -312,6 +380,7 @@ function SheetHost() {
   return (
     <div className={cn("nmp-scrim absolute inset-0 z-40 flex justify-center bg-ink/40", desktop ? "items-center" : "items-end")} onClick={close}>
       <div
+        ref={panel}
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
@@ -449,7 +518,7 @@ export function Row({
       onClick={onClick}
       className={cn(
         "flex min-h-[52px] w-full items-center gap-3 bg-card px-4 py-3 text-left transition-colors duration-150",
-        onClick && "hover:bg-surface-card active:bg-surface-deep",
+        onClick && "hover:bg-[var(--p-press)] active:bg-[var(--p-press)]",
       )}
     >
       {leading}
@@ -458,7 +527,7 @@ export function Row({
         {subtitle && <span className="text-xs leading-snug text-muted-foreground">{subtitle}</span>}
       </span>
       {meta && <span className="nmp-num shrink-0 text-right font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">{meta}</span>}
-      {onClick && chevron && <ChevronRight className="size-4 shrink-0 text-faint" />}
+      {onClick && chevron && <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" />}
     </Tag>
   );
 }
@@ -480,8 +549,43 @@ export function Badge({ tone, children }: { tone: "warning" | "danger" | "succes
   );
 }
 
-export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+export function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+  size = "md",
+}: {
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (v: T) => void;
+  /** "sm": a second-level filter, small pills, so it never competes with the screen's own parts. */
+  size?: "md" | "sm";
+}) {
   const desktop = useShape() === "desktop";
+  if (size === "sm" && !desktop) {
+    return (
+      <div role="tablist" className="flex gap-1.5">
+        {options.map((o) => {
+          const on = value === o.value;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => onChange(o.value)}
+              className={cn(
+                "min-h-8 rounded-[var(--r-chip)] px-3 font-mono text-xs transition-colors duration-150",
+                on ? "bg-ink text-white dark:bg-white dark:text-ink" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {o.label}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
   return (
     <div
       role="tablist"
@@ -569,7 +673,7 @@ export function PersonChips() {
 }
 
 export function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="rounded-[var(--r-card)] border border-dashed border-border-muted p-8 text-center font-mono text-xs uppercase tracking-[0.04em] text-faint">{children}</p>;
+  return <p className="rounded-[var(--r-card)] border border-dashed border-border-muted p-8 text-center font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">{children}</p>;
 }
 
 export function Card({ children, className, onClick, style }: { children: React.ReactNode; className?: string; onClick?: () => void; style?: React.CSSProperties }) {
@@ -583,7 +687,7 @@ export function Card({ children, className, onClick, style }: { children: React.
       className={cn(
         "grid gap-3 rounded-[var(--r-card)] border bg-card p-4 text-left transition-colors duration-150",
         desktop ? "border-border" : "border-border-muted",
-        onClick && (desktop ? "hover:border-primary" : "active:bg-surface-card"),
+        onClick && (desktop ? "hover:border-primary" : "active:bg-[var(--p-press)]"),
         className,
       )}
     >

@@ -14,12 +14,22 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
 
+  /* A surface a step off the card, for tiles and the pressed state. */
+  --p-tile: #f2f0ee;
+  --p-press: #ebe8e4;
+
   /* One colour per person: never a status colour (teal, amber, orange) and
-     never the action indigo. Ink-dark enough for white text on top. */
+     never the action indigo. The fill stays deep in both themes so white
+     text on it keeps at least 4.5:1; -ink is the same hue as text on the
+     page; -soft is a tint for the person's header. */
   --fam-rose: #b8325e;
-  --fam-sky: #0b72a8;
-  --fam-olive: #56711f;
+  --fam-sky: #0b6a9e;
+  --fam-olive: #4f6a1a;
   --fam-plum: #7d3fae;
+  --fam-rose-ink: #b8325e;
+  --fam-sky-ink: #0b6a9e;
+  --fam-olive-ink: #4f6a1a;
+  --fam-plum-ink: #7d3fae;
   --fam-rose-soft: #fbe9ef;
   --fam-sky-soft: #e4f2fa;
   --fam-olive-soft: #eef3e2;
@@ -29,10 +39,12 @@
 .dark .nmp {
   --p-ground: #141414;
   --p-bar: color-mix(in oklab, #202020 82%, transparent);
-  --fam-rose: #e0628c;
-  --fam-sky: #4fb0e3;
-  --fam-olive: #9cbf5a;
-  --fam-plum: #b583e0;
+  --p-tile: #2c2a2a;
+  --p-press: #2c2a2a;
+  --fam-rose-ink: #f08aab;
+  --fam-sky-ink: #7cc4ec;
+  --fam-olive-ink: #b3d27a;
+  --fam-plum-ink: #c9a0ec;
   --fam-rose-soft: #3a1a26;
   --fam-sky-soft: #10293a;
   --fam-olive-soft: #222c12;
@@ -44,6 +56,7 @@
   --r-ctl: 0px;
   --r-seg: 0px;
   --r-sheet: 0px;
+  --r-chip: 0px;
   --r-badge: 0px;
   --p-ground: var(--background);
 }

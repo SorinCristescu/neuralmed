@@ -7,6 +7,11 @@
 import * as React from "react";
 import {
   AlertTriangle,
+  ArrowRight,
+  ArrowUp,
+  Building2,
+  CircleCheck,
+  CircleDashed,
   CalendarPlus,
   Check,
   Download,
@@ -42,7 +47,7 @@ import {
   type PersonId,
 } from "./data";
 import { useStore, useTodo, type Screen } from "./store";
-import { Avatar, Badge, Card, Empty, List, Page, PersonChips, Row, Section, Segmented, fam, famSoft, useShape } from "./ui";
+import { Avatar, Badge, Card, Empty, List, Page, PersonChips, Row, Section, Segmented, fam, famInk, famSoft, useShape } from "./ui";
 
 const STATUS: Record<Appointment["status"], { label: string; tone: "primary" | "success" | "muted" | "danger" }> = {
   booked: { label: "De confirmat", tone: "primary" },
@@ -87,7 +92,7 @@ export function titleOf(s: Screen): string {
     case "declarations": return "Declarațiile mele";
     case "followup": return "Follow-up";
     case "profile": return "Profil";
-    case "prefs": return "Notificări";
+    case "prefs": return "Notificări și aspect";
     case "install": return "Instalează aplicația";
     case "personal": return "Datele mele";
     case "person": return personById(s.personId).short;
@@ -97,6 +102,18 @@ export function titleOf(s: Screen): string {
 }
 
 // ── Appointments ────────────────────────────────────────────────────────────
+
+/** A form's state: done, waiting, or only at the cabinet; an icon and, when asked, its word. */
+function FormState({ status, labelled = false }: { status: "pending" | "completed" | "in_office"; labelled?: boolean }) {
+  const [Icon, tone, label] =
+    status === "completed" ? [CircleCheck, "text-success", "Gata"] : status === "in_office" ? [Building2, "text-danger-strong", "La cabinet"] : [CircleDashed, "text-warning", "Lipsește"];
+  return (
+    <span className={cn("inline-flex items-center gap-1", tone)}>
+      <Icon className="size-4" aria-label={labelled ? undefined : label} />
+      {labelled && label}
+    </span>
+  );
+}
 
 const MONTHS = ["ian.", "feb.", "mar.", "apr.", "mai", "iun.", "iul.", "aug.", "sept.", "oct.", "nov.", "dec."];
 
@@ -121,7 +138,7 @@ export function ApptCard({ a, showPerson = true }: { a: Appointment; showPerson?
     <Card onClick={() => s.dispatch({ type: "push", screen: { id: "appt", apptId: a.id } })} className="grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-3">
       <span
         className="nmp-num grid w-14 justify-items-center rounded-[var(--r-ctl)] py-2"
-        style={{ background: famSoft(p.color), color: fam(p.color) }}
+        style={{ background: famSoft(p.color), color: famInk(p.color) }}
       >
         <span className="font-sans text-2xl font-bold leading-none">{Number(a.day.slice(8))}</span>
         <span className="font-mono text-[10px] uppercase tracking-[0.04em]">{MONTHS[Number(a.day.slice(5, 7)) - 1]}</span>
@@ -140,7 +157,11 @@ export function ApptCard({ a, showPerson = true }: { a: Appointment; showPerson?
         {(showPerson || forms.length > 0) && (
           <span className="mt-1 flex flex-wrap items-center gap-3">
             {showPerson && <PersonTag personId={a.personId} />}
-            {forms.length > 0 && <span className="font-mono text-[11px] text-warning">▶ {forms.length === 1 ? "un formular de completat" : `${forms.length} formulare de completat`}</span>}
+            {forms.length > 0 && (
+              <span className="inline-flex items-center gap-1 font-mono text-[11px] text-warning">
+                <CircleDashed className="size-3.5" /> {forms.length === 1 ? "un formular de completat" : `${forms.length} formulare de completat`}
+              </span>
+            )}
           </span>
         )}
       </span>
@@ -172,7 +193,7 @@ export function AppointmentsScreen({ personFixed }: { personFixed?: PersonId }) 
       }
     >
       {!personFixed && <PersonChips />}
-      <Segmented value={when} onChange={setWhen} options={[{ value: "next", label: "Viitoare" }, { value: "past", label: "Trecute" }]} />
+      <Segmented size="sm" value={when} onChange={setWhen} options={[{ value: "next", label: "Viitoare" }, { value: "past", label: "Trecute" }]} />
       <div className="grid gap-3">{list.length ? list.map((a) => <ApptCard key={a.id} a={a} showPerson={!personFixed} />) : <Empty>Nicio programare</Empty>}</div>
     </Frame>
   );
@@ -199,10 +220,10 @@ export function AppointmentScreen({ apptId }: { apptId: string }) {
         </NMButton>
       )}
       <List>
-        <Row leading={<Stethoscope className="size-4 text-faint" />} title={a.doctor} subtitle={`${c.name} · ${c.specialty}`} />
-        <Row leading={<MapPin className="size-4 text-faint" />} title={c.address} subtitle="Deschide în hărți" onClick={() => undefined} />
-        <Row leading={<Phone className="size-4 text-faint" />} title={c.phone} subtitle="Sunați recepția" onClick={() => undefined} />
-        <Row leading={<FileText className="size-4 text-faint" />} title={`${a.durationMin} de minute`} subtitle="Durata estimată" />
+        <Row leading={<Stethoscope className="size-4 text-muted-foreground" />} title={a.doctor} subtitle={`${c.name} · ${c.specialty}`} />
+        <Row leading={<MapPin className="size-4 text-muted-foreground" />} title={c.address} subtitle="Deschide în hărți" onClick={() => undefined} />
+        <Row leading={<Phone className="size-4 text-muted-foreground" />} title={c.phone} subtitle="Sunați recepția" onClick={() => undefined} />
+        <Row leading={<FileText className="size-4 text-muted-foreground" />} title={`${a.durationMin} de minute`} subtitle="Durata estimată" />
       </List>
 
       {forms.length > 0 && (
@@ -215,7 +236,7 @@ export function AppointmentScreen({ apptId }: { apptId: string }) {
                 subtitle={
                   f.status === "completed" ? `Completat pe ${f.completedAt}` : f.status === "in_office" ? "Se completează la cabinet, înainte de consultație" : `Aproximativ ${f.minutes} minute`
                 }
-                meta={f.status === "completed" ? <span className="text-success">■ Gata</span> : f.status === "in_office" ? <span className="text-danger-strong">▲ La cabinet</span> : <span className="text-warning">▶ Lipsește</span>}
+                meta={<FormState status={f.status} labelled />}
                 onClick={f.status === "pending" ? () => s.dispatch({ type: "push", screen: { id: "form", formId: f.id } }) : undefined}
               />
             ))}
@@ -252,7 +273,7 @@ export function AppointmentScreen({ apptId }: { apptId: string }) {
                   Anulează
                 </NMButton>
               </div>
-              <p className="font-mono text-[11px] text-faint">Puteți muta sau anula până {a.changeUntil}. După aceea, sunați cabinetul.</p>
+              <p className="font-mono text-[11px] text-muted-foreground">Puteți muta sau anula până {a.changeUntil}. După aceea, sunați cabinetul.</p>
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">Termenul pentru schimbări a trecut. Sunați cabinetul la {c.phone}.</p>
@@ -284,7 +305,7 @@ function SlotPicker({ onPick, cta }: { onPick: (day: string, time: string) => vo
           >
             <span className="font-mono text-[11px] uppercase">{d.short.split(" ")[0]}</span>
             <span className="font-sans text-lg font-semibold">{d.short.split(" ")[1]}</span>
-            <span className={cn("font-mono text-[10px]", i === day ? "text-white/70" : "text-faint")}>{d.slots.length} libere</span>
+            <span className={cn("font-mono text-[10px]", i === day ? "text-white/70" : "text-muted-foreground")}>{d.slots.length} libere</span>
           </button>
         ))}
       </div>
@@ -360,7 +381,7 @@ export function NewAppointmentScreen() {
               return <Row key={id} title={c.name} subtitle={`${c.specialty} · ${c.address}`} onClick={() => setCabinet(id)} />;
             })}
           </List>
-          <p className="font-mono text-[11px] text-faint">Puteți face programări doar la cabinetele unde sunteți deja pacient.</p>
+          <p className="font-mono text-[11px] text-muted-foreground">Puteți face programări doar la cabinetele unde sunteți deja pacient.</p>
         </Section>
       )}
       {step === 2 && cabinetId && (
@@ -370,7 +391,7 @@ export function NewAppointmentScreen() {
               <Row key={v.name} title={v.name} subtitle={`${v.minutes} de minute`} meta={v.price} onClick={() => setVisit(v.name)} />
             ))}
           </List>
-          <p className="font-mono text-[11px] text-faint">Aici apar doar vizitele pe care cabinetul le permite online. Pentru altele, sunați cabinetul.</p>
+          <p className="font-mono text-[11px] text-muted-foreground">Aici apar doar vizitele pe care cabinetul le permite online. Pentru altele, sunați cabinetul.</p>
         </Section>
       )}
       {step === 3 && cabinetId && (
@@ -434,12 +455,16 @@ export function FormsScreen({ personFixed }: { personFixed?: PersonId }) {
                   key={f.id}
                   title={f.name}
                   subtitle={f.status === "completed" ? `Completat pe ${f.completedAt}` : f.status === "in_office" ? "Se completează doar la cabinet" : `Aproximativ ${f.minutes} minute`}
-                  meta={f.status === "completed" ? <span className="text-success">■</span> : f.status === "in_office" ? <span className="text-danger-strong">▲</span> : <span className="text-warning">▶</span>}
+                  meta={<FormState status={f.status} />}
                   onClick={f.status === "pending" ? () => s.dispatch({ type: "push", screen: { id: "form", formId: f.id } }) : undefined}
                 />
               ))}
             </List>
-            {left === 0 && <p className="font-mono text-[11px] text-success">■ Totul e gata pentru această programare.</p>}
+            {left === 0 && (
+              <p className="flex items-center gap-1.5 px-1 font-mono text-[11px] text-success">
+                <CircleCheck className="size-3.5" /> Totul e gata pentru această programare.
+              </p>
+            )}
           </Section>
         );
       })}
@@ -487,7 +512,7 @@ export function FormScreen({ formId }: { formId: string }) {
           <NMButton size="bar" onClick={() => s.dispatch({ type: "form", formId })}>
             Trimit formularul
           </NMButton>
-          <p className="font-mono text-[11px] text-faint">Răspunsurile ajung la medic înainte de consultație. Le puteți schimba până atunci.</p>
+          <p className="font-mono text-[11px] text-muted-foreground">Răspunsurile ajung la medic înainte de consultație. Le puteți schimba până atunci.</p>
         </div>
       )}
     </Page>
@@ -543,7 +568,7 @@ export function ThreadScreen({ cabinetId, personId }: { cabinetId: string; perso
         <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />
         {MSG_BANNER}
       </div>
-      <p className="text-center font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
+      <p className="text-center font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
         Recepția {c.name}
         {personById(personId).relation !== "eu" ? ` · despre ${personById(personId).short}` : ""}
       </p>
@@ -551,7 +576,7 @@ export function ThreadScreen({ cabinetId, personId }: { cabinetId: string; perso
         {(t?.messages ?? []).map((m) => (
           <div key={m.id} className={cn("grid max-w-[85%] gap-1", m.from === "patient" ? "justify-self-end" : "justify-self-start")}>
             <div className={cn("border px-3 py-2 text-sm leading-relaxed", m.from === "patient" ? "border-primary bg-primary text-white" : "border-border-muted bg-surface-card")}>{m.text}</div>
-            <span className={cn("font-mono text-[10px] text-faint", m.from === "patient" && "text-right")}>
+            <span className={cn("font-mono text-[10px] text-muted-foreground", m.from === "patient" && "text-right")}>
               {m.from === "cabinet" ? `${m.author} · ` : ""}
               {m.time}
             </span>
@@ -591,9 +616,13 @@ export function RecordScreen({ personFixed }: { personFixed?: PersonId }) {
       {!personFixed && <Segmented value={who} onChange={setWho} options={PERSONS.map((p) => ({ value: p.id, label: p.short }))} />}
       {fu.map((f) => (
         <Card key={f.id} onClick={() => go({ id: "followup", fuId: f.id })} className="border-primary">
-          <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-primary">Follow-up de la {f.doctor} · {f.due}</span>
           <span className="font-sans text-base font-semibold">{f.title}</span>
-          <span className="font-mono text-xs text-primary">Răspundeți în două minute →</span>
+          <span className="text-xs text-muted-foreground">
+            Întrebare de la {f.doctor}, {f.due}
+          </span>
+          <span className="inline-flex items-center gap-1 font-mono text-xs text-primary">
+            Răspundeți în două minute <ArrowRight className="size-3.5" />
+          </span>
         </Card>
       ))}
       <Section title="Medical">
@@ -657,7 +686,10 @@ export function LabsScreen() {
             meta={
               <span className={cn("grid justify-items-end gap-0.5", l.out ? "text-warning" : "text-foreground")}>
                 <span className="font-sans text-base font-semibold normal-case">{l.value}</span>
-                <span className="normal-case">{l.unit}{l.out ? " · ▲ peste" : ""}</span>
+                <span className="inline-flex items-center gap-1 normal-case">
+                  {l.unit}
+                  {l.out && <ArrowUp className="size-3" aria-label="peste interval" />}
+                </span>
               </span>
             }
             onClick={() => s.dispatch({ type: "push", screen: { id: "lab", labId: l.id } })}
@@ -680,7 +712,11 @@ export function LabScreen({ labId }: { labId: string }) {
           {l.value} <span className="text-base font-medium text-muted-foreground">{l.unit}</span>
         </span>
         <span className="text-sm text-muted-foreground">Interval de referință: {l.range} {l.unit}</span>
-        {l.out && <Badge tone="warning">▲ Peste interval</Badge>}
+        {l.out && (
+          <Badge tone="warning">
+            <ArrowUp className="size-3" /> Peste interval
+          </Badge>
+        )}
       </Card>
       <Section title="Evoluție">
         <Card>
@@ -710,7 +746,7 @@ export function LabScreen({ labId }: { labId: string }) {
                 .join(" ")}
             />
           </svg>
-          <div className="flex justify-between font-mono text-[10px] text-faint">
+          <div className="flex justify-between font-mono text-[10px] text-muted-foreground">
             <span>aprilie</span>
             <span>iulie</span>
             <span>octombrie</span>
@@ -729,7 +765,7 @@ export function DocsScreen() {
         {DOCS.map((d) => (
           <Row
             key={d.id}
-            leading={<FileText className="size-5 text-faint" />}
+            leading={<FileText className="size-5 text-muted-foreground" />}
             title={d.title}
             subtitle={`${cabinetById(d.cabinetId).name} · ${d.date}${personById(d.personId).relation !== "eu" ? ` · ${personById(d.personId).short}` : ""}`}
             meta={!s.readDocs.includes(d.id) ? <Badge tone="primary">Nou</Badge> : undefined}
@@ -754,7 +790,7 @@ export function NotesScreen() {
     <Page title="Note de la medic">
       {NOTES.map((n) => (
         <Card key={n.id}>
-          <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
+          <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
             {n.doctor} · {cabinetById(n.cabinetId).name} · {n.date}
           </span>
           <p className="text-sm leading-relaxed">{n.text}</p>
@@ -781,7 +817,7 @@ export function ConsentsScreen() {
     <Page title="Consimțăminte">
       <List>
         {CONSENTS.map((c) => (
-          <Row key={c.id} title={c.name} subtitle={`${cabinetById(c.cabinetId).name} · ${personById(c.personId).short} · din ${c.since}`} meta={<span className="text-success">■ Activ</span>} onClick={() => undefined} />
+          <Row key={c.id} title={c.name} subtitle={`${cabinetById(c.cabinetId).name} · ${personById(c.personId).short} · din ${c.since}`} meta={<span className="inline-flex items-center gap-1 text-success"><CircleCheck className="size-3.5" /> Activ</span>} onClick={() => undefined} />
         ))}
       </List>
       <p className="text-xs text-muted-foreground">Apăsați pe un acord ca să-l citiți sau să-l retrageți.</p>
@@ -794,7 +830,7 @@ export function DeclarationsScreen() {
     <Page title="Declarațiile mele">
       <List>
         <Row title="Alergie: praf de casă" subtitle="Declarat pe 15 octombrie · neconfirmat de medic" meta={<Badge tone="warning">În verificare</Badge>} />
-        <Row title="Medicație: Enalapril 10 mg" subtitle="Declarat pe 15 octombrie · confirmat" meta={<span className="text-success">■</span>} />
+        <Row title="Medicație: Enalapril 10 mg" subtitle="Declarat pe 15 octombrie · confirmat" meta={<CircleCheck className="size-4 text-success" aria-label="confirmat" />} />
       </List>
       <NMButton variant="ghost" className="w-full">Adaugă o declarație</NMButton>
     </Page>
@@ -828,7 +864,7 @@ export function FollowupScreen({ fuId }: { fuId: string }) {
       <NMButton size="bar" disabled={!score} onClick={() => s.dispatch({ type: "followup", fuId })}>
         Trimit răspunsul
       </NMButton>
-      <p className="font-mono text-[11px] text-faint">Dacă vă simțiți rău acum, sunați la 112.</p>
+      <p className="font-mono text-[11px] text-muted-foreground">Dacă vă simțiți rău acum, sunați la 112.</p>
     </Page>
   );
 }
@@ -866,8 +902,8 @@ export function ProfileScreen() {
       <Section title="Setări">
         <List>
           <Row title="Datele mele" onClick={() => go({ id: "personal" })} />
-          <Row title="Notificări și emailuri" onClick={() => go({ id: "prefs" })} />
-          <Row title="Instalează aplicația pe telefon" meta={s.prefs.installed ? <span className="text-success">■ Instalată</span> : undefined} onClick={() => go({ id: "install" })} />
+          <Row title="Notificări și aspect" onClick={() => go({ id: "prefs" })} />
+          <Row title="Instalează aplicația pe telefon" meta={s.prefs.installed ? <span className="inline-flex items-center gap-1 text-success"><CircleCheck className="size-3.5" /> Instalată</span> : undefined} onClick={() => go({ id: "install" })} />
           <Row title="Ieșire din cont" tone="danger" chevron={false} onClick={() => s.dispatch({ type: "overlay", overlay: "signin" })} />
         </List>
       </Section>
@@ -905,10 +941,28 @@ export function PersonalScreen() {
   );
 }
 
+function ThemeChoice() {
+  // Prototype: the portal follows the phone's theme unless the patient picks one.
+  const [theme, setTheme] = React.useState<"system" | "light" | "dark">(() =>
+    typeof document !== "undefined" && document.documentElement.classList.contains("dark") ? "dark" : "system",
+  );
+  const apply = (t: "system" | "light" | "dark") => {
+    setTheme(t);
+    const dark = t === "dark" || (t === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.classList.toggle("dark", dark);
+  };
+  return (
+    <Section title="Aspect">
+      <Segmented value={theme} onChange={apply} options={[{ value: "system", label: "Ca telefonul" }, { value: "light", label: "Luminos" }, { value: "dark", label: "Întunecat" }]} />
+    </Section>
+  );
+}
+
 export function PrefsScreen() {
   const s = useStore();
   return (
-    <Page title="Notificări">
+    <Page title="Notificări și aspect">
+      <ThemeChoice />
       <List>
         <label className="flex items-center gap-3 bg-card px-4 py-3">
           <span className="grid flex-1 gap-0.5">
@@ -938,10 +992,10 @@ export function InstallScreen() {
       <Segmented value={os} onChange={setOs} options={[{ value: "ios", label: "iPhone" }, { value: "android", label: "Android" }]} />
       {os === "ios" ? (
         <List>
-          <Row leading={<span className="font-mono text-xs text-faint">01</span>} title="Deschideți portalul în Safari" chevron={false} />
-          <Row leading={<span className="font-mono text-xs text-faint">02</span>} title={<span className="flex items-center gap-1.5">Apăsați <Share className="size-4" /> Distribuie</span>} subtitle="Butonul din bara de jos a ecranului" chevron={false} />
-          <Row leading={<span className="font-mono text-xs text-faint">03</span>} title={<span className="flex items-center gap-1.5">Alegeți <SquarePlus className="size-4" /> Adaugă pe ecranul principal</span>} chevron={false} />
-          <Row leading={<span className="font-mono text-xs text-faint">04</span>} title="Deschideți NeuralMed de pe ecran și permiteți notificările" chevron={false} />
+          <Row leading={<span className="font-mono text-xs text-muted-foreground">01</span>} title="Deschideți portalul în Safari" chevron={false} />
+          <Row leading={<span className="font-mono text-xs text-muted-foreground">02</span>} title={<span className="flex items-center gap-1.5">Apăsați <Share className="size-4" /> Distribuie</span>} subtitle="Butonul din bara de jos a ecranului" chevron={false} />
+          <Row leading={<span className="font-mono text-xs text-muted-foreground">03</span>} title={<span className="flex items-center gap-1.5">Alegeți <SquarePlus className="size-4" /> Adaugă pe ecranul principal</span>} chevron={false} />
+          <Row leading={<span className="font-mono text-xs text-muted-foreground">04</span>} title="Deschideți NeuralMed de pe ecran și permiteți notificările" chevron={false} />
         </List>
       ) : (
         <NMButton size="bar" onClick={() => s.dispatch({ type: "pref", key: "installed", value: true })}>
@@ -1002,7 +1056,7 @@ function SheetBody({ sheet }: { sheet: NonNullable<ReturnType<typeof useStore>["
         <p className="font-mono text-xs text-muted-foreground">
           {cabinetById(d.cabinetId).name} · {d.date}
         </p>
-        <div className="grid aspect-[3/4] place-items-center border border-border-muted bg-surface-card font-mono text-xs text-faint">Previzualizare PDF</div>
+        <div className="grid aspect-[3/4] place-items-center border border-border-muted bg-surface-card font-mono text-xs text-muted-foreground">Previzualizare PDF</div>
         <NMButton size="bar">
           <Download /> Descarcă
         </NMButton>
@@ -1027,7 +1081,6 @@ export function Overlay() {
   return (
     <div className="absolute inset-0 z-30 overflow-y-auto bg-background">
       <div className={cn("mx-auto grid min-h-full max-w-md content-center gap-6 px-6 py-10", shape === "desktop" && "max-w-sm")}>
-        <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-primary">NeuralMed · portalul pacientului</p>
         {s.overlay === "signin" && step === "email" && (
           <>
             <h1 className="font-sans text-[28px] font-bold leading-tight tracking-tight">Intrați în cont</h1>
@@ -1083,7 +1136,7 @@ export function Overlay() {
             ].map((p) => (
               <div key={p.id} className="grid gap-2 border border-border bg-card p-4">
                 <span className="font-sans text-base font-semibold">{p.name}</span>
-                <span className="font-mono text-[11px] text-faint">{p.where}</span>
+                <span className="font-mono text-[11px] text-muted-foreground">{p.where}</span>
                 <Segmented
                   value={answers[p.id] ?? ""}
                   onChange={(v) => setAnswers({ ...answers, [p.id]: v })}
@@ -1114,7 +1167,8 @@ export function Overlay() {
             </NMButton>
           </>
         )}
-        <button type="button" className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint" onClick={done}>
+        <p className="font-mono text-xs text-muted-foreground">Portalul pacientului NeuralMed</p>
+        <button type="button" className="font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground" onClick={done}>
           Închide (prototip)
         </button>
       </div>

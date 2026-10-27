@@ -37,7 +37,7 @@ import {
   titleOf,
 } from "./screens";
 import { useStore, useTodo, type Screen } from "./store";
-import { Avatar, Badge, Card, Empty, List, Page, PersonChips, Row, Section, fam, famSoft, useShape, Tabs, withViewTransition, type TabDef } from "./ui";
+import { Avatar, Badge, Card, Empty, List, Page, PersonChips, Row, Section, fam, famInk, famSoft, useShape, Tabs, withViewTransition, type TabDef } from "./ui";
 
 export type Variant = { key: string; name: string; tabs: TabDef[]; render: (s: Screen) => React.ReactNode; titleOf: (s: Screen) => string };
 
@@ -64,12 +64,12 @@ function TodoList({ personId }: { personId?: PersonId }) {
   const go = (screen: Screen) => s.dispatch({ type: "push", screen });
   const rows = [
     ...mine(t.toConfirm).map((a) => (
-      <Row key={a.id} title="Confirmați prezența" subtitle={`${a.visitType}, ${a.date} · ${personById(a.personId).short}`} meta={<span className="text-primary">●</span>} onClick={() => go({ id: "appt", apptId: a.id })} />
+      <Row key={a.id} title="Confirmați prezența" subtitle={`${a.visitType}, ${a.date} · ${personById(a.personId).short}`} meta={<span className="inline-block size-2 rounded-full bg-primary" />} onClick={() => go({ id: "appt", apptId: a.id })} />
     )),
     ...mine(t.formsPending).map((f) => (
-      <Row key={f.id} title={`Completați: ${f.name}`} subtitle={`${f.minutes} minute · ${personById(f.personId).short}`} meta={<span className="text-warning">▶</span>} onClick={() => go({ id: "form", formId: f.id })} />
+      <Row key={f.id} title={`Completați: ${f.name}`} subtitle={`${f.minutes} minute · ${personById(f.personId).short}`} meta={<span className="inline-block size-2 rounded-full bg-warning" />} onClick={() => go({ id: "form", formId: f.id })} />
     )),
-    ...mine(t.followups).map((f) => <Row key={f.id} title="Răspundeți medicului" subtitle={f.title} meta={<span className="text-primary">●</span>} onClick={() => go({ id: "followup", fuId: f.id })} />),
+    ...mine(t.followups).map((f) => <Row key={f.id} title="Răspundeți medicului" subtitle={f.title} meta={<span className="inline-block size-2 rounded-full bg-primary" />} onClick={() => go({ id: "followup", fuId: f.id })} />),
     ...mine(t.newNotes).map((n) => <Row key={n.id} title={`Notă nouă de la ${n.doctor}`} subtitle={n.text.slice(0, 60) + "…"} meta={<Badge tone="primary">Nou</Badge>} onClick={() => go({ id: "notes" })} />),
     ...mine(t.newDocs).map((d) => <Row key={d.id} title={`Document nou: ${d.title}`} subtitle={cabinetById(d.cabinetId).name} meta={<Badge tone="primary">Nou</Badge>} onClick={() => go({ id: "docs" })} />),
   ];
@@ -173,17 +173,22 @@ function Folder({ personId }: { personId: PersonId }) {
         style={{ background: fam(p.color) }}
       >
         {p.short}
-        <span className="font-normal normal-case tracking-normal text-white/80">{p.relation === "eu" ? "eu" : `în grija mea · ${p.age} ani`}</span>
+        <span className="font-normal normal-case tracking-normal">{p.relation === "eu" ? "eu" : `în grija mea · ${p.age} ani`}</span>
+        {lines.length > 0 && (
+          <span className="ml-1 min-w-5 rounded-full bg-white px-1.5 text-center text-[11px] leading-5" style={{ color: fam(p.color) }} aria-label={`${lines.length} de făcut`}>
+            {lines.length}
+          </span>
+        )}
       </span>
       <button
         type="button"
         onClick={() => openPerson(s.dispatch, personId)}
         style={{ viewTransitionName: `person-${personId}` }}
-        className="grid gap-4 rounded-[var(--r-card)] rounded-tl-none border border-border-muted bg-card p-4 text-left transition-colors duration-150 active:bg-surface-card"
+        className="grid content-start gap-4 rounded-[var(--r-card)] rounded-tl-none border border-border-muted bg-card p-4 text-left transition-colors duration-150 active:bg-[var(--p-press)]"
       >
         <span className="flex items-center justify-between gap-3">
           <span className="font-sans text-xl font-semibold tracking-tight">{p.name}</span>
-          <ChevronRight className="size-5 shrink-0 text-faint" />
+          <ChevronRight className="size-5 shrink-0 text-muted-foreground/60" />
         </span>
         {lines.length > 0 ? (
           <span className="grid gap-2">
@@ -200,7 +205,7 @@ function Folder({ personId }: { personId: PersonId }) {
           </span>
         )}
         {next && (
-          <span className="flex items-center gap-3 rounded-[var(--r-ctl)] bg-surface-card px-3 py-2.5">
+          <span className="flex items-center gap-3 rounded-[var(--r-ctl)] bg-[var(--p-tile)] px-3 py-2.5">
             <CalendarDays className="size-4 shrink-0 text-muted-foreground" />
             <span className="grid min-w-0">
               <span className="truncate text-sm font-medium">{next.visitType}</span>
@@ -210,7 +215,7 @@ function Folder({ personId }: { personId: PersonId }) {
             </span>
           </span>
         )}
-        <span className="font-mono text-[11px] text-faint">{cabinets.join(" · ")}</span>
+        <span className="font-mono text-[11px] text-muted-foreground">{cabinets.join(" · ")}</span>
       </button>
     </div>
   );
@@ -262,7 +267,7 @@ function PersonScreen({ personId }: { personId: PersonId }) {
           <Avatar person={p} size="xl" />
           <div className="grid min-w-0">
             <h1 className="truncate font-sans text-[28px] font-bold leading-tight tracking-tight">{p.name}</h1>
-            <p className="font-mono text-xs" style={{ color: fam(p.color) }}>
+            <p className="font-mono text-xs" style={{ color: famInk(p.color) }}>
               {p.relation === "eu" ? "Eu" : `În grija mea · ${p.age} ani`}
             </p>
           </div>
@@ -274,11 +279,11 @@ function PersonScreen({ personId }: { personId: PersonId }) {
                 key={l.text}
                 type="button"
                 onClick={() => (l.go.id === "person" ? setPart(l.text.includes("formulare") ? "forms" : "record") : s.dispatch({ type: "push", screen: l.go }))}
-                className="flex min-h-11 items-center gap-2.5 bg-card px-3 py-2 text-left text-sm transition-colors duration-150 active:bg-surface-card"
+                className="flex min-h-11 items-center gap-2.5 bg-card px-3 py-2 text-left text-sm transition-colors duration-150 active:bg-[var(--p-press)]"
               >
                 <span className={cn("size-2 shrink-0 rounded-full", l.tone === "warning" ? "bg-warning" : "bg-primary")} />
                 <span className="flex-1">{l.text}</span>
-                <ChevronRight className="size-4 text-faint" />
+                <ChevronRight className="size-4 text-muted-foreground/60" />
               </button>
             ))}
           </div>
@@ -310,7 +315,7 @@ const variantB: Variant = {
 function FeedCard({ kicker, title, body, children, tone = "ink" }: { kicker: string; title: string; body?: string; children: React.ReactNode; tone?: "ink" | "primary" | "warning" }) {
   return (
     <div className={cn("grid gap-3 border bg-card p-4", tone === "ink" && "border-border", tone === "primary" && "border-primary", tone === "warning" && "border-warning")}>
-      <span className={cn("font-mono text-[11px] uppercase tracking-[0.04em]", tone === "warning" ? "text-warning" : tone === "primary" ? "text-primary" : "text-faint")}>{kicker}</span>
+      <span className={cn("font-mono text-[11px] uppercase tracking-[0.04em]", tone === "warning" ? "text-warning" : tone === "primary" ? "text-primary" : "text-muted-foreground")}>{kicker}</span>
       <span className="font-sans text-base font-semibold leading-snug">{title}</span>
       {body && <p className="text-sm leading-relaxed text-muted-foreground">{body}</p>}
       <div className="flex flex-wrap gap-2">{children}</div>
@@ -418,7 +423,7 @@ function CalendarC() {
             ›
           </button>
         </div>
-        <div className="grid grid-cols-7 text-center font-mono text-[10px] uppercase text-faint">
+        <div className="grid grid-cols-7 text-center font-mono text-[10px] uppercase text-muted-foreground">
           {["L", "M", "M", "J", "V", "S", "D"].map((d, i) => (
             <span key={i}>{d}</span>
           ))}
@@ -443,7 +448,7 @@ function CalendarC() {
             );
           })}
         </div>
-        <div className="flex gap-4 font-mono text-[10px] text-faint">
+        <div className="flex gap-4 font-mono text-[10px] text-muted-foreground">
           <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-ink" /> Ana</span>
           <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-primary" /> Matei</span>
         </div>
