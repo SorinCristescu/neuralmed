@@ -6,6 +6,7 @@ import { eq, sql } from "drizzle-orm";
 import { sendViaResend, type EmailSender } from "@/features/notifications/server/email";
 import { portalWelcomeEmail } from "@/features/portal/welcome-email";
 import { inngest } from "@/inngest/client";
+import { PATIENT_USER_TYPE } from "@/lib/auth/account-kind";
 import { isDemo } from "@/lib/demo/mode";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
@@ -56,6 +57,8 @@ export const clerkAccounts: AccountStore = {
       firstName,
       lastName,
       skipPasswordRequirement: true,
+      // A patient's account (#85): sign-in lands it in the portal.
+      publicMetadata: PATIENT_USER_TYPE,
     });
     return { id: user.id };
   },

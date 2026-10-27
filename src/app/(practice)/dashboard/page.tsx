@@ -13,6 +13,7 @@ import { getReviewQueue } from "@/features/scribe/server/actions";
 import { canOpen, canSchedule, homeFor, todayView } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 import { formatAppTime, fromAppTime } from "@/lib/datetime";
+import { isPatientAccount } from "@/lib/auth/account-kind";
 import { isDemo } from "@/lib/demo/mode";
 import { demoAppUrl, isDemoProspect } from "@/lib/demo/access";
 
@@ -32,9 +33,12 @@ export default async function DashboardPage() {
   if (!orgId && !isDemo()) {
     // A demo prospect has no business in the real app: send them to the demo.
     const base = demoAppUrl();
-    if (base && isDemoProspect((await currentUser())?.publicMetadata)) {
+    const user = await currentUser();
+    if (base && isDemoProspect(user?.publicMetadata)) {
       redirect(`${base}/dashboard`);
     }
+    // A patient account (#85) has no cabinet to create: its home is the portal.
+    if (isPatientAccount(user)) redirect("/portal");
     return <OrgOnboarding />;
   }
 

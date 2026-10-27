@@ -2,18 +2,19 @@ import { currentUser } from "@clerk/nextjs/server";
 
 import { PortalScreen } from "@/components/features/portal/shell/PortalScreen";
 import { Avatar, colorOf, List, relationLabel, Row, Section } from "@/components/features/portal/shell/pieces";
+import { ProfileForm } from "@/components/features/portal/shell/ProfileForm";
 import { ThemeChoice } from "@/components/features/portal/shell/PortalTheme";
 import { SignOut } from "@/components/features/portal/shell/SignOut";
-import { getPortalFamily } from "@/features/portal/server/actions";
+import { getMyProfile, getPortalFamily } from "@/features/portal/server/actions";
 
 export const metadata = { title: "Profil" };
 
 // The account (#142): who is signed in, the people and cabinets it sees, the
-// look, signing out. The patient's own details and their correction come with
-// #85.
+// look, signing out. «Datele mele» (#85): the profile the cabinets receive as
+// a Propunere de modificare; a change is sent to them again.
 
 export default async function PortalProfile() {
-  const [user, family] = await Promise.all([currentUser(), getPortalFamily()]);
+  const [user, family, profile] = await Promise.all([currentUser(), getPortalFamily(), getMyProfile()]);
   const email = user?.emailAddresses.find((e) => e.id === user.primaryEmailAddressId)?.emailAddress ?? null;
   const self = family.find((p) => p.relation === "self");
   const cabinets = [...new Map(family.flatMap((p) => p.practices).map((c) => [c.id, c])).values()];
@@ -47,6 +48,16 @@ export default async function PortalProfile() {
           </List>
         </Section>
       )}
+
+      <Section title="Datele mele">
+        <div className="grid gap-3 rounded-[var(--r-card)] border border-border-muted bg-card p-4 lg:border-border">
+          <p className="text-sm text-muted-foreground">
+            Cabinetele primesc aceste date ca propunere și le verifică înainte să le treacă în fișă. O schimbare ajunge din nou la
+            ele.
+          </p>
+          <ProfileForm profile={profile} submitLabel={profile ? "Trimite schimbările" : "Salvează profilul"} />
+        </div>
+      </Section>
 
       {self && (
         <Section title="Ce ați declarat">
