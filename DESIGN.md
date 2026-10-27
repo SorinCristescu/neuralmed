@@ -4,6 +4,7 @@ name: NeuralMed
 description: Light, technical, editorial design system for a Romanian medical-practice AI platform — a precision instrument, not a consumer app. Flat (radius 0), borders over shadows, indigo accent, Inter headings over Geist Mono body, full dark theme.
 source: src/app/globals.css
 updated: 2026-10-19
+portal-updated: 2026-10-27  # § 14 patient portal adaptation, source src/app/(public)/prototype/portal/_proto/portal.css
 colors:
   primary: "#4A6AF6"
   primary-strong: "#3D55D8"
@@ -39,6 +40,22 @@ colors:
   chart-3: "#616060"
   chart-4: "#9E9E9E"
   chart-5: "#202020"
+  portal-ground: "#F2F0EE"
+  portal-bar: "color-mix(in oklab, #FFFFFF 80%, transparent)"
+  portal-tile: "#F2F0EE"
+  portal-press: "#EBE8E4"
+  fam-rose: "#B8325E"
+  fam-sky: "#0B6A9E"
+  fam-olive: "#4F6A1A"
+  fam-plum: "#7D3FAE"
+  fam-rose-ink: "#B8325E"
+  fam-sky-ink: "#0B6A9E"
+  fam-olive-ink: "#4F6A1A"
+  fam-plum-ink: "#7D3FAE"
+  fam-rose-soft: "#FBE9EF"
+  fam-sky-soft: "#E4F2FA"
+  fam-olive-soft: "#EEF3E2"
+  fam-plum-soft: "#F3EAFA"
 colors-dark:
   primary: "#4A6AF6"
   primary-soft: "#1C2650"
@@ -63,6 +80,18 @@ colors-dark:
   chart-3: "#9E9E9E"
   chart-4: "#616060"
   chart-5: "#DEDCDA"
+  portal-ground: "#141414"
+  portal-bar: "color-mix(in oklab, #202020 82%, transparent)"
+  portal-tile: "#2C2A2A"
+  portal-press: "#2C2A2A"
+  fam-rose-ink: "#F08AAB"
+  fam-sky-ink: "#7CC4EC"
+  fam-olive-ink: "#B3D27A"
+  fam-plum-ink: "#C9A0EC"
+  fam-rose-soft: "#3A1A26"
+  fam-sky-soft: "#10293A"
+  fam-olive-soft: "#222C12"
+  fam-plum-soft: "#2C1A3A"
 typography:
   page-title:
     fontFamily: Inter
@@ -117,9 +146,42 @@ typography:
     fontWeight: 700
     lineHeight: 1.0
     letterSpacing: -0.03em
+  portal-large-title:
+    fontFamily: Inter
+    fontSize: 32px
+    fontWeight: 700
+    lineHeight: 1.1
+    letterSpacing: -0.025em
+  portal-person-title:
+    fontFamily: Inter
+    fontSize: 28px
+    fontWeight: 700
+    lineHeight: 1.25
+    letterSpacing: -0.025em
+  portal-nav-title:
+    fontFamily: Inter
+    fontSize: 15px
+    fontWeight: 600
+  portal-tab-label:
+    fontFamily: Geist Mono
+    fontSize: 10px
+    fontWeight: 400
+    letterSpacing: 0.01em
+  portal-badge:
+    fontFamily: Geist Mono
+    fontSize: 10px
+    fontWeight: 400
+    letterSpacing: 0.04em
+    textTransform: uppercase
 rounded:
   none: 0px
   full: 9999px
+  portal-card: 16px
+  portal-ctl: 12px
+  portal-seg: 10px
+  portal-sheet: 22px
+  portal-chip: 999px
+  portal-badge: 6px
 spacing:
   unit: 4px
   page-padding: 32px
@@ -131,10 +193,20 @@ spacing:
   phone-gutter: 16px
   sidebar-width: 200px
   topbar-height: 56px
+  portal-nav-bar-height: 44px
+  portal-tab-bar-min-height: 52px
+  portal-row-min-height: 52px
+  portal-touch-target: 44px
+  portal-tablet-column: 42rem
 motion:
   color-transition: 150ms ease-out
   confirm-pulse: 1.6s ease-in-out infinite
   docs-arrow-swing: 0.8s ease-in-out infinite
+  portal-push: 340ms cubic-bezier(0.22, 1, 0.36, 1)
+  portal-pop: 300ms cubic-bezier(0.22, 1, 0.36, 1)
+  portal-sheet-rise: 420ms cubic-bezier(0.32, 0.72, 0, 1)
+  portal-fade: 240ms ease-out
+  portal-morph: 380ms cubic-bezier(0.22, 1, 0.36, 1)
 components:
   button-primary:
     backgroundColor: "{colors.primary}"
@@ -249,6 +321,63 @@ components:
     animation: "{motion.confirm-pulse}"
   event-confirm-missed:
     borderColor: "{colors.alert-orange}"
+  portal-card:
+    backgroundColor: "{colors.card}"
+    borderColor: "{colors.border-muted}"
+    pressBackgroundColor: "{colors.portal-press}"
+    rounded: "{rounded.portal-card}"
+    padding: 16px
+  portal-folder-tab:
+    backgroundColor: "{colors.fam-rose}"
+    textColor: "#FFFFFF"
+    typography: "{typography.label}"
+    rounded: "{rounded.portal-ctl} {rounded.portal-ctl} 0 0"
+    padding: 8px 14px 6px
+  portal-list-row:
+    backgroundColor: "{colors.card}"
+    pressBackgroundColor: "{colors.portal-press}"
+    height: 52px
+    padding: 12px 16px
+  portal-segmented:
+    backgroundColor: "{colors.surface-deep}"
+    selectedBackgroundColor: "{colors.card}"
+    typography: "{typography.label}"
+    rounded: "{rounded.portal-seg}"
+    padding: 2px
+  portal-filter-pill:
+    selectedBackgroundColor: "{colors.ink}"
+    selectedTextColor: "#FFFFFF"
+    textColor: "{colors.muted-foreground}"
+    rounded: "{rounded.portal-chip}"
+    height: 32px
+    padding: 0 12px
+  portal-person-chip:
+    backgroundColor: "{colors.card}"
+    borderColor: "{colors.border-muted}"
+    selectedBackgroundColor: "{colors.fam-rose}"
+    rounded: "{rounded.portal-chip}"
+    height: 36px
+  portal-badge:
+    typography: "{typography.portal-badge}"
+    rounded: "{rounded.portal-badge}"
+    padding: 2px 6px
+  portal-tab-bar:
+    backgroundColor: "{colors.portal-bar}"
+    borderColor: "{colors.border-muted}"
+    textColor: "{colors.muted-foreground}"
+    activeTextColor: "{colors.primary}"
+    typography: "{typography.portal-tab-label}"
+    height: 52px
+  portal-count-badge:
+    backgroundColor: "{colors.destructive}"
+    textColor: "#FFFFFF"
+    typography: "{typography.portal-tab-label}"
+    rounded: "{rounded.full}"
+    height: 18px
+  portal-sheet:
+    backgroundColor: "{colors.card}"
+    rounded: "{rounded.portal-sheet} {rounded.portal-sheet} 0 0"
+    padding: 8px 20px 24px
 ---
 
 # NeuralMed — Design system
@@ -501,3 +630,193 @@ a `.dark` value; test both.
   `docs/NeuralMed-Design-System/` (tokens, guidelines, components, UI kits),
   `docs/design/neuralmed/DECISIONS.md` (HITL, motion rationale, "Meddo").
 - Marketing palette: `src/components/features/landing/landing.css`.
+
+## 14. Patient portal (approved 2026-10-27)
+
+The patient portal adapts this world for patients and parents. Everything
+in §§ 1–13 still governs the cabinet (practice) app unchanged; this section
+says where the portal follows those rules and where it departs from them. The
+`portal-*` and `fam-*` tokens in the frontmatter mirror
+`src/app/(public)/prototype/portal/_proto/portal.css` (scoped to `.nmp`);
+shells and primitives are in `_proto/ui.tsx`, the family screens in
+`_proto/variants.tsx` (variant B), the shared screens in `_proto/screens.tsx`.
+
+### Overview
+
+**Creative North Star: "The Family Folder"**
+
+On phone and tablet the portal is a native-app rendition of NeuralMed: the
+same ink, warm grays, indigo-for-action, Inter titles and Geist Mono body,
+carried into a native grammar of large titles, a translucent tab bar, inset
+grouped lists on a warm-gray ground, stacked screens with back, and bottom
+sheets with a grabber. The home screen is the family: each person is a folder
+in their own colour that opens into their own screen. On desktop (≥ 1024px)
+the portal is the cabinet shell, square, as § 4 describes.
+
+**Key Characteristics:**
+- Two shapes from one token set: rounded on phone and tablet, every radius 0
+  on desktop.
+- Warm and family: one colour per person, on the folder tab, the avatar, the
+  date tile and the person's header.
+- Body stays Geist Mono; titles stay Inter, larger on the phone.
+- Native motion with a direction: push, pop, rise; nothing else moves.
+
+### Colors
+
+The neutrals and indigo are the cabinet's; the portal adds a grouped ground
+and a family palette.
+
+- **Grouped Ground** (`portal-ground`): the warm-gray page behind cards and
+  lists on phone and tablet (the cabinet's `surface-card` value); on desktop
+  it falls back to `background`.
+- **Frosted Bar** (`portal-bar`): the translucent white (dark: #202020) of the
+  tab bar and the collapsed navigation bar, over `backdrop-blur-xl`.
+- **Tile and Press** (`portal-tile`, `portal-press`): a step off the card, for
+  the next-appointment tile inside a folder and the pressed state of rows and
+  cards.
+- **Family** (`fam-rose`, `fam-sky`, `fam-olive`, `fam-plum`): one per person.
+  The fill stays deep in both themes so white text on it holds at least 4.5:1.
+  `-ink` is the same hue as text on the page (lighter in dark); `-soft` tints
+  the person's header and date tile.
+
+**The One Person, One Colour Rule.** A person's colour marks only that
+person: folder tab, avatar, date tile, header tint, chip dot. It is never a
+status colour (teal, amber, orange) and never the action indigo, and those
+colours never mark a person.
+
+**The Faint-Is-Furniture Rule.** Content text in the portal (subtitles,
+meta, hints, dates) uses `muted-foreground`. Only non-content glyphs, the row
+chevrons, sit quieter (built as `muted-foreground` at 60%). § 2's use of
+`faint` for eyebrows, placeholders and hints does not carry into portal
+content.
+
+Indigo keeps its § 1 job: action and selection (back button, active tab,
+primary buttons, the confirm dot). Status badges keep § 2's tints.
+
+### Typography
+
+Inter for titles and Geist Mono for everything else, as § 3. The portal adds
+four steps:
+
+- **Large title** (`portal-large-title`, 32px): one per phone/tablet screen;
+  collapses into the 44px navigation bar (`portal-nav-title`, 15px) once
+  scrolled 44px. Desktop uses § 3's `page-title` (24px).
+- **Person / flow title** (`portal-person-title`, 28px): the person screen's
+  header and the sign-in and welcome steps.
+- **Tab-bar label** (`portal-tab-label`, 10px mono): under each tab icon;
+  also the count badges.
+- **Badge** (`portal-badge`, 10px mono uppercase): status badges and the
+  month on the date tile.
+
+**The Qualifier Below Rule.** In the portal, what qualifies a title (the
+date, the relation, a count) goes under it in mono xs `muted-foreground`,
+never above it as an eyebrow. This replaces § 4's eyebrow-above-h1 page
+pattern for the portal; section headings stay mono xs uppercase.
+
+### Layout
+
+- **Shape by width** (`ui.tsx`, measured on the portal frame): phone < 700px,
+  tablet 700–1023px, desktop ≥ 1024px.
+- **Phone:** 16px gutters, a 44px navigation bar (back button with the
+  previous screen's title), the large title, content, and a bottom tab bar
+  (four tabs, min 52px high, safe-area padded). No hamburger.
+- **Tablet:** the phone grammar in a centred `portal-tablet-column` (42rem)
+  with 24px gutters; folders sit two to a row.
+- **Desktop:** § 4's practice shell: 12.5rem sidebar, 56px top bar with a
+  mono uppercase breadcrumb („Portal / …”) and the bell, content
+  `max-w-5xl p-8`; folders form a row of columns; back is a mono „Înapoi”
+  link above the content.
+- Touch targets are 44px (`portal-touch-target`); NM buttons get
+  `min-height: 44px` off desktop.
+
+### Elevation & Depth
+
+Phone and tablet still build depth from surface steps (ground → card →
+tile) and hairline `border-muted` borders. Three native devices carry a
+shadow or blur, and only these:
+
+- **Sheet lift** (`0 -8px 32px rgba(0,0,0,0.12)`): the bottom sheet above the
+  scrim.
+- **Segment thumb** (`0 1px 3px rgba(0,0,0,0.12)`): the selected segment of
+  a segmented control.
+- **Frosted bars**: the tab bar and the collapsed nav bar blur what scrolls
+  under them. The overlay scrim stays `bg-ink/40`, unblurred, as § 5.
+
+On desktop § 5 holds: borders, no shadows.
+
+### Shapes
+
+**The Two-Shape Rule.** Phone and tablet take the portal radii: cards and
+lists 16px (`portal-card`), controls, folder tabs and tiles 12px
+(`portal-ctl`), segmented controls 10px (`portal-seg`), sheet tops 22px
+(`portal-sheet`), filter and person chips as pills (`portal-chip`), badges
+6px (`portal-badge`). NM buttons, inputs and textareas take `portal-ctl`
+off desktop. On desktop every portal radius resets to 0 and § 6 holds.
+
+§ 6's "square everywhere" and § 11's "No rounded corners … or glassmorphism
+in the app" apply to the cabinet app and to the portal's desktop shape, not
+to its phone and tablet shapes.
+
+### Components
+
+- **Folder** (signature, `variants.tsx`): a tab in the person's colour (mono
+  xs uppercase short name, the relation in lowercase, a white count pill),
+  joined to a card with its top-left corner square; inside, the name (Inter
+  xl), up to three waiting items in words with an indigo or amber dot, the
+  next appointment on a `portal-tile` tile, the cabinets in mono 11px. When
+  nothing waits: a teal check and „Nimic de făcut acum”.
+- **Person header**: the opened folder, tinted `fam-*-soft`, a 64px avatar,
+  the 28px name with the relation under it in `fam-*-ink`, and the waiting
+  items as an inset list.
+- **The Folder Becomes Header Rule.** Opening a person morphs their folder
+  into the person header (view transition, `portal-morph`); back folds it
+  in again. No other element morphs.
+- **Inset list and row** (`List`, `Row`): rows ≥ 52px on `card`, 1px
+  `border-muted` gaps, 16px radius; title sm medium, subtitle xs muted, meta
+  mono 11px uppercase muted, chevron. Pressed: `portal-press`.
+- **Card** (`Card`): `card` on the ground, `border-muted` and 16px on the
+  phone; desktop uses the ink `border` and turns it indigo on hover.
+- **Tab bar** (phone/tablet): frosted, icons 26px (stroke 2.1 active, 1.6
+  idle), 10px label; active indigo, idle `muted-foreground`; count badges are
+  18px `destructive` circles ringed in the ground colour.
+- **Segmented** (`Segmented md`; `Tabs` on the phone): a `surface-deep` track
+  with a white lifted thumb, mono xs uppercase. On desktop: a square bordered
+  group with an ink selected segment; `Tabs` become § 7's underline tabs.
+- **Filter pills** (`Segmented sm`, phone only): second-level filters as
+  pills; selected ink with white text (inverted in dark), idle muted text.
+- **Person chips** (`PersonChips`): pills with the person's dot; selected
+  fills with the person's colour („Toți” selects ink).
+- **Date tile** (`ApptCard`): 56px wide, `portal-ctl`, `fam-*-soft` with
+  `fam-*-ink`; the day in Inter 2xl bold, the month in 10px mono.
+- **Badge**: § 2's status tints, mono 10px uppercase, `portal-badge` radius.
+- **Sheet** (`SheetHost`): rises from the bottom (`portal-sheet-rise`),
+  rounded top, a 40×5 grabber that dismisses on a 90px drag, focus trapped,
+  Escape closes; tablet caps it at 36rem. On desktop it is a centred square
+  dialog that fades.
+- **Status icons** (**The Icon-Not-Glyph Rule.**): form and record states use
+  lucide icons with their word or `aria-label`: `CircleCheck` (teal, done),
+  `CircleDashed` (amber, missing), `Building2` (`danger-strong`, at the
+  cabinet). No Unicode glyphs for state.
+- **Motion** (**The Direction-Is-Meaning Rule.**): a deeper screen pushes from
+  the right (`portal-push`), back pops (`portal-pop`), a tab change fades,
+  sheets rise; the edge swipe and device back pop one screen. Nothing else
+  moves; `prefers-reduced-motion` turns all of it off.
+
+### Do's and Don'ts
+
+#### Do:
+- **Do** take every portal radius from the `portal-*` tokens so desktop can
+  reset them to 0.
+- **Do** give each person exactly one `fam-*` colour and use its `-ink` for
+  text and `-soft` for tints.
+- **Do** put a title's qualifier under it.
+- **Do** pair every status with a word or label, as § 2.
+
+#### Don't:
+- **Don't** mark a person with indigo, teal, amber or orange.
+- **Don't** set portal content text in `faint`.
+- **Don't** put an eyebrow above a portal title.
+- **Don't** add shadows or blur beyond the sheet lift, the segment thumb and
+  the frosted bars.
+- **Don't** round anything on the desktop shape beyond § 6's dots, avatars
+  and counts.
