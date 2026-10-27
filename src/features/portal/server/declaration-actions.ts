@@ -77,13 +77,16 @@ const NOT_YOURS: Extract<DeclarationResult, { ok: false }> = fail(
  */
 async function requirePatientAt(
   practiceId: string,
+  patientId?: string,
 ): Promise<
   | { ok: true; ctx: PatientPortalContext }
   | { ok: false; failure: DeclarationResult }
 > {
   const ctx = await portalContextFromClerk();
   if (!ctx) return { ok: false, failure: UNAUTHENTICATED };
-  if (!(await patientIsAtPractice(ctx, practiceId))) {
+  // The Pacient must be the account's (holder or Persoană în grijă) and the
+  // practice one that Pacient attends; either miss answers the same GONE.
+  if (!(await patientIsAtPractice(ctx, practiceId, patientId))) {
     return { ok: false, failure: NOT_YOURS };
   }
   return { ok: true, ctx };
@@ -105,6 +108,8 @@ export async function getPortalPractices(): Promise<
 
 const allergySchema = z.object({
   practiceId: z.uuid(),
+  /** A Persoană în grijă of the account (#82); the holder when absent. */
+  patientId: z.uuid().optional(),
   selection: z.string().trim().min(1).max(200),
   // No `label` — it is resolved server-side from the terminology, so a client
   // cannot mislabel a code (declarations.ts → labelForCode).
@@ -120,10 +125,11 @@ const allergySchema = z.object({
 export async function submitAllergy(input: z.infer<typeof allergySchema>): Promise<DeclarationResult> {
   const parsed = allergySchema.safeParse(input);
   if (!parsed.success) return fail("VALIDATION", "Selectați un alergen.");
-  const auth = await requirePatientAt(parsed.data.practiceId);
+  const auth = await requirePatientAt(parsed.data.practiceId, parsed.data.patientId);
   if (!auth.ok) return auth.failure;
 
   const result = await declareAllergy(auth.ctx, {
+    patientId: parsed.data.patientId,
     practiceId: parsed.data.practiceId,
     selection: parsed.data.selection,
     reaction: parsed.data.reaction ?? null,
@@ -134,6 +140,8 @@ export async function submitAllergy(input: z.infer<typeof allergySchema>): Promi
 
 const medicationSchema = z.object({
   practiceId: z.uuid(),
+  /** A Persoană în grijă of the account (#82); the holder when absent. */
+  patientId: z.uuid().optional(),
   name: z.string().trim().min(1).max(200),
   dose: z.string().trim().max(120).optional(),
   frequency: z.string().trim().max(120).optional(),
@@ -142,10 +150,11 @@ const medicationSchema = z.object({
 export async function submitMedication(input: z.infer<typeof medicationSchema>): Promise<DeclarationResult> {
   const parsed = medicationSchema.safeParse(input);
   if (!parsed.success) return fail("VALIDATION", "Denumirea este obligatorie.");
-  const auth = await requirePatientAt(parsed.data.practiceId);
+  const auth = await requirePatientAt(parsed.data.practiceId, parsed.data.patientId);
   if (!auth.ok) return auth.failure;
 
   const result = await declareMedication(auth.ctx, {
+    patientId: parsed.data.patientId,
     practiceId: parsed.data.practiceId,
     name: parsed.data.name,
     dose: parsed.data.dose ?? null,
@@ -157,6 +166,8 @@ export async function submitMedication(input: z.infer<typeof medicationSchema>):
 
 const supplementSchema = z.object({
   practiceId: z.uuid(),
+  /** A Persoană în grijă of the account (#82); the holder when absent. */
+  patientId: z.uuid().optional(),
   name: z.string().trim().min(1).max(200),
   dose: z.string().trim().max(120).optional(),
 });
@@ -171,10 +182,11 @@ const supplementSchema = z.object({
 export async function submitSupplement(input: z.infer<typeof supplementSchema>): Promise<DeclarationResult> {
   const parsed = supplementSchema.safeParse(input);
   if (!parsed.success) return fail("VALIDATION", "Denumirea este obligatorie.");
-  const auth = await requirePatientAt(parsed.data.practiceId);
+  const auth = await requirePatientAt(parsed.data.practiceId, parsed.data.patientId);
   if (!auth.ok) return auth.failure;
 
   const result = await declareSupplement(auth.ctx, {
+    patientId: parsed.data.patientId,
     practiceId: parsed.data.practiceId,
     name: parsed.data.name,
     dose: parsed.data.dose ?? null,
@@ -185,6 +197,8 @@ export async function submitSupplement(input: z.infer<typeof supplementSchema>):
 
 const historySchema = z.object({
   practiceId: z.uuid(),
+  /** A Persoană în grijă of the account (#82); the holder when absent. */
+  patientId: z.uuid().optional(),
   category: z.enum([
     "family",
     "personal_pathological",
@@ -200,7 +214,7 @@ const historySchema = z.object({
 export async function submitHistoryItem(input: z.infer<typeof historySchema>): Promise<DeclarationResult> {
   const parsed = historySchema.safeParse(input);
   if (!parsed.success) return fail("VALIDATION", "Selectați o intrare.");
-  const auth = await requirePatientAt(parsed.data.practiceId);
+  const auth = await requirePatientAt(parsed.data.practiceId, parsed.data.patientId);
   if (!auth.ok) return auth.failure;
 
   const result = await declareHistoryItem(auth.ctx, parsed.data);
@@ -214,6 +228,8 @@ export async function submitHistoryItem(input: z.infer<typeof historySchema>): P
 
 const proposalSchema = z.object({
   practiceId: z.uuid(),
+  /** A Persoană în grijă of the account (#82); the holder when absent. */
+  patientId: z.uuid().optional(),
   target: z.enum(["allergy", "medication", "history", "demographics", "supplement"]),
   payload: z.record(z.string(), z.unknown()),
 });
@@ -226,7 +242,7 @@ const proposalSchema = z.object({
 export async function submitProposal(input: z.infer<typeof proposalSchema>): Promise<DeclarationResult> {
   const parsed = proposalSchema.safeParse(input);
   if (!parsed.success) return fail("VALIDATION", "Date invalide.");
-  const auth = await requirePatientAt(parsed.data.practiceId);
+  const auth = await requirePatientAt(parsed.data.practiceId, parsed.data.patientId);
   if (!auth.ok) return auth.failure;
 
   const result = await proposeUpdate(auth.ctx, parsed.data);
@@ -236,6 +252,8 @@ export async function submitProposal(input: z.infer<typeof proposalSchema>): Pro
 
 const consentSchema = z.object({
   practiceId: z.uuid(),
+  /** A Persoană în grijă of the account (#82); the holder when absent. */
+  patientId: z.uuid().optional(),
   // 🔴 audio_recording is ABSENT and must stay absent. Law 46/2003 requires
   // recording consent to be taken in the office at the visit (§11.1), which is
   // why W9 assigns it `in_office_only`. A portal grant would be exactly the
@@ -251,7 +269,7 @@ export async function submitConsent(input: z.infer<typeof consentSchema>): Promi
       "Consimțământul de înregistrare se semnează la cabinet.",
     );
   }
-  const auth = await requirePatientAt(parsed.data.practiceId);
+  const auth = await requirePatientAt(parsed.data.practiceId, parsed.data.patientId);
   if (!auth.ok) return auth.failure;
 
   const result = await grantConsent(auth.ctx, parsed.data);
@@ -261,6 +279,8 @@ export async function submitConsent(input: z.infer<typeof consentSchema>): Promi
 
 const revokeSchema = z.object({
   practiceId: z.uuid(),
+  /** A Persoană în grijă of the account (#82); the holder when absent. */
+  patientId: z.uuid().optional(),
   // Any kind may be revoked, including audio_recording — withdrawal must never
   // be narrower than granting (GDPR Art. 7(3)).
   kind: z.string().trim().min(2).max(40),
@@ -278,7 +298,7 @@ export async function withdrawConsent(
 ): Promise<DeclarationResult & { revoked?: number }> {
   const parsed = revokeSchema.safeParse(input);
   if (!parsed.success) return fail("VALIDATION", "Date invalide.");
-  const auth = await requirePatientAt(parsed.data.practiceId);
+  const auth = await requirePatientAt(parsed.data.practiceId, parsed.data.patientId);
   if (!auth.ok) return auth.failure;
 
   const result = await revokeConsent(auth.ctx, parsed.data);
