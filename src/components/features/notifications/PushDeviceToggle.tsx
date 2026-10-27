@@ -28,6 +28,8 @@ export type PushEnrolment = {
   enrol: (sub: { endpoint: string; p256dh: string; auth: string }) => Promise<{ ok: boolean }>;
   withdraw: (endpoint: string) => Promise<unknown>;
   releaseBrowser: boolean;
+  /** The service worker this audience uses; the cabinet app's /sw.js at / by default. The patient portal has its own (#89). */
+  serviceWorker?: { url: string; scope: string };
 };
 
 export function PushDeviceToggle({
@@ -59,7 +61,7 @@ export function PushDeviceToggle({
         setState("unavailable"); // push not configured server-side
         return;
       }
-      const reg = await navigator.serviceWorker.getRegistration();
+      const reg = await navigator.serviceWorker.getRegistration(enrolment.serviceWorker?.scope);
       const sub = await reg?.pushManager.getSubscription();
       const on = !!sub && (await enrolment.isEnrolled(sub.endpoint));
       if (live) setState(on ? "on" : "off");
@@ -74,7 +76,8 @@ export function PushDeviceToggle({
     try {
       const { key } = await getPushPublicKey();
       if (!key) return;
-      const reg = await navigator.serviceWorker.register("/sw.js");
+      const sw = enrolment.serviceWorker ?? { url: "/sw.js", scope: "/" };
+      const reg = await navigator.serviceWorker.register(sw.url, { scope: sw.scope });
       await navigator.serviceWorker.ready;
       const permission = await Notification.requestPermission();
       if (permission !== "granted") {
@@ -108,7 +111,7 @@ export function PushDeviceToggle({
   const disable = async () => {
     setBusy(true);
     try {
-      const reg = await navigator.serviceWorker.getRegistration();
+      const reg = await navigator.serviceWorker.getRegistration(enrolment.serviceWorker?.scope);
       const sub = await reg?.pushManager.getSubscription();
       if (sub) {
         await enrolment.withdraw(sub.endpoint);

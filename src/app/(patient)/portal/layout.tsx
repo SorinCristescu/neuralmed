@@ -5,6 +5,13 @@ import { PortalThemeScript } from "@/components/features/portal/shell/PortalThem
 
 import "./portal.css";
 
+// The portal installs as its own app, «NeuralMed», separate from the
+// cabinet app's manifest (#89): it starts in /portal and stays there.
+export const metadata = {
+  manifest: "/portal.webmanifest",
+  appleWebApp: { capable: true, title: "NeuralMed", statusBarStyle: "default" as const },
+};
+
 // The patient portal's frame (#142, DESIGN.md § 14): the cabinet app's shell
 // on desktop, a native app with a bottom tab bar on phone and tablet.
 //
