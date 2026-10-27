@@ -17,7 +17,7 @@ Aflați cum îi cereți asistentului să facă o programare, să o mute sau să 
 | „Programează-l pe Ionescu joi la 10.” | **Programare propusă** |
 | „Mută programarea doamnei Popa pe vineri la 12.” | **Reprogramare propusă** |
 | „Anulează programarea lui Ionescu.” | **Anulare propusă** |
-| „Trimite-i lui Ionescu un mesaj să vină cu analizele.” | Niciun card: asistentul răspunde că mesajele către pacienți vin în portal |
+| „Trimite-i lui Ionescu un mesaj să vină cu analizele.” | **Notă de la medic propusă**, cu textul exact pe care îl va citi pacientul |
 
 ## Pași
 
@@ -26,7 +26,7 @@ Aflați cum îi cereți asistentului să facă o programare, să o mute sau să 
     Scrieți sau spuneți ce doriți, cu numele pacientului și, unde e cazul, ziua și ora.
   </Pas>
   <Pas titlu="Citiți cardul">
-    Asistentul nu face nimic singur. El afișează un card cu mențiunea „necesită confirmarea dumneavoastră” și un rezumat: pacientul, ziua și ora.
+    Asistentul nu face nimic singur. El afișează un card cu mențiunea „necesită confirmarea dumneavoastră” și un rezumat: pacientul, ziua și ora. Pentru o notă, cardul arată textul întreg al notei.
   </Pas>
   <Pas titlu="Confirmați sau renunțați">
     Dacă totul este corect, apăsați <Buton>Confirmă</Buton>. Dacă nu, apăsați <Buton secundar>Renunță</Buton> și reformulați cererea.
@@ -43,8 +43,8 @@ Aflați cum îi cereți asistentului să facă o programare, să o mute sau să 
 
 - După <Buton>Confirmă</Buton> apare mesajul „Acțiunea a fost efectuată.”, iar cardul arată **Confirmat ✓**. Programarea apare în calendar ca orice altă programare, iar pacientul primește confirmarea pe email. După o mutare sau o anulare, pacientul primește și el un email: ora nouă și ora veche, respectiv anularea.
 - După <Buton secundar>Renunță</Buton> cardul arată **Renunțat** și nu se mai poate folosi.
-- Asistentul nu trimite mesaje pacienților: mesajele vin în portal. Până atunci, Recepția îl poate suna pe pacient.
-- Asistentul nu modifică niciodată fișa medicală, rețetele sau notele.
+- După ce confirmați o notă, ea apare în fișa pacientului din portal, iar pacientul primește un email și o notificare, fără textul notei. Nota rămâne în tabul **Documente** al pacientului, cu mențiunea „din asistent”. O notă trimisă nu se mai poate modifica. Vedeți [Note de la medic](/documentatie/documente/note-de-la-medic).
+- Asistentul nu modifică niciodată fișa medicală, rețetele sau notele consultațiilor.
 
 ## Probleme frecvente
 
@@ -52,8 +52,8 @@ Aflați cum îi cereți asistentului să facă o programare, să o mute sau să 
   <Intrebare intrebare="Am apăsat Confirmă și a apărut o eroare.">
     Între timp ceva s-a schimbat, de exemplu intervalul a fost ocupat. Cardul rămâne activ. Citiți mesajul, apoi cereți asistentului o altă oră.
   </Intrebare>
-  <Intrebare intrebare="Asistentul spune că mesajele către pacienți vin în portal.">
-    Mesajele asistentului către pacienți vin în portalul pacientului. Până atunci, rugați Recepția să-l sune pe pacient.
+  <Intrebare intrebare="Asistentul spune că portalul pacientului nu este încă pornit.">
+    Notele ajung la pacient doar prin portalul pacientului. Până la pornirea lui, rugați Recepția să-l sune pe pacient.
   </Intrebare>
   <Intrebare intrebare="Pot muta programarea unui coleg?">
     Nu. Asistentul propune acțiuni doar pentru programările dumneavoastră.
