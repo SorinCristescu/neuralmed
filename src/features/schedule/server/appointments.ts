@@ -10,6 +10,8 @@ import { moveFormsDue, revokeFormsForCancelled } from "@/features/onboarding/ser
 import { listSlots, type Slot } from "@/features/schedule/server/slots";
 import { sendAppointmentConfirmation } from "@/features/schedule/server/confirmation";
 import { sendAppointmentCancelled, sendAppointmentMoved } from "@/features/schedule/server/appointment-change";
+import { pushAppointmentEvent } from "@/features/schedule/server/appointment-push";
+import type { PushSender } from "@/features/notifications/server/push";
 import type { PatientEmailSender } from "@/features/notifications/server/patient-email";
 import { sameFullName, type MatchReason } from "@/features/patients/match";
 import {
@@ -110,7 +112,7 @@ export type BookingResult =
   | ScheduleFailure;
 
 /** What the funnel (booking, move, cancellation) sends through; tests pass a mailbox that collects. */
-export type BookingDeps = { email?: PatientEmailSender };
+export type BookingDeps = { email?: PatientEmailSender; push?: PushSender };
 
 export function failure(
   code: ScheduleFailure["error"]["code"],
@@ -650,6 +652,8 @@ export async function bookAppointmentForContext(
       { practiceId: ctx.practiceId, appointmentId: row.id, channel: params.channel },
       deps.email,
     );
+    // And the push to the accounts that see the Pacient in the portal (#89).
+    await pushAppointmentEvent({ practiceId: ctx.practiceId, appointmentId: row.id, kind: "booked", channel: params.channel }, deps.push);
 
     return {
       ok: true,
@@ -780,6 +784,10 @@ export async function rescheduleAppointmentForContext(
         },
         deps.email,
       );
+      await pushAppointmentEvent(
+        { practiceId: ctx.practiceId, appointmentId: params.appointmentId, kind: "moved", channel: appt.channel as AppointmentChannel },
+        deps.push,
+      );
     }
     return { ok: true };
   } catch (err) {
@@ -835,6 +843,10 @@ export async function cancelAppointmentForContext(
     await sendAppointmentCancelled(
       { practiceId: ctx.practiceId, appointmentId: params.appointmentId, channel: appt.channel as AppointmentChannel },
       deps.email,
+    );
+    await pushAppointmentEvent(
+      { practiceId: ctx.practiceId, appointmentId: params.appointmentId, kind: "cancelled", channel: appt.channel as AppointmentChannel },
+      deps.push,
     );
   }
   return { ok: true };

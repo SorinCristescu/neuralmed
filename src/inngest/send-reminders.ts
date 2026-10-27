@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 
 import type { PatientEmailSender } from "@/features/notifications/server/patient-email";
+import type { PushSender } from "@/features/notifications/server/push";
+import { pushAppointmentEvent } from "@/features/schedule/server/appointment-push";
 import { sendAppointmentReminder } from "@/features/schedule/server/reminder";
 import { db1 } from "@/lib/db/tier1/client";
 
@@ -48,12 +50,14 @@ async function claimDue(nowIso: string): Promise<Claimed[]> {
 }
 
 export async function sendDueReminders(
-  opts: { now?: Date; email?: PatientEmailSender } = {},
+  opts: { now?: Date; email?: PatientEmailSender; push?: PushSender } = {},
 ): Promise<{ t24: number }> {
   const nowIso = (opts.now ?? new Date()).toISOString();
   let t24 = 0;
   for (const claimed of await claimDue(nowIso)) {
     if (await sendAppointmentReminder({ practiceId: claimed.practice_id, appointmentId: claimed.id }, opts.email)) t24++;
+    // The push beside it, to the accounts that see the Pacient (#89).
+    await pushAppointmentEvent({ practiceId: claimed.practice_id, appointmentId: claimed.id, kind: "reminder" }, opts.push);
   }
   return { t24 };
 }
