@@ -80,6 +80,7 @@ export function createPatientEmailSender(
       text: email.text,
       html: email.html,
       attachments: email.attachments,
+      headers: email.headers,
       from: patientEmailFrom(practice?.name ?? "Cabinetul dumneavoastră"),
     };
 

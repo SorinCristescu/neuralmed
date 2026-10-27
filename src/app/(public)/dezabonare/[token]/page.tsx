@@ -1,4 +1,5 @@
 import { BrandLock } from "@/components/brand/brand-lock";
+import { recallPracticeName } from "@/features/recall/server/recall";
 import { unsubscribeSecret } from "@/features/workflows/server/outreach";
 import { readUnsubscribeToken } from "@/features/workflows/unsubscribe";
 
@@ -12,7 +13,14 @@ export const metadata = { title: "Dezabonare", robots: { index: false } };
 export default async function UnsubscribePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const target = readUnsubscribeToken(token, unsubscribeSecret());
-  const what = target?.list === "newsletter" ? "newsletterul NeuralMed" : "e-mailurile de prezentare NeuralMed";
+  // A cabinet's recall (#94) names the cabinet; the rest are NeuralMed's own lists.
+  const practice = target?.list === "recall" && target.scope ? await recallPracticeName(target.scope) : null;
+  const what =
+    target?.list === "recall"
+      ? `emailurile „E timpul pentru control” de la ${practice ?? "cabinet"}`
+      : target?.list === "newsletter"
+        ? "newsletterul NeuralMed"
+        : "e-mailurile de prezentare NeuralMed";
   return (
     <main className="grid min-h-svh place-items-center bg-background p-6">
       <div className="grid w-full max-w-lg gap-6 border border-border-muted bg-card p-8 sm:p-10">
