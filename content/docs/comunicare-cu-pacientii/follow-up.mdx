@@ -1,6 +1,6 @@
 ---
 title: Follow-up după consultație
-description: Cum ajunge follow-up-ul la pacient, în portal, și cum funcționează rechemarea pacienților.
+description: Cum ajunge follow-up-ul la pacient, în portal, și cum îi rechemați pe email pe pacienții care nu au mai venit.
 routes: ["/visits/[id]"]
 ---
 
@@ -28,7 +28,19 @@ Cât timp portalul pacientului nu este pornit, follow-up-ul nu se poate programa
 
 ## Rechemarea pacienților
 
-Separat de follow-up, în fiecare luni aplicația caută pacienții care nu au mai venit de mult (implicit 6 luni). Medicul lor primește notificarea **Pacient de rechemat — fără vizită recentă**. Pacientului nu i se trimite nimic automat: decideți dumneavoastră dacă îl contactați.
+Separat de follow-up, în fiecare luni aplicația caută pacienții care nu au mai venit de mult. Fereastra este a cabinetului, implicit 6 luni, socotită de la ultima vizită la fiecare medic.
+
+Cu portalul pacientului pornit, pacientul primește emailul **„E timpul pentru control”**, de la cabinet. Emailul are butonul **Faceți o programare**, care duce în portal, și telefonul cabinetului. Pleacă doar dacă:
+
+- pacientul are consimțământul de contact (**Contact pentru controale**) activ la cabinet;
+- are o adresă de email în fișă (pentru un copil, a aparținătorului);
+- nu s-a dezabonat și nu a oprit **Rechemare la control** din portal.
+
+Pacientul primește un singur email pentru o perioadă fără vizite, nu unul pe săptămână. Dacă vine din nou la cabinet și apoi lipsește iar, primește un email nou.
+
+Fiecare email are jos linkul de dezabonare. Pacientul apasă pe el, confirmă, iar cabinetul nu-i mai trimite rechemări. Dezabonarea e doar pentru rechemările acestui cabinet: emailurile despre programări și documente sosesc în continuare.
+
+Cât timp portalul pacientului nu este pornit, rechemarea rămâne internă: medicul primește notificarea **Pacient de rechemat — fără vizită recentă** și decide dacă îl contactează.
 
 ## Vezi și
 
