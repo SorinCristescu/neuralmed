@@ -2,6 +2,8 @@ import { currentUser } from "@clerk/nextjs/server";
 
 import { PortalShell } from "@/components/features/portal/shell/PortalShell";
 import { PortalThemeScript } from "@/components/features/portal/shell/PortalTheme";
+import { portalUnreadCount } from "@/features/messages/server/portal";
+import { portalContextFromClerk } from "@/features/portal/server/actions";
 
 import "./portal.css";
 
@@ -25,10 +27,15 @@ export default async function PortalLayout({ children }: { children: React.React
   const user = await currentUser();
   const email = user?.emailAddresses.find((e) => e.id === user.primaryEmailAddressId)?.emailAddress ?? null;
   const name = [user?.firstName, user?.lastName].filter(Boolean).join(" ") || email || "Contul meu";
+  // The Mesaje tab's badge (#90). A count is never worth a broken portal.
+  const ctx = user ? await portalContextFromClerk().catch(() => null) : null;
+  const unread = ctx ? await portalUnreadCount(ctx).catch(() => 0) : 0;
   return (
     <>
       <PortalThemeScript />
-      <PortalShell account={{ name, email }}>{children}</PortalShell>
+      <PortalShell account={{ name, email }} unread={unread}>
+        {children}
+      </PortalShell>
     </>
   );
 }

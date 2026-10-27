@@ -26,6 +26,7 @@ const PAGE_LABELS: Record<string, string> = {
   "/dashboard": "Azi",
   "/appointments": "Programări",
   "/patients": "Pacienți",
+  "/mesaje": "Mesaje",
   "/medications": "Medicație",
   "/reports": "Rapoarte",
   "/notifications": "Notificări",

@@ -19,7 +19,7 @@ import type {
 // appointments — a third audited tier2 batch for patient names. None of that
 // is needed to render a number.
 //
-// Here: ONE audited tier2 transaction with ONE statement over two indexed
+// Here: ONE audited tier2 transaction with ONE statement over three indexed
 // aggregates, reading no PHI columns and joining nothing, plus one unaudited
 // tier1 count. Preference filtering happens in code, identically to the
 // aggregator, so the two cannot disagree about which types count.
@@ -47,6 +47,13 @@ export async function countNotificationsForContext(
          where practice_id = ${ctx.practiceId}
            and physician_id = ${ctx.memberId}
            and status = 'draft_ready'
+        union all
+        -- One per thread with an unread Mesaj (#90). RLS (0125) answers 0
+        -- to anyone but the Recepție and the Admini.
+        select 'patient_message', count(distinct patient_id)::int
+          from tier2.patient_messages
+         where author = 'patient'
+           and read_at is null
       `)) as unknown as { k: NotificationType; n: number }[],
   );
 

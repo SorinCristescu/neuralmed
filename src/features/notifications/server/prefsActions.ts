@@ -1,6 +1,6 @@
 "use server";
 
-import { isPhysician } from "@/lib/auth/capabilities";
+import { canMessage, isPhysician } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 import {
   getNotificationPrefs,
@@ -12,16 +12,18 @@ import type { NotificationPrefs } from "@/features/notifications/types";
 // is ALWAYS the caller's own, so a member can never read or write a
 // colleague's routing. No role gate — unlike the assistant, every member has
 // notifications; the physician flag only tells the form whether to show the
-// review-queue row.
+// review-queue row, and canMessage the Mesaje row.
 
 export async function getMyNotificationPrefs(): Promise<{
   prefs: NotificationPrefs;
   isPhysician: boolean;
+  canMessage: boolean;
 }> {
   const ctx = await getPracticeContext();
   return {
     prefs: await getNotificationPrefs(ctx.memberId),
     isPhysician: isPhysician(ctx),
+    canMessage: canMessage(ctx),
   };
 }
 

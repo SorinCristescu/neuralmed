@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, Home, UserRound, type LucideIcon } from "lucide-react";
+import { CalendarDays, Home, MessageCircle, UserRound, type LucideIcon } from "lucide-react";
 
 import { BrandLock } from "@/components/brand/brand-lock";
 import { cn } from "@/lib/utils";
@@ -17,10 +17,22 @@ type Tab = { href: string; label: string; icon: LucideIcon; active: (path: strin
 const TABS: Tab[] = [
   { href: "/portal", label: "Acasă", icon: Home, active: (p) => p === "/portal" || p.startsWith("/portal/persoana") },
   { href: "/portal/programari", label: "Programări", icon: CalendarDays, active: (p) => p.startsWith("/portal/programari") },
+  // Mesaje with the Recepție (#90): the badge counts the answers not read yet.
+  { href: "/portal/mesaje", label: "Mesaje", icon: MessageCircle, active: (p) => p.startsWith("/portal/mesaje") },
   { href: "/portal/profil", label: "Profil", icon: UserRound, active: (p) => p.startsWith("/portal/profil") || p.startsWith("/portal/declaratii") },
 ];
 
-export function PortalShell({ account, children }: { account: { name: string; email: string | null }; children: React.ReactNode }) {
+export function PortalShell({
+  account,
+  unread = 0,
+  children,
+}: {
+  account: { name: string; email: string | null };
+  /** The Recepție's Mesaje not read yet, across the account. */
+  unread?: number;
+  children: React.ReactNode;
+}) {
+  const badge = (href: string) => (href === "/portal/mesaje" && unread > 0 ? unread : 0);
   const path = usePathname();
   return (
     <div className="nmp min-h-svh bg-[var(--p-ground)] text-foreground lg:grid lg:grid-cols-[12.5rem_minmax(0,1fr)]">
@@ -46,6 +58,11 @@ export function PortalShell({ account, children }: { account: { name: string; em
               >
                 <t.icon aria-hidden className="size-4.5" />
                 {t.label}
+                {badge(t.href) > 0 && (
+                  <span className={cn("ml-auto px-1.5 text-[10px] leading-5", on ? "bg-white text-primary" : "bg-primary text-white")} aria-label={`${badge(t.href)} necitite`}>
+                    {badge(t.href)}
+                  </span>
+                )}
               </Link>
             );
           })}
@@ -61,7 +78,7 @@ export function PortalShell({ account, children }: { account: { name: string; em
       <nav
         aria-label="Portal"
         style={{ viewTransitionName: "nmp-tabbar" }}
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-border-muted bg-[var(--p-bar)] pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-border-muted bg-[var(--p-bar)] pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
       >
         {TABS.map((t) => {
           const on = t.active(path);
@@ -72,7 +89,17 @@ export function PortalShell({ account, children }: { account: { name: string; em
               aria-current={on ? "page" : undefined}
               className={cn("flex min-h-[52px] flex-col items-center justify-center gap-0.5 pb-1 pt-1.5", on ? "text-primary" : "text-muted-foreground")}
             >
-              <t.icon aria-hidden className="size-[26px]" strokeWidth={on ? 2.1 : 1.6} />
+              <span className="relative">
+                <t.icon aria-hidden className="size-[26px]" strokeWidth={on ? 2.1 : 1.6} />
+                {badge(t.href) > 0 && (
+                  <span
+                    className="absolute -right-2 -top-1 min-w-4 rounded-full bg-destructive px-1 text-center font-mono text-[10px] leading-4 text-white"
+                    aria-label={`${badge(t.href)} necitite`}
+                  >
+                    {badge(t.href)}
+                  </span>
+                )}
+              </span>
               <span className="font-mono text-[10px] tracking-[0.01em]">{t.label}</span>
             </Link>
           );

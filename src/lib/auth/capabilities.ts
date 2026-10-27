@@ -27,6 +27,10 @@ export const canSchedule = (c: MemberCaps) => c.clinicalRole !== "none" || c.isA
 /** What a member not yet given a role is told, wherever they are refused (calendar, patients). */
 export const NO_ROLE_YET = "Contul dumneavoastră nu are încă un rol în cabinet.";
 
+// Mesaje with the patients (ticket #90): the Recepție and the Admini. They are
+// administrative, not clinical, and the clinical staff does not read them.
+export const canMessage = (c: MemberCaps) => c.clinicalRole === "receptionist" || c.isAdmin;
+
 // Signing clinical content: scribe capture/review/confirm, prescriptions.
 export const isPhysician = (c: MemberCaps) => c.clinicalRole === "physician";
 
@@ -36,8 +40,10 @@ export const isPhysician = (c: MemberCaps) => c.clinicalRole === "physician";
 //   Administrator + medic   everything
 //   Medic                    everything except Organizație
 //   Asistent                 Azi, Programări, Pacienți, Documentație, Profil
-//   Recepție                 Azi, Programări, Pacienți (identitate), Documentație, Profil
-//   Administrator (no role)  Azi, Programări, Pacienți (identitate), Formulare, Rapoarte, Organizație, Documentație, Profil
+//   Recepție                 Azi, Programări, Pacienți (identitate), Mesaje, Documentație, Profil
+//   Administrator (no role)  Azi, Programări, Pacienți (identitate), Mesaje, Formulare, Rapoarte, Organizație, Documentație, Profil
+//
+// Every admin also opens Mesaje.
 //   No role, no admin        Documentație, Profil
 //
 // Documentație and Profil are open to everyone.
@@ -45,6 +51,7 @@ export type AppPage =
   | "today"
   | "appointments"
   | "patients"
+  | "messages"
   | "medications"
   | "forms"
   | "reports"
@@ -66,6 +73,8 @@ export function canOpen(c: MemberCaps, page: AppPage): boolean {
       // given a role sees no patient register. The clinical tabs are gated
       // on the server, per read.
       return canSchedule(c);
+    case "messages":
+      return canMessage(c);
     case "medications":
       return isPhysician(c) || (canClinical(c) && canManage(c));
     case "forms":

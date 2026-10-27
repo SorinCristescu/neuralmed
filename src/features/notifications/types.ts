@@ -14,7 +14,8 @@ import type { TaskSource } from "@/features/tasks/server/tasks";
 export type NotificationType =
   | TaskSource
   | "draft_ready"
-  | "appointment_upcoming";
+  | "appointment_upcoming"
+  | "patient_message";
 
 export type NotificationPriority = "high" | "normal";
 
@@ -72,6 +73,11 @@ export const NOTIFICATION_META: Record<
     priority: "normal",
     href: "/dashboard",
   },
+  patient_message: {
+    title: "Mesaj nou de la un pacient",
+    priority: "normal",
+    href: "/mesaje",
+  },
 };
 
 // Derived from the metadata so there is no second list to drift.
@@ -82,6 +88,9 @@ export const NOTIFICATION_TYPES = Object.keys(
 // Fed by the review queue, which is physician-only — the settings form hides
 // these rows for everyone else rather than offering a dead toggle.
 export const PHYSICIAN_ONLY_TYPES: NotificationType[] = ["draft_ready"];
+
+// Fed by the Mesaje (#90), which only the Recepție and the Admini read.
+export const MESSAGE_ONLY_TYPES: NotificationType[] = ["patient_message"];
 
 // urgency_triage is the "patient redirected to 112" alert. Its IN-APP channel
 // is not a preference: a member cannot switch off the one durable channel that
@@ -135,6 +144,8 @@ export const DEFAULT_PREFS: NotificationPrefs = {
   portal_link: channels(true, false),
   missing_email: channels(true, false),
   draft_ready: channels(true, false),
+  // A patient waiting for an answer: the Recepție's phone buzzes (#90).
+  patient_message: channels(true, true),
   appointment_upcoming: {
     inApp: true,
     push: false,

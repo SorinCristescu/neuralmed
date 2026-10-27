@@ -11,6 +11,7 @@ import {
   SlidersHorizontal,
   LayoutDashboard,
   type LucideIcon,
+  MessageCircle,
   Pill,
   Users,
 } from "lucide-react";
@@ -60,6 +61,8 @@ const NAV: NavItem[] = [
     icon: Users,
     show: (c) => c.patients,
   },
+  // Mesaje with the patients (#90): the Recepție and the Admini.
+  { href: "/mesaje", label: "Mesaje", icon: MessageCircle, show: (c) => c.messages },
   {
     href: "/medications",
     label: "Medicație",

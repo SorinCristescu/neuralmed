@@ -14,7 +14,7 @@ import {
 
 const C = (isAdmin: boolean, clinicalRole: MemberCaps["clinicalRole"]): MemberCaps => ({ isAdmin, clinicalRole });
 
-const PAGES: AppPage[] = ["today", "appointments", "patients", "medications", "forms", "reports", "organization"];
+const PAGES: AppPage[] = ["today", "appointments", "patients", "messages", "medications", "forms", "reports", "organization"];
 const menu = (c: MemberCaps) =>
   navHrefsFor(Object.fromEntries(PAGES.map((p) => [p, canOpen(c, p)])) as Record<AppPage, boolean>);
 
@@ -59,6 +59,7 @@ describe("capabilities", () => {
       "/dashboard",
       "/appointments",
       "/patients",
+      "/mesaje",
       "/medications",
       "/forms",
       "/reports",
@@ -78,12 +79,14 @@ describe("capabilities", () => {
     // Azi for everyone who works the day (#38); Pacienți for every member
     // (identity only, unless clinical): spec #1, D18.
     expect(menu(C(false, "assistant"))).toEqual(["/dashboard", "/appointments", "/patients", "/documentatie"]);
-    expect(menu(C(false, "receptionist"))).toEqual(["/dashboard", "/appointments", "/patients", "/documentatie"]);
+    // Mesaje (#90): the Recepție and the Admini, never the clinical staff alone.
+    expect(menu(C(false, "receptionist"))).toEqual(["/dashboard", "/appointments", "/patients", "/mesaje", "/documentatie"]);
     // A pure admin works the front desk in a small cabinet: Programări too.
     expect(menu(C(true, "none"))).toEqual([
       "/dashboard",
       "/appointments",
       "/patients",
+      "/mesaje",
       "/forms",
       "/reports",
       "/account",
