@@ -20,9 +20,10 @@ import { setGuardian } from "@/features/patients/server/guardian-actions";
 import { notify } from "@/lib/toast";
 
 // The Aparținător on the Fișa (spec #1, D10): shown for a minor or a ward,
-// asked for when a minor has none. Messages about the child go to this phone.
+// asked for when a minor has none. Emails about the child go to the
+// Aparținător's own email (0121), and their portal account sees the child.
 
-type Guardian = { name: string | null; relation: string; phone: string };
+type Guardian = { name: string | null; relation: string; phone: string; email?: string | null };
 
 const isRelation = (r: string): r is GuardianRelation => (GUARDIAN_RELATIONS as readonly string[]).includes(r);
 
@@ -42,6 +43,11 @@ export function GuardianPanel({
         <span className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">Aparținător · </span>
         {guardian.name ?? "Fără nume"} ({guardian.relation}) ·{" "}
         <span className="font-mono">{guardian.phone}</span>
+        {guardian.email ? (
+          <>
+            {" "}· <span className="font-mono">{guardian.email}</span>
+          </>
+        ) : null}
       </p>
       <GuardianDialog patientId={patientId} current={guardian} label="Schimbă aparținătorul" />
     </div>
@@ -61,6 +67,7 @@ function GuardianDialog({ patientId, current, label }: { patientId: string; curr
     current && isRelation(current.relation) ? current.relation : "",
   );
   const [phone, setPhone] = React.useState(current?.phone ?? "");
+  const [email, setEmail] = React.useState(current?.email ?? "");
   const [pending, setPending] = React.useState(false);
 
   async function save() {
@@ -70,7 +77,7 @@ function GuardianDialog({ patientId, current, label }: { patientId: string; curr
     }
     setPending(true);
     try {
-      const result = await setGuardian({ patientId, guardian: { name, relation, phone } });
+      const result = await setGuardian({ patientId, guardian: { name, relation, phone, email: email.trim() || null } });
       if (!result.ok) {
         notify.error(result.error);
         return;
@@ -94,7 +101,8 @@ function GuardianDialog({ patientId, current, label }: { patientId: string; curr
         <NMDialogHeader>
           <NMDialogTitle>Aparținătorul</NMDialogTitle>
           <NMDialogDescription>
-            Mesajele despre pacient (programări, mementouri, formulare, rezultate) merg pe telefonul aparținătorului.
+            Emailurile despre pacient (programări, mementouri, formulare) merg la aparținător. Cu emailul lui, contul din
+            portal îl vede pe pacient la „Persoane în grijă”.
           </NMDialogDescription>
         </NMDialogHeader>
         <form
@@ -126,6 +134,9 @@ function GuardianDialog({ patientId, current, label }: { patientId: string; curr
               <NMInput id="ap-phone" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="off" />
             </NMField>
           </div>
+          <NMField label="Emailul aparținătorului" htmlFor="ap-email">
+            <NMInput id="ap-email" data-doc="apartinator-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />
+          </NMField>
           <NMDialogFooter>
             <NMButton type="submit" disabled={pending}>
               {pending ? "Se salvează…" : "Salvează"}

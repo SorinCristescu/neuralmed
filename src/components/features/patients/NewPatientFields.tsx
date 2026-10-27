@@ -69,7 +69,11 @@ export function newPatientGap(v: NewPatientValues): string | null {
   } else if (!v.noPhone && !v.phone.trim()) {
     return "Completați telefonul pacientului sau bifați «Fără telefon».";
   }
-  if (!v.noEmail && !v.email.trim()) return "Completați emailul pacientului sau bifați «Fără email».";
+  if (!v.noEmail && !v.email.trim()) {
+    return isMinorPatient(v)
+      ? "Completați emailul aparținătorului sau bifați «Fără email»."
+      : "Completați emailul pacientului sau bifați «Fără email».";
+  }
   if (v.noEmail && !v.noEmailReason.trim()) return NO_EMAIL_REASON_REQUIRED;
   return null;
 }
@@ -84,10 +88,17 @@ export function newPatientInput(v: NewPatientValues) {
     // A minor's phone is the Aparținător's.
     phone: minor ? v.guardianPhone.trim() : v.noPhone ? null : v.phone.trim(),
     noPhone: minor ? false : v.noPhone,
+    // A minor's email field is the Aparținător's own (0121): emails about
+    // the child go there, and the child's Fișă keeps no address of its own.
     guardian: minor
-      ? { name: v.guardianName.trim(), relation: v.guardianRelation as GuardianRelation, phone: v.guardianPhone.trim() }
+      ? {
+          name: v.guardianName.trim(),
+          relation: v.guardianRelation as GuardianRelation,
+          phone: v.guardianPhone.trim(),
+          email: v.noEmail ? null : v.email.trim() || null,
+        }
       : null,
-    email: v.noEmail ? null : v.email.trim() || null,
+    email: minor || v.noEmail ? null : v.email.trim() || null,
     noEmail: v.noEmail,
     noEmailReason: v.noEmail ? v.noEmailReason.trim() : null,
     cnp: v.cnp.trim() || null,
@@ -197,12 +208,12 @@ export function NewPatientFields({
       <div className="grid gap-2" data-doc="camp-email">
         <Field
           id={id("email")}
-          label="Email"
+          label={minor ? "Emailul aparținătorului" : "Email"}
           value={value.noEmail ? "" : value.email}
           onChange={set("email")}
           type="email"
           disabled={value.noEmail}
-          hint={minor ? "Al aparținătorului: aici ajung emailurile despre copil." : undefined}
+          hint={minor ? "Aici ajung emailurile despre copil, iar contul lui din portal îl vede pe copil." : undefined}
         />
         <label className="flex items-center gap-2 text-xs text-muted-foreground">
           <input

@@ -10,13 +10,14 @@ export { EMAIL_REQUIRED, MINOR_NEEDS_GUARDIAN, NO_EMAIL_REASON_REQUIRED };
 // alike (spec #1, D5, D9, D10): Câmpurile minime, then what can wait. A phone
 // is required unless «Fără telefon» was ticked, an email unless «Fără email»
 // was ticked with a reason (#75). A minor — by the CNP or the birth date —
-// comes with an Aparținător, whose phone is the child's; the email on a
-// minor's Fișă is the Aparținător's.
+// comes with an Aparținător, whose phone is the child's and whose own email
+// (0121) receives every email about the child.
 
 export const guardianSchema = z.object({
   name: z.string().trim().min(3).max(160),
   relation: z.enum(GUARDIAN_RELATIONS),
   phone: z.string().trim().min(3).max(32),
+  email: z.union([z.email("Emailul aparținătorului nu este valid.").max(255), z.literal("")]).optional().nullable(),
 });
 
 
@@ -47,7 +48,10 @@ export const newPatientSchema = z
     message: "Telefonul este obligatoriu (sau bifați «Fără telefon»).",
     path: ["phone"],
   })
-  .refine((v) => v.noEmail || Boolean(v.email?.trim()), { message: EMAIL_REQUIRED, path: ["email"] })
+  .refine((v) => v.noEmail || Boolean(v.email?.trim()) || Boolean(v.guardian?.email?.trim()), {
+    message: EMAIL_REQUIRED,
+    path: ["email"],
+  })
   .refine((v) => !v.noEmail || Boolean(v.noEmailReason?.trim()), {
     message: NO_EMAIL_REASON_REQUIRED,
     path: ["noEmailReason"],
