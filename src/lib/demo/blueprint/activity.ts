@@ -1,5 +1,6 @@
 import type { Prng } from "@/lib/demo/blueprint/prng";
 import type { CnasClass, DemoAt, DemoPhysicianKey } from "@/lib/demo/blueprint/types";
+import { STANDARD_REPLY } from "@/features/messages/messages";
 
 // Everything in the demo cabinet that is not a patient record: the two
 // draft_ready consultations, tasks, patient-proposed
@@ -289,3 +290,56 @@ export function agendaPatients(rng: Prng, firstIndex: number, taken: Set<string>
   }
   return out;
 }
+
+// ---------------------------------------------------------------------------
+// Mesaje between the Pacient and the Recepție (#90): administrative only
+// ---------------------------------------------------------------------------
+
+/**
+ * A Mesaj in a demo thread. `read`: the OTHER side has opened it (for a
+ * Pacient's Mesaj, the Recepție; for the cabinet's reply, the Pacient).
+ */
+export type DemoMessage = { from: "patient" | "practice"; body: string; at: DemoAt; read: boolean };
+export type DemoThread = { patientKey: string; messages: DemoMessage[] };
+
+/**
+ * What the Recepție finds in Mesaje: a move done, a question answered and
+ * not yet read by the parent, a medical question met with the Răspuns
+ * standard, and two new Mesaje waiting (the unread badge).
+ */
+export const MESSAGE_THREADS: DemoThread[] = [
+  {
+    patientKey: "c02",
+    messages: [
+      { from: "patient", at: { day: -3, time: "09:12" }, read: true, body: "Bună ziua! Aș dori să mut controlul de săptămâna viitoare într-o zi după ora 16:00, dacă se poate." },
+      { from: "practice", at: { day: -3, time: "10:05" }, read: true, body: "Bună ziua! Am găsit un loc în aceeași săptămână, după ora 16:00. V-am mutat programarea și ați primit confirmarea pe email." },
+      { from: "patient", at: { day: -3, time: "10:21" }, read: true, body: "Mulțumesc frumos, ora e perfectă." },
+    ],
+  },
+  {
+    patientKey: "f04",
+    messages: [
+      { from: "patient", at: { day: -1, time: "18:40" }, read: true, body: "Bună seara! Ce acte trebuie să aduc pentru adeverința de grădiniță a lui Matei?" },
+      { from: "practice", at: { day: 0, time: "07:31" }, read: false, body: "Bună dimineața! Aduceți carnetul de vaccinări al lui Matei și actul dumneavoastră de identitate. Adeverința se eliberează la consultație." },
+    ],
+  },
+  {
+    patientKey: "f07",
+    messages: [
+      { from: "patient", at: { day: -1, time: "21:30" }, read: true, body: "Am de ieri o tuse seacă și puțină febră. Ce medicament să iau până la programare?" },
+      { from: "practice", at: { day: 0, time: "07:34" }, read: false, body: STANDARD_REPLY },
+    ],
+  },
+  {
+    patientKey: "f12",
+    messages: [
+      { from: "patient", at: { day: 0, time: "07:12" }, read: false, body: "Bună ziua! Am nevoie de o copie a scrisorii medicale de la ultima consultație, pentru angajator. O pot primi în aplicație?" },
+    ],
+  },
+  {
+    patientKey: "c05",
+    messages: [
+      { from: "patient", at: { day: 0, time: "07:26" }, read: false, body: "Bună dimineața! Aș întârzia aproximativ 15 minute la următoarea programare. Mai pot veni sau e mai bine să o mutăm?" },
+    ],
+  },
+];

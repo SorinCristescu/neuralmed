@@ -101,6 +101,14 @@ export function personaClerkId(practiceId: string, key: DemoPersonaKey): string 
   return `demo_persona_${key}_${practiceId.slice(0, 8)}`;
 }
 
+/**
+ * The Cont de pacient a demo Pacient writes Mesaje from (#90 on the demo).
+ * Not a real Clerk user: the demo never calls Clerk for a patient account.
+ */
+export function demoPatientClerkId(practiceId: string, patientKey: string): string {
+  return `demo_patient_${patientKey}_${practiceId}`;
+}
+
 export const DEMO_PERSONA_COOKIE = "nm_demo_persona";
 /** Per-viewer contact phone edits on the persona's Profil page. */
 export const DEMO_PHONE_COOKIE = "nm_demo_phones";

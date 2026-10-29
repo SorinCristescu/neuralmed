@@ -11,7 +11,7 @@ import { inArray, sql } from "drizzle-orm";
 import { formatInvoiceNumber } from "@/features/billing/server/invoices";
 import { assignForAppointment } from "@/features/onboarding/server/assign";
 import type { PracticeContext } from "@/lib/auth/context";
-import { runWithPracticeContext, type Tier2Tx } from "@/lib/db/session";
+import { runWithPatientContext, runWithPracticeContext, type Tier2Tx } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { icd10Codes, specialty } from "@/lib/db/tier1/schema";
 import {
@@ -43,7 +43,7 @@ import {
   type RecordContext,
 } from "@/lib/demo/builders/record";
 import { templateRows } from "@/lib/demo/builders/templates";
-import { DEMO_PERSONAS, type DemoPersonaIds } from "@/lib/demo/personas";
+import { DEMO_PERSONAS, demoPatientClerkId, type DemoPersonaIds } from "@/lib/demo/personas";
 
 // Demo blueprint seeder (docs/plans/cabinet-demo.md §Step 5).
 //
@@ -64,6 +64,7 @@ import { DEMO_PERSONAS, type DemoPersonaIds } from "@/lib/demo/personas";
 //      physician on the row (owner and doctor run in parallel)
 //   5. tier2: tasks, proposals, pre-visit answers, the
 //      Posibil duplicat pairs and the forms of today's Pacient sosit (#19)
+//   6. tier2: the Mesaje threads (#90), each side writing as itself
 // tier2 never references tier1 by FK: ICD-10 labels and specialty codes are
 // read with db1 first and carried in.
 
@@ -271,6 +272,121 @@ export async function seedDemoCabinet(input: {
   const directForms = writeDirectArrivalForms(bp, ctx, ctxFor("owner"), patientId, appointment, forms.templateId, input.today);
 
   await Promise.all([...clinical, activity, directForms]);
+
+  // --- 6. Mesaje between the Pacienți and the Recepție ---------------------
+  await writeMessages(bp, ctx, ctxFor("owner"), patientId, personas, input.today);
+}
+
+/**
+ * The Mesaje threads (#90). Each side writes as itself, through the same RLS
+ * the app uses: the Pacient from the portal (its Cont de pacient, linked by
+ * binding the Fișă), the cabinet as the Recepție persona. Moments that fall
+ * after `now` (a reset early in the morning) are pulled back before it, in
+ * order, so no Mesaj comes from the future.
+ */
+async function writeMessages(
+  bp: Blueprint,
+  ctx: RecordContext,
+  ownerCtx: PracticeContext,
+  patientId: Map<string, string>,
+  personas: DemoPersonaIds,
+  now: Date,
+): Promise<void> {
+  if (bp.messages.length === 0) return;
+  const reception = DEMO_PERSONAS.find((p) => p.key === "reception")!;
+  const receptionCtx: PracticeContext = {
+    practiceId: ctx.practiceId,
+    memberId: personas.reception,
+    isAdmin: reception.isAdmin,
+    clinicalRole: "receptionist",
+  };
+
+  type Planned = { id: string; pid: string; account: string; from: "patient" | "practice"; body: string; at: number; read: boolean };
+  const planned: Planned[] = bp.messages.flatMap((t) =>
+    t.messages.map((m) => ({
+      id: ctx.newId(),
+      pid: patientId.get(t.patientKey)!,
+      account: demoPatientClerkId(ctx.practiceId, t.patientKey),
+      from: m.from,
+      body: m.body,
+      at: new Date(ctx.instant(m.at)).getTime(),
+      read: m.read,
+    })),
+  );
+  // Clamp to now, keeping the order: the k-th latest Mesaj sits k minutes back.
+  const latest = now.getTime() - 60_000;
+  [...planned]
+    .sort((a, b) => b.at - a.at)
+    .forEach((m, k) => (m.at = Math.min(m.at, latest - k * 60_000)));
+  const iso = (ms: number) => new Date(ms).toISOString();
+  // Read a little after it arrived (the reply, or 20 minutes), never after now.
+  const readAt = (m: Planned) => {
+    const next = planned.filter((o) => o.pid === m.pid && o.at > m.at).sort((a, b) => a.at - b.at)[0];
+    return iso(Math.min(next ? next.at : m.at + 20 * 60_000, latest));
+  };
+
+  // The Fișe get their Cont de pacient: the bind trigger (0120) links them.
+  const accounts = new Map(planned.map((m) => [m.pid, m.account]));
+  await runWithPracticeContext(ownerCtx, async (tx) => {
+    for (const [pid, account] of accounts) {
+      await tx.execute(sql`update tier2.patients set clerk_user_id = ${account} where id = ${pid} and clerk_user_id is null`);
+    }
+  });
+
+  // Each account writes its Mesaje in one transaction; the replies it has
+  // opened are marked read after the Recepție's transaction below.
+  for (const [pid, account] of accounts) {
+    const mine = planned.filter((m) => m.pid === pid);
+    await runWithPatientContext({ clerkUserId: account }, async (tx) => {
+      await insertRows(
+        tx,
+        "tier2.patient_messages",
+        mine
+          .filter((m) => m.from === "patient")
+          .map((m) => ({
+            id: m.id,
+            practice_id: ctx.practiceId,
+            patient_id: pid,
+            author: "patient",
+            author_clerk_user_id: account,
+            body: m.body,
+            created_at: iso(m.at),
+          })),
+      );
+    });
+  }
+
+  await runWithPracticeContext(receptionCtx, async (tx) => {
+    await insertRows(
+      tx,
+      "tier2.patient_messages",
+      planned
+        .filter((m) => m.from === "practice")
+        .map((m) => ({
+          id: m.id,
+          practice_id: ctx.practiceId,
+          patient_id: m.pid,
+          author: "practice",
+          author_member_id: personas.reception,
+          body: m.body,
+          created_at: iso(m.at),
+        })),
+    );
+    // The Recepție has opened these Pacient Mesaje.
+    for (const m of planned.filter((x) => x.from === "patient" && x.read)) {
+      await tx.execute(sql`update tier2.patient_messages set read_at = ${readAt(m)} where id = ${m.id}`);
+    }
+  });
+
+  // The Pacient has opened these replies (one transaction per account).
+  const opened = planned.filter((x) => x.from === "practice" && x.read);
+  for (const account of new Set(opened.map((m) => m.account))) {
+    await runWithPatientContext({ clerkUserId: account }, async (tx) => {
+      for (const m of opened.filter((x) => x.account === account)) {
+        await tx.execute(sql`update tier2.patient_messages set read_at = ${readAt(m)} where id = ${m.id}`);
+      }
+    });
+  }
 }
 
 // ---------------------------------------------------------------------------
