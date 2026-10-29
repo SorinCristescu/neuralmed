@@ -125,10 +125,22 @@ export function consentRows(ctx: RecordContext, patientId: string, grantedAt: st
   }));
 }
 
+/**
+ * When a first-time patient (no consultation of ours yet: a scribe patient
+ * seen today for the first time) was registered: the day before the
+ * earliest referral, letter or lab they came with.
+ */
+function registeredAt(ctx: RecordContext, p: BlueprintPatient): string {
+  const day = Math.min(-1, ...p.issued.map((d) => d.at.day), ...p.labs.map((l) => l.collected)) - 1;
+  return ctx.instant({ day, time: "10:00" });
+}
+
 export function documentedIdentityRows(ctx: RecordContext, p: BlueprintPatient, patientId: string, identity: Identity, out: IdentityRows): void {
   const physicianId = ctx.physicianId[p.physician];
-  const first = ctx.instant(p.visits[0].at);
-  const last = ctx.instant(p.visits[p.visits.length - 1].at);
+  const seen = p.visits.length > 0;
+  const first = seen ? ctx.instant(p.visits[0].at) : registeredAt(ctx, p);
+  // Not seen yet: no last visit; insurance checked when they registered.
+  const last = seen ? ctx.instant(p.visits[p.visits.length - 1].at) : null;
   out.patients.push(
     patientRow({
       id: patientId,
@@ -171,10 +183,10 @@ export function documentedIdentityRows(ctx: RecordContext, p: BlueprintPatient, 
     exemption_basis: p.insurance.exemption,
     valid_from: ctx.date(p.insurance.validFrom),
     valid_to: p.insurance.validTo === null ? null : ctx.date(p.insurance.validTo),
-    verified_at: minutesLater(last, -10),
+    verified_at: minutesLater(last ?? first, -10),
     verified_source: "CNAS PIAS",
     recorded_by: physicianId,
-    recorded_at: minutesLater(last, -10),
+    recorded_at: minutesLater(last ?? first, -10),
   });
   if (p.pastInsurance) {
     const pi = p.pastInsurance;
@@ -366,7 +378,7 @@ export function clinicalRows(input: {
   const physicianId = ctx.physicianId[physician];
   const parafa = ctx.parafa[physician];
   const specialty = physician === "owner" ? "cardiologie" : "medicina_familie";
-  const firstSeen = input.appointment(0).startsAt;
+  const firstSeen = p.visits.length > 0 ? input.appointment(0).startsAt : registeredAt(ctx, p);
 
   const visitIds: string[] = [];
   const noteIds: string[] = [];
