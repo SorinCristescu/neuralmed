@@ -9,7 +9,7 @@ import { CLIP_SCRIPT } from "../src/components/features/landing/voice-lines";
 //   npm run gen:voice -- --force # regenerate all (after copy/voice changes)
 //
 // Reads ELEVENLABS_API_KEY / ELEVENLABS_VOICE_ID / ELEVENLABS_MODEL from the
-// environment (the npm script loads .env.local via node --env-file). The live
+// environment (the npm script loads .env, then .env.local on top). The live
 // typed-name line is NOT generated here — it is synthesized at runtime by
 // /api/tts.
 
@@ -55,7 +55,7 @@ async function main() {
   if (!API_KEY || !VOICE_ID) {
     console.error(
       "Missing ELEVENLABS_API_KEY or ELEVENLABS_VOICE_ID in the environment.\n" +
-        "Set them in .env.local (the npm run gen:voice script loads it).",
+        "Set them in .env or .env.local (npm run gen:voice loads both).",
     );
     process.exit(1);
   }
