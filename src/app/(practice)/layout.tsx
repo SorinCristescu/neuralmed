@@ -23,6 +23,7 @@ import { DemoNoAccess, DemoPreparing } from "@/components/features/demo/DemoScre
 import { DemoAccessError, DemoPreparingError, demoAccessEnded } from "@/lib/demo/cabinet";
 import { isDemo } from "@/lib/demo/mode";
 import { getDemoIdentity } from "@/lib/demo/identity";
+import { practiceShellKeys } from "@/lib/practice-shell-keys";
 
 // Navigation is capability-driven, not role-driven, so a member who is both an
 // admin and a doctor sees the union of both. Capabilities come from the DB
@@ -76,6 +77,7 @@ export default async function PracticeLayout({
   const demoIdentity = isDemo() ? await getDemoIdentity(ctx) : null;
   const pages: AppPage[] = ["today", "appointments", "patients", "messages", "medications", "forms", "reports", "organization"];
   const caps = Object.fromEntries(pages.map((p) => [p, canOpen(ctx, p)])) as NavCaps;
+  const shellKeys = practiceShellKeys(ctx);
 
   // Viewport-locked shell on the shadcn SidebarProvider: the collapsible
   // sidebar is 100vh; the page column scrolls internally (pages keep their own
@@ -104,8 +106,10 @@ export default async function PracticeLayout({
               See docs/audit-org-switch-staleness.md. */}
           {/* The member is part of the key too: in the demo, switching persona
               changes the member inside the same cabinet. */}
+          {/* Sibling keys must differ (practiceShellKeys): with equal keys
+              React kept the old column next to the new one. */}
           <div
-            key={`${ctx.practiceId}:${ctx.memberId}`}
+            key={shellKeys.column}
             className="flex h-svh min-w-0 flex-1 flex-col overflow-hidden"
           >
             <Topbar superAdmin={isSuperAdmin(userId)} canSwitchCabinet={ctx.isAdmin} />
@@ -120,7 +124,7 @@ export default async function PracticeLayout({
               panel holds the conversation — both belong to ONE cabinet. */}
           {/* Keyed on the member too: a demo persona switch is a new doctor, so the
               chat (and its greeting) starts over. */}
-          {isPhysician(ctx) && <AssistantLauncher key={`${ctx.practiceId}:${ctx.memberId}`} />}
+          {isPhysician(ctx) && <AssistantLauncher key={shellKeys.assistant} />}
         </BreadcrumbTabProvider>
         {/* Replays offline manual notes on reconnect, from any page (physicians
           only — the server action forbids non-physicians regardless). */}
