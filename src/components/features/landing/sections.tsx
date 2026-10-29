@@ -1,25 +1,18 @@
 import * as React from "react";
 
-import {
-  ActDiagram,
-  AlwaysDiagram,
-  AskDiagram,
-  CostDiagram,
-  JourneyDiagram,
-  PaperDiagram,
-  ScribeDiagram,
-} from "./diagrams";
-import { MARKETING_PLANS } from "../marketing/plans";
+import { ActDiagram, AskDiagram } from "./diagrams";
 import { useLandingLang } from "./lang-store";
 import { ArrowLink, Bi, DiagramFrame, SectionChip, Stat } from "./primitives";
 import { NARRATOR, type NarratedSectionId } from "./voice-lines";
 
-// The landing's 12 screens + chrome, copy verbatim from the design artifact
-// (NeuralMed Landing.dc.html — RO primary, EN secondary). The page speaks as
-// NeuralMed applying for a job: hero, what-I'm-not FIRST (brand: honesty before
-// capability), six capability screens, cost, references, salary (pricing),
-// and the closing "name me" hire moment. Animation hooks (data-reveal /
-// data-split / data-rv) are consumed by motion.ts.
+// The assistant's page, after the design artifact (NeuralMed Landing.dc.html —
+// RO primary, EN secondary). Ava speaks as the PHYSICIAN'S assistant applying
+// for the job: hero, what-I'm-not FIRST (brand: honesty before capability),
+// ask me, I act (always after your confirmation), what you can ask, safety,
+// and the closing "name me" moment. She never talks to patients
+// (src/features/assistant/server/agent.ts), so reception, scribe and paperwork
+// live on their own pages. Animation hooks (data-reveal / data-split / data-rv)
+// are consumed by motion.ts.
 
 const H2 =
   "font-sans text-[clamp(34px,4.4vw,54px)] font-bold leading-[1.06] tracking-[-0.02em] text-(--lp-ink)";
@@ -113,8 +106,8 @@ export function HeroSection({ onToggleSound }: { onToggleSound: () => void }) {
       </h1>
       <p data-rv className={`${BODY} mb-7.5 max-w-150 text-(--lp-soft)`}>
         <Bi
-          ro="Sau cum alegi tu să-mi spui, ca să ne fie familiar. Candidez la postul de asistent al cabinetului tău. Vrei să vezi ce știu să fac? Derulează — mă prezint pe scurt."
-          en="Or whatever you’d like to call me, so we feel familiar. I’m applying to be your practice’s assistant. Want to see what I can do? Scroll — let me introduce myself."
+          ro="Sau cum alegi tu să-mi spui. Candidez la postul de asistent al tău în NeuralMed: mă întrebi despre agendă și pacienți, scris sau cu voce, și îți răspund pe loc. Derulează — mă prezint pe scurt."
+          en="Or whatever you’d like to call me. I’m applying to be your assistant in NeuralMed: ask me about your schedule and patients, by text or voice, and I answer on the spot. Scroll — let me introduce myself."
         />
       </p>
       <div data-rv className="flex flex-col items-center gap-6.5">
@@ -141,10 +134,10 @@ export function HeroSection({ onToggleSound }: { onToggleSound: () => void }) {
           </span>
         </button>
         </div>
-        <span className="font-mono text-[10px] tracking-widder uppercase text-(--lp-faint)">
+        <span className="max-w-150 font-mono text-xs leading-relaxed text-(--lp-muted)">
           <Bi
-            ro="Asistent automat, nu o persoană — ți-o spun mereu · Pornește sunetul ca să-mi auzi vocea"
-            en="Automated assistant, not a person — I’ll always say so · Turn sound on to hear my voice"
+            ro="Asistent automat, nu o persoană. Lucrez doar pentru medic; nu vorbesc cu pacienții."
+            en="An automated assistant, not a person. I work for the physician only; I don’t talk to patients."
           />
         </span>
       </div>
@@ -159,7 +152,7 @@ export function ScrollCue() {
   return (
     <div
       aria-hidden
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col items-center gap-1.5 pt-5 pb-6.5 font-mono text-[10px] tracking-[0.06em] uppercase text-(--lp-muted)"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col items-center gap-1.5 pt-5 pb-6.5 font-mono text-xs tracking-[0.06em] uppercase text-(--lp-muted)"
     >
       <span>
         <Bi ro="Derulează — mă prezint" en="Scroll — I’ll introduce myself" />
@@ -195,14 +188,14 @@ export function NotSection() {
         <div className="border-l border-dashed border-(--lp-hairline) pl-12">
           <p data-rv className={`${BODY} mb-4 text-(--lp-ink)`}>
             <Bi
-              ro="Nu pun diagnostice. Nu recomand tratamente. Nu iau nicio decizie clinică. Schițez nota din ce s-a spus în consultație — tu confirmi, tu decizi, tu semnezi. Ca până acum."
-              en="I don’t diagnose. I don’t recommend treatment. I make no clinical decision. I draft the note from what was said — you confirm, you decide, you sign. Same as now."
+              ro="Nu pun diagnostice. Nu recomand tratamente. Nu iau nicio decizie clinică. Nu sun și nu scriu pacienților singură."
+              en="I don’t diagnose. I don’t recommend treatment. I make no clinical decision. I don’t call or write to patients on my own."
             />
           </p>
           <p data-rv className={`${BODY} text-(--lp-muted)`}>
             <Bi
-              ro="Nimic nu intră în fișa pacientului fără apobarea ta explicita. Și oricât de fermecător aș fi: sunt un asistent automat, și ți-o spun de fiecare dată."
-              en="Nothing enters the patient record without your explicit click. And however charming I get: I’m an automated assistant, and I say so every time."
+              ro="Orice schimbare pe care ți-o propun se face doar după ce apeși „Confirmă”. Și oricât de fermecătoare aș fi: sunt un asistent automat."
+              en="Any change I propose happens only after you press “Confirm”. And however charming I get: I’m an automated assistant."
             />
           </p>
         </div>
@@ -211,150 +204,31 @@ export function NotSection() {
   );
 }
 
-// ── 03–09 · Capabilities ─────────────────────────────────────────────────────
-
-export function JourneySection() {
-  return (
-    <CapabilitySection
-      id="s-journey"
-      chip={
-        <SectionChip
-          number="03"
-          labelRo="Parcursul pacientului"
-          labelEn="Patient journey"
-        />
-      }
-    >
-      <div>
-        <h2 data-split className={`${H2} mb-5`}>
-          <Bi
-            ro="Mă ocup de fiecare interacțiune cu pacientul."
-            en="I handle every patient interaction. End to end."
-          />
-        </h2>
-        <p data-rv className={`${BODY} max-w-130 text-(--lp-soft)`}>
-          <Bi
-            ro="Programare, reamintiri, chestionar înainte de vizită, sumar pe înțelesul pacientului după, follow-up, rechemarea pacienților cronici. Niciun pacient nu se pierde pe drum."
-            en="Booking, reminders, pre-visit intake, a plain-language summary after, follow-up, chronic-patient recall. No patient falls through."
-          />
-        </p>
-      </div>
-      <DiagramFrame>
-        <JourneyDiagram />
-      </DiagramFrame>
-    </CapabilitySection>
-  );
-}
-
-export function AlwaysSection() {
-  return (
-    <CapabilitySection
-      id="s-always"
-      chip={
-        <SectionChip
-          number="04"
-          labelRo="Recepție 24/7"
-          labelEn="Reception 24/7"
-        />
-      }
-    >
-      <DiagramFrame>
-        <AlwaysDiagram />
-      </DiagramFrame>
-      <div>
-        <h2 data-split className={`${H2} mb-5`}>
-          <Bi
-            ro="Răspund mereu. La orice oră."
-            en="I answer, always. Any hour."
-          />
-        </h2>
-        <p data-rv className={`${BODY} max-w-130 text-(--lp-soft)`}>
-          <Bi
-            ro="Partea de recepție a echipei mele nu pleacă niciodată acasă: programări la telefon, cu preluare automată când nimeni nu poate răspunde, confirmări și reamintiri pe email, trimise la timp. Recepția ta nu mai doarme."
-            en="The reception side of my team never goes home: phone booking with automated pickup when no one can answer, confirmations and reminders by e-mail, sent on time. Your front desk never sleeps."
-          />
-        </p>
-      </div>
-    </CapabilitySection>
-  );
-}
-
-export function ScribeSection() {
-  return (
-    <CapabilitySection
-      id="s-scribe"
-      chip={<SectionChip number="05" labelRo="Scrib AI" labelEn="AI Scribe" />}
-    >
-      <div>
-        <h2 data-split className={`${H2} mb-5`}>
-          <Bi
-            ro="Îți scriu documentația, ca să nu-ți mai termini notele acasă."
-            en="I write your documentation, so you don’t finish notes at home."
-          />
-        </h2>
-        <p data-rv className={`${BODY} mb-3.5 max-w-130 text-(--lp-soft)`}>
-          <Bi
-            ro="Ascult consultația — cu consimțământ afișat — și schițez nota direct pe formularul tău. Ți-o dau la confirmat, câmp cu câmp, între pacienți."
-            en="I listen to the visit — consent displayed — and draft the note straight onto your form. I hand it to you to confirm, field by field, between patients."
-          />
-        </p>
-        <p data-rv className={`${BODY} max-w-130 text-(--lp-muted)`}>
-          <Bi
-            ro="Eu schițez, tu decizi — nu fac niciodată alegerea medicală. Tu semnezi, întotdeauna."
-            en="I draft, you decide — I never make the medical call. You sign, always."
-          />
-        </p>
-      </div>
-      <DiagramFrame>
-        <ScribeDiagram />
-      </DiagramFrame>
-    </CapabilitySection>
-  );
-}
-
-export function PaperSection() {
-  return (
-    <CapabilitySection
-      id="s-paper"
-      chip={
-        <SectionChip number="06" labelRo="Birocrația" labelEn="The paperwork" />
-      }
-    >
-      <DiagramFrame>
-        <PaperDiagram />
-      </DiagramFrame>
-      <div>
-        <h2 data-split className={`${H2} mb-5`}>
-          <Bi ro="Mă ocup de hârtii." en="I take care of the paperwork." />
-        </h2>
-        <p data-rv className={`${BODY} max-w-130 text-(--lp-soft)`}>
-          <Bi
-            ro="Raportare CNAS/SIUI, facturare, bilete de trimitere — pregătite de mine, verificate și trimise cu confirmarea ta. Tot ce e în jurul actului medical. Actul medical rămâne doar al tău."
-            en="CNAS/SIUI reporting, invoicing, referral letters — prepared by me, reviewed and sent with your confirmation. Everything around the medical act. The medical act itself stays yours."
-          />
-        </p>
-      </div>
-    </CapabilitySection>
-  );
-}
+// ── 03–04 · Ask me, I act ─────────────────────────────────────────────────────
 
 export function AskSection() {
   return (
     <CapabilitySection
       id="s-ask"
-      chip={<SectionChip number="07" labelRo="Întreabă-mă" labelEn="Ask me" />}
+      chip={<SectionChip number="03" labelRo="Întreabă-mă" labelEn="Ask me" />}
     >
       <div>
         <h2 data-split className={`${H2} mb-5`}>
           <Bi
-            ro="Vorbește cu mine cum îți e mai ușor — scris sau cu voce."
-            en="Talk to me however you like — text or voice."
+            ro="Întreabă-mă orice despre pacienții și agenda ta."
+            en="Ask me anything about your patients and your schedule."
           />
         </h2>
-        <p data-rv className={`${BODY} max-w-130 text-(--lp-soft)`}>
+        <p data-rv className={`${BODY} mb-3.5 max-w-130 text-(--lp-soft)`}>
           <Bi
-            ro="«Cine e pacientul de la 15:00?» «A confirmat doamna Popescu?» «Cine a depășit termenul de monitorizare?» Răspund pe loc, la orice oră — despre pacienții tăi, agenda ta, activitatea ta."
-            en="“Who’s my 3 p.m.?” “Did Mrs. Popescu confirm?” “Who’s overdue for monitoring?” Instant answers, any hour — about your patients, your schedule, your work."
+            ro="Scris sau cu voce, inclusiv cu cuvântul de activare. «Cine e pacientul de la 15:00?» «A confirmat doamna Popescu?» «Ce alergii are acest pacient?» «Cine n-a mai venit la control de șase luni?» Răspunsul apare pe măsură ce îl scriu."
+            en="By text or voice, wake word included. “Who’s my 3 p.m.?” “Did Mrs. Popescu confirm?” “What allergies does this patient have?” “Who hasn’t been back for a check-up in six months?” The answer appears as I write it."
+          />
+        </p>
+        <p data-rv className={`${BODY} max-w-130 text-(--lp-muted)`}>
+          <Bi
+            ro="Pe fișa unui pacient, „acest pacient” e cel de pe ecran. Îl găsesc și fără diacritice sau cu numele în altă ordine; dacă sunt doi cu același nume, ți-i arăt pe amândoi."
+            en="On a patient's record, “this patient” is the one on screen. I find them without diacritics or with the names swapped; if two share a name, I show you both."
           />
         </p>
       </div>
@@ -369,7 +243,7 @@ export function ActSection() {
   return (
     <CapabilitySection
       id="s-act"
-      chip={<SectionChip number="08" labelRo="Acționez" labelEn="I act" />}
+      chip={<SectionChip number="04" labelRo="Acționez" labelEn="I act" />}
     >
       <DiagramFrame>
         <ActDiagram />
@@ -377,20 +251,20 @@ export function ActSection() {
       <div>
         <h2 data-split className={`${H2} mb-5`}>
           <Bi
-            ro="Execut, nu doar informez."
-            en="I act — I don’t just inform."
+            ro="Îți propun. Tu confirmi."
+            en="I propose. You confirm."
           />
         </h2>
         <p data-rv className={`${BODY} mb-3.5 max-w-130 text-(--lp-soft)`}>
           <Bi
-            ro="Spune-mi să anulez o oră: sun pacientul, îl reprogramez în prima ta fereastră, îți actualizez calendarul. Gata — fără să ridici un deget."
-            en="Tell me to cancel a slot: I call the patient, reschedule them into your next opening, update your calendar. Done — without you lifting a finger."
+            ro="Spune-mi să muți o programare: îți găsesc prima oră liberă și îți arăt propunerea. Apeși „Confirmă” și calendarul se actualizează, iar pacientul primește emailul de mutare."
+            en="Tell me to move an appointment: I find your next free slot and show you the proposal. Press “Confirm” and the calendar updates, and the patient gets the change e-mail."
           />
         </p>
         <p data-rv className={`${BODY} max-w-130 text-(--lp-muted)`}>
           <Bi
-            ro="Un singur deget, de fapt: fiecare acțiune se execută doar după confirmarea ta explicită."
-            en="One finger, actually: every action runs only after your explicit confirmation."
+            ro="Apeși „Renunță” și nu se schimbă nimic. Același lucru pentru programări noi, anulări și Nota de la medic."
+            en="Press “Cancel” and nothing changes. The same goes for new bookings, cancellations and the Physician's note."
           />
         </p>
       </div>
@@ -398,37 +272,12 @@ export function ActSection() {
   );
 }
 
-export function CostSection() {
-  return (
-    <CapabilitySection
-      id="s-cost"
-      chip={<SectionChip number="09" labelRo="Costul" labelEn="The cost" />}
-      className="mx-auto max-w-300 px-8 py-37.5"
-    >
-      <div>
-        <h2 data-split className={`${H2} mb-5`}>
-          <Bi
-            ro="Toate astea — la o fracțiune din cost."
-            en="All of this — at a fraction of the cost."
-          />
-        </h2>
-        <p data-rv className={`${BODY} max-w-130 text-(--lp-soft)`}>
-          <Bi
-            ro="Tot ce ar face o recepție, un scrib și un coordonator — mereu treaz, fără concedii, fără fluctuație de personal — la o fracțiune din costul acelor angajări."
-            en="Everything a front desk, a scribe and a coordinator would do — always awake, no leave, no staff turnover — at a fraction of what those hires cost."
-          />
-        </p>
-      </div>
-      <DiagramFrame>
-        <CostDiagram />
-      </DiagramFrame>
-    </CapabilitySection>
-  );
-}
+// ── 06 · Safety (dark band) ──────────────────────────────────────────────────
+// Replaces the old "references" stats (24/7, 5–10 min), which had no source.
+// Every line here is a property of the assistant's code (tools.read.ts,
+// AssistantPanel.tsx, limits.ts, the eval set in CI).
 
-// ── 10 · References (dark stats) ─────────────────────────────────────────────
-
-export function RefsSection() {
+export function SafetySection() {
   return (
     <section
       id="s-refs"
@@ -439,127 +288,44 @@ export function RefsSection() {
     >
       <div className="mx-auto max-w-300">
         <div data-rv className="mb-10">
-          <SectionChip number="10" labelRo="Referințe" labelEn="References" />
-        </div>
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-12">
-          <div data-rv>
-            <Stat
-              value="24/7"
-              labelRo="Disponibil. Fără concedii, fără pauze."
-              labelEn="Available. No leave, no breaks."
-            />
-          </div>
-          <div data-rv>
-            <Stat
-              value="5–10 min"
-              labelRo="Economisite la fiecare pacient, doar din documentație."
-              labelEn="Saved per patient, on documentation alone."
-            />
-          </div>
-          <div data-rv>
-            <Stat
-              value="0"
-              labelRo="Note care intră în fișă fără semnătura ta."
-              labelEn="Notes entering the record without your signature."
-            />
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ── 11 · My salary (pricing) ─────────────────────────────────────────────────
-
-function PriceCard({
-  tier,
-  price,
-  blurbRo,
-  blurbEn,
-  featured = false,
-  last = false,
-}: {
-  tier: string;
-  price: string;
-  blurbRo: string;
-  blurbEn: string;
-  featured?: boolean;
-  last?: boolean;
-}) {
-  return (
-    <div
-      data-rv
-      className={`relative p-9 ${last ? "" : "border-r border-[#3d3b3b]"}`}
-    >
-      {featured && (
-        <span
-          aria-hidden
-          className="absolute -top-px -left-px h-3.5 w-3.5 border-t-2 border-l-2 border-(--lp-primary)"
-        />
-      )}
-      <div className="mb-4 font-mono text-[11px] tracking-[0.06em] uppercase text-(--lp-faint)">
-        {tier}
-      </div>
-      <div className="font-sans text-5xl font-semibold tracking-[-0.02em] text-white">
-        {price}
-        <span className="text-base font-normal text-(--lp-faint)">
-          <Bi ro=" /lună" en=" /mo" />
-        </span>
-      </div>
-      <p className="mt-4 mb-6 font-mono text-[13px] leading-relaxed text-(--lp-faint)">
-        <Bi ro={blurbRo} en={blurbEn} />
-      </p>
-      <ArrowLink href="/sign-up" variant={featured ? "primary" : "light"} block>
-        <Bi ro="Angajează-mă" en="Hire me" />
-      </ArrowLink>
-    </div>
-  );
-}
-
-export function PricingSection() {
-  return (
-    <section
-      id="s-pricing"
-      data-reveal
-      data-narr-ro={NARRATOR["s-pricing"].ro}
-      data-narr-en={NARRATOR["s-pricing"].en}
-      className="bg-[#141414] px-8 py-27.5"
-    >
-      <div className="mx-auto max-w-300">
-        <div data-rv>
-          <SectionChip number="11" labelRo="Salariul meu" labelEn="My salary" />
+          <SectionChip number="06" labelRo="Siguranță" labelEn="Safety" />
         </div>
         <h2
           data-split
-          className="mt-7 mb-10 max-w-190 font-sans text-[clamp(30px,3.8vw,46px)] font-bold leading-[1.08] tracking-[-0.02em] text-white"
+          className="mb-12 max-w-190 font-sans text-[clamp(30px,3.8vw,46px)] font-bold leading-[1.08] tracking-[-0.02em] text-white"
         >
-          <Bi
-            ro="Nu cer mult. Și nu cer niciodată mărire."
-            en="I don’t ask for much. And I never ask for a raise."
-          />
+          <Bi ro="Știu doar ce trebuie." en="I only know what I need to." />
         </h2>
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] border border-[#3d3b3b]">
-          {MARKETING_PLANS.map((plan, i) => (
-            <PriceCard
-              key={plan.tier}
-              tier={plan.name}
-              price={`€${plan.monthlyEur}`}
-              featured={plan.tier === "professional"}
-              last={i === MARKETING_PLANS.length - 1}
-              blurbRo={plan.blurb.ro}
-              blurbEn={plan.blurb.en}
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-12">
+          <div data-rv>
+            <Stat
+              value="0"
+              labelRo="date de contact sau de identitate trimise modelului AI"
+              labelEn="contact or identity details sent to the AI model"
             />
-          ))}
+          </div>
+          <div data-rv>
+            <Stat
+              value="Doar"
+              labelRo="pacienții tăi: nu văd pacienții altui medic"
+              labelEn="your patients: I can't see another physician's patients"
+            />
+          </div>
+          <div data-rv>
+            <Stat
+              value="Pe ecran"
+              labelRo="răspunsurile clinice; citirea cu voce tare o pornești tu, din profil"
+              labelEn="clinical answers; reading aloud is something you turn on, in your profile"
+            />
+          </div>
+          <div data-rv>
+            <Stat
+              value="Testată"
+              labelRo="pe un set de întrebări, la fiecare actualizare"
+              labelEn="against a question set, on every update"
+            />
+          </div>
         </div>
-        <p
-          data-rv
-          className="mt-4 font-mono text-[11px] tracking-wider uppercase text-(--lp-faint)"
-        >
-          <Bi
-            ro="Pe clinică, lunar. Fiecare medic invitat primește propriul asistent — tarif per loc, la nivelul clinicii."
-            en="Per clinic, monthly. Each invited physician gets their own assistant — per-seat fee at the clinic’s tier."
-          />
-        </p>
       </div>
     </section>
   );
@@ -652,7 +418,7 @@ export function HireSection({
           className="box-border h-13 w-60 border border-(--lp-line) bg-(--lp-surface) px-4.5 font-mono text-sm text-(--lp-ink) outline-[#005fcc] placeholder:text-(--lp-faint)"
         />
         <ArrowLink href="/sign-up" className="h-13 px-6">
-          <Bi ro="Angajează-mă" en="Hire me" />
+          <Bi ro="Creează cont" en="Create an account" />
         </ArrowLink>
         <ArrowLink href="/contact#demo" variant="ghost" className="ml-3 h-13 px-6">
           <Bi ro="Programează demo" en="Book a demo" />
@@ -689,11 +455,11 @@ export function HireSection({
       </p>
       <p
         data-rv
-        className="mt-9 max-w-140 font-mono text-[11px] tracking-wider uppercase text-(--lp-faint)"
+        className="mt-9 max-w-140 font-mono text-[13px] leading-relaxed text-(--lp-muted)"
       >
         <Bi
-          ro="Ai o clinică? Invită fiecare medic — fiecare primește propriul asistent, cu numele lui."
-          en="Running a clinic? Invite each doctor — each gets their own assistant, with their own name for it."
+          ro="Fiecare medic din cabinet are propriul asistent, cu numele ales de el. Asistentul e inclus în toate planurile."
+          en="Every physician in the practice gets their own assistant, with the name they choose. The assistant is in every plan."
         />
       </p>
     </section>

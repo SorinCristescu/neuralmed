@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import { Check, Minus } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -16,16 +17,20 @@ import {
 // comparison table. All bilingual through Bi; all theme-aware through the
 // scoped --lp-* palette; all animated through the data-* reveal contract.
 
+// Type scale. Headlines are full sentences, so the display size tops out at
+// 64px (was 76px, which pushed the lead below the fold). Captions are
+// sentence-case and ≥13px; uppercase is reserved for short LABELs.
 export const H1 =
-  "font-sans text-[clamp(40px,6vw,76px)] font-bold leading-[1.02] tracking-[-0.03em] text-(--lp-ink)";
+  "font-sans text-[clamp(38px,5.2vw,64px)] font-bold leading-[1.04] tracking-[-0.03em] text-(--lp-ink) text-balance";
 export const H2 =
-  "font-sans text-[clamp(32px,4.2vw,52px)] font-bold leading-[1.06] tracking-[-0.02em] text-(--lp-ink)";
+  "font-sans text-[clamp(30px,3.8vw,48px)] font-bold leading-[1.08] tracking-[-0.02em] text-(--lp-ink) text-balance";
 export const H3 =
-  "font-sans text-[22px] font-semibold leading-[1.2] tracking-[-0.01em] text-(--lp-ink)";
+  "font-sans text-xl font-semibold leading-[1.3] tracking-[-0.01em] text-(--lp-ink)";
 export const BODY = "font-mono text-[15px] leading-[1.7]";
-export const SMALL = "font-mono text-[13px] leading-relaxed";
-export const CAPTION =
-  "font-mono text-[11px] tracking-[0.06em] uppercase text-(--lp-faint)";
+export const SMALL = "font-mono text-sm leading-relaxed";
+export const CAPTION = "font-mono text-[13px] leading-relaxed text-(--lp-faint)";
+export const LABEL =
+  "font-mono text-xs tracking-[0.06em] uppercase text-(--lp-faint)";
 
 type BiText = { ro: React.ReactNode; en: React.ReactNode };
 
@@ -132,7 +137,7 @@ export function Section({
             className={cn(
               BODY,
               "mb-12 max-w-150",
-              dark ? "text-(--lp-faint)" : "text-(--lp-soft)",
+              dark ? "text-(--lp-on-dark)" : "text-(--lp-soft)",
             )}
           >
             <Bi {...lead} />
@@ -230,6 +235,68 @@ export function ScreenshotPlaceholder({
   );
 }
 
+// ── Product screenshot ──────────────────────────────────────────────────────
+// A real capture of the app from the documentation pipeline
+// (scripts/docs/ecrane → public/docs/img/<shot>.{light,dark}.webp, demo data,
+// 1440×900 @2x). The theme picks the matching capture, so the screenshot
+// follows the visitor's light/dark choice like the rest of the page.
+export function ProductShot({
+  shot,
+  alt,
+  caption,
+  position = "left top",
+  priority = false,
+  className,
+}: {
+  shot: string;
+  alt: string;
+  caption?: BiText;
+  position?: string;
+  priority?: boolean;
+  className?: string;
+}) {
+  const sizes = "(min-width: 1024px) 600px, 100vw";
+  return (
+    <figure data-pop className={cn("relative", className)}>
+      <div className="relative overflow-hidden border border-(--lp-line) bg-(--lp-surface) shadow-[6px_6px_0_var(--lp-primary)]">
+        <div
+          aria-hidden
+          className="flex h-7 items-center gap-1.5 border-b border-(--lp-hairline) bg-(--lp-panel) px-3"
+        >
+          <span className="h-2 w-2 rounded-full bg-(--lp-hairline)" />
+          <span className="h-2 w-2 rounded-full bg-(--lp-hairline)" />
+          <span className="h-2 w-2 rounded-full bg-(--lp-hairline)" />
+        </div>
+        <div className="relative aspect-[16/10]">
+          <Image
+            src={`/docs/img/${shot}.light.webp`}
+            alt={alt}
+            fill
+            sizes={sizes}
+            priority={priority}
+            className="object-cover dark:hidden"
+            style={{ objectPosition: position }}
+          />
+          <Image
+            src={`/docs/img/${shot}.dark.webp`}
+            alt=""
+            aria-hidden
+            fill
+            sizes={sizes}
+            className="hidden object-cover dark:block"
+            style={{ objectPosition: position }}
+          />
+        </div>
+      </div>
+      {caption && (
+        <figcaption className={cn(CAPTION, "mt-4 max-w-140")}>
+          <Bi {...caption} />
+        </figcaption>
+      )}
+    </figure>
+  );
+}
+
 // ── Feature grid ────────────────────────────────────────────────────────────
 export function FeatureGrid({
   items,
@@ -263,13 +330,18 @@ export function FeatureGrid({
             aria-hidden
             className="absolute -top-px -left-px h-3.5 w-3.5 border-t-2 border-l-2 border-(--lp-primary) opacity-0 transition-opacity duration-200 group-hover:opacity-100"
           />
-          {it.icon && (
-            <span className="flex h-9 w-9 items-center justify-center bg-(--lp-primary) text-white [&_svg]:size-4">
-              {it.icon}
+          <h3 className={cn(H3, "flex items-start gap-3")}>
+            {it.icon && (
+              <span
+                aria-hidden
+                className="mt-0.5 shrink-0 text-(--lp-primary) [&_svg]:size-5"
+              >
+                {it.icon}
+              </span>
+            )}
+            <span>
+              <Bi {...it.title} />
             </span>
-          )}
-          <h3 className={H3}>
-            <Bi {...it.title} />
           </h3>
           <p className={cn(SMALL, "text-(--lp-soft)")}>
             <Bi {...it.body} />
@@ -358,7 +430,7 @@ export function StatRow({
           >
             {it.value}
           </div>
-          <p className={cn(CAPTION, "mt-3 max-w-72 normal-case", dark ? "text-(--lp-faint)" : "text-(--lp-muted)")}>
+          <p className={cn(CAPTION, "mt-3 max-w-72", dark ? "text-(--lp-on-dark)" : "text-(--lp-muted)")}>
             <Bi {...it.label} />
           </p>
         </div>
@@ -425,7 +497,7 @@ export function CTABand({
   title,
   lead,
   primary = { href: "/contact#demo", label: { ro: "Programează demo", en: "Book a demo" } },
-  secondary = { href: "/sign-up", label: { ro: "Începe gratuit", en: "Start free" } },
+  secondary = { href: "/sign-up", label: { ro: "Creează cont", en: "Create an account" } },
 }: {
   title: BiText;
   lead: BiText;
@@ -438,7 +510,7 @@ export function CTABand({
         <h2 data-split className={cn(H2, "mb-5 text-white")}>
           <Bi {...title} />
         </h2>
-        <p data-rv className={cn(BODY, "mb-9 max-w-150 text-(--lp-faint)")}>
+        <p data-rv className={cn(BODY, "mb-9 max-w-150 text-(--lp-on-dark)")}>
           <Bi {...lead} />
         </p>
         <div data-rv className="flex flex-wrap justify-center gap-3">
@@ -468,7 +540,7 @@ export function ComparisonTable({
 }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-160 border-collapse font-mono text-[13px]">
+      <table className="w-full min-w-160 border-collapse font-mono text-sm">
         <thead>
           <tr className="border-b border-(--lp-line)">
             <th className="py-4 text-left font-normal text-(--lp-muted)" />
@@ -484,7 +556,7 @@ export function ComparisonTable({
             <tr>
               <th
                 colSpan={tiers.length + 1}
-                className={cn(CAPTION, "pt-8 pb-3 text-left text-(--lp-primary)")}
+                className={cn(LABEL, "pt-8 pb-3 text-left text-(--lp-primary)")}
               >
                 <Bi {...g.title} />
               </th>

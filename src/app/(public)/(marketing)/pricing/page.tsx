@@ -5,7 +5,7 @@ import { PricingPage } from "@/components/features/marketing/pages/pricing";
 export const metadata: Metadata = {
   title: "Prețuri",
   description:
-    "Un preț pe cabinet, transparent. Start, Cabinet și Clinică — 14 zile gratuit pe orice plan, fără card.",
+    "Un abonament lunar pe cabinet, fără contract, cu locul medicului titular inclus. Starter €149, Professional €349 cu Scrib AI, Premium €599 cu Recepția AI la telefon. Prețuri fără TVA.",
   openGraph: { title: "Prețuri — NeuralMed", type: "website", locale: "ro_RO" },
 };
 

@@ -13,7 +13,9 @@
 //
 // Pure module: no browser or server-only APIs, so the client player, the API
 // route, and the build script can all import it. Re-run `npm run gen:voice`
-// whenever any RO text here changes.
+// whenever any RO text here changes. The player skips a clip whose mp3 is
+// missing (audio.ts), so delete a stale mp3 rather than keep a recording that
+// no longer matches its caption.
 
 // Per-section captions (ro shown to RO visitors + spoken; en shown to EN
 // visitors). Keys are the clip ids, which are also the mp3 filenames — usually
@@ -21,44 +23,20 @@
 // section opts into via data-narr-clip.
 export const NARRATOR = {
   "s-not": {
-    ro: "Înainte să-ți spun ce nu fac. Nu pun diagnostice. Nu recomand tratamente. Nu iau nicio decizie clinică. Schițez nota din ce s-a spus în consultație — tu confirmi, tu decizi, tu semnezi. Ca până acum. Nimic nu intră în fișa pacientului fără apobarea ta explicita.",
+    ro: "Înainte să-ți spun ce fac — ce nu fac. Nu pun diagnostice. Nu recomand tratamente. Nu iau nicio decizie clinică. Nu sun și nu scriu pacienților singură. Orice schimbare pe care ți-o propun se face doar după ce apeși Confirmă.",
     en: "First — what I don't do.",
   },
-  "s-journey": {
-    ro: "Mă ocup de fiecare interacțiune cu pacientul. Programare, reamintiri, chestionar înainte de vizită, sumar pe înțelesul pacientului după, follow-up, rechemarea pacienților cronici. Niciun pacient nu se pierde pe drum.",
-    en: "No patient falls through.",
-  },
-  "s-always": {
-    ro: "Răspund mereu. La orice oră. Partea de recepție a echipei mele nu pleacă niciodată acasă: programări la telefon, cu preluare automată când nimeni nu poate răspunde, confirmări și reamintiri pe email, trimise la timp. Recepția ta nu mai doarme.",
-    en: "I always answer. Even at 3 a.m.",
-  },
-  "s-scribe": {
-    ro: "Îți scriu documentația, ca să nu-ți mai termini notele acasă. Ascult consultația — cu consimțământ afișat — și schițez nota direct pe formularul tău. Ți-o dau la confirmat, câmp cu câmp, între pacienți. Eu schițez, tu decizi — nu fac niciodată alegerea medicală. Tu semnezi, întotdeauna.",
-    en: "I draft. You sign.",
-  },
-  "s-paper": {
-    ro: "Mă ocup de hârtii. Raportare CNAS/SIUI, facturare, bilete de trimitere — pregătite de mine, verificate și trimise cu confirmarea ta. Tot ce e în jurul actului medical. Actul medical rămâne doar al tău.",
-    en: "Paperwork is my job.",
-  },
   "s-ask": {
-    ro: "Întreabă-mă orice. Vorbește cu mine cum îți e mai ușor, scris sau cu voce. Cine e pacientul de la 15:00?» «A confirmat doamna Popescu? Cine a depășit termenul de monitorizare? Răspund pe loc, la orice oră despre pacienții tăi, agenda ta, activitatea ta.",
+    ro: "Întreabă-mă orice despre pacienții și agenda ta, scris sau cu voce. Cine e pacientul de la 15:00? A confirmat doamna Popescu? Ce alergii are acest pacient? Răspunsul apare pe măsură ce îl scriu.",
     en: "Ask me anything.",
   },
   "s-act": {
-    ro: "Spune-mi — și e ca și făcut. Execut, nu doar informez. Spune-mi să anulez o oră, sun pacientul, îl reprogramez în prima ta fereastră, îți actualizez calendarul.",
-    en: "Say it — and it's done. After you confirm.",
-  },
-  "s-cost": {
-    ro: "Toate astea la o fracțiune din cost. Tot ce ar face o recepție, o asistents și un coordonator — mereu treaz, fără concedii, fără fluctuație de personal — la o fracțiune din costul acelor angajări.",
-    en: "The cost? A fraction.",
+    ro: "Îți propun, tu confirmi. Spune-mi să muți o programare: îți găsesc prima oră liberă și îți arăt propunerea. Apeși Confirmă și calendarul se actualizează. Apeși Renunță și nu se schimbă nimic.",
+    en: "I propose. You confirm.",
   },
   "s-refs": {
-    ro: "Referințele mele. Disponibil, fără concedii, fără pauze. Economisite 5-10 minute la fiecare pacient, doar din documentație.",
-    en: "My references.",
-  },
-  "s-pricing": {
-    ro: "Salariul meu. Mai mic decât crezi. Nu cer mult. Și nu cer niciodată mărire.",
-    en: "My salary. Smaller than you'd think.",
+    ro: "Știu doar ce trebuie. Datele de contact și de identitate ale pacientului nu ajung la modelul AI. Văd doar pacienții tăi. Răspunsurile clinice apar pe ecran.",
+    en: "I only know what I need to.",
   },
   "s-cta": {
     ro: "Mulțumesc că m-ai ascultat. Dă-mi postul și promit că nu te dezamăgesc: pleci acasă la o oră normală, iar pacienții tăi se simt mai îngrijiți ca oricând.",

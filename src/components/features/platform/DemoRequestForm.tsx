@@ -164,7 +164,7 @@ export function DemoRequestForm() {
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="grid gap-4">
       <NMField
-        label="Numele cabinetului / clinicii"
+        label="Numele cabinetului"
         htmlFor="demo-practice"
         error={errors.practiceName?.message}
       >

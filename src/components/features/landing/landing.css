@@ -22,7 +22,13 @@
   --lp-ink-deep: #141414; /* darkest bands */
   --lp-soft: #3d3b3b; /* body text */
   --lp-muted: #616060; /* secondary text */
-  --lp-faint: #9e9e9e; /* captions / hints */
+  /* Captions / hints. Was #9e9e9e (2.7:1 on white) — darkened so captions
+     pass WCAG AA on both the page and the warm panel (5.5:1 / 4.8:1). */
+  --lp-faint: #6b6966;
+  /* Text on the ink bands (stats, CTA, footer), which stay dark in both
+     themes: 6.7:1 and 5.7:1 on #202020. */
+  --lp-on-dark: #b8b5b2;
+  --lp-on-dark-muted: #9a9794;
   --lp-hairline: #c5c2bd; /* hairline borders + dot texture */
   --lp-line: #202020; /* ink borders */
   --lp-primary: #4a6af6; /* brand indigo */
@@ -40,7 +46,7 @@
   --lp-ink-deep: #0d0d0d;
   --lp-soft: #b8b5b2;
   --lp-muted: #8c8987;
-  --lp-faint: #6b6b6b;
+  --lp-faint: #949190; /* AA on #141414, #202020 and #262626 */
   --lp-hairline: #3d3b3b;
   --lp-line: #3d3b3b;
   /* Indigo + its states stay put — the DS keeps CTAs identical across themes. */
@@ -105,6 +111,18 @@ html:has(#nm-root) {
 }
 [data-sound="on"] [data-snd="off"] {
   display: none !important;
+}
+
+/* One visible focus ring for every interactive element on the marketing
+   site (links, buttons, the FAQ summaries, inputs). */
+#nm-root :is(a, button, summary, input, select, textarea):focus-visible {
+  outline: 2px solid var(--lp-primary);
+  outline-offset: 2px;
+}
+
+/* Anchored sections (#demo, #pillars…) land below the fixed 64px nav. */
+#nm-root [id] {
+  scroll-margin-top: 80px;
 }
 
 #cue-arrow {

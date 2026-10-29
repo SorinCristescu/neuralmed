@@ -29,6 +29,7 @@ import {
   FAQ,
   FeatureGrid,
   PageHero,
+  ProductShot,
   ScreenshotPlaceholder,
   StepFlow,
 } from "@/components/features/marketing/primitives";
@@ -510,6 +511,8 @@ describe("axe: W8 merge log", () => {
       <div id="nm-root" data-lang="ro">
         <PageHero chip={{ number: "01", ro: "Chip", en: "Chip" }} title={t} lead={t} />
         <ScreenshotPlaceholder id="x/y" caption={t} />
+        <ProductShot shot="primii-pasi/azi" alt="Ecranul Azi" caption={t} />
+        <FeatureGrid items={[{ icon: <span>i</span>, title: t, body: t }]} />
         <FeatureGrid items={[{ title: t, body: t, href: "/x" }]} />
         <StepFlow steps={[{ title: t, body: t }]} />
         <FAQ items={[{ q: t, a: t }]} />
