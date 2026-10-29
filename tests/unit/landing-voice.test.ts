@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import {
@@ -38,6 +41,16 @@ describe("voice-lines map", () => {
   it("clipUrl maps an id to its public mp3 path", () => {
     expect(clipUrl("s-ask")).toBe("/assets/audio/s-ask.mp3");
     expect(clipUrl(GREETING.id)).toBe("/assets/audio/greeting.mp3");
+  });
+
+  // A missing mp3 fails silently in the player (audio.ts degrades to
+  // silence), so a rewritten line without a regenerated clip would ship a
+  // mute Ava. Run `npm run gen:voice` after changing any RO text.
+  it("every clip has its mp3 in public/", () => {
+    const missing = CLIP_IDS.filter(
+      (id) => !existsSync(join(process.cwd(), "public", clipUrl(id))),
+    );
+    expect(missing).toEqual([]);
   });
 });
 
