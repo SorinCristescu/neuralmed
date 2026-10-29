@@ -76,7 +76,7 @@ export function Stat({
       <div className="font-sans text-5xl font-bold tracking-[-0.02em] text-white">
         {value}
       </div>
-      <p className="mt-3 max-w-72 font-mono text-xs leading-relaxed tracking-[0.04em] uppercase text-(--lp-faint)">
+      <p className="mt-3 max-w-72 font-mono text-[13px] leading-relaxed text-(--lp-on-dark)">
         <Bi ro={labelRo} en={labelEn} />
       </p>
     </div>

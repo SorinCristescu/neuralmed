@@ -73,7 +73,7 @@ export function NewsletterForm() {
           {message}
         </p>
       )}
-      <p className="font-mono text-[11px] leading-relaxed text-(--lp-faint)">
+      <p className="font-mono text-[13px] leading-relaxed text-(--lp-faint)">
         <Bi
           ro="Noutăți despre produs, o dată pe lună. Te dezabonezi oricând, dintr-un click."
           en="Product news, once a month. Unsubscribe any time, with one click."

@@ -59,27 +59,27 @@ export function WaveToDocDiagram() {
           <line x1={345} y1={Number(y) + 10} x2={345 + Number(w)} y2={Number(y) + 10} stroke="var(--lp-hairline)" strokeWidth={6} data-draw />
         </g>
       ))}
-      <rect x={455} y={215} width={55} height={16} fill="var(--lp-primary)" data-pop />
-      <text x={482} y={226} style={MONO} fill="#fff" textAnchor="middle" data-pop>
-        <BiT ro="SEMNEZI" en="SIGN" />
+      <rect x={445} y={215} width={65} height={16} fill="var(--lp-primary)" data-pop />
+      <text x={477} y={226} style={MONO} fill="#fff" textAnchor="middle" data-pop>
+        <BiT ro="CONFIRMI" en="CONFIRM" />
       </text>
     </svg>
   );
 }
 
-// Reception: five channels converge on one agenda.
+// Reception: the four booking channels (src/features/schedule/channels.ts)
+// converge on one agenda; e-mail is the outbound leg back to the patient.
 export function ChannelsDiagram() {
   const channels = [
-    ["TELEFON", "PHONE"],
-    ["EMAIL", "EMAIL"],
-    ["PORTAL", "PORTAL"],
-    ["TABLETĂ", "TABLET"],
-    ["LINK", "LINK"],
+    ["TELEFON · RECEPȚIA AI", "PHONE · AI RECEPTION"],
+    ["RECEPȚIE", "FRONT DESK"],
+    ["APLICAȚIA PACIENTULUI", "PATIENT APP"],
+    ["VENIT DIRECT", "WALK-IN"],
   ];
   return (
     <svg aria-hidden viewBox="0 0 560 300" width="100%" className="block">
       {channels.map(([ro, en], i) => {
-        const y = 50 + i * 50;
+        const y = 60 + i * 55;
         return (
           <g key={i}>
             <rect x={40} y={y - 10} width={12} height={12} fill="var(--lp-primary)" data-pop />
@@ -87,7 +87,7 @@ export function ChannelsDiagram() {
               <BiT ro={ro} en={en} />
             </text>
             <path
-              d={`M150 ${y - 4} C 260 ${y - 4}, 260 150, 360 150`}
+              d={`M200 ${y - 4} C 290 ${y - 4}, 290 150, 360 150`}
               stroke="var(--lp-ink)"
               strokeWidth={1}
               fill="none"
@@ -107,24 +107,29 @@ export function ChannelsDiagram() {
           <line x1={392} y1={y - 2} x2={392 + 60 + i * 12} y2={y - 2} stroke="var(--lp-hairline)" strokeWidth={4} data-draw />
         </g>
       ))}
+      <path d="M440 210 L440 262 L120 262" stroke="var(--lp-primary)" strokeWidth={1.5} fill="none" data-draw />
+      <polygon points="120,257 110,262 120,267" fill="var(--lp-primary)" data-pop />
+      <text x={130} y={284} style={MONO} fill="var(--lp-muted)" data-pop>
+        <BiT ro="EMAIL CĂTRE PACIENT: CONFIRMARE, MEMENTO, MUTARE" en="E-MAIL TO THE PATIENT: CONFIRMATION, REMINDER, CHANGES" />
+      </text>
     </svg>
   );
 }
 
-// Home: the four pillars around the patient record.
+// Home: the four parts around the patient record.
 export function PlatformDiagram() {
   const nodes = [
     ["SCRIB AI", "AI SCRIBE", 90, 70],
-    ["RECEPȚIE", "RECEPTION", 470, 70],
+    ["RECEPȚIA AI", "AI RECEPTION", 470, 70],
     ["ASISTENT", "ASSISTANT", 90, 230],
-    ["RAPORTARE", "REPORTING", 470, 230],
+    ["PACIENȚI", "PATIENTS", 470, 230],
   ];
   return (
     <svg aria-hidden viewBox="0 0 560 300" width="100%" className="block">
       {nodes.map(([ro, en, x, y], i) => (
         <g key={i}>
           <line x1={Number(x)} y1={Number(y)} x2={280} y2={150} stroke="var(--lp-ink)" strokeWidth={1} strokeDasharray="4 4" data-draw />
-          <rect x={Number(x) - 50} y={Number(y) - 14} width={100} height={28} fill="var(--lp-surface)" stroke="var(--lp-ink)" strokeWidth={1.5} data-pop />
+          <rect x={Number(x) - 60} y={Number(y) - 14} width={120} height={28} fill="var(--lp-surface)" stroke="var(--lp-ink)" strokeWidth={1.5} data-pop />
           <text x={Number(x)} y={Number(y) + 4} style={MONO} fill="var(--lp-ink)" textAnchor="middle" data-pop>
             <BiT ro={String(ro)} en={String(en)} />
           </text>

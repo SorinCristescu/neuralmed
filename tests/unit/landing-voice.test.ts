@@ -16,19 +16,7 @@ import {
 // Narrated clip ids in declaration order. Usually equal to a section DOM id;
 // "s-cta" is the exception — the closing "s-hire" section opts into it via
 // data-narr-clip.
-const NARRATED_IDS = [
-  "s-not",
-  "s-journey",
-  "s-always",
-  "s-scribe",
-  "s-paper",
-  "s-ask",
-  "s-act",
-  "s-cost",
-  "s-refs",
-  "s-pricing",
-  "s-cta",
-];
+const NARRATED_IDS = ["s-not", "s-ask", "s-act", "s-refs", "s-cta"];
 
 describe("voice-lines map", () => {
   it("NARRATOR covers exactly the narrated clip ids", () => {
@@ -44,7 +32,7 @@ describe("voice-lines map", () => {
 
   it("CLIP_IDS = greeting followed by one clip per narrated line", () => {
     expect(CLIP_IDS).toEqual([GREETING.id, ...NARRATED_IDS]);
-    expect(CLIP_IDS).toHaveLength(12);
+    expect(CLIP_IDS).toHaveLength(6);
   });
 
   it("clipUrl maps an id to its public mp3 path", () => {

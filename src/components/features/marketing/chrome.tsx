@@ -18,12 +18,18 @@ import { ArrowLink, Bi } from "@/components/features/landing/primitives";
 export const NAV_LINKS = [
   { href: "/", ro: "Acasă", en: "Home" },
   { href: "/scrib-ai", ro: "Scrib AI", en: "Scrib AI" },
-  { href: "/asistent-virtual", ro: "Asistent virtual", en: "Virtual assistant" },
+  { href: "/asistent-virtual", ro: "Asistent", en: "Assistant" },
   { href: "/receptie", ro: "Recepție", en: "Reception" },
-  { href: "/raportare", ro: "Raportare", en: "Reporting" },
+  { href: "/pacienti", ro: "Pacienți", en: "Patients" },
+  { href: "/raportare", ro: "Rapoarte", en: "Reports" },
   { href: "/pricing", ro: "Prețuri", en: "Pricing" },
   { href: "/contact", ro: "Contact", en: "Contact" },
 ] as const;
+
+// The product pages, for the footer's Produs column.
+const PRODUCT_LINKS = NAV_LINKS.filter((l) =>
+  ["/scrib-ai", "/asistent-virtual", "/receptie", "/pacienti", "/raportare"].includes(l.href),
+);
 
 // Appended last to the nav only for signed-in visitors.
 const DASHBOARD_LINK = { href: "/dashboard", ro: "Dashboard", en: "Dashboard" } as const;
@@ -43,7 +49,7 @@ export function LanguageToggle({ onDark = false }: { onDark?: boolean }) {
           onClick={() => setLandingLang(l)}
           aria-pressed={lang === l}
           aria-label={l === "ro" ? "Română" : "English"}
-          className={`cursor-pointer px-3 py-1.75 font-mono text-[11px] tracking-[0.04em] uppercase transition-colors duration-150 ${
+          className={`flex h-11 min-w-11 cursor-pointer items-center justify-center px-3 font-mono text-xs tracking-[0.04em] uppercase transition-colors duration-150 ${
             l === "en" ? `border-l ${border}` : ""
           } ${
             lang === l
@@ -51,7 +57,7 @@ export function LanguageToggle({ onDark = false }: { onDark?: boolean }) {
                 ? "bg-(--lp-surface) text-(--lp-ink)"
                 : "bg-ink text-white"
               : onDark
-                ? "bg-transparent text-(--lp-faint) hover:bg-[#2c2c2c]"
+                ? "bg-transparent text-(--lp-on-dark) hover:bg-[#2c2c2c]"
                 : "bg-transparent text-(--lp-ink) hover:bg-(--lp-panel)"
           }`}
         >
@@ -96,7 +102,7 @@ export function ThemeToggle({ onDark = false }: { onDark?: boolean }) {
             onClick={() => setTheme(value)}
             aria-pressed={active}
             aria-label={label}
-            className={`flex cursor-pointer items-center px-3 py-2 transition-colors duration-150 ${
+            className={`flex h-11 w-11 cursor-pointer items-center justify-center transition-colors duration-150 ${
               i === 1 ? `border-l ${border}` : ""
             } ${
               active
@@ -104,7 +110,7 @@ export function ThemeToggle({ onDark = false }: { onDark?: boolean }) {
                   ? "bg-(--lp-surface) text-(--lp-ink)"
                   : "bg-ink text-white"
                 : onDark
-                  ? "bg-transparent text-(--lp-faint) hover:bg-[#2c2c2c]"
+                  ? "bg-transparent text-(--lp-on-dark) hover:bg-[#2c2c2c]"
                   : "bg-transparent text-(--lp-ink) hover:bg-(--lp-panel)"
             }`}
           >
@@ -156,13 +162,18 @@ export function LandingNav() {
   return (
     <nav className="fixed top-0 right-0 left-0 z-100 box-border flex h-16 items-center justify-between gap-4 border-b border-(--lp-hairline) bg-(--lp-nav) px-5 backdrop-blur-xl md:px-8">
       <BrandLock href="/" />
-      <div className="max-lg:hidden items-center gap-6 font-mono text-xs tracking-[0.04em] uppercase lg:flex">
+      <div className="max-xl:hidden items-center gap-5 font-mono text-xs tracking-[0.04em] uppercase xl:flex">
         {links.filter((l) => l.href !== "/").map((l) => (
           <NavLink key={l.href} {...l} />
         ))}
       </div>
       <div className="flex items-center gap-2">
-        <ArrowLink href="/contact#demo" variant="ghost" className="max-sm:hidden px-4 py-2">
+        {/* The demo is the primary action, so on a phone it takes the
+            sign-in button's place; sign-in moves into the menu sheet. */}
+        <ArrowLink href="/contact#demo" className="h-11 px-4 sm:hidden">
+          <Bi ro="Demo" en="Demo" />
+        </ArrowLink>
+        <ArrowLink href="/contact#demo" variant="ghost" className="max-sm:hidden h-10 px-4">
           <Bi ro="Programează demo" en="Book a demo" />
         </ArrowLink>
         {isSignedIn ? (
@@ -171,13 +182,13 @@ export function LandingNav() {
           <button
             type="button"
             onClick={() => signOut({ redirectUrl: "/" })}
-            className="inline-flex cursor-pointer items-center justify-center gap-2 bg-(--lp-primary) px-4 py-2 font-mono text-xs font-medium tracking-[0.04em] text-white uppercase transition-colors duration-150 ease-out outline-none hover:bg-(--lp-primary-hover) focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#005fcc] active:bg-(--lp-primary-active)"
+            className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 bg-(--lp-primary) px-4 font-mono max-sm:hidden text-xs font-medium tracking-[0.04em] text-white uppercase transition-colors duration-150 ease-out outline-none hover:bg-(--lp-primary-hover) focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#005fcc] active:bg-(--lp-primary-active)"
           >
             <LogOut aria-hidden className="size-3.5" />
             <Bi ro="Deconectare" en="Sign out" />
           </button>
         ) : (
-          <ArrowLink href="/sign-in" className="px-4 py-2">
+          <ArrowLink href="/sign-in" className="max-sm:hidden h-10 px-4">
             <Bi ro="Autentificare" en="Sign in" />
           </ArrowLink>
         )}
@@ -187,7 +198,7 @@ export function LandingNav() {
           aria-expanded={open}
           aria-controls="nm-mobile-nav"
           aria-label={open ? "Închide meniul" : "Deschide meniul"}
-          className="flex h-9 w-9 cursor-pointer items-center justify-center border border-(--lp-line) text-(--lp-ink) lg:hidden"
+          className="flex h-11 w-11 cursor-pointer items-center justify-center border border-(--lp-line) text-(--lp-ink) xl:hidden"
         >
           {open ? <X className="size-4" /> : <Menu className="size-4" />}
         </button>
@@ -195,14 +206,23 @@ export function LandingNav() {
       {open && (
         <div
           id="nm-mobile-nav"
-          className="absolute inset-x-0 top-16 flex flex-col gap-1 border-b border-(--lp-hairline) bg-(--lp-bg) px-5 py-4 font-mono text-sm tracking-[0.04em] uppercase lg:hidden"
+          className="absolute inset-x-0 top-16 flex max-h-[calc(100dvh-4rem)] flex-col overflow-y-auto border-b border-(--lp-hairline) bg-(--lp-bg) px-5 py-3 font-mono text-sm tracking-[0.04em] uppercase xl:hidden"
         >
           {links.map((l) => (
-            <NavLink key={l.href} {...l} onClick={close} className="py-2.5" />
+            <NavLink key={l.href} {...l} onClick={close} className="flex min-h-11 items-center" />
           ))}
-          <ArrowLink href="/contact#demo" variant="ghost" className="mt-2 sm:hidden">
-            <Bi ro="Programează demo" en="Book a demo" />
-          </ArrowLink>
+          {isSignedIn ? (
+            <button
+              type="button"
+              onClick={() => signOut({ redirectUrl: "/" })}
+              className="flex min-h-11 cursor-pointer items-center gap-2 text-left uppercase text-(--lp-ink) sm:hidden"
+            >
+              <LogOut aria-hidden className="size-3.5" />
+              <Bi ro="Deconectare" en="Sign out" />
+            </button>
+          ) : (
+            <NavLink href="/sign-in" ro="Autentificare" en="Sign in" onClick={close} className="flex min-h-11 items-center sm:hidden" />
+          )}
         </div>
       )}
     </nav>
@@ -216,44 +236,44 @@ export function LandingFooter() {
         <div className="flex flex-wrap items-start justify-between gap-8 border-b border-[#3d3b3b] pb-10">
           <div>
             <BrandLock href="/" onDark className="mb-4" />
-            <p className="max-w-85 font-mono text-xs leading-relaxed text-(--lp-faint)">
+            <p className="max-w-85 font-mono text-sm leading-relaxed text-(--lp-on-dark)">
               <Bi
-                ro="Mai mult timp cu pacientul."
-                en="More time with the patient."
+                ro="Mai puțin timp pe documentație. Mai mult timp cu pacientul."
+                en="Less time on documentation. More time with the patient."
               />
             </p>
           </div>
-          <div className="flex flex-wrap gap-16 font-mono text-[11px] tracking-wider uppercase">
-            <div className="flex flex-col gap-2.5">
-              <span className="text-(--lp-muted)">
+          <div className="flex flex-wrap gap-16 font-mono text-xs tracking-wider uppercase">
+            <div className="flex flex-col">
+              <span className="pb-2 text-(--lp-on-dark-muted)">
                 <Bi ro="Produs" en="Product" />
               </span>
-              {NAV_LINKS.slice(1, 5).map((l) => (
-                <Link key={l.href} href={l.href} className="text-white hover:underline">
+              {PRODUCT_LINKS.map((l) => (
+                <Link key={l.href} href={l.href} className="py-1.5 text-white hover:underline">
                   <Bi ro={l.ro} en={l.en} />
                 </Link>
               ))}
             </div>
-            <div className="flex flex-col gap-2.5">
-              <span className="text-(--lp-muted)">
+            <div className="flex flex-col">
+              <span className="pb-2 text-(--lp-on-dark-muted)">
                 <Bi ro="Companie" en="Company" />
               </span>
-              <Link href="/pricing" className="text-white hover:underline">
+              <Link href="/pricing" className="py-1.5 text-white hover:underline">
                 <Bi ro="Prețuri" en="Pricing" />
               </Link>
-              <Link href="/contact" className="text-white hover:underline">
+              <Link href="/contact" className="py-1.5 text-white hover:underline">
                 Contact
               </Link>
-              <Link href="/contact#demo" className="text-white hover:underline">
+              <Link href="/contact#demo" className="py-1.5 text-white hover:underline">
                 <Bi ro="Programează demo" en="Book a demo" />
               </Link>
-              <Link href="/sign-in" className="text-white hover:underline">
+              <Link href="/sign-in" className="py-1.5 text-white hover:underline">
                 <Bi ro="Autentificare" en="Sign in" />
               </Link>
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-6 font-mono text-[10px] tracking-wider uppercase text-(--lp-muted)">
+        <div className="flex flex-wrap items-center justify-between gap-4 pt-6 font-mono text-xs leading-relaxed text-(--lp-on-dark-muted)">
           <span className="max-w-125">
             <Bi
               ro="NeuralMed este un asistent automat. Decizia clinică aparține, întotdeauna, medicului."
@@ -263,7 +283,7 @@ export function LandingFooter() {
           <div className="flex items-center gap-4">
             <ThemeToggle onDark />
             <LanguageToggle onDark />
-            <span>© 2026 NEURALMED</span>
+            <span>© 2026 NeuralMed</span>
           </div>
         </div>
       </div>

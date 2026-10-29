@@ -1,30 +1,34 @@
 "use client";
 
 import * as React from "react";
+import { PhoneCall } from "lucide-react";
 
 import { Bi } from "@/components/features/landing/primitives";
 import { cn } from "@/lib/utils";
 
-// A phone-framed call transcript: bubbles pop in one after another
-// (data-pop stagger). Patient on the left, NeuralMed on the right in indigo.
+// A call transcript in a phone frame: the AI reception works on the phone
+// only (ADR-0002), so this reads as a call, not a chat. Lines pop in one after
+// another (data-pop stagger); the caller on the left, Recepția AI on the right.
 export function ChatMock({
   lines,
   className,
 }: {
-  lines: { from: "patient" | "nm"; ro: string; en: string; time?: string }[];
+  lines: { from: "patient" | "nm"; ro: string; en: string }[];
   className?: string;
 }) {
   return (
     <div
       className={cn(
-        "mx-auto w-full max-w-72 rounded-[28px] border-2 border-(--lp-line) bg-(--lp-surface) p-2",
+        "mx-auto w-full max-w-80 rounded-[28px] border-2 border-(--lp-line) bg-(--lp-surface) p-2",
         className,
       )}
     >
-      <div className="mx-auto mb-2 h-1.5 w-16 rounded-full bg-(--lp-line)" />
-      <div className="flex items-center gap-2 border-b border-(--lp-hairline) px-2 pb-2 font-mono text-[10px] uppercase tracking-wider text-(--lp-muted)">
-        <span className="h-5 w-5 bg-(--lp-primary)" />
-        NeuralMed · <Bi ro="Cabinet" en="Practice" />
+      <div aria-hidden className="mx-auto mb-2 h-1.5 w-16 rounded-full bg-(--lp-line)" />
+      <div className="flex items-center gap-2 border-b border-(--lp-hairline) px-2 pb-2 font-mono text-xs uppercase tracking-wider text-(--lp-muted)">
+        <span aria-hidden className="flex h-6 w-6 items-center justify-center bg-(--lp-primary) text-white [&_svg]:size-3.5">
+          <PhoneCall />
+        </span>
+        <Bi ro="Apel · Recepția AI" en="Call · AI reception" />
       </div>
       <ol className="flex flex-col gap-2 p-2 pt-3">
         {lines.map((l, i) => (
@@ -32,16 +36,16 @@ export function ChatMock({
             key={i}
             data-pop
             className={cn(
-              "max-w-[85%] px-3 py-2 font-mono text-[11.5px] leading-snug",
+              "max-w-[88%] px-3 py-2 font-mono text-[13px] leading-snug",
               l.from === "nm"
                 ? "self-end bg-(--lp-primary) text-white"
                 : "self-start bg-(--lp-panel) text-(--lp-ink)",
             )}
           >
+            <span className="sr-only">
+              {l.from === "nm" ? "Recepția AI: " : "Pacient: "}
+            </span>
             <Bi ro={l.ro} en={l.en} />
-            {l.time && (
-              <span className="mt-1 block text-right text-[9px] opacity-70">{l.time}</span>
-            )}
           </li>
         ))}
       </ol>

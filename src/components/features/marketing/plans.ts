@@ -22,7 +22,8 @@ export type MarketingPlan = {
 
 // No trial is advertised yet: the 7-day trial with the card at sign-up arrives
 // with feat/stripe-onboarding (docs/plans/stripe-onboarding.md). Add it to the
-// pricing page when that ships.
+// pricing page when that ships. Every line below is checked against the code
+// in docs/marketing/texte-landing.md.
 
 export const MARKETING_PLANS: MarketingPlan[] = [
   {
@@ -31,19 +32,20 @@ export const MARKETING_PLANS: MarketingPlan[] = [
     monthlyEur: 149,
     includesScribe: false,
     includesPhone: false,
-    short: { ro: "Platforma cabinetului, fără Scrib AI", en: "The practice platform, without Scrib AI" },
+    short: { ro: "Cabinetul și aplicația pacientului, fără Scrib AI", en: "The practice and the patient app, without Scrib AI" },
     ideal: { ro: "Cabinetul, fără Scrib AI.", en: "The practice, without Scrib AI." },
     blurb: {
-      ro: "Programările, recepția la telefon, fișele și documentele cabinetului.",
-      en: "Appointments, phone reception, records and the practice's documents.",
+      ro: "Agenda, fișa pacientului, formularele, asistentul medicului și aplicația pacienților.",
+      en: "The agenda, patient records, forms, the physician's assistant and the patient app.",
     },
     features: [
       { ro: "Locul medicului titular inclus", en: "Owner-physician seat included" },
-      { ro: "Calendar și programări", en: "Calendar and appointments" },
-      { ro: "Recepție la telefon, cu remindere pe email", en: "Phone reception, with e-mail reminders" },
-      { ro: "Tabletă la recepție, formulare pe link", en: "Reception tablet, form links" },
+      { ro: "Agenda și programările", en: "Agenda and appointments" },
+      { ro: "Confirmări și mementouri pe email, cu Confirm / Mut / Anulez", en: "E-mail confirmations and reminders with Confirm / Move / Cancel" },
+      { ro: "Aplicația pacientului: programări, formulare, Mesaje, fișă", en: "The patient app: appointments, forms, Messages, record" },
       { ro: "Fișa pacientului, formulare, documente", en: "Patient record, forms, documents" },
-      { ro: "Asistentul virtual al medicului", en: "The physician's virtual assistant" },
+      { ro: "Tableta din recepție", en: "The reception tablet" },
+      { ro: "Asistentul medicului", en: "The physician's assistant" },
     ],
   },
   {
@@ -52,14 +54,14 @@ export const MARKETING_PLANS: MarketingPlan[] = [
     monthlyEur: 349,
     includesScribe: true,
     includesPhone: false,
-    short: { ro: "Plus Scrib AI", en: "Plus Scrib AI" },
+    short: { ro: "Plus Scrib AI: schița notei după fiecare consultație", en: "Plus Scrib AI: a draft note after every visit" },
     ideal: { ro: "Notele gata înainte de plecare.", en: "Notes done before you leave." },
     blurb: { ro: "Tot din Starter, plus Scrib AI.", en: "Everything in Starter, plus Scrib AI." },
     features: [
       { ro: "Tot din Starter", en: "Everything in Starter" },
       { ro: "Scrib AI: consultația devine schiță de notă", en: "Scrib AI: the visit becomes a draft note" },
-      { ro: "Schița, în formularul cabinetului", en: "The draft, in the practice's own form" },
-      { ro: "Confirmați fiecare câmp, apoi semnați", en: "Confirm each field, then sign" },
+      { ro: "Schița, pe formularul cabinetului, cu sursa fiecărui câmp", en: "The draft on the practice's own form, with the source of every field" },
+      { ro: "Confirmi câmp cu câmp", en: "You confirm field by field" },
     ],
   },
   {
@@ -68,17 +70,17 @@ export const MARKETING_PLANS: MarketingPlan[] = [
     monthlyEur: 599,
     includesScribe: true,
     includesPhone: true,
-    short: { ro: "Plus recepția AI la telefon", en: "Plus the AI phone line" },
+    short: { ro: "Plus Recepția AI la telefon", en: "Plus the AI phone reception" },
     ideal: { ro: "Pentru cabinetele cu multe apeluri.", en: "For practices with many calls." },
     blurb: {
-      ro: "Tot din Professional, plus recepția AI la telefon.",
-      en: "Everything in Professional, plus the AI phone line.",
+      ro: "Tot din Professional, plus Recepția AI la telefon.",
+      en: "Everything in Professional, plus the AI phone reception.",
     },
     features: [
       { ro: "Tot din Professional", en: "Everything in Professional" },
-      { ro: "Recepția AI la telefon", en: "AI phone reception" },
-      { ro: "Redirecționarea apelurilor", en: "Call forwarding" },
-      { ro: "Urgențele, direcționate către un om și 112", en: "Emergencies routed to a person and 112" },
+      { ro: "Recepția AI la telefon, în română", en: "AI phone reception, in Romanian" },
+      { ro: "Preia apelurile la care nu răspunde nimeni", en: "Picks up the calls nobody answers" },
+      { ro: "Urgențe: mesajul 112 și o sarcină pentru echipă", en: "Emergencies: the 112 message and a task for the team" },
     ],
   },
 ];

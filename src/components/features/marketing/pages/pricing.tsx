@@ -6,6 +6,7 @@ import { MARKETING_PLANS, type MarketingPlan } from "../plans";
 import {
   BODY,
   CAPTION,
+  LABEL,
   ComparisonTable,
   CTABand,
   FAQ,
@@ -16,7 +17,10 @@ import {
 
 // Pricing: the three billing plans (middle featured), extra-physician strip,
 // full comparison, FAQ. Plan facts come from ../plans, which a unit test keeps
-// in line with billing. Monthly only: billing has no annual plan.
+// in line with billing. Monthly only: billing has no annual plan. Every
+// account starts on Starter at sign-up (the chosen plan is not carried
+// through), so only the Starter card says "Creează cont"; the paid tiers send
+// the visitor to a conversation instead.
 
 const FEATURED = "professional";
 
@@ -30,19 +34,19 @@ function PriceCard({ plan }: { plan: MarketingPlan }) {
       }`}
     >
       {featured && (
-        <span className="absolute -top-3 left-8 bg-(--lp-primary) px-2 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-white">
+        <span className="absolute -top-3 left-8 bg-(--lp-primary) px-2 py-1 font-mono text-xs uppercase tracking-[0.06em] text-white">
           <Bi ro="Cu Scrib AI" en="With Scrib AI" />
         </span>
       )}
-      <div className={CAPTION}>{plan.name}</div>
+      <div className={LABEL}>{plan.name}</div>
       <div className="mt-3 font-sans text-5xl font-semibold tracking-[-0.02em] text-(--lp-ink)">
         €{plan.monthlyEur}
-        <span className="text-base font-normal text-(--lp-faint)">
+        <span className="text-base font-normal text-(--lp-muted)">
           <Bi ro=" /lună" en=" /mo" />
         </span>
       </div>
       <p className={`${SMALL} mt-1 text-(--lp-muted)`}>
-        <Bi ro="facturat lunar, fără contract" en="billed monthly, no contract" />
+        <Bi ro="pe lună, fără TVA · fără contract" en="per month, excl. VAT · no contract" />
       </p>
       <p className={`${SMALL} mt-5 font-semibold text-(--lp-ink)`}>
         <Bi {...plan.ideal} />
@@ -50,17 +54,23 @@ function PriceCard({ plan }: { plan: MarketingPlan }) {
       <p className={`${SMALL} mt-1 mb-6 text-(--lp-soft)`}>
         <Bi {...plan.blurb} />
       </p>
-      <ul className="mb-8 grid gap-2.5 font-mono text-[13px] text-(--lp-ink)">
+      <ul className="mb-8 grid gap-2.5 font-mono text-sm text-(--lp-ink)">
         {plan.features.map((f, i) => (
           <li key={i} className="flex items-start gap-2.5">
-            <span className="mt-1.5 h-2 w-2 shrink-0 bg-(--lp-primary)" />
+            <span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 bg-(--lp-primary)" />
             <Bi {...f} />
           </li>
         ))}
       </ul>
-      <ArrowLink href="/sign-up" variant={featured ? "primary" : "ghost"} block className="mt-auto h-12">
-        <Bi ro="Creați contul" en="Create your account" />
-      </ArrowLink>
+      {plan.tier === "starter" ? (
+        <ArrowLink href="/sign-up" variant="ghost" block className="mt-auto h-12">
+          <Bi ro="Creează cont" en="Create an account" />
+        </ArrowLink>
+      ) : (
+        <ArrowLink href="/contact#demo" variant={featured ? "primary" : "ghost"} block className="mt-auto h-12">
+          <Bi ro="Vorbește cu noi" en="Talk to us" />
+        </ArrowLink>
+      )}
     </div>
   );
 }
@@ -73,10 +83,10 @@ export function PricingPage() {
       <PageHero
         center
         chip={{ number: "01", ro: "Prețuri", en: "Pricing" }}
-        title={{ ro: "Mai puțin decât o zi de recepție pe lună.", en: "Less than one day of front-desk pay per month." }}
+        title={{ ro: "Un abonament pe cabinet. Fără contract.", en: "One subscription per practice. No contract." }}
         lead={{
-          ro: "Un abonament lunar pe cabinet, fără contract, cu locul medicului titular inclus.",
-          en: "One monthly subscription per practice, no contract, owner-physician seat included.",
+          ro: "Plătești lunar, pe cabinet, iar locul medicului titular e inclus. Asistentele, recepția și administratorii nu se plătesc. Diferența dintre planuri: Scrib AI vine în Professional, Recepția AI la telefon în Premium.",
+          en: "You pay monthly, per practice, with the owner-physician seat included. Assistants, front desk and admins are free. The difference between plans: Scrib AI comes with Professional, the AI phone reception with Premium.",
         }}
       />
 
@@ -91,22 +101,22 @@ export function PricingPage() {
           className="mt-6 flex flex-wrap items-center justify-between gap-6 border border-(--lp-hairline) bg-(--lp-panel) p-7"
         >
           <div>
-            <div className={CAPTION}>
+            <div className={LABEL}>
               <Bi ro="Mai mulți medici" en="More physicians" />
             </div>
             <p className={`${BODY} mt-2 max-w-150 text-(--lp-ink)`}>
               <Bi
-                ro="Fiecare medic în plus are propriul loc în abonament, la tariful planului ales. Asistenții, recepționerii și administratorii nu se plătesc separat."
-                en="Each additional physician has their own seat in the subscription, at the chosen plan's rate. Assistants, receptionists and administrators are not billed separately."
+                ro="Fiecare medic în plus are propriul loc în abonament. Asistentele, recepția și administratorii nu se plătesc separat. Îți trimitem oferta pentru numărul tău de medici."
+                en="Each additional physician has their own seat in the subscription. Assistants, front desk and admins are not billed separately. We send you a quote for your number of physicians."
               />
             </p>
           </div>
           <ArrowLink href="/contact#demo" className="h-12 px-6">
-            <Bi ro="Cereți o ofertă" en="Ask for a quote" />
+            <Bi ro="Cere o ofertă" en="Ask for a quote" />
           </ArrowLink>
         </div>
-        <p data-rv className={`${CAPTION} mt-6 normal-case`}>
-          <Bi ro="Prețurile sunt fără TVA." en="Prices exclude VAT." />
+        <p data-rv className={`${CAPTION} mt-6`}>
+          <Bi ro="Prețurile sunt fără TVA. Facturare lunară, cu cardul; nu există plan anual." en="Prices exclude VAT. Billed monthly, by card; there is no annual plan." />
         </p>
       </Section>
 
@@ -123,15 +133,16 @@ export function PricingPage() {
               rows: [
                 { label: { ro: "Locul medicului titular", en: "Owner-physician seat" }, cells: [{ ro: "Inclus", en: "Included" }, { ro: "Inclus", en: "Included" }, { ro: "Inclus", en: "Included" }] },
                 { label: { ro: "Medici în plus", en: "Additional physicians" }, cells: [{ ro: "Loc per medic", en: "Seat per physician" }, { ro: "Loc per medic", en: "Seat per physician" }, { ro: "Loc per medic", en: "Seat per physician" }] },
-                { label: { ro: "Roluri: medic, asistent, recepționer, administrator", en: "Roles: physician, assistant, receptionist, administrator" }, cells: everywhere },
+                { label: { ro: "Roluri: medic, asistentă, recepție, administrator", en: "Roles: physician, assistant, front desk, admin" }, cells: everywhere },
               ],
             },
             {
               title: { ro: "Programări și recepție", en: "Scheduling and reception" },
               rows: [
                 { label: { ro: "Calendar și programări", en: "Calendar and appointments" }, cells: everywhere },
-                { label: { ro: "Recepție la telefon, cu remindere pe email", en: "Phone reception, with e-mail reminders" }, cells: everywhere },
-                { label: { ro: "Tabletă la recepție, formulare pe link", en: "Reception tablet, form links" }, cells: everywhere },
+                { label: { ro: "Confirmări și mementouri pe email", en: "E-mail confirmations and reminders" }, cells: everywhere },
+                { label: { ro: "Aplicația pacientului: programări, formulare, Mesaje, fișă", en: "The patient app: appointments, forms, Messages, record" }, cells: everywhere },
+                { label: { ro: "Tableta din recepție", en: "The reception tablet" }, cells: everywhere },
                 { label: { ro: "Recepția AI la telefon", en: "AI phone reception" }, cells: MARKETING_PLANS.map((p) => p.includesPhone) },
                 { label: { ro: "Redirecționarea apelurilor", en: "Call forwarding" }, cells: MARKETING_PLANS.map((p) => p.includesPhone) },
               ],
@@ -142,15 +153,15 @@ export function PricingPage() {
                 { label: { ro: "Fișa pacientului, analize, documente", en: "Patient record, labs, documents" }, cells: everywhere },
                 { label: { ro: "Formularele cabinetului", en: "The practice's own forms" }, cells: everywhere },
                 { label: { ro: "Scrib AI", en: "Scrib AI" }, cells: MARKETING_PLANS.map((p) => p.includesScribe) },
-                { label: { ro: "Asistentul virtual al medicului", en: "The physician's virtual assistant" }, cells: everywhere },
+                { label: { ro: "Asistentul medicului", en: "The physician's assistant" }, cells: everywhere },
               ],
             },
             {
               title: { ro: "Administrativ", en: "Administration" },
               rows: [
-                { label: { ro: "Mesaje de follow-up după vizită", en: "Follow-up messages after a visit" }, cells: everywhere },
-                { label: { ro: "Facturi pentru pacienți", en: "Patient invoices" }, cells: everywhere },
-                { label: { ro: "Rapoarte", en: "Reports" }, cells: everywhere },
+                { label: { ro: "Chestionar de follow-up în aplicația pacientului", en: "Follow-up questionnaire in the patient app" }, cells: everywhere },
+                { label: { ro: "Rapoarte și exporturi", en: "Reports and exports" }, cells: everywhere },
+                { label: { ro: "Verificarea asiguratului CNAS", en: "CNAS insured-status check" }, cells: everywhere },
                 { label: { ro: "Raportare SIUI către CNAS", en: "SIUI reporting to CNAS" }, cells: [{ ro: "În lucru", en: "In progress" }, { ro: "În lucru", en: "In progress" }, { ro: "În lucru", en: "In progress" }] },
               ],
             },
@@ -159,9 +170,9 @@ export function PricingPage() {
       </Section>
 
       <Section chip={{ number: "03", ro: "Inclus peste tot", en: "Included everywhere" }} title={{ ro: "Toate planurile includ", en: "All plans include" }}>
-        <ul className="grid gap-3 font-mono text-[13px] text-(--lp-ink) md:grid-cols-2 lg:grid-cols-4">
+        <ul className="grid gap-3 font-mono text-sm text-(--lp-ink) md:grid-cols-2 lg:grid-cols-4">
           {[
-            ["Asistenți și recepționeri fără cost", "Assistants and receptionists at no cost"],
+            ["Asistente, recepție și administratori fără cost", "Assistants, front desk and admins at no cost"],
             ["Date stocate în UE, criptate", "Data stored in the EU, encrypted"],
             ["Consimțământ înregistrat per pacient", "Consent recorded per patient"],
             ["Interfață în limba română", "Interface in Romanian"],
@@ -171,7 +182,7 @@ export function PricingPage() {
             ["Fără costuri de instalare", "No setup fees"],
           ].map(([ro, en], i) => (
             <li key={i} data-rv className="flex items-center gap-3 border border-(--lp-hairline) bg-(--lp-surface) px-4 py-3">
-              <span className="h-2.5 w-2.5 shrink-0 bg-(--lp-primary)" />
+              <span aria-hidden className="h-2.5 w-2.5 shrink-0 bg-(--lp-primary)" />
               <Bi ro={ro} en={en} />
             </li>
           ))}
@@ -189,17 +200,17 @@ export function PricingPage() {
               },
             },
             {
-              q: { ro: "Pot schimba planul mai târziu?", en: "Can I change plans later?" },
+              q: { ro: "Cum aleg sau schimb planul?", en: "How do I choose or change plans?" },
               a: {
-                ro: "Da, din cont, în secțiunea Facturare. Scrib AI pornește din planul Professional, recepția AI la telefon din planul Premium.",
-                en: "Yes, from your account, under Billing. Scrib AI starts at Professional, the AI phone line at Premium.",
+                ro: "Contul pornește pe Starter. Planul îl alegi sau îl schimbi din Profil › Contul meu › Alege planul. Scrib AI pornește din Professional, Recepția AI la telefon din Premium.",
+                en: "Your account starts on Starter. You pick or change the plan under Profile › My account › Choose plan. Scrib AI starts at Professional, the AI phone reception at Premium.",
               },
             },
             {
               q: { ro: "Ce se întâmplă cu datele dacă anulez?", en: "What happens to the data if I cancel?" },
               a: {
-                ro: "Contul trece în regim de citire: fișele și exporturile rămân disponibile, funcțiile AI se opresc. Fișele medicale nu se șterg, pentru că legea cere păstrarea lor.",
-                en: "The account becomes read-only: records and exports stay available, the AI features stop. Medical records are not deleted, because the law requires them to be kept.",
+                ro: "Funcțiile AI se opresc. Fișele, documentele și exporturile rămân ale cabinetului și nu se șterg, pentru că legea cere păstrarea lor.",
+                en: "The AI features stop. Records, documents and exports stay with the practice and are not deleted, because the law requires them to be kept.",
               },
             },
             {
@@ -214,12 +225,12 @@ export function PricingPage() {
       </Section>
 
       <CTABand
-        title={{ ro: "Nu sunteți sigur ce plan vi se potrivește?", en: "Not sure which plan fits?" }}
+        title={{ ro: "Nu ești sigur ce plan ți se potrivește?", en: "Not sure which plan fits?" }}
         lead={{
-          ro: "Spuneți-ne câți medici sunteți și cum arată o zi la recepție. Vă recomandăm planul într-o discuție scurtă.",
+          ro: "Spune-ne câți medici sunteți și cum arată o zi la recepție. Îți recomandăm planul într-o discuție scurtă.",
           en: "Tell us how many physicians you are and what a day at the front desk looks like. We recommend a plan in a short call.",
         }}
-        primary={{ href: "/contact#demo", label: { ro: "Vorbiți cu noi", en: "Talk to us" } }}
+        primary={{ href: "/contact#demo", label: { ro: "Vorbește cu noi", en: "Talk to us" } }}
       />
     </MotionRoot>
   );
