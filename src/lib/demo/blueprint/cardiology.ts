@@ -2,7 +2,7 @@ import { EXTRAS, type Extras } from "@/lib/demo/blueprint/legacy/extras";
 import { PROFILES, type Profile } from "@/lib/demo/blueprint/legacy/profiles";
 import type { AuthoredProfile, AuthoredVisit } from "@/lib/demo/blueprint/types";
 
-// The owner's 10 cardiology patients (Dr. Andrei Pop).
+// The owner's 10 cardiology patients (Dr. Ana Pop).
 //
 //   c01–c06  the 6 detailed stories of scripts/patient-record-profiles.ts
 //            (+ patient-record-extras.ts), renamed and converted below;

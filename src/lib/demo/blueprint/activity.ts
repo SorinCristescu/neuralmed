@@ -198,14 +198,14 @@ export const PROPOSALS: DemoProposal[] = [
 /** intake_generic answers, attached to the patient's next appointment. */
 export const INTAKE_ANSWERS: { patientKey: string; answers: Record<string, unknown>; submittedAt: DemoAt }[] = [
   {
-    patientKey: "c07",
-    submittedAt: { day: -1, time: "18:55" },
+    patientKey: "c24",
+    submittedAt: { day: -1, time: "21:15" },
     answers: {
-      motivul_vizitei: "Tensiunea îmi rămâne mare dimineața, 150-155 cu 90, și am dureri de cap la ceafă.",
-      debut_simptome: "De vreo două luni, și după ce am schimbat pastilele în iulie.",
-      tratament_actual: "Prestance 5 mg/5 mg dimineața, Atoris 20 mg seara, glucozamină.",
+      motivul_vizitei: "Trimis de medicul de familie: mă strânge în piept când urc scările.",
+      debut_simptome: "De vreo lună și ceva.",
+      tratament_actual: "Candesartan dimineața, amlodipină 5, metformin 1000 de două ori pe zi, atorvastatină 20 seara.",
       alergii: [],
-      durere: "3",
+      durere: "2",
     },
   },
   {

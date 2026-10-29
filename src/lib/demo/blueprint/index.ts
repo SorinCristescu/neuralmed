@@ -22,6 +22,7 @@ import {
 import { CARDIOLOGY_PROFILES } from "@/lib/demo/blueprint/cardiology";
 import { CARDIOLOGY_PROFILES_2 } from "@/lib/demo/blueprint/cardiology-2";
 import { CARDIOLOGY_PROFILES_3 } from "@/lib/demo/blueprint/cardiology-3";
+import { CARDIOLOGY_PROFILES_4 } from "@/lib/demo/blueprint/cardiology-4";
 import { bucharestNow, redater } from "@/lib/demo/blueprint/dates";
 import { FAMILY_PROFILES } from "@/lib/demo/blueprint/family";
 import { FAMILY_PROFILES_2 } from "@/lib/demo/blueprint/family-2";
@@ -61,6 +62,8 @@ export const DEMO_PROFILES: AuthoredProfile[] = [
   ...CARDIOLOGY_PROFILES_3,
   ...FAMILY_PROFILES_2,
   ...FAMILY_PROFILES_3,
+  // The AI-scribe cardiology patients (index 50…52).
+  ...CARDIOLOGY_PROFILES_4,
 ];
 
 /** Clinical note starter per physician (src/features/forms/starters). */
@@ -80,15 +83,14 @@ export const TEMPLATE_STARTERS = [
 ] as const;
 
 /**
- * The four AI-scribe consultations (§Step 7): each patient has an
- * appointment TODAY with their physician; the script is what the recorded
- * consultation says (scripts/demo/consultations/).
+ * The AI-scribe consultations (docs/plans/scrib-audio-cardiologie.md): each
+ * patient has an appointment TODAY with their physician; the script is what
+ * the recorded consultation says (scripts/demo/consultations/).
  */
 export const SCRIBE_CASES = [
-  { patientKey: "c07", fullName: "Mariana Dumitrescu", physician: "owner", visitType: "cardio_control", script: "scripts/demo/consultations/01-cardiologie-hta.md", title: "Cardiologie: control hipertensiune cu ajustare de tratament" },
-  { patientKey: "c08", fullName: "Andreea Mocanu", physician: "owner", visitType: "cardio_consult", script: "scripts/demo/consultations/02-cardiologie-palpitatii.md", title: "Cardiologie: palpitații, ECG, trimitere la Holter" },
-  { patientKey: "f02", fullName: "Cosmin Tudose", physician: "doctor", visitType: "mf_consult", script: "scripts/demo/consultations/03-mf-infectie-respiratorie.md", title: "Medicină de familie: infecție respiratorie, concediu medical" },
-  { patientKey: "f01", fullName: "Gheorghe Neagoe", physician: "doctor", visitType: "mf_chronic", script: "scripts/demo/consultations/04-mf-diabet.md", title: "Medicină de familie: diabet tip 2, analize, rețetă compensată" },
+  { patientKey: "c24", fullName: "Mihai Ionescu", physician: "owner", visitType: "cardio_consult", script: "scripts/demo/consultations/05-cardiologie-angina.md", title: "Cardiologie: prima consultație, angină pectorală de efort" },
+  { patientKey: "c25", fullName: "Viorica Popa", physician: "owner", visitType: "cardio_control", script: "scripts/demo/consultations/06-cardiologie-fa.md", title: "Cardiologie: fibrilație atrială, pregătire pentru cardioversie" },
+  { patientKey: "c26", fullName: "Constantin Dumitru", physician: "owner", visitType: "cardio_control", script: "scripts/demo/consultations/07-cardiologie-ic.md", title: "Cardiologie: insuficiență cardiacă decompensată, internare" },
 ] as const satisfies readonly {
   patientKey: string;
   fullName: string;
@@ -97,6 +99,16 @@ export const SCRIBE_CASES = [
   script: string;
   title: string;
 }[];
+
+/**
+ * Seen today without a prepared recording: Dr. Ioana Marin's diabetic
+ * patient (f01, questionnaire already submitted). The documentation shots of
+ * "Începe consultația" open his chart (scripts/docs/ecrane/consultatia.ts),
+ * and the doctor persona can try the scribe live with him.
+ */
+export const SEEN_TODAY = [
+  { patientKey: "f01", physician: "doctor", visitType: "mf_chronic" },
+] as const satisfies readonly { patientKey: string; physician: DemoPhysicianKey; visitType: VisitTypeKey }[];
 
 export type BlueprintAgendaPatient = Omit<AgendaPatient, "dob"> & { dob: number };
 
@@ -238,7 +250,8 @@ export function buildBlueprint(today: Date): Blueprint {
   const refOf = (key: string): PatientRef =>
     scenarios.some((s) => s.key === key) ? { kind: "scenario", key } : { kind: "profile", key };
 
-  const scribeKeys = new Set<string>(SCRIBE_CASES.map((s) => s.patientKey));
+  const seenToday = [...SCRIBE_CASES, ...SEEN_TODAY];
+  const todayKeys = new Set<string>(seenToday.map((s) => s.patientKey));
   const pastVisits = patients.flatMap((p) =>
     p.visits.map((v, i) => ({
       ref: visitRef(p.key, i),
@@ -252,9 +265,13 @@ export function buildBlueprint(today: Date): Blueprint {
   const draftKeys = new Set(DRAFT_VISITS.map((d) => d.patientKey));
 
   // Every patient of the physician can fill the calendar: the documented ones
-  // and the calendar-only (agenda) ones, if any are left.
+  // and the calendar-only (agenda) ones, if any are left. Not the patients
+  // seen today: a scribe patient's story is today's consultation (a first
+  // visit, a hospital admission), so no other appointment around it.
   const fillPool = (physician: DemoPhysicianKey): PatientRef[] => [
-    ...patients.filter((p) => p.physician === physician).map((p): PatientRef => ({ kind: "profile", key: p.key })),
+    ...patients
+      .filter((p) => p.physician === physician && !todayKeys.has(p.key))
+      .map((p): PatientRef => ({ kind: "profile", key: p.key })),
     ...agenda.filter((a) => a.physician === physician).map((a): PatientRef => ({ kind: "agenda", index: a.index })),
   ];
 
@@ -263,7 +280,7 @@ export function buildBlueprint(today: Date): Blueprint {
     nowMinute: now.minute,
     rng: prng(`demo-calendar:${now.date}`),
     pastVisits,
-    scribe: SCRIBE_CASES.map((s) => ({ patientKey: s.patientKey, physician: s.physician, visitType: s.visitType })),
+    scribe: seenToday.map((s) => ({ patientKey: s.patientKey, physician: s.physician, visitType: s.visitType })),
     previousDay: [
       { ref: draftRef("f06"), patientKey: "f06", physician: "owner", visitType: "cardio_consult", from: "11:00" },
       { ref: draftRef("f03"), patientKey: "f03", physician: "doctor", visitType: "mf_chronic", from: "09:00" },
@@ -275,7 +292,7 @@ export function buildBlueprint(today: Date): Blueprint {
       { ref: "upcoming:f05", patientKey: "f05", physician: "doctor", visitType: "mf_consult", minDay: 1, from: "08:00", status: "confirmed" },
     ],
     documented: patients
-      .filter((p) => !scribeKeys.has(p.key) && !fixedFuture.has(p.key) && !draftKeys.has(p.key))
+      .filter((p) => !todayKeys.has(p.key) && !fixedFuture.has(p.key) && !draftKeys.has(p.key))
       .map((p) => ({ patientKey: p.key, physician: p.physician, visitType: p.physician === "owner" ? "cardio_control" : "mf_chronic" })),
     fill: {
       owner: fillPool("owner"),

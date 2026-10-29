@@ -141,7 +141,7 @@ export type CalendarInput = {
   rng: Prng;
   /** Past confirmed consultations of the documented patients. */
   pastVisits: { ref: string; physician: DemoPhysicianKey; patientKey: string; at: DemoAt; visitType: VisitTypeKey }[];
-  /** The four scribe patients: an appointment TODAY, later than now if possible. */
+  /** The scribe patients (and f01): an appointment TODAY, later than now if possible. */
   scribe: { patientKey: string; physician: DemoPhysicianKey; visitType: VisitTypeKey }[];
   /** Fixed appointments on the previous working day (draft_ready visits). */
   previousDay: { ref: string; patientKey: string; physician: DemoPhysicianKey; visitType: VisitTypeKey; from: string }[];

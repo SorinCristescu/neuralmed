@@ -1,13 +1,13 @@
-// Generate the four demo consultation recordings (docs/plans/cabinet-demo.md
-// §Step 7) from scripts/demo/consultations/*.md with two ElevenLabs voices.
+// Generate the demo consultation recordings (docs/plans/scrib-audio-cardiologie.md)
+// from scripts/demo/consultations/*.md with one ElevenLabs voice per speaker.
 //
-//   ELEVENLABS_API_KEY=… DEMO_VOICE_DOCTOR=<voice id> DEMO_VOICE_PATIENT=<voice id> \
-//     node --import tsx scripts/demo/generate-consultations.ts [--only 01] [--upload]
+//   ELEVENLABS_API_KEY=… node --import tsx scripts/demo/generate-consultations.ts [--only 05] [--upload]
 //
-// Script format: one line per utterance, "MEDIC: …" or "PACIENT: …" (other
-// lines are ignored). Lines "voce_medic: <voice id>" and "voce_pacient: <voice
-// id>" set the voices for that script; DEMO_VOICE_DOCTOR / DEMO_VOICE_PATIENT
-// are the fallback.
+// Script format: one line per utterance, "<SPEAKER>: …" with the speaker in
+// capitals (MEDIC, PACIENT, PACIENTĂ, ASISTENTĂ, SOȚIA, FIICA, …). Each
+// speaker needs a line "voce_<speaker in lower case>: <voice id>"
+// (voce_medic, voce_soția). Timestamps ("[05:10]"), stage notes
+// ("[NOTĂ: …]") and directions inside a line ("[râde jenat]") are not read.
 //
 // Each line is synthesised separately (mp3_44100_128) with a short break
 // after it, and the MP3 frames are concatenated: same codec, same rate, so
@@ -26,32 +26,32 @@ import { assertDemoDatabase } from "../../src/lib/demo/mode";
 
 const API_KEY = process.env.ELEVENLABS_API_KEY;
 const MODEL = process.env.ELEVENLABS_MODEL ?? "eleven_multilingual_v2";
-const VOICE_DOCTOR = process.env.DEMO_VOICE_DOCTOR;
-const VOICE_PATIENT = process.env.DEMO_VOICE_PATIENT;
 const SRC = join(process.cwd(), "scripts", "demo", "consultations");
 const OUT = join(process.cwd(), ".demo-audio");
 const only = process.argv.includes("--only") ? process.argv[process.argv.indexOf("--only") + 1] : null;
 const upload = process.argv.includes("--upload");
 
-type Line = { speaker: "MEDIC" | "PACIENT"; text: string };
+type Line = { speaker: string; text: string };
 
-export function parseScript(source: string): {
-  lines: Line[];
-  doctorVoice: string | null;
-  patientVoice: string | null;
-} {
+const SPEAKER = /^\**([A-ZĂÂÎȘȚ]+)\**\s*:\**\s*(.+)$/u;
+const VOICE = /^voce_([\p{Ll}]+)\s*:\s*(\S+)/u;
+
+export function parseScript(source: string): { lines: Line[]; voices: Record<string, string> } {
   const lines: Line[] = [];
-  let doctorVoice: string | null = null;
-  let patientVoice: string | null = null;
+  const voices: Record<string, string> = {};
   for (const raw of source.split("\n")) {
     const l = raw.trim();
-    const voice = /^voce_(medic|pacient):\s*(\S+)/i.exec(l);
-    if (voice?.[1].toLowerCase() === "medic") doctorVoice = voice[2];
-    else if (voice) patientVoice = voice[2];
-    const m = /^\**(MEDIC|PACIENT)\**\s*:\s*(.+)$/.exec(l);
-    if (m) lines.push({ speaker: m[1] as Line["speaker"], text: m[2].trim() });
+    const voice = VOICE.exec(l);
+    if (voice) {
+      voices[voice[1].toLocaleUpperCase("ro")] = voice[2];
+      continue;
+    }
+    const m = SPEAKER.exec(l);
+    if (!m) continue;
+    const text = m[2].replace(/\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim();
+    if (text) lines.push({ speaker: m[1], text });
   }
-  return { lines, doctorVoice, patientVoice };
+  return { lines, voices };
 }
 
 /** Drop an ID3v2 tag so concatenated files have only one (none). */
@@ -87,15 +87,15 @@ async function main() {
   await mkdir(OUT, { recursive: true });
   const files = (await readdir(SRC)).filter((f) => f.endsWith(".md") && (!only || f.startsWith(only))).sort();
   for (const file of files) {
-    const { lines, doctorVoice, patientVoice } = parseScript(await readFile(join(SRC, file), "utf8"));
-    if (lines.length === 0) throw new Error(`${file}: no MEDIC:/PACIENT: lines`);
-    const voices = { MEDIC: doctorVoice ?? VOICE_DOCTOR, PACIENT: patientVoice ?? VOICE_PATIENT };
-    if (!voices.MEDIC || !voices.PACIENT) {
-      throw new Error(`${file}: set voce_medic/voce_pacient or DEMO_VOICE_DOCTOR/DEMO_VOICE_PATIENT.`);
+    const { lines, voices } = parseScript(await readFile(join(SRC, file), "utf8"));
+    if (lines.length === 0) throw new Error(`${file}: no "SPEAKER: …" lines`);
+    const silent = [...new Set(lines.map((l) => l.speaker))].filter((s) => !voices[s]);
+    if (silent.length > 0) {
+      throw new Error(`${file}: no voice for ${silent.join(", ")} (add voce_${silent[0].toLocaleLowerCase("ro")}: <voice id>).`);
     }
     const parts: Buffer[] = [];
     for (const [i, line] of lines.entries()) {
-      parts.push(await synth(voices[line.speaker] as string, line.text));
+      parts.push(await synth(voices[line.speaker], line.text));
       process.stdout.write(`\r${file}: ${i + 1}/${lines.length}`);
     }
     const name = file.replace(/\.md$/, ".mp3");

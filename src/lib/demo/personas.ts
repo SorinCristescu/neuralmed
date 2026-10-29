@@ -25,16 +25,16 @@ export type DemoPersona = {
 export const DEMO_PERSONAS: readonly DemoPersona[] = [
   {
     key: "owner",
-    email: "andrei.pop@example.com",
+    email: "ana.pop@example.com",
     phone: "+40700000901",
-    displayName: "Dr. Andrei Pop",
+    displayName: "Dr. Ana Pop",
     role: "physician",
     isAdmin: true,
     specialty: "cardiologie",
     parafa: "D10001",
     label: "Administrator + medic",
     summary:
-      "Proprietarul cabinetului: medic cardiolog și administrator. Vede tot ce ține de pacienții lui și configurează cabinetul.",
+      "Proprietara cabinetului: medic cardiolog și administrator. Vede tot ce ține de pacienții ei și configurează cabinetul.",
   },
   {
     key: "doctor",

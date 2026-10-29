@@ -117,7 +117,7 @@ Each `id` must be defined in `scripts/docs/ecrane/<section>.ts`:
   state you document must exist on that patient.
 - Every `tinta` used in MDX must be a key of `targets` (lint-checked).
 - Only fictional data. Cabinet shots run in the demo app: `persona` picks the
-  demo person (medic → Dr. Ioana Marin, admin → Dr. Andrei Pop, asistent →
+  demo person (medic → Dr. Ioana Marin, admin → Dr. Ana Pop, asistent →
   Elena Dobre, receptie → Maria Ilie). `platforma` shots run in platform mode
   on fictional platform data (`scripts/docs/seed-platform.ts`).
 - Setups only open and fill: they never submit, delete or cancel. A shot that

@@ -1,4 +1,4 @@
-// The four demo consultations (docs/plans/cabinet-demo.md §Step 7). Scripts
+// The demo consultations (docs/plans/scrib-audio-cardiologie.md). Scripts
 // live in scripts/demo/consultations/*.md; the generated mp3 files are
 // uploaded to DEMO_BUCKET under demo-blueprint/audio/ (never committed).
 
@@ -13,8 +13,12 @@ export type DemoRecording = {
 };
 
 export const DEMO_RECORDINGS: readonly DemoRecording[] = [
-  { slug: "01", title: "Cardiologie: control hipertensiune, ajustare tratament", persona: "owner", file: "01-cardiologie-hta" },
-  { slug: "02", title: "Cardiologie: palpitații, trimitere Holter", persona: "owner", file: "02-cardiologie-palpitatii" },
-  { slug: "03", title: "Medicină de familie: infecție respiratorie, concediu medical", persona: "doctor", file: "03-mf-infectie-respiratorie" },
-  { slug: "04", title: "Medicină de familie: diabet zaharat tip 2, rețetă compensată", persona: "doctor", file: "04-mf-diabet" },
+  { slug: "05", title: "Cardiologie: prima consultație, angină pectorală de efort", persona: "owner", file: "05-cardiologie-angina" },
+  { slug: "06", title: "Cardiologie: fibrilație atrială, pregătire pentru cardioversie", persona: "owner", file: "06-cardiologie-fa" },
+  { slug: "07", title: "Cardiologie: insuficiență cardiacă decompensată, internare", persona: "owner", file: "07-cardiologie-ic" },
 ];
+
+/** The recordings a persona gets on the Demo page: its own scribe patients only. */
+export function recordingsFor(persona: DemoPersonaKey): DemoRecording[] {
+  return DEMO_RECORDINGS.filter((r) => r.persona === persona);
+}

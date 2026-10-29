@@ -169,7 +169,7 @@ leaked key could still never send anything.
 
    | Persona | Name (fictional) | Role | Admin |
    |---|---|---|---|
-   | Admin + Medic (default) | Dr. Andrei Pop, cardiolog | physician | yes |
+   | Admin + Medic (default) | Dr. Ana Pop, cardiolog | physician | yes |
    | Medic | Dr. Ioana Marin, medicină de familie | physician | no |
    | Asistent | Elena Dobre | assistant | no |
    | Recepție | Maria Ilie | receptionist | no |
