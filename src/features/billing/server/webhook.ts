@@ -30,11 +30,14 @@ export type BillingOutcome = {
   eventType?: string; // TASK-111: recorded in the billing_events side-log
 };
 
-// Reverse-map a Stripe price id to its tier via the configured env ids.
+// Reverse-map a Stripe price id to its tier via the configured env ids,
+// monthly or annual.
 export function tierFromPriceId(priceId: string | undefined): Tier | null {
   if (!priceId) return null;
   for (const tier of TIER_ORDER) {
-    if (process.env[TIER_CONFIG[tier].basePriceEnv] === priceId) return tier;
+    const cfg = TIER_CONFIG[tier];
+    if (process.env[cfg.basePriceEnv] === priceId) return tier;
+    if (process.env[cfg.annualBasePriceEnv] === priceId) return tier;
   }
   return null;
 }

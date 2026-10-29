@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   buildLineItems,
+  isIntervalAvailable,
   TIER_CONFIG,
   TIER_ORDER,
 } from "@/features/billing/server/stripe";
@@ -39,6 +40,45 @@ describe("buildLineItems", () => {
   it("throws when the base price env is missing", () => {
     vi.stubEnv("STRIPE_PRICE_PREMIUM", "");
     expect(() => buildLineItems("premium", 0)).toThrow(/STRIPE_PRICE_PREMIUM/);
+  });
+});
+
+describe("annual billing (2 months free)", () => {
+  it("bills the annual base and seat prices for interval year", () => {
+    vi.stubEnv("STRIPE_PRICE_PROFESSIONAL_ANNUAL", "price_pro_year");
+    vi.stubEnv("STRIPE_PRICE_PROFESSIONAL_SEAT_ANNUAL", "price_pro_seat_year");
+    const items = buildLineItems("professional", 2, "year");
+    expect(items).toEqual([
+      { price: "price_pro_year", quantity: 1 },
+      { price: "price_pro_seat_year", quantity: 2 },
+    ]);
+  });
+
+  it("monthly stays the default interval", () => {
+    vi.stubEnv("STRIPE_PRICE_STARTER", "price_starter");
+    vi.stubEnv("STRIPE_PRICE_STARTER_ANNUAL", "price_starter_year");
+    expect(buildLineItems("starter", 0)).toEqual([{ price: "price_starter", quantity: 1 }]);
+  });
+
+  it("throws when the annual base price env is missing", () => {
+    vi.stubEnv("STRIPE_PRICE_PREMIUM_ANNUAL", "");
+    expect(() => buildLineItems("premium", 0, "year")).toThrow(/STRIPE_PRICE_PREMIUM_ANNUAL/);
+  });
+
+  it("offers annual only where its base price is configured", () => {
+    vi.stubEnv("STRIPE_PRICE_STARTER_ANNUAL", "price_starter_year");
+    vi.stubEnv("STRIPE_PRICE_PREMIUM_ANNUAL", "");
+    expect(isIntervalAvailable("starter", "year")).toBe(true);
+    expect(isIntervalAvailable("premium", "year")).toBe(false);
+  });
+
+  it("prices a year as ten months", () => {
+    for (const tier of TIER_ORDER) {
+      expect(TIER_CONFIG[tier].annualEur).toBe(TIER_CONFIG[tier].monthlyEur * 10);
+    }
+    expect(TIER_CONFIG.starter.annualEur).toBe(1490);
+    expect(TIER_CONFIG.professional.annualEur).toBe(3490);
+    expect(TIER_CONFIG.premium.annualEur).toBe(5990);
   });
 });
 

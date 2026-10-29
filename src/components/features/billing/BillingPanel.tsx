@@ -14,13 +14,21 @@ import { notify } from "@/lib/toast";
 // plans with a checkout button each, and (once subscribed) the Stripe
 // Customer Portal link for card/invoice self-service. Gated to admins at the
 // server action; this only renders when a snapshot was returned.
+// Monthly / annual switch: annual = 2 months free, offered (and selected by
+// default) only once the annual Stripe prices exist.
+
+type Interval = "month" | "year";
+
+const eur = (n: number) => `€${n.toLocaleString("ro-RO")}`;
 
 export function BillingPanel({ snapshot }: { snapshot: BillingSnapshot }) {
   const [busy, setBusy] = React.useState<string | null>(null);
+  const annualOffered = snapshot.tiers.some((t) => t.annualAvailable);
+  const [interval, setPeriod] = React.useState<Interval>(annualOffered ? "year" : "month");
 
   const checkout = (tier: string) => {
     setBusy(tier);
-    void startCheckout({ tier })
+    void startCheckout({ tier, interval })
       .then((res) => {
         if (res.ok) window.location.href = res.url;
         else {
@@ -86,9 +94,29 @@ export function BillingPanel({ snapshot }: { snapshot: BillingSnapshot }) {
         )}
       </div>
 
+      {annualOffered && (
+        <div role="group" aria-label="Perioada de facturare" className="flex w-fit border border-border-muted">
+          {(["year", "month"] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={interval === value}
+              onClick={() => setPeriod(value)}
+              className={`min-h-10 cursor-pointer px-4 font-mono text-xs uppercase tracking-[0.04em] ${
+                interval === value ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-surface-deep"
+              }`}
+            >
+              {value === "year" ? "Anual · 2 luni gratuite" : "Lunar"}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="grid gap-3 md:grid-cols-3">
         {snapshot.tiers.map((t) => {
           const current = t.tier === snapshot.currentTier;
+          const yearly = interval === "year";
+          const unavailable = yearly && !t.annualAvailable;
           return (
             <div
               key={t.tier}
@@ -101,11 +129,16 @@ export function BillingPanel({ snapshot }: { snapshot: BillingSnapshot }) {
                   {t.label}
                 </span>
                 <span className="text-2xl font-bold tabular-nums">
-                  €{t.monthlyEur}
+                  {yearly ? eur(t.annualEur) : eur(t.monthlyEur)}
                   <span className="text-sm font-normal text-muted-foreground">
-                    /lună
+                    {yearly ? "/an" : "/lună"}
                   </span>
                 </span>
+                {yearly && (
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {eur(Math.round(t.annualEur / 12))}/lună · în loc de {eur(t.monthlyEur * 12)}/an
+                  </span>
+                )}
                 {t.trialDays > 0 && (
                   <span className="text-xs text-muted-foreground">
                     {t.trialDays} zile gratuite
@@ -115,14 +148,16 @@ export function BillingPanel({ snapshot }: { snapshot: BillingSnapshot }) {
               <NMButton
                 size="sm"
                 variant={current ? "ghost" : "primary"}
-                disabled={busy !== null || !snapshot.configured || current}
+                disabled={busy !== null || !snapshot.configured || current || unavailable}
                 onClick={() => checkout(t.tier)}
               >
                 {current
                   ? "Plan curent"
-                  : busy === t.tier
-                    ? "Se redirecționează…"
-                    : "Alege planul"}
+                  : unavailable
+                    ? "Anual indisponibil"
+                    : busy === t.tier
+                      ? "Se redirecționează…"
+                      : "Alege planul"}
               </NMButton>
             </div>
           );

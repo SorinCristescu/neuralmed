@@ -1,5 +1,7 @@
 "use client";
 
+import * as React from "react";
+
 import { ArrowLink, Bi } from "@/components/features/landing/primitives";
 import { MotionRoot } from "../motion";
 import { MARKETING_PLANS, type MarketingPlan } from "../plans";
@@ -17,15 +19,53 @@ import {
 
 // Pricing: the three billing plans (middle featured), extra-physician strip,
 // full comparison, FAQ. Plan facts come from ../plans, which a unit test keeps
-// in line with billing. Monthly only: billing has no annual plan. Every
+// in line with billing. Monthly or annual (2 months free, the default view);
+// the annual prices are their own Stripe prices (billing/server/stripe.ts). Every
 // account starts on Starter at sign-up (the chosen plan is not carried
 // through), so only the Starter card says "Creează cont"; the paid tiers send
 // the visitor to a conversation instead.
 
 const FEATURED = "professional";
 
-function PriceCard({ plan }: { plan: MarketingPlan }) {
+type Period = "year" | "month";
+
+const eur = (n: number) => `€${n.toLocaleString("ro-RO")}`;
+
+function PeriodSwitch({ period, onChange }: { period: Period; onChange: (p: Period) => void }) {
+  const options: { value: Period; ro: string; en: string }[] = [
+    { value: "year", ro: "Anual · 2 luni gratuite", en: "Yearly · 2 months free" },
+    { value: "month", ro: "Lunar", en: "Monthly" },
+  ];
+  return (
+    <div
+      role="group"
+      aria-label="Perioada de facturare"
+      className="mx-auto mb-8 flex w-fit border border-(--lp-line)"
+    >
+      {options.map((o, i) => (
+        <button
+          key={o.value}
+          type="button"
+          aria-pressed={period === o.value}
+          onClick={() => onChange(o.value)}
+          className={`flex min-h-11 cursor-pointer items-center px-5 font-mono text-xs uppercase tracking-[0.04em] transition-colors duration-150 ${
+            i > 0 ? "border-l border-(--lp-line)" : ""
+          } ${
+            period === o.value
+              ? "bg-(--lp-primary) text-white"
+              : "bg-(--lp-surface) text-(--lp-ink) hover:bg-(--lp-panel)"
+          }`}
+        >
+          <Bi ro={o.ro} en={o.en} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function PriceCard({ plan, period }: { plan: MarketingPlan; period: Period }) {
   const featured = plan.tier === FEATURED;
+  const yearly = period === "year";
   return (
     <div
       data-rv
@@ -39,15 +79,24 @@ function PriceCard({ plan }: { plan: MarketingPlan }) {
         </span>
       )}
       <div className={LABEL}>{plan.name}</div>
-      <div className="mt-3 font-sans text-5xl font-semibold tracking-[-0.02em] text-(--lp-ink)">
-        €{plan.monthlyEur}
+      <div className="mt-3 font-sans text-5xl font-semibold tracking-[-0.02em] text-(--lp-ink) tabular-nums">
+        {eur(yearly ? Math.round(plan.annualEur / 12) : plan.monthlyEur)}
         <span className="text-base font-normal text-(--lp-muted)">
           <Bi ro=" /lună" en=" /mo" />
         </span>
       </div>
-      <p className={`${SMALL} mt-1 text-(--lp-muted)`}>
-        <Bi ro="pe lună, fără TVA · fără contract" en="per month, excl. VAT · no contract" />
-      </p>
+      {yearly ? (
+        <p className={`${SMALL} mt-1 text-(--lp-muted)`}>
+          <Bi
+            ro={<>{eur(plan.annualEur)} facturat anual, fără TVA · <s>{eur(plan.monthlyEur * 12)}</s></>}
+            en={<>{eur(plan.annualEur)} billed yearly, excl. VAT · <s>{eur(plan.monthlyEur * 12)}</s></>}
+          />
+        </p>
+      ) : (
+        <p className={`${SMALL} mt-1 text-(--lp-muted)`}>
+          <Bi ro="facturat lunar, fără TVA · fără contract" en="billed monthly, excl. VAT · no contract" />
+        </p>
+      )}
       <p className={`${SMALL} mt-5 font-semibold text-(--lp-ink)`}>
         <Bi {...plan.ideal} />
       </p>
@@ -78,6 +127,7 @@ function PriceCard({ plan }: { plan: MarketingPlan }) {
 const everywhere = MARKETING_PLANS.map(() => true);
 
 export function PricingPage() {
+  const [period, setPeriod] = React.useState<Period>("year");
   return (
     <MotionRoot>
       <PageHero
@@ -85,15 +135,16 @@ export function PricingPage() {
         chip={{ number: "01", ro: "Prețuri", en: "Pricing" }}
         title={{ ro: "Un abonament pe cabinet. Fără contract.", en: "One subscription per practice. No contract." }}
         lead={{
-          ro: "Plătești lunar, pe cabinet, iar locul medicului titular e inclus. Asistentele, recepția și administratorii nu se plătesc. Diferența dintre planuri: Scrib AI vine în Professional, Recepția AI la telefon în Premium.",
-          en: "You pay monthly, per practice, with the owner-physician seat included. Assistants, front desk and admins are free. The difference between plans: Scrib AI comes with Professional, the AI phone reception with Premium.",
+          ro: "Plătești pe cabinet, lunar sau anual cu 2 luni gratuite, iar locul medicului titular e inclus. Asistentele, recepția și administratorii nu se plătesc. Diferența dintre planuri: Scrib AI vine în Professional, Recepția AI la telefon în Premium.",
+          en: "You pay per practice, monthly or yearly with 2 months free, with the owner-physician seat included. Assistants, front desk and admins are free. The difference between plans: Scrib AI comes with Professional, the AI phone reception with Premium.",
         }}
       />
 
       <Section className="pt-0">
+        <PeriodSwitch period={period} onChange={setPeriod} />
         <div className="grid gap-6 md:grid-cols-3">
           {MARKETING_PLANS.map((p) => (
-            <PriceCard key={p.tier} plan={p} />
+            <PriceCard key={p.tier} plan={p} period={period} />
           ))}
         </div>
         <div
@@ -116,7 +167,7 @@ export function PricingPage() {
           </ArrowLink>
         </div>
         <p data-rv className={`${CAPTION} mt-6`}>
-          <Bi ro="Prețurile sunt fără TVA. Facturare lunară, cu cardul; nu există plan anual." en="Prices exclude VAT. Billed monthly, by card; there is no annual plan." />
+          <Bi ro="Prețurile sunt fără TVA. Plata anuală înseamnă 10 luni plătite pentru 12; locurile pentru medicii în plus urmează aceeași perioadă. Plata se face cu cardul." en="Prices exclude VAT. Yearly means 10 months paid for 12; extra physician seats follow the same period. Payment is by card." />
         </p>
       </Section>
 
@@ -216,8 +267,8 @@ export function PricingPage() {
             {
               q: { ro: "Cum se plătește?", en: "How do I pay?" },
               a: {
-                ro: "Cu cardul, lunar. Factura se emite automat.",
-                en: "By card, monthly. The invoice is issued automatically.",
+                ro: "Cu cardul, lunar sau anual. La plata anuală plătești 10 luni pentru 12. Factura se emite automat.",
+                en: "By card, monthly or yearly. Yearly, you pay 10 months for 12. The invoice is issued automatically.",
               },
             },
           ]}

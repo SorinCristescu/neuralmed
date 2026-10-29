@@ -313,7 +313,7 @@ export function HomePage() {
             <Bi ro="Compară planurile" en="Compare plans" />
           </ArrowLink>
           <span className="font-mono text-[13px] text-(--lp-on-dark-muted)">
-            <Bi ro="Prețuri fără TVA, facturate lunar." en="Prices exclude VAT, billed monthly." />
+            <Bi ro="Prețuri fără TVA. La plata anuală, 2 luni gratuite." en="Prices exclude VAT. Pay yearly and get 2 months free." />
           </span>
         </div>
       </Section>
