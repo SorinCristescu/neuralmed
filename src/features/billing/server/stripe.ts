@@ -20,11 +20,21 @@ export type Tier = "starter" | "professional" | "premium";
 
 export const TIER_ORDER: Tier[] = ["starter", "professional", "premium"];
 
+// Billing period. Annual = "2 luni gratuite": a year is billed as ten months,
+// on its own Stripe prices (base and seat), so the discount lives in Stripe,
+// not in a coupon. docs/plans/costuri-si-preturi.md §5.
+export type Interval = "month" | "year";
+export const INTERVALS: Interval[] = ["month", "year"];
+export const MONTHS_PAID_PER_YEAR = 10;
+
 type TierConfig = {
   label: string;
   monthlyEur: number;
+  annualEur: number; // monthlyEur × MONTHS_PAID_PER_YEAR
   basePriceEnv: string; // env var holding the Stripe base price id
   seatPriceEnv: string; // env var holding the per-additional-seat price id
+  annualBasePriceEnv: string; // the same, billed yearly
+  annualSeatPriceEnv: string;
   trialDays: number;
 };
 
@@ -32,22 +42,31 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
   starter: {
     label: "Starter",
     monthlyEur: 149,
+    annualEur: 149 * MONTHS_PAID_PER_YEAR,
     basePriceEnv: "STRIPE_PRICE_STARTER",
     seatPriceEnv: "STRIPE_PRICE_STARTER_SEAT",
+    annualBasePriceEnv: "STRIPE_PRICE_STARTER_ANNUAL",
+    annualSeatPriceEnv: "STRIPE_PRICE_STARTER_SEAT_ANNUAL",
     trialDays: 0,
   },
   professional: {
     label: "Professional",
     monthlyEur: 349,
+    annualEur: 349 * MONTHS_PAID_PER_YEAR,
     basePriceEnv: "STRIPE_PRICE_PROFESSIONAL",
     seatPriceEnv: "STRIPE_PRICE_PROFESSIONAL_SEAT",
+    annualBasePriceEnv: "STRIPE_PRICE_PROFESSIONAL_ANNUAL",
+    annualSeatPriceEnv: "STRIPE_PRICE_PROFESSIONAL_SEAT_ANNUAL",
     trialDays: 14, // pilots start on the tier that includes the scribe
   },
   premium: {
     label: "Premium",
     monthlyEur: 599,
+    annualEur: 599 * MONTHS_PAID_PER_YEAR,
     basePriceEnv: "STRIPE_PRICE_PREMIUM",
     seatPriceEnv: "STRIPE_PRICE_PREMIUM_SEAT",
+    annualBasePriceEnv: "STRIPE_PRICE_PREMIUM_ANNUAL",
+    annualSeatPriceEnv: "STRIPE_PRICE_PREMIUM_SEAT_ANNUAL",
     trialDays: 0,
   },
 };
@@ -83,6 +102,19 @@ export function isBillingConfigured(): boolean {
   return Boolean(process.env.STRIPE_SECRET_KEY);
 }
 
+function priceEnvs(tier: Tier, interval: Interval): { base: string; seat: string } {
+  const cfg = TIER_CONFIG[tier];
+  return interval === "year"
+    ? { base: cfg.annualBasePriceEnv, seat: cfg.annualSeatPriceEnv }
+    : { base: cfg.basePriceEnv, seat: cfg.seatPriceEnv };
+}
+
+// A billing period can be chosen only once its base price exists in Stripe
+// (annual prices are created separately from the monthly ones).
+export function isIntervalAvailable(tier: Tier, interval: Interval): boolean {
+  return Boolean(process.env[priceEnvs(tier, interval).base]);
+}
+
 // Additional-physician seats = onboarded physicians beyond the owner. The
 // base plan covers the first physician; assistants/admins are never billed.
 export async function additionalPhysicianSeats(
@@ -102,14 +134,15 @@ export async function additionalPhysicianSeats(
 export function buildLineItems(
   tier: Tier,
   additionalSeats: number,
+  interval: Interval = "month",
 ): Stripe.Checkout.SessionCreateParams.LineItem[] {
-  const cfg = TIER_CONFIG[tier];
-  const basePrice = process.env[cfg.basePriceEnv];
-  if (!basePrice) throw new Error(`missing ${cfg.basePriceEnv}`);
+  const env = priceEnvs(tier, interval);
+  const basePrice = process.env[env.base];
+  if (!basePrice) throw new Error(`missing ${env.base}`);
   const items: Stripe.Checkout.SessionCreateParams.LineItem[] = [
     { price: basePrice, quantity: 1 },
   ];
-  const seatPrice = process.env[cfg.seatPriceEnv];
+  const seatPrice = process.env[env.seat];
   if (seatPrice && additionalSeats > 0) {
     items.push({ price: seatPrice, quantity: additionalSeats });
   }
@@ -153,18 +186,19 @@ export type CheckoutResult =
 // via a custom field, Stripe Tax on, trial per tier. success/cancel return to
 // the billing settings page.
 export async function createCheckoutSession(
-  params: { practiceId: string; tier: Tier; origin: string },
+  params: { practiceId: string; tier: Tier; interval?: Interval; origin: string },
   stripe: StripeLike | null = getStripe(),
 ): Promise<CheckoutResult> {
   if (!stripe) return { ok: false, reason: "not_configured" };
   const cfg = TIER_CONFIG[params.tier];
   const customerId = await ensureCustomer(params.practiceId, stripe);
   const seats = await additionalPhysicianSeats(params.practiceId);
+  const interval = params.interval ?? "month";
 
   const session = await stripe.checkout.sessions.create({
     mode: "subscription",
     customer: customerId,
-    line_items: buildLineItems(params.tier, seats),
+    line_items: buildLineItems(params.tier, seats, interval),
     currency: "eur",
     automatic_tax: { enabled: true },
     customer_update: { name: "auto" },
@@ -178,7 +212,7 @@ export async function createCheckoutSession(
         optional: false,
       },
     ],
-    metadata: { practiceId: params.practiceId, tier: params.tier },
+    metadata: { practiceId: params.practiceId, tier: params.tier, interval },
     success_url: `${params.origin}/profile?checkout=success`,
     cancel_url: `${params.origin}/profile?checkout=cancelled`,
   });

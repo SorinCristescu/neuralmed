@@ -8,9 +8,12 @@ import {
   additionalPhysicianSeats,
   createCheckoutSession,
   createPortalSession,
+  INTERVALS,
   isBillingConfigured,
+  isIntervalAvailable,
   TIER_CONFIG,
   TIER_ORDER,
+  type Interval,
   type Tier,
 } from "@/features/billing/server/stripe";
 import { db1 } from "@/lib/db/tier1/client";
@@ -23,6 +26,7 @@ import { eq } from "drizzle-orm";
 // request headers (public URL of this deployment).
 
 const TIER_SET = new Set<Tier>(TIER_ORDER);
+const INTERVAL_SET = new Set<Interval>(INTERVALS);
 
 async function origin(): Promise<string> {
   const h = await headers();
@@ -38,7 +42,14 @@ export type BillingSnapshot = {
   currentTier: string;
   hasSubscription: boolean;
   additionalSeats: number;
-  tiers: { tier: Tier; label: string; monthlyEur: number; trialDays: number }[];
+  tiers: {
+    tier: Tier;
+    label: string;
+    monthlyEur: number;
+    annualEur: number;
+    annualAvailable: boolean; // the annual Stripe price exists
+    trialDays: number;
+  }[];
 };
 
 export async function getBillingSnapshot(): Promise<BillingSnapshot | null> {
@@ -61,6 +72,8 @@ export async function getBillingSnapshot(): Promise<BillingSnapshot | null> {
       tier,
       label: TIER_CONFIG[tier].label,
       monthlyEur: TIER_CONFIG[tier].monthlyEur,
+      annualEur: TIER_CONFIG[tier].annualEur,
+      annualAvailable: isIntervalAvailable(tier, "year"),
       trialDays: TIER_CONFIG[tier].trialDays,
     })),
   };
@@ -68,15 +81,22 @@ export async function getBillingSnapshot(): Promise<BillingSnapshot | null> {
 
 export async function startCheckout(input: {
   tier: string;
+  interval?: string;
 }): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
   const ctx = await getPracticeContext();
   if (!canManage(ctx)) return { ok: false, error: "Doar administratorul poate gestiona abonamentul." };
   if (!TIER_SET.has(input.tier as Tier)) return { ok: false, error: "Plan invalid." };
+  const interval = (input.interval ?? "month") as Interval;
+  if (!INTERVAL_SET.has(interval)) return { ok: false, error: "Perioadă de facturare invalidă." };
+  if (interval === "year" && !isIntervalAvailable(input.tier as Tier, "year")) {
+    return { ok: false, error: "Plata anuală nu este încă disponibilă pentru acest plan." };
+  }
 
   try {
     const result = await createCheckoutSession({
       practiceId: ctx.practiceId,
       tier: input.tier as Tier,
+      interval,
       origin: await origin(),
     });
     if (!result.ok) {

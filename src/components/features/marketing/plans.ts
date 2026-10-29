@@ -12,6 +12,7 @@ export type MarketingPlan = {
   tier: Tier;
   name: string;
   monthlyEur: number;
+  annualEur: number; // 2 months free: monthlyEur × 10
   includesScribe: boolean;
   includesPhone: boolean;
   short: BiText; // one line for the home page teaser
@@ -30,6 +31,7 @@ export const MARKETING_PLANS: MarketingPlan[] = [
     tier: "starter",
     name: "Starter",
     monthlyEur: 149,
+    annualEur: 1490,
     includesScribe: false,
     includesPhone: false,
     short: { ro: "Cabinetul și aplicația pacientului, fără Scrib AI", en: "The practice and the patient app, without Scrib AI" },
@@ -52,6 +54,7 @@ export const MARKETING_PLANS: MarketingPlan[] = [
     tier: "professional",
     name: "Professional",
     monthlyEur: 349,
+    annualEur: 3490,
     includesScribe: true,
     includesPhone: false,
     short: { ro: "Plus Scrib AI: schița notei după fiecare consultație", en: "Plus Scrib AI: a draft note after every visit" },
@@ -68,6 +71,7 @@ export const MARKETING_PLANS: MarketingPlan[] = [
     tier: "premium",
     name: "Premium",
     monthlyEur: 599,
+    annualEur: 5990,
     includesScribe: true,
     includesPhone: true,
     short: { ro: "Plus Recepția AI la telefon", en: "Plus the AI phone reception" },

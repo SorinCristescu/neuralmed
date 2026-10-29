@@ -124,4 +124,9 @@ describe("interpretStripeEvent", () => {
     expect(tierFromPriceId("price_unknown")).toBeNull();
     expect(tierFromPriceId(undefined)).toBeNull();
   });
+
+  it("tierFromPriceId also knows the annual base prices", () => {
+    vi.stubEnv("STRIPE_PRICE_PREMIUM_ANNUAL", "price_p_year");
+    expect(tierFromPriceId("price_p_year")).toBe("premium");
+  });
 });
