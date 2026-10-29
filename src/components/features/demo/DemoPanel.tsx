@@ -15,7 +15,7 @@ import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 // The Demo page (docs/plans/cabinet-demo.md §Step 4, §Step 7).
-// Who you are in the demo, the four scribe recordings, and a clean reset.
+// Who you are in the demo, the scribe recordings, and a clean reset.
 // Fetched on mount; the (practice) column remounts per cabinet (AGENTS.md).
 
 export function DemoPanel() {
@@ -101,7 +101,7 @@ export function DemoPanel() {
         </ul>
       </section>
 
-      {/* The scribe is a doctor's tool: only the two doctor personas get the recordings. */}
+      {/* The scribe is a doctor's tool: a physician persona gets the recordings of its own scribe patients. */}
       {data.recordings.length > 0 && (
       <section className="grid gap-4 border border-border-muted bg-card p-6">
         <div className="grid gap-1">
@@ -109,7 +109,7 @@ export function DemoPanel() {
             Înregistrări pentru scrib
           </h2>
           <p className="text-sm text-muted-foreground">
-            Patru consultații fictive. Deschideți fișa pacientului, apăsați „Începe consultația”, porniți
+            Consultații fictive. Deschideți fișa pacientului, apăsați „Începe consultația”, porniți
             înregistrarea pe telefon lângă microfonul calculatorului, apoi „Încheie”. Scribul AI scrie nota
             ca într-o consultație reală.
           </p>

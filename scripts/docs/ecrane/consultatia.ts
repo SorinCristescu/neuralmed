@@ -214,7 +214,7 @@ export const CONSULTATIA: ShotDef[] = [
     planned: true,
     setup: async (page) => {
       // Confirming consumes the draft, and the demo keeps one per doctor:
-      // the light picture uses Dr. Ioana Marin's, the dark one Dr. Andrei
+      // the light picture uses Dr. Ioana Marin's, the dark one Dr. Ana
       // Pop's (same dialog).
       const dark = await page.evaluate(() => localStorage.getItem("nm-theme") === "dark");
       if (dark) {

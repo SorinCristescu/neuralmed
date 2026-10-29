@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { isValidCnp } from "@/lib/cnp";
-import { blueprintIcd10Codes, buildBlueprint, SCRIBE_CASES, type Blueprint } from "@/lib/demo/blueprint";
+import { blueprintIcd10Codes, buildBlueprint, SCRIBE_CASES, SEEN_TODAY, type Blueprint } from "@/lib/demo/blueprint";
 import { addDays, bucharestNow, instantOf, minutesOf, shiftText } from "@/lib/demo/blueprint/dates";
 import { refKey } from "@/lib/demo/blueprint/calendar";
 import { DEMO_ICD10 } from "@/lib/demo/blueprint/icd10";
@@ -32,11 +32,11 @@ describe("demo blueprint", () => {
     }
   });
 
-  it("has 50 documented patients: 23 cardiology for the owner, 27 family medicine for the doctor", () => {
+  it("has 53 documented patients: 26 cardiology for the owner, 27 family medicine for the doctor", () => {
     const b = buildBlueprint(WEDNESDAY_MORNING);
-    expect(b.patients).toHaveLength(50);
+    expect(b.patients).toHaveLength(53);
     expect(b.agenda).toHaveLength(0);
-    expect(b.patients.filter((p) => p.physician === "owner")).toHaveLength(23);
+    expect(b.patients.filter((p) => p.physician === "owner")).toHaveLength(26);
     expect(b.patients.filter((p) => p.physician === "doctor")).toHaveLength(27);
     // A complete Fișă for everyone: treatments, labs, documents, history.
     for (const p of b.patients) {
@@ -49,15 +49,20 @@ describe("demo blueprint", () => {
     // Every patient is in the calendar, nobody more than 3 times in the window.
     const inWindow = b.appointments.filter((a) => a.at.day >= b.previousWorkday);
     const keys = new Set(b.appointments.flatMap((a) => (a.patient.kind === "profile" ? [a.patient.key] : [])));
-    expect(keys.size).toBe(50);
+    expect(keys.size).toBe(53);
     const perPatient = new Map<string, number>();
     for (const a of inWindow) {
       const k = refKey(a.patient);
       perPatient.set(k, (perPatient.get(k) ?? 0) + 1);
     }
     expect(Math.max(...perPatient.values())).toBeLessThanOrEqual(3);
+    // A first-time patient (no consultation of ours yet) is only ever a
+    // scribe case whose recorded visit is that first consultation.
+    const firstVisits = new Set<string>(
+      SCRIBE_CASES.filter((c) => c.visitType === "cardio_consult").map((c) => c.patientKey),
+    );
     for (const p of b.patients) {
-      expect(p.visits.length, p.key).toBeGreaterThanOrEqual(1);
+      expect(p.visits.length, p.key).toBeGreaterThanOrEqual(firstVisits.has(p.key) ? 0 : 1);
       expect(p.visits.length, p.key).toBeLessThanOrEqual(4);
       // Every consultation is in the past.
       for (const v of p.visits) expect(v.at.day, p.key).toBeLessThan(0);
@@ -139,12 +144,17 @@ describe("demo blueprint", () => {
         expect(perDay.has(k), `${label} ${k}`).toBe(false);
         perDay.add(k);
       }
-      // The 4 scribe patients are seen today, by their own physician.
-      for (const s of SCRIBE_CASES) {
+      // The scribe patients are seen today, by their own physician, and
+      // only today: the recording is their whole story in the window.
+      for (const s of [...SCRIBE_CASES, ...SEEN_TODAY]) {
         const todays = b.appointments.filter(
           (a) => a.patient.kind === "profile" && a.patient.key === s.patientKey && a.at.day === 0,
         );
         expect(todays, `${label} ${s.patientKey}`).toHaveLength(1);
+        const others = b.appointments.filter(
+          (x) => x.patient.kind === "profile" && x.patient.key === s.patientKey && x.at.day !== 0 && x.at.day >= b.previousWorkday,
+        );
+        expect(others, `${label} ${s.patientKey}`).toEqual([]);
         expect(todays[0].physician).toBe(s.physician);
         // Later than now whenever the day still has room.
         if (bucharestNow(today).minute < minutesOf("13:00")) {

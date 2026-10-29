@@ -18,7 +18,7 @@ import {
   splitPersonaName,
   type DemoPersonaKey,
 } from "@/lib/demo/personas";
-import { DEMO_RECORDINGS } from "@/lib/demo/recordings";
+import { recordingsFor } from "@/lib/demo/recordings";
 import { DEMO_BLUEPRINT_PREFIX, DEMO_BUCKET } from "@/lib/demo/storage";
 import { storageAdmin } from "@/lib/storage/client";
 import QRCode from "qrcode";
@@ -128,7 +128,7 @@ export async function getDemoPanel(): Promise<DemoPanelData | null> {
   }
   const scribeCases = await loadScribeCases();
   const recordings = await Promise.all(
-    DEMO_RECORDINGS.map(async (r) => {
+    recordingsFor(active).map(async (r) => {
       const { data } = await storageAdmin.storage
         .from(DEMO_BUCKET)
         .createSignedUrl(`${DEMO_BLUEPRINT_PREFIX}/audio/${r.file}.mp3`, 60 * 60, {

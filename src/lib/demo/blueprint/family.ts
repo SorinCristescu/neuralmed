@@ -9,7 +9,7 @@ import type { AuthoredProfile } from "@/lib/demo/blueprint/types";
 //   f04  child, vaccination follow-up — the mother is the contact
 //   f05  acute low back pain with a sick-leave certificate
 //   f06  exertional chest tightness, REFERRED TO CARDIOLOGY: his next
-//        appointment is with Dr. Andrei Pop — ties both doctors together
+//        appointment is with Dr. Ana Pop — ties both doctors together
 //   f07  Hashimoto hypothyroidism (pending patient-proposed update)
 //   f08  asthma + allergic rhinitis, not insured (odd CNP)
 //   f09  79-year-old, polymedicated: hypertension, BPH, gonarthrosis
@@ -617,7 +617,7 @@ export const FAMILY_PROFILES: AuthoredProfile[] = [
   // f06 · 55-year-old taxi driver, hypertensive, ex-smoker: chest tightness
   // on climbing stairs for 3 weeks. ECG: flattened T waves V5-V6. Aspirin and
   // nitroglycerin spray started, REFERRED to cardiology — his next
-  // appointment is with Dr. Andrei Pop (owner) this week.
+  // appointment is with Dr. Ana Pop (owner) this week.
   {
     key: "f06",
     physician: "doctor",
@@ -679,7 +679,7 @@ export const FAMILY_PROFILES: AuthoredProfile[] = [
           examen: "TA 148/90 mmHg. Zgomote cardiace ritmice, fără sufluri. Murmur vezicular prezent bilateral.",
           investigatii: "EKG în cabinet: ritm sinusal 76/min, unde T aplatizate în V5-V6, fără supradenivelare ST.",
           investigatiiRecomandate: "Consult cardiologic cu test de efort; profil lipidic, glicemie, creatinină.",
-          plan: "Aspirină 75 mg pe zi. Nitroglicerină spray sublingual la durere. Evitarea efortului intens până la evaluarea cardiologică. Trimitere la cardiologie (Dr. Andrei Pop).",
+          plan: "Aspirină 75 mg pe zi. Nitroglicerină spray sublingual la durere. Evitarea efortului intens până la evaluarea cardiologică. Trimitere la cardiologie (Dr. Ana Pop).",
           urmarire: "La durere în repaus sau care nu cedează la nitroglicerină în 5 minute — 112.",
         },
         vitals: { sys: 148, dia: 90, hr: 76, weight: 89, height: 174, spo2: 97, temp: 36.5 },
@@ -714,7 +714,7 @@ export const FAMILY_PROFILES: AuthoredProfile[] = [
     referral: {
       visit: 1,
       kind: "specialist",
-      recipient: "Dr. Andrei Pop, medic primar cardiologie",
+      recipient: "Dr. Ana Pop, medic primar cardiologie",
       body: "Vă rog să evaluați pacientul Ion Bălan, 55 de ani, hipertensiv din 2022 (perindopril/indapamidă 4/1,25 mg), fost fumător, cu frate cu infarct miocardic la 54 de ani și LDL 148 mg/dL netratat, care prezintă de 3 săptămâni apăsare retrosternală la efort (2-3 etaje), cedând la repaus. EKG: ritm sinusal 76/min, unde T aplatizate V5-V6. Am inițiat aspirină 75 mg și nitroglicerină sublingual la nevoie. Suspiciune de angină pectorală de efort — vă rog test de efort și conduită. Vă mulțumesc.",
       codes: ["R07.4", "I10"],
       provider: "Cabinet cardiologie",

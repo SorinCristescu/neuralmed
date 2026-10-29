@@ -12,7 +12,7 @@ import { toE164 } from "@/lib/phone";
 import { runWithPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { appointments, members, practices } from "@/lib/db/tier1/schema";
-import { AGENDA_TOTAL, DEMO_PROFILES, SCRIBE_CASES } from "@/lib/demo/blueprint";
+import { AGENDA_TOTAL, DEMO_PROFILES, SCRIBE_CASES, SEEN_TODAY } from "@/lib/demo/blueprint";
 import { addDays, bucharestNow, isWorkday } from "@/lib/demo/blueprint/dates";
 import { SCENARIO_PATIENTS, SHARED_DOCUMENTED_PHONES } from "@/lib/demo/blueprint/scenarios";
 import { DEMO_PERSONAS, personaClerkId, type DemoPersonaIds, type DemoPersonaKey } from "@/lib/demo/personas";
@@ -106,7 +106,7 @@ describe("seedDemoCabinet", () => {
     }
   });
 
-  it("has the 50 documented patients (plus any calendar-only agenda patients)", async () => {
+  it("has the 53 documented patients (plus any calendar-only agenda patients)", async () => {
     for (const c of cabinets) {
       const all = await q<{ n: number }>(c, "owner", sql`select count(*)::int as n from tier2.patients`);
       expect(all[0].n).toBe(DEMO_PROFILES.length + AGENDA_TOTAL + SCENARIO_PATIENTS.length);
@@ -116,7 +116,9 @@ describe("seedDemoCabinet", () => {
         sql`select distinct p.full_name from tier2.patients p
             join tier2.visits v on v.patient_id = p.id and v.status = 'confirmed'`,
       );
-      expect(documented.map((r) => r.full_name).sort()).toEqual(DEMO_PROFILES.map((p) => `${p.firstName} ${p.familyName}`).sort());
+      // Everyone but a first-time scribe patient (no consultation of ours yet).
+      const seen = DEMO_PROFILES.filter((p) => p.visits.length > 0);
+      expect(documented.map((r) => r.full_name).sort()).toEqual(seen.map((p) => `${p.firstName} ${p.familyName}`).sort());
     }
   });
 
@@ -147,7 +149,8 @@ describe("seedDemoCabinet", () => {
       expect(rows).toHaveLength(DEMO_PROFILES.length);
       for (const r of rows) {
         expect(r.kinds, r.full_name).toEqual(["audio_recording", "gdpr_contact", "gdpr_health_data"]);
-        expect(r.visits, r.full_name).toBeGreaterThanOrEqual(1);
+        const firstVisit = DEMO_PROFILES.some((p) => `${p.firstName} ${p.familyName}` === r.full_name && p.visits.length === 0);
+        expect(r.visits, r.full_name).toBeGreaterThanOrEqual(firstVisit ? 0 : 1);
         expect(r.history, r.full_name).toBeGreaterThanOrEqual(1);
         expect(r.history + r.allergies + r.meds, r.full_name).toBeGreaterThanOrEqual(3);
         expect(r.insurance, r.full_name).toBeGreaterThanOrEqual(1);
@@ -183,12 +186,13 @@ describe("seedDemoCabinet", () => {
     }
   });
 
-  it("gives the 4 scribe patients an appointment today with their physician", async () => {
+  it("gives the scribe patients (and f01) an appointment today with their physician", async () => {
     for (const c of cabinets) {
       const today = bucharestNow(c.today).date;
       const names = await q<{ id: string; full_name: string }>(c, "owner", sql`select id, full_name from tier2.patients`);
       const idOf = new Map(names.map((r) => [r.full_name, r.id]));
-      for (const s of SCRIBE_CASES) {
+      const seenToday = [...SCRIBE_CASES, ...SEEN_TODAY.map((t) => ({ ...t, fullName: DEMO_PROFILES.find((p) => p.key === t.patientKey)!.firstName + " " + DEMO_PROFILES.find((p) => p.key === t.patientKey)!.familyName }))];
+      for (const s of seenToday) {
         const rows = await db1
           .select({ startsAt: appointments.startsAt, status: appointments.status })
           .from(appointments)
