@@ -298,6 +298,22 @@ export const SHOTS: Record<string, Shot> = {
       "dark"
     ]
   },
+  "configurare-cabinet/export-date": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "export": {
+        "x": 240,
+        "y": 564,
+        "w": 150,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
   "configurare-cabinet/facturi": {
     "width": 1440,
     "height": 900,
@@ -522,15 +538,9 @@ export const SHOTS: Record<string, Shot> = {
     "width": 1440,
     "height": 900,
     "targets": {
-      "export": {
-        "x": 240,
-        "y": 578,
-        "w": 150,
-        "h": 34
-      },
       "sterge": {
         "x": 240,
-        "y": 773,
+        "y": 834,
         "w": 118,
         "h": 34
       }

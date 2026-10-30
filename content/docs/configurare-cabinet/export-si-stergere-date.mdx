@@ -1,14 +1,22 @@
 ---
 title: Exportul și ștergerea datelor
-description: Cum exportați datele cabinetului și cum vă ștergeți contul.
+description: Cine exportă datele cabinetului, cum vă ștergeți contul și cum se închide un cabinet.
 routes: ["/profile"]
 ---
 
-Aflați ce date puteți exporta și cum vă ștergeți contul NeuralMed.
+Aflați cine poate exporta datele cabinetului, cum vă ștergeți contul și cum se închide un cabinet.
 
-## Pentru cine
+## Cine ce poate face
 
-<Rol>Administrator</Rol>. Opțiunile sunt în profil, fila **Contul meu**.
+Titularul este cel care a creat cabinetul în NeuralMed.
+
+| Acțiune | Cine |
+|---|---|
+| Abonamentul | Toți administratorii, în profil, fila **Contul meu**. |
+| Exportul datelor cabinetului | Doar titularul, în profil, fila **Contul meu**. |
+| Ștergerea propriului cont | Orice membru, în afară de titular, în profil, fila **Date personale**. |
+| Închiderea cabinetului | Doar titularul, la cerere: scrieți-ne la office@neuralmed.io. În aplicație nu există un buton pentru asta. |
+| Adăugarea și eliminarea membrilor | Administratorii, în <Meniu>Organizație › Membri</Meniu>. Titularul nu poate fi eliminat. |
 
 ## Exportul datelor organizației
 
@@ -17,6 +25,10 @@ La **Exportă datele organizației**, butonul <Buton secundar>Descarcă CSV</But
 <Nota tip="info">
 Exportul complet este marcat **Disponibil în curând**: butonul nu funcționează încă. Până atunci, exportați rapoartele lunare din <Meniu>Rapoarte</Meniu>, fila **Export**. Vedeți [Exportul rapoartelor](/documentatie/rapoarte/export).
 </Nota>
+
+<Ecran id="configurare-cabinet/export-date" alt="Profil, fila Contul meu a titularului, cu exportul datelor cabinetului">
+  <Marcaj tinta="export" nr={1} eticheta="Exportul datelor organizației (în curând)." />
+</Ecran>
 
 Exportul conține date medicale. Păstrați-l criptat și nu îl trimiteți pe canale nesecurizate.
 
@@ -27,21 +39,22 @@ Contul dumneavoastră și accesul la **toate** cabinetele se pierd definitiv. Ac
 </Nota>
 
 <Pasi>
-  <Pas titlu="Deschideți fila Contul meu">
-    Apăsați pe numele dumneavoastră, jos în meniu, apoi pe fila **Contul meu**.
+  <Pas titlu="Deschideți fila Date personale">
+    Apăsați pe numele dumneavoastră, jos în meniu. Se deschide profilul, la fila **Date personale**.
   </Pas>
   <Pas titlu="Porniți ștergerea">
-    La **Ștergerea contului**, apăsați <Buton>Șterge cont</Buton>.
+    Jos, la **Ștergerea contului**, apăsați <Buton>Șterge cont</Buton>.
   </Pas>
   <Pas titlu="Confirmați">
     Scrieți ȘTERGE în câmpul de confirmare și apăsați <Buton>Șterge contul definitiv</Buton>.
   </Pas>
 </Pasi>
 
-<Ecran id="configurare-cabinet/stergere-cont" alt="Profil, fila Contul meu, cu exportul datelor și ștergerea contului">
-  <Marcaj tinta="export" nr={1} eticheta="Exportul datelor organizației (în curând)." />
-  <Sageata tinta="sterge" eticheta="2. Apăsați Șterge cont" pozitie="dreapta" />
+<Ecran id="configurare-cabinet/stergere-cont" alt="Profil, fila Date personale, cu ștergerea contului">
+  <Sageata tinta="sterge" eticheta="Apăsați Șterge cont" pozitie="dreapta" />
 </Ecran>
+
+Titularul nu are butonul **Șterge cont**: contul lui se închide odată cu cabinetul. Pentru închiderea cabinetului, scrieți-ne la office@neuralmed.io. Exportați mai întâi datele de care aveți nevoie.
 
 ## Ce se întâmplă după
 
@@ -53,6 +66,9 @@ Contul dumneavoastră și accesul la **toate** cabinetele se pierd definitiv. Ac
 <Intrebari>
   <Intrebare intrebare="Butonul Șterge contul definitiv este gri.">
     Scrieți exact ȘTERGE, cu majuscule și diacritice.
+  </Intrebare>
+  <Intrebare intrebare="Nu văd butonul Șterge cont.">
+    Sunteți titularul cabinetului. Contul dumneavoastră se închide odată cu cabinetul: scrieți-ne la office@neuralmed.io.
   </Intrebare>
   <Intrebare intrebare="Vreau să plece doar un coleg, nu tot contul.">
     Eliminați-l din <Meniu>Organizație › Membri</Meniu>. Vedeți [Membri și roluri](/documentatie/configurare-cabinet/membri-si-roluri).

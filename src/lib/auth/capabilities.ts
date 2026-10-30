@@ -101,3 +101,31 @@ export function homeFor(c: MemberCaps): string {
   if (canOpen(c, "appointments")) return "/appointments";
   return "/documentatie";
 }
+
+// „Contul meu” (#171): what a member may do with the account and the cabinet.
+// The titular is the cabinet's creator (Clerk role org:owner; the „owner”
+// persona in the demo).
+//
+//   Abonament                       every admin
+//   Exporting the cabinet's data    the titular only
+//   Closing the cabinet             the titular, on request (office@neuralmed.io);
+//                                   there is no button in the app
+//   Deleting one's own account      every member except the titular, whose
+//                                   account closes with the cabinet
+//   Adding or removing members      admins, in Organizație › Membri; the
+//                                   titular cannot be removed
+//
+// Documented for users in content/docs/configurare-cabinet/export-si-stergere-date.mdx.
+export type AccountRights = {
+  billing: boolean;
+  exportData: boolean;
+  deleteOwnAccount: boolean;
+};
+
+export function accountRights(c: { isAdmin: boolean; isOwner: boolean }): AccountRights {
+  return {
+    billing: c.isAdmin,
+    exportData: c.isOwner,
+    deleteOwnAccount: !c.isOwner,
+  };
+}

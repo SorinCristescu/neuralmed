@@ -31,6 +31,8 @@ import { ParafaSection } from "@/components/features/user/ParafaSection";
 import { getMyAssistantConfig } from "@/features/assistant/server/configActions";
 import { getMyNotificationPrefs } from "@/features/notifications/server/prefsActions";
 import { getBillingSnapshot } from "@/features/billing/server/actions";
+import { getMyAccountRights } from "@/features/accounts/server/account-rights";
+import type { AccountRights } from "@/lib/auth/capabilities";
 import {
   NMTabs,
   NMTabsContent,
@@ -110,6 +112,18 @@ export default function ProfilePage() {
     };
   }, []);
 
+  // Who may export the cabinet's data and delete their own account (#171).
+  const [rights, setRights] = React.useState<AccountRights | null>(null);
+  React.useEffect(() => {
+    let live = true;
+    void getMyAccountRights()
+      .then((r) => live && setRights(r))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+
   // /profile?tab=… opens a tab (the assistant's navigation, help links). The
   // assistant and account tabs exist only once their data says so, so a link
   // to them lands on the default until then.
@@ -178,6 +192,87 @@ export default function ProfilePage() {
 
           <ParafaSection />
           <MyCertificateSection />
+          {/* Every member may delete their own account, except the titular (#171). */}
+          {rights && (
+            <section className="grid max-w-xl gap-3 border-t border-border-muted pt-6">
+              <div className="grid gap-1">
+                <NMLabel>Ștergerea contului</NMLabel>
+                {rights.deleteOwnAccount ? (
+                  <p className="text-sm text-muted-foreground">
+                    Contul dumneavoastră și accesul la toate cabinetele se pierd
+                    definitiv. Acțiunea nu poate fi anulată. Fișele pacienților
+                    rămân la cabinet, ca parte a evidenței medicale.
+                  </p>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    Sunteți titularul cabinetului: contul dumneavoastră se
+                    închide odată cu cabinetul. Pentru închiderea cabinetului,
+                    scrieți-ne la{" "}
+                    <a href="mailto:office@neuralmed.io" className="underline underline-offset-4">
+                      office@neuralmed.io
+                    </a>
+                    . Exportați mai întâi datele de care aveți nevoie.
+                  </p>
+                )}
+              </div>
+              {rights.deleteOwnAccount && (
+                <div>
+                  <NMDialog
+                    open={deleteOpen}
+                    onOpenChange={(open) => {
+                      setDeleteOpen(open);
+                      if (!open) setDeleteConfirm("");
+                    }}
+                  >
+                    <NMDialogTrigger asChild>
+                      {/* Same dimensions as the Salvează above it. */}
+                      <NMButton
+                        type="button"
+                        variant="danger"
+                        size="sm"
+                        className="w-fit"
+                      >
+                        Șterge cont
+                      </NMButton>
+                    </NMDialogTrigger>
+                    <NMDialogContent>
+                      <NMDialogHeader>
+                        <NMDialogTitle>Ștergeți contul definitiv?</NMDialogTitle>
+                        <NMDialogDescription>
+                          Contul și accesul la toate cabinetele se pierd
+                          definitiv. Acțiunea nu poate fi anulată.
+                        </NMDialogDescription>
+                      </NMDialogHeader>
+                      <div className="grid gap-4">
+                        <NMField
+                          label='Scrieți "ȘTERGE" pentru a confirma'
+                          htmlFor="delete-confirm"
+                        >
+                          <NMInput
+                            id="delete-confirm"
+                            value={deleteConfirm}
+                            onChange={(e) => setDeleteConfirm(e.target.value)}
+                            placeholder="ȘTERGE"
+                          />
+                        </NMField>
+                        <NMDialogFooter closeSize="sm" closeDisabled={pending}>
+                          <NMButton
+                            type="button"
+                            variant="danger"
+                            size="sm"
+                            disabled={pending || deleteConfirm !== "ȘTERGE"}
+                            onClick={handleDelete}
+                          >
+                            Șterge contul definitiv
+                          </NMButton>
+                        </NMDialogFooter>
+                      </div>
+                    </NMDialogContent>
+                  </NMDialog>
+                </div>
+              )}
+            </section>
+          )}
         </NMTabsContent>
 
         <NMTabsContent
@@ -219,102 +314,44 @@ export default function ProfilePage() {
         {billing && (
           <NMTabsContent value="cont" className="flex flex-col gap-6 p-8 pt-6">
             <BillingSettings snapshot={billing} />
-            {/* Export before delete: a doctor about to close their account should
-              be able to take the practice's records with them (GDPR art. 20).
+            {/* Exporting the cabinet's data is the titular's (#171): they can
+              take the practice's records with them before closing it (GDPR
+              art. 20).
               The button is deliberately inert for now — a disabled control
               that says why beats one that silently does nothing. */}
-            <section className="grid max-w-xl gap-3 border-t border-border-muted pt-6">
-              <div className="grid gap-1">
-                <NMLabel>Exportă datele organizației</NMLabel>
-                <p className="text-sm text-muted-foreground">
-                  Descarcă un fișier CSV cu datele cabinetului — pacienți,
-                  programări, consultații confirmate și facturi. Exportul
-                  conține date medicale: păstrați-l criptat și nu îl transmiteți
-                  pe canale nesecurizate.
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <NMButton
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="w-fit"
-                  disabled
-                >
-                  <Download aria-hidden />
-                  Descarcă CSV
-                </NMButton>
-                <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
-                  Disponibil în curând
-                </span>
-              </div>
-            </section>
+            {rights?.exportData ? (
+              <section className="grid max-w-xl gap-3 border-t border-border-muted pt-6">
+                <div className="grid gap-1">
+                  <NMLabel>Exportă datele organizației</NMLabel>
+                  <p className="text-sm text-muted-foreground">
+                    Descarcă un fișier CSV cu datele cabinetului — pacienți,
+                    programări, consultații confirmate și facturi. Exportul
+                    conține date medicale: păstrați-l criptat și nu îl transmiteți
+                    pe canale nesecurizate.
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <NMButton
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="w-fit"
+                    disabled
+                  >
+                    <Download aria-hidden />
+                    Descarcă CSV
+                  </NMButton>
+                  <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
+                    Disponibil în curând
+                  </span>
+                </div>
+              </section>
+            ) : (
+              <p className="max-w-xl border-t border-border-muted pt-6 text-sm text-muted-foreground">
+                Exportul datelor cabinetului îl face titularul contului.
+              </p>
+            )}
 
-            <section className="grid max-w-xl gap-3 border-t border-border-muted pt-6">
-              <div className="grid gap-1">
-                <NMLabel>Ștergerea contului</NMLabel>
-                <p className="text-sm text-muted-foreground">
-                  Contul dumneavoastră și accesul la toate cabinetele se pierd
-                  definitiv. Acțiunea nu poate fi anulată — exportați mai întâi
-                  datele de care aveți nevoie. Fișele pacienților rămân la
-                  cabinet, ca parte a evidenței medicale.
-                </p>
-              </div>
-              <div>
-                <NMDialog
-                  open={deleteOpen}
-                  onOpenChange={(open) => {
-                    setDeleteOpen(open);
-                    if (!open) setDeleteConfirm("");
-                  }}
-                >
-                  <NMDialogTrigger asChild>
-                    {/* Same dimensions as the Salvează above it. */}
-                    <NMButton
-                      type="button"
-                      variant="danger"
-                      size="sm"
-                      className="w-fit"
-                    >
-                      Șterge cont
-                    </NMButton>
-                  </NMDialogTrigger>
-                  <NMDialogContent>
-                    <NMDialogHeader>
-                      <NMDialogTitle>Ștergeți contul definitiv?</NMDialogTitle>
-                      <NMDialogDescription>
-                        Contul și accesul la toate cabinetele se pierd
-                        definitiv. Acțiunea nu poate fi anulată.
-                      </NMDialogDescription>
-                    </NMDialogHeader>
-                    <div className="grid gap-4">
-                      <NMField
-                        label='Scrieți "ȘTERGE" pentru a confirma'
-                        htmlFor="delete-confirm"
-                      >
-                        <NMInput
-                          id="delete-confirm"
-                          value={deleteConfirm}
-                          onChange={(e) => setDeleteConfirm(e.target.value)}
-                          placeholder="ȘTERGE"
-                        />
-                      </NMField>
-                      <NMDialogFooter closeSize="sm" closeDisabled={pending}>
-                        <NMButton
-                          type="button"
-                          variant="danger"
-                          size="sm"
-                          disabled={pending || deleteConfirm !== "ȘTERGE"}
-                          onClick={handleDelete}
-                        >
-                          Șterge contul definitiv
-                        </NMButton>
-                      </NMDialogFooter>
-                    </div>
-                  </NMDialogContent>
-                </NMDialog>
-              </div>
-            </section>
           </NMTabsContent>
         )}
       </NMTabs>
