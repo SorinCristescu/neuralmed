@@ -107,10 +107,9 @@ export const PRIMII_PASI: ShotDef[] = [
     persona: "medic",
     route: "/profile",
     setup: openProfileTab("Preferințe"),
-    note: "Profil › Preferințe: temă, limbă, sfaturi contextuale.",
+    note: "Profil › Preferințe: temă, sfaturi contextuale.",
     targets: {
       tema: 'role=radiogroup[name="Temă"]',
-      limba: 'role=radiogroup[name="Limbă"]',
       sfaturi: 'role=switch[name="Sfaturi contextuale"]',
     },
   },
