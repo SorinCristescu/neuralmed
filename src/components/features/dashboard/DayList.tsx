@@ -1,0 +1,114 @@
+import Link from "next/link";
+import { ArrowDownWideNarrow, ArrowUpNarrowWide } from "lucide-react";
+
+import type { SortDir } from "@/components/features/dashboard/day-sort";
+import { cn } from "@/lib/utils";
+
+// The two lists on Azi — today's appointments and the drafts to review —
+// share one header and one row (#170), so they read as the same kind of
+// list: time on the left, who and what in the middle, a status badge on the
+// right that turns into the call to action on hover.
+
+export function DayListHeader({
+  title,
+  sort,
+  sortHref,
+  action,
+}: {
+  title: string;
+  /** Omit to hide the sort control (an empty list has nothing to sort). */
+  sort?: SortDir;
+  sortHref?: string;
+  action?: React.ReactNode;
+}) {
+  const Icon = sort === "desc" ? ArrowDownWideNarrow : ArrowUpNarrowWide;
+  return (
+    <div className="flex min-h-9 items-center justify-between gap-3">
+      <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
+        {title}
+      </h2>
+      <div className="flex items-center gap-2">
+        {sort && sortHref && (
+          <Link
+            href={sortHref}
+            scroll={false}
+            aria-label={`Sortare după dată: ${sort === "asc" ? "crescător" : "descrescător"}. Schimbați ordinea.`}
+            title={sort === "asc" ? "Cele mai vechi întâi" : "Cele mai noi întâi"}
+            className="inline-flex items-center gap-1.5 px-2 py-2 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-foreground focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring"
+          >
+            <Icon className="size-4" aria-hidden />
+            {sort === "asc" ? "Crescător" : "Descrescător"}
+          </Link>
+        )}
+        {action}
+      </div>
+    </div>
+  );
+}
+
+export function DayList({ children }: { children: React.ReactNode }) {
+  return <ul className="grid gap-px border border-border-muted bg-border-muted">{children}</ul>;
+}
+
+export function DayRow({
+  href,
+  lead,
+  title,
+  meta,
+  extra,
+  badge,
+  hoverLabel,
+}: {
+  href: string;
+  /** Short, tabular: an hour, or a day for an older draft. */
+  lead: string;
+  title: string;
+  meta: string;
+  /** A third line (the form readiness badge). */
+  extra?: React.ReactNode;
+  badge: string;
+  hoverLabel: string;
+}) {
+  return (
+    <li className="bg-card">
+      <Link
+        href={href}
+        data-slot="day-row"
+        className="group flex flex-wrap items-center justify-between gap-4 p-4 outline-none transition-colors duration-150 ease-out hover:bg-primary focus-visible:bg-primary"
+      >
+        <span className="flex min-w-0 items-center gap-4">
+          <span className="w-12 shrink-0 font-mono text-sm tabular-nums text-foreground group-hover:text-white group-focus-visible:text-white">
+            {lead}
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate font-mono text-sm text-foreground group-hover:text-white group-focus-visible:text-white">
+              {title}
+            </span>
+            {/* Secondary line and badge only lighten enough to stay legible
+                on the indigo hover, so the name and time still lead. */}
+            <span className="block truncate font-mono text-[11px] uppercase tracking-[0.04em] text-faint group-hover:text-white/70 group-focus-visible:text-white/70">
+              {meta}
+            </span>
+            {extra}
+          </span>
+        </span>
+
+        {/* The badge becomes the call to action on hover. Both labels share
+            ONE grid cell, so the badge is already as wide as the longer one
+            and nothing shifts. Visibility rather than `hidden`: an unlayered
+            .hidden injected by translation extensions outranks Tailwind. */}
+        <span
+          className={cn(
+            "grid shrink-0 place-items-center bg-surface-card px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground",
+            "group-hover:bg-white/15 group-hover:text-white group-focus-visible:bg-white/15 group-focus-visible:text-white",
+          )}
+        >
+          <span className="col-start-1 row-start-1 group-hover:invisible group-focus-visible:invisible">{badge}</span>
+          <span className="invisible col-start-1 row-start-1 group-hover:visible group-focus-visible:visible">
+            {hoverLabel}
+          </span>
+        </span>
+      </Link>
+    </li>
+  );
+}

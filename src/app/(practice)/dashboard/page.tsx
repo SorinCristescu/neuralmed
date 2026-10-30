@@ -2,6 +2,8 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { DoorOpen } from "lucide-react";
 import { redirect } from "next/navigation";
 
+import { DayListHeader } from "@/components/features/dashboard/DayList";
+import { parseSortDir, sortByDate, sortHref } from "@/components/features/dashboard/day-sort";
 import { ReviewQueue } from "@/components/features/dashboard/ReviewQueue";
 import { DirectArrivalDialog } from "@/components/features/schedule/DirectArrivalDialog";
 import { NMButton } from "@/components/nm/button";
@@ -26,7 +28,11 @@ export const metadata = { title: "Azi" };
 // magic-moment list); the front desk (Recepție, Asistentă, an admin without a
 // clinical role) the whole cabinet's appointments and the paperwork still
 // outstanding (todayView).
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ programari?: string; schite?: string }>;
+}) {
   const { orgId } = await auth();
   // The demo deployment has no cabinet creation: staff and prospects get a
   // personal demo cabinet instead (docs/plans/cabinet-demo.md).
@@ -47,6 +53,12 @@ export default async function DashboardPage() {
   // A member with no role yet has no Azi (see canOpen).
   if (!canOpen(ctx, "today")) redirect(homeFor(ctx));
   const view = todayView(ctx);
+  // Each list's date order, from its header (#170).
+  const params = await searchParams;
+  const order = {
+    programari: parseSortDir(params.programari),
+    schite: parseSortDir(params.schite),
+  };
 
   // Today only: Romania's midnight to midnight, the window the calendar's
   // day view uses. The server runs in UTC, so its own midnight would put
@@ -72,9 +84,11 @@ export default async function DashboardPage() {
   const ownDay = view.scope === "own";
   const todaysAppointments =
     calendar && calendar.ok
-      ? calendar.appointments
-          .filter((a) => !ownDay || a.physician.id === ctx.memberId)
-          .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+      ? sortByDate(
+          calendar.appointments.filter((a) => !ownDay || a.physician.id === ctx.memberId),
+          (a) => a.startsAt,
+          order.programari,
+        )
       : [];
 
 
@@ -105,24 +119,27 @@ export default async function DashboardPage() {
               actually doing right now, and every card opens the record the
               consultation starts from. */}
           <section className="grid gap-2">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
-                Programările de azi
-              </h2>
-              {/* Pacient sosit (ticket #10): a Venit direct patient joins today's list. */}
-              {calendar?.ok && canSchedule(ctx) && (
-                <DirectArrivalDialog
-                  physicians={calendar.physicians}
-                  visitTypes={calendar.visitTypes}
-                  defaultPhysicianId={ownDay ? ctx.memberId : undefined}
-                >
-                  <NMButton type="button" size="sm" variant="ghost">
-                    <DoorOpen />
-                    Pacient sosit
-                  </NMButton>
-                </DirectArrivalDialog>
-              )}
-            </div>
+            <DayListHeader
+              title="Programările de azi"
+              sort={todaysAppointments.length > 1 ? order.programari : undefined}
+              sortHref={sortHref(order, "programari", order.programari)}
+              action={
+                // Pacient sosit (ticket #10): a Venit direct patient joins today's list.
+                calendar?.ok &&
+                canSchedule(ctx) && (
+                  <DirectArrivalDialog
+                    physicians={calendar.physicians}
+                    visitTypes={calendar.visitTypes}
+                    defaultPhysicianId={ownDay ? ctx.memberId : undefined}
+                  >
+                    <NMButton type="button" size="sm" variant="ghost">
+                      <DoorOpen />
+                      Pacient sosit
+                    </NMButton>
+                  </DirectArrivalDialog>
+                )
+              }
+            />
             {calendar && !calendar.ok ? (
               <div className="border border-warning bg-warning/10 p-4 text-sm text-foreground">
                 {calendar.error.message}
@@ -144,7 +161,12 @@ export default async function DashboardPage() {
                 {queue.error.message} Reîncărcați pagina pentru a reîncerca.
               </div>
             ) : (
-              <ReviewQueue items={queue.data.items} now={now} />
+              <ReviewQueue
+                items={sortByDate(queue.data.items, (i) => i.draftReadyAt, order.schite)}
+                now={now}
+                sort={order.schite}
+                sortHref={sortHref(order, "schite", order.schite)}
+              />
             ))}
 
           {/* W9 — the front desk's worklist. Only the appointments with
@@ -154,9 +176,7 @@ export default async function DashboardPage() {
               their Azi page is already the review queue plus their day. */}
           {view.formsToComplete && (
             <section className="grid gap-2">
-              <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
-                Formulare de completat
-              </h2>
+              <DayListHeader title="Formulare de completat" />
               <ReadinessPanel
                 appointments={todaysAppointments}
                 readiness={readiness}
