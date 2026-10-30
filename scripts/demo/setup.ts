@@ -23,6 +23,8 @@ import { parseEnv } from "node:util";
 
 import postgres from "postgres";
 
+import { deployedEnv } from "./deployed-env";
+
 const DEMO_REF = "pbwtfqwztsqeqxikpgge";
 const PROD_REFS = ["tckhftermzbfttpnyxhx"];
 const ROOT = process.cwd();
@@ -191,15 +193,12 @@ async function main() {
     step("Pushing env to the linked Vercel project (production)");
     const project = JSON.parse(readFileSync(join(ROOT, ".vercel", "project.json"), "utf8")) as { projectId: string };
     if (!project.projectId) throw new Error("Run `vercel link` in this folder first.");
-    const remote: Record<string, string> = { ...env };
-    delete remote.INNGEST_DEV;
-    remote.NEXT_PUBLIC_APP_URL = process.env.DEMO_PUBLIC_URL ?? "https://neuralmed-demo.vercel.app";
-    if (input.INNGEST_EVENT_KEY && input.INNGEST_SIGNING_KEY) {
-      remote.INNGEST_EVENT_KEY = input.INNGEST_EVENT_KEY;
-      remote.INNGEST_SIGNING_KEY = input.INNGEST_SIGNING_KEY;
-    } else {
-      console.log("  (no Inngest keys yet: the scribe will not finish notes online until they are added)");
-    }
+    const inngest =
+      input.INNGEST_EVENT_KEY && input.INNGEST_SIGNING_KEY
+        ? { eventKey: input.INNGEST_EVENT_KEY, signingKey: input.INNGEST_SIGNING_KEY }
+        : undefined;
+    if (!inngest) console.log("  (no Inngest keys yet: the scribe will not finish notes online until they are added)");
+    const remote = deployedEnv(env, { publicUrl: process.env.DEMO_PUBLIC_URL ?? "https://neuralmed-demo.vercel.app", inngest });
     for (const [k, v] of Object.entries(remote)) {
       spawnSync("vercel", ["env", "rm", k, "production", "--yes"], { cwd: ROOT, stdio: "ignore" });
       const r = spawnSync("vercel", ["env", "add", k, "production"], { cwd: ROOT, input: v, stdio: ["pipe", "ignore", "pipe"] });
