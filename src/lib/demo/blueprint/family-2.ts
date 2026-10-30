@@ -197,7 +197,7 @@ export const FAMILY_PROFILES_2: AuthoredProfile[] = [
       codes: ["E11.9", "E66.0", "E78.5"],
       provider: "Ambulatoriu de specialitate diabet",
       question: "Evaluare inițială, educație terapeutică, includere în program?",
-      targetSpecialty: "diabet_si_nutritie",
+      targetSpecialty: "diabet",
       at: "2026-07-14T09:20",
     },
     summary: {

@@ -33,17 +33,17 @@ const ATC1 = {
   A: [["gastroenterologie", 0.6], ["diabet", 0.5]],
   B: [["hematologie", 0.7], ["nefrologie", 0.4]],
   C: [["cardiologie", 0.8], ["nefrologie", 0.4], ["neurologie", 0.3]],
-  D: [["dermatologie", 0.8]],
-  G: [["ginecologie", 0.7], ["urologie", 0.6]],
+  D: [["dermatovenerologie", 0.8]],
+  G: [["obstetrica_ginecologie", 0.7], ["urologie", 0.6]],
   H: [["endocrinologie", 0.8]],
   J: [["boli_infectioase", 0.7], ["pneumologie", 0.4]],
-  L: [["oncologie", 0.7], ["reumatologie", 0.5]],
-  M: [["reumatologie", 0.7], ["ortopedie", 0.5]],
+  L: [["oncologie_medicala", 0.7], ["reumatologie", 0.5]],
+  M: [["reumatologie", 0.7], ["ortopedie_traumatologie", 0.5]],
   N: [["neurologie", 0.7], ["psihiatrie", 0.6]],
   P: [["boli_infectioase", 0.6]],
   R: [["pneumologie", 0.8], ["alergologie", 0.5]],
   S: [["oftalmologie", 0.6], ["orl", 0.6]],
-  V: [["medicina_generala", 0.3]],
+  V: [["medicina_familie", 0.3]],
 };
 
 const meds = await sql`
