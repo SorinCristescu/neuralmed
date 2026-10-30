@@ -2010,13 +2010,13 @@ export const SHOTS: Record<string, Shot> = {
     "targets": {
       "programari": {
         "x": 240,
-        "y": 88,
-        "w": 704,
+        "y": 98,
+        "w": 146,
         "h": 16
       },
       "coada": {
-        "x": 264,
-        "y": 1064,
+        "x": 840,
+        "y": 98,
         "w": 154,
         "h": 16
       }
@@ -2031,14 +2031,14 @@ export const SHOTS: Record<string, Shot> = {
     "height": 900,
     "targets": {
       "formulare": {
-        "x": 240,
-        "y": 1942,
-        "w": 704,
+        "x": 840,
+        "y": 98,
+        "w": 169,
         "h": 16
       },
       "vezi-formularele": {
-        "x": 770,
-        "y": 1988,
+        "x": 1234,
+        "y": 154,
         "w": 157,
         "h": 34
       }
@@ -2567,20 +2567,20 @@ export const SHOTS: Record<string, Shot> = {
     "height": 900,
     "targets": {
       "sectiune": {
-        "x": 240,
-        "y": 1942,
-        "w": 704,
+        "x": 840,
+        "y": 98,
+        "w": 169,
         "h": 16
       },
       "eticheta": {
-        "x": 329,
-        "y": 732,
+        "x": 335,
+        "y": 378,
         "w": 123,
         "h": 16
       },
       "buton-vezi": {
-        "x": 770,
-        "y": 1988,
+        "x": 1234,
+        "y": 154,
         "w": 157,
         "h": 34
       }
