@@ -6,6 +6,7 @@ import { addDays, bucharestNow, instantOf, minutesOf, shiftText } from "@/lib/de
 import { refKey } from "@/lib/demo/blueprint/calendar";
 import { DEMO_ICD10 } from "@/lib/demo/blueprint/icd10";
 import { demoCnp, demoPhone } from "@/lib/demo/blueprint/identity";
+import { MESSAGE_MAX, STANDARD_REPLY } from "@/features/messages/messages";
 
 // The demo blueprint is pure data: the same `today` must give the same
 // cabinet, every identity must be valid, every code must exist.
@@ -189,6 +190,33 @@ describe("demo blueprint", () => {
     const text = JSON.stringify(b.patients);
     for (const old of ["Alexandru Ciobanu", "Elena Rusu", "Ioana Neagu", "Mihai Enache", "Cristian Barbu", "Ana Constantin"]) {
       expect(text).not.toContain(old);
+    }
+  });
+});
+
+describe("demo Mesaje (#90 on the demo)", () => {
+  const b = buildBlueprint(WEDNESDAY_MORNING);
+
+  it("opens every thread with the Pacient, on documented patients only", () => {
+    const keys = new Set(b.patients.map((p) => p.key));
+    expect(b.messages.length).toBeGreaterThanOrEqual(4);
+    for (const t of b.messages) {
+      expect(keys.has(t.patientKey), t.patientKey).toBe(true);
+      expect(t.messages[0].from).toBe("patient");
+    }
+  });
+
+  it("shows the Recepție unread Mesaje and the Răspuns standard", () => {
+    const all = b.messages.flatMap((t) => t.messages);
+    expect(all.some((m) => m.from === "patient" && !m.read)).toBe(true);
+    expect(all.filter((m) => m.from === "practice" && m.body === STANDARD_REPLY)).toHaveLength(1);
+  });
+
+  it("keeps every Mesaj administrative-length and in order", () => {
+    for (const t of b.messages) {
+      for (const m of t.messages) expect(m.body.trim().length).toBeLessThanOrEqual(MESSAGE_MAX);
+      const at = t.messages.map((m) => instantOf(b.todayDate, m.at).getTime());
+      expect(at).toEqual([...at].sort((x, y) => x - y));
     }
   });
 });

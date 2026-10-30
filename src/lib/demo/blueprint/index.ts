@@ -4,7 +4,7 @@ import {
   DRAFT_VISITS,
   INTAKE_ANSWERS,
   PROPOSALS,
-  TASKS,
+  TASKS, MESSAGE_THREADS, type DemoThread,
   type AgendaPatient,
   type DemoProposal,
   type DemoTask,
@@ -134,6 +134,8 @@ export type Blueprint = {
   drafts: DraftVisit[];
   tasks: DemoTask[];
   proposals: DemoProposal[];
+  /** Mesaje threads with the Recepție (#90). */
+  messages: DemoThread[];
   intake: typeof INTAKE_ANSWERS;
   /** Draft invoices: the most recent confirmed consultations. */
   invoices: { appointmentRef: string }[];
@@ -310,6 +312,9 @@ export function buildBlueprint(today: Date): Blueprint {
   for (const d of DRAFT_VISITS) {
     if (!byKey.has(d.patientKey)) throw new Error(`draft for unknown patient ${d.patientKey}`);
   }
+  for (const t of MESSAGE_THREADS) {
+    if (!byKey.has(t.patientKey)) throw new Error(`messages for unknown patient ${t.patientKey}`);
+  }
 
   return {
     todayDate: now.date,
@@ -325,6 +330,7 @@ export function buildBlueprint(today: Date): Blueprint {
     drafts: DRAFT_VISITS.map((d) => ({ ...d, appointmentRef: draftRef(d.patientKey) })),
     tasks: TASKS,
     proposals: PROPOSALS,
+    messages: MESSAGE_THREADS,
     intake: INTAKE_ANSWERS,
     invoices: latestVisits.map((v) => ({ appointmentRef: v.ref })),
   };

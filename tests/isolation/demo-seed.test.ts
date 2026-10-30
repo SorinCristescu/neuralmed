@@ -17,6 +17,7 @@ import { addDays, bucharestNow, isWorkday } from "@/lib/demo/blueprint/dates";
 import { SCENARIO_PATIENTS, SHARED_DOCUMENTED_PHONES } from "@/lib/demo/blueprint/scenarios";
 import { DEMO_PERSONAS, personaClerkId, type DemoPersonaIds, type DemoPersonaKey } from "@/lib/demo/personas";
 import { seedDemoCabinet } from "@/lib/demo/seed";
+import { listInboxForContext } from "@/features/messages/server/inbox";
 
 // The demo cabinet seeder against a real database (docs/plans/cabinet-demo.md
 // §Step 5). Two cabinets are seeded, as cabinet.ts would: one on a fixed
@@ -372,6 +373,25 @@ describe("seedDemoCabinet", () => {
       expect(reception.some((p) => p.payload.source === "reception_ai" && typeof p.payload.phone === "string")).toBe(true);
       const doctor = await listPendingProposals(as(c, "doctor"));
       expect(doctor.some((p) => p.target === "history")).toBe(true);
+    }
+  });
+
+  it("fills the Recepție's Mesaje: threads, unread first, none for the clinical staff", async () => {
+    for (const c of cabinets) {
+      const inbox = await listInboxForContext(as(c, "reception"));
+      expect(inbox.length).toBeGreaterThanOrEqual(4);
+      expect(inbox[0].unread).toBeGreaterThan(0);
+      expect(inbox.some((t) => t.unread === 0)).toBe(true);
+      const admin = await listInboxForContext(as(c, "admin"));
+      expect(admin.length).toBe(inbox.length);
+      const doctorSees = await q<{ n: number }>(c, "doctor", sql`select count(*)::int as n from tier2.patient_messages`);
+      expect(doctorSees[0].n).toBe(0);
+      const future = await q<{ n: number }>(
+        c,
+        "reception",
+        sql`select count(*)::int as n from tier2.patient_messages where created_at > ${c.today.toISOString()}::timestamptz`,
+      );
+      expect(future[0].n).toBe(0);
     }
   });
 
