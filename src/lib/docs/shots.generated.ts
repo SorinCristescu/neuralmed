@@ -641,29 +641,29 @@ export const SHOTS: Record<string, Shot> = {
     ]
   },
   "consultatia/dialog-incepe": {
-    "width": 594,
+    "width": 706,
     "height": 320,
     "targets": {
       "dialog": {
         "x": 24,
         "y": 24,
-        "w": 545,
+        "w": 658,
         "h": 272
       },
       "tip-vizita": {
         "x": 49,
         "y": 167,
-        "w": 495,
+        "w": 608,
         "h": 46
       },
       "buton-porneste-captura": {
-        "x": 359,
+        "x": 472,
         "y": 225,
         "w": 185,
         "h": 46
       },
       "buton-fara-inregistrare": {
-        "x": 49,
+        "x": 162,
         "y": 225,
         "w": 302,
         "h": 46
@@ -1068,8 +1068,8 @@ export const SHOTS: Record<string, Shot> = {
         "w": 123,
         "h": 46
       },
-      "buton-renunta": {
-        "x": 276,
+      "buton-inchide": {
+        "x": 49,
         "y": 163,
         "w": 105,
         "h": 46
@@ -1516,23 +1516,23 @@ export const SHOTS: Record<string, Shot> = {
   },
   "pacienti/pacient-nou": {
     "width": 560,
-    "height": 566,
+    "height": 680,
     "targets": {
       "dialog": {
         "x": 24,
-        "y": 24,
+        "y": 25,
         "w": 512,
-        "h": 518
+        "h": 631
       },
       "camp-prenume": {
         "x": 49,
-        "y": 167,
+        "y": 188,
         "w": 225,
         "h": 46
       },
       "buton-inregistreaza": {
         "x": 263,
-        "y": 471,
+        "y": 585,
         "w": 248,
         "h": 46
       }
@@ -2230,19 +2230,19 @@ export const SHOTS: Record<string, Shot> = {
   },
   "programari/anulare": {
     "width": 624,
-    "height": 600,
+    "height": 726,
     "targets": {
       "dialog": {
         "x": 24,
-        "y": 25,
+        "y": 24,
         "w": 576,
-        "h": 551
+        "h": 678
       },
       "buton-anuleaza": {
-        "x": 381,
-        "y": 528,
-        "w": 140,
-        "h": 32
+        "x": 322,
+        "y": 631,
+        "w": 167,
+        "h": 46
       }
     },
     "themes": [
@@ -2310,43 +2310,43 @@ export const SHOTS: Record<string, Shot> = {
   },
   "programari/confirmare": {
     "width": 624,
-    "height": 600,
+    "height": 726,
     "targets": {
       "dialog": {
         "x": 24,
-        "y": 25,
+        "y": 24,
         "w": 576,
-        "h": 551
+        "h": 678
       },
       "banner-alerta": {
-        "x": 40,
-        "y": 101,
-        "w": 544,
+        "x": 49,
+        "y": 123,
+        "w": 526,
         "h": 58
       },
       "telefon-pacient": {
-        "x": 64,
-        "y": 196,
+        "x": 73,
+        "y": 228,
         "w": 101,
         "h": 18
       },
       "buton-confirma": {
-        "x": 40,
-        "y": 528,
-        "w": 89,
-        "h": 32
+        "x": 49,
+        "y": 631,
+        "w": 114,
+        "h": 46
       },
       "buton-anuleaza": {
-        "x": 330,
-        "y": 528,
-        "w": 190,
-        "h": 32
+        "x": 268,
+        "y": 631,
+        "w": 221,
+        "h": 46
       },
       "buton-muta": {
-        "x": 528,
-        "y": 528,
-        "w": 56,
-        "h": 32
+        "x": 497,
+        "y": 631,
+        "w": 78,
+        "h": 46
       }
     },
     "themes": [
@@ -2355,26 +2355,26 @@ export const SHOTS: Record<string, Shot> = {
     ]
   },
   "programari/mutare": {
-    "width": 432,
-    "height": 264,
+    "width": 560,
+    "height": 304,
     "targets": {
       "data": {
-        "x": 40,
-        "y": 127,
-        "w": 170,
-        "h": 32
+        "x": 49,
+        "y": 146,
+        "w": 225,
+        "h": 46
       },
       "ora": {
-        "x": 222,
-        "y": 127,
-        "w": 170,
-        "h": 32
+        "x": 286,
+        "y": 146,
+        "w": 225,
+        "h": 47
       },
       "buton-muta": {
-        "x": 336,
-        "y": 192,
-        "w": 56,
-        "h": 32
+        "x": 433,
+        "y": 208,
+        "w": 78,
+        "h": 46
       }
     },
     "themes": [
@@ -2384,18 +2384,18 @@ export const SHOTS: Record<string, Shot> = {
   },
   "programari/neprezentat": {
     "width": 624,
-    "height": 514,
+    "height": 578,
     "targets": {
       "dialog": {
         "x": 24,
         "y": 24,
         "w": 576,
-        "h": 466
+        "h": 530
       },
       "banner-alerta": {
-        "x": 40,
-        "y": 100,
-        "w": 544,
+        "x": 49,
+        "y": 123,
+        "w": 526,
         "h": 38
       }
     },
@@ -2620,29 +2620,29 @@ export const SHOTS: Record<string, Shot> = {
   },
   "receptie-si-tablete/predare-tableta": {
     "width": 560,
-    "height": 510,
+    "height": 740,
     "targets": {
       "lista": {
         "x": 49,
         "y": 143,
         "w": 462,
-        "h": 147
+        "h": 353
       },
       "selector-tableta": {
-        "x": 239,
-        "y": 323,
+        "x": 199,
+        "y": 553,
         "w": 272,
         "h": 46
       },
       "buton-preda": {
-        "x": 239,
-        "y": 377,
+        "x": 199,
+        "y": 607,
         "w": 72,
         "h": 34
       },
       "buton-recalculeaza": {
         "x": 293,
-        "y": 427,
+        "y": 657,
         "w": 218,
         "h": 34
       }

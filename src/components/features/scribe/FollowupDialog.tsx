@@ -107,7 +107,7 @@ export function FollowupDialog({
             <li>{FOLLOWUP_IN_PORTAL_RO}</li>
             <li>{SUMMARY_IN_PORTAL_RO}</li>
           </ul>
-          <NMDialogFooter>
+          <NMDialogFooter close={false}>
             <NMButton size="sm" onClick={onDone}>
               Am înțeles
             </NMButton>
@@ -140,11 +140,7 @@ export function FollowupDialog({
               Niciun formular de follow-up configurat. Adăugați unul din
               secțiunea Formulare pentru a programa urmăriri.
             </p>
-            <NMDialogFooter>
-              <NMButton variant="ghost" size="sm" onClick={onDone}>
-                Închide
-              </NMButton>
-            </NMDialogFooter>
+            <NMDialogFooter closeSize="sm" />
           </div>
         ) : (
           <div className="grid gap-4">
@@ -183,7 +179,7 @@ export function FollowupDialog({
               </NMSelect>
             </div>
 
-            <NMDialogFooter>
+            <NMDialogFooter close={false}>
               <NMButton variant="ghost" size="sm" onClick={onDone}>
                 Sări peste
               </NMButton>

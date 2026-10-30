@@ -171,7 +171,7 @@ export function KioskDevicesCard({ canManage }: { canManage: boolean }) {
           <p className="break-all border border-border-muted bg-surface p-3 font-mono text-sm">
             {issued?.token}
           </p>
-          <NMDialogFooter>
+          <NMDialogFooter close={false}>
             <NMButton type="button" onClick={() => setIssued(null)}>
               Am notat codul
             </NMButton>

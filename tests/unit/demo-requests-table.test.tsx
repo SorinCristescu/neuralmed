@@ -210,7 +210,9 @@ describe("DemoRequestsTable", () => {
     expect(within(confirm).getByText("Cabinet Link")).toBeTruthy();
     expect(actions.deleteDemoRequestAction).not.toHaveBeenCalled();
 
-    fireEvent.click(within(confirm).getByRole("button", { name: "Renunță" }));
+    // The footer's „Închide” (the X carries the same name).
+    const footer = confirm.querySelector('[data-slot="nm-dialog-footer"]') as HTMLElement;
+    fireEvent.click(within(footer).getByRole("button", { name: "Închide" }));
     expect(actions.deleteDemoRequestAction).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Șterge cererea Cabinet Link" }));

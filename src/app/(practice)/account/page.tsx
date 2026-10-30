@@ -1048,15 +1048,7 @@ export default function OrganizationPage() {
                   Acțiunea nu poate fi anulată.
                 </NMDialogDescription>
               </NMDialogHeader>
-              <NMDialogFooter>
-                <NMButton
-                  variant="ghost"
-                  size="sm"
-                  disabled={pending}
-                  onClick={() => setRemoveTarget(null)}
-                >
-                  Anulează
-                </NMButton>
+              <NMDialogFooter closeSize="sm" closeDisabled={pending}>
                 <NMButton
                   variant="danger"
                   size="sm"

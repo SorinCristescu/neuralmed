@@ -262,7 +262,7 @@ export function IssueDocumentDialog({
               />
             </NMField>
 
-            <NMDialogFooter className="justify-between">
+            <NMDialogFooter closeDisabled={pending}>
               <NMButton
                 type="button"
                 variant="ghost"

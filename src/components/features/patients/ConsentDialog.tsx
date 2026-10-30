@@ -234,9 +234,6 @@ function RevokeDialog({
           </NMDialogDescription>
         </NMDialogHeader>
         <NMDialogFooter>
-          <NMButton variant="ghost" onClick={() => onOpenChange(false)}>
-            Renunță
-          </NMButton>
           <NMButton variant="danger" disabled={pending} onClick={handleRevoke}>
             {pending ? "Se revocă…" : "Revocă"}
           </NMButton>

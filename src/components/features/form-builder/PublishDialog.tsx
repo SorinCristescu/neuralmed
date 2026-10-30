@@ -48,16 +48,7 @@ export function PublishDialog({
           </NMDialogDescription>
         </NMDialogHeader>
         {children}
-        <NMDialogFooter>
-          <NMButton
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={pending}
-            onClick={() => setOpen(false)}
-          >
-            Anulează
-          </NMButton>
+        <NMDialogFooter closeSize="sm" closeDisabled={pending}>
           <NMButton
             type="button"
             size="sm"

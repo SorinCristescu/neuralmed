@@ -658,7 +658,7 @@ export function CaptureView({
               consultație.
             </NMDialogDescription>
           </NMDialogHeader>
-          <NMDialogFooter>
+          <NMDialogFooter close={false}>
             <NMButton variant="ghost" onClick={() => setConfirmFinish(false)}>
               Înapoi la consultație
             </NMButton>
@@ -692,7 +692,7 @@ export function CaptureView({
               început.
             </NMDialogDescription>
           </NMDialogHeader>
-          <NMDialogFooter>
+          <NMDialogFooter close={false}>
             <NMButton
               variant="ghost"
               disabled={phase === "aborting"}
@@ -742,7 +742,7 @@ export function CaptureView({
               Completați nota consultației manual, în formularul cabinetului.
             </NMDialogDescription>
           </NMDialogHeader>
-          <NMDialogFooter>
+          <NMDialogFooter close={false}>
             <NMButton
               variant="ghost"
               disabled={phase === "switching"}

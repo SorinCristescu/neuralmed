@@ -323,15 +323,7 @@ function ArchiveButton({ id, name }: { id: string; name: string }) {
             noi. Ce a fost deja completat cu el rămâne neschimbat.
           </NMDialogDescription>
         </NMDialogHeader>
-        <NMDialogFooter>
-          <NMButton
-            type="button"
-            variant="ghost"
-            disabled={pending}
-            onClick={() => setOpen(false)}
-          >
-            Renunță
-          </NMButton>
+        <NMDialogFooter closeDisabled={pending}>
           <NMButton
             type="button"
             variant="danger"

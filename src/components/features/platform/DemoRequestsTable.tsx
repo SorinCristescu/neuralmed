@@ -553,7 +553,7 @@ function AccessActions({ r }: { r: DemoBookingRow }) {
           </div>
         </section>
       )}
-      <NMDialogFooter>
+      <NMDialogFooter closeSize="sm" closeDisabled={pending !== null}>
         <NMButton
           type="button"
           variant="danger"

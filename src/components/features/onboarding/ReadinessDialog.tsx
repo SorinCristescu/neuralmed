@@ -123,7 +123,7 @@ export function ReadinessDialog({
               schedule. This is the manual fourth trigger — the booking funnel
               swallows engine errors so a patient at the desk still gets their
               appointment, which means a failure needs a way back. */}
-          <NMDialogFooter>
+          <NMDialogFooter closeSize="sm" closeDisabled={pending}>
             <NMButton
               type="button"
               variant="ghost"

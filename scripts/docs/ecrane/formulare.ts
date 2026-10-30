@@ -95,7 +95,7 @@ export const FORMULARE: ShotDef[] = [
     targets: {
       dialog: "role=dialog",
       "buton-publica-versiunea": "role=button[name=/^Publică v\\d+/]",
-      "buton-anuleaza": 'role=button[name="Anulează"]',
+      "buton-inchide": 'role=dialog >> [data-slot="nm-dialog-footer"] >> role=button[name="Închide"]',
     },
   },
   {
@@ -146,7 +146,7 @@ export const FORMULARE: ShotDef[] = [
     targets: {
       dialog: "role=dialog",
       "buton-arhiveaza": 'role=dialog >> role=button[name="Arhivează"]',
-      "buton-renunta": 'role=button[name="Renunță"]',
+      "buton-inchide": 'role=dialog >> [data-slot="nm-dialog-footer"] >> role=button[name="Închide"]',
     },
   },
   {

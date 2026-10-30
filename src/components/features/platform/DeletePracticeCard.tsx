@@ -147,10 +147,7 @@ export function DeletePracticeCard({ practiceId, name }: { practiceId: string; n
             </div>
           )}
 
-          <NMDialogFooter>
-            <NMButton type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setOpen(false)}>
-              Renunță
-            </NMButton>
+          <NMDialogFooter closeSize="sm" closeDisabled={busy}>
             <NMButton type="button" variant="danger" size="sm" disabled={!canDelete} onClick={() => void confirm()}>
               {busy ? "Se șterge…" : "Șterge definitiv"}
             </NMButton>

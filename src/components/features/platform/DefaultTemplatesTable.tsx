@@ -296,9 +296,6 @@ export function DefaultTemplatesTable({
               </label>
 
               <NMDialogFooter>
-                <NMButton variant="ghost" type="button" onClick={() => setEditor(null)}>
-                  Renunță
-                </NMButton>
                 <NMButton type="submit" disabled={busy}>
                   {busy ? "Se salvează…" : "Salvează"}
                 </NMButton>

@@ -299,16 +299,7 @@ export default function ProfilePage() {
                           placeholder="ȘTERGE"
                         />
                       </NMField>
-                      <NMDialogFooter>
-                        <NMButton
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={pending}
-                          onClick={() => setDeleteOpen(false)}
-                        >
-                          Anulează
-                        </NMButton>
+                      <NMDialogFooter closeSize="sm" closeDisabled={pending}>
                         <NMButton
                           type="button"
                           variant="danger"

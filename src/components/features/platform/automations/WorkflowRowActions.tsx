@@ -123,9 +123,6 @@ export function WorkflowRowActions({ id, name, status, published }: { id: string
             </NMDialogDescription>
           </NMDialogHeader>
           <NMDialogFooter>
-            <NMButton variant="ghost" onClick={() => setOpen(false)}>
-              Renunță
-            </NMButton>
             <NMButton onClick={runLive} disabled={busy}>
               {busy ? "Pornește…" : "Rulează"}
             </NMButton>
