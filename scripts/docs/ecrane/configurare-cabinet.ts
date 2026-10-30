@@ -235,13 +235,22 @@ export const CONFIGURARE_CABINET: ShotDef[] = [
     },
   },
   {
-    id: "configurare-cabinet/stergere-cont",
+    id: "configurare-cabinet/export-date",
     persona: "admin",
     route: "/profile",
-    setup: openTabAt("Contul meu", "Ștergerea contului"),
-    note: "Profil › Contul meu, partea de jos: exportul datelor (în curând) și ștergerea contului. Nu apăsați Șterge cont.",
+    setup: openTabAt("Contul meu", "Exportă datele organizației"),
+    note: "Profil › Contul meu al titularului: exportul datelor cabinetului (în curând).",
     targets: {
       export: 'role=button[name="Descarcă CSV"]',
+    },
+  },
+  {
+    id: "configurare-cabinet/stergere-cont",
+    persona: "medic",
+    route: "/profile",
+    setup: openTabAt("Date personale", "Ștergerea contului"),
+    note: "Profil › Date personale al unui medic care nu e titular, partea de jos: ștergerea contului. Nu apăsați Șterge cont.",
+    targets: {
       sterge: 'role=button[name="Șterge cont"]',
     },
   },
