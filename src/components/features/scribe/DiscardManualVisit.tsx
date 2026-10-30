@@ -70,7 +70,7 @@ export function DiscardManualVisit({
               închide fără notă. O puteți porni din nou din fișa pacientului.
             </NMDialogDescription>
           </NMDialogHeader>
-          <NMDialogFooter>
+          <NMDialogFooter close={false}>
             <NMButton
               variant="ghost"
               disabled={pending}

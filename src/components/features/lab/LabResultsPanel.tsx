@@ -209,16 +209,7 @@ function LabDocuments({
                 analize deja extrase sau confirmate rămân în fișă.
               </NMDialogDescription>
             </NMDialogHeader>
-            <NMDialogFooter>
-              <NMButton
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={deleteBusy}
-                onClick={() => setDeleting(null)}
-              >
-                Anulează
-              </NMButton>
+            <NMDialogFooter closeSize="sm" closeDisabled={deleteBusy}>
               <NMButton
                 type="button"
                 variant="danger"

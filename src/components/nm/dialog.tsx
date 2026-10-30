@@ -4,6 +4,7 @@ import * as React from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { X } from "lucide-react";
 
+import { NMButton } from "@/components/nm/button";
 import { cn } from "@/lib/utils";
 
 // NeuralMed dialog on the Radix Dialog primitive. Flat (radius 0), ink border,
@@ -68,26 +69,58 @@ function NMDialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="nm-dialog-header"
-      className={cn("grid gap-1.5", className)}
+      // Right padding keeps a long title clear of the X (#169).
+      className={cn("grid gap-1.5 pr-6", className)}
       {...props}
     />
   );
 }
 
 // The action row. Desktop: always one line — the dialog widens to fit it
-// (see NMDialogContent). Phones: buttons drop to a second row when the pair
-// does not fit, and a label longer than the screen wraps inside its button
-// (buttons size by padding, so a two-line label stays well-formed).
-function NMDialogFooter({ className, ...props }: React.ComponentProps<"div">) {
+// (see NMDialogContent). Phones: one full-width button per row, the main
+// action on top and „Închide” at the bottom (the row is reversed), and a
+// label longer than the screen wraps inside its button.
+//
+// „Închide” sits first, on the left, and closes like the X (#169), so a
+// dialog never needs its own „Anulează”/„Renunță” that only closes. Turn it
+// off (`close={false}`) where the dialog's own buttons already say how to
+// leave it; disable it while an action that must finish is running.
+function NMDialogFooter({
+  className,
+  children,
+  close = true,
+  closeDisabled = false,
+  closeSize = "md",
+  ...props
+}: React.ComponentProps<"div"> & {
+  close?: boolean;
+  closeDisabled?: boolean;
+  closeSize?: "sm" | "md";
+}) {
   return (
     <div
       data-slot="nm-dialog-footer"
       className={cn(
-        "flex flex-wrap items-center justify-end gap-2 sm:flex-nowrap max-sm:[&>*]:max-w-full max-sm:[&>*]:whitespace-normal max-sm:[&>*]:text-center",
+        "flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end max-sm:[&>*]:w-full max-sm:[&>*]:whitespace-normal max-sm:[&>*]:text-center",
         className,
       )}
       {...props}
-    />
+    >
+      {close && (
+        <DialogPrimitive.Close asChild>
+          <NMButton
+            type="button"
+            variant="ghost"
+            size={closeSize}
+            disabled={closeDisabled}
+            className="sm:mr-auto"
+          >
+            Închide
+          </NMButton>
+        </DialogPrimitive.Close>
+      )}
+      {children}
+    </div>
   );
 }
 

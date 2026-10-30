@@ -146,7 +146,7 @@ export const PLATFORMA: ShotDef[] = [
       nota: "#pt-note",
       "impusa-legal": 'role=checkbox',
       confirma: 'role=button[name=/^Publică v/]',
-      anuleaza: 'role=button[name="Anulează"]',
+      inchide: 'role=dialog >> [data-slot="nm-dialog-footer"] >> role=button[name="Închide"]',
     },
   },
   {

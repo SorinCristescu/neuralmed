@@ -12,7 +12,7 @@ import {
   NMDialogTitle,
 } from "@/components/nm/dialog";
 
-// "Are you sure?" on the NM dialog: a title, what will happen, Renunță and
+// "Are you sure?" on the NM dialog: a title, what will happen, Închide and
 // the action. Stays open while `onConfirm` runs (the button says so), then
 // closes. Usable inside another dialog (Radix stacks them).
 export function NMConfirmDialog({
@@ -55,10 +55,7 @@ export function NMConfirmDialog({
             <div className="grid gap-2">{description}</div>
           </NMDialogDescription>
         </NMDialogHeader>
-        <NMDialogFooter>
-          <NMButton type="button" variant="ghost" size="sm" disabled={pending} onClick={() => onOpenChange(false)}>
-            Renunță
-          </NMButton>
+        <NMDialogFooter closeSize="sm" closeDisabled={pending}>
           <NMButton type="button" variant={tone} size="sm" disabled={pending} onClick={() => void confirm()}>
             {pending ? pendingLabel : confirmLabel}
           </NMButton>

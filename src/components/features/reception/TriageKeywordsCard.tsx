@@ -226,9 +226,6 @@ export function TriageKeywordsCard({
             />
           </div>
           <NMDialogFooter>
-            <NMButton variant="ghost" onClick={() => setPendingRemoval(null)}>
-              Renunță
-            </NMButton>
             <NMButton
               variant="danger"
               disabled={saving || confirmText.trim() !== pendingRemoval}

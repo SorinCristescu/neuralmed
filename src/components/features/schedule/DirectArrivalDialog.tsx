@@ -180,7 +180,7 @@ export function DirectArrivalDialog({
                 <HandOverButton patientId={done.patientId} appointmentId={done.appointmentId} />
               </div>
             </section>
-            <NMDialogFooter>
+            <NMDialogFooter close={false}>
               <NMDialogClose asChild>
                 <NMButton type="button" variant="ghost">
                   Gata
@@ -297,12 +297,7 @@ export function DirectArrivalDialog({
                 </div>
               )}
 
-              <NMDialogFooter>
-                <NMDialogClose asChild>
-                  <NMButton type="button" variant="ghost">
-                    Renunță
-                  </NMButton>
-                </NMDialogClose>
+              <NMDialogFooter closeDisabled={saving}>
                 <NMButton type="submit" disabled={saving || Boolean(confirm && patient.kind === "new") || Boolean(busy)}>
                   {saving ? "Se programează…" : "Programează acum"}
                 </NMButton>

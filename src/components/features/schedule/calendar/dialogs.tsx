@@ -12,25 +12,24 @@ import {
   UserRound,
 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { NMButton } from "@/components/nm/button";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+  NMDialog,
+  NMDialogContent,
+  NMDialogDescription,
+  NMDialogFooter,
+  NMDialogHeader,
+  NMDialogTitle,
+  NMDialogTrigger,
+} from "@/components/nm/dialog";
+import { NMInput, NMLabel } from "@/components/nm/input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  NMSelect,
+  NMSelectContent,
+  NMSelectItem,
+  NMSelectTrigger,
+  NMSelectValue,
+} from "@/components/nm/select";
 import {
   bookAppointment,
   cancelAppointment,
@@ -191,20 +190,20 @@ export function QuickBookDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger asChild>{children}</DialogTrigger>
+    <NMDialog open={open} onOpenChange={onOpenChange}>
+      <NMDialogTrigger asChild>{children}</NMDialogTrigger>
 
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Programare nouă</DialogTitle>
-          <DialogDescription>
+      <NMDialogContent>
+        <NMDialogHeader>
+          <NMDialogTitle>Programare nouă</NMDialogTitle>
+          <NMDialogDescription>
             Căutați pacientul în cabinet; dacă nu există, adăugați-l ca pacient nou.
-          </DialogDescription>
-        </DialogHeader>
+          </NMDialogDescription>
+        </NMDialogHeader>
 
         <form onSubmit={submit} className="grid gap-4">
           <div className="grid gap-1.5">
-            <span className="text-sm font-medium">Pacient</span>
+            <span>Pacient</span>
             <PatientPicker
               value={patient}
               onChange={(next) => {
@@ -234,39 +233,39 @@ export function QuickBookDialog({
           )}
 
           <div className="grid gap-1.5">
-            <label className="text-sm font-medium" id="qb-visit-type-label">
+            <NMLabel id="qb-visit-type-label">
               Tip de vizită
-            </label>
-            <Select value={visitTypeId} onValueChange={setVisitTypeId}>
-              <SelectTrigger aria-labelledby="qb-visit-type-label">
-                <SelectValue placeholder="Alegeți tipul de vizită" />
-              </SelectTrigger>
-              <SelectContent>
+            </NMLabel>
+            <NMSelect value={visitTypeId} onValueChange={setVisitTypeId}>
+              <NMSelectTrigger aria-labelledby="qb-visit-type-label">
+                <NMSelectValue placeholder="Alegeți tipul de vizită" />
+              </NMSelectTrigger>
+              <NMSelectContent>
                 {visitTypes.map((v) => (
-                  <SelectItem key={v.id} value={v.id}>
+                  <NMSelectItem key={v.id} value={v.id}>
                     {v.name} · {v.durationMin} min
-                  </SelectItem>
+                  </NMSelectItem>
                 ))}
-              </SelectContent>
-            </Select>
+              </NMSelectContent>
+            </NMSelect>
           </div>
 
           <div className="grid gap-1.5">
-            <label className="text-sm font-medium" id="qb-physician-label">
+            <NMLabel id="qb-physician-label">
               Medic
-            </label>
-            <Select value={effectivePhysicianId} onValueChange={setPhysicianId}>
-              <SelectTrigger aria-labelledby="qb-physician-label">
-                <SelectValue placeholder="Alegeți medicul" />
-              </SelectTrigger>
-              <SelectContent>
+            </NMLabel>
+            <NMSelect value={effectivePhysicianId} onValueChange={setPhysicianId}>
+              <NMSelectTrigger aria-labelledby="qb-physician-label">
+                <NMSelectValue placeholder="Alegeți medicul" />
+              </NMSelectTrigger>
+              <NMSelectContent>
                 {eligible.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
+                  <NMSelectItem key={p.id} value={p.id}>
                     {p.name}
-                  </SelectItem>
+                  </NMSelectItem>
                 ))}
-              </SelectContent>
-            </Select>
+              </NMSelectContent>
+            </NMSelect>
             {visitType && eligible.length === 0 && (
               <p className="text-xs text-warning">
                 Niciun medic cu specialitatea „{visitType.specialty}”.
@@ -276,10 +275,10 @@ export function QuickBookDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-1.5">
-              <label htmlFor="qb-date" className="text-sm font-medium">
+              <NMLabel htmlFor="qb-date">
                 Data
-              </label>
-              <Input
+              </NMLabel>
+              <NMInput
                 id="qb-date"
                 type="date"
                 value={date}
@@ -287,10 +286,10 @@ export function QuickBookDialog({
               />
             </div>
             <div className="grid gap-1.5">
-              <label htmlFor="qb-time" className="text-sm font-medium">
+              <NMLabel htmlFor="qb-time">
                 Ora
-              </label>
-              <Input
+              </NMLabel>
+              <NMInput
                 id="qb-time"
                 type="time"
                 step={900}
@@ -302,9 +301,9 @@ export function QuickBookDialog({
 
           <div className="flex items-start justify-between gap-3">
             <div className="grid gap-0.5">
-              <label htmlFor="qb-send-forms" className="text-sm font-medium">
+              <NMLabel htmlFor="qb-send-forms">
                 Trimite formularele
-              </label>
+              </NMLabel>
               <p className="text-xs text-muted-foreground">
                 Pacientul primește linkul pe email. Oprit, le completează la cabinet.
               </p>
@@ -312,19 +311,14 @@ export function QuickBookDialog({
             <Switch id="qb-send-forms" checked={sendForms} onCheckedChange={setSendForms} />
           </div>
 
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="outline">
-                Renunță
-              </Button>
-            </DialogClose>
-            <Button type="submit" disabled={saving || Boolean(confirm && patient.kind === "new")}>
+          <NMDialogFooter>
+            <NMButton type="submit" disabled={saving || Boolean(confirm && patient.kind === "new")}>
               {saving ? "Se salvează…" : "Programează"}
-            </Button>
-          </DialogFooter>
+            </NMButton>
+          </NMDialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      </NMDialogContent>
+    </NMDialog>
   );
 }
 
@@ -387,21 +381,21 @@ function RescheduleDialog({
   );
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="sm:max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Mută programarea</DialogTitle>
-          <DialogDescription>{appointment.patientName}</DialogDescription>
-        </DialogHeader>
+    <NMDialog open={open} onOpenChange={setOpen}>
+      <NMDialogTrigger asChild>{children}</NMDialogTrigger>
+      <NMDialogContent>
+        <NMDialogHeader>
+          <NMDialogTitle>Mută programarea</NMDialogTitle>
+          <NMDialogDescription>{appointment.patientName}</NMDialogDescription>
+        </NMDialogHeader>
 
         <form onSubmit={submit} className="grid gap-4">
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-1.5">
-              <label htmlFor="rs-date" className="text-sm font-medium">
+              <NMLabel htmlFor="rs-date">
                 Data
-              </label>
-              <Input
+              </NMLabel>
+              <NMInput
                 id="rs-date"
                 type="date"
                 value={date}
@@ -409,10 +403,10 @@ function RescheduleDialog({
               />
             </div>
             <div className="grid gap-1.5">
-              <label htmlFor="rs-time" className="text-sm font-medium">
+              <NMLabel htmlFor="rs-time">
                 Ora
-              </label>
-              <Input
+              </NMLabel>
+              <NMInput
                 id="rs-time"
                 type="time"
                 step={900}
@@ -424,37 +418,32 @@ function RescheduleDialog({
 
           {eligible.length > 1 && (
             <div className="grid gap-1.5">
-              <label className="text-sm font-medium" id="rs-physician-label">
+              <NMLabel id="rs-physician-label">
                 Medic
-              </label>
-              <Select value={physicianId} onValueChange={setPhysicianId}>
-                <SelectTrigger aria-labelledby="rs-physician-label">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
+              </NMLabel>
+              <NMSelect value={physicianId} onValueChange={setPhysicianId}>
+                <NMSelectTrigger aria-labelledby="rs-physician-label">
+                  <NMSelectValue />
+                </NMSelectTrigger>
+                <NMSelectContent>
                   {eligible.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
+                    <NMSelectItem key={p.id} value={p.id}>
                       {p.name}
-                    </SelectItem>
+                    </NMSelectItem>
                   ))}
-                </SelectContent>
-              </Select>
+                </NMSelectContent>
+              </NMSelect>
             </div>
           )}
 
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="outline">
-                Renunță
-              </Button>
-            </DialogClose>
-            <Button type="submit" disabled={saving}>
+          <NMDialogFooter>
+            <NMButton type="submit" disabled={saving}>
               {saving ? "Se salvează…" : "Mută"}
-            </Button>
-          </DialogFooter>
+            </NMButton>
+          </NMDialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      </NMDialogContent>
+    </NMDialog>
   );
 }
 
@@ -538,14 +527,14 @@ export function AppointmentDetailsDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger asChild>{children}</DialogTrigger>
+    <NMDialog open={open} onOpenChange={onOpenChange}>
+      <NMDialogTrigger asChild>{children}</NMDialogTrigger>
 
       {/* data-doc: anchors for the Documentație screenshots (scripts/docs). */}
-      <DialogContent className="sm:max-w-xl" data-doc="dialog-programare">
-        <DialogHeader>
-          <DialogTitle>{appointment.patientName}</DialogTitle>
-          <DialogDescription className="flex items-center gap-2">
+      <NMDialogContent className="sm:w-full sm:max-w-xl" data-doc="dialog-programare">
+        <NMDialogHeader>
+          <NMDialogTitle>{appointment.patientName}</NMDialogTitle>
+          <NMDialogDescription className="flex items-center gap-2">
             <span className="font-mono text-[11px] uppercase tracking-[0.04em]">
               {STATUS_LABEL_RO[appointment.status]}
             </span>
@@ -554,8 +543,8 @@ export function AppointmentDetailsDialog({
               <ChannelIcon channel={appointment.channel} className="size-3.5" />
               {CHANNEL_LABEL_RO[appointment.channel]}
             </span>
-          </DialogDescription>
-        </DialogHeader>
+          </NMDialogDescription>
+        </NMDialogHeader>
 
         {alert && (
           <div
@@ -577,7 +566,7 @@ export function AppointmentDetailsDialog({
           <div className="flex items-start gap-2">
             <Phone className="mt-1 size-4 shrink-0" />
             <div>
-              <p className="text-sm font-medium">Telefon pacient</p>
+              <p>Telefon pacient</p>
               {appointment.patientPhone ? (
                 <a
                   data-doc="telefon-pacient"
@@ -595,7 +584,7 @@ export function AppointmentDetailsDialog({
           <div className="flex items-start gap-2">
             <UserRound className="mt-1 size-4 shrink-0" />
             <div>
-              <p className="text-sm font-medium">Medic</p>
+              <p>Medic</p>
               <p className="text-sm text-muted-foreground">
                 {appointment.physician.name}
               </p>
@@ -605,7 +594,7 @@ export function AppointmentDetailsDialog({
           <div className="flex items-start gap-2">
             <Stethoscope className="mt-1 size-4 shrink-0" />
             <div>
-              <p className="text-sm font-medium">Tip de vizită</p>
+              <p>Tip de vizită</p>
               <p className="text-sm text-muted-foreground">
                 {appointment.visitTypeName}
               </p>
@@ -615,7 +604,7 @@ export function AppointmentDetailsDialog({
           <div className="flex items-start gap-2">
             <CalendarDays className="mt-1 size-4 shrink-0" />
             <div>
-              <p className="text-sm font-medium">Data</p>
+              <p>Data</p>
               <p className="text-sm capitalize text-muted-foreground" data-doc="data-programare">
                 {format(start, "EEEE, d MMMM yyyy", { locale: ro })}
               </p>
@@ -625,7 +614,7 @@ export function AppointmentDetailsDialog({
           <div className="flex items-start gap-2">
             <Clock className="mt-1 size-4 shrink-0" />
             <div>
-              <p className="text-sm font-medium">Interval</p>
+              <p>Interval</p>
               <p className="font-mono text-sm text-muted-foreground" data-doc="interval-programare">
                 {format(start, "HH:mm")} – {format(end, "HH:mm")}
               </p>
@@ -635,7 +624,7 @@ export function AppointmentDetailsDialog({
           <div className="flex items-start gap-2">
             <Phone className="mt-1 size-4 shrink-0" />
             <div>
-              <p className="text-sm font-medium">Canal</p>
+              <p>Canal</p>
               <p className="text-sm text-muted-foreground">
                 {CHANNEL_LABEL_RO[appointment.channel]}
               </p>
@@ -649,7 +638,7 @@ export function AppointmentDetailsDialog({
             <div className="flex items-start gap-2">
               <QrCode className="mt-1 size-4 shrink-0" />
               <div className="grid gap-1.5">
-                <p className="text-sm font-medium">Formulare</p>
+                <p>Formulare</p>
                 <AppointmentFormsSection appointmentId={appointment.id} />
               </div>
             </div>
@@ -657,11 +646,12 @@ export function AppointmentDetailsDialog({
         </div>
 
         {!finished && (
-          <DialogFooter className="gap-2">
+          <NMDialogFooter close={false}>
             {/* Left-aligned, apart from the cancel / move pair: confirming is
-                the reception's everyday action, the other two are changes. */}
+                the reception's everyday action, the other two are changes.
+                No „Închide” here: the X closes, the row stays actions. */}
             {appointment.status === "booked" && (
-              <Button
+              <NMButton
                 type="button"
                 className="sm:mr-auto"
                 data-doc="buton-confirma"
@@ -670,12 +660,12 @@ export function AppointmentDetailsDialog({
                 title="Pacientul a confirmat sau este la recepție"
               >
                 {confirming ? "Se confirmă…" : "Confirmă"}
-              </Button>
+              </NMButton>
             )}
-            <Button
+            <NMButton
               type="button"
-              variant="outline"
-              className="text-destructive"
+              variant="ghost"
+              className="text-destructive hover:text-white"
               data-doc="buton-anuleaza"
               disabled={cancelling}
               onClick={cancel}
@@ -685,18 +675,18 @@ export function AppointmentDetailsDialog({
                 : confirmCancel
                   ? "Sigur anulați?"
                   : "Anulează programarea"}
-            </Button>
+            </NMButton>
             <RescheduleDialog
               appointment={appointment}
               onDone={() => onOpenChange(false)}
             >
-              <Button type="button" data-doc="buton-muta">
+              <NMButton type="button" data-doc="buton-muta">
                 Mută
-              </Button>
+              </NMButton>
             </RescheduleDialog>
-          </DialogFooter>
+          </NMDialogFooter>
         )}
-      </DialogContent>
-    </Dialog>
+      </NMDialogContent>
+    </NMDialog>
   );
 }

@@ -234,10 +234,7 @@ function NewConnectionDialog({
             field("url", "Adresa webhook-ului", { type: "password", placeholder: "https://hooks.slack.com/services/…" })
           )}
         </div>
-        <NMDialogFooter>
-          <NMButton type="button" variant="ghost" size="sm" disabled={pending} onClick={() => onOpenChange(false)}>
-            Renunță
-          </NMButton>
+        <NMDialogFooter closeSize="sm" closeDisabled={pending}>
           <NMButton type="button" size="sm" disabled={pending || !name.trim()} onClick={() => void save()}>
             {pending ? "Se salvează…" : "Salvează"}
           </NMButton>
@@ -275,10 +272,7 @@ function RenameDialog({ row, onClose, onRenamed }: { row: Row; onClose: () => vo
           <NMLabel htmlFor="cred-rename">Nume</NMLabel>
           <NMInput id="cred-rename" value={name} onChange={(e) => setName(e.target.value)} />
         </div>
-        <NMDialogFooter>
-          <NMButton type="button" variant="ghost" size="sm" disabled={pending} onClick={onClose}>
-            Renunță
-          </NMButton>
+        <NMDialogFooter closeSize="sm" closeDisabled={pending}>
           <NMButton type="button" size="sm" disabled={pending || !name.trim()} onClick={() => void save()}>
             {pending ? "Se salvează…" : "Salvează"}
           </NMButton>

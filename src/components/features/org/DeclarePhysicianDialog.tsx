@@ -100,15 +100,7 @@ export function DeclarePhysicianDialog({
             </NMSelectContent>
           </NMSelect>
         </div>
-        <NMDialogFooter>
-          <NMButton
-            variant="ghost"
-            size="sm"
-            disabled={pending}
-            onClick={() => handleOpenChange(false)}
-          >
-            Anulează
-          </NMButton>
+        <NMDialogFooter closeSize="sm" closeDisabled={pending}>
           <NMButton size="sm" disabled={pending || !specialty} onClick={handleAccept}>
             Accept
           </NMButton>
