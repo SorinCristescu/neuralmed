@@ -3,6 +3,7 @@ import { Webhook } from "svix";
 
 import { sendViaResend } from "@/features/notifications/server/email";
 import { clerkEmail } from "@/lib/email/clerk";
+import { normalizeSpecialty } from "@/features/onboarding/specialties";
 import {
   removeMember,
   upsertMember,
@@ -100,7 +101,8 @@ export async function POST(req: Request) {
         }
         const specialtyValue = user.publicMetadata?.specialty;
         if (typeof specialtyValue === "string" && specialtyValue) {
-          specialty = specialtyValue;
+          // An invitation sent before #168 may carry an old slug.
+          specialty = normalizeSpecialty(specialtyValue) ?? specialtyValue;
         }
       } catch {
         // Metadata lookup is best-effort; the wizard's operational step can

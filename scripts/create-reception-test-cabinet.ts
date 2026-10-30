@@ -18,12 +18,12 @@ import { memberAvailability, members, practices, visitTypes } from "@/lib/db/tie
 
 const DOCTORS = [
   { key: "test_reception_dr_ionescu", name: "Dr. Ana Ionescu", specialty: "cardiologie" },
-  { key: "test_reception_dr_marin", name: "Dr. Mihai Marin", specialty: "medicină de familie" },
+  { key: "test_reception_dr_marin", name: "Dr. Mihai Marin", specialty: "medicina_familie" },
 ];
 const VISIT_TYPES = [
   { name: "Consultație cardiologie", specialty: "cardiologie", durationMin: 30 },
   { name: "Control cardiologie", specialty: "cardiologie", durationMin: 20 },
-  { name: "Consultație medicină de familie", specialty: "medicină de familie", durationMin: 20 },
+  { name: "Consultație medicină de familie", specialty: "medicina_familie", durationMin: 20 },
 ];
 
 async function main() {
