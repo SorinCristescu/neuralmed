@@ -2154,15 +2154,9 @@ export const SHOTS: Record<string, Shot> = {
         "w": 98,
         "h": 34
       },
-      "limba": {
-        "x": 240,
-        "y": 244,
-        "w": 97,
-        "h": 34
-      },
       "sfaturi": {
         "x": 240,
-        "y": 319,
+        "y": 245,
         "w": 60,
         "h": 34
       }

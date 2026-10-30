@@ -7,11 +7,7 @@ import { useClerk } from "@clerk/nextjs";
 import { LogOut } from "lucide-react";
 
 import { readClerkError } from "@/components/features/org/create-cabinet-form";
-import {
-  LanguageToggle,
-  ThemeToggle,
-  TooltipToggle,
-} from "@/components/features/user/preferences";
+import { ThemeToggle, TooltipToggle } from "@/components/features/user/preferences";
 import { NMButton } from "@/components/nm/button";
 import { NMField, NMInput, NMLabel } from "@/components/nm/input";
 import {
@@ -185,17 +181,13 @@ export function PersonalDetailsSection() {
   );
 }
 
-// Theme, language and contextual hints.
+// Theme and contextual hints. The app is Romanian only (#167).
 export function PreferencesSection() {
   return (
     <section className="grid max-w-xl gap-4 border-t border-border-muted pt-6">
       <div className="grid gap-2">
         <NMLabel>Temă</NMLabel>
         <ThemeToggle />
-      </div>
-      <div className="grid gap-2">
-        <NMLabel>Limbă</NMLabel>
-        <LanguageToggle />
       </div>
       <div className="grid gap-2">
         <NMLabel>Sfaturi contextuale</NMLabel>
