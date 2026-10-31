@@ -1,7 +1,8 @@
 import "server-only";
 
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 
+import { pickRolloutTarget } from "@/features/forms/fork-lifecycle";
 import { deriveLockedKeys } from "@/features/forms/fork-rules";
 import { parseFormSchema } from "@/features/forms/schema";
 import { resolveStarter } from "@/features/platform/server/formTemplates";
@@ -25,7 +26,9 @@ import {
 //                                     → the new version, published;
 //   * a copy the cabinet changed (published its own version, or is editing a
 //     draft)                          → left alone; the builder already offers
-//     the platform update (UpstreamUpdates), the cabinet decides.
+//     the platform update (UpstreamUpdates), the cabinet decides;
+//   * only archived copies            → left alone: the cabinet's archive
+//     wins (7.6). «Restaurează» in Formulare brings it back.
 //
 // Idempotent and safe to re-run: the same advisory lock as a manual install
 // (starter.ts) serialises it per cabinet and key.
@@ -54,24 +57,22 @@ export async function rolloutTemplate(
   for (const { id: practiceId } of targets) {
     const outcome = await db1.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`starter:${practiceId}:${key}`}))`);
-      const [fork] = await tx
+      // Every copy, archived ones included: an archived copy means the
+      // cabinet retired the form, and the rollout must not bring it back.
+      const forks = await tx
         .select({
           id: formTemplates.id,
+          status: formTemplates.status,
           currentVersion: formTemplates.currentVersion,
           sourceVersion: formTemplates.sourceVersion,
           managed: formTemplates.managedByPlatform,
         })
         .from(formTemplates)
-        .where(
-          and(
-            eq(formTemplates.practiceId, practiceId),
-            eq(formTemplates.sourceStarterKey, key),
-            ne(formTemplates.status, "archived"),
-          ),
-        )
-        .limit(1);
+        .where(and(eq(formTemplates.practiceId, practiceId), eq(formTemplates.sourceStarterKey, key)));
+      const target = pickRolloutTarget(forks);
+      if (target.kind === "retired") return "kept" as const;
 
-      if (!fork) {
+      if (target.kind === "create") {
         const [template] = await tx
           .insert(formTemplates)
           .values({
@@ -102,6 +103,7 @@ export async function rolloutTemplate(
         return "created" as const;
       }
 
+      const fork = target.fork;
       if (!fork.managed || (fork.sourceVersion ?? 0) >= starter.version) return "kept" as const;
 
       // A draft row past the published version means the cabinet is editing:
