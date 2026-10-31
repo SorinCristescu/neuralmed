@@ -29,7 +29,7 @@ export const FORMULARE: ShotDef[] = [
     note: "Lista Formulare a cabinetului demo: câteva formulare active pe tipuri și cel puțin unul arhivat (secțiunea Arhivate închisă).",
     targets: {
       "buton-formular-nou": 'role=button[name="Formular nou"]',
-      "buton-arhiveaza": "role=button[name=/^Arhivează /]",
+      "buton-actiuni": "role=button[name=/^Acțiuni pentru /]",
       arhivate: "data-doc:formulare-arhivate",
     },
   },
@@ -138,7 +138,8 @@ export const FORMULARE: ShotDef[] = [
     persona: "medic",
     route: "/forms",
     setup: async (page) => {
-      await page.getByRole("button", { name: /^Arhivează / }).first().click();
+      await page.getByRole("button", { name: /^Acțiuni pentru / }).first().click();
+      await page.getByRole("menuitem", { name: "Arhivează…" }).click();
       await page.getByRole("dialog").waitFor();
     },
     clipTo: "role=dialog",

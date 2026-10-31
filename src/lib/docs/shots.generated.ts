@@ -1064,23 +1064,23 @@ export const SHOTS: Record<string, Shot> = {
   },
   "formulare/arhivare": {
     "width": 560,
-    "height": 258,
+    "height": 384,
     "targets": {
       "dialog": {
         "x": 24,
         "y": 24,
         "w": 512,
-        "h": 210
+        "h": 336
       },
       "buton-arhiveaza": {
         "x": 388,
-        "y": 163,
+        "y": 289,
         "w": 123,
         "h": 46
       },
       "buton-inchide": {
         "x": 49,
-        "y": 163,
+        "y": 289,
         "w": 105,
         "h": 46
       }
@@ -1214,15 +1214,15 @@ export const SHOTS: Record<string, Shot> = {
         "w": 150,
         "h": 34
       },
-      "buton-arhiveaza": {
-        "x": 896,
-        "y": 188,
-        "w": 103,
-        "h": 34
+      "buton-actiuni": {
+        "x": 963,
+        "y": 187,
+        "w": 36,
+        "h": 36
       },
       "arhivate": {
         "x": 240,
-        "y": 829,
+        "y": 641,
         "w": 768,
         "h": 16
       }
