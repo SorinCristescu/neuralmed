@@ -438,6 +438,34 @@ export const SHOTS: Record<string, Shot> = {
       "dark"
     ]
   },
+  "configurare-cabinet/preturi": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "comutator": {
+        "x": 265,
+        "y": 171,
+        "w": 36,
+        "h": 20
+      },
+      "tip-nou": {
+        "x": 922,
+        "y": 337,
+        "w": 189,
+        "h": 34
+      },
+      "modifica": {
+        "x": 1016,
+        "y": 477,
+        "w": 95,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
   "configurare-cabinet/receptie": {
     "width": 1440,
     "height": 1080,
@@ -471,40 +499,6 @@ export const SHOTS: Record<string, Shot> = {
         "y": 1358,
         "w": 95,
         "h": 34
-      }
-    },
-    "themes": [
-      "light",
-      "dark"
-    ]
-  },
-  "configurare-cabinet/receptie-preturi": {
-    "width": 612,
-    "height": 345,
-    "targets": {
-      "sectiune": {
-        "x": 24,
-        "y": 25,
-        "w": 564,
-        "h": 297
-      },
-      "serviciu": {
-        "x": 49,
-        "y": 210,
-        "w": 298,
-        "h": 46
-      },
-      "adauga": {
-        "x": 483,
-        "y": 222,
-        "w": 80,
-        "h": 34
-      },
-      "comutator": {
-        "x": 49,
-        "y": 150,
-        "w": 36,
-        "h": 20
       }
     },
     "themes": [
@@ -571,6 +565,40 @@ export const SHOTS: Record<string, Shot> = {
         "y": 182,
         "w": 134,
         "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "configurare-cabinet/tip-de-vizita": {
+    "width": 560,
+    "height": 746,
+    "targets": {
+      "dialog": {
+        "x": 24,
+        "y": 24,
+        "w": 512,
+        "h": 698
+      },
+      "pret": {
+        "x": 365,
+        "y": 273,
+        "w": 146,
+        "h": 46
+      },
+      "online": {
+        "x": 49,
+        "y": 511,
+        "w": 36,
+        "h": 20
+      },
+      "activ": {
+        "x": 49,
+        "y": 567,
+        "w": 36,
+        "h": 20
       }
     },
     "themes": [
