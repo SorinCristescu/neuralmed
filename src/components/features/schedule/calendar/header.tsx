@@ -244,7 +244,9 @@ export function CalendarHeader({
         <div className="flex w-full gap-2 sm:w-auto">
           <DirectArrivalButton />
           <QuickBookDialog>
-            <Button className="flex-1 sm:flex-none">
+            {/* bg-clip-border: the fill reaches under the transparent border, so it
+                looks as tall as the outlined «Pacient sosit» beside it. */}
+            <Button className="flex-1 bg-clip-border sm:flex-none">
               <Plus />
               Programare nouă
             </Button>
