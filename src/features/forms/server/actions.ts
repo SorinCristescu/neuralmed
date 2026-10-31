@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { validateFork } from "@/features/forms/fork-rules";
 import { canManageKind, FORM_KINDS, type FormKind } from "@/features/forms/guard";
-import { archiveTemplateForContext } from "@/features/forms/server/archive";
+import { archiveTemplateForContext, restoreTemplateForContext } from "@/features/forms/server/archive";
 import { createFromStarterForContext } from "@/features/forms/server/starter";
 import {
   draftShapeSchema,
@@ -418,6 +418,27 @@ export async function archiveTemplate(params: z.infer<typeof templateIdSchema>) 
   const result = await archiveTemplateForContext(ctx, parsed.data);
   if (!result.ok) return fail(result.error.code, result.error.message);
   return { ok: true as const, data: { alreadyArchived: result.alreadyArchived } };
+}
+
+// forms.restoreTemplate({ templateId }) — «Restaurează» on an archived row
+// (7.6). Core and its rules in archive.ts.
+export async function restoreTemplate(params: z.infer<typeof templateIdSchema>) {
+  const parsed = templateIdSchema.safeParse(params);
+  if (!parsed.success) return fail("VALIDATION", "Parametri invalizi.");
+
+  const ctx = await getPracticeContext();
+  const result = await restoreTemplateForContext(ctx, parsed.data);
+  if (!result.ok) {
+    return {
+      ok: false as const,
+      error: {
+        code: result.error.code,
+        message: result.error.message,
+        existingTemplateId: result.error.existingTemplateId,
+      },
+    };
+  }
+  return { ok: true as const, data: { status: result.status } };
 }
 
 // ---------------------------------------------------------------------------

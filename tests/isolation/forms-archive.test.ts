@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   archiveTemplateForContext,
+  restoreTemplateForContext,
   validateAssignableTemplate,
 } from "@/features/forms/server/archive";
 import type { PracticeContext } from "@/lib/auth/context";
@@ -161,6 +162,65 @@ describe("forms archive guard", () => {
     const result = await archiveTemplateForContext(foreign, {
       templateId: intakeTemplateId,
     });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe("GONE");
+  });
+
+  it("«Restaurează» brings an archived form back active, and a never-published one as a draft", async () => {
+    const result = await restoreTemplateForContext(admin(), { templateId: noteTemplateId });
+    expect(result).toMatchObject({ ok: true, status: "active", alreadyLive: false });
+    const [row] = await db1
+      .select({ status: formTemplates.status })
+      .from(formTemplates)
+      .where(eq(formTemplates.id, noteTemplateId));
+    expect(row.status).toBe("active");
+
+    const again = await restoreTemplateForContext(admin(), { templateId: noteTemplateId });
+    expect(again).toMatchObject({ ok: true, alreadyLive: true });
+
+    const [draft] = await db1
+      .insert(formTemplates)
+      .values({ practiceId, kind: "followup", name: "Follow-up nepublicat", status: "archived", currentVersion: 0 })
+      .returning({ id: formTemplates.id });
+    expect(await restoreTemplateForContext(admin(), { templateId: draft.id })).toMatchObject({
+      ok: true,
+      status: "draft",
+    });
+  });
+
+  it("«Restaurează» opens the cabinet's new copy of the same platform form instead", async () => {
+    const key = `restore_${randomUUID().slice(0, 8)}`;
+    const [old] = await db1
+      .insert(formTemplates)
+      .values({ practiceId, kind: "consent", name: "Consimțământ vechi", status: "archived", currentVersion: 1, sourceStarterKey: key })
+      .returning({ id: formTemplates.id });
+    const [fresh] = await db1
+      .insert(formTemplates)
+      .values({ practiceId, kind: "consent", name: "Consimțământ nou", status: "active", currentVersion: 1, sourceStarterKey: key })
+      .returning({ id: formTemplates.id });
+
+    const result = await restoreTemplateForContext(admin(), { templateId: old.id });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe("CONFLICT");
+      expect(result.error.existingTemplateId).toBe(fresh.id);
+    }
+    const [row] = await db1
+      .select({ status: formTemplates.status })
+      .from(formTemplates)
+      .where(eq(formTemplates.id, old.id));
+    expect(row.status).toBe("archived");
+  });
+
+  it("a foreign practice cannot restore this practice's template", async () => {
+    await archiveTemplateForContext(admin(), { templateId: noteTemplateId });
+    const foreign: PracticeContext = {
+      practiceId: randomUUID(),
+      memberId: randomUUID(),
+      isAdmin: true,
+      clinicalRole: "physician",
+    };
+    const result = await restoreTemplateForContext(foreign, { templateId: noteTemplateId });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe("GONE");
   });
