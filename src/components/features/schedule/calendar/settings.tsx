@@ -88,7 +88,8 @@ export function CalendarSettings() {
         </Button>
       </PopoverTrigger>
 
-      <PopoverContent align="end" className="w-80 max-h-[70vh] overflow-y-auto">
+      {/* 22rem: a working-hours row (switch, day, two hour selects) needs ~306px. */}
+      <PopoverContent align="end" className="max-h-[70vh] w-[22rem] max-w-[calc(100vw-1rem)] overflow-y-auto">
         <TooltipProvider delayDuration={100}>
         <div className="grid gap-5">
           <div className="grid gap-2">
