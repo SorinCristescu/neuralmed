@@ -107,7 +107,7 @@ describe("seedDemoCabinet", () => {
     }
   });
 
-  it("has the 53 documented patients (plus any calendar-only agenda patients)", async () => {
+  it("has the 54 documented patients (plus any calendar-only agenda patients)", async () => {
     for (const c of cabinets) {
       const all = await q<{ n: number }>(c, "owner", sql`select count(*)::int as n from tier2.patients`);
       expect(all[0].n).toBe(DEMO_PROFILES.length + AGENDA_TOTAL + SCENARIO_PATIENTS.length);

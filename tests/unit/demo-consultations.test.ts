@@ -92,7 +92,7 @@ describe("recordingsFor", () => {
   // A physician only sees the recordings of their own scribe patients: the
   // doctor persona cannot open the owner's patients.
   it("gives each persona only its own recordings", () => {
-    expect(recordingsFor("owner").map((r) => r.slug)).toEqual(["05", "06", "07"]);
+    expect(recordingsFor("owner").map((r) => r.slug)).toEqual(["05", "06", "07", "08"]);
     expect(recordingsFor("doctor")).toEqual([]);
     expect(recordingsFor("assistant")).toEqual([]);
   });

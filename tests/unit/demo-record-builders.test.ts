@@ -56,7 +56,7 @@ describe("demo record builders", () => {
 
   it("registers a first-time patient before today, not seen yet", () => {
     const first = bp.patients.filter((p) => p.visits.length === 0);
-    expect(first.map((p) => p.key)).toEqual(["c24"]);
+    expect(first.map((p) => p.key)).toEqual(["c24", "c27"]);
     for (const p of first) {
       const identity = emptyIdentityRows();
       documentedIdentityRows(ctx, p, "patient", { cnp: "1", phone: "+40700000010", email: "x@example.com" }, identity);

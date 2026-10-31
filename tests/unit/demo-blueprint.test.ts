@@ -33,11 +33,11 @@ describe("demo blueprint", () => {
     }
   });
 
-  it("has 53 documented patients: 26 cardiology for the owner, 27 family medicine for the doctor", () => {
+  it("has 54 documented patients: 27 cardiology for the owner, 27 family medicine for the doctor", () => {
     const b = buildBlueprint(WEDNESDAY_MORNING);
-    expect(b.patients).toHaveLength(53);
+    expect(b.patients).toHaveLength(54);
     expect(b.agenda).toHaveLength(0);
-    expect(b.patients.filter((p) => p.physician === "owner")).toHaveLength(26);
+    expect(b.patients.filter((p) => p.physician === "owner")).toHaveLength(27);
     expect(b.patients.filter((p) => p.physician === "doctor")).toHaveLength(27);
     // A complete Fișă for everyone: treatments, labs, documents, history.
     for (const p of b.patients) {
@@ -50,7 +50,7 @@ describe("demo blueprint", () => {
     // Every patient is in the calendar, nobody more than 3 times in the window.
     const inWindow = b.appointments.filter((a) => a.at.day >= b.previousWorkday);
     const keys = new Set(b.appointments.flatMap((a) => (a.patient.kind === "profile" ? [a.patient.key] : [])));
-    expect(keys.size).toBe(53);
+    expect(keys.size).toBe(54);
     const perPatient = new Map<string, number>();
     for (const a of inWindow) {
       const k = refKey(a.patient);

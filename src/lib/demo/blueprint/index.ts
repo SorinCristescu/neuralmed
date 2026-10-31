@@ -62,7 +62,7 @@ export const DEMO_PROFILES: AuthoredProfile[] = [
   ...CARDIOLOGY_PROFILES_3,
   ...FAMILY_PROFILES_2,
   ...FAMILY_PROFILES_3,
-  // The AI-scribe cardiology patients (index 50…52).
+  // The AI-scribe cardiology patients (index 50…53).
   ...CARDIOLOGY_PROFILES_4,
 ];
 
@@ -91,6 +91,7 @@ export const SCRIBE_CASES = [
   { patientKey: "c24", fullName: "Mihai Ionescu", physician: "owner", visitType: "cardio_consult", script: "scripts/demo/consultations/05-cardiologie-angina.md", title: "Cardiologie: prima consultație, angină pectorală de efort" },
   { patientKey: "c25", fullName: "Viorica Popa", physician: "owner", visitType: "cardio_control", script: "scripts/demo/consultations/06-cardiologie-fa.md", title: "Cardiologie: fibrilație atrială, pregătire pentru cardioversie" },
   { patientKey: "c26", fullName: "Constantin Dumitru", physician: "owner", visitType: "cardio_control", script: "scripts/demo/consultations/07-cardiologie-ic.md", title: "Cardiologie: insuficiență cardiacă decompensată, internare" },
+  { patientKey: "c27", fullName: "Magdalena Stoica", physician: "owner", visitType: "cardio_consult", script: "scripts/demo/consultations/08-cardiologie-fa-noua.md", title: "Cardiologie: fibrilație atrială nou descoperită, începerea anticoagulării" },
 ] as const satisfies readonly {
   patientKey: string;
   fullName: string;

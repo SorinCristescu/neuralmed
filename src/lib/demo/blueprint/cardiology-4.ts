@@ -1,8 +1,8 @@
 import type { AuthoredProfile } from "@/lib/demo/blueprint/types";
 
-// The three AI-scribe cardiology patients c24–c26 (docs/plans/
+// The AI-scribe cardiology patients c24–c27 (docs/plans/
 // scrib-audio-cardiologie.md), Dr. Ana Pop. Each has an appointment TODAY
-// whose recorded consultation is scripts/demo/consultations/05–07. The chart
+// whose recorded consultation is scripts/demo/consultations/05–08. The chart
 // holds what the cabinet knew BEFORE the visit; what the patient says for the
 // first time (a new allergy, a stopped drug, an herbal tea) is left out so
 // the scribe has something to find. Appended after c01–c23 / f01–f27 so the
@@ -314,6 +314,72 @@ export const CARDIOLOGY_PROFILES_4: AuthoredProfile[] = [
     issued: [
       { name: "Scrisoare medicală de externare — infarct miocardic anterior, angioplastie DA 15.03.2022.pdf", at: "2022-03-15T12:00", kind: "external_letter" },
       { name: "Ecocardiografie transtoracică 09.06.2026.pdf", at: "2026-06-09T10:50", visit: 1, kind: "imaging" },
+    ],
+  },
+
+  // ---------------------------------------------------------------------------
+  // c27 · SCRIBE (08-cardiologie-fa-noua.md). 71-year-old retired accountant,
+  // sent by her family doctor for three weeks of irregular palpitations: new
+  // AF of uncertain onset, apixaban started today. First cardiology visit, so
+  // only the referral, her drugs and last week's labs. The conversation adds
+  // the rest (self-started aspirin, near-daily NSAIDs, penicillin allergy,
+  // family history, sleep apnoea, a fall on the stairs).
+  {
+    key: "c27",
+    physician: "owner",
+    firstName: "Magdalena",
+    familyName: "Stoica",
+    sex: "F",
+    dob: "1955-06-11",
+    cnas: "insured",
+    idDoc: "CJ 318406",
+    address: "Str. Observatorului nr. 52, bl. OS7, ap. 9",
+    city: "Cluj-Napoca",
+    county: "Cluj",
+    postcode: "400363",
+    familyDoctor: "Dr. Mihaela Georgescu",
+    internalCode: "CAP-02427",
+    riskFactors: ["hta", "diabet", "dislipidemie"],
+    insurance: { house: "CJ", category: "pensionar", validFrom: "2026-01-01", validTo: "2026-12-31" },
+    allergies: [],
+    history: [
+      { category: "personal_pathological", description: "Hipertensiune arterială esențială de aproximativ 15 ani, tratată de medicul de familie", icd10: "I10", onset: "2011-01-01", itemCode: "cond.htn" },
+      { category: "personal_pathological", description: "Diabet zaharat tip 2 din 2018, sub metformin", icd10: "E11.9", onset: "2018-01-01", itemCode: "cond.dm2" },
+      { category: "personal_pathological", description: "Dislipidemie, sub statină", icd10: "E78.5", onset: "2018-01-01", itemCode: "cond.dislipidemie" },
+      { category: "personal_pathological", description: "Gonartroză bilaterală", icd10: "M17.9", onset: "2020-01-01", itemCode: "cond.artroza" },
+      { category: "surgical", description: "Colecistectomie (2010)", icd10: null, onset: "2010-01-01" },
+    ],
+    meds: [
+      { name: "Amlodipină 10 mg", dci: "Amlodipinum", dose: "10 mg", freq: "1 comprimat dimineața", from: "2016-01-01", external: true },
+      { name: "Prestarium 5 mg", dci: "Perindoprilum", dose: "5 mg", freq: "1 comprimat dimineața", from: "2011-01-01", external: true },
+      { name: "Metformin 1000 mg", dci: "Metforminum", dose: "1000 mg", freq: "1 comprimat la 12 ore, dimineața și seara", from: "2026-04-01", external: true },
+      { name: "Rosuvastatină 10 mg", dci: "Rosuvastatinum", dose: "10 mg", freq: "1 comprimat seara", from: "2018-01-01", external: true },
+    ],
+    supplements: [],
+    visits: [],
+    labs: [
+      {
+        collected: "2026-09-29",
+        lab: "Laborator cabinet medicină de familie",
+        doc: "Buletin analize medicină de familie 29.09.2026.pdf",
+        results: [
+          ["Hemoglobină", "12,8", "g/dL", "12,0 - 15,5"],
+          ["Trombocite", "230", "mii/µL", "150 - 400"],
+          ["Creatinină serică", "1,10", "mg/dL", "0,50 - 1,10"],
+          ["eGFR (CKD-EPI)", "51", "mL/min/1,73m²", "> 60"],
+          ["Potasiu seric", "4,5", "mmol/L", "3,5 - 5,1"],
+          ["Sodiu seric", "139", "mmol/L", "136 - 145"],
+          ["TSH", "1,9", "µUI/mL", "0,4 - 4,0"],
+          ["HbA1c", "7,4", "%", "4,0 - 5,6"],
+          ["LDL colesterol", "96", "mg/dL", LIPIDS.ldl],
+          ["TGP (ALT)", "24", "U/L", "< 33"],
+          ["TGO (AST)", "22", "U/L", "< 32"],
+        ],
+      },
+    ],
+    issued: [
+      { name: "Bilet de trimitere cardiologie — Dr. Mihaela Georgescu 29.09.2026.pdf", at: "2026-09-29T12:00", kind: "external_letter" },
+      { name: "EKG medicină de familie 29.09.2026.pdf", at: "2026-09-29T11:30", kind: "external_letter" },
     ],
   },
 ];
