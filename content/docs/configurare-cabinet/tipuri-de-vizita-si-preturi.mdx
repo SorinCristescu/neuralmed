@@ -1,0 +1,71 @@
+---
+title: Tipuri de vizită și prețuri
+description: Modificați serviciile cabinetului după configurare, alegeți ce se programează online și dacă Recepția AI comunică prețurile.
+routes: ["/account"]
+---
+
+Aflați cum adăugați, modificați și dezactivați tipurile de vizită ale cabinetului și unde stabiliți ce află pacienții despre prețuri.
+
+## Pentru cine
+
+<Rol>Administrator</Rol>.
+
+## Unde le găsiți
+
+Mergeți la <Meniu>Organizație › Prețuri</Meniu>. Fila are două secțiuni: comutatorul pentru Recepția AI și lista **Tipuri de vizită**. Fiecare rând arată denumirea, specialitatea, durata, prețul și, dacă e cazul, **Online** sau **Inactiv**.
+
+<Ecran id="configurare-cabinet/preturi" alt="Fila Prețuri din Organizație, cu comutatorul pentru Recepția AI și lista tipurilor de vizită">
+  <Marcaj tinta="comutator" nr={1} eticheta="Recepția AI poate comunica prețurile." />
+  <Sageata tinta="tip-nou" eticheta="Adăugați un tip de vizită" pozitie="jos" />
+  <Marcaj tinta="modifica" nr={2} eticheta="Modificați un tip de vizită." />
+</Ecran>
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți tipul de vizită">
+    Apăsați <Buton secundar>Modifică</Buton> pe rândul lui sau <Buton>Tip de vizită nou</Buton> pentru unul nou.
+  </Pas>
+  <Pas titlu="Completați datele">
+    Completați **Denumire**, **Specialitate**, **Durată (min)** și **Preț (lei)**, de exemplu 250 sau 250,50. Opțional, alegeți **Notă clinică** și **Chestionar pre-consult**, sau **Fără**.
+  </Pas>
+  <Pas titlu="Alegeți cum se folosește">
+    Porniți **Se poate programa online** dacă pacienții îl pot programa singuri din portal. Opriți **Activ** ca să nu mai poată fi ales la programări noi.
+  </Pas>
+  <Pas titlu="Salvați">
+    Apăsați <Buton>Salvează</Buton>.
+  </Pas>
+</Pasi>
+
+<Ecran id="configurare-cabinet/tip-de-vizita" alt="Dialogul Modifică tipul de vizită">
+  <Zona tinta="dialog" />
+  <Marcaj tinta="pret" nr={1} eticheta="Prețul în lei." />
+  <Marcaj tinta="online" nr={2} eticheta="Programarea online din portal." />
+  <Marcaj tinta="activ" nr={3} eticheta="Inactiv: nu se mai alege la programări noi." />
+</Ecran>
+
+## Ștergere sau dezactivare
+
+- Un tip de vizită fără programări se poate șterge: apăsați <Buton secundar>Șterge</Buton> în dialogul lui.
+- Un tip de vizită cu programări nu se poate șterge. Dialogul spune la câte programări e folosit. Opriți **Activ**: programările existente și istoricul rămân neschimbate.
+- Ca să eliberați un formular pe care vreți să-l arhivați, alegeți **Fără** la **Notă clinică** sau **Chestionar pre-consult**.
+
+## Programarea online
+
+Pacienții cabinetului își pot face singuri o programare din [portalul pacientului](/documentatie/comunicare-cu-pacientii/portalul-pacientului), dar numai la tipurile de vizită cu **Se poate programa online** pornit. Implicit, niciun tip de vizită nu se poate programa online. Lăsați oprit pentru vizitele care cer o discuție înainte.
+
+Pacientul alege tipul de vizită, apoi un medic cu specialitatea tipului de vizită, apoi o oră liberă din programul medicului, în următoarele 4 săptămâni. Programarea apare în calendar cu canalul **Portal**, iar pacientul primește emailul de confirmare, ca la orice programare. Doar pacienții care au deja fișă la cabinet se pot programa online.
+
+## Prețurile și Recepția AI
+
+Prețurile tipurilor de vizită sunt singura listă de prețuri a cabinetului.
+
+- Cu **Recepția AI poate comunica prețurile** pornit, Recepția AI spune pacienților prețurile tipurilor de vizită active care au un preț.
+- Cu comutatorul oprit (implicit), întrebările despre prețuri sunt îndrumate către un coleg.
+- Asistentul medicului vede prețurile mereu, indiferent de comutator.
+
+## Vezi și
+
+- [Program și tipuri de vizită](/documentatie/configurare-cabinet/program-si-tipuri-de-vizita)
+- [Recepția AI](/documentatie/configurare-cabinet/receptie-ai)
+- [Portalul pacientului](/documentatie/comunicare-cu-pacientii/portalul-pacientului)

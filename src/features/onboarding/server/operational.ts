@@ -3,8 +3,8 @@
 import { and, eq, gt, ne } from "drizzle-orm";
 import { z } from "zod";
 
-import { validateAssignableTemplate } from "@/features/forms/server/archive";
 import { SPECIALTY_VALUES } from "@/features/onboarding/specialties";
+import { deleteVisitTypeForContext, saveVisitTypeForContext } from "@/features/visit-types/server/settings";
 import { canManage, isPhysician, type ClinicalRole } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
@@ -176,68 +176,26 @@ const visitTypeSchema = z.object({
   intakeTemplateId: z.uuid().nullable().optional(),
 });
 
+// Same rules as Organizație › Prețuri (visit-types/server/settings.ts):
+// template checks, and a used visit type is never deleted.
 export async function upsertVisitType(params: z.infer<typeof visitTypeSchema>) {
   const parsed = visitTypeSchema.safeParse(params);
   if (!parsed.success) {
     return fail("VALIDATION", parsed.error.issues[0]?.message ?? "Date invalide.");
   }
-  const ctx = await requireAdmin();
-  if (!ctx) return fail("FORBIDDEN", "Doar administratorul configurează serviciile.");
-
-  // Assigned templates must be the practice's own, of the right kind, and
-  // not archived (TASK-077 — the flip side of "block archive while
-  // assigned": an archived template can't be re-assigned either).
-  const templateChecks = [
-    parsed.data.noteTemplateId
-      ? { templateId: parsed.data.noteTemplateId, kind: "clinical_note" as const }
-      : null,
-    parsed.data.intakeTemplateId
-      ? { templateId: parsed.data.intakeTemplateId, kind: "previsit_intake" as const }
-      : null,
-  ].filter((c) => c !== null);
-  for (const check of templateChecks) {
-    const assignable = await validateAssignableTemplate(ctx.practiceId, check);
-    if (!assignable.ok) return fail("VALIDATION", assignable.message);
-  }
-
-  const values = {
-    name: parsed.data.name,
-    specialty: parsed.data.specialty,
-    durationMin: parsed.data.durationMin,
-    priceCents: parsed.data.priceCents,
+  const result = await saveVisitTypeForContext(await getPracticeContext(), {
+    ...parsed.data,
     noteTemplateId: parsed.data.noteTemplateId ?? null,
     intakeTemplateId: parsed.data.intakeTemplateId ?? null,
-  };
-
-  if (parsed.data.id) {
-    const [updated] = await db1
-      .update(visitTypes)
-      .set(values)
-      .where(
-        and(eq(visitTypes.id, parsed.data.id), eq(visitTypes.practiceId, ctx.practiceId)),
-      )
-      .returning({ id: visitTypes.id });
-    if (!updated) return fail("GONE", "Tipul de vizită nu există.");
-    return { ok: true as const, data: { id: updated.id } };
-  }
-
-  const [created] = await db1
-    .insert(visitTypes)
-    .values({ practiceId: ctx.practiceId, ...values })
-    .returning({ id: visitTypes.id });
-  return { ok: true as const, data: { id: created.id } };
+  });
+  if (!result.ok) return result;
+  return { ok: true as const, data: { id: result.id } };
 }
 
 export async function deleteVisitType(params: { id: string }) {
   const parsed = z.object({ id: z.uuid() }).safeParse(params);
   if (!parsed.success) return fail("VALIDATION", "Parametri invalizi.");
-  const ctx = await requireAdmin();
-  if (!ctx) return fail("FORBIDDEN", "Doar administratorul configurează serviciile.");
-
-  await db1
-    .delete(visitTypes)
-    .where(and(eq(visitTypes.id, parsed.data.id), eq(visitTypes.practiceId, ctx.practiceId)));
-  return { ok: true as const };
+  return deleteVisitTypeForContext(await getPracticeContext(), parsed.data);
 }
 
 const cnasSchema = z.object({

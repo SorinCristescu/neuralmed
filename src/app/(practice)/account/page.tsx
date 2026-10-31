@@ -20,6 +20,7 @@ import {
 } from "@/features/reception/server/actions";
 import { readClerkError } from "@/components/features/org/create-cabinet-form";
 import { CnasSigningSettings } from "@/components/features/settings/CnasSigningSettings";
+import { PricesPanel } from "@/components/features/settings/PricesPanel";
 import { DeclarePhysicianDialog } from "@/components/features/org/DeclarePhysicianDialog";
 import { NMButton } from "@/components/nm/button";
 import { NMCombobox } from "@/components/nm/combobox";
@@ -631,6 +632,7 @@ export default function OrganizationPage() {
     [
       "date-organizatie",
       "membri",
+      ...(canManage ? (["preturi"] as const) : []),
       "receptie",
       ...(invoices ? (["facturi"] as const) : []),
       ...(canManage ? (["cnas"] as const) : []),
@@ -767,6 +769,9 @@ export default function OrganizationPage() {
               Date organizație
             </NMTabsTrigger>
             <NMTabsTrigger value="membri" data-doc="tab-membri">Membri</NMTabsTrigger>
+            {canManage && (
+              <NMTabsTrigger value="preturi" data-doc="tab-preturi">Prețuri</NMTabsTrigger>
+            )}
             <NMTabsTrigger value="receptie" data-doc="tab-receptie">Recepție</NMTabsTrigger>
             {invoices && (
               <NMTabsTrigger value="facturi" data-doc="tab-facturi">Facturi</NMTabsTrigger>
@@ -1063,6 +1068,12 @@ export default function OrganizationPage() {
             </NMDialogContent>
           </NMDialog>
         </NMTabsContent>
+
+        {canManage && (
+          <NMTabsContent value="preturi" className="flex flex-col gap-6 p-8 pt-6">
+            <PricesPanel />
+          </NMTabsContent>
+        )}
 
         <NMTabsContent
           value="receptie"

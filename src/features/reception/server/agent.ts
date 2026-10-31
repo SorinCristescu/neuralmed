@@ -74,6 +74,7 @@ import { replyProblem } from "@/features/reception/replyGuards";
 import { callerOnNumber, isMinorOn } from "@/features/patients/match";
 import type { BookingDependent } from "@/features/schedule/server/appointments";
 import { finishFormStep, openFormStep } from "@/features/reception/server/formStep";
+import { receptionPrices } from "@/features/visit-types/pricing";
 
 // Reception agent behind Recepția AI on the phone (TASK-051/074, FR-016):
 // Claude tool-use over the calendar functions, running under the
@@ -1084,27 +1085,19 @@ async function getCabinetInfo(practiceId: string): Promise<unknown> {
 
   const settings = practice.settings as {
     prepInstructions?: unknown;
-    priceList?: unknown;
     voicePriceDisclosure?: unknown;
   } | null;
   const prep = settings?.prepInstructions;
 
-  // Prices are spoken ONLY when the practice opted in (voicePriceDisclosure).
-  // With disclosure off — or no list configured — the agent gets an explicit
-  // instruction instead of silence, so it offers a human rather than
-  // improvising a number.
-  const priceList = Array.isArray(settings?.priceList)
-    ? settings.priceList
-        .filter(
-          (p): p is { label: string; amountRON: number } =>
-            typeof p === "object" &&
-            p !== null &&
-            typeof (p as { label?: unknown }).label === "string" &&
-            typeof (p as { amountRON?: unknown }).amountRON === "number",
-        )
-        .map((p) => ({ label: p.label, amountRON: p.amountRON }))
-    : [];
-  const disclosePrices = settings?.voicePriceDisclosure === true;
+  // Prices come from the visit types (Organizație › Prețuri, 7.7) and are
+  // spoken ONLY when the cabinet opted in (voicePriceDisclosure). Otherwise
+  // the agent gets an explicit instruction instead of silence, so it offers
+  // a human rather than improvising a number.
+  const priced = await db1
+    .select({ name: visitTypes.name, priceCents: visitTypes.priceCents, active: visitTypes.active })
+    .from(visitTypes)
+    .where(and(eq(visitTypes.practiceId, practiceId), eq(visitTypes.active, true)))
+    .orderBy(visitTypes.name);
 
   return {
     name: practice.name,
@@ -1115,10 +1108,7 @@ async function getCabinetInfo(practiceId: string): Promise<unknown> {
     phone: practice.contactPhone,
     doctors: [...byDoctor.values()],
     prepInstructions: typeof prep === "string" ? prep : null,
-    prices:
-      disclosePrices && priceList.length > 0
-        ? priceList
-        : "Prețurile nu se comunică prin asistent. La întrebări despre prețuri, spuneți că un coleg de la recepție le poate comunica și oferiți handoff.",
+    prices: receptionPrices(priced, settings?.voicePriceDisclosure === true),
   };
 }
 

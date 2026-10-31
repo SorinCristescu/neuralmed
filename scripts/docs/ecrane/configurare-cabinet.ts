@@ -177,24 +177,33 @@ export const CONFIGURARE_CABINET: ShotDef[] = [
     },
   },
   {
-    id: "configurare-cabinet/receptie-preturi",
+    id: "configurare-cabinet/preturi",
     persona: "admin",
     route: "/account",
-    // Prices sit far below the keyword list: scroll them into the middle and
-    // type an example service (never submitted).
-    setup: async (page) => {
-      await openReception(page);
-      await centre(page, '[data-doc="sectiune-preturi"]');
-      await page.locator("#price-label").fill("Consultație cardiologie");
-      await page.locator("#price-amount").fill("250");
-    },
-    clipTo: "data-doc:sectiune-preturi",
-    note: "Organizație › Recepție, secțiunea Prețuri comunicate de asistent, cu un serviciu completat (neadăugat).",
+    setup: openTabReady("Prețuri", '[data-doc="sectiune-tipuri-vizita"]'),
+    note: "Organizație › Prețuri: comutatorul Recepției AI și lista tipurilor de vizită ale cabinetului demo.",
     targets: {
-      sectiune: "data-doc:sectiune-preturi",
-      serviciu: "#price-label",
-      adauga: '[data-doc="sectiune-preturi"] >> role=button[name="Adaugă"]',
-      comutator: 'role=switch[name="Asistentul poate comunica prețurile"]',
+      comutator: 'role=switch[name="Recepția AI poate comunica prețurile"]',
+      "tip-nou": 'role=button[name="Tip de vizită nou"]',
+      modifica: "role=button[name=/^Modifică /]",
+    },
+  },
+  {
+    id: "configurare-cabinet/tip-de-vizita",
+    persona: "admin",
+    route: "/account",
+    setup: async (page) => {
+      await openTabReady("Prețuri", '[data-doc="sectiune-tipuri-vizita"]')(page);
+      await page.getByRole("button", { name: /^Modifică / }).first().click();
+      await page.getByRole("dialog").waitFor();
+    },
+    clipTo: "role=dialog",
+    note: "Dialogul Modifică tipul de vizită pentru primul tip de vizită din listă (nesalvat).",
+    targets: {
+      dialog: "role=dialog",
+      pret: "#vt-price",
+      online: 'role=switch[name="Se poate programa online"]',
+      activ: 'role=switch[name="Activ"]',
     },
   },
   {

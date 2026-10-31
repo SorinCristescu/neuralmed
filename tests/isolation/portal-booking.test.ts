@@ -12,7 +12,7 @@ import { appointments, memberAvailability, members, practices, visitTypes } from
 
 // Ticket #87: a new Programare from the portal, at a Cabinet where the person
 // is already a Pacient, only for the visit types the Cabinet allows online
-// (0122, set by the admin in Organizație › Recepție), with a Medic who does it,
+// (0122, set by the admin in Organizație › Prețuri; visit-types-settings.test.ts), with a Medic who does it,
 // at a free hour of the slot engine. It goes through the funnel with Canal
 // «portal»: the confirmation e-mail leaves like for any Programare. Anything
 // outside what the account may book writes nothing.
@@ -25,7 +25,6 @@ vi.mock("@/lib/auth/context", async (orig) => ({
 
 const { bookAppointmentForContext } = await import("@/features/schedule/server/appointments");
 const { bookFromPortal, portalBookingOptions, portalBookingSlots } = await import("@/features/portal/server/booking");
-const { getOnlineBooking, setVisitTypeOnline } = await import("@/features/reception/server/receptionActions");
 
 const admin = postgres(process.env.DATABASE_URL_ADMIN!, { prepare: false, max: 1, onnotice: () => {} });
 afterAll(() => admin.end());
@@ -149,28 +148,5 @@ describe("«Programare nouă» from the portal (#87)", () => {
 
     const rows = await db1.select().from(appointments).where(eq(appointments.patientRef, patientId));
     expect(rows.map((r) => r.channel)).toEqual(["staff"]);
-  });
-});
-
-describe("«Se poate programa online» in Organizație › Recepție (#87)", () => {
-  it("the admin ticks it; anyone else only reads it", async () => {
-    const c = await cabinet("Setare");
-    state.ctx = c.ctx;
-    expect((await getOnlineBooking()).types.map((t) => [t.name, t.online])).toEqual([
-      ["Control", true],
-      ["Prima consultație", false],
-    ]);
-    expect(await setVisitTypeOnline({ id: c.offline, online: true })).toEqual({ ok: true });
-    expect((await getOnlineBooking()).types.find((t) => t.id === c.offline)?.online).toBe(true);
-
-    state.ctx = { ...c.ctx, isAdmin: false };
-    expect(await setVisitTypeOnline({ id: c.offline, online: false })).toEqual({
-      ok: false,
-      error: "Doar administratorul poate schimba setările.",
-    });
-    // Another Cabinet's visit type is not found.
-    const other = await cabinet("Alt cabinet");
-    state.ctx = c.ctx;
-    expect(await setVisitTypeOnline({ id: other.online, online: false })).toEqual({ ok: false, error: "Tipul de vizită nu a fost găsit." });
   });
 });
