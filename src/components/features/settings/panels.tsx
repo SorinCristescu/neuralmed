@@ -1,6 +1,6 @@
 import type { FormDispatchSettings } from "@/features/onboarding/dispatch-settings";
 import { DemoCallCard } from "@/components/features/demo/DemoCallCard";
-import { OnlineBookingCard } from "@/components/features/reception/OnlineBookingCard";
+import { VisitTypesPointerCard } from "@/components/features/reception/VisitTypesPointerCard";
 import { SelfServiceWindowCard } from "@/components/features/reception/SelfServiceWindowCard";
 import { LateArrivalCard } from "@/components/features/reception/LateArrivalCard";
 import { AssistantConfigForm } from "@/features/assistant/components/AssistantConfigForm";
@@ -8,7 +8,6 @@ import { BillingPanel } from "@/components/features/billing/BillingPanel";
 import { InvoiceTable } from "@/components/features/billing/InvoiceTable";
 import { KioskDevicesCard } from "@/components/features/kiosk/KioskDevicesCard";
 import { FormDispatchCard } from "@/components/features/reception/FormDispatchCard";
-import { PriceListCard } from "@/components/features/reception/PriceListCard";
 import { TriageKeywordsCard } from "@/components/features/reception/TriageKeywordsCard";
 import { ReceptionPanel } from "@/components/features/reception/ReceptionPanel";
 import type { getMyAssistantConfig } from "@/features/assistant/server/configActions";
@@ -95,16 +94,13 @@ export function ReceptionSettings({
             keywords because both answer "what does reception send in our
             name" — the left column is the cabinet's own phone setup. */}
         {dispatch && <FormDispatchCard initial={dispatch} />}
-        {/* What the assistant may say about money — self-gating (renders
-            only for admins, like the kiosk card below). */}
         {/* How close to the appointment patients may still change it
             themselves — the assistant enforces it server-side. */}
         <SelfServiceWindowCard />
-        {/* Which visit types the patient portal books alone (#87). */}
-        <OnlineBookingCard />
+        {/* Online booking and prices live on each visit type now (7.7). */}
+        <VisitTypesPointerCard />
         {/* Patients who call to say they are late. */}
         <LateArrivalCard />
-        <PriceListCard />
         {/* The in-office half of the same story: what the patient could not
             complete online, they complete on one of these. */}
         <KioskDevicesCard canManage={dispatch !== null} />

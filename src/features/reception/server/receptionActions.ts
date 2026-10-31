@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { listVoices } from "@/features/assistant/server/voiceStore";
@@ -16,7 +16,7 @@ import { receptionPhoneE164 } from "@/features/reception/phone";
 import { canManage } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
-import { cabinetTelephony, practices, visitTypes } from "@/lib/db/tier1/schema";
+import { cabinetTelephony, practices } from "@/lib/db/tier1/schema";
 import { SELF_SERVICE_MAX_HOURS, selfServiceHours } from "@/features/reception/selfService";
 import { lateToleranceMinutes } from "@/features/reception/callMessages";
 import { isDemo } from "@/lib/demo/mode";
@@ -252,40 +252,6 @@ export async function saveSelfServiceWindow(
     })
     .where(eq(practices.id, ctx.practiceId));
   return { ok: true };
-}
-
-// ---------------------------------------------------------------------------
-// «Programare online» (#87): which visit types the patient portal lets a
-// patient book alone. Read by any member; changed by the administrator only.
-// ---------------------------------------------------------------------------
-
-export type OnlineVisitType = { id: string; name: string; durationMin: number; online: boolean };
-
-export async function getOnlineBooking(): Promise<{ types: OnlineVisitType[]; canManage: boolean }> {
-  const ctx = await getPracticeContext();
-  const rows = await db1
-    .select({ id: visitTypes.id, name: visitTypes.name, durationMin: visitTypes.durationMin, online: visitTypes.onlineBooking })
-    .from(visitTypes)
-    .where(and(eq(visitTypes.practiceId, ctx.practiceId), eq(visitTypes.active, true)))
-    .orderBy(visitTypes.name);
-  return { types: rows, canManage: canManage(ctx) };
-}
-
-const onlineSchema = z.object({ id: z.uuid(), online: z.boolean() });
-
-export async function setVisitTypeOnline(
-  input: z.infer<typeof onlineSchema>,
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  const parsed = onlineSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "Valoare invalidă." };
-  const ctx = await getPracticeContext();
-  if (!canManage(ctx)) return { ok: false, error: "Doar administratorul poate schimba setările." };
-  const [updated] = await db1
-    .update(visitTypes)
-    .set({ onlineBooking: parsed.data.online })
-    .where(and(eq(visitTypes.id, parsed.data.id), eq(visitTypes.practiceId, ctx.practiceId)))
-    .returning({ id: visitTypes.id });
-  return updated ? { ok: true } : { ok: false, error: "Tipul de vizită nu a fost găsit." };
 }
 
 // ---------------------------------------------------------------------------

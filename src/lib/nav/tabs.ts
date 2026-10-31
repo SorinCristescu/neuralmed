@@ -6,6 +6,7 @@
 export const ACCOUNT_TABS = {
   "date-organizatie": "Date organizație",
   membri: "Membri",
+  preturi: "Prețuri",
   receptie: "Recepție",
   facturi: "Facturi",
   cnas: "CNAS și semnătură",

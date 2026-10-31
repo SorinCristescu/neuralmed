@@ -9,10 +9,6 @@ import {
 } from "@/features/onboarding/server/dispatchSettings";
 
 import {
-  getPriceSettingsForContext,
-  savePriceSettingsForContext,
-} from "@/features/reception/server/priceSettings";
-import {
   getTriageSettingsForContext,
   saveTriageSettingsForContext,
   type TriageSettingsView,
@@ -104,48 +100,4 @@ export async function saveFormDispatchSettings(input: z.infer<typeof dispatchSch
   // The domain module re-validates independently — a well-formed request is
   // not the same as a permitted one (a disabled consent is refused there).
   return saveDispatchSettingsForContext(ctx, parsed.data);
-}
-
-// ---------------------------------------------------------------------------
-// Price disclosure (reception-flow audit, spec §7). Admin-only: it decides
-// what the assistant is allowed to SAY about money in the cabinet's name.
-// ---------------------------------------------------------------------------
-
-export async function getPriceSettings() {
-  const ctx = await getPracticeContext();
-  if (!canManage(ctx)) return null;
-  return getPriceSettingsForContext(ctx);
-}
-
-const priceSchema = z.object({
-  priceList: z
-    .array(
-      z.object({
-        label: z.string().max(200),
-        amountRON: z.number().min(0).max(1_000_000),
-      }),
-    )
-    .max(100),
-  voicePriceDisclosure: z.boolean(),
-});
-
-export async function savePriceSettings(input: z.infer<typeof priceSchema>) {
-  const parsed = priceSchema.safeParse(input);
-  if (!parsed.success) {
-    return {
-      ok: false as const,
-      error: { code: "VALIDATION" as const, message: "Date invalide." },
-    };
-  }
-  const ctx = await getPracticeContext();
-  if (!canManage(ctx)) {
-    return {
-      ok: false as const,
-      error: {
-        code: "FORBIDDEN" as const,
-        message: "Doar administratorul modifică lista de prețuri.",
-      },
-    };
-  }
-  return savePriceSettingsForContext(ctx, parsed.data);
 }
