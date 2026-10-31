@@ -142,7 +142,7 @@ function NavLink({
       href={href}
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={`relative px-0.5 py-1 text-(--lp-ink) transition-colors duration-150 hover:bg-(--lp-panel) after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:origin-left after:scale-x-0 after:bg-(--lp-primary) after:transition-transform after:duration-200 hover:after:scale-x-100 ${
+      className={`relative px-0.5 py-1 text-(--lp-ink) after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:origin-left after:scale-x-0 after:bg-(--lp-primary) after:transition-transform after:duration-200 hover:after:scale-x-100 ${
         active ? "after:scale-x-100" : ""
       } ${className}`}
     >
