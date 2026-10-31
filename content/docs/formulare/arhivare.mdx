@@ -1,10 +1,10 @@
 ---
 title: Arhivarea unui formular
-description: Scoateți din uz un formular fără să pierdeți ce a fost completat cu el.
+description: Scoateți din uz un formular fără să pierdeți ce a fost completat cu el, apoi restaurați-l dacă e nevoie.
 routes: ["/forms"]
 ---
 
-Aflați cum arhivați un formular de care cabinetul nu mai are nevoie.
+Aflați cum arhivați un formular de care cabinetul nu mai are nevoie și cum îl restaurați.
 
 ## Pentru cine
 
@@ -20,8 +20,8 @@ Un formular ales la un tip de vizită (ca notă clinică sau chestionar pre-cons
   <Pas titlu="Găsiți formularul">
     În <Meniu>Formulare</Meniu>, găsiți rândul formularului.
   </Pas>
-  <Pas titlu="Apăsați Arhivează">
-    Apăsați <Buton secundar>Arhivează</Buton>, în dreapta rândului.
+  <Pas titlu="Deschideți acțiunile">
+    Apăsați butonul cu trei puncte (**⋯**), în dreapta rândului, apoi alegeți **Arhivează…**.
   </Pas>
   <Pas titlu="Confirmați">
     În dialogul „Arhivați formularul?”, apăsați <Buton>Arhivează</Buton>. Ca să renunțați, apăsați <Buton secundar>Închide</Buton>.
@@ -38,7 +38,15 @@ Un formular ales la un tip de vizită (ca notă clinică sau chestionar pre-cons
 - Formularul nu mai poate fi folosit pentru consultații sau pacienți noi.
 - Ce a fost deja completat cu el rămâne neschimbat și poate fi citit.
 - Formularul trece în secțiunea **Arhivate**, strânsă la finalul listei. Apăsați pe ea ca să o deschideți.
+- Un formular preluat de pe platformă rămâne arhivat: actualizările NeuralMed nu îl mai readuc în cabinet.
 - Un șablon NeuralMed al cărui formular l-ați arhivat poate fi adăugat din nou din **Formular nou**.
+
+## Restaurarea
+
+În **Arhivate**, apăsați <Buton secundar>Restaurează</Buton> pe rândul formularului.
+
+- Un formular publicat cel puțin o dată redevine **Activ**. Unul nepublicat redevine **Schiță**.
+- Dacă ați adăugat între timp din nou același șablon, se deschide copia nouă. Arhivați-o întâi dacă vreți să reveniți la cea veche.
 
 ## Probleme frecvente
 
@@ -47,10 +55,10 @@ Un formular ales la un tip de vizită (ca notă clinică sau chestionar pre-cons
     Formularul este ales la unul sau mai multe tipuri de vizită, numite în mesaj. Alegeți alt formular pentru ele, apoi arhivați.
   </Intrebare>
   <Intrebare intrebare="Pot folosi din nou un formular arhivat?">
-    Da. Deschideți-l din **Arhivate**, faceți modificarea dorită și publicați-l. După publicare, redevine **Activ**.
+    Da. Apăsați **Restaurează** pe rândul lui din **Arhivate**. Puteți și să-l deschideți, să faceți modificarea dorită și să-l publicați. După publicare, redevine **Activ**.
   </Intrebare>
-  <Intrebare intrebare="Nu văd butonul Arhivează.">
-    Butonul apare doar la formularele pe care rolul dumneavoastră le poate administra. Administratorii pot arhiva doar consimțăminte și documente administrative.
+  <Intrebare intrebare="Nu văd butonul ⋯ sau Restaurează.">
+    Butoanele apar doar la formularele pe care rolul dumneavoastră le poate administra. Administratorii pot arhiva și restaura doar consimțăminte și documente administrative.
   </Intrebare>
 </Intrebari>
 

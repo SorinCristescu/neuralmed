@@ -3,7 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus } from "lucide-react";
+import { Ellipsis, Plus } from "lucide-react";
+import { DropdownMenu } from "radix-ui";
 
 import type { FormKind } from "@/features/forms/guard";
 import { FORM_KINDS } from "@/features/forms/guard";
@@ -11,6 +12,7 @@ import {
   archiveTemplate,
   createFromStarter,
   createTemplate,
+  restoreTemplate,
 } from "@/features/forms/server/actions";
 import { UploadDropzone } from "@/components/features/form-builder/UploadDropzone";
 import { NMButton } from "@/components/nm/button";
@@ -37,9 +39,10 @@ import { cn } from "@/lib/utils";
 // Forms list (TASK-020): templates grouped by kind with status/version
 // chips; the create-new menu covers blank + starter (upload lands with
 // TASK-021). canManage gates the create button and manageableKinds the
-// per-row archive — the server re-checks both. Archived forms collapse into
-// their own section: they stay readable (historical visits render against
-// them) but are no longer part of the working list.
+// per-row actions — the server re-checks both. «Arhivează» sits in the row's
+// menu (7.6). Archived forms collapse into their own section with
+// «Restaurează»: they stay readable (historical visits render against them)
+// but are no longer part of the working list.
 
 export type TemplateListRow = {
   id: string;
@@ -279,21 +282,61 @@ function CreateDialog({
   );
 }
 
-function ArchiveButton({ id, name }: { id: string; name: string }) {
+const MENU_ITEM =
+  "flex cursor-pointer items-center gap-2 px-4 py-2.5 font-mono text-xs font-medium uppercase tracking-[0.04em] text-foreground outline-none data-highlighted:bg-surface-card";
+
+function RowMenu({ row }: { row: TemplateListRow }) {
+  const [archiveOpen, setArchiveOpen] = React.useState(false);
+  return (
+    <>
+      <DropdownMenu.Root modal={false}>
+        {/* Quiet on purpose: archiving is rare, the row's main action is opening the form. */}
+        <DropdownMenu.Trigger
+          className="flex size-9 shrink-0 cursor-pointer items-center justify-center text-muted-foreground outline-none transition-colors duration-150 ease-out hover:bg-surface-card hover:text-foreground focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring data-[state=open]:bg-surface-card data-[state=open]:text-foreground"
+          aria-label={`Acțiuni pentru ${row.name}`}
+        >
+          <Ellipsis aria-hidden className="size-4" />
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content
+            side="bottom"
+            align="end"
+            sideOffset={4}
+            className="z-50 min-w-[12rem] border border-border bg-card"
+          >
+            <DropdownMenu.Item className={MENU_ITEM} onSelect={() => setArchiveOpen(true)}>
+              Arhivează…
+            </DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
+      <ArchiveDialog row={row} open={archiveOpen} onOpenChange={setArchiveOpen} />
+    </>
+  );
+}
+
+function ArchiveDialog({
+  row,
+  open,
+  onOpenChange,
+}: {
+  row: TemplateListRow;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const router = useRouter();
-  const [open, setOpen] = React.useState(false);
   const [pending, setPending] = React.useState(false);
 
   async function archive() {
     setPending(true);
     try {
-      const result = await archiveTemplate({ templateId: id });
+      const result = await archiveTemplate({ templateId: row.id });
       if (!result.ok) {
         notify.error(result.error.message);
         return;
       }
       notify.success("Formularul a fost arhivat.");
-      setOpen(false);
+      onOpenChange(false);
       router.refresh();
     } catch {
       notify.error("Formularul nu a putut fi arhivat — reîncercați.");
@@ -303,38 +346,76 @@ function ArchiveButton({ id, name }: { id: string; name: string }) {
   }
 
   return (
-    <NMDialog open={open} onOpenChange={(o) => !pending && setOpen(o)}>
-      <NMDialogTrigger asChild>
-        <NMButton
-          type="button"
-          size="sm"
-          variant="ghost"
-          className="shrink-0"
-          aria-label={`Arhivează ${name}`}
-        >
-          Arhivează
-        </NMButton>
-      </NMDialogTrigger>
+    <NMDialog open={open} onOpenChange={(o) => !pending && onOpenChange(o)}>
       <NMDialogContent>
         <NMDialogHeader>
           <NMDialogTitle>Arhivați formularul?</NMDialogTitle>
           <NMDialogDescription>
-            „{name}” nu mai poate fi folosit pentru consultații sau pacienți
-            noi. Ce a fost deja completat cu el rămâne neschimbat.
+            „{row.name}” iese din lista de lucru și nu mai poate fi folosit
+            pentru consultații sau pacienți noi. Ce a fost deja completat cu el
+            rămâne neschimbat.
           </NMDialogDescription>
         </NMDialogHeader>
+        <ul className="grid gap-1.5 text-sm text-muted-foreground">
+          <li>Îl găsiți la „Arhivate”, la finalul listei, și îl puteți restaura oricând.</li>
+          {row.sourceStarterKey && (
+            <li>Actualizările de pe platformă nu îl mai readuc în cabinet.</li>
+          )}
+        </ul>
         <NMDialogFooter closeDisabled={pending}>
-          <NMButton
-            type="button"
-            variant="danger"
-            disabled={pending}
-            onClick={archive}
-          >
+          <NMButton type="button" variant="danger" disabled={pending} onClick={archive}>
             {pending ? "Se arhivează…" : "Arhivează"}
           </NMButton>
         </NMDialogFooter>
       </NMDialogContent>
     </NMDialog>
+  );
+}
+
+function RestoreButton({ row }: { row: TemplateListRow }) {
+  const router = useRouter();
+  const [pending, setPending] = React.useState(false);
+
+  async function restore() {
+    setPending(true);
+    try {
+      const result = await restoreTemplate({ templateId: row.id });
+      if (!result.ok) {
+        const existing =
+          "existingTemplateId" in result.error ? result.error.existingTemplateId : undefined;
+        if (existing) {
+          notify.warning(result.error.message);
+          router.push(`/forms/${existing}`);
+          return;
+        }
+        notify.error(result.error.message);
+        return;
+      }
+      notify.success(
+        result.data.status === "active"
+          ? "Formularul a fost restaurat și este din nou activ."
+          : "Formularul a fost restaurat ca schiță.",
+      );
+      router.refresh();
+    } catch {
+      notify.error("Formularul nu a putut fi restaurat — reîncercați.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <NMButton
+      type="button"
+      size="sm"
+      variant="ghost"
+      className="shrink-0"
+      disabled={pending}
+      onClick={restore}
+      aria-label={`Restaurează ${row.name}`}
+    >
+      {pending ? "Se restaurează…" : "Restaurează"}
+    </NMButton>
   );
 }
 
@@ -363,9 +444,8 @@ function TemplateRows({
             </span>
             <StatusChip status={t.status} version={t.currentVersion} />
           </Link>
-          {t.status !== "archived" && manageableKinds.has(t.kind) && (
-            <ArchiveButton id={t.id} name={t.name} />
-          )}
+          {manageableKinds.has(t.kind) &&
+            (t.status === "archived" ? <RestoreButton row={t} /> : <RowMenu row={t} />)}
         </li>
       ))}
     </ul>

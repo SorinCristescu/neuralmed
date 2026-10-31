@@ -89,4 +89,25 @@ describe("template rollout to every cabinet", () => {
     await rolloutAllInto(c);
     expect(await forkOf(c)).toMatchObject({ status: "active", managedByPlatform: true });
   });
+
+  // 7.6: the cabinet archived its copy; every platform save used to make a
+  // new one. The archive wins.
+  it("a cabinet that archived its copy keeps it archived — no new copy, on any save", async () => {
+    const d = await newPractice("Cabinet Rollout D");
+    await rolloutTemplate(KEY, { practiceIds: [d] });
+    const copy = await forkOf(d);
+    await db1.update(formTemplates).set({ status: "archived" }).where(eq(formTemplates.id, copy.id));
+
+    expect(await rolloutTemplate(KEY, { practiceIds: [d] })).toEqual({ created: 0, updated: 0, kept: 1 });
+    await rolloutAllInto(d);
+    await db1.update(platformFormTemplates).set({ version: 3 }).where(eq(platformFormTemplates.id, platformId));
+    expect(await rolloutTemplate(KEY, { practiceIds: [d] })).toEqual({ created: 0, updated: 0, kept: 1 });
+
+    const copies = await db1
+      .select({ id: formTemplates.id, status: formTemplates.status })
+      .from(formTemplates)
+      .where(and(eq(formTemplates.practiceId, d), eq(formTemplates.sourceStarterKey, KEY)));
+    expect(copies).toEqual([{ id: copy.id, status: "archived" }]);
+  });
 });
+
