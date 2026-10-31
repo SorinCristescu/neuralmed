@@ -81,12 +81,12 @@ export function DemoPanel() {
         </div>
         <ul className="grid gap-px border border-border-muted bg-border-muted sm:grid-cols-2 sm:[&>li:last-child:nth-child(odd)]:col-span-2">
           {DEMO_PERSONAS.map((p) => (
-            <li key={p.key} className="grid gap-2 bg-card p-4">
+            <li key={p.key} className="flex flex-col gap-2 bg-card p-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium">{p.displayName}</span>
                 <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">{p.label}</span>
               </div>
-              <p className="text-sm text-muted-foreground">{p.summary}</p>
+              <p className="flex-1 text-sm text-muted-foreground">{p.summary}</p>
               <NMButton
                 size="sm"
                 variant={p.key === data.active ? "primary" : "ghost"}
