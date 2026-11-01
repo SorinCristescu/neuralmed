@@ -75,7 +75,6 @@ export type FinancialOverview = {
   tierMix: { tier: string; count: number }[];
   statusMix: { status: string; count: number }[];
   churnEvents90d: number;
-  invoiceVolume: { month: string; count: number; totalCents: number }[];
 };
 
 export async function getFinancialOverview(): Promise<FinancialOverview | null> {
@@ -105,26 +104,10 @@ export async function getFinancialOverview(): Promise<FinancialOverview | null> 
       and created_at > now() - interval '90 days'
   `)) as unknown as { n: number }[];
 
-  // Practice-issued invoice volume (their patient billing, cross-client) —
-  // a product-usage signal, not NeuralMed revenue.
-  const volume = (await db1.execute(sql`
-    select to_char(date_trunc('month', coalesce(issued_at, created_at)), 'YYYY-MM') as month,
-           count(*)::int as n, coalesce(sum(total_cents), 0)::bigint as total
-    from tier1.invoices
-    where status in ('issued', 'paid')
-      and coalesce(issued_at, created_at) > now() - interval '6 months'
-    group by 1 order by 1
-  `)) as unknown as { month: string; n: number; total: string | number }[];
-
   return {
     estimatedMrrEurCents: mrr,
     tierMix: [...tierMap.entries()].map(([tier, count]) => ({ tier, count })),
     statusMix: [...statusMap.entries()].map(([status, count]) => ({ status, count })),
     churnEvents90d: churn[0]?.n ?? 0,
-    invoiceVolume: volume.map((v) => ({
-      month: v.month,
-      count: v.n,
-      totalCents: Number(v.total),
-    })),
   };
 }

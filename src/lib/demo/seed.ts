@@ -8,7 +8,6 @@ import { randomUUID } from "node:crypto";
 
 import { inArray, sql } from "drizzle-orm";
 
-import { formatInvoiceNumber } from "@/features/billing/server/invoices";
 import { assignForAppointment } from "@/features/onboarding/server/assign";
 import type { PracticeContext } from "@/lib/auth/context";
 import { runWithPatientContext, runWithPracticeContext, type Tier2Tx } from "@/lib/db/session";
@@ -58,7 +57,7 @@ import { DEMO_PERSONAS, demoPatientClerkId, type DemoPersonaIds } from "@/lib/de
 // writes it, area by area, with multi-row inserts:
 //   1. tier1: forms, visit types, working hours           (db1)
 //   2. tier2: patients + identity rows                    (as the owner)
-//   3. tier1: appointments, draft invoices                (db1)
+//   3. tier1: appointments                                (db1)
 //   4. tier2: each physician's clinical records, AS that physician — RLS
 //      scopes notes, prescriptions, lab results and documents to the
 //      physician on the row (owner and doctor run in parallel)
@@ -174,7 +173,7 @@ export async function seedDemoCabinet(input: {
   for (const s of bp.scenarios) patientId.set(s.key, newId());
   const [, identities] = await Promise.all([step1, writePatients(bp, ctx, patientId, slot, ctxFor("owner"), input.today)]);
 
-  // --- 3. appointments + draft invoices -------------------------------------
+  // --- 3. appointments -------------------------------------------------------
   const appointment = new Map<string, SeededAppointment>();
   const appointmentRows: Row[] = bp.appointments.map((a) => {
     const id = newId();
@@ -200,32 +199,8 @@ export async function seedDemoCabinet(input: {
       channel: a.channel,
     };
   });
-  const year = Number(bp.todayDate.slice(0, 4));
-  await db1.transaction(async (tx) => {
-    await insertRows(tx, "tier1.appointments", appointmentRows);
-    // The invoice cron does not run in the demo: a few drafts, as it would
-    // have made them, for the most recent confirmed consultations.
-    await insertRows(
-      tx,
-      "tier1.invoices",
-      bp.invoices.map((inv, i) => {
-        const appt = appointment.get(inv.appointmentRef)!;
-        const vt = bp.visitTypes.find((v) => v.key === appt.visitType)!;
-        return {
-          id: newId(),
-          practice_id: practiceId,
-          appointment_id: appt.id,
-          patient_ref: appt.patientRef,
-          seq: i + 1,
-          number: formatInvoiceNumber(i + 1, year),
-          lines: json([{ code: "CONS", description: vt.name, qty: 1, unit_cents: vt.priceCents }]),
-          total_cents: vt.priceCents,
-          currency: "RON",
-          status: "draft",
-        };
-      }),
-    );
-  });
+  // Chunked: one transaction, so the calendar lands whole or not at all.
+  await db1.transaction((tx) => insertRows(tx, "tier1.appointments", appointmentRows));
 
   // --- 4. clinical records, each physician as themselves ---------------------
   const clinical = (["owner", "doctor"] as const).map((physician) =>

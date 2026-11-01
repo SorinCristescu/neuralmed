@@ -138,8 +138,6 @@ export type Blueprint = {
   /** Mesaje threads with the Recepție (#90). */
   messages: DemoThread[];
   intake: typeof INTAKE_ANSWERS;
-  /** Draft invoices: the most recent confirmed consultations. */
-  invoices: { appointmentRef: string }[];
 };
 
 export const visitRef = (patientKey: string, i: number) => `visit:${patientKey}:${i}`;
@@ -305,11 +303,6 @@ export function buildBlueprint(today: Date): Blueprint {
     direct: { ...DIRECT_ARRIVAL, patient: refOf(DIRECT_ARRIVAL.patientKey) },
   });
 
-  const latestVisits = pastVisits
-    .map((v) => ({ ref: v.ref, day: v.at.day, time: v.at.time }))
-    .sort((a, b) => b.day - a.day || b.time.localeCompare(a.time))
-    .slice(0, 6);
-
   for (const d of DRAFT_VISITS) {
     if (!byKey.has(d.patientKey)) throw new Error(`draft for unknown patient ${d.patientKey}`);
   }
@@ -333,7 +326,6 @@ export function buildBlueprint(today: Date): Blueprint {
     proposals: PROPOSALS,
     messages: MESSAGE_THREADS,
     intake: INTAKE_ANSWERS,
-    invoices: latestVisits.map((v) => ({ appointmentRef: v.ref })),
   };
 }
 
