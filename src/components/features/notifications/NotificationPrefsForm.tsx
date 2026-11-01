@@ -298,6 +298,7 @@ export function NotificationPrefsForm({
               variant="ghost"
               size="sm"
               onClick={() => void playChime()}
+              hint="Ascultați sunetul de amintire, așa cum va suna"
             >
               <Volume2 aria-hidden />
               Ascultă sunetul
@@ -310,6 +311,8 @@ export function NotificationPrefsForm({
           size="sm"
           disabled={saving || !dirty}
           className="w-fit"
+          hint="Notificările urmează noile setări de acum"
+          disabledHint={saving ? "Se salvează…" : "Nu ați schimbat nimic încă"}
         >
           {saving ? "Se salvează…" : "Salvează"}
         </NMButton>

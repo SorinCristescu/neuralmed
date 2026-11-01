@@ -10,6 +10,7 @@ import { DOCS_BASE_URL, pageAudience, source } from "@/lib/docs/source";
 import { DocsMobileNav, DocsSidebar } from "./DocsNav";
 import { DocsToc } from "./DocsToc";
 import { docsMdxComponents } from "./mdx-components";
+import { Hint } from "@/components/ui/hint";
 
 // The reader's filtered tree, for /documentatie in the practice shell.
 
@@ -87,31 +88,35 @@ export async function DocsPageView({ slug }: { slug?: string[] }) {
             className="mt-12 grid gap-px border border-border-muted bg-border-muted sm:grid-cols-2"
           >
             {previous ? (
-              <Link href={previous.url} className="group grid gap-1 bg-background p-4 hover:bg-primary-soft">
-                <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
-                  <span aria-hidden className={`${arrowClass} nm-docs-arrow-back`}>
-                    ←
-                  </span>{" "}
-                  Înapoi
-                </span>
-                <span className="font-sans font-semibold text-foreground">{previous.name}</span>
-              </Link>
+              <Hint text={previous.description ?? "Pagina anterioară din documentație"} align="start">
+                <Link href={previous.url} className="group grid gap-1 bg-background p-4 hover:bg-primary-soft">
+                  <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
+                    <span aria-hidden className={`${arrowClass} nm-docs-arrow-back`}>
+                      ←
+                    </span>{" "}
+                    Înapoi
+                  </span>
+                  <span className="font-sans font-semibold text-foreground">{previous.name}</span>
+                </Link>
+              </Hint>
             ) : (
               <span className="hidden bg-background sm:block" />
             )}
             {next ? (
-              <Link
-                href={next.url}
-                className="group grid gap-1 bg-background p-4 text-right hover:bg-primary-soft sm:col-start-2"
-              >
-                <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
-                  Mai departe{" "}
-                  <span aria-hidden className={`${arrowClass} nm-docs-arrow-next`}>
-                    →
+              <Hint text={next.description ?? "Pagina următoare din documentație"} align="end">
+                <Link
+                  href={next.url}
+                  className="group grid gap-1 bg-background p-4 text-right hover:bg-primary-soft sm:col-start-2"
+                >
+                  <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
+                    Mai departe{" "}
+                    <span aria-hidden className={`${arrowClass} nm-docs-arrow-next`}>
+                      →
+                    </span>
                   </span>
-                </span>
-                <span className="font-sans font-semibold text-foreground">{next.name}</span>
-              </Link>
+                  <span className="font-sans font-semibold text-foreground">{next.name}</span>
+                </Link>
+              </Hint>
             ) : null}
           </nav>
         ) : null}

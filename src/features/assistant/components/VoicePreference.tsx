@@ -189,6 +189,7 @@ function VoicePicker({
             size="sm"
             disabled={previewing}
             onClick={preview}
+            hint="Ascultați o propoziție spusă cu vocea aleasă"
           >
             {previewing ? (
               <Loader2 aria-hidden className="animate-spin" />

@@ -132,6 +132,8 @@ export function CreateCabinetForm({ afterCreateUrl = "/onboarding" }: { afterCre
         type="submit"
         size="bar"
         disabled={!isLoaded || pending || name.trim().length === 0}
+        hint="Cabinetul se creează și treceți în el; sunteți titularul lui"
+        disabledHint={pending || !isLoaded ? "Se creează…" : "Scrieți întâi numele cabinetului"}
       >
         {pending ? "Se creează…" : "Creează cabinetul"}
       </NMButton>

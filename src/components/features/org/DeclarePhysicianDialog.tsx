@@ -70,7 +70,12 @@ export function DeclarePhysicianDialog({
   return (
     <NMDialog open={open} onOpenChange={handleOpenChange}>
       <NMDialogTrigger asChild>
-        <NMButton size="sm" variant="ghost">
+        <NMButton
+          size="sm"
+          variant="ghost"
+          hint="Alegeți specialitatea; veți putea semna note și rețete"
+          hintSide="left"
+        >
           Deveniți medic
         </NMButton>
       </NMDialogTrigger>
@@ -101,7 +106,13 @@ export function DeclarePhysicianDialog({
           </NMSelect>
         </div>
         <NMDialogFooter closeSize="sm" closeDisabled={pending}>
-          <NMButton size="sm" disabled={pending || !specialty} onClick={handleAccept}>
+          <NMButton
+            size="sm"
+            disabled={pending || !specialty}
+            onClick={handleAccept}
+            hint="Vă asumați responsabilitatea clinică a actelor pe care le semnați"
+            disabledHint={pending ? "Se salvează…" : "Alegeți întâi specialitatea"}
+          >
             Accept
           </NMButton>
         </NMDialogFooter>

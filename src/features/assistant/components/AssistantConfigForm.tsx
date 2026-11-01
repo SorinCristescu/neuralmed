@@ -148,6 +148,8 @@ export function AssistantConfigForm({ initial }: { initial: AssistantConfig }) {
         size="sm"
         disabled={saving || !dirty}
         className="w-fit"
+        hint="Asistentul folosește noile setări de la următoarea conversație"
+        disabledHint={saving ? "Se salvează…" : "Nu ați schimbat nimic încă"}
       >
         {saving ? "Se salvează…" : "Salvează"}
       </NMButton>

@@ -7,6 +7,7 @@ import { ChevronRight } from "lucide-react";
 import type * as PageTree from "fumadocs-core/page-tree";
 
 import { cn } from "@/lib/utils";
+import { Hint } from "@/components/ui/hint";
 
 // The Documentație tree (docs/plans/documentatie.md §6): the reader's
 // role-filtered page tree as nested links. DS styling: flat, no radius, the
@@ -36,21 +37,24 @@ function PageLink({
   const pathname = usePathname();
   const active = pathname === item.url;
   return (
-    <Link
-      href={item.url}
-      onClick={onNavigate}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        rowClass,
-        active
-          ? "border-primary bg-primary-soft font-medium text-primary"
-          : "border-transparent text-muted-foreground hover:border-border-muted hover:text-foreground",
-      )}
-      style={{ paddingLeft: 12 + depth * 12 }}
-    >
-      {item.icon ? <span className="shrink-0 [&_svg]:size-4">{item.icon}</span> : null}
-      <span className="min-w-0 truncate">{item.name}</span>
-    </Link>
+    // The page's own description: what it covers, beyond its title.
+    <Hint text={item.description} side="right">
+      <Link
+        href={item.url}
+        onClick={onNavigate}
+        aria-current={active ? "page" : undefined}
+        className={cn(
+          rowClass,
+          active
+            ? "border-primary bg-primary-soft font-medium text-primary"
+            : "border-transparent text-muted-foreground hover:border-border-muted hover:text-foreground",
+        )}
+        style={{ paddingLeft: 12 + depth * 12 }}
+      >
+        {item.icon ? <span className="shrink-0 [&_svg]:size-4">{item.icon}</span> : null}
+        <span className="min-w-0 truncate">{item.name}</span>
+      </Link>
+    </Hint>
   );
 }
 
@@ -92,46 +96,52 @@ function FolderNode({
         )}
       >
         {folder.index ? (
-          <Link
-            href={folder.index.url}
-            onClick={() => {
-              setOpen(true);
-              onNavigate?.();
-            }}
-            aria-current={indexActive ? "page" : undefined}
-            className={cn(
-              rowClass,
-              "font-medium",
-              indexActive
-                ? "border-primary text-primary"
-                : "border-transparent text-foreground hover:border-border-muted",
-            )}
-            style={{ paddingLeft: 12 + depth * 12 }}
-          >
-            {label}
-          </Link>
+          <Hint text={folder.index.description} side="right">
+            <Link
+              href={folder.index.url}
+              onClick={() => {
+                setOpen(true);
+                onNavigate?.();
+              }}
+              aria-current={indexActive ? "page" : undefined}
+              className={cn(
+                rowClass,
+                "font-medium",
+                indexActive
+                  ? "border-primary text-primary"
+                  : "border-transparent text-foreground hover:border-border-muted",
+              )}
+              style={{ paddingLeft: 12 + depth * 12 }}
+            >
+              {label}
+            </Link>
+          </Hint>
         ) : (
+          <Hint text={open ? "Ascundeți paginile secțiunii" : "Arătați paginile secțiunii"} side="right">
+            <button
+              type="button"
+              onClick={() => setOpen((o) => !o)}
+              className={cn(rowClass, "border-transparent font-medium text-foreground")}
+              style={{ paddingLeft: 12 + depth * 12 }}
+            >
+              {label}
+            </button>
+          </Hint>
+        )}
+        <Hint text={open ? "Ascundeți paginile secțiunii" : "Arătați paginile secțiunii"} side="right">
           <button
             type="button"
             onClick={() => setOpen((o) => !o)}
-            className={cn(rowClass, "border-transparent font-medium text-foreground")}
-            style={{ paddingLeft: 12 + depth * 12 }}
+            aria-label={open ? "Restrânge secțiunea" : "Extinde secțiunea"}
+            aria-expanded={open}
+            className="flex size-7 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
           >
-            {label}
+            <ChevronRight
+              aria-hidden
+              className={cn("size-4 transition-transform duration-150", open && "rotate-90")}
+            />
           </button>
-        )}
-        <button
-          type="button"
-          onClick={() => setOpen((o) => !o)}
-          aria-label={open ? "Restrânge secțiunea" : "Extinde secțiunea"}
-          aria-expanded={open}
-          className="flex size-7 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
-        >
-          <ChevronRight
-            aria-hidden
-            className={cn("size-4 transition-transform duration-150", open && "rotate-90")}
-          />
-        </button>
+        </Hint>
       </div>
       {open ? (
         <NodeList nodes={folder.children} depth={depth + 1} onNavigate={onNavigate} />

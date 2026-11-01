@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { NMButton } from "@/components/nm/button";
 import { NMInput, NMLabel } from "@/components/nm/input";
+import { Hint } from "@/components/ui/hint";
 import {
   getDemoCallSetup,
   setDemoCallerPhone,
@@ -60,9 +61,11 @@ export function DemoCallCard() {
         </h2>
         <p className="text-sm text-muted-foreground">
           Sunați la{" "}
-          <a className="font-medium text-foreground underline" href={`tel:${setup.receptionNumber}`}>
-            {receptionPhoneDisplay(setup.receptionNumber)}
-          </a>{" "}
+          <Hint text="Sunați Recepția AI de pe acest dispozitiv">
+            <a className="font-medium text-foreground underline" href={`tel:${setup.receptionNumber}`}>
+              {receptionPhoneDisplay(setup.receptionNumber)}
+            </a>
+          </Hint>{" "}
           {saved ? (
             <>
               de pe numărul <span className="font-medium text-foreground">{saved}</span>. Asistentul
@@ -85,7 +88,12 @@ export function DemoCallCard() {
             onChange={(e) => setPhone(e.target.value)}
           />
         </div>
-        <NMButton type="submit" disabled={!dirty || saving}>
+        <NMButton
+          type="submit"
+          disabled={!dirty || saving}
+          hint="Recepția AI vă recunoaște apelurile de pe acest număr"
+          disabledHint={saving ? "Se salvează…" : "Scrieți întâi numărul de pe care sunați"}
+        >
           {saving ? "Se salvează…" : "Salvează"}
         </NMButton>
       </form>

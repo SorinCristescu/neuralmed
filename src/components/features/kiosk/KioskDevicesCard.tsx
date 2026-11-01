@@ -115,7 +115,12 @@ export function KioskDevicesCard({ canManage }: { canManage: boolean }) {
               disabled={pending}
             />
           </div>
-          <NMButton type="submit" size="sm" disabled={pending}>
+          <NMButton
+            type="submit"
+            size="sm"
+            disabled={pending}
+            hint="Primiți un cod de asociere, pe care îl introduceți pe tabletă"
+          >
             Înregistrează
           </NMButton>
         </form>
@@ -150,6 +155,7 @@ export function KioskDevicesCard({ canManage }: { canManage: boolean }) {
                   variant="danger"
                   disabled={pending}
                   onClick={() => void onRevoke(d)}
+                  hint="Tableta pierde accesul; o sesiune deschisă pe ea se închide"
                 >
                   Revocă
                 </NMButton>
@@ -172,7 +178,11 @@ export function KioskDevicesCard({ canManage }: { canManage: boolean }) {
             {issued?.token}
           </p>
           <NMDialogFooter close={false}>
-            <NMButton type="button" onClick={() => setIssued(null)}>
+            <NMButton
+              type="button"
+              onClick={() => setIssued(null)}
+              hint="Codul nu se mai afișează după ce închideți"
+            >
               Am notat codul
             </NMButton>
           </NMDialogFooter>

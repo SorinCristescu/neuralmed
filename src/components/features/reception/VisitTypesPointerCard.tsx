@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Hint } from "@/components/ui/hint";
 
 // Organizație › Recepție: online booking and the prices the Recepția AI may
 // say used to be set here. Since 7.7 they live on each visit type, in
@@ -12,9 +13,11 @@ export function VisitTypesPointerCard() {
       </h2>
       <p className="text-sm text-muted-foreground">
         Ce tipuri de vizită se pot programa online din portal și dacă Recepția AI poate comunica prețurile se aleg în{" "}
-        <Link href="/account?tab=preturi" className="text-foreground underline underline-offset-4 hover:text-primary">
-          Organizație › Prețuri
-        </Link>
+        <Hint text="Deschide tab-ul Prețuri">
+          <Link href="/account?tab=preturi" className="text-foreground underline underline-offset-4 hover:text-primary">
+            Organizație › Prețuri
+          </Link>
+        </Hint>
         .
       </p>
     </section>

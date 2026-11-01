@@ -10,6 +10,7 @@ import { readClerkError } from "@/components/features/org/create-cabinet-form";
 import { ThemeToggle, TooltipToggle } from "@/components/features/user/preferences";
 import { NMButton } from "@/components/nm/button";
 import { NMField, NMInput, NMLabel } from "@/components/nm/input";
+import { Hint } from "@/components/ui/hint";
 import {
   Tooltip,
   TooltipContent,
@@ -102,22 +103,24 @@ export function PersonalDetailsSection() {
   return (
     <section className="grid max-w-xl gap-4 border-t border-border-muted pt-6">
       <div className="flex items-center gap-4">
-        <button
-          type="button"
-          onClick={() => avatarInputRef.current?.click()}
-          disabled={pending}
-          className="flex size-16 shrink-0 items-center justify-center overflow-hidden border border-border bg-card transition-colors duration-150 ease-out hover:bg-surface-card disabled:cursor-default"
-          aria-label="Schimbă fotografia"
-        >
-          <Image
-            src={user.imageUrl}
-            alt="Fotografie de profil"
-            width={64}
-            height={64}
-            unoptimized
-            className="size-full object-cover"
-          />
-        </button>
+        <Hint text="Încărcați o fotografie nouă de profil" side="right">
+          <button
+            type="button"
+            onClick={() => avatarInputRef.current?.click()}
+            disabled={pending}
+            className="flex size-16 shrink-0 items-center justify-center overflow-hidden border border-border bg-card transition-colors duration-150 ease-out hover:bg-surface-card disabled:cursor-default"
+            aria-label="Schimbă fotografia"
+          >
+            <Image
+              src={user.imageUrl}
+              alt="Fotografie de profil"
+              width={64}
+              height={64}
+              unoptimized
+              className="size-full object-cover"
+            />
+          </button>
+        </Hint>
         <NMLabel>Click pe fotografie pentru a o schimba</NMLabel>
         <input
           ref={avatarInputRef}
@@ -172,6 +175,8 @@ export function PersonalDetailsSection() {
             size="sm"
             disabled={pending || !dirty}
             className="w-fit"
+            hint="Numele și telefonul se actualizează în toate cabinetele"
+            disabledHint={pending ? "Se salvează…" : "Nu ați schimbat nimic încă"}
           >
             Salvează
           </NMButton>

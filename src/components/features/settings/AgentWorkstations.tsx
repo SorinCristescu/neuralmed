@@ -206,6 +206,7 @@ export function AgentWorkstations({
                 setPairing(null);
                 void load();
               }}
+              hint="Închideți codul; calculatorul apare în listă după ce îl folosește"
             >
               Gata
             </NMButton>
@@ -217,6 +218,7 @@ export function AgentWorkstations({
           className="w-fit"
           disabled={busy === "pair"}
           onClick={handlePair}
+          hint="Primiți un cod pentru programul de pe calculatorul cu tokenul de semnătură"
         >
           Adaugă calculator
         </NMButton>
@@ -273,6 +275,7 @@ export function AgentWorkstations({
                     variant="ghost"
                     disabled={busy === d.id}
                     onClick={() => handleRefresh(d.id)}
+                    hint="Citiți din nou certificatele de pe calculator"
                   >
                     Reîmprospătează
                   </NMButton>
@@ -283,6 +286,11 @@ export function AgentWorkstations({
                     onClick={() => handleRevoke(d.id)}
                     onBlur={() =>
                       setConfirmRevoke((c) => (c === d.id ? null : c))
+                    }
+                    hint={
+                      confirmRevoke === d.id
+                        ? "Apăsați din nou: calculatorul nu mai poate semna pentru cabinet"
+                        : "Calculatorul nu mai poate semna; vi se cere confirmarea"
                     }
                   >
                     {confirmRevoke === d.id ? "Confirmați" : "Deconectează"}

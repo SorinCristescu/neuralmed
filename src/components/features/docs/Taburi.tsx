@@ -11,7 +11,7 @@ export function Taburi({ items, children }: { items: string[]; children: React.R
     <NMTabs defaultValue={items[0]} className="not-prose my-6">
       <NMTabsList>
         {items.map((item) => (
-          <NMTabsTrigger key={item} value={item}>
+          <NMTabsTrigger key={item} value={item} hint={`Aceeași explicație, pentru: ${item}`}>
             {item}
           </NMTabsTrigger>
         ))}
