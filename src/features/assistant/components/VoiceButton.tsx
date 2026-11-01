@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { Hint } from "@/components/ui/hint";
 import { notify } from "@/lib/toast";
 
 // Push-to-talk (TASK-104): hold the button, speak, release — the clip goes
@@ -123,24 +124,26 @@ export function VoiceButton({
   if (!supported) return null;
 
   return (
-    <button
-      type="button"
-      disabled={disabled || state === "busy"}
-      onPointerDown={start}
-      onPointerUp={stop}
-      onPointerLeave={stop}
-      aria-label="Țineți apăsat pentru a vorbi"
-      title="Țineți apăsat pentru a vorbi"
-      // Announced rather than shown: the icon change is visual only, so a
-      // screen-reader user still learns the mic opened and closed.
-      aria-pressed={state === "recording"}
-      className={`flex h-12 w-12 shrink-0 items-center justify-center border transition-colors ${
-        state === "recording"
-          ? "border-primary bg-primary text-white"
-          : "border-border bg-background text-foreground hover:bg-primary hover:text-white hover:border-primary"
-      } ${state === "busy" ? "animate-pulse text-muted-foreground" : ""}`}
-    >
-      <LevelMeter active={state === "recording"} />
-    </button>
+    // Top: the button sits in the panel's bottom bar.
+    <Hint text="Țineți apăsat, vorbiți, apoi eliberați: întrebarea se trimite singură">
+      <button
+        type="button"
+        disabled={disabled || state === "busy"}
+        onPointerDown={start}
+        onPointerUp={stop}
+        onPointerLeave={stop}
+        aria-label="Țineți apăsat pentru a vorbi"
+        // Announced rather than shown: the icon change is visual only, so a
+        // screen-reader user still learns the mic opened and closed.
+        aria-pressed={state === "recording"}
+        className={`flex h-12 w-12 shrink-0 items-center justify-center border transition-colors ${
+          state === "recording"
+            ? "border-primary bg-primary text-white"
+            : "border-border bg-background text-foreground hover:bg-primary hover:text-white hover:border-primary"
+        } ${state === "busy" ? "animate-pulse text-muted-foreground" : ""}`}
+      >
+        <LevelMeter active={state === "recording"} />
+      </button>
+    </Hint>
   );
 }

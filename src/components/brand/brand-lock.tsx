@@ -13,23 +13,44 @@ import { cn } from "@/lib/utils";
 // The wordmark asset is black: `onDark` inverts it for an ink background in
 // any theme (the landing footer), and the dark theme inverts it everywhere
 // else — without that it rendered black on the dark sidebar.
+//
+// Other link props are passed through to the <Link>, so a tooltip trigger
+// (Hint) can wrap the lockup; its focus and hover handlers run alongside the
+// mark's own.
 export function BrandLock({
   href = "/",
   onDark = false,
   className,
-}: {
+  onMouseEnter,
+  onMouseLeave,
+  onFocus,
+  onBlur,
+  ...rest
+}: Omit<React.ComponentProps<typeof Link>, "href"> & {
   href?: string;
   onDark?: boolean;
-  className?: string;
 }) {
   const [hovered, setHovered] = React.useState(false);
   return (
     <Link
+      {...rest}
       href={href}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      onFocus={() => setHovered(true)}
-      onBlur={() => setHovered(false)}
+      onMouseEnter={(e) => {
+        setHovered(true);
+        onMouseEnter?.(e);
+      }}
+      onMouseLeave={(e) => {
+        setHovered(false);
+        onMouseLeave?.(e);
+      }}
+      onFocus={(e) => {
+        setHovered(true);
+        onFocus?.(e);
+      }}
+      onBlur={(e) => {
+        setHovered(false);
+        onBlur?.(e);
+      }}
       className={cn("flex items-center gap-2", className)}
     >
       <div className="flex h-9 w-9 items-center justify-center bg-primary">

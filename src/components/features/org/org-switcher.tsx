@@ -8,6 +8,7 @@ import { useOrganization, useOrganizationList } from "@clerk/nextjs";
 import { DropdownMenu } from "radix-ui";
 
 import { useDemoIdentity } from "@/components/features/demo/DemoIdentity";
+import { Hint } from "@/components/ui/hint";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -113,19 +114,30 @@ export function OrgSwitcher({
 
   return (
     <DropdownMenu.Root onOpenChange={handleOpenChange}>
-      <DropdownMenu.Trigger
-        className="flex max-w-[16rem] items-center gap-1.5 text-left font-mono text-xs font-medium uppercase tracking-[0.04em] text-foreground outline-none transition-colors duration-150 ease-out hover:text-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring data-[state=open]:text-primary"
-        aria-label={onPlatform ? "Schimbă spațiul de lucru" : "Schimbă cabinetul"}
-        data-doc="cabinet-curent"
-        aria-busy={switching || undefined}
-        data-switching={switching || undefined}
+      {/* Bottom: the switcher opens the top bar's breadcrumb. */}
+      <Hint
+        text={
+          onPlatform
+            ? "Treceți între Platformă și cabinetele dumneavoastră"
+            : "Treceți în alt cabinet sau creați o organizație nouă"
+        }
+        side="bottom"
+        align="start"
       >
-        {logo}
-        <span className={switching ? "truncate opacity-60" : "truncate"}>{name}</span>
-        <span aria-hidden className="text-faint">
-          ▾
-        </span>
-      </DropdownMenu.Trigger>
+        <DropdownMenu.Trigger
+          className="flex max-w-[16rem] items-center gap-1.5 text-left font-mono text-xs font-medium uppercase tracking-[0.04em] text-foreground outline-none transition-colors duration-150 ease-out hover:text-primary focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring data-[state=open]:text-primary"
+          aria-label={onPlatform ? "Schimbă spațiul de lucru" : "Schimbă cabinetul"}
+          data-doc="cabinet-curent"
+          aria-busy={switching || undefined}
+          data-switching={switching || undefined}
+        >
+          {logo}
+          <span className={switching ? "truncate opacity-60" : "truncate"}>{name}</span>
+          <span aria-hidden className="text-faint">
+            ▾
+          </span>
+        </DropdownMenu.Trigger>
+      </Hint>
 
       <DropdownMenu.Portal>
         <DropdownMenu.Content

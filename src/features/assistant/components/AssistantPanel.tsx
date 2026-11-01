@@ -22,6 +22,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { Hint } from "@/components/ui/hint";
 import { notify } from "@/lib/toast";
 
 // Assistant chat panel (TASK-102). Session-only conversation (nothing
@@ -369,14 +370,17 @@ export function AssistantPanel({
               Asistent · automat
             </span>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Închide asistentul"
-            className="flex size-7 items-center justify-center text-muted-foreground hover:text-foreground"
-          >
-            ✕
-          </button>
+          {/* Left: the ✕ sits in the panel's top-right corner. */}
+          <Hint text="Închide asistentul; conversația curentă se încheie" side="left">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Închide asistentul"
+              className="flex size-7 items-center justify-center text-muted-foreground hover:text-foreground"
+            >
+              ✕
+            </button>
+          </Hint>
         </div>
 
         <div ref={scrollRef} className="flex-1 overflow-y-auto p-3">
@@ -427,7 +431,15 @@ export function AssistantPanel({
             placeholder="Ce program am azi?"
             aria-label="Întrebare pentru asistent"
           />
-          <NMButton type="submit" size="sm" disabled={thinking || !input.trim()}>
+          <NMButton
+            type="submit"
+            size="sm"
+            disabled={thinking || !input.trim()}
+            hint="Trimite întrebarea; merge și tasta Enter"
+            disabledHint={
+              thinking ? "Asistentul răspunde la întrebarea anterioară" : "Scrieți întâi o întrebare"
+            }
+          >
             Trimite
           </NMButton>
         </form>
