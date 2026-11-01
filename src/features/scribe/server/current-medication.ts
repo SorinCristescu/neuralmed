@@ -55,11 +55,11 @@ export async function addLineToCurrentMedicationForContext(
       const patientId = visit[0].patient_id;
 
       const active = (await tx.execute(sql`
-        select cim_code, coalesce(free_text, cim_code) as name
+        select cim_code, coalesce(free_text, cim_code) as name, dose
         from tier2.patient_medication
         where patient_id = ${patientId} and practice_id = ${ctx.practiceId} and status = 'active'
-      `)) as unknown as { cim_code: string | null; name: string }[];
-      if (active.some((m) => sameMedication({ drug: m.name, cimCode: m.cim_code }, line))) {
+      `)) as unknown as { cim_code: string | null; name: string; dose: string | null }[];
+      if (active.some((m) => sameMedication({ drug: m.name, cimCode: m.cim_code, dose: m.dose }, line))) {
         return { added: false };
       }
 
