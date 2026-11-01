@@ -31,5 +31,7 @@ export function eligiblePhysicians(
   physicians: CalendarPhysician[],
   visitType: CalendarVisitType | undefined,
 ): CalendarPhysician[] {
-  return visitType ? physicians.filter((p) => p.specialty === visitType.specialty) : physicians;
+  // A suspended physician takes no new bookings (#178).
+  const bookable = physicians.filter((p) => !p.suspended);
+  return visitType ? bookable.filter((p) => p.specialty === visitType.specialty) : bookable;
 }

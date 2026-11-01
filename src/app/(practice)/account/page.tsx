@@ -17,6 +17,8 @@ import { readClerkError } from "@/components/features/org/create-cabinet-form";
 import { CnasSigningSettings } from "@/components/features/settings/CnasSigningSettings";
 import { PricesPanel } from "@/components/features/settings/PricesPanel";
 import { DeclarePhysicianDialog } from "@/components/features/org/DeclarePhysicianDialog";
+import { MemberEditDialog, type EditableMember } from "@/components/features/org/MemberEditDialog";
+import { adminText, clinicalRoleText } from "@/features/members/labels";
 import { NMButton } from "@/components/nm/button";
 import { NMCombobox } from "@/components/nm/combobox";
 import {
@@ -53,8 +55,6 @@ import {
   getOnboarding,
   inviteTeamMember,
   removeTeamMember,
-  setMemberAdmin,
-  setMemberClinicalRole,
 } from "@/features/onboarding/server/actions";
 import {
   SPECIALTIES,
@@ -118,47 +118,38 @@ function RoleBadges({ role }: { role: string }) {
   );
 }
 
-type TeamMember = {
-  id: string;
-  clerkUserId: string;
-  displayName: string;
-  clinicalRole: string;
-  isAdmin: boolean;
-  specialty: string | null;
-};
+type TeamMember = EditableMember & { clerkUserId: string };
 
-const CLINICAL_ROLE_OPTIONS = [
-  { value: "physician", label: "Medic" },
-  { value: "assistant", label: "Asistent" },
-  { value: "receptionist", label: "Recepționer" },
-  { value: "none", label: "Fără" },
-] as const;
+const STATUS_BADGE = {
+  active: { label: "Activ", hint: "Are acces la cabinet", soft: "bg-success-soft", dot: "bg-success" },
+  pending: { label: "În așteptare", hint: "Invitația e trimisă; persoana încă nu a intrat", soft: "bg-warning-soft", dot: "bg-warning" },
+  suspended: {
+    label: "Suspendat",
+    hint: "Nu poate intra în cabinet și nu primește programări noi până la reactivare",
+    soft: "bg-danger-soft",
+    dot: "bg-destructive",
+  },
+} as const;
 
-function StatusBadge({ status }: { status: "active" | "pending" }) {
-  const pending = status === "pending";
+function StatusBadge({ status }: { status: keyof typeof STATUS_BADGE }) {
+  const b = STATUS_BADGE[status];
   return (
-    <Hint text={pending ? "Invitația e trimisă; persoana încă nu a intrat" : "Are acces la cabinet"}>
+    <Hint text={b.hint}>
       <span
         className={cn(
           "inline-flex items-center gap-1.5 px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-foreground",
-          pending ? "bg-warning-soft" : "bg-success-soft",
+          b.soft,
         )}
       >
-        <span
-          aria-hidden
-          className={cn("size-1.5", pending ? "bg-warning" : "bg-success")}
-        />
-        {pending ? "În așteptare" : "Activ"}
+        <span aria-hidden className={cn("size-1.5", b.dot)} />
+        {b.label}
       </span>
     </Hint>
   );
 }
 
-// One row per DB team member — two independent dimensions (role-model
-// redesign task 7): the clinical function (physician/assistant/none) and
-// the is_admin flag, each mutated through its own Task 6 server action.
-// Choosing "Medic" requires a specialty (the action rejects it otherwise),
-// so that choice stages a specialty picker instead of saving immediately.
+// One row per DB team member (#178): the clinical role, the admin grant and
+// the access status read as text; an admin changes them in „Modifică”.
 function MemberRow({
   member,
   isSelf,
@@ -174,144 +165,37 @@ function MemberRow({
   onChanged: () => Promise<void>;
   onRemove: () => void;
 }) {
-  const [awaitingSpecialty, setAwaitingSpecialty] = React.useState(false);
-  const [pendingSpecialty, setPendingSpecialty] = React.useState<
-    SpecialtyValue | ""
-  >((member.specialty as SpecialtyValue) ?? "");
-  const [saving, setSaving] = React.useState(false);
-
-  async function changeClinicalRole(
-    clinicalRole: "physician" | "assistant" | "receptionist" | "none",
-    specialty?: SpecialtyValue,
-  ) {
-    setSaving(true);
-    try {
-      const result = await setMemberClinicalRole({
-        memberId: member.id,
-        clinicalRole,
-        ...(specialty ? { specialty } : {}),
-      });
-      if (!result.ok) {
-        notify.error(result.error.message);
-        return;
-      }
-      setAwaitingSpecialty(false);
-      await onChanged();
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function toggleAdmin(isAdmin: boolean) {
-    setSaving(true);
-    try {
-      const result = await setMemberAdmin({ memberId: member.id, isAdmin });
-      if (!result.ok) {
-        notify.error(result.error.message);
-        return;
-      }
-      await onChanged();
-    } finally {
-      setSaving(false);
-    }
-  }
-
   return (
     <tr className="border-b border-dashed border-border-muted">
       <td className="py-2.5 pr-3 font-mono text-sm">
         <span className="min-w-0 truncate">{member.displayName}</span>
         {isSelf && <span className="text-muted-foreground"> (eu)</span>}
       </td>
-      <td className="py-2.5 pr-3">
-        <div className="grid gap-1.5">
-          <NMSelect
-            value={member.clinicalRole}
-            disabled={!canManage || saving}
-            onValueChange={(v) => {
-              if (v === "physician") {
-                setPendingSpecialty((member.specialty as SpecialtyValue) ?? "");
-                setAwaitingSpecialty(true);
-              } else {
-                setAwaitingSpecialty(false);
-                void changeClinicalRole(v as "assistant" | "receptionist" | "none");
-              }
-            }}
-          >
-            <NMSelectTrigger aria-label="Rol clinic" className="w-40 py-2 text-xs">
-              <NMSelectValue />
-            </NMSelectTrigger>
-            <NMSelectContent>
-              {CLINICAL_ROLE_OPTIONS.map((r) => (
-                <NMSelectItem key={r.value} value={r.value}>
-                  {r.label}
-                </NMSelectItem>
-              ))}
-            </NMSelectContent>
-          </NMSelect>
-          {awaitingSpecialty && (
-            <div className="flex items-center gap-2">
-              <NMSelect
-                value={pendingSpecialty}
-                onValueChange={(v) => setPendingSpecialty(v as SpecialtyValue)}
-              >
-                <NMSelectTrigger aria-label="Specialitate" className="w-40 py-2 text-xs">
-                  <NMSelectValue placeholder="Specialitate" />
-                </NMSelectTrigger>
-                <NMSelectContent>
-                  {SPECIALTIES.map((s) => (
-                    <NMSelectItem key={s.value} value={s.value}>
-                      {s.label}
-                    </NMSelectItem>
-                  ))}
-                </NMSelectContent>
-              </NMSelect>
-              <NMButton
-                size="sm"
-                disabled={saving || !pendingSpecialty}
-                onClick={() => {
-                  if (!pendingSpecialty) return;
-                  void changeClinicalRole("physician", pendingSpecialty);
-                }}
-                hint="Membrul devine medic, cu specialitatea aleasă"
-                disabledHint={saving ? "Se salvează…" : "Alegeți întâi specialitatea"}
-              >
-                Salvează
-              </NMButton>
-            </div>
-          )}
-        </div>
+      <td className="py-2.5 pr-3 text-sm">{clinicalRoleText(member.clinicalRole, member.specialty)}</td>
+      <td className="py-2.5 pr-3 font-mono text-xs uppercase tracking-[0.04em]">
+        {adminText(member.isAdmin, member.adminUntil)}
       </td>
       <td className="py-2.5 pr-3">
-        <label className="flex cursor-pointer items-center gap-2 font-mono text-xs uppercase tracking-[0.04em]">
-          <input
-            type="checkbox"
-            checked={member.isAdmin}
-            disabled={!canManage || saving}
-            onChange={(e) => void toggleAdmin(e.target.checked)}
-            className="size-3.5 accent-primary"
-          />
-          Admin
-        </label>
-      </td>
-      <td className="py-2.5 pr-3">
-        <StatusBadge status="active" />
+        <StatusBadge status={member.status} />
       </td>
       {canManage && (
         <td className="py-2.5 text-right">
-          {/* The owner is never removable; nor is your own account. */}
-          {!isSelf && !isOwner && (
-            <Hint text="Membrul pierde accesul la cabinet; vi se cere confirmarea" side="left">
-              <button
-                type="button"
-                aria-label={`Elimină pe ${member.displayName} din organizație`}
-                disabled={saving}
-                onClick={onRemove}
-                className="inline-flex text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-destructive focus-visible:text-destructive disabled:pointer-events-none disabled:opacity-50"
-              >
-                <Trash2 className="size-4" />
-              </button>
-            </Hint>
-          )}
+          <div className="flex items-center justify-end gap-3">
+            <MemberEditDialog member={member} isSelf={isSelf} isOwner={isOwner} onSaved={onChanged} />
+            {/* The owner is never removable; nor is your own account. */}
+            {!isSelf && !isOwner && (
+              <Hint text="Membrul pierde accesul la cabinet; vi se cere confirmarea" side="left">
+                <button
+                  type="button"
+                  aria-label={`Elimină pe ${member.displayName} din organizație`}
+                  onClick={onRemove}
+                  className="inline-flex text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-destructive focus-visible:text-destructive"
+                >
+                  <Trash2 className="size-4" />
+                </button>
+              </Hint>
+            )}
+          </div>
         </td>
       )}
     </tr>

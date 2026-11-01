@@ -5,6 +5,7 @@ import { and, eq, isNull, or, sql, lt } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { cache } from "react";
 
+import { memberAccess } from "@/features/members/access";
 import type { PracticeContext } from "@/lib/auth/context";
 import { isSuperAdmin } from "@/lib/auth/platform-capabilities";
 import type { ClinicalRole } from "@/lib/auth/capabilities";
@@ -283,13 +284,15 @@ export async function getDemoPracticeContext(): Promise<PracticeContext> {
   // Role and admin flag come from the member row, like the real app: an
   // admin may change them on Organizație → Membri.
   const [row] = await db1
-    .select({ role: members.role, isAdmin: members.isAdmin })
+    .select({ role: members.role, isAdmin: members.isAdmin, adminUntil: members.adminUntil, status: members.status })
     .from(members)
     .where(eq(members.id, memberId));
+  // Suspension and lapsed admin grants apply to personas too (#178).
+  const access = row ? memberAccess(row) : { isAdmin: persona.isAdmin };
   return {
     practiceId,
     memberId,
-    isAdmin: row?.isAdmin ?? persona.isAdmin,
+    isAdmin: access.isAdmin,
     clinicalRole: (row?.role ?? persona.role) as ClinicalRole,
     clerkUserId: userId,
   };

@@ -379,11 +379,13 @@ function RescheduleDialog({
   };
 
   // Same-specialty colleagues only (mirrors the slot engine's eligibility).
+  // The current physician stays selectable even when suspended (the move
+  // keeps them); a suspended colleague is never a target (#178).
   const eligible = physicians.filter(
     (p) =>
       p.id === appointment.physician.id ||
-      p.specialty ===
-        physicians.find((x) => x.id === appointment.physician.id)?.specialty,
+      (!p.suspended &&
+        p.specialty === physicians.find((x) => x.id === appointment.physician.id)?.specialty),
   );
 
   return (

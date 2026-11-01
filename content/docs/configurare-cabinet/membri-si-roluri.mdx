@@ -1,6 +1,6 @@
 ---
 title: Membri și roluri
-description: Cum invitați colegi, ce poate face fiecare rol și cum eliminați un membru.
+description: Cum invitați colegi, ce poate face fiecare rol, cum dați drepturi de administrator pe o perioadă, cum suspendați și cum eliminați un membru.
 routes: ["/account"]
 ---
 
@@ -52,19 +52,35 @@ Un medic poate fi și administrator: vede atunci meniurile ambelor roluri. Cine 
 
 Colegul apare în tabel cu statusul **În așteptare** până acceptă invitația din email. Apoi devine **Activ**.
 
-## Schimbați rolul unui membru
+## Schimbați rolul, drepturile sau accesul unui membru
 
-În tabelul echipei, fiecare rând are:
+Tabelul echipei arată, pentru fiecare membru, **Rol clinic** (de exemplu „Medic · Cardiologie”), **Admin** („Da”, „Până la 12.11.2026” sau „—”) și **Status**.
 
-- **Rol clinic** — alegeți Medic, Asistent, Recepționer sau Fără. Pentru Medic, alegeți specialitatea și apăsați <Buton>Salvează</Buton>.
-- **Admin** — bifați ca membrul să devină administrator. Debifați ca să îi luați drepturile.
+<Pasi>
+  <Pas titlu="Deschideți dialogul">
+    Pe rândul membrului, apăsați <Buton secundar>Modifică</Buton>.
+  </Pas>
+  <Pas titlu="Alegeți rolul clinic">
+    Medic, Asistent, Recepționer sau Fără. Pentru Medic, alegeți și specialitatea.
+  </Pas>
+  <Pas titlu="Stabiliți drepturile de administrare">
+    Bifați **Administrator al cabinetului**. Pentru o perioadă limitată, bifați și **Temporar** și alegeți ziua **Până la (inclusiv)**. După acea zi, drepturile dispar singure.
+  </Pas>
+  <Pas titlu="Alegeți accesul">
+    **Activ** sau **Suspendat**, apoi apăsați <Buton>Salvează</Buton> (sau <Buton>Suspendă</Buton>).
+  </Pas>
+</Pasi>
 
-Schimbările se aplică imediat.
+### Suspendarea
+
+Un membru suspendat nu mai poate intra în cabinet până îl reactivați: este scos din aplicație pe loc și vede mesajul „Accesul la acest cabinet este suspendat”. Un medic suspendat nu mai poate fi ales la programări noi, nici de recepție, nici de Recepția AI sau din portalul pacientului. Programările, fișele și notele existente rămân neschimbate, iar locul de medic rămâne în abonament. Ca să nu mai plătiți locul, eliminați medicul.
+
+Titularul cabinetului și propriul cont nu pot fi suspendate. Pentru reactivare, deschideți din nou <Buton secundar>Modifică</Buton> și alegeți **Activ**.
 
 <Ecran id="configurare-cabinet/membri" alt="Organizație, fila Membri, cu tabelul echipei">
   <Sageata tinta="adauga" eticheta="Adaugă membru" pozitie="jos" />
   <Marcaj tinta="rol-clinic" nr={1} eticheta="Rolul clinic al membrului." />
-  <Marcaj tinta="admin" nr={2} eticheta="Dreptul de administrator." />
+  <Marcaj tinta="admin" nr={2} eticheta="Dreptul de administrator, permanent sau până la o dată." />
   <Zona tinta="tabel" />
 </Ecran>
 
@@ -94,8 +110,14 @@ Dacă sunteți administrator fără rol clinic, apăsați <Buton secundar>Deveni
   <Intrebare intrebare="Nu pot elimina un medic: are vizite nefinalizate.">
     Medicul are schițe în lucru. Finalizați-le sau documentați-le manual, apoi reîncercați eliminarea.
   </Intrebare>
-  <Intrebare intrebare="Primesc „Organizația trebuie să aibă cel puțin un administrator.”">
-    Nu puteți elimina sau debifa ultimul administrator. Faceți mai întâi alt membru administrator.
+  <Intrebare intrebare="Primesc „Cabinetul trebuie să aibă cel puțin un administrator permanent activ.”">
+    Nu puteți suspenda, face temporar sau lăsa fără drepturi ultimul administrator permanent. Faceți mai întâi alt membru administrator, fără dată de expirare.
+  </Intrebare>
+  <Intrebare intrebare="Primesc „Organizația trebuie să aibă cel puțin un administrator.” la eliminare">
+    Nu puteți elimina ultimul administrator. Faceți mai întâi alt membru administrator.
+  </Intrebare>
+  <Intrebare intrebare="Nu pot alege Suspendat.">
+    Titularul cabinetului și propriul cont nu pot fi suspendate.
   </Intrebare>
   <Intrebare intrebare="Nu văd coșul de gunoi pe rândul meu.">
     Nu vă puteți elimina propriul cont. Nici proprietarul cabinetului nu poate fi eliminat.
