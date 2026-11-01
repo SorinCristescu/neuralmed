@@ -50,7 +50,11 @@ export function PhysicianNotesPanel({ patientId, notes }: { patientId: string; n
           </p>
         </div>
         {step === "closed" && (
-          <NMButton size="sm" onClick={() => setStep("write")}>
+          <NMButton
+            size="sm"
+            onClick={() => setStep("write")}
+            hint="Scrieți o notă pe care pacientul o citește în portal"
+          >
             Notă pentru pacient
           </NMButton>
         )}
@@ -74,10 +78,21 @@ export function PhysicianNotesPanel({ patientId, notes }: { patientId: string; n
               {text.length} / {NOTE_MAX}
             </span>
             <div className="flex gap-2">
-              <NMButton size="sm" variant="ghost" onClick={() => setStep("closed")}>
+              <NMButton
+                size="sm"
+                variant="ghost"
+                onClick={() => setStep("closed")}
+                hint="Închideți nota fără s-o trimiteți"
+              >
                 Renunță
               </NMButton>
-              <NMButton size="sm" disabled={!body} onClick={() => setStep("confirm")}>
+              <NMButton
+                size="sm"
+                disabled={!body}
+                onClick={() => setStep("confirm")}
+                hint="Recitiți nota înainte s-o trimiteți"
+                disabledHint="Scrieți întâi textul notei"
+              >
                 Continuă
               </NMButton>
             </div>
@@ -91,10 +106,21 @@ export function PhysicianNotesPanel({ patientId, notes }: { patientId: string; n
           <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{body}</p>
           <p className="text-xs text-muted-foreground">Pacientul va vedea nota în portal. O notă trimisă nu se mai poate modifica.</p>
           <div className="flex gap-2">
-            <NMButton size="sm" disabled={busy} onClick={() => void send()}>
+            <NMButton
+              size="sm"
+              disabled={busy}
+              onClick={() => void send()}
+              hint="Pacientul primește un email și o notificare; nota nu se mai poate modifica"
+            >
               {busy ? "Se trimite…" : "Trimite nota"}
             </NMButton>
-            <NMButton size="sm" variant="ghost" disabled={busy} onClick={() => setStep("write")}>
+            <NMButton
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => setStep("write")}
+              hint="Înapoi la text, ca să-l modificați"
+            >
               Înapoi
             </NMButton>
           </div>

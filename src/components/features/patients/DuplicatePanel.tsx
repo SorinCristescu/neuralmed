@@ -17,6 +17,7 @@ import {
   NMDialogTrigger,
 } from "@/components/nm/dialog";
 import { NMInput } from "@/components/nm/input";
+import { Hint } from "@/components/ui/hint";
 import { flagDuplicate, rejectDuplicate } from "@/features/patients/server/duplicate-actions";
 import type { FlagReason } from "@/features/patients/server/duplicates";
 import type { PatientCandidate } from "@/features/patients/server/identity";
@@ -90,21 +91,25 @@ export function DuplicateNotices({
             </p>
             <p className="text-sm">
               Poate fi aceeași persoană cu{" "}
-              <Link href={`/patients/${n.other.id}`} className="font-medium underline underline-offset-2">
-                {n.other.fullName}
-              </Link>{" "}
+              <Hint text="Deschide cealaltă fișă, ca să le comparați">
+                <Link href={`/patients/${n.other.id}`} className="font-medium underline underline-offset-2">
+                  {n.other.fullName}
+                </Link>
+              </Hint>{" "}
               <span className="font-mono text-xs text-muted-foreground">({describePatient(n.other)})</span>
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             {canMerge && patientId && (
-              <Link
-                href={`/patients/${patientId}/unire?cu=${n.other.id}`}
-                className={nmButtonVariants({ variant: "ghost", size: "sm" })}
-                data-doc="uneste-fisele"
-              >
-                Unește fișele
-              </Link>
+              <Hint text="Alegeți ce date păstrați din fiecare fișă, apoi le uniți într-una singură">
+                <Link
+                  href={`/patients/${patientId}/unire?cu=${n.other.id}`}
+                  className={nmButtonVariants({ variant: "ghost", size: "sm" })}
+                  data-doc="uneste-fisele"
+                >
+                  Unește fișele
+                </Link>
+              </Hint>
             )}
             <NMButton
               type="button"
@@ -112,6 +117,7 @@ export function DuplicateNotices({
               size="sm"
               disabled={pending !== null}
               onClick={() => void reject(n.id)}
+              hint="Semnul dispare de pe ambele fișe; ele rămân separate"
             >
               {pending === n.id ? "Se salvează…" : "Nu sunt aceeași persoană"}
             </NMButton>
@@ -180,7 +186,13 @@ export function FlagDuplicateDialog({ patientId, patientName }: { patientId: str
   return (
     <NMDialog open={open} onOpenChange={onOpenChange}>
       <NMDialogTrigger asChild>
-        <NMButton type="button" variant="ghost" size="sm" data-doc="semnaleaza-duplicat">
+        <NMButton
+          type="button"
+          variant="ghost"
+          size="sm"
+          data-doc="semnaleaza-duplicat"
+          hint="Marcați că alt pacient pare aceeași persoană; nimic nu se unește"
+        >
           <CopyPlus aria-hidden /> Semnalează duplicat
         </NMButton>
       </NMDialogTrigger>
@@ -222,19 +234,21 @@ export function FlagDuplicateDialog({ patientId, patientName }: { patientId: str
             <ul className="max-h-56 divide-y divide-border-muted overflow-y-auto border border-border-muted">
               {shown.map((p) => (
                 <li key={p.id}>
-                  <button
-                    type="button"
-                    aria-pressed={chosen?.id === p.id}
-                    onClick={() => setChosen(p)}
-                    className={cn(
-                      "flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left",
-                      "hover:bg-surface-card focus-visible:bg-surface-card focus-visible:outline-none",
-                      chosen?.id === p.id && "bg-primary-soft",
-                    )}
-                  >
-                    <span className="text-sm font-medium">{p.fullName}</span>
-                    <span className="font-mono text-xs text-muted-foreground">{describePatient(p)}</span>
-                  </button>
+                  <Hint text="Alegeți acest pacient" side="right">
+                    <button
+                      type="button"
+                      aria-pressed={chosen?.id === p.id}
+                      onClick={() => setChosen(p)}
+                      className={cn(
+                        "flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left",
+                        "hover:bg-surface-card focus-visible:bg-surface-card focus-visible:outline-none",
+                        chosen?.id === p.id && "bg-primary-soft",
+                      )}
+                    >
+                      <span className="text-sm font-medium">{p.fullName}</span>
+                      <span className="font-mono text-xs text-muted-foreground">{describePatient(p)}</span>
+                    </button>
+                  </Hint>
                 </li>
               ))}
             </ul>
@@ -249,7 +263,12 @@ export function FlagDuplicateDialog({ patientId, patientName }: { patientId: str
                   : ""}
           </p>
           <NMDialogFooter>
-            <NMButton type="submit" disabled={!chosen || pending}>
+            <NMButton
+              type="submit"
+              disabled={!chosen || pending}
+              hint="Semnul apare pe ambele fișe, până când cineva le unește sau îl respinge"
+              disabledHint={pending ? "Se salvează…" : "Alegeți întâi pacientul din listă"}
+            >
               {pending ? "Se salvează…" : "Semnalează"}
             </NMButton>
           </NMDialogFooter>

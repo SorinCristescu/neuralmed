@@ -1,4 +1,5 @@
 import { formatAppTime } from "@/lib/datetime";
+import { Hint } from "@/components/ui/hint";
 
 // Small building blocks shared by the patient record's panels (clinical and
 // identity alike), so every section of the Fișă reads the same.
@@ -40,10 +41,12 @@ export function EmptyState({ children }: { children: React.ReactNode }) {
 }
 
 /** The status at the end of a visit or appointment row. */
-export function StatusPill({ children }: { children: React.ReactNode }) {
+export function StatusPill({ children, hint }: { children: React.ReactNode; hint?: string }) {
   return (
-    <span className="inline-block shrink-0 bg-surface-card px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
-      {children}
-    </span>
+    <Hint text={hint}>
+      <span className="inline-block shrink-0 bg-surface-card px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
+        {children}
+      </span>
+    </Hint>
   );
 }

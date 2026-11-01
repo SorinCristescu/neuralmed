@@ -180,6 +180,7 @@ export function DeclarationReview({
                   size="sm"
                   onClick={() => handleConfirm(d)}
                   disabled={pending !== null}
+                  hint="Ce a declarat pacientul rămâne în fișă, confirmat de dumneavoastră"
                 >
                   {pending === d.id ? "Se confirmă…" : "Confirmă"}
                 </NMButton>
@@ -246,6 +247,7 @@ export function DeclarationReview({
                     size="sm"
                     onClick={() => handleProposal(p, "rejected")}
                     disabled={pending !== null}
+                    hint="Modificarea nu se aplică; scrieți motivul mai sus"
                   >
                     Respinge
                   </NMButton>
@@ -254,6 +256,12 @@ export function DeclarationReview({
                     size="sm"
                     onClick={() => handleProposal(p, "accepted")}
                     disabled={pending !== null || p.problems.length > 0}
+                    hint="Modificarea propusă se aplică în fișă"
+                    disabledHint={
+                      p.problems.length > 0
+                        ? "Propunerea are probleme, listate mai sus; nu poate fi acceptată așa"
+                        : "Se salvează…"
+                    }
                   >
                     Acceptă
                   </NMButton>
