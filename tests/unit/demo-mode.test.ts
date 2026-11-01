@@ -109,10 +109,11 @@ describe("demo database guard", () => {
 });
 
 describe("demo background jobs", () => {
-  it("registers only the scribe pipeline, the reset and the jobs that e-mail through the patient sender", () => {
+  it("registers only the scribe pipeline, the reset, form drafting and the jobs that e-mail through the patient sender", () => {
     expect([...DEMO_FUNCTION_IDS].sort()).toEqual(
       [
         "demo-reset",
+        "draft-form-from-upload",
         "generate-visit-summary",
         "process-visit-recording",
         "send-invitations",
@@ -121,6 +122,12 @@ describe("demo background jobs", () => {
       ].sort(),
     );
     expect(DEMO_ONLY_FUNCTION_IDS).toEqual(["demo-reset"]);
+  });
+
+  // «Formular nou › Din document» stayed «se pregătește» forever on the demo:
+  // the job that drafts it was never registered there (found with #175).
+  it("drafts a form imported from a document on the demo", () => {
+    expect(DEMO_FUNCTION_IDS).toContain("draft-form-from-upload");
   });
 
   it("runs the memento on the demo (ticket #115)", () => {
