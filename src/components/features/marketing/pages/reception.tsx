@@ -14,8 +14,8 @@ import {
 } from "lucide-react";
 
 import { ArrowLink, Bi, DiagramFrame } from "@/components/features/landing/primitives";
-import { ChatMock } from "../chat-mock";
-import { ChannelsDiagram } from "../diagrams";
+import { ReceptionCall } from "../illustrations/reception-call";
+import { ReceptionChannels } from "../illustrations/reception-channels";
 import { MotionRoot } from "../motion";
 import {
   CTABand,
@@ -56,17 +56,9 @@ export function ReceptionPage() {
           </>
         }
         aside={
-          <ChatMock
-            lines={[
-              { from: "patient", ro: "Bună seara, aș vrea o programare la dr. Ionescu săptămâna viitoare, după 17.", en: "Good evening, I'd like an appointment with Dr. Ionescu next week, after 5." },
-              { from: "nm", ro: "Bună seara, sunt asistentul vocal al cabinetului. Dr. Ionescu are liber joi la 18:00. Vă convine?", en: "Good evening, I'm the practice's voice assistant. Dr. Ionescu is free Thursday at 6 pm. Does that suit you?" },
-              { from: "patient", ro: "Da, joi e bine.", en: "Yes, Thursday works." },
-              { from: "nm", ro: "La ce adresă de email vă trimit confirmarea? Vă rog să mi-o spuneți literă cu literă.", en: "Which e-mail should I send the confirmation to? Please spell it out for me." },
-              { from: "nm", ro: "Programare la dr. Ionescu, joi la 18:00. Confirmați?", en: "Appointment with Dr. Ionescu, Thursday at 6 pm. Shall I confirm?" },
-              { from: "patient", ro: "Da.", en: "Yes." },
-              { from: "nm", ro: "Mulțumim pentru programare, la revedere!", en: "Thank you for booking, goodbye!" },
-            ]}
-          />
+          <DiagramFrame enlarge={false}>
+            <ReceptionCall />
+          </DiagramFrame>
         }
       />
 
@@ -90,8 +82,10 @@ export function ReceptionPage() {
           en: "Every booking keeps its source, so you know where patients come from. E-mails to the patient go out as “Your practice (via NeuralMed)”.",
         }}
       >
-        <DiagramFrame>
-          <ChannelsDiagram />
+        <DiagramFrame enlarge={false}>
+          <div className="mx-auto max-w-3xl">
+            <ReceptionChannels />
+          </div>
         </DiagramFrame>
       </Section>
 
