@@ -2491,22 +2491,22 @@ export const SHOTS: Record<string, Shot> = {
     "height": 900,
     "targets": {
       "tab-export": {
-        "x": 536,
+        "x": 435,
         "y": 304,
         "w": 54,
         "h": 42
       },
       "programari": {
         "x": 240,
-        "y": 442,
-        "w": 148,
-        "h": 30
+        "y": 462,
+        "w": 165,
+        "h": 34
       },
       "lista": {
         "x": 240,
         "y": 346,
         "w": 1088,
-        "h": 372
+        "h": 322
       }
     },
     "themes": [
@@ -2524,15 +2524,9 @@ export const SHOTS: Record<string, Shot> = {
         "w": 782,
         "h": 16
       },
-      "venituri": {
-        "x": 265,
-        "y": 477,
-        "w": 782,
-        "h": 16
-      },
       "ore": {
         "x": 265,
-        "y": 639,
+        "y": 477,
         "w": 782,
         "h": 16
       }

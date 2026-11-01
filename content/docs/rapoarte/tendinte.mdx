@@ -1,6 +1,6 @@
 ---
 title: Tendințe pe 6 luni
-description: Tabloul de bord cu evoluția programărilor, veniturilor și orelor rezervate în ultimele 6 luni.
+description: Tabloul de bord cu evoluția programărilor și orelor rezervate în ultimele 6 luni.
 routes: ["/reports/dashboard"]
 ---
 
@@ -8,7 +8,7 @@ Vedeți, lună de lună, cum evoluează cabinetul în ultimele 6 luni.
 
 ## Pentru cine
 
-<Rol>Administrator</Rol> <Rol>Medic</Rol> <Rol>Asistent</Rol>.
+<Rol>Administrator</Rol> vede tot cabinetul. <Rol>Medic</Rol> vede doar propriile programări.
 
 ## Înainte să începeți
 
@@ -20,18 +20,14 @@ Pagina **Tendințe pe ultimele 6 luni** nu are încă un link în meniu. O desch
   <Pas titlu="Programări și neprezentări">
     Barele pline arată programările din fiecare lună. Barele galbene arată neprezentările.
   </Pas>
-  <Pas titlu="Venituri facturate pe lună">
-    Valoarea facturilor emise în fiecare lună. Dedesubt: **Total emis** și **Încasat**. Doar administratorii și medicii văd această parte.
-  </Pas>
   <Pas titlu="Ore rezervate per medic">
     Pentru fiecare medic: numărul de programări și orele rezervate în perioada curentă.
   </Pas>
 </Pasi>
 
-<Ecran id="rapoarte/tendinte" alt="Tendințe pe ultimele 6 luni: programări, venituri și ore rezervate">
+<Ecran id="rapoarte/tendinte" alt="Tendințe pe ultimele 6 luni: programări și ore rezervate">
   <Marcaj tinta="programari" nr={1} eticheta="Programări și neprezentări." />
-  <Marcaj tinta="venituri" nr={2} eticheta="Venituri facturate pe lună." />
-  <Marcaj tinta="ore" nr={3} eticheta="Ore rezervate per medic." />
+  <Marcaj tinta="ore" nr={2} eticheta="Ore rezervate per medic." />
 </Ecran>
 
 ## Probleme frecvente

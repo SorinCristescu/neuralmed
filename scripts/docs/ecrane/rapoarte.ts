@@ -30,10 +30,9 @@ export const RAPOARTE: ShotDef[] = [
     id: "rapoarte/tendinte",
     persona: "admin",
     route: "/reports/dashboard",
-    note: "Tendințe pe ultimele 6 luni, cu programări și facturi emise în demo.",
+    note: "Tendințe pe ultimele 6 luni, cu programări în demo.",
     targets: {
       programari: "text=Programări (bare pline) și neprezentări (bare galbene)",
-      venituri: "text=Venituri facturate pe lună",
       ore: "text=Ore rezervate per medic (perioada curentă)",
     },
   },
