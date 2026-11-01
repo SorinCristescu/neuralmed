@@ -86,6 +86,21 @@ Fiecare etapă: lista elementelor interactive din paginile grupului (inclusiv di
 
 `AssistantPanel.tsx` și restul insulelor din layout se verifică în etapa 1, ca să urmeze aceeași regulă.
 
+## Ce s-a schimbat față de plan, la implementare
+
+- **Butoane dezactivate:** explicația e opțională, prin `disabledHint` pe `NMButton` (sau `explainDisabled` pe `Hint`). Când e cerută, învelișul `<span>` există mereu, nu doar cât timp butonul e dezactivat. Altfel React ar recrea butonul și s-ar pierde focusul.
+- **Structura elementelor nu se schimbă niciodată** odată cu textul sau cu starea dezactivat. Fără text, sfatul stă închis (`open={false}`).
+- **Sfaturile imbricate:** câștigă cel mai interior. De exemplu, iconița de canal din cardul de programare își arată sfatul ei, nu pe al cardului.
+- **Sfaturile nu rămân deschise sub mouse** (`disableHoverableContent`), ca să nu blocheze elementul de alături.
+- **Proprietățile primite de la un `…Trigger asChild`** trec la controlul real. Altfel, dialogurile deschise dintr-o pagină server nu mai porneau.
+- **`hasText`** stă în `src/lib/has-text.ts`: o componentă server nu poate apela o funcție dintr-un modul `"use client"`.
+- **Ceasul** își deschide sfatul în jos (`bottom`, aliniat la dreapta), ca să nu acopere clopoțelul.
+- **Pagina Mesaje** (#90) a apărut pe `main` după plan și a intrat în etapa 2.
+- **Fără sfat, intenționat:**
+  - câmpurile de formular (inputuri, select-uri, comutatoare, butoane radio, opțiunile din combobox-uri);
+  - elementele din paleta editorului de formulare, care arată deja „Trageți în Secțiuni formular” la hover;
+  - cardurile și linkurile interne din textul documentației, care își descriu singure destinația.
+
 ## Cum lucrăm (din regulile proiectului)
 
 - Worktree propriu: `../neuralmed-tooltipuri`, cu `node_modules` clonat prin `cp -Rc`, nu link simbolic.
