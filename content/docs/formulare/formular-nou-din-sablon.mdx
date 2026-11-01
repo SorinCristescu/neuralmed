@@ -13,7 +13,7 @@ Aflați cum creați un formular nou și ce punct de pornire să alegeți.
 ## Cele trei puncte de pornire
 
 - **Din șablon**: copiați un formular pregătit de NeuralMed (note pe specialități, chestionarul generic, consimțăminte, scrisoarea medicală). Șabloanele specialității dumneavoastră apar primele.
-- **Din document**: încărcați formularul pe care îl folosiți deja, în PDF sau Word (cel mult 10 MB). AI pregătește o schiță pe care o revizuiți.
+- **Din document**: încărcați formularul pe care îl folosiți deja, în PDF sau Word (cel mult 10 MB). Merge și un PDF scanat, de cel mult 20 de pagini. AI pregătește o schiță pe care o revizuiți.
 - **Gol**: porniți de la zero și adăugați singur câmpurile.
 
 ## Pași
@@ -44,7 +44,7 @@ Aflați cum creați un formular nou și ce punct de pornire să alegeți.
 ## Ce se întâmplă după
 
 - Formularul nou are starea **Schiță** și nu este încă folosit nicăieri.
-- La **Din document**, schița AI durează în jur de un minut. Reîncărcați pagina ca să o vedeți. Puteți începe și manual între timp.
+- La **Din document**, schița AI durează în jur de un minut, iar pentru un PDF scanat câteva minute. Reîncărcați pagina ca să o vedeți. Puteți începe și manual între timp.
 - Verificați câmpurile în constructor, apoi publicați formularul.
 
 ## Probleme frecvente
@@ -58,6 +58,9 @@ Aflați cum creați un formular nou și ce punct de pornire să alegeți.
   </Intrebare>
   <Intrebare intrebare="Apare mesajul „Schița AI a eșuat”.">
     Documentul nu a putut fi transformat automat. Construiți câmpurile manual sau creați un formular nou dintr-un șablon.
+  </Intrebare>
+  <Intrebare intrebare="Documentul meu e scanat. Merge?">
+    Da, dacă are cel mult 20 de pagini. AI citește imaginea paginilor, deci verificați cu atenție schița: un scan neclar poate da etichete greșite. Pentru un document mai lung, împărțiți-l sau încărcați varianta cu text.
   </Intrebare>
   <Intrebare intrebare="Ca administrator, primesc o eroare când creez o notă clinică.">
     Administratorii pot crea doar consimțăminte și documente administrative. Celelalte tipuri le creează un medic.

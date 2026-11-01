@@ -56,7 +56,7 @@ export function UploadDropzone({
         return;
       }
 
-      notify.success("Document primit — schița AI se pregătește (~1 minut).");
+      notify.success("Document primit — schița AI se pregătește (~1 minut; un PDF scanat poate dura câteva minute).");
       onQueued(drafted.data.templateId);
     } catch {
       notify.error("Încărcarea a eșuat — verificați conexiunea.");
@@ -100,7 +100,7 @@ export function UploadDropzone({
             ? "Se trimite la procesare…"
             : "Trageți documentul aici sau apăsați pentru a alege"}
       </p>
-      <p className="font-mono text-[11px] text-faint">PDF / Word · max 10 MB</p>
+      <p className="font-mono text-[11px] text-faint">PDF (și scanat, max 20 pagini) / Word · max 10 MB</p>
       <input
         ref={inputRef}
         type="file"

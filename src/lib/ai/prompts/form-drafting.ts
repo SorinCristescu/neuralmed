@@ -94,3 +94,22 @@ export function draftingUserMessage(documentText: string): string {
 export function retryFeedbackMessage(errors: string): string {
   return `Schema propusă a picat validarea contractului. Corectează EXACT aceste probleme și propune schema din nou, integral:\n\n${errors}`;
 }
+
+/**
+ * The two turns that ask for a corrected schema after an invalid one. The
+ * errors answer the model's tool_use as its tool_result: the API refuses a
+ * plain user text right after a tool_use, which made every retry fail.
+ */
+export function retryTurns(
+  firstContent: Anthropic.ContentBlock[],
+  errors: string,
+): [Anthropic.MessageParam, Anthropic.MessageParam] {
+  const toolUse = firstContent.find((b) => b.type === "tool_use");
+  const feedback = retryFeedbackMessage(errors);
+  return [
+    { role: "assistant", content: firstContent },
+    toolUse && toolUse.type === "tool_use"
+      ? { role: "user", content: [{ type: "tool_result", tool_use_id: toolUse.id, is_error: true, content: feedback }] }
+      : { role: "user", content: feedback },
+  ];
+}
