@@ -18,6 +18,7 @@ import {
 import { appNow } from "@/lib/datetime";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/hint";
 import {
   Select,
   SelectContent,
@@ -27,7 +28,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { useCalendar } from "./context";
-import { getAppointmentsCount, navigateDate, rangeText } from "./helpers";
+import { getAppointmentsCount, navigateDate, rangeText, stepHint } from "./helpers";
 import { DirectArrivalDialog } from "../DirectArrivalDialog";
 import { QuickBookDialog } from "./dialogs";
 import { CalendarSettings } from "./settings";
@@ -46,18 +47,21 @@ export function TodayButton() {
   const today = appNow();
 
   return (
-    <button
-      className="flex size-14 flex-col items-start overflow-hidden border focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-      onClick={() => setSelectedDate(today)}
-      aria-label="Sari la azi"
-    >
-      <p className="flex h-6 w-full items-center justify-center bg-primary text-center font-mono text-[11px] font-semibold uppercase tracking-[0.04em] text-primary-foreground">
-        {format(today, "MMM", { locale: ro })}
-      </p>
-      <p className="flex w-full flex-1 items-center justify-center text-lg font-bold">
-        {today.getDate()}
-      </p>
-    </button>
+    // Bottom: the tile heads the toolbar under the top bar.
+    <Hint text="Mergeți la ziua de azi" side="bottom">
+      <button
+        className="flex size-14 flex-col items-start overflow-hidden border focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        onClick={() => setSelectedDate(today)}
+        aria-label="Sari la azi"
+      >
+        <p className="flex h-6 w-full items-center justify-center bg-primary text-center font-mono text-[11px] font-semibold uppercase tracking-[0.04em] text-primary-foreground">
+          {format(today, "MMM", { locale: ro })}
+        </p>
+        <p className="flex w-full flex-1 items-center justify-center text-lg font-bold">
+          {today.getDate()}
+        </p>
+      </button>
+    </Hint>
   );
 }
 
@@ -89,29 +93,33 @@ export function DateNavigator({
       </div>
 
       <div className="flex items-center gap-2">
-        <Button
-          variant="outline"
-          size="icon"
-          className="size-6.5"
-          aria-label="Anterior"
-          onClick={() => setSelectedDate(navigateDate(selectedDate, view, "previous"))}
-        >
-          <ChevronLeft className="size-4" />
-        </Button>
+        <Hint text={stepHint(view, "previous")} side="bottom">
+          <Button
+            variant="outline"
+            size="icon"
+            className="size-6.5"
+            aria-label="Anterior"
+            onClick={() => setSelectedDate(navigateDate(selectedDate, view, "previous"))}
+          >
+            <ChevronLeft className="size-4" />
+          </Button>
+        </Hint>
 
         <p className="text-sm text-muted-foreground">
           {rangeText(view, selectedDate)}
         </p>
 
-        <Button
-          variant="outline"
-          size="icon"
-          className="size-6.5"
-          aria-label="Următor"
-          onClick={() => setSelectedDate(navigateDate(selectedDate, view, "next"))}
-        >
-          <ChevronRight className="size-4" />
-        </Button>
+        <Hint text={stepHint(view, "next")} side="bottom">
+          <Button
+            variant="outline"
+            size="icon"
+            className="size-6.5"
+            aria-label="Următor"
+            onClick={() => setSelectedDate(navigateDate(selectedDate, view, "next"))}
+          >
+            <ChevronRight className="size-4" />
+          </Button>
+        </Hint>
       </div>
     </div>
   );
@@ -146,9 +154,11 @@ export function PhysicianSelect() {
 
   return (
     <Select value={selectedPhysicianId} onValueChange={setSelectedPhysicianId}>
-      <SelectTrigger className="flex-1 md:w-52" aria-label="Filtru medic">
-        <SelectValue />
-      </SelectTrigger>
+      <Hint text="Arătați programările unui singur medic sau ale tuturor" side="bottom">
+        <SelectTrigger className="flex-1 md:w-52" aria-label="Filtru medic">
+          <SelectValue />
+        </SelectTrigger>
+      </Hint>
       <SelectContent align="end">
         <SelectItem value="all">
           <div className="flex items-center gap-2">
@@ -187,20 +197,22 @@ function DirectArrivalButton() {
       defaultPhysicianId={selectedPhysicianId !== "all" ? selectedPhysicianId : undefined}
       onBooked={refresh}
     >
-      <Button variant="outline" className="flex-1 sm:flex-none">
-        <DoorOpen />
-        Pacient sosit
-      </Button>
+      <Hint text="Programați acum un pacient venit fără programare" side="bottom">
+        <Button variant="outline" className="flex-1 sm:flex-none">
+          <DoorOpen />
+          Pacient sosit
+        </Button>
+      </Hint>
     </DirectArrivalDialog>
   );
 }
 
-const VIEWS: { view: TCalendarView; label: string; icon: React.ElementType }[] = [
-  { view: "day", label: "Zi", icon: List },
-  { view: "week", label: "Săptămână", icon: Columns3 },
-  { view: "month", label: "Lună", icon: Grid2x2 },
-  { view: "year", label: "An", icon: Grid3x3 },
-  { view: "agenda", label: "Agendă", icon: CalendarRange },
+const VIEWS: { view: TCalendarView; label: string; hint: string; icon: React.ElementType }[] = [
+  { view: "day", label: "Zi", hint: "Zi: programările unei zile, pe ore", icon: List },
+  { view: "week", label: "Săptămână", hint: "Săptămână: șapte zile, pe ore", icon: Columns3 },
+  { view: "month", label: "Lună", hint: "Lună: toată luna, pe zile", icon: Grid2x2 },
+  { view: "year", label: "An", hint: "An: cele 12 luni, cu zilele care au programări", icon: Grid3x3 },
+  { view: "agenda", label: "Agendă", hint: "Agendă: lista programărilor, în ordine", icon: CalendarRange },
 ];
 
 export function CalendarHeader({
@@ -222,18 +234,18 @@ export function CalendarHeader({
       <div className="flex flex-col items-center gap-1.5 sm:flex-row sm:justify-between">
         <div className="flex w-full items-center gap-1.5">
           <div className="inline-flex">
-            {VIEWS.map(({ view: v, label, icon: Icon }, i) => (
-              <Button
-                key={v}
-                aria-label={`Vezi pe ${label.toLowerCase()}`}
-                title={label}
-                size="icon"
-                variant={view === v ? "default" : "outline"}
-                className={cn("[&_svg]:size-4.5", i > 0 && "-ml-px")}
-                onClick={() => onViewChange(v)}
-              >
-                <Icon strokeWidth={1.8} />
-              </Button>
+            {VIEWS.map(({ view: v, label, hint, icon: Icon }, i) => (
+              <Hint key={v} text={hint} side="bottom">
+                <Button
+                  aria-label={`Vezi pe ${label.toLowerCase()}`}
+                  size="icon"
+                  variant={view === v ? "default" : "outline"}
+                  className={cn("[&_svg]:size-4.5", i > 0 && "-ml-px")}
+                  onClick={() => onViewChange(v)}
+                >
+                  <Icon strokeWidth={1.8} />
+                </Button>
+              </Hint>
             ))}
           </div>
 
@@ -244,10 +256,12 @@ export function CalendarHeader({
         <div className="flex w-full gap-2 sm:w-auto">
           <DirectArrivalButton />
           <QuickBookDialog>
-            <Button className="flex-1 sm:flex-none">
-              <Plus />
-              Programare nouă
-            </Button>
+            <Hint text="Alegeți pacientul, medicul, ziua și ora" side="bottom" align="end">
+              <Button className="flex-1 sm:flex-none">
+                <Plus />
+                Programare nouă
+              </Button>
+            </Hint>
           </QuickBookDialog>
         </div>
       </div>

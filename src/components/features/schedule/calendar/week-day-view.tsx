@@ -24,12 +24,13 @@ import { CalendarDays, ChevronLeft, ChevronRight, Clock, UserRound } from "lucid
 import { appNow, isAppToday } from "@/lib/datetime";
 import { ReadinessBadge } from "@/components/features/onboarding/OutstandingWork";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/hint";
 import { cn } from "@/lib/utils";
 import { useCalendar } from "./context";
 import { DraggableAppointment, DroppableTimeBlock } from "./dnd";
 import { AppointmentDetailsDialog, QuickBookDialog } from "./dialogs";
 import { ChannelIcon, EventDot, eventColorKey, eventColorVariants } from "./event-styles";
-import { confirmationAlertClass } from "./helpers";
+import { appointmentCardHint, confirmationAlertClass } from "./helpers";
 import { useConfirmationAlert } from "./use-now";
 import {
   WEEK_OPTS,
@@ -71,44 +72,46 @@ function AppointmentBlock({ appointment }: { appointment: CalendarAppointment })
   return (
     <DraggableAppointment appointment={appointment}>
       <AppointmentDetailsDialog appointment={appointment}>
-        <div
-          role="button"
-          tabIndex={0}
-          onKeyDown={onKeyDown}
-          // Read by the Documentație capture (scripts/docs/ecrane/programari.ts)
-          // to find a booked appointment and set the clock around it.
-          data-doc-status={appointment.status}
-          data-doc-start={appointment.startsAt}
-          // The assistant's guided tours point here (docs <Pas tinta>): only an
-          // appointment starting soon is one to confirm; a missed one is not.
-          data-doc={alert === "call" ? "programare-neconfirmata" : "card-programare"}
-          style={{ height: `${heightInPixels}px` }}
-          className={cn(
-            "flex select-none flex-col gap-0.5 truncate whitespace-nowrap border px-2 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-            eventColorVariants({ color }),
-            confirmationAlertClass(alert),
-            durationInMinutes < 35 && "justify-center py-0",
-          )}
-        >
-          <div className="flex items-center gap-1.5 truncate">
-            {["mixed", "dot"].includes(badgeVariant) && (
-              <EventDot className="event-dot shrink-0" />
+        <Hint text={appointmentCardHint(appointment, alert, "hour")}>
+          <div
+            role="button"
+            tabIndex={0}
+            onKeyDown={onKeyDown}
+            // Read by the Documentație capture (scripts/docs/ecrane/programari.ts)
+            // to find a booked appointment and set the clock around it.
+            data-doc-status={appointment.status}
+            data-doc-start={appointment.startsAt}
+            // The assistant's guided tours point here (docs <Pas tinta>): only an
+            // appointment starting soon is one to confirm; a missed one is not.
+            data-doc={alert === "call" ? "programare-neconfirmata" : "card-programare"}
+            style={{ height: `${heightInPixels}px` }}
+            className={cn(
+              "flex select-none flex-col gap-0.5 truncate whitespace-nowrap border px-2 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+              eventColorVariants({ color }),
+              confirmationAlertClass(alert),
+              durationInMinutes < 35 && "justify-center py-0",
             )}
-            <p className="truncate font-semibold">{appointment.patientName}</p>
-            {/* The forms' state (#106): ■ ready, ▶ waiting, ▲ at the cabinet. */}
-            <ReadinessBadge row={appointment.forms} compact className="ml-auto" />
-            <ChannelIcon
-              channel={appointment.channel}
-              className={cn("size-3 shrink-0", !appointment.forms?.total && "ml-auto")}
-            />
-          </div>
+          >
+            <div className="flex items-center gap-1.5 truncate">
+              {["mixed", "dot"].includes(badgeVariant) && (
+                <EventDot className="event-dot shrink-0" />
+              )}
+              <p className="truncate font-semibold">{appointment.patientName}</p>
+              {/* The forms' state (#106): ■ ready, ▶ waiting, ▲ at the cabinet. */}
+              <ReadinessBadge row={appointment.forms} compact className="ml-auto" />
+              <ChannelIcon
+                channel={appointment.channel}
+                className={cn("size-3 shrink-0", !appointment.forms?.total && "ml-auto")}
+              />
+            </div>
 
-          {durationInMinutes > 25 && (
-            <p>
-              {format(start, "HH:mm")} – {format(end, "HH:mm")}
-            </p>
-          )}
-        </div>
+            {durationInMinutes > 25 && (
+              <p>
+                {format(start, "HH:mm")} – {format(end, "HH:mm")}
+              </p>
+            )}
+          </div>
+        </Hint>
       </AppointmentDetailsDialog>
     </DraggableAppointment>
   );
@@ -158,11 +161,16 @@ function HourBlocks({ day, hour }: { day: Date; hour: number }) {
       {[0, 15, 30, 45].map((minute) => (
         <DroppableTimeBlock key={minute} date={day} hour={hour} minute={minute}>
           <QuickBookDialog startDate={day} startTime={{ hour, minute }}>
-            <div
-              className="absolute inset-x-0 h-[24px] cursor-pointer transition-colors hover:bg-accent"
-              style={{ top: `${(minute / 15) * 24}px` }}
-              aria-label={`Programează la ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`}
-            />
+            <Hint
+              text={`Programați la ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`}
+              align="start"
+            >
+              <div
+                className="absolute inset-x-0 h-[24px] cursor-pointer transition-colors hover:bg-accent"
+                style={{ top: `${(minute / 15) * 24}px` }}
+                aria-label={`Programează la ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`}
+              />
+            </Hint>
           </QuickBookDialog>
         </DroppableTimeBlock>
       ))}
@@ -498,31 +506,35 @@ function MiniCalendar() {
   return (
     <div className="w-fit p-3">
       <div className="mb-2 flex items-center justify-between">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-6"
-          aria-label="Luna anterioară"
-          onClick={() =>
-            setViewMonth(new Date(viewMonth.getFullYear(), viewMonth.getMonth() - 1, 1))
-          }
-        >
-          <ChevronLeft className="size-4" />
-        </Button>
+        <Hint text="Luna anterioară">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-6"
+            aria-label="Luna anterioară"
+            onClick={() =>
+              setViewMonth(new Date(viewMonth.getFullYear(), viewMonth.getMonth() - 1, 1))
+            }
+          >
+            <ChevronLeft className="size-4" />
+          </Button>
+        </Hint>
         <p className="text-sm font-semibold capitalize">
           {format(viewMonth, "MMMM yyyy", { locale: ro })}
         </p>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-6"
-          aria-label="Luna următoare"
-          onClick={() =>
-            setViewMonth(new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 1))
-          }
-        >
-          <ChevronRight className="size-4" />
-        </Button>
+        <Hint text="Luna următoare">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-6"
+            aria-label="Luna următoare"
+            onClick={() =>
+              setViewMonth(new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 1))
+            }
+          >
+            <ChevronRight className="size-4" />
+          </Button>
+        </Hint>
       </div>
 
       <div className="grid grid-cols-7 gap-0.5 text-center">
@@ -532,22 +544,23 @@ function MiniCalendar() {
           </span>
         ))}
         {cells.map((cell) => (
-          <button
-            key={cell.date.toISOString()}
-            onClick={() => setSelectedDate(cell.date)}
-            aria-label={format(cell.date, "d MMMM yyyy", { locale: ro })}
-            className={cn(
-              "flex size-7 items-center justify-center text-xs hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-              !isSameMonth(cell.date, viewMonth) && "text-faint",
-              isSameDay(cell.date, selectedDate) &&
-                "bg-primary font-semibold text-primary-foreground hover:bg-primary",
-              isAppToday(cell.date) &&
-                !isSameDay(cell.date, selectedDate) &&
-                "font-bold text-primary",
-            )}
-          >
-            {cell.day}
-          </button>
+          <Hint key={cell.date.toISOString()} text={`Mergeți la ${format(cell.date, "d MMMM", { locale: ro })}`}>
+            <button
+              onClick={() => setSelectedDate(cell.date)}
+              aria-label={format(cell.date, "d MMMM yyyy", { locale: ro })}
+              className={cn(
+                "flex size-7 items-center justify-center text-xs hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                !isSameMonth(cell.date, viewMonth) && "text-faint",
+                isSameDay(cell.date, selectedDate) &&
+                  "bg-primary font-semibold text-primary-foreground hover:bg-primary",
+                isAppToday(cell.date) &&
+                  !isSameDay(cell.date, selectedDate) &&
+                  "font-bold text-primary",
+              )}
+            >
+              {cell.day}
+            </button>
+          </Hint>
         ))}
       </div>
     </div>

@@ -389,6 +389,45 @@ export function confirmationAlert(
 }
 
 /** The class that draws the alert over the status colour. */
+/**
+ * The contextual hint on an appointment card (#197): the alert first, since
+ * that is the one thing to act on; then whether the card can be dragged.
+ * `move` is what dragging changes in this view (hour or day), or null where
+ * the view has no dragging (agenda).
+ */
+export function appointmentCardHint(
+  appointment: CalendarAppointment,
+  alert: ConfirmationAlert,
+  move: "hour" | "day" | null,
+): string {
+  if (alert === "call") return "Neconfirmată și începe curând: sunați pacientul";
+  if (alert === "missed") {
+    return appointment.status === "no_show"
+      ? "Pacientul nu s-a prezentat"
+      : "Ora a trecut fără confirmare";
+  }
+  // Finished or no-show: history, not draggable (dnd.tsx; the server agrees).
+  const frozen = appointment.status === "completed" || appointment.status === "no_show";
+  if (!move || frozen) return "Deschide detaliile programării";
+  return move === "hour"
+    ? "Detaliile programării; trageți cardul ca s-o mutați la altă oră"
+    : "Detaliile programării; trageți cardul ca s-o mutați în altă zi";
+}
+
+const STEP: Record<TCalendarView, [previous: string, next: string]> = {
+  day: ["Ziua anterioară", "Ziua următoare"],
+  week: ["Săptămâna anterioară", "Săptămâna următoare"],
+  month: ["Luna anterioară", "Luna următoare"],
+  year: ["Anul anterior", "Anul următor"],
+  // navigateDate steps the agenda by a month.
+  agenda: ["Luna anterioară", "Luna următoare"],
+};
+
+/** What the header's arrows step by in this view. */
+export function stepHint(view: TCalendarView, direction: "previous" | "next"): string {
+  return STEP[view][direction === "previous" ? 0 : 1];
+}
+
 export function confirmationAlertClass(alert: ConfirmationAlert): string {
   return alert === "call"
     ? "nm-confirm-call"

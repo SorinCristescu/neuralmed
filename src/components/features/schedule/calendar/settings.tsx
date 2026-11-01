@@ -4,6 +4,7 @@ import * as React from "react";
 import { Info, Settings2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/hint";
 import {
   Popover,
   PopoverContent,
@@ -77,14 +78,16 @@ export function CalendarSettings() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="Preferințe calendar"
-          className="shrink-0"
-        >
-          <Settings2 className="size-4" />
-        </Button>
+        <Hint text="Preferințe calendar: stilul cardurilor, orele vizibile, programul de lucru" side="bottom">
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Preferințe calendar"
+            className="shrink-0"
+          >
+            <Settings2 className="size-4" />
+          </Button>
+        </Hint>
       </PopoverTrigger>
 
       {/* 22rem: a working-hours row (switch, day, two hour selects) needs ~306px. */}
