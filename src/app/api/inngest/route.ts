@@ -29,6 +29,7 @@ import { ensurePatientAccountFn } from "@/inngest/ensure-patient-account";
 import { announceRecordNewsFn } from "@/inngest/announce-record-news";
 import { classifyFollowupResponseFn } from "@/inngest/classify-followup-response";
 import { sendFollowups } from "@/inngest/send-followups";
+import { supportRetention } from "@/inngest/support-retention";
 
 // Inngest serve endpoint. Requests are verified with INNGEST_SIGNING_KEY in
 // non-dev environments; every function file under src/inngest registers here.
@@ -61,6 +62,7 @@ const ALL_FUNCTIONS = [
     announceRecordNewsFn,
     sendFollowups,
     classifyFollowupResponseFn,
+    supportRetention,
   ];
 
 

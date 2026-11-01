@@ -2,12 +2,12 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
-import { inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt } from "drizzle-orm";
 
 import { sniffLabDocType } from "@/features/lab/sniff";
 import { SUPPORT_ATTACHMENT_MAX_BYTES, checkAttachments } from "@/features/support/support";
 import { db1 } from "@/lib/db/tier1/client";
-import { supportAttachments } from "@/lib/db/tier1/schema";
+import { supportAttachments, supportTickets } from "@/lib/db/tier1/schema";
 import { storageAdmin } from "@/lib/storage/client";
 
 // Suport screenshots (#226). The browser uploads straight to storage with a
@@ -115,4 +115,35 @@ export async function attachmentsByMessage(messageIds: string[]): Promise<Map<st
     map.set(r.messageId, list);
   }
   return map;
+}
+
+const RETENTION_DAYS = 90;
+
+/**
+ * Retention (#229): the screenshots of sesizări closed more than 90 days ago
+ * leave storage; their rows stay, marked purged, so the thread says
+ * «Captură ștearsă». Production only, nightly (src/inngest).
+ */
+export async function purgeClosedAttachments(now = new Date()): Promise<{ purged: number }> {
+  const cutoff = new Date(now.getTime() - RETENTION_DAYS * 86_400_000);
+  const rows = await db1
+    .select({ id: supportAttachments.id, path: supportAttachments.storagePath })
+    .from(supportAttachments)
+    .innerJoin(supportTickets, eq(supportTickets.id, supportAttachments.ticketId))
+    .where(
+      and(
+        isNull(supportAttachments.purgedAt),
+        eq(supportTickets.status, "closed"),
+        lt(supportTickets.closedAt, cutoff),
+      ),
+    )
+    .limit(500);
+  if (rows.length === 0) return { purged: 0 };
+  const { error } = await storageAdmin.storage.from(SUPPORT_BUCKET).remove(rows.map((r) => r.path));
+  if (error) throw new Error(`support retention: storage remove failed: ${error.message}`);
+  await db1
+    .update(supportAttachments)
+    .set({ purgedAt: now })
+    .where(inArray(supportAttachments.id, rows.map((r) => r.id)));
+  return { purged: rows.length };
 }

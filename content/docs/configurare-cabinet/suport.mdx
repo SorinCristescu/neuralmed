@@ -1,0 +1,58 @@
+---
+title: Suport
+description: Sesizări către echipa NeuralMed, fiecare cu numărul ei, și răspunsurile echipei.
+routes: ["/support", "/support/[id]"]
+---
+
+Scrieți echipei NeuralMed când ceva nu merge, când vedeți ce s-ar putea face mai bine sau când vă lipsește o funcționalitate.
+
+<InDemo>
+În demo, orice vizitator trimite sesizări, indiferent de persona aleasă. Sesizarea ajunge la echipa NeuralMed, iar răspunsul îl vedeți aici și pe e-mail.
+</InDemo>
+
+## Pentru cine
+
+<Rol>Administrator</Rol>.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți Suport">
+    Apăsați <Meniu>Suport</Meniu>. Vedeți sesizările cabinetului, cu cea mai recentă activitate sus.
+  </Pas>
+  <Pas titlu="Trimiteți o sesizare nouă">
+    Apăsați <Buton>Sesizare nouă</Buton> și alegeți tipul: **Eroare**, **Îmbunătățire**, **Funcționalitate nouă** sau **Întrebare**. Scrieți subiectul și descrierea.
+  </Pas>
+  <Pas titlu="Verificați ecranul">
+    Câmpul **Ecran** arată pagina pe care erați înainte să deschideți Suport. O puteți schimba.
+  </Pas>
+  <Pas titlu="Atașați capturi, dacă ajută">
+    Apăsați <Buton>Atașează imagini</Buton>: cel mult 3 imagini PNG sau JPEG, de cel mult 5 MB fiecare. Acoperiți datele pacienților din capturi înainte de trimitere.
+  </Pas>
+  <Pas titlu="Trimiteți">
+    Apăsați <Buton>Trimite sesizarea</Buton>. Sesizarea primește un număr, de forma **S-0042**, și se deschide conversația cu echipa.
+  </Pas>
+</Pasi>
+
+## Ce se întâmplă după
+
+Echipa NeuralMed vede sesizarea imediat. Când răspunde, primiți un e-mail cu subiectul „Răspuns la sesizarea S-0042”, care conține și textul răspunsului. În meniu, lângă **Suport**, un număr arată câte sesizări au un răspuns necitit.
+
+Răspundeți în conversația sesizării, nu pe e-mail, ca totul să rămână sub același număr. Starea sesizării o schimbă echipa: **Nouă**, **În lucru**, **Rezolvată** sau **Închisă**. Dacă răspundeți la o sesizare rezolvată, ea revine **În lucru**. La o sesizare închisă nu mai puteți răspunde: trimiteți una nouă.
+
+Capturile de ecran ale unei sesizări închise se șterg după 90 de zile; textul rămâne.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Nu văd Suport în meniu">
+    Suport este doar pentru administratorii cabinetului. Rugați un administrator să trimită sesizarea.
+  </Intrebare>
+  <Intrebare intrebare="Pot scrie date ale pacienților?">
+    Nu. Descrieți problema și ecranul pe care apare, fără nume, CNP sau diagnostice.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Organizație](/documentatie/configurare-cabinet/organizatie)
