@@ -769,7 +769,10 @@ export default function OrganizationPage() {
       <NMTabs
         value={tab}
         onValueChange={setTab}
-        className="flex flex-1 flex-col"
+        // Recepție keeps its subtab strip still and scrolls only its right
+        // pane, so there the tabs take the screen's height instead of growing
+        // with the content (the other tabs scroll the whole page).
+        className={cn("flex flex-1 flex-col", tab === "receptie" && "min-h-0")}
       >
         <div className="sticky top-0 z-10 bg-background px-8 pt-6">
           <NMTabsList>

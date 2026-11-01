@@ -154,7 +154,7 @@ export const SHOTS: Record<string, Shot> = {
         "x": 240,
         "y": 146,
         "w": 208,
-        "h": 722
+        "h": 252
       },
       "stare": {
         "x": 488,
@@ -462,7 +462,7 @@ export const SHOTS: Record<string, Shot> = {
         "x": 240,
         "y": 146,
         "w": 208,
-        "h": 902
+        "h": 252
       },
       "telefon": {
         "x": 488,
