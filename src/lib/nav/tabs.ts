@@ -12,6 +12,18 @@ export const ACCOUNT_TABS = {
   cnas: "CNAS și semnătură",
 } as const;
 
+// Organizație › Recepție, on subtabs (7.8), in the `sectiune` param:
+// /account?tab=receptie&sectiune=voce.
+export const RECEPTION_TABS = {
+  stare: "Stare",
+  numar: "Număr",
+  voce: "Voce",
+  "cuvinte-cheie": "Cuvinte-cheie",
+  formulare: "Trimitere formulare",
+  mutari: "Mutări și anulări",
+  tablete: "Tablete",
+} as const;
+
 export const PROFILE_TABS = {
   "date-personale": "Date personale",
   preferinte: "Preferințe",

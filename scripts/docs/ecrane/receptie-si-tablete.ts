@@ -54,6 +54,7 @@ export const RECEPTIE_SI_TABLETE: ShotDef[] = [
     route: "/account",
     setup: async (page) => {
       await page.getByRole("tab", { name: "Recepție" }).click();
+      await page.getByRole("tablist", { name: "Secțiunile recepției" }).getByRole("tab", { name: "Tablete" }).click();
       const card = page.locator('[data-doc="sectiune-tablete"]');
       await card.waitFor();
       // The device list loads after the card renders.
@@ -62,7 +63,7 @@ export const RECEPTIE_SI_TABLETE: ShotDef[] = [
     },
     clipTo: "data-doc:sectiune-tablete",
     note:
-      "Organizație › Recepție, cardul Tablete la cabinet: numele dispozitivului și Înregistrează. Nu se apasă Înregistrează (codul de asociere nu trebuie fotografiat).",
+      "Organizație › Recepție › Tablete, cardul Tablete la cabinet: numele dispozitivului și Înregistrează. Nu se apasă Înregistrează (codul de asociere nu trebuie fotografiat).",
     targets: {
       sectiune: "data-doc:sectiune-tablete",
       nume: "#kiosk-label",

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { dayParam } from "@/components/features/schedule/calendar/helpers";
 import { canClinical, canOpen, type AppPage, type MemberCaps } from "@/lib/auth/capabilities";
-import { ACCOUNT_TABS, PATIENT_TABS, PROFILE_TABS, REPORT_TABS, tabKeys } from "@/lib/nav/tabs";
+import { ACCOUNT_TABS, PATIENT_TABS, PROFILE_TABS, RECEPTION_TABS, REPORT_TABS, tabKeys } from "@/lib/nav/tabs";
 
 // The screen registry (docs/plans/asistent-ghid-si-navigare.md, A): the only
 // places the assistant may take the doctor. The model names a screen id and
@@ -121,9 +121,16 @@ const SCREENS = {
   }),
   account: screen({
     page: "organization",
-    params: z.object({ tab: tabOf(ACCOUNT_TABS).optional() }),
-    build: ({ tab }) => ({ href: withTab("/account", tab), label: crumb("Organizație", ACCOUNT_TABS, tab), records: {} }),
-    about: `Organizația (doar administratorul). tab: ${tabKeys(ACCOUNT_TABS).join(", ")}; CNAS = cnas.`,
+    params: z.object({ tab: tabOf(ACCOUNT_TABS).optional(), sectiune: tabOf(RECEPTION_TABS).optional() }),
+    build: ({ tab, sectiune }) =>
+      tab === "receptie" && sectiune
+        ? {
+            href: `/account?tab=receptie&sectiune=${sectiune}`,
+            label: `${crumb("Organizație", ACCOUNT_TABS, tab)} › ${RECEPTION_TABS[sectiune as keyof typeof RECEPTION_TABS]}`,
+            records: {},
+          }
+        : { href: withTab("/account", tab), label: crumb("Organizație", ACCOUNT_TABS, tab), records: {} },
+    about: `Organizația (doar administratorul). tab: ${tabKeys(ACCOUNT_TABS).join(", ")}; CNAS = cnas. Cu tab receptie, sectiune: ${tabKeys(RECEPTION_TABS).join(", ")}.`,
   }),
   profile: screen({
     page: null,

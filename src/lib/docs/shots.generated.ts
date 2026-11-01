@@ -150,29 +150,17 @@ export const SHOTS: Record<string, Shot> = {
     "width": 1440,
     "height": 900,
     "targets": {
+      "subtaburi": {
+        "x": 240,
+        "y": 146,
+        "w": 208,
+        "h": 722
+      },
       "stare": {
-        "x": 240,
+        "x": 488,
         "y": 146,
-        "w": 564,
-        "h": 98
-      },
-      "secunde": {
-        "x": 530,
-        "y": 462,
-        "w": 274,
-        "h": 46
-      },
-      "coduri": {
-        "x": 240,
-        "y": 540,
-        "w": 564,
-        "h": 425
-      },
-      "cuvinte-cheie": {
-        "x": 840,
-        "y": 146,
-        "w": 564,
-        "h": 1439
+        "w": 672,
+        "h": 169
       }
     },
     "themes": [
@@ -470,35 +458,23 @@ export const SHOTS: Record<string, Shot> = {
     "width": 1440,
     "height": 1080,
     "targets": {
-      "stare": {
+      "subtaburi": {
         "x": 240,
         "y": 146,
-        "w": 564,
-        "h": 98
+        "w": 208,
+        "h": 902
       },
       "telefon": {
-        "x": 240,
-        "y": 376,
-        "w": 274,
+        "x": 488,
+        "y": 313,
+        "w": 328,
         "h": 46
       },
       "operator": {
-        "x": 530,
-        "y": 376,
-        "w": 274,
+        "x": 832,
+        "y": 313,
+        "w": 328,
         "h": 46
-      },
-      "voce": {
-        "x": 629,
-        "y": 1208,
-        "w": 158,
-        "h": 34
-      },
-      "salveaza": {
-        "x": 240,
-        "y": 1358,
-        "w": 95,
-        "h": 34
       }
     },
     "themes": [
@@ -511,16 +487,44 @@ export const SHOTS: Record<string, Shot> = {
     "height": 900,
     "targets": {
       "urgente": {
-        "x": 840,
+        "x": 488,
         "y": 146,
-        "w": 564,
-        "h": 1439
+        "w": 672,
+        "h": 1151
       },
       "cuvant-nou": {
-        "x": 865,
-        "y": 384,
-        "w": 410,
+        "x": 513,
+        "y": 344,
+        "w": 518,
         "h": 46
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "configurare-cabinet/receptie-voce": {
+    "width": 1440,
+    "height": 1080,
+    "targets": {
+      "prezentare": {
+        "x": 488,
+        "y": 194,
+        "w": 448,
+        "h": 46
+      },
+      "voce": {
+        "x": 985,
+        "y": 467,
+        "w": 158,
+        "h": 34
+      },
+      "salveaza": {
+        "x": 488,
+        "y": 597,
+        "w": 95,
+        "h": 34
       }
     },
     "themes": [
@@ -545,24 +549,24 @@ export const SHOTS: Record<string, Shot> = {
     ]
   },
   "configurare-cabinet/tablete": {
-    "width": 612,
-    "height": 350,
+    "width": 720,
+    "height": 285,
     "targets": {
       "sectiune": {
         "x": 24,
-        "y": 25,
-        "w": 564,
-        "h": 301
+        "y": 24,
+        "w": 672,
+        "h": 237
       },
       "nume": {
         "x": 49,
-        "y": 170,
-        "w": 368,
+        "y": 150,
+        "w": 476,
         "h": 46
       },
       "inregistreaza": {
-        "x": 429,
-        "y": 182,
+        "x": 537,
+        "y": 162,
         "w": 134,
         "h": 34
       }
@@ -611,20 +615,20 @@ export const SHOTS: Record<string, Shot> = {
     "height": 900,
     "targets": {
       "sectiune": {
-        "x": 840,
-        "y": 445,
-        "w": 564,
-        "h": 679
+        "x": 488,
+        "y": 146,
+        "w": 672,
+        "h": 683
       },
       "canale": {
-        "x": 865,
-        "y": 655,
-        "w": 251,
+        "x": 513,
+        "y": 376,
+        "w": 305,
         "h": 29
       },
       "expirare": {
-        "x": 865,
-        "y": 1053,
+        "x": 513,
+        "y": 758,
         "w": 256,
         "h": 46
       }
@@ -1315,26 +1319,20 @@ export const SHOTS: Record<string, Shot> = {
     "height": 900,
     "targets": {
       "card": {
-        "x": 865,
-        "y": 470,
-        "w": 514,
+        "x": 513,
+        "y": 171,
+        "w": 622,
         "h": 16
       },
       "comutator-chestionar": {
-        "x": 1343,
-        "y": 771,
+        "x": 1099,
+        "y": 492,
         "w": 36,
         "h": 20
       },
-      "canal-whatsapp": {
-        "x": 865,
-        "y": 876,
-        "w": 95,
-        "h": 46
-      },
       "expirare": {
-        "x": 865,
-        "y": 1053,
+        "x": 513,
+        "y": 758,
         "w": 256,
         "h": 46
       }
@@ -2629,24 +2627,24 @@ export const SHOTS: Record<string, Shot> = {
     ]
   },
   "receptie-si-tablete/inregistrare-tableta": {
-    "width": 612,
-    "height": 350,
+    "width": 720,
+    "height": 285,
     "targets": {
       "sectiune": {
         "x": 24,
-        "y": 25,
-        "w": 564,
-        "h": 301
+        "y": 24,
+        "w": 672,
+        "h": 237
       },
       "nume": {
         "x": 49,
-        "y": 170,
-        "w": 368,
+        "y": 150,
+        "w": 476,
         "h": 46
       },
       "buton-inregistreaza": {
-        "x": 429,
-        "y": 182,
+        "x": 537,
+        "y": 162,
         "w": 134,
         "h": 34
       }

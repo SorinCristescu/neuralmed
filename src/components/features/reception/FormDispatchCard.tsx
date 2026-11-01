@@ -91,8 +91,9 @@ export function FormDispatchCard({ initial }: { initial: FormDispatchSettings })
           Trimiterea formularelor
         </h2>
         <p className="text-sm text-muted-foreground">
-          Pacientul primește un link personal cu formularele de completat înainte
-          de consultație. Ce nu apucă să completeze online poate fi completat la
+          Pacientul primește pe email un link personal cu formularele de
+          completat înainte de consultație. Dacă are cont de pacient, le găsește
+          și în portal. Ce nu apucă să completeze online poate fi completat la
           cabinet, pe tabletă.
         </p>
       </div>

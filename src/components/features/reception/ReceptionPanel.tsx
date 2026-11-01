@@ -38,7 +38,9 @@ import {
 } from "@/features/assistant/voices";
 import { notify } from "@/lib/toast";
 
-// Organizație → Recepție.
+// Organizație → Recepție, the three subtabs that are the cabinet's phone
+// line (7.8): Stare, Număr and Voce. Each form saves on its own; the
+// subtab strip itself is ReceptionSubtabs.
 //
 // TWO numbers on purpose: the cabinet's own line (which it keeps at its
 // carrier and edits here) and the NeuralMed number (which we provision and it
@@ -46,10 +48,17 @@ import { notify } from "@/lib/toast";
 // roll from the first to the second, so the assistant is a fallback and human
 // reception keeps priority.
 
-export function ReceptionPanel() {
-  const [settings, setSettings] = React.useState<ReceptionSettings | null | undefined>(
-    undefined,
-  );
+export type ReceptionData = {
+  /** undefined while loading; null when there is nothing to show. */
+  settings: ReceptionSettings | null | undefined;
+  voices: Voice[] | null;
+  failed: boolean;
+  setSettings: (s: ReceptionSettings) => void;
+};
+
+/** Loaded once for the whole Recepție tab, so switching subtabs keeps the data. */
+export function useReceptionData(): ReceptionData {
+  const [settings, setSettings] = React.useState<ReceptionSettings | null | undefined>(undefined);
   const [voices, setVoices] = React.useState<Voice[] | null>(null);
   const [failed, setFailed] = React.useState(false);
 
@@ -69,37 +78,92 @@ export function ReceptionPanel() {
       .catch(() => setVoices([]));
   }, []);
 
-  if (failed) {
-    return (
-      <p className="font-mono text-xs leading-relaxed text-amber-600 dark:text-amber-400">
-        Setările de recepție nu au putut fi încărcate. Dacă tocmai s-a
-        actualizat aplicația, este posibil ca migrarea bazei de date să nu fi
-        fost aplicată încă.
-      </p>
-    );
-  }
-  if (settings === undefined || voices === null) return null; // loading
-  if (settings === null) return null;
+  return { settings, voices, failed, setSettings };
+}
 
+export function ReceptionLoadError() {
   return (
-    <ReceptionForm settings={settings} voices={voices} onSaved={setSettings} />
+    <p className="font-mono text-xs leading-relaxed text-amber-600 dark:text-amber-400">
+      Setările de recepție nu au putut fi încărcate. Dacă tocmai s-a
+      actualizat aplicația, este posibil ca migrarea bazei de date să nu fi
+      fost aplicată încă.
+    </p>
   );
+}
+
+/** Stare: is the Recepția AI live, and what is still missing. */
+export function ReceptionStatus({ settings }: { settings: ReceptionSettings }) {
+  return <StatusCard settings={settings} />;
 }
 
 type LineDraft = {
   phone: string;
   carrier: Carrier | "";
-  greeting: string;
   seconds: string;
   transfer: string;
 };
 
-// ONE form for the whole reception setup — line details and voice save
-// together under a single button. They are two server actions because they
-// write different columns, but that is an implementation detail: a user who
-// changed the greeting AND the voice should not have to discover a second
-// button to keep half their work.
-function ReceptionForm({
+const lineOf = (settings: ReceptionSettings): LineDraft => ({
+  phone: receptionPhoneDisplay(settings.realPhone),
+  carrier: settings.carrier ?? "",
+  seconds: String(settings.noAnswerSeconds),
+  transfer: receptionPhoneDisplay(settings.transferPhone),
+});
+
+/** Număr: the cabinet's own line, the transfer number and the forwarding codes. */
+export function ReceptionLineForm({
+  settings,
+  onSaved,
+}: {
+  settings: ReceptionSettings;
+  onSaved: (s: ReceptionSettings) => void;
+}) {
+  const saved = lineOf(settings);
+  const [line, setLine] = React.useState<LineDraft>(saved);
+  const [saving, setSaving] = React.useState(false);
+  const dirty =
+    line.phone !== saved.phone ||
+    line.carrier !== saved.carrier ||
+    line.seconds !== saved.seconds ||
+    line.transfer !== saved.transfer;
+  // Demo: the line is a real cabinet's setting — shown, but locked.
+  const editable = settings.canManage && !settings.demo;
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (saving || !dirty || !editable) return;
+    setSaving(true);
+    try {
+      const next = {
+        realPhone: line.phone,
+        carrier: line.carrier === "" ? null : (line.carrier as Carrier),
+        greetingName: settings.greetingName,
+        noAnswerSeconds: Number(line.seconds) || DEFAULT_NO_ANSWER_SECONDS,
+        transferPhone: line.transfer,
+      };
+      const result = await saveReceptionSettings(next);
+      if (!result.ok) {
+        notify.error(result.error);
+        return;
+      }
+      onSaved({ ...settings, ...next });
+      notify.success("Numărul recepției a fost salvat.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="grid gap-8">
+      <CabinetLineFields settings={settings} line={line} onLine={setLine} editable={editable} />
+      {settings.forwarding.length > 0 && <ForwardingCard settings={settings} />}
+      {editable && <SaveButton dirty={dirty} saving={saving} />}
+    </form>
+  );
+}
+
+/** Voce: how the assistant introduces itself and the voice it speaks with. */
+export function ReceptionVoiceForm({
   settings,
   voices,
   onSaved,
@@ -108,67 +172,35 @@ function ReceptionForm({
   voices: Voice[];
   onSaved: (s: ReceptionSettings) => void;
 }) {
-  const savedLine: LineDraft = {
-    phone: receptionPhoneDisplay(settings.realPhone),
-    carrier: settings.carrier ?? "",
-    greeting: settings.greetingName,
-    seconds: String(settings.noAnswerSeconds),
-    transfer: receptionPhoneDisplay(settings.transferPhone),
-  };
   // A stale voice id (no longer in the catalog) counts as "unset" so the
   // picker opens on a real option instead of an empty select.
   const savedVoice =
-    settings.voiceId && voices.some((v) => v.voiceId === settings.voiceId)
-      ? settings.voiceId
-      : null;
-
-  const [line, setLine] = React.useState<LineDraft>(savedLine);
+    settings.voiceId && voices.some((v) => v.voiceId === settings.voiceId) ? settings.voiceId : null;
+  const [greeting, setGreeting] = React.useState(settings.greetingName);
   const [voiceId, setVoiceId] = React.useState<string>(
-    savedVoice ??
-      voicesByGender(voices, DEFAULT_GENDER)[0]?.voiceId ??
-      voices[0]?.voiceId ??
-      "",
+    savedVoice ?? voicesByGender(voices, DEFAULT_GENDER)[0]?.voiceId ?? voices[0]?.voiceId ?? "",
   );
   const [saving, setSaving] = React.useState(false);
-
-  const lineDirty =
-    line.phone !== savedLine.phone ||
-    line.carrier !== savedLine.carrier ||
-    line.greeting !== savedLine.greeting ||
-    line.seconds !== savedLine.seconds ||
-    line.transfer !== savedLine.transfer;
+  const greetingDirty = greeting !== settings.greetingName;
   const voiceDirty = voices.length > 0 && voiceId !== (savedVoice ?? "");
-  const dirty = lineDirty || voiceDirty;
+  const dirty = greetingDirty || voiceDirty;
+  const editable = settings.canManage;
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (saving || !dirty) return;
     setSaving(true);
     try {
-      // Only what actually changed is written, so saving a voice cannot
-      // re-submit (and re-validate) an untouched phone number.
-      if (lineDirty && settings.demo) {
-        // Demo: only the greeting is editable; the line stays untouched.
-        const result = await saveReceptionGreeting({ greetingName: line.greeting });
+      // Only what changed is written.
+      let next = settings;
+      if (greetingDirty) {
+        const result = await saveReceptionGreeting({ greetingName: greeting });
         if (!result.ok) {
           notify.error(result.error);
           return;
         }
-        onSaved({ ...settings, greetingName: line.greeting.trim() });
-      } else if (lineDirty) {
-        const next = {
-          realPhone: line.phone,
-          carrier: line.carrier === "" ? null : (line.carrier as Carrier),
-          greetingName: line.greeting,
-          noAnswerSeconds: Number(line.seconds) || DEFAULT_NO_ANSWER_SECONDS,
-          transferPhone: line.transfer,
-        };
-        const result = await saveReceptionSettings(next);
-        if (!result.ok) {
-          notify.error(result.error);
-          return;
-        }
-        onSaved({ ...settings, ...next });
+        next = { ...next, greetingName: greeting.trim() };
+        onSaved(next);
       }
       if (voiceDirty) {
         const result = await saveReceptionVoice({ voiceId });
@@ -176,9 +208,10 @@ function ReceptionForm({
           notify.error(result.error);
           return;
         }
-        onSaved({ ...settings, voiceId });
+        next = { ...next, voiceId };
+        onSaved(next);
       }
-      notify.success("Setările recepției au fost salvate.");
+      notify.success("Vocea recepției a fost salvată.");
     } finally {
       setSaving(false);
     }
@@ -186,32 +219,34 @@ function ReceptionForm({
 
   return (
     <form onSubmit={save} className="grid gap-8">
-      <StatusCard settings={settings} />
-      <CabinetLineFields settings={settings} line={line} onLine={setLine} />
-      {settings.forwarding.length > 0 && <ForwardingCard settings={settings} />}
-      {voices.length > 0 && (
-        <ReceptionVoiceFields
-          settings={settings}
-          voices={voices}
-          voiceId={voiceId}
-          onVoiceId={setVoiceId}
+      <div className="grid max-w-md gap-2">
+        <NMLabel htmlFor="greeting">Cum se prezintă asistentul</NMLabel>
+        <p className="font-mono text-xs text-faint">Numele pe care îl spune când răspunde la telefon.</p>
+        <NMInput
+          id="greeting"
+          placeholder="Cabinetul Dr. Popescu"
+          maxLength={120}
+          disabled={!editable}
+          value={greeting}
+          onChange={(e) => setGreeting(e.target.value)}
         />
+      </div>
+      {voices.length > 0 && (
+        <ReceptionVoiceFields settings={settings} voices={voices} voiceId={voiceId} onVoiceId={setVoiceId} />
       )}
-      {settings.canManage && (
-        <div>
-          {/* Matches the Asistent form's save: sm, content-width. */}
-          <NMButton
-            type="submit"
-            size="sm"
-            disabled={!dirty || saving}
-            className="w-fit"
-            data-doc="salveaza-receptie"
-          >
-            {saving ? "Se salvează…" : "Salvează"}
-          </NMButton>
-        </div>
-      )}
+      {editable && <SaveButton dirty={dirty} saving={saving} />}
     </form>
+  );
+}
+
+function SaveButton({ dirty, saving }: { dirty: boolean; saving: boolean }) {
+  return (
+    <div>
+      {/* Matches the Asistent form's save: sm, content-width. */}
+      <NMButton type="submit" size="sm" disabled={!dirty || saving} className="w-fit" data-doc="salveaza-receptie">
+        {saving ? "Se salvează…" : "Salvează"}
+      </NMButton>
+    </div>
   );
 }
 
@@ -263,19 +298,17 @@ function CabinetLineFields({
   settings,
   line,
   onLine,
+  editable: lineEditable,
 }: {
   settings: ReceptionSettings;
   line: LineDraft;
   onLine: (next: LineDraft) => void;
+  editable: boolean;
 }) {
-  const editable = settings.canManage;
-  // Demo: the line is a real cabinet's setting — shown, but locked.
-  const lineEditable = editable && !settings.demo;
-  const { phone, carrier, greeting, seconds, transfer } = line;
+  const { phone, carrier, seconds, transfer } = line;
   const setTransfer = (v: string) => onLine({ ...line, transfer: v });
   const setPhone = (v: string) => onLine({ ...line, phone: v });
   const setCarrier = (v: Carrier | "") => onLine({ ...line, carrier: v });
-  const setGreeting = (v: string) => onLine({ ...line, greeting: v });
   const setSeconds = (v: string) => onLine({ ...line, seconds: v });
 
   return (
@@ -290,9 +323,9 @@ function CabinetLineFields({
         {settings.demo && (
           <p className="mt-2 font-mono text-xs leading-relaxed text-amber-600 dark:text-amber-400">
             În cabinetul demo, telefonul, operatorul și secundele fac parte din
-            setările unui cabinet real și nu pot fi modificate. Puteți schimba
-            numele cu care se prezintă asistentul și vocea lui — le veți auzi
-            când sunați la recepția demo.
+            setările unui cabinet real și nu pot fi modificate. Numele cu care
+            se prezintă asistentul și vocea lui se schimbă la Voce — le veți
+            auzi când sunați la recepția demo.
           </p>
         )}
       </div>
@@ -330,18 +363,6 @@ function CabinetLineFields({
               ))}
             </NMSelectContent>
           </NMSelect>
-        </div>
-
-        <div className="grid gap-2">
-          <NMLabel htmlFor="greeting">Cum se prezintă asistentul</NMLabel>
-          <NMInput
-            id="greeting"
-            placeholder="Cabinetul Dr. Popescu"
-            maxLength={120}
-            disabled={!editable}
-            value={greeting}
-            onChange={(e) => setGreeting(e.target.value)}
-          />
         </div>
 
         <div className="grid gap-2">
