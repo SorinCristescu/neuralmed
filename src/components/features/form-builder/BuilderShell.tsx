@@ -35,6 +35,7 @@ import {
   NMTabsTrigger,
 } from "@/components/nm/tabs";
 import { NMButton } from "@/components/nm/button";
+import { Hint } from "@/components/ui/hint";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -290,6 +291,12 @@ export function BuilderShell({
             size="sm"
             aria-expanded={paletteOpen}
             onClick={() => setPaletteOpen((open) => !open)}
+            hint={
+              paletteOpen
+                ? "Închideți paleta de câmpuri"
+                : "Deschideți paleta; trageți câmpurile pe formular"
+            }
+            hintSide="bottom"
           >
             <Plus aria-hidden /> Adaugă secțiune
           </NMButton>
@@ -397,8 +404,13 @@ export function BuilderShell({
             >
               <div className="flex h-11 shrink-0 items-center border-b border-border-muted">
                 <NMTabsList className="border-b-0">
-                  <NMTabsTrigger value="proprietati">Proprietăți</NMTabsTrigger>
-                  <NMTabsTrigger value="previzualizare">
+                  <NMTabsTrigger value="proprietati" hint="Setările câmpului ales pe formular">
+                    Proprietăți
+                  </NMTabsTrigger>
+                  <NMTabsTrigger
+                    value="previzualizare"
+                    hint="Formularul așa cum îl vede cine îl completează"
+                  >
                     Previzualizare
                   </NMTabsTrigger>
                 </NMTabsList>
@@ -451,15 +463,17 @@ export function BuilderShell({
               <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-foreground">
                 Câmpuri
               </h2>
-              <button
-                type="button"
-                aria-label="Închide paleta de câmpuri"
-                onClick={() => setPaletteOpen(false)}
-                className="text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-foreground focus-visible:text-foreground"
-                tabIndex={paletteOpen ? 0 : -1}
-              >
-                <X className="size-4" />
-              </button>
+              <Hint text="Închideți paleta de câmpuri" side="left">
+                <button
+                  type="button"
+                  aria-label="Închide paleta de câmpuri"
+                  onClick={() => setPaletteOpen(false)}
+                  className="text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-foreground focus-visible:text-foreground"
+                  tabIndex={paletteOpen ? 0 : -1}
+                >
+                  <X className="size-4" />
+                </button>
+              </Hint>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto pt-4 pr-1">
               <Palette />

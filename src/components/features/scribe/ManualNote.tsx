@@ -263,6 +263,7 @@ export function ManualNote({
         }
         onSubmit={onSubmit}
         submitLabel={state === "saving" ? "Se salvează…" : "Salvează nota"}
+        submitHint="Nota se salvează în fișă; fără internet, rămâne pe dispozitiv și se sincronizează"
         disabled={state === "saving"}
         idPrefix={`manual-${visitId}`}
       />

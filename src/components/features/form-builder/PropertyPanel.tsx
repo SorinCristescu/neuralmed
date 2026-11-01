@@ -15,6 +15,7 @@ import {
 import { IMPLEMENTED_SAFETY_TYPES } from "@/features/forms/safety-types";
 import { NMButton } from "@/components/nm/button";
 import { NMField, NMInput, NMLabel, NMTextarea } from "@/components/nm/input";
+import { Hint } from "@/components/ui/hint";
 import {
   NMSelect,
   NMSelectContent,
@@ -116,6 +117,7 @@ export function PropertyPanel({
                 variant="ghost"
                 size="sm"
                 onClick={() => setLegalAcknowledged(true)}
+                hint="Textul devine editabil; răspunderea pentru conținutul juridic trece la dumneavoastră"
               >
                 Înțeleg — modific textul juridic
               </NMButton>
@@ -206,19 +208,21 @@ export function PropertyPanel({
                 placeholder="Etichetă"
                 onChange={(e) => updateOption(i, { label: e.target.value })}
               />
-              <button
-                type="button"
-                aria-label={`Șterge opțiunea ${i + 1}`}
-                onClick={() =>
-                  onChange({
-                    ...field,
-                    options: (field.options ?? []).filter((_, j) => j !== i),
-                  })
-                }
-                className="shrink-0 text-muted-foreground transition-colors duration-150 ease-out hover:text-destructive"
-              >
-                <Trash2 className="size-4" />
-              </button>
+              <Hint text="Șterge opțiunea" side="left">
+                <button
+                  type="button"
+                  aria-label={`Șterge opțiunea ${i + 1}`}
+                  onClick={() =>
+                    onChange({
+                      ...field,
+                      options: (field.options ?? []).filter((_, j) => j !== i),
+                    })
+                  }
+                  className="shrink-0 text-muted-foreground transition-colors duration-150 ease-out hover:text-destructive"
+                >
+                  <Trash2 className="size-4" />
+                </button>
+              </Hint>
             </div>
           ))}
           <div>
@@ -238,6 +242,7 @@ export function PropertyPanel({
                   ],
                 })
               }
+              hint="O variantă nouă de răspuns; îi schimbați apoi eticheta"
             >
               <Plus aria-hidden /> Adaugă opțiune
             </NMButton>
