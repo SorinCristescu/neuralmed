@@ -1,5 +1,7 @@
 # A patra înregistrare pentru scribul AI din demo: fibrilație atrială nou descoperită
 
+> **Stare (2 noiembrie 2026):** livrat — `6682345`.
+
 Data: 31 oct. 2026. Worktree: `../neuralmed-scrib-08`, ramura `feat/demo-scribe-08`.
 Metoda e cea din `docs/plans/scrib-audio-cardiologie.md` (consultațiile 05–07).
 

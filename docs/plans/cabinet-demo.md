@@ -1,7 +1,6 @@
 # Demo cabinet ("Cabinet demo"): implementation plan
 
-> On approval, save this file as `docs/plans/cabinet-demo.md`. **No
-> implementation in this session.**
+> **Stare (2 noiembrie 2026):** livrat — `c0c3f60`, `ad8c84a`; continuat în #19, #161, #163.
 
 ## Context
 

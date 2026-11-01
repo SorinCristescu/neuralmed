@@ -1,7 +1,7 @@
 # Publishing the demo app and the 14-day prospect links
 
-> Plan written on 2026-10-21; built the same day.
->
+> **Stare (2 noiembrie 2026):** livrat — `ad8c84a`, `1911db5`.
+
 > - **Phase A** was already built on `feat/demo-cabinet` (`cabinet-demo.md`),
 >   merged into main.
 > - **Phase B** (the access links) is new. It replaces that branch's Clerk-invitation

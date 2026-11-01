@@ -1,7 +1,8 @@
 # Automatizări: step-by-step implementation plan (n8n-style workflows on Inngest)
 
-> On approval, save as `docs/plans/automatizari.md`, replacing the earlier
-> rules-only draft. Build one step at a time, in order. Each step ends green
+> **Stare (2 noiembrie 2026):** livrat — `1b3097a` (faza A: motorul, sursele de date, editorul, rulările, cron), până la `941b8eb`; documentația în `c44bedf`.
+
+> Build one step at a time, in order. Each step ends green
 > (tsc, lint, unit tests) and has a "Done when". There is a check-in with you
 > at the end of each phase.
 

@@ -1,5 +1,7 @@
 # Plan: sfaturi contextuale (tooltipuri) în tot Cabinetul
 
+> **Stare (2 noiembrie 2026):** livrat — #193–#202 închise (#208, #210, #212–#215, #219, #220).
+
 ## Context
 
 Azi doar 6 elemente au tooltip: clopoțelul, butonul asistentului, panoul asistentului, „Ieșire” din Profil și două iconițe ⓘ din setările calendarului. Restul aplicației nu explică nimic la trecerea cursorului, iar sidebar-ul strâns (doar iconițe) nu arată nici măcar numele paginii. Vrem ca fiecare element interactiv din Cabinet (sidebar, header, toate cele 19 pagini) să aibă un sfat scurt, în același stil ca clopoțelul și asistentul.

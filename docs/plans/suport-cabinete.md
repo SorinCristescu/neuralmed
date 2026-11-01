@@ -1,10 +1,7 @@
 # Suport: cabinet → platform feedback, with demo support
 
-> Status (2026-11-01): in progress, tickets #223 (parent) and #224–#229.
-> Worktree `../neuralmed-suport` (branch `feat/suport`). The migration is
-> **0138** (0094 was taken meanwhile; the draft applied to the demo DB on
-> 2026-10-21 is gone from it).
->
+> **Stare (2 noiembrie 2026):** livrat — #230, #233; tichetele #223–#229 sunt închise.
+
 > **Added on 2026-11-01 (user):**
 > - Every sesizare gets a **number**, shown as `S-0042` (a global identity
 >   column `number`), used everywhere it is named: the list, the thread, the

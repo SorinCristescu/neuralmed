@@ -1,5 +1,7 @@
 # Auditul landing-ului (etapa 6, pasul 1)
 
+> **Stare (2 noiembrie 2026):** livrat — remedierile în #157, #159, #216, #221.
+
 **Data:** 28 oct. 2026
 **Cod verificat:** `origin/main` 8a05c3c (worktree `../neuralmed-landing`)
 **Pagini live verificate:** neuralmed.io

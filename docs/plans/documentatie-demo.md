@@ -1,5 +1,7 @@
 # Documentație in the demo: welcome first, adapted to the demo
 
+> **Stare (2 noiembrie 2026):** livrat — `0f31606`, #222.
+
 ## Goal
 
 - The first time someone opens the demo, they land on Documentație, on a

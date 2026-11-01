@@ -1,6 +1,6 @@
 # Recepție vocală fără superadmin (autoservire)
 
-Status: **plan, așteaptă „go”. Decizie: varianta A (NeuralMed titular, rezervă de numere)**. 2026-10-21.
+> **Stare (2 noiembrie 2026):** amânat — nimic implementat; decizia rămâne varianta A (NeuralMed titular, rezervă de numere). Recepția vocală în producție: #105.
 
 ## De ce
 

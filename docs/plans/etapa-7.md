@@ -1,6 +1,7 @@
 # Etapa 7 — Îmbunătățiri de produs (plan)
 
-**Stare:** propunere, 30 oct. 2026. Aștept acordul tău înainte de cod.
+> **Stare (2 noiembrie 2026):** livrat parțial — rămâne: 7.16 (#182). 7.1–7.15: #184, #185, #188–#192, #203, #207, #209, #211, #218, #232, #236–#242.
+
 **Sursa:** `plan-unic.md` (etapa 7) și `plan-loturi-2026-10.md` (lotul 2).
 **Inventarul:** făcut pe `main` la 7b968e7, plus date citite din producție.
 

@@ -1,5 +1,7 @@
 # Documentație: in-app documentation with Fumadocs
 
+> **Stare (2 noiembrie 2026):** livrat parțial — rămâne: secretele GitHub pentru `docs-drift.yml` (#237); CI-ul e blocat până la plata GitHub.
+
 ## Status (2026-10-19)
 - **Step 1 — done.** `/documentatie` (practice shell) and `/platform/documentatie`; role-filtered tree, search, TOC, DS-styled MDX components, annotated `<Ecran>`; sidebar links. Cards to sections the reader cannot open are not drawn.
 - **Steps 2–3 — done (text).** 96 pages in 13 sections, every app screen covered by a page's `routes`. Authoring rules: `docs/documentatie-ghid-autor.md`.
