@@ -1593,3 +1593,75 @@ export const appointmentActionKeys = tier1.table(
   },
   (t) => [index("appointment_action_key_appointment_idx").on(t.appointmentId)],
 );
+
+// Suport (0138, docs/plans/suport-cabinete.md): sesizări from cabinets and
+// from the demo to the platform team, with their thread and screenshots.
+// `number` is the sesizare's number for people (S-0042).
+export const supportTickets = tier1.table(
+  "support_tickets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    number: integer("number").generatedAlwaysAsIdentity().notNull().unique(),
+    source: varchar("source", { length: 8 }).notNull(),
+    category: varchar("category", { length: 12 }).notNull(),
+    subject: varchar("subject", { length: 120 }).notNull(),
+    status: varchar("status", { length: 12 }).notNull().default("new"),
+    practiceId: uuid("practice_id").references(() => practices.id, { onDelete: "cascade" }),
+    memberId: uuid("member_id").references(() => members.id, { onDelete: "set null" }),
+    clerkUserId: varchar("clerk_user_id", { length: 64 }).notNull(),
+    senderName: varchar("sender_name", { length: 160 }).notNull(),
+    senderEmail: varchar("sender_email", { length: 255 }),
+    demoKind: varchar("demo_kind", { length: 8 }),
+    demoAccessId: uuid("demo_access_id").references(() => demoAccess.id, { onDelete: "set null" }),
+    pagePath: varchar("page_path", { length: 300 }),
+    userAgent: varchar("user_agent", { length: 400 }),
+    appVersion: varchar("app_version", { length: 64 }),
+    lastMessageAt: timestamp("last_message_at", { withTimezone: true }).notNull().defaultNow(),
+    cabinetReadAt: timestamp("cabinet_read_at", { withTimezone: true }),
+    platformReadAt: timestamp("platform_read_at", { withTimezone: true }),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    githubIssueNumber: integer("github_issue_number"),
+    githubIssueUrl: varchar("github_issue_url", { length: 300 }),
+    ...timestamps,
+  },
+  (t) => [
+    index("support_tickets_practice_idx").on(t.practiceId, t.lastMessageAt),
+    index("support_tickets_sender_idx").on(t.source, t.clerkUserId, t.lastMessageAt),
+    index("support_tickets_status_idx").on(t.status, t.lastMessageAt),
+  ],
+);
+
+export const supportMessages = tier1.table(
+  "support_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ticketId: uuid("ticket_id")
+      .notNull()
+      .references(() => supportTickets.id, { onDelete: "cascade" }),
+    author: varchar("author", { length: 8 }).notNull(),
+    authorClerkUserId: varchar("author_clerk_user_id", { length: 64 }).notNull(),
+    authorName: varchar("author_name", { length: 160 }).notNull(),
+    body: varchar("body", { length: 5000 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("support_messages_ticket_idx").on(t.ticketId, t.createdAt)],
+);
+
+export const supportAttachments = tier1.table(
+  "support_attachments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ticketId: uuid("ticket_id")
+      .notNull()
+      .references(() => supportTickets.id, { onDelete: "cascade" }),
+    messageId: uuid("message_id")
+      .notNull()
+      .references(() => supportMessages.id, { onDelete: "cascade" }),
+    storagePath: varchar("storage_path", { length: 200 }).notNull().unique(),
+    mime: varchar("mime", { length: 16 }).notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    purgedAt: timestamp("purged_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("support_attachments_ticket_idx").on(t.ticketId)],
+);

@@ -36,6 +36,7 @@ const PAGE_LABELS: Record<string, string> = {
   "/schedule": "Program",
   "/forms": "Formulare",
   "/documentatie": "Documentație",
+  "/support": "Suport",
   "/demo-cabinet": "Configurator demo",
   "/organizations/new": "Organizație nouă",
 };

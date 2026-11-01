@@ -7,6 +7,8 @@ import { ParafaMissingBanner } from "@/components/features/nav/ParafaMissingBann
 import { Sidebar, type NavCaps } from "@/components/features/nav/Sidebar";
 import { Topbar } from "@/components/features/nav/Topbar";
 import { OfflineManualNoteSync } from "@/components/features/scribe/OfflineManualNoteSync";
+import { LastPageTracker } from "@/components/features/support/LastPageTracker";
+import { unreadCountForPractice } from "@/features/support/server/tickets";
 import { AssistantLauncher } from "@/features/assistant/components/AssistantLauncher";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -75,8 +77,10 @@ export default async function PracticeLayout({
   // Demo deployment: the persona and the demo cabinet stand in for the Clerk
   // user and organisation on Profil, Organizație and the shell.
   const demoIdentity = isDemo() ? await getDemoIdentity(ctx) : null;
-  const pages: AppPage[] = ["today", "appointments", "patients", "messages", "medications", "forms", "reports", "organization"];
+  const pages: AppPage[] = ["today", "appointments", "patients", "messages", "medications", "forms", "reports", "organization", "support"];
   const caps = Object.fromEntries(pages.map((p) => [p, canOpen(ctx, p)])) as NavCaps;
+  // Suport (#224): the sesizări with a reply from the NeuralMed team not read yet.
+  const supportUnread = caps.support ? await unreadCountForPractice(ctx.practiceId) : 0;
   const shellKeys = practiceShellKeys(ctx);
 
   // Viewport-locked shell on the shadcn SidebarProvider: the collapsible
@@ -95,7 +99,7 @@ export default async function PracticeLayout({
         // The demo's extra "Configurator demo" link needs 8px more to fit.
         style={isDemo() ? ({ "--sidebar-width": "13rem" } as React.CSSProperties) : undefined}
       >
-        <Sidebar caps={caps} />
+        <Sidebar caps={caps} badges={{ "/support": supportUnread }} />
         <BreadcrumbTabProvider>
           {/* Keyed on the practice: switching the cabinet (OrgSwitcher →
               setActive + router.refresh) re-runs the server tree, but React
@@ -114,6 +118,8 @@ export default async function PracticeLayout({
           >
             <Topbar superAdmin={isSuperAdmin(userId)} canSwitchCabinet={ctx.isAdmin} />
             <ParafaMissingBanner ctx={ctx} />
+            {/* Pre-fills a sesizare's «Ecran» (#224); inside the keyed column. */}
+            {caps.support && <LastPageTracker />}
             {children}
           </div>
           {/* Ask NeuralMed launcher (TASK-102): physicians only — the server

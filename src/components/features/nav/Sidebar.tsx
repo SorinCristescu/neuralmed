@@ -1,6 +1,6 @@
 "use client";
 
-import { SidebarNav, type NavCaps } from "@/components/features/nav/SidebarNav";
+import { SidebarNav, type NavBadges, type NavCaps } from "@/components/features/nav/SidebarNav";
 import { UserCard } from "@/components/features/user/user-card";
 import {
   Sidebar as SidebarRoot,
@@ -16,7 +16,7 @@ export type { NavCaps };
 // the practice layout, which also renders the trigger in the top bar). Header:
 // the NeuralMed wordmark, aligned with the top-bar breadcrumb. Content: the
 // capability-scoped nav. Footer: the user card.
-export function Sidebar({ caps }: { caps: NavCaps }) {
+export function Sidebar({ caps, badges }: { caps: NavCaps; badges?: NavBadges }) {
   return (
     <SidebarRoot
       collapsible="icon"
@@ -26,7 +26,7 @@ export function Sidebar({ caps }: { caps: NavCaps }) {
         <SidebarBrand />
       </SidebarHeader>
       <SidebarContent className="px-2 group-data-[collapsible=icon]:px-0">
-        <SidebarNav caps={caps} />
+        <SidebarNav caps={caps} badges={badges} />
       </SidebarContent>
       <SidebarFooter className="px-2 group-data-[collapsible=icon]:px-1">
         <UserCard />

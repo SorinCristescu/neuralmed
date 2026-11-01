@@ -14,7 +14,7 @@ import {
 
 const C = (isAdmin: boolean, clinicalRole: MemberCaps["clinicalRole"]): MemberCaps => ({ isAdmin, clinicalRole });
 
-const PAGES: AppPage[] = ["today", "appointments", "patients", "messages", "medications", "forms", "reports", "organization"];
+const PAGES: AppPage[] = ["today", "appointments", "patients", "messages", "medications", "forms", "reports", "organization", "support"];
 const menu = (c: MemberCaps) =>
   navHrefsFor(Object.fromEntries(PAGES.map((p) => [p, canOpen(c, p)])) as Record<AppPage, boolean>);
 
@@ -64,6 +64,7 @@ describe("capabilities", () => {
       "/forms",
       "/reports",
       "/account",
+      "/support",
       "/documentatie",
     ]);
     // A doctor without admin rights: everything except Organizație.
@@ -90,8 +91,25 @@ describe("capabilities", () => {
       "/forms",
       "/reports",
       "/account",
+      "/support",
       "/documentatie",
     ]);
+  });
+
+  it("Suport: the admins only; hidden in the demo until it relays to production (#224)", () => {
+    expect(canOpen(C(true, "none"), "support")).toBe(true);
+    expect(canOpen(C(true, "physician"), "support")).toBe(true);
+    for (const role of ["physician", "assistant", "receptionist", "none"] as const) {
+      expect(canOpen(C(false, role), "support"), role).toBe(false);
+    }
+    const before = process.env.NEXT_PUBLIC_DEMO_MODE;
+    process.env.NEXT_PUBLIC_DEMO_MODE = "1";
+    try {
+      expect(canOpen(C(true, "none"), "support")).toBe(false);
+    } finally {
+      if (before === undefined) delete process.env.NEXT_PUBLIC_DEMO_MODE;
+      else process.env.NEXT_PUBLIC_DEMO_MODE = before;
+    }
   });
   it("home: Azi for every working member (#38)", () => {
     expect(homeFor(C(false, "physician"))).toBe("/dashboard");
