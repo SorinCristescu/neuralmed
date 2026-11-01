@@ -8,6 +8,7 @@ import {
   Building2,
   CalendarClock,
   FileText,
+  LifeBuoy,
   SlidersHorizontal,
   LayoutDashboard,
   type LucideIcon,
@@ -31,6 +32,9 @@ import { cn } from "@/lib/utils";
 // member may open is decided once, in canOpen (src/lib/auth/capabilities.ts);
 // the layout passes the result here.
 export type NavCaps = Record<AppPage, boolean>;
+
+/** A count shown beside a link, by href (Suport's unread replies, #224). */
+export type NavBadges = Partial<Record<string, number>>;
 
 // The demo deployment adds its own page (personas, recordings, reset).
 const IS_DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === "1";
@@ -111,6 +115,14 @@ const NAV: NavItem[] = [
     icon: Building2,
     show: (c) => c.organization,
   },
+  // Suport (#224): the admins write to the NeuralMed team.
+  {
+    href: "/support",
+    label: "Suport",
+    hint: "Sesizări către echipa NeuralMed: erori, îmbunătățiri, funcționalități noi",
+    icon: LifeBuoy,
+    show: (c) => c.support,
+  },
   // Documentație (docs/plans/documentatie.md): everyone; the tree inside is
   // cut to the member's role.
   {
@@ -137,7 +149,7 @@ export function navHrefsFor(caps: NavCaps): string[] {
   return NAV.filter((item) => item.show(caps)).map((item) => item.href);
 }
 
-export function SidebarNav({ caps }: { caps: NavCaps }) {
+export function SidebarNav({ caps, badges }: { caps: NavCaps; badges?: NavBadges }) {
   const pathname = usePathname();
 
   return (
@@ -151,6 +163,7 @@ export function SidebarNav({ caps }: { caps: NavCaps }) {
           {NAV.filter((item) => item.show(caps)).map((item) => {
             const active =
               pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const badge = badges?.[item.href] ?? 0;
             return (
               <SidebarMenuItem key={item.href} data-doc-hide={item.docHide ? "" : undefined}>
                 <SidebarMenuButton
@@ -176,6 +189,17 @@ export function SidebarNav({ caps }: { caps: NavCaps }) {
                         important beats the button's [&_svg]:size-4. */}
                     <item.icon aria-hidden className="size-4.5!" />
                     <span>{item.label}</span>
+                    {badge > 0 && (
+                      <span
+                        className={cn(
+                          "ml-auto px-1.5 font-mono text-[10px] leading-5",
+                          active ? "bg-white text-primary" : "bg-primary text-white",
+                        )}
+                        aria-label={`${badge} necitite`}
+                      >
+                        {badge}
+                      </span>
+                    )}
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

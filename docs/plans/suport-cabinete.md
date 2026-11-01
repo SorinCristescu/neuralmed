@@ -1,10 +1,28 @@
 # Suport: cabinet → platform feedback, with demo support
 
-> Status (2026-10-21): plan approved, not implemented. Build in the worktree
-> `../neuralmed-suport` (branch `feat/suport`). A draft
-> `db/migrations/0094_support.sql` lives there, uncommitted; it was applied
-> to the demo DB by mistake on 2026-10-21 (its tables are empty there). Keep
-> the number 0094 and the same table shapes, or fix the demo DB if they change.
+> Status (2026-11-01): in progress, tickets #223 (parent) and #224–#229.
+> Worktree `../neuralmed-suport` (branch `feat/suport`). The migration is
+> **0138** (0094 was taken meanwhile; the draft applied to the demo DB on
+> 2026-10-21 is gone from it).
+>
+> **Added on 2026-11-01 (user):**
+> - Every sesizare gets a **number**, shown as `S-0042` (a global identity
+>   column `number`), used everywhere it is named: the list, the thread, the
+>   platform, the e-mails, the GitHub issue.
+> - Types: Eroare (`bug`), Îmbunătățire (`improvement`), **Funcționalitate
+>   nouă** (`feature`), Întrebare (`question`).
+> - In Platformă, a sesizare has a **Creează issue în GitHub** button (#225):
+>   it opens an issue in `SorinCristescu/neuralmed` (title `[S-0042] subject`,
+>   type, source, description, link to the platform page; no sender e-mail)
+>   and stores `github_issue_number` / `github_issue_url` on the sesizare, so
+>   it is created once. Needs `GITHUB_ISSUES_TOKEN` (fine-grained, Issues:
+>   write) on production.
+> - A platform reply names the sesizare's number: in the thread and in the
+>   e-mail to the cabinet ("Răspuns la sesizarea S-0042", #227).
+> - The platform's reply is **sent by e-mail too, with its text** (#227),
+>   replacing the content-free notice of §7: the reply is written by the
+>   NeuralMed team, so it carries no patient data. The cabinet's own
+>   description is never quoted in the e-mail.
 
 
 ## Context

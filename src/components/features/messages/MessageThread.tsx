@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { TriangleAlert } from "lucide-react";
 
 import { NMButton } from "@/components/nm/button";
-import { MESSAGE_BANNER, MESSAGE_MAX, type MessageAuthor, type ThreadMessage } from "@/features/messages/messages";
+import { MESSAGE_BANNER, MESSAGE_MAX } from "@/features/messages/messages";
 import { formatAppTime } from "@/lib/datetime";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -15,8 +15,12 @@ import { cn } from "@/lib/utils";
 // The reader's own Mesaje sit on the right, in indigo; the other side's on
 // the left. Opening the thread marks the other side's Mesaje as read, and the
 // thread refreshes on its own while it is on screen.
+// Suport (#224) uses the same thread between a cabinet and the NeuralMed
+// team, with its own banner, limit and names.
 
 const REFRESH_MS = 20_000;
+
+type Message = { id: string; author: string; body: string; createdAt: string; authorName: string | null };
 
 export function MessageThread({
   messages,
@@ -28,10 +32,15 @@ export function MessageThread({
   empty,
   standardReply,
   inPortal = false,
+  banner = MESSAGE_BANNER,
+  maxLength = MESSAGE_MAX,
+  sendHint,
+  otherName,
+  closedNote,
 }: {
-  messages: ThreadMessage[];
+  messages: Message[];
   /** Which side the reader is on. */
-  mine: MessageAuthor;
+  mine: string;
   /** The other side's Mesaje not read yet: opening the thread reads them. */
   unread: number;
   markRead: () => Promise<void>;
@@ -42,6 +51,14 @@ export function MessageThread({
   standardReply?: string;
   /** The portal: the composer stays above the phone's tab bar. */
   inPortal?: boolean;
+  banner?: string;
+  maxLength?: number;
+  /** The send button's hint; Mesaje words it per side. */
+  sendHint?: string;
+  /** The other side's name when a message carries none. */
+  otherName?: string;
+  /** Set when the thread takes no more replies: shown instead of the composer. */
+  closedNote?: string;
 }) {
   const router = useRouter();
   const [text, setText] = React.useState("");
@@ -68,7 +85,7 @@ export function MessageThread({
   }, [router]);
 
   const body = text.trim();
-  const tooLong = text.length > MESSAGE_MAX;
+  const tooLong = text.length > maxLength;
 
   const submit = async () => {
     if (!body || tooLong || sending) return;
@@ -89,7 +106,7 @@ export function MessageThread({
         className="flex items-start gap-2 rounded-[var(--r-card,0px)] border border-warning/40 bg-warning/10 p-3 text-xs leading-relaxed text-foreground"
       >
         <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
-        {MESSAGE_BANNER}
+        {banner}
       </p>
 
       <ol aria-label="Mesaje" className="grid gap-3">
@@ -111,7 +128,7 @@ export function MessageThread({
                 {m.body}
               </p>
               <span className={cn("font-mono text-[10px] text-muted-foreground", own && "text-right")}>
-                {own ? "Dumneavoastră" : (m.authorName ?? (m.author === "patient" ? "Pacientul" : "Recepția"))} ·{" "}
+                {own ? "Dumneavoastră" : (m.authorName ?? otherName ?? (m.author === "patient" ? "Pacientul" : "Recepția"))} ·{" "}
                 <time dateTime={m.createdAt}>{formatAppTime(m.createdAt, "d MMM, HH:mm")}</time>
               </span>
             </li>
@@ -120,6 +137,9 @@ export function MessageThread({
       </ol>
       <div ref={end} />
 
+      {closedNote ? (
+        <p className="border-t border-border-muted pt-3 font-mono text-xs uppercase tracking-[0.04em] text-muted-foreground">{closedNote}</p>
+      ) : (
       <form
         className={cn(
           "sticky bottom-0 grid gap-2 border-t border-border-muted bg-[var(--p-ground,var(--background))] pb-4 pt-3",
@@ -165,7 +185,7 @@ export function MessageThread({
             </NMButton>
           ) : (
             <span className={cn("font-mono text-[10px] text-muted-foreground", tooLong && "text-danger-strong")}>
-              {text.length > MESSAGE_MAX - 200 ? `${text.length} / ${MESSAGE_MAX}` : ""}
+              {text.length > maxLength - 200 ? `${text.length} / ${maxLength}` : ""}
             </span>
           )}
           <NMButton
@@ -174,13 +194,14 @@ export function MessageThread({
             disabled={!body || tooLong || sending}
             className="ml-auto"
             hint={
-              mine === "practice"
+              sendHint ??
+              (mine === "practice"
                 ? "Pacientul îl vede în portal și primește o notificare; merge și ⌘/Ctrl + Enter"
-                : "Mesajul ajunge la recepția cabinetului; merge și ⌘/Ctrl + Enter"
+                : "Mesajul ajunge la recepția cabinetului; merge și ⌘/Ctrl + Enter")
             }
             disabledHint={
               tooLong
-                ? `Mesajul depășește ${MESSAGE_MAX} de caractere; scurtați-l`
+                ? `Mesajul depășește ${maxLength} de caractere; scurtați-l`
                 : sending
                   ? "Se trimite…"
                   : "Scrieți întâi mesajul"
@@ -190,6 +211,7 @@ export function MessageThread({
           </NMButton>
         </div>
       </form>
+      )}
     </div>
   );
 }
