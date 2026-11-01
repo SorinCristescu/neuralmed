@@ -4,7 +4,7 @@ import {
   DRAFT_VISITS,
   INTAKE_ANSWERS,
   PROPOSALS,
-  TASKS, MESSAGE_THREADS, type DemoThread,
+  TASKS, MESSAGE_THREADS, PATIENT_EVENTS, type DemoPatientEvent, type DemoThread,
   type AgendaPatient,
   type DemoProposal,
   type DemoTask,
@@ -137,6 +137,8 @@ export type Blueprint = {
   proposals: DemoProposal[];
   /** Mesaje threads with the Recepție (#90). */
   messages: DemoThread[];
+  /** Patients' own bookings, moves, cancellations and forms (#180). */
+  patientEvents: DemoPatientEvent[];
   intake: typeof INTAKE_ANSWERS;
 };
 
@@ -323,6 +325,7 @@ export function buildBlueprint(today: Date): Blueprint {
     appointments: calendar.appointments,
     drafts: DRAFT_VISITS.map((d) => ({ ...d, appointmentRef: draftRef(d.patientKey) })),
     tasks: TASKS,
+    patientEvents: PATIENT_EVENTS,
     proposals: PROPOSALS,
     messages: MESSAGE_THREADS,
     intake: INTAKE_ANSWERS,

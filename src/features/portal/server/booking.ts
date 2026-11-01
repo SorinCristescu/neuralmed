@@ -1,5 +1,6 @@
 import "server-only";
 
+import { recordPatientEvent } from "@/features/notifications/server/center";
 import { and, eq, inArray } from "drizzle-orm";
 
 import { bookAppointmentForContext, type BookingDeps } from "@/features/schedule/server/appointments";
@@ -151,6 +152,14 @@ export async function bookFromPortal(
     action: "appointment_portal_book.write",
     resourceTable: "tier1.appointments",
     resourceId: booked.appointmentId,
+  });
+  // The cabinet hears about it in the bell (#180). Best-effort.
+  await recordPatientEvent({
+    practiceId: choice.practiceId,
+    kind: "portal_booked",
+    physicianId: choice.physicianId,
+    patientId: choice.patientId,
+    detail: { appointmentId: booked.appointmentId, startsAt: new Date(wanted).toISOString() },
   });
   return { ok: true, appointmentId: booked.appointmentId };
 }

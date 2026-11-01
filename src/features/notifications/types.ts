@@ -15,7 +15,11 @@ export type NotificationType =
   | TaskSource
   | "draft_ready"
   | "appointment_upcoming"
-  | "patient_message";
+  | "patient_message"
+  // What a patient did on their own (0142, #180): a booking, a move or a
+  // cancellation from the portal or the patient app; a form filled in.
+  | "portal_appointment"
+  | "form_completed";
 
 export type NotificationPriority = "high" | "normal";
 
@@ -78,6 +82,16 @@ export const NOTIFICATION_META: Record<
     priority: "normal",
     href: "/mesaje",
   },
+  portal_appointment: {
+    title: "Programare făcută, mutată sau anulată de pacient",
+    priority: "normal",
+    href: "/appointments",
+  },
+  form_completed: {
+    title: "Formular completat de pacient",
+    priority: "normal",
+    href: "/notifications",
+  },
 };
 
 // Derived from the metadata so there is no second list to drift.
@@ -91,6 +105,9 @@ export const PHYSICIAN_ONLY_TYPES: NotificationType[] = ["draft_ready"];
 
 // Fed by the Mesaje (#90), which only the Recepție and the Admini read.
 export const MESSAGE_ONLY_TYPES: NotificationType[] = ["patient_message"];
+
+// The Recepție does not see completed forms (0142): a form is clinical.
+export const NOT_FOR_RECEPTION_TYPES: NotificationType[] = ["form_completed"];
 
 // urgency_triage is the "patient redirected to 112" alert. Its IN-APP channel
 // is not a preference: a member cannot switch off the one durable channel that
@@ -146,6 +163,9 @@ export const DEFAULT_PREFS: NotificationPrefs = {
   draft_ready: channels(true, false),
   // A patient waiting for an answer: the Recepție's phone buzzes (#90).
   patient_message: channels(true, true),
+  // Information, not work: in the panel, no phone buzz unless asked for.
+  portal_appointment: channels(true, false),
+  form_completed: channels(true, false),
   appointment_upcoming: {
     inApp: true,
     push: false,

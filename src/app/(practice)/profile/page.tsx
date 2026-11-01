@@ -324,6 +324,7 @@ export default function ProfilePage() {
               initial={notifications.prefs}
               isPhysician={notifications.isPhysician}
               canMessage={notifications.canMessage}
+              seesForms={notifications.seesForms}
             />
           ) : (
             <p className="font-mono text-sm uppercase tracking-[0.04em] text-muted-foreground">
