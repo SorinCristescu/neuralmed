@@ -72,7 +72,13 @@ const NAV: NavItem[] = [
     show: (c) => c.patients,
   },
   // Mesaje with the patients (#90): the Recepție and the Admini.
-  { href: "/mesaje", label: "Mesaje", icon: MessageCircle, show: (c) => c.messages },
+  {
+    href: "/mesaje",
+    label: "Mesaje",
+    hint: "Ce v-au scris pacienții din portal; răspundeți în numele recepției",
+    icon: MessageCircle,
+    show: (c) => c.messages,
+  },
   {
     href: "/medications",
     label: "Medicație",
