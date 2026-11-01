@@ -6,12 +6,8 @@ import { getDashboardTrends } from "@/features/reports/server/actions";
 export const metadata = { title: "Tablou de bord" };
 
 // Practice dashboard (TASK-091): six-month trends from tier1 aggregates
-// only — revenue (role-scoped), no-show rate, booked hours. Charts are
+// only — no-show rate and booked hours, scoped like /reports (7.11). Charts are
 // plain CSS bars (no chart library — the TASK-080 bundle budget).
-
-function ron(cents: number): string {
-  return `${(cents / 100).toLocaleString("ro-RO")} RON`;
-}
 
 function monthLabel(month: string): string {
   const [y, m] = month.split("-");
@@ -94,31 +90,6 @@ export default async function DashboardTrendsPage() {
             <BarChart points={noShowPoints} format={(v) => String(v)} />
           )}
         </section>
-
-        {trends.revenue && (
-          <section className="grid gap-3 border border-border-muted bg-card p-6">
-            <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
-              Venituri facturate pe lună
-            </h2>
-            {trends.revenue.byMonth.length === 0 ? (
-              <p className="text-sm text-faint">
-                Nicio factură emisă în ultimele 6 luni.
-              </p>
-            ) : (
-              <BarChart
-                points={trends.revenue.byMonth.map((m) => ({
-                  label: monthLabel(m.month),
-                  value: m.issuedCents,
-                }))}
-                format={ron}
-              />
-            )}
-            <p className="text-sm text-muted-foreground">
-              Total emis: {ron(trends.revenue.totalCents)} · Încasat:{" "}
-              {ron(trends.revenue.paidCents)}
-            </p>
-          </section>
-        )}
 
         <section className="grid gap-3 border border-border-muted bg-card p-6">
           <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">

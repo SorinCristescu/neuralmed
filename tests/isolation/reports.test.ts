@@ -8,8 +8,7 @@ import {
   extractionQuality,
 } from "@/features/reports/server/reports";
 import { schedulingReport } from "@/features/reports/server/operational";
-import { schedulingSeries } from "@/features/reports/server/series";
-import { collectionsReport, revenueReport } from "@/features/reports/server/financial";
+import { aiSeries, receptionSeries, schedulingSeries } from "@/features/reports/server/series";
 import { accessLogReport, consentsReport } from "@/features/reports/server/compliance";
 import {
   monthlyEmailBody,
@@ -105,7 +104,7 @@ async function seed() {
   });
 
   // Appointments this month: docA booked+no_show (staff), docB booked
-  // (an old WhatsApp booking) with an issued invoice; one cancelled.
+  // (an old WhatsApp booking); one cancelled.
   const mkAppt = async (physicianId: string, hoursAhead: number, status: string, channel: string) => {
     const startsAt = new Date(Date.now() + hoursAhead * 3600_000);
     const [a] = await db1
@@ -128,15 +127,8 @@ async function seed() {
   };
   await mkAppt(docA, 1, "no_show", "staff");
   await mkAppt(docA, 3, "booked", "staff");
-  const apptB = await mkAppt(docB, 5, "booked", "whatsapp");
+  await mkAppt(docB, 5, "booked", "whatsapp");
   await mkAppt(docB, 7, "cancelled", "whatsapp");
-
-  await db1.execute(sql`
-    insert into tier1.invoices (practice_id, appointment_id, patient_ref, seq, number, lines, total_cents, currency, status, issued_at)
-    values (${practice.id}, ${apptB}, ${randomUUID()}, 1, '2026-000001',
-            '[{"code":"CONS","description":"Consult raport","qty":1,"unit_cents":15000}]'::jsonb,
-            15000, 'RON', 'issued', now())
-  `);
 
   return { practiceId: practice.id, docA, docB, ctx };
 }
@@ -175,11 +167,16 @@ describe("phase-5 reports (TASK-069/070/071)", () => {
     const channels = Object.fromEntries(rep.byChannel.map((c) => [c.channel, c.count]));
     expect(channels.staff).toBe(2);
     expect(channels.whatsapp).toBe(2);
+
+    // 7.11: a physician's export is their own appointments only.
+    const own = await schedulingReport(s.ctx(s.docA), monthAroundNow(), s.docA);
+    expect(own.total).toBe(2);
+    expect(own.noShow).toBe(1);
   });
 
   // «Canale de programare»: each appointment Canal lands in its own bar. The
-  // Recepția AI's phone bookings ('phone_ai') counted as «Manual» before, and
-  // the patients who walk in (Venit direct, ticket #10) get their own bar.
+  // Recepția AI is the phone only (7.11): the old WhatsApp bookings count as
+  // «Manual»; the patients who walk in (Venit direct, #10) get their own bar.
   it("the channel series counts phone, direct and staff apart", async () => {
     const s = await seed();
     const [vt] = (await db1.execute(sql`
@@ -205,36 +202,54 @@ describe("phase-5 reports (TASK-069/070/071)", () => {
     });
     const sum = (k: "phone" | "portal" | "direct" | "manual") =>
       points.reduce((n, p) => n + p[k], 0);
-    // The old WhatsApp bookings count with the phone as Recepția AI (ADR-0002).
-    expect(sum("phone")).toBe(3);
+    expect(sum("phone")).toBe(1);
     expect(sum("portal")).toBe(1);
     expect(sum("direct")).toBe(1);
-    expect(sum("manual")).toBe(2);
+    expect(sum("manual")).toBe(4); // 2 staff + 2 old WhatsApp
   });
 
-  it("financial scope: admin sees the practice, a physician only their own subset", async () => {
+  // 7.11: the doctor's assistant apart from the Recepția AI; the cabinet's AI
+  // usage for the administrator only; the Recepția AI's calls only.
+  it("AI usage splits the assistant from the Recepția AI, and stays the administrator's", async () => {
     const s = await seed();
-    const admin = await revenueReport(
-      s.ctx(s.docA, true),
-      { isAdmin: true, physicianId: s.docA },
-      monthAroundNow(),
-    );
-    expect(admin.totalCents).toBe(15000); // docB's invoice, visible to admin
+    for (const task of ["assistant", "assistant_escalated", "chat", "chat", "chat_escalated", "extract"]) {
+      await db1.execute(sql`
+        insert into tier1.ai_usage (practice_id, task, model, input_tokens, output_tokens)
+        values (${s.practiceId}, ${task}, 'test-model', 10, 5)
+      `);
+    }
+    const f = {
+      fromIso: new Date(Date.now() - 86_400_000).toISOString(),
+      toIso: new Date(Date.now() + 86_400_000).toISOString(),
+      bucket: "month" as const,
+    };
+    const cabinet = await aiSeries(s.ctx(s.docA, true), f, "cabinet");
+    const total = (k: "assistant" | "reception" | "extract" | "tokens") => cabinet.reduce((n, p) => n + p[k], 0);
+    expect(total("assistant")).toBe(2);
+    expect(total("reception")).toBe(3);
+    expect(total("extract")).toBe(1);
+    expect(total("tokens")).toBe(90);
 
-    const own = await revenueReport(
-      s.ctx(s.docA),
-      { isAdmin: false, physicianId: s.docA },
-      monthAroundNow(),
-    );
-    expect(own.totalCents).toBe(0); // the invoice is on docB's appointment
+    const own = await aiSeries(s.ctx(s.docA), { ...f, physicianId: s.docA }, "own");
+    expect(own.reduce((n, p) => n + p.assistant + p.reception + p.extract + p.tokens, 0)).toBe(0);
+  });
 
-    const c = await collectionsReport(
-      s.ctx(s.docA, true),
-      { isAdmin: true, physicianId: s.docA },
-      monthAroundNow(),
-    );
-    expect(c.issued).toBe(1);
-    expect(c.outstandingCents).toBe(15000);
+  it("the Recepția AI series counts phone calls only", async () => {
+    const s = await seed();
+    for (const channel of ["voice", "voice", "whatsapp"]) {
+      // 'whatsapp' is history (0119): only a row created before it went.
+      const createdAt = channel === "whatsapp" ? "2026-10-01T09:00:00Z" : new Date().toISOString();
+      await db1.execute(sql`
+        insert into tier1.reception_session (practice_id, channel, from_hash, channel_ref, outcome, created_at)
+        values (${s.practiceId}, ${channel}, 'h', ${randomUUID()}, 'booked', ${createdAt}::timestamptz)
+      `);
+    }
+    const points = await receptionSeries(s.ctx(s.docA, true), {
+      fromIso: new Date(Date.now() - 86_400_000).toISOString(),
+      toIso: new Date(Date.now() + 86_400_000).toISOString(),
+      bucket: "month",
+    });
+    expect(points.reduce((n, p) => n + p.sessions, 0)).toBe(2);
   });
 
   it("access log: a physician sees only their own actor rows; admin sees all; consents list", async () => {
@@ -267,10 +282,10 @@ describe("phase-5 reports (TASK-069/070/071)", () => {
 
   it("monthly job: previous-month tier1 figures emailed to the practice contact", async () => {
     const s = await seed();
-    // Place an appointment + invoice in the PREVIOUS month.
+    // Place an appointment in the PREVIOUS month.
     const prev = new Date();
     prev.setMonth(prev.getMonth() - 1, 15);
-    const [a] = await db1
+    await db1
       .insert(appointments)
       .values({
         practiceId: s.practiceId,
@@ -285,12 +300,6 @@ describe("phase-5 reports (TASK-069/070/071)", () => {
         channel: "staff",
       })
       .returning({ id: appointments.id });
-    await db1.execute(sql`
-      insert into tier1.invoices (practice_id, appointment_id, patient_ref, seq, number, lines, total_cents, currency, status, issued_at)
-      values (${s.practiceId}, ${a.id}, ${randomUUID()}, 2, '2026-000002',
-              '[{"code":"CONS","description":"Consult raport","qty":1,"unit_cents":15000}]'::jsonb,
-              15000, 'RON', 'paid', ${prev.toISOString()}::timestamptz)
-    `);
 
     const figures = await monthlyFigures(s.practiceId, new Date(prev.getFullYear(), prev.getMonth(), 1));
     expect(figures.appointments).toBe(1);

@@ -4,17 +4,17 @@ description: Cum citiți graficele din Rapoarte și cum le filtrați pe perioad�
 routes: ["/reports"]
 ---
 
-Vedeți programările, consultațiile, utilizarea AI și veniturile cabinetului pe perioada aleasă.
+Vedeți programările, consultațiile și utilizarea AI a cabinetului pe perioada aleasă.
 
 ## Pentru cine
 
-<Rol>Administrator</Rol> <Rol>Medic</Rol> <Rol>Asistent</Rol>. Un medic vede doar propriile date.
+<Rol>Administrator</Rol> vede tot cabinetul. <Rol>Medic</Rol> vede doar propria activitate.
 
 ## Pași
 
 <Pasi>
   <Pas titlu="Deschideți rapoartele">
-    Apăsați <Meniu>Rapoarte</Meniu>. Se deschide **Activitatea cabinetului**, pentru ultima lună.
+    Apăsați <Meniu>Rapoarte</Meniu>. Se deschide **Activitatea cabinetului** (pentru un medic, **Activitatea dumneavoastră**), pentru ultima lună.
   </Pas>
   <Pas titlu="Alegeți perioada">
     Apăsați **1 lună**, **6 luni**, **1 an** sau **Personalizat**. La **Personalizat**, alegeți data de început și de sfârșit.
@@ -23,7 +23,7 @@ Vedeți programările, consultațiile, utilizarea AI și veniturile cabinetului 
     Alegeți un medic în loc de **Toți medicii** sau o specialitate în loc de **Toate specialitățile**. Puteți apăsa și pe un medic din graficul **Pe medic**.
   </Pas>
   <Pas titlu="Alegeți fila">
-    Apăsați **Operațional**, **Clinic**, **Financiar** sau **Export**.
+    Apăsați **Operațional**, **Clinic** sau **Export**.
   </Pas>
 </Pasi>
 
@@ -35,23 +35,18 @@ Vedeți programările, consultațiile, utilizarea AI și veniturile cabinetului 
 
 ## Ce conține fiecare filă
 
-<Taburi items={["Operațional", "Clinic", "Financiar"]}>
+<Taburi items={["Operațional", "Clinic"]}>
   <Tab value="Operațional">
     - **Vizite**, **Anulări**, **Neprezentări** și **Prin recepția AI**.
     - **Programări** — efectuate, programate, anulate și neprezentate.
-    - **Canale de programare** — Recepția AI, portal, Venit direct, manual. Programările vechi făcute pe WhatsApp se numără la Recepția AI.
-    - **Pe medic** și **Pe specialitate** — vizite și programări pierdute.
-    - **Recepția AI — conversații** (administratori și asistenți) — conversațiile preluate de asistent și rezultatul lor.
+    - **Canale de programare** — Recepția AI (apelurile la telefon), portal, Venit direct, manual. Programările vechi făcute pe WhatsApp se numără la manual.
+    - **Pe medic** și **Pe specialitate** (administratori) — vizite și programări pierdute.
+    - **Recepția AI — apeluri** (administratori) — apelurile preluate de Recepția AI la telefon și rezultatul lor.
   </Tab>
   <Tab value="Clinic">
-    - **Consultații efectuate**, **Note Scrib AI**, **Documente extrase**, **Întrebări asistent**.
+    - **Consultații efectuate** și **Note Scrib AI**.
     - **Consultații vs. note Scrib AI** — cât din activitate trece prin Scrib.
-    - **Utilizare AI pe activități**, **Voce** și **Tokeni AI**. Consumul AI este la nivel de cabinet: filtrul pe medic nu se aplică aici.
-  </Tab>
-  <Tab value="Financiar">
-    - **Emis**, **Încasat**, **De încasat** și numărul de **Facturi**.
-    - Graficele **Venituri** (emis vs. încasat) și **Facturi**.
-    - Doar administratorii și medicii văd această filă completată.
+    - Pentru administratori: **Întrebări asistent** (asistentul medicilor) și **Recepția AI** (replicile la telefon), numărate separat, plus **Utilizare AI pe activități**, **Voce** și **Tokeni AI**. Consumul AI se înregistrează pe cabinet, nu pe medic, așa că un medic nu îl vede.
   </Tab>
 </Taburi>
 
@@ -61,11 +56,8 @@ Vedeți programările, consultațiile, utilizarea AI și veniturile cabinetului 
   <Intrebare intrebare="Nu văd filtrul pe medic.">
     Filtrele pe medic și specialitate sunt pentru administratori. Un medic vede automat doar propriile date.
   </Intrebare>
-  <Intrebare intrebare="Fila Financiar spune că rapoartele sunt disponibile administratorilor și medicilor.">
-    Rolul dumneavoastră nu are acces la datele financiare.
-  </Intrebare>
   <Intrebare intrebare="Pagina Rapoarte nu se deschide.">
-    Recepționerii nu au acces la rapoarte.
+    Rapoartele sunt pentru medici și administratori. Asistenții și recepționerii nu au acces.
   </Intrebare>
 </Intrebari>
 

@@ -1,134 +1,22 @@
 "use server";
 
-import { canClinical, canManage, isPhysician } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
-import {
-  clinicalActivity,
-  extractionQuality,
-  prescriptionsReport,
-  recallReport,
-  type ClinicalActivity,
-  type ExtractionQuality,
-  type Period,
-  type RecallRow,
-} from "@/features/reports/server/reports";
-import {
-  receptionReport,
-  schedulingReport,
-  utilizationReport,
-  type ReceptionReport,
-  type SchedulingReport,
-  type UtilizationRow,
-} from "@/features/reports/server/operational";
-import {
-  collectionsReport,
-  revenueReport,
-  type CollectionsReport,
-  type RevenueReport,
-} from "@/features/reports/server/financial";
+import { reportsScope } from "@/features/reports/scope";
 import {
   getDashboardTrendsForContext,
   type DashboardTrends,
 } from "@/features/reports/server/trends";
 
-// Reports overview (TASK-069/070) — one server action assembling exactly the
-// sections the caller's ROLE allows (reports-and-notifications §2 matrix).
-// Clinical numbers are the calling physician's OWN — an admin without the
-// physician role gets NO clinical section, and an admin+physician sees only
-// their own clinical numbers (scoping is ctx.memberId inside reports.ts).
+// Rapoarte (7.11): the physician sees their own activity, the administrator
+// the whole cabinet (features/reports/scope.ts). Nobody else gets data, the
+// same rule as the page (canOpen "reports").
 
-export type ReportsOverview = {
-  period: Period;
-  clinical: {
-    activity: ClinicalActivity;
-    quality: ExtractionQuality;
-    recall: RecallRow[];
-    prescriptionsCount: number;
-  } | null;
-  operational: {
-    scheduling: SchedulingReport;
-    utilization: UtilizationRow[];
-    reception: ReceptionReport | null; // assistant/admin only
-  } | null;
-  financial: { revenue: RevenueReport; collections: CollectionsReport } | null;
-  canExportTeamActivity: boolean;
-  canExportAccessLog: boolean;
-  canExportConsents: boolean;
-};
-
-function currentMonth(): Period {
-  const now = new Date();
-  const from = new Date(now.getFullYear(), now.getMonth(), 1);
-  return { fromIso: from.toISOString(), toIso: now.toISOString() };
-}
-
-export async function getReportsOverview(): Promise<ReportsOverview | null> {
-  const ctx = await getPracticeContext();
-  const physician = isPhysician(ctx);
-  const admin = canManage(ctx);
-  const clinicalStaff = canClinical(ctx); // physician or assistant
-  if (!physician && !admin && !clinicalStaff) return null;
-  const period = currentMonth();
-
-  const clinical = physician
-    ? {
-        activity: await clinicalActivity(ctx, period),
-        quality: await extractionQuality(ctx, period),
-        recall: await recallReport(ctx, 6),
-        prescriptionsCount: (await prescriptionsReport(ctx, period)).length,
-      }
-    : null;
-
-  const operational =
-    clinicalStaff || admin
-      ? {
-          scheduling: await schedulingReport(ctx, period),
-          utilization: await utilizationReport(ctx, period),
-          reception:
-            admin || ctx.clinicalRole === "assistant"
-              ? await receptionReport(ctx, period)
-              : null,
-        }
-      : null;
-
-  const financial =
-    admin || physician
-      ? {
-          revenue: await revenueReport(
-            ctx,
-            { isAdmin: admin, physicianId: ctx.memberId },
-            period,
-          ),
-          collections: await collectionsReport(
-            ctx,
-            { isAdmin: admin, physicianId: ctx.memberId },
-            period,
-          ),
-        }
-      : null;
-
-  return {
-    period,
-    clinical,
-    operational,
-    financial,
-    canExportTeamActivity: admin,
-    canExportAccessLog: admin || physician,
-    canExportConsents: admin,
-  };
-}
-
-// TASK-091: the trends dashboard — same role shape as the overview:
-// financial scope only for admin/physician (admin practice-wide, physician
-// own subset); scheduling/utilization for any clinical staff or admin.
+// TASK-091: the trends page — scheduling for the caller's scope.
 export async function getDashboardTrends(): Promise<DashboardTrends | null> {
   const ctx = await getPracticeContext();
-  const physician = isPhysician(ctx);
-  const admin = canManage(ctx);
-  if (!physician && !admin && !canClinical(ctx)) return null;
-  const scope =
-    admin || physician ? { isAdmin: admin, physicianId: ctx.memberId } : null;
-  return getDashboardTrendsForContext(ctx, scope);
+  const scope = reportsScope(ctx, {});
+  if (!scope) return null;
+  return getDashboardTrendsForContext(ctx, scope.physicianId);
 }
 
 // ── Interactive dashboard series (/reports tabs) ───────────────────────────
@@ -138,12 +26,10 @@ import {
   bySpecialty,
   physiciansList,
   receptionSeries,
-  revenueSeries,
   schedulingSeries,
   type AiPoint,
   type Breakdown,
   type ReceptionPoint,
-  type RevenuePoint,
   type SchedulingPoint,
 } from "@/features/reports/server/series";
 
@@ -160,9 +46,11 @@ export type ReportsSeries = {
   scheduling: SchedulingPoint[];
   byPhysician: Breakdown;
   bySpecialty: Breakdown;
-  reception: ReceptionPoint[] | null; // admin / assistant
+  /** The Recepția AI's phone calls — the administrator only. */
+  reception: ReceptionPoint[] | null;
   ai: AiPoint[];
-  revenue: RevenuePoint[] | null; // admin / physician
+  /** "cabinet": every AI counter; "own": only the caller's scribe drafts. */
+  aiUsage: "cabinet" | "own";
   canExportTeamActivity: boolean;
   canExportAccessLog: boolean;
   canExportConsents: boolean;
@@ -174,9 +62,9 @@ export async function getReportsSeries(
   req: SeriesRequest,
 ): Promise<ReportsSeries | null> {
   const ctx = await getPracticeContext();
-  const physician = isPhysician(ctx);
-  const admin = canManage(ctx);
-  if (!physician && !admin && !canClinical(ctx)) return null;
+  const scope = reportsScope(ctx, req);
+  if (!scope) return null;
+  const admin = scope.aiUsage === "cabinet";
 
   const from = new Date(req.fromIso);
   const to = new Date(req.toIso);
@@ -188,21 +76,18 @@ export async function getReportsSeries(
     fromIso: new Date(to.getTime() - span).toISOString(),
     toIso: to.toISOString(),
     bucket: bucket as "day" | "week" | "month",
-    // A physician without admin sees only their own series.
-    physicianId: admin ? (req.physicianId || null) : physician ? ctx.memberId : null,
-    specialty: admin ? (req.specialty || null) : null,
+    physicianId: scope.physicianId,
+    specialty: scope.specialty,
   };
-  const scope = admin || physician ? { isAdmin: admin, physicianId: ctx.memberId } : null;
 
-  const [physicians, scheduling, perPhysician, perSpecialty, reception, ai, revenue] =
+  const [physicians, scheduling, perPhysician, perSpecialty, reception, ai] =
     await Promise.all([
-      physiciansList(ctx),
+      physiciansList(ctx, scope.physicianId && !admin ? scope.physicianId : null),
       schedulingSeries(ctx, f),
       byPhysician(ctx, f),
       bySpecialty(ctx, f),
-      admin || ctx.clinicalRole === "assistant" ? receptionSeries(ctx, f) : null,
-      aiSeries(ctx, f),
-      scope ? revenueSeries(ctx, f, scope) : null,
+      scope.reception ? receptionSeries(ctx, f) : null,
+      aiSeries(ctx, f, scope.aiUsage),
     ]);
 
   return {
@@ -213,9 +98,9 @@ export async function getReportsSeries(
     bySpecialty: perSpecialty,
     reception,
     ai,
-    revenue,
+    aiUsage: scope.aiUsage,
     canExportTeamActivity: admin,
-    canExportAccessLog: admin || physician,
+    canExportAccessLog: true,
     canExportConsents: admin,
   };
 }

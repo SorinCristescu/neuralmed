@@ -2,7 +2,8 @@ import { Workbook } from "exceljs";
 import { NextResponse } from "next/server";
 
 import { channelLabel } from "@/features/schedule/channels";
-import { canClinical, canManage, canOpen, isPhysician } from "@/lib/auth/capabilities";
+import { canManage, canOpen, isPhysician } from "@/lib/auth/capabilities";
+import { reportsScope } from "@/features/reports/scope";
 import { getPracticeContext, type PracticeContext } from "@/lib/auth/context";
 import {
   clinicalActivity,
@@ -16,7 +17,6 @@ import {
   teamActivityReport,
   utilizationReport,
 } from "@/features/reports/server/operational";
-import { collectionsReport, revenueReport } from "@/features/reports/server/financial";
 import { accessLogReport, consentsReport } from "@/features/reports/server/compliance";
 
 // Report exports (TASK-069/070): xlsx via exceljs, CSV where the spec says
@@ -32,7 +32,6 @@ function currentMonth(): Period {
   };
 }
 
-const money = (cents: number) => cents / 100;
 
 async function buildXlsx(
   sheetName: string,
@@ -64,7 +63,9 @@ async function buildExport(
 ): Promise<Export | "forbidden" | null> {
   const physician = isPhysician(ctx);
   const admin = canManage(ctx);
-  const staff = canClinical(ctx) || admin;
+  // A physician's own activity, or the whole cabinet for the administrator
+  // (7.11). Null for anyone else — the route has already refused them.
+  const scope = reportsScope(ctx, {});
   const period = currentMonth();
 
   switch (key) {
@@ -137,8 +138,8 @@ async function buildExport(
     }
     // --- operational --------------------------------------------------------
     case "scheduling": {
-      if (!staff) return "forbidden";
-      const s = await schedulingReport(ctx, period);
+      if (!scope) return "forbidden";
+      const s = await schedulingReport(ctx, period, scope.physicianId);
       return {
         kind: "xlsx",
         name: "programari.xlsx",
@@ -159,8 +160,8 @@ async function buildExport(
       };
     }
     case "utilization": {
-      if (!staff) return "forbidden";
-      const rows = await utilizationReport(ctx, period);
+      if (!scope) return "forbidden";
+      const rows = await utilizationReport(ctx, period, scope.physicianId);
       return {
         kind: "xlsx",
         name: "utilizare-calendar.xlsx",
@@ -180,58 +181,6 @@ async function buildExport(
         text: csv(
           ["Data", "Membru", "Acțiune", "Resursă"],
           rows.map((r) => [r.at, r.memberName, r.action, r.resourceTable]),
-        ),
-      };
-    }
-    // --- financial ----------------------------------------------------------
-    case "revenue": {
-      if (!admin && !physician) return "forbidden";
-      const r = await revenueReport(
-        ctx,
-        { isAdmin: admin, physicianId: ctx.memberId },
-        period,
-      );
-      return {
-        kind: "xlsx",
-        name: "venituri.xlsx",
-        buffer: await buildXlsx(
-          "Venituri",
-          ["Luna/Serviciu", "Emis (RON)", "Încasat (RON)"],
-          [
-            ...r.byMonth.map((m): (string | number | null)[] => [
-              m.month,
-              money(m.issuedCents),
-              money(m.paidCents),
-            ]),
-            ...r.byService.map((s): (string | number | null)[] => [
-              `Serviciu: ${s.service}`,
-              money(s.cents),
-              null,
-            ]),
-          ],
-        ),
-      };
-    }
-    case "collections": {
-      if (!admin && !physician) return "forbidden";
-      const c = await collectionsReport(
-        ctx,
-        { isAdmin: admin, physicianId: ctx.memberId },
-        period,
-      );
-      return {
-        kind: "xlsx",
-        name: "incasari.xlsx",
-        buffer: await buildXlsx(
-          "Încasări",
-          ["Indicator", "Valoare"],
-          [
-            ["Ciorne", c.draft],
-            ["Emise", c.issued],
-            ["Plătite", c.paid],
-            ["Anulate", c.voided],
-            ["De încasat (RON)", money(c.outstandingCents)],
-          ],
         ),
       };
     }

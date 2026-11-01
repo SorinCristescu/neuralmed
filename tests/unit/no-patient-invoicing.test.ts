@@ -4,13 +4,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 // 7.10: cabinets no longer invoice patients. Nothing may read or write
-// tier1.invoices except what goes in the next steps: the financial reports
-// (7.11) and the offboarding export (the safety copy before the DROP). Once
-// those go too, this list empties and the table can be dropped.
+// tier1.invoices except the offboarding export (the safety copy before the
+// DROP); the financial reports went in 7.11. Once the DROP lands, this list
+// empties.
 
 const STILL_ALLOWED = new Set([
-  "src/features/reports/server/financial.ts",
-  "src/features/reports/server/series.ts",
   "src/lib/db/tier1/schema.ts",
   "scripts/export-practice-offboarding.mts",
 ]);
@@ -30,7 +28,7 @@ const READS_INVOICES = [
 ];
 
 describe("patient invoicing is gone (7.10)", () => {
-  it("only the reports and the offboarding export still touch tier1.invoices", () => {
+  it("only the offboarding export still touches tier1.invoices", () => {
     const offenders = [...files("src"), ...files("scripts")]
       .filter((f) => !STILL_ALLOWED.has(f))
       .filter((f) => READS_INVOICES.some((re) => re.test(readFileSync(f, "utf8"))));
