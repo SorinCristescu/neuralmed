@@ -1,4 +1,3 @@
-import { timingSafeEqual } from "node:crypto";
 
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
@@ -12,6 +11,7 @@ import {
 import { startTransfer } from "@/features/voice/server/transfer";
 import { speakablePhoneRo } from "@/lib/voice/speakable";
 import { recordVoiceUsage } from "@/lib/voice/usage";
+import { bearerMatches } from "@/lib/http/bearer";
 
 // Voice turn endpoint (TASK-074). The relay (services/voice-relay) is pure
 // audio plumbing with no DB access — it POSTs each call event here and
@@ -61,12 +61,7 @@ const bodySchema = z.discriminatedUnion("event", [
 ]);
 
 function authorized(request: NextRequest): boolean {
-  const secret = process.env.VOICE_RELAY_SECRET;
-  if (!secret) return false; // fail closed
-  const header = request.headers.get("authorization") ?? "";
-  const given = Buffer.from(header.replace(/^Bearer\s+/i, ""));
-  const expected = Buffer.from(secret);
-  return given.length === expected.length && timingSafeEqual(given, expected);
+  return bearerMatches(request.headers.get("authorization"), process.env.VOICE_RELAY_SECRET);
 }
 
 // TTS accounting for the reception stream. Metered HERE rather than at the

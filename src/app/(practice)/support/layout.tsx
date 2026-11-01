@@ -1,15 +1,14 @@
 import { NewTicketDialog } from "@/components/features/support/NewTicketDialog";
 import { SupportList } from "@/components/features/support/SupportList";
 import { requirePage } from "@/lib/auth/page-scope";
-import { cabinetSender } from "@/features/support/server/sender";
-import { listTicketsFor } from "@/features/support/server/tickets";
+import { supportViewer } from "@/features/support/server/viewer";
 
 // Suport (#224, docs/plans/suport-cabinete.md): the cabinet admin's sesizări
 // to the NeuralMed team, each with its number and its thread.
 export default async function SupportLayout({ children }: { children: React.ReactNode }) {
   await requirePage("support");
-  const sender = await cabinetSender();
-  const tickets = sender ? await listTicketsFor(sender) : [];
+  const viewer = await supportViewer();
+  const tickets = viewer ? await viewer.list() : [];
   return (
     <main className="flex flex-1 flex-col overflow-hidden">
       <header className="flex shrink-0 flex-wrap items-end justify-between gap-4 border-b border-border-muted p-8 pb-6">

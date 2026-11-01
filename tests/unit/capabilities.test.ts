@@ -96,7 +96,7 @@ describe("capabilities", () => {
     ]);
   });
 
-  it("Suport: the admins only; hidden in the demo until it relays to production (#224)", () => {
+  it("Suport: the admins only; in the demo every visitor, whatever the persona (#224, #228)", () => {
     expect(canOpen(C(true, "none"), "support")).toBe(true);
     expect(canOpen(C(true, "physician"), "support")).toBe(true);
     for (const role of ["physician", "assistant", "receptionist", "none"] as const) {
@@ -105,7 +105,8 @@ describe("capabilities", () => {
     const before = process.env.NEXT_PUBLIC_DEMO_MODE;
     process.env.NEXT_PUBLIC_DEMO_MODE = "1";
     try {
-      expect(canOpen(C(true, "none"), "support")).toBe(false);
+      expect(canOpen(C(true, "none"), "support")).toBe(true);
+      expect(canOpen(C(false, "receptionist"), "support")).toBe(true);
     } finally {
       if (before === undefined) delete process.env.NEXT_PUBLIC_DEMO_MODE;
       else process.env.NEXT_PUBLIC_DEMO_MODE = before;

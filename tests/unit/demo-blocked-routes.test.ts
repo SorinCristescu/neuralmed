@@ -18,6 +18,8 @@ describe("demo deployment API blocklist", () => {
       "/api/webhooks/clerk",
       "/api/webhooks/stripe",
       "/api/agent/pair",
+      // Suport (#228): the demo sends sesizări TO production; it serves no relay.
+      "/api/support/relay",
     ]) {
       expect(blocked(req(path)), path).toBe(true);
     }
