@@ -174,7 +174,7 @@ export function LandingNav() {
           <Bi ro="Demo" en="Demo" />
         </ArrowLink>
         <ArrowLink href="/contact#demo" variant="ghost" className="max-sm:hidden h-10 px-4">
-          <Bi ro="Cere acces la demo" en="Get demo access" />
+          <Bi ro="Solicitați acces la demo" en="Get demo access" />
         </ArrowLink>
         {isSignedIn ? (
           // Same action as the Profile page's Deconectare, in the nav's
@@ -265,7 +265,7 @@ export function LandingFooter() {
                 Contact
               </Link>
               <Link href="/contact#demo" className="py-1.5 text-white hover:underline">
-                <Bi ro="Cere acces la demo" en="Get demo access" />
+                <Bi ro="Solicitați acces la demo" en="Get demo access" />
               </Link>
               <Link href="/sign-in" className="py-1.5 text-white hover:underline">
                 <Bi ro="Autentificare" en="Sign in" />

@@ -496,8 +496,8 @@ export function FAQ({ items }: { items: { q: BiText; a: BiText }[] }) {
 export function CTABand({
   title,
   lead,
-  primary = { href: "/contact#demo", label: { ro: "Cere acces la demo", en: "Get demo access" } },
-  secondary = { href: "/sign-up", label: { ro: "Creează contul cabinetului", en: "Create your practice account" } },
+  primary = { href: "/contact#demo", label: { ro: "Solicitați acces la demo", en: "Get demo access" } },
+  secondary = { href: "/sign-up", label: { ro: "Creați contul cabinetului", en: "Create your practice account" } },
 }: {
   title: BiText;
   lead: BiText;

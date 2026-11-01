@@ -30,7 +30,7 @@ export function ReportingPage() {
         }}
         ctas={
           <ArrowLink href="/contact#demo" className="h-13 px-6">
-            <Bi ro="Cere acces la demo" en="Get demo access" />
+            <Bi ro="Solicitați acces la demo" en="Get demo access" />
           </ArrowLink>
         }
         aside={

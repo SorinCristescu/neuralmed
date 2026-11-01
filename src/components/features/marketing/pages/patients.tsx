@@ -43,7 +43,7 @@ export function PatientsPage() {
         ctas={
           <>
             <ArrowLink href="/contact#demo" className="h-13 px-6">
-              <Bi ro="Cere acces la demo" en="Get demo access" />
+              <Bi ro="Solicitați acces la demo" en="Get demo access" />
             </ArrowLink>
             <ArrowLink href="/receptie" variant="ghost" className="h-13 px-6">
               <Bi ro="Vezi recepția" en="See the reception" />
