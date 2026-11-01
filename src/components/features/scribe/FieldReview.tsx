@@ -13,6 +13,7 @@ import { Icd10Combobox } from "@/components/features/scribe/Icd10Combobox";
 import { MedicationLines } from "@/components/features/scribe/MedicationLines";
 import { NMButton } from "@/components/nm/button";
 import { NMInput, NMTextarea } from "@/components/nm/input";
+import { Hint } from "@/components/ui/hint";
 import {
   NMSelect,
   NMSelectContent,
@@ -32,6 +33,14 @@ const STATUS_LABEL: Record<ReviewFieldEntry["status"], string> = {
   confirmed: "Confirmat",
   edited: "Editat",
   rejected: "Respins",
+};
+
+// What each status means: the badge's hint.
+const STATUS_HINT: Record<ReviewFieldEntry["status"], string> = {
+  pending: "Valoare propusă de scrib; confirmați-o, editați-o sau respingeți-o",
+  confirmed: "Ați confirmat valoarea propusă de scrib",
+  edited: "Ați corectat valoarea propusă de scrib",
+  rejected: "Ați respins valoarea; câmpul rămâne gol în notă",
 };
 
 const STATUS_CLASS: Record<ReviewFieldEntry["status"], string> = {
@@ -194,10 +203,15 @@ function Editor({
         />
       )}
       <div className="flex gap-2">
-        <NMButton size="sm" onClick={save}>
+        <NMButton size="sm" onClick={save} hint="Păstrați valoarea corectată; merge și Enter">
           Salvează (Enter)
         </NMButton>
-        <NMButton size="sm" variant="ghost" onClick={onCancel}>
+        <NMButton
+          size="sm"
+          variant="ghost"
+          onClick={onCancel}
+          hint="Renunțați la modificare; rămâne valoarea propusă. Merge și Esc"
+        >
           Renunță (Esc)
         </NMButton>
       </div>
@@ -271,24 +285,33 @@ export const FieldReview = React.forwardRef<
         </span>
         <span className="flex shrink-0 items-center gap-2">
           {entry.value !== null && entry.status === "pending" && (
+            <Hint
+              text={
+                lowConfidence
+                  ? "Cât de sigur e scribul de valoare: scăzut, verificați-o cu atenție"
+                  : "Cât de sigur e scribul de valoarea extrasă din conversație"
+              }
+            >
+              <span
+                className={cn(
+                  "font-mono text-[11px] tabular-nums",
+                  lowConfidence ? "text-warning" : "text-faint",
+                )}
+              >
+                {Math.round(entry.confidence * 100)}%
+              </span>
+            </Hint>
+          )}
+          <Hint text={STATUS_HINT[entry.status]}>
             <span
               className={cn(
-                "font-mono text-[11px] tabular-nums",
-                lowConfidence ? "text-warning" : "text-faint",
+                "px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em]",
+                STATUS_CLASS[entry.status],
               )}
-              title="Încrederea extragerii"
             >
-              {Math.round(entry.confidence * 100)}%
+              {STATUS_LABEL[entry.status]}
             </span>
-          )}
-          <span
-            className={cn(
-              "px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em]",
-              STATUS_CLASS[entry.status],
-            )}
-          >
-            {STATUS_LABEL[entry.status]}
-          </span>
+          </Hint>
         </span>
       </div>
 
@@ -352,17 +375,32 @@ export const FieldReview = React.forwardRef<
       {focused && !readOnly && !editing && (
         <div className="flex flex-wrap gap-2">
           {confirmable && (
-            <NMButton size="sm" variant="ghost" onClick={onConfirm}>
+            <NMButton
+              size="sm"
+              variant="ghost"
+              onClick={onConfirm}
+              hint="Valoarea propusă intră în notă așa cum e; merge și Enter"
+            >
               Confirmă (Enter)
             </NMButton>
           )}
           {editable && (
-            <NMButton size="sm" variant="ghost" onClick={onEditStart}>
+            <NMButton
+              size="sm"
+              variant="ghost"
+              onClick={onEditStart}
+              hint="Corectați valoarea înainte să intre în notă; merge și tasta E"
+            >
               Editează (E)
             </NMButton>
           )}
           {rejectable && (
-            <NMButton size="sm" variant="ghost" onClick={onReject}>
+            <NMButton
+              size="sm"
+              variant="ghost"
+              onClick={onReject}
+              hint="Valoarea nu intră în notă; merge și tasta R"
+            >
               Respinge (R)
             </NMButton>
           )}

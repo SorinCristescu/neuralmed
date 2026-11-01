@@ -108,7 +108,7 @@ export function FollowupDialog({
             <li>{SUMMARY_IN_PORTAL_RO}</li>
           </ul>
           <NMDialogFooter close={false}>
-            <NMButton size="sm" onClick={onDone}>
+            <NMButton size="sm" onClick={onDone} hint="Închide fereastra; nota rămâne în fișă">
               Am înțeles
             </NMButton>
           </NMDialogFooter>
@@ -180,10 +180,21 @@ export function FollowupDialog({
             </div>
 
             <NMDialogFooter close={false}>
-              <NMButton variant="ghost" size="sm" onClick={onDone}>
+              <NMButton
+                variant="ghost"
+                size="sm"
+                onClick={onDone}
+                hint="Fără follow-up de data aceasta; nota rămâne confirmată"
+              >
                 Sări peste
               </NMButton>
-              <NMButton size="sm" disabled={saving || !templateId} onClick={schedule}>
+              <NMButton
+                size="sm"
+                disabled={saving || !templateId}
+                onClick={schedule}
+                hint="Pacientul primește întrebările în portal, anunțate pe email, după intervalul ales"
+                disabledHint={saving ? "Se programează…" : "Alegeți întâi formularul de follow-up"}
+              >
                 {saving ? "Se programează…" : "Programează follow-up"}
               </NMButton>
             </NMDialogFooter>

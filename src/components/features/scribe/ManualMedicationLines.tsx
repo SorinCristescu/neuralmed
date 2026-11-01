@@ -5,6 +5,7 @@ import * as React from "react";
 import type { MedicationLine } from "@/lib/ai/extraction/extract";
 import { LineEditor } from "@/components/features/scribe/MedicationLines";
 import { NMButton } from "@/components/nm/button";
+import { Hint } from "@/components/ui/hint";
 
 // Medication lines for the manual note: the same line editor as the AI review
 // (nomenclator search + dose / frequency / duration), without the per-line
@@ -59,9 +60,11 @@ export function ManualMedicationLines({
                         .join(" · ") || "fără detalii de dozaj"}
                     </span>
                     {line.cimCode && (
-                      <span className="ml-2 font-mono text-[11px] text-success">
-                        CIM {line.cimCode}
-                      </span>
+                      <Hint text="Găsit în nomenclatorul oficial; codul CIM merge pe rețetă">
+                        <span className="ml-2 font-mono text-[11px] text-success">
+                          CIM {line.cimCode}
+                        </span>
+                      </Hint>
                     )}
                   </p>
                   {!disabled && (
@@ -71,6 +74,7 @@ export function ManualMedicationLines({
                         size="sm"
                         variant="ghost"
                         onClick={() => setEditing(i)}
+                        hint="Schimbați doza, frecvența sau durata"
                       >
                         Editează
                       </NMButton>
@@ -79,6 +83,7 @@ export function ManualMedicationLines({
                         size="sm"
                         variant="ghost"
                         aria-label={`Elimină ${line.drug}`}
+                        hint="Scoateți medicamentul din notă"
                         onClick={() => {
                           onChange(value.filter((_, j) => j !== i));
                           setEditing(null);
@@ -114,6 +119,7 @@ export function ManualMedicationLines({
             variant="ghost"
             className="justify-self-start"
             onClick={() => setEditing(-1)}
+            hint="Căutați medicamentul în nomenclator și completați dozajul"
           >
             + Adaugă medicament
           </NMButton>
