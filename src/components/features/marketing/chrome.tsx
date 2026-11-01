@@ -197,7 +197,7 @@ export function LandingNav() {
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
           aria-controls="nm-mobile-nav"
-          aria-label={open ? "Închide meniul" : "Deschide meniul"}
+          aria-label={open ? "Închideți meniul" : "Deschideți meniul"}
           className="flex h-11 w-11 cursor-pointer items-center justify-center border border-(--lp-line) text-(--lp-ink) xl:hidden"
         >
           {open ? <X className="size-4" /> : <Menu className="size-4" />}

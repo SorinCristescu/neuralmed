@@ -7,11 +7,11 @@ import { Landing } from "@/components/features/landing/landing";
 export const metadata: Metadata = {
   title: "Asistentul medicului",
   description:
-    "Întrebi scris sau cu voce despre programul tău și despre pacienții tăi. Asistentul răspunde din fișă și programează, mută sau anulează doar după ce confirmi.",
+    "Întrebați, în scris sau cu voce, despre programul și pacienții dumneavoastră. Asistentul răspunde din fișă și programează, mută sau anulează doar după ce confirmați.",
   openGraph: {
     title: "Asistentul medicului — NeuralMed",
     description:
-      "Întreabă despre pacienți și agendă. Asistentul răspunde din fișă și acționează doar după confirmarea ta.",
+      "Întrebați despre pacienți și agendă. Asistentul răspunde din fișă și acționează doar după confirmarea dumneavoastră.",
     type: "website",
     locale: "ro_RO",
   },

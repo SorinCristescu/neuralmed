@@ -216,7 +216,7 @@ function Scene({ layout, className }: { layout: Layout; className: string }) {
           strokeWidth={1}
         />
         <text x={layout.sender.x + 32} y={layout.sender.y + 16.5} style={SMALL} fill="var(--lp-ink)">
-          <BiT ro="DE LA: CABINETUL TĂU (PRIN NEURALMED)" en="FROM: YOUR PRACTICE (VIA NEURALMED)" />
+          <BiT ro="DE LA: CABINETUL DVS. (PRIN NEURALMED)" en="FROM: YOUR PRACTICE (VIA NEURALMED)" />
         </text>
       </g>
 

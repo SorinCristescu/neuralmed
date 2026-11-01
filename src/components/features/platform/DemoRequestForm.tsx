@@ -38,7 +38,7 @@ const schema = z
   .object({
     practiceName: z.string().trim().min(2, "Introduceți numele cabinetului.").max(255),
     contactName: z.string().trim().min(2, "Introduceți persoana de contact.").max(160),
-    email: z.email("Adresă de email invalidă.").max(255),
+    email: z.email("Adresă de e-mail invalidă.").max(255),
     phone: z
       .string()
       .refine(isValidRoPhone, "Număr de telefon invalid (ex.: 0722 123 456)."),
@@ -62,12 +62,12 @@ const TYPE_OPTIONS: { value: DemoType; title: string; body: string }[] = [
   {
     value: "link",
     title: "Doar linkul de acces",
-    body: "Primiți pe email acces la un cabinet demo, cu pacienți și programări fictive. Îl explorați singur, când vă convine.",
+    body: "Primiți pe e-mail acces la un cabinet demo, cu pacienți și programări fictive. Îl explorați singur, când vă convine.",
   },
   {
     value: "online",
     title: "Demonstrație online",
-    body: "O oră pe video-call, cu cineva din echipă. Primiți linkul de acces la cabinetul demo și linkul pentru call.",
+    body: "O oră într-un apel video, cu cineva din echipă. Primiți linkul de acces la cabinetul demo și linkul apelului video.",
   },
   {
     value: "onsite",
@@ -77,11 +77,11 @@ const TYPE_OPTIONS: { value: DemoType; title: string; body: string }[] = [
 ];
 
 const DONE_MESSAGE: Record<DemoType, string> = {
-  link: "Cererea a fost trimisă. Vă trimitem pe email linkul de acces la cabinetul demo.",
+  link: "Cererea a fost trimisă. Vă trimitem pe e-mail linkul de acces la cabinetul demo.",
   online:
-    "Cererea a fost trimisă. Vă trimitem pe email linkul de acces la cabinetul demo, iar după ce confirmăm ziua și ora, și linkul pentru call.",
+    "Cererea a fost trimisă. Vă trimitem pe e-mail linkul de acces la cabinetul demo, iar după ce confirmăm ziua și ora, și linkul apelului video.",
   onsite:
-    "Cererea a fost trimisă. Vă trimitem pe email linkul de acces la cabinetul demo și vă contactăm ca să confirmăm ziua vizitei.",
+    "Cererea a fost trimisă. Vă trimitem pe e-mail linkul de acces la cabinetul demo și vă contactăm ca să confirmăm ziua vizitei.",
 };
 
 export function DemoRequestForm() {

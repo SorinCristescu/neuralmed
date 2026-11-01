@@ -242,7 +242,7 @@ function Scene({ layout, className }: { layout: Layout; className: string }) {
 
       <line x1={layout.divider.x1} y1={layout.divider.y} x2={layout.divider.x2} y2={layout.divider.y} stroke="var(--lp-hairline)" strokeWidth={1} />
       <text x={layout.label2.x} y={layout.label2.y} style={SMALL} fill="var(--lp-muted)">
-        <BiT ro="2 · EMAILUL" en="2 · THE E-MAIL" />
+        <BiT ro="2 · E-MAILUL" en="2 · THE E-MAIL" />
       </text>
 
       {/* The reminder, 24 h before: Confirm / Move / Cancel. */}

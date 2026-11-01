@@ -43,7 +43,7 @@ export const MARKETING_PLANS: MarketingPlan[] = [
     features: [
       { ro: "Locul medicului titular inclus", en: "Owner-physician seat included" },
       { ro: "Agenda și programările", en: "Agenda and appointments" },
-      { ro: "Confirmări și mementouri pe email, cu Confirm / Mut / Anulez", en: "E-mail confirmations and reminders with Confirm / Move / Cancel" },
+      { ro: "Confirmări și mementouri pe e-mail, cu Confirm / Mut / Anulez", en: "E-mail confirmations and reminders with Confirm / Move / Cancel" },
       { ro: "Aplicația pacientului: programări, formulare, Mesaje, fișă", en: "The patient app: appointments, forms, Messages, record" },
       { ro: "Fișa pacientului, formulare, documente", en: "Patient record, forms, documents" },
       { ro: "Tableta din recepție", en: "The reception tablet" },
@@ -58,13 +58,13 @@ export const MARKETING_PLANS: MarketingPlan[] = [
     includesScribe: true,
     includesPhone: false,
     short: { ro: "Plus Scrib AI: schița notei după fiecare consultație", en: "Plus Scrib AI: a draft note after every visit" },
-    ideal: { ro: "Notele gata înainte de plecare.", en: "Notes done before you leave." },
+    ideal: { ro: "Notele sunt gata înainte să plecați.", en: "Notes done before you leave." },
     blurb: { ro: "Tot din Starter, plus Scrib AI.", en: "Everything in Starter, plus Scrib AI." },
     features: [
       { ro: "Tot din Starter", en: "Everything in Starter" },
       { ro: "Scrib AI: consultația devine schiță de notă", en: "Scrib AI: the visit becomes a draft note" },
       { ro: "Schița, pe formularul cabinetului, cu sursa fiecărui câmp", en: "The draft on the practice's own form, with the source of every field" },
-      { ro: "Confirmi câmp cu câmp", en: "You confirm field by field" },
+      { ro: "Confirmați câmp cu câmp", en: "You confirm field by field" },
     ],
   },
   {

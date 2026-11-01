@@ -33,7 +33,7 @@ const eur = (n: number) => `€${n.toLocaleString("ro-RO")}`;
 
 function PeriodSwitch({ period, onChange }: { period: Period; onChange: (p: Period) => void }) {
   const options: { value: Period; ro: string; en: string }[] = [
-    { value: "year", ro: "Anual · 2 luni gratuite", en: "Yearly · 2 months free" },
+    { value: "year", ro: "Anual · două luni gratuite", en: "Yearly · 2 months free" },
     { value: "month", ro: "Lunar", en: "Monthly" },
   ];
   return (
@@ -113,11 +113,11 @@ function PriceCard({ plan, period }: { plan: MarketingPlan; period: Period }) {
       </ul>
       {plan.tier === "starter" ? (
         <ArrowLink href="/sign-up" variant="ghost" block className="mt-auto h-12">
-          <Bi ro="Creează cont" en="Create an account" />
+          <Bi ro="Creați cont" en="Create an account" />
         </ArrowLink>
       ) : (
         <ArrowLink href="/contact#demo" variant={featured ? "primary" : "ghost"} block className="mt-auto h-12">
-          <Bi ro="Vorbește cu noi" en="Talk to us" />
+          <Bi ro="Vorbiți cu noi" en="Talk to us" />
         </ArrowLink>
       )}
     </div>
@@ -133,9 +133,9 @@ export function PricingPage() {
       <PageHero
         center
         chip={{ number: "01", ro: "Prețuri", en: "Pricing" }}
-        title={{ ro: "Un abonament pe cabinet. Fără contract.", en: "One subscription per practice. No contract." }}
+        title={{ ro: "Un singur abonament pentru tot cabinetul. Fără contract.", en: "One subscription per practice. No contract." }}
         lead={{
-          ro: "Plătești pe cabinet, lunar sau anual cu 2 luni gratuite, iar locul medicului titular e inclus. Asistentele, recepția și administratorii nu se plătesc. Diferența dintre planuri: Scrib AI vine în Professional, Recepția AI la telefon în Premium.",
+          ro: "Plătiți pentru tot cabinetul, lunar sau anual, cu două luni gratuite, iar locul medicului titular este inclus. Asistentele, recepția și administratorii nu se plătesc. Diferența dintre planuri: Scrib AI este inclus de la Professional, iar Recepția AI la telefon, în Premium.",
           en: "You pay per practice, monthly or yearly with 2 months free, with the owner-physician seat included. Assistants, front desk and admins are free. The difference between plans: Scrib AI comes with Professional, the AI phone reception with Premium.",
         }}
       />
@@ -157,17 +157,17 @@ export function PricingPage() {
             </div>
             <p className={`${BODY} mt-2 max-w-150 text-(--lp-ink)`}>
               <Bi
-                ro="Fiecare medic în plus are propriul loc în abonament. Asistentele, recepția și administratorii nu se plătesc separat. Îți trimitem oferta pentru numărul tău de medici."
+                ro="Fiecare medic în plus are propriul loc în abonament. Asistentele, recepția și administratorii nu se plătesc separat. Vă trimitem oferta pentru numărul de medici din cabinetul dumneavoastră."
                 en="Each additional physician has their own seat in the subscription. Assistants, front desk and admins are not billed separately. We send you a quote for your number of physicians."
               />
             </p>
           </div>
           <ArrowLink href="/contact#demo" className="h-12 px-6">
-            <Bi ro="Cere o ofertă" en="Ask for a quote" />
+            <Bi ro="Solicitați o ofertă" en="Ask for a quote" />
           </ArrowLink>
         </div>
         <p data-rv className={`${CAPTION} mt-6`}>
-          <Bi ro="Prețurile sunt fără TVA. Plata anuală înseamnă 10 luni plătite pentru 12; locurile pentru medicii în plus urmează aceeași perioadă. Plata se face cu cardul." en="Prices exclude VAT. Yearly means 10 months paid for 12; extra physician seats follow the same period. Payment is by card." />
+          <Bi ro="Prețurile nu includ TVA. Plata anuală înseamnă 10 luni plătite pentru 12; locurile medicilor în plus urmează aceeași perioadă. Plata se face cu cardul." en="Prices exclude VAT. Yearly means 10 months paid for 12; extra physician seats follow the same period. Payment is by card." />
         </p>
       </Section>
 
@@ -183,7 +183,7 @@ export function PricingPage() {
               title: { ro: "Cabinet", en: "Practice" },
               rows: [
                 { label: { ro: "Locul medicului titular", en: "Owner-physician seat" }, cells: [{ ro: "Inclus", en: "Included" }, { ro: "Inclus", en: "Included" }, { ro: "Inclus", en: "Included" }] },
-                { label: { ro: "Medici în plus", en: "Additional physicians" }, cells: [{ ro: "Loc per medic", en: "Seat per physician" }, { ro: "Loc per medic", en: "Seat per physician" }, { ro: "Loc per medic", en: "Seat per physician" }] },
+                { label: { ro: "Medici în plus", en: "Additional physicians" }, cells: [{ ro: "Un loc pentru fiecare", en: "Seat per physician" }, { ro: "Un loc pentru fiecare", en: "Seat per physician" }, { ro: "Un loc pentru fiecare", en: "Seat per physician" }] },
                 { label: { ro: "Roluri: medic, asistentă, recepție, administrator", en: "Roles: physician, assistant, front desk, admin" }, cells: everywhere },
               ],
             },
@@ -191,7 +191,7 @@ export function PricingPage() {
               title: { ro: "Programări și recepție", en: "Scheduling and reception" },
               rows: [
                 { label: { ro: "Calendar și programări", en: "Calendar and appointments" }, cells: everywhere },
-                { label: { ro: "Confirmări și mementouri pe email", en: "E-mail confirmations and reminders" }, cells: everywhere },
+                { label: { ro: "Confirmări și mementouri pe e-mail", en: "E-mail confirmations and reminders" }, cells: everywhere },
                 { label: { ro: "Aplicația pacientului: programări, formulare, Mesaje, fișă", en: "The patient app: appointments, forms, Messages, record" }, cells: everywhere },
                 { label: { ro: "Tableta din recepție", en: "The reception tablet" }, cells: everywhere },
                 { label: { ro: "Recepția AI la telefon", en: "AI phone reception" }, cells: MARKETING_PLANS.map((p) => p.includesPhone) },
@@ -225,7 +225,7 @@ export function PricingPage() {
           {[
             ["Asistente, recepție și administratori fără cost", "Assistants, front desk and admins at no cost"],
             ["Date stocate în UE, criptate", "Data stored in the EU, encrypted"],
-            ["Consimțământ înregistrat per pacient", "Consent recorded per patient"],
+            ["Consimțământ înregistrat pentru fiecare pacient", "Consent recorded per patient"],
             ["Interfață în limba română", "Interface in Romanian"],
             ["Documentație în aplicație", "In-app documentation"],
             ["Actualizări incluse", "Updates included"],
@@ -246,14 +246,14 @@ export function PricingPage() {
             {
               q: { ro: "Prețurile includ TVA?", en: "Do prices include VAT?" },
               a: {
-                ro: "Nu. Prețurile afișate sunt fără TVA. Factura se emite pe cabinet, cu TVA aplicat conform legii.",
+                ro: "Nu. Prețurile afișate nu includ TVA. Factura se emite pe numele cabinetului, cu TVA aplicat conform legii.",
                 en: "No. Displayed prices exclude VAT. The invoice is issued to the practice, with VAT applied as required by law.",
               },
             },
             {
-              q: { ro: "Cum aleg sau schimb planul?", en: "How do I choose or change plans?" },
+              q: { ro: "Cum aleg sau cum schimb planul?", en: "How do I choose or change plans?" },
               a: {
-                ro: "Contul pornește pe Starter. Planul îl alegi sau îl schimbi din Profil › Contul meu › Alege planul. Scrib AI pornește din Professional, Recepția AI la telefon din Premium.",
+                ro: "Contul pornește pe planul Starter. Planul îl alegeți sau îl schimbați din Profil › Contul meu › Alege planul. Scrib AI este inclus de la Professional, iar Recepția AI la telefon, în Premium.",
                 en: "Your account starts on Starter. You pick or change the plan under Profile › My account › Choose plan. Scrib AI starts at Professional, the AI phone reception at Premium.",
               },
             },
@@ -267,7 +267,7 @@ export function PricingPage() {
             {
               q: { ro: "Cum se plătește?", en: "How do I pay?" },
               a: {
-                ro: "Cu cardul, lunar sau anual. La plata anuală plătești 10 luni pentru 12. Factura se emite automat.",
+                ro: "Cu cardul, lunar sau anual. La plata anuală plătiți 10 luni pentru 12. Factura se emite automat.",
                 en: "By card, monthly or yearly. Yearly, you pay 10 months for 12. The invoice is issued automatically.",
               },
             },
@@ -276,12 +276,12 @@ export function PricingPage() {
       </Section>
 
       <CTABand
-        title={{ ro: "Nu ești sigur ce plan ți se potrivește?", en: "Not sure which plan fits?" }}
+        title={{ ro: "Nu sunteți sigur ce plan vi se potrivește?", en: "Not sure which plan fits?" }}
         lead={{
-          ro: "Spune-ne câți medici sunteți și cum arată o zi la recepție. Îți recomandăm planul într-o discuție scurtă.",
+          ro: "Spuneți-ne câți medici sunteți și cum arată o zi la recepție. Vă recomandăm planul potrivit într-o discuție scurtă.",
           en: "Tell us how many physicians you are and what a day at the front desk looks like. We recommend a plan in a short call.",
         }}
-        primary={{ href: "/contact#demo", label: { ro: "Vorbește cu noi", en: "Talk to us" } }}
+        primary={{ href: "/contact#demo", label: { ro: "Vorbiți cu noi", en: "Talk to us" } }}
       />
     </MotionRoot>
   );
