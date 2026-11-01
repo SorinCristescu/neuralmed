@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { ArrowLink, Bi, DiagramFrame } from "@/components/features/landing/primitives";
+import { HomeFlow } from "../illustrations/home-flow";
 import { RecordFlows } from "../illustrations/record-flows";
 import { MotionRoot } from "../motion";
 import { MARKETING_PLANS } from "../plans";
@@ -35,30 +36,6 @@ import {
 // the life, real screens, trust, references, pricing teaser, FAQ, CTA.
 // Every claim is checked against the code in docs/marketing/texte-landing.md;
 // screenshots are real captures of the demo cabinet (public/docs/img).
-
-function FloatingCard({
-  className,
-  icon,
-  ro,
-  en,
-}: {
-  className: string;
-  icon: React.ReactNode;
-  ro: string;
-  en: string;
-}) {
-  return (
-    <div
-      data-pop
-      className={`absolute z-2 flex items-center gap-2.5 max-sm:hidden border border-(--lp-line) bg-(--lp-surface) px-3 py-2 font-mono text-xs text-(--lp-ink) shadow-[4px_4px_0_var(--lp-primary)] ${className}`}
-    >
-      <span className="flex h-6 w-6 items-center justify-center bg-(--lp-primary) text-white [&_svg]:size-3.5">
-        {icon}
-      </span>
-      <Bi ro={ro} en={en} />
-    </div>
-  );
-}
 
 const PARTS = [
   {
@@ -128,31 +105,7 @@ export function HomePage() {
             </ArrowLink>
           </>
         }
-        aside={
-          <div className="relative pt-6 pr-4">
-            <FloatingCard
-              className="-top-1 left-4"
-              icon={<CalendarCheck />}
-              ro="Pacient · a confirmat prezența din email"
-              en="Patient · confirmed from the e-mail"
-            />
-            <FloatingCard
-              className="right-0 top-[58%]"
-              icon={<Mic />}
-              ro="Scrib · schița e gata de confirmat"
-              en="Scribe · draft ready to confirm"
-            />
-            <ProductShot
-              shot="primii-pasi/azi"
-              priority
-              alt="Ecranul Azi din NeuralMed: programările zilei, fiecare cu starea și formularele ei."
-              caption={{
-                ro: "Azi: programările zilei, starea fiecăreia și ce mai lipsește înaintea vizitei.",
-                en: "Today: the day's appointments, each one's status and what is still missing before the visit.",
-              }}
-            />
-          </div>
-        }
+        aside={<HomeFlow />}
       />
 
       <Section dark className="py-16 md:py-20">

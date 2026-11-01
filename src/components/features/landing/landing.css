@@ -169,7 +169,7 @@ html:has(#nm-root) {
    with motion allowed, an illustration stays transparent until its timeline
    has set the first frame, so it never flashes its finished state. */
 @media (prefers-reduced-motion: no-preference) {
-  svg[data-nm-loop]:not([data-ready]) {
+  [data-nm-loop]:not([data-ready]) {
     opacity: 0;
   }
 }

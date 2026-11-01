@@ -11,7 +11,8 @@ import { MotionPathPlugin } from "gsap/MotionPathPlugin";
 // the illustration first enters the viewport) and a repeating loop; the loop
 // runs only while the illustration is on screen and the tab is visible.
 //
-// The SVG carries `data-nm-loop`; landing.css keeps it transparent until
+// The root (an SVG or, for composed art, an HTML element) carries
+// `data-nm-loop`; landing.css keeps it transparent until
 // `data-ready` is set here, so an above-the-fold illustration never flashes
 // its finished state before the entrance starts.
 
@@ -20,9 +21,9 @@ export type IllustrationTimelines = {
   loop: gsap.core.Timeline;
 };
 
-export function useIllustrationLoop(
-  ref: React.RefObject<SVGSVGElement | null>,
-  build: (svg: SVGSVGElement) => IllustrationTimelines,
+export function useIllustrationLoop<T extends HTMLElement | SVGElement>(
+  ref: React.RefObject<T | null>,
+  build: (root: T) => IllustrationTimelines,
 ) {
   React.useLayoutEffect(() => {
     const svg = ref.current;
