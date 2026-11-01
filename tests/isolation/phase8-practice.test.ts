@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
-import { unbilledConfirmedVisits } from "@/features/billing/server/optimization";
 import {
   listFeedbackForContext,
   pendingMilestoneForContext,
@@ -31,7 +30,6 @@ const patientId = randomUUID();
 
 let practiceId = "";
 let drId = "";
-let versionId = "";
 let visitTypeId = "";
 
 const drCtx = (): PracticeContext => ({
@@ -81,7 +79,7 @@ describe("phase 8 practice subset", () => {
         currentVersion: 1,
       })
       .returning({ id: formTemplates.id });
-    const [v1] = await db1
+    await db1
       .insert(formTemplateVersions)
       .values({
         templateId: template.id,
@@ -90,7 +88,6 @@ describe("phase 8 practice subset", () => {
         publishedAt: new Date(),
       })
       .returning({ id: formTemplateVersions.id });
-    versionId = v1.id;
 
     const [vt] = await db1
       .insert(visitTypes)
@@ -143,63 +140,6 @@ describe("phase 8 practice subset", () => {
     );
     expect(last?.total).toBe(2);
     expect(last?.noShow).toBe(1);
-  });
-
-  it("TASK-092: an unbilled confirmed visit is flagged; a billed one is not", async () => {
-    // Two confirmed visits: one on an invoiced appointment, one walk-in.
-    const [appt] = await db1
-      .insert(appointments)
-      .values({
-        practiceId,
-        physicianId: drId,
-        visitTypeId,
-        patientRef: patientId,
-        startsAt: new Date(Date.now() + 50 * 3_600_000),
-        endsAt: new Date(Date.now() + 50.5 * 3_600_000),
-        status: "completed",
-        channel: "staff",
-      })
-      .returning({ id: appointments.id });
-
-    const seedConfirmed = async (appointmentId: string | null) => {
-      const vid = randomUUID();
-      await runWithPracticeContext(drCtx(), async (tx) => {
-        await tx.execute(sql`
-          insert into tier2.visits
-            (id, practice_id, patient_id, physician_id, appointment_id,
-             note_template_version_id, status)
-          values (${vid}, ${practiceId}, ${patientId}, ${drId}, ${appointmentId},
-                  ${versionId}, 'confirmed')
-        `);
-        await tx.execute(sql`
-          insert into tier2.notes
-            (visit_id, practice_id, physician_id, patient_id,
-             template_version_id, fields, confirmed_by)
-          values (${vid}, ${practiceId}, ${drId}, ${patientId}, ${versionId},
-                  '{}'::jsonb, ${drId})
-        `);
-      });
-      return vid;
-    };
-    const billedVisit = await seedConfirmed(appt.id);
-    const walkinVisit = await seedConfirmed(null);
-
-    await db1.execute(sql`
-      insert into tier1.invoices
-        (practice_id, appointment_id, patient_ref, number, seq, status, lines, total_cents)
-      values (${practiceId}, ${appt.id}, ${patientId}, 'P8-0001', 1, 'issued', '[]'::jsonb, 20000)
-    `);
-
-    const flagged = await unbilledConfirmedVisits(adminCtx(), {
-      isAdmin: true,
-      physicianId: drId,
-    });
-    const ids = flagged.map((f) => f.visitId);
-    expect(ids).toContain(walkinVisit);
-    expect(ids).not.toContain(billedVisit);
-    const walkin = flagged.find((f) => f.visitId === walkinVisit);
-    expect(walkin?.visitTypeName).toBeNull();
-    expect(walkin?.physicianName).toBe("Dr. P8");
   });
 
   it("TASK-097: milestone logic follows practice age; one answer per milestone", async () => {

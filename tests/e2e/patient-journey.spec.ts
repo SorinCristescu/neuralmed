@@ -33,7 +33,6 @@ import {
 //   · magic-moment review depth    → tests/isolation/magic-moment.test.ts
 //   · role-based report access     → tests/isolation/reports.test.ts
 //   · patient portal reads         → tests/isolation/patient-portal.test.ts
-//   · invoice generation           → tests/isolation/billing-invoices.test.ts
 // (SIUI validation waits on TASK-068 — the export format is BLOCKED.)
 
 const PATIENT_PHONE = "+40722000333";

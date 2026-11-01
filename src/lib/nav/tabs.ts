@@ -8,7 +8,6 @@ export const ACCOUNT_TABS = {
   membri: "Membri",
   preturi: "Prețuri",
   receptie: "Recepție",
-  facturi: "Facturi",
   cnas: "CNAS și semnătură",
 } as const;
 

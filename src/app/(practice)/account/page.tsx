@@ -7,13 +7,8 @@ import { Plus, Trash2 } from "lucide-react";
 
 import { useReportBreadcrumbTrail } from "@/components/features/nav/breadcrumb-tabs";
 import {
-  InvoicingSettings,
   ReceptionSettings,
 } from "@/components/features/settings/panels";
-import {
-  getInvoices,
-  getUnbilledVisits,
-} from "@/features/billing/server/invoiceActions";
 import {
   getFormDispatchSettings,
   getTriageSettings,
@@ -92,8 +87,6 @@ const ROLE_LABELS: Record<string, string> = {
 
 const TAB_LABELS: Record<string, string> = ACCOUNT_TABS;
 
-type Invoices = Extract<Awaited<ReturnType<typeof getInvoices>>, { ok: true }>;
-type Unbilled = Awaited<ReturnType<typeof getUnbilledVisits>>;
 
 type Triage = NonNullable<Awaited<ReturnType<typeof getTriageSettings>>>;
 type Dispatch = NonNullable<Awaited<ReturnType<typeof getFormDispatchSettings>>>;
@@ -577,23 +570,6 @@ export default function OrganizationPage() {
   // Recepție lives here (it is how the practice answers). This page is a
   // client component, so the keyword list comes through the same server
   // action the settings hub used; null simply drops the keyword column.
-  // Facturi moved here when the Setări surface was removed — practice
-  // invoices are organisation records. Both reads gate themselves, so a
-  // caller without the capability simply never gets the tab.
-  const [invoices, setInvoices] = React.useState<Invoices | null>(null);
-  const [unbilled, setUnbilled] = React.useState<Unbilled>({ ok: false } as Unbilled);
-  React.useEffect(() => {
-    let live = true;
-    void getInvoices()
-      .then((r) => live && r.ok && setInvoices(r))
-      .catch(() => undefined);
-    void getUnbilledVisits()
-      .then((r) => live && setUnbilled(r))
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, []);
 
   const [triage, setTriage] = React.useState<Triage | null>(null);
   const [dispatch, setDispatch] = React.useState<Dispatch | null>(null);
@@ -634,7 +610,6 @@ export default function OrganizationPage() {
       "membri",
       ...(canManage ? (["preturi"] as const) : []),
       "receptie",
-      ...(invoices ? (["facturi"] as const) : []),
       ...(canManage ? (["cnas"] as const) : []),
     ],
     "date-organizatie",
@@ -784,9 +759,6 @@ export default function OrganizationPage() {
               <NMTabsTrigger value="preturi" data-doc="tab-preturi">Prețuri</NMTabsTrigger>
             )}
             <NMTabsTrigger value="receptie" data-doc="tab-receptie">Recepție</NMTabsTrigger>
-            {invoices && (
-              <NMTabsTrigger value="facturi" data-doc="tab-facturi">Facturi</NMTabsTrigger>
-            )}
             {canManage && (
               <NMTabsTrigger value="cnas" data-doc="tab-cnas">CNAS și semnătură</NMTabsTrigger>
             )}
@@ -1092,15 +1064,6 @@ export default function OrganizationPage() {
         >
           <ReceptionSettings isAdmin={self ? self.isAdmin : null} triage={triage} dispatch={dispatch} />
         </NMTabsContent>
-
-        {invoices && (
-          <NMTabsContent
-            value="facturi"
-            className="flex flex-col gap-6 p-8 pt-6"
-          >
-            <InvoicingSettings invoices={invoices} unbilled={unbilled} />
-          </NMTabsContent>
-        )}
 
         {canManage && (
           <NMTabsContent value="cnas" className="flex flex-col gap-6 p-8 pt-6">
