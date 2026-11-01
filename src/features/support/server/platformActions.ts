@@ -2,10 +2,12 @@
 
 import { currentUser } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 
 import { githubIssueFor } from "@/features/support/github-issue";
 import { createGithubIssue } from "@/features/support/server/github";
+import { emailReplyToSender } from "@/features/support/server/notify";
 import {
   getTicketForPlatform,
   markReadByPlatform,
@@ -40,6 +42,15 @@ export async function replyToTicketAsPlatform(input: { id: string; body: string 
   const result = await replyAsPlatform({ clerkUserId: ctx.clerkUserId, name }, id.data, body);
   if (!result.ok) return result;
   refresh(id.data);
+  // The reply, with its text and the sesizare's number, by e-mail too (#227).
+  const ticket = id.data;
+  after(async () => {
+    try {
+      await emailReplyToSender({ id: ticket, reply: body, ...result });
+    } catch (err) {
+      console.error("[support] reply e-mail failed:", err instanceof Error ? err.message : err);
+    }
+  });
   return { ok: true };
 }
 

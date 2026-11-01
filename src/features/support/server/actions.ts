@@ -2,11 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { after } from "next/server";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { parseNewTicket, parseReply, type NewTicketField } from "@/features/support/support";
 import { cabinetSender } from "@/features/support/server/sender";
-import { createTicket, markReadBySender, replyAsSender } from "@/features/support/server/tickets";
+import { notifyTeamOfSupport } from "@/features/support/server/notify";
+import { createTicket, markReadBySender, replyAsSender, type SupportSender } from "@/features/support/server/tickets";
+import { db1 } from "@/lib/db/tier1/client";
+import { practices, supportTickets } from "@/lib/db/tier1/schema";
 
 // Suport in the cabinet (#224), for the signed-in admin. Who may write is
 // decided in cabinetSender (canOpen "support"); which sesizări they reach, in
@@ -14,6 +19,32 @@ import { createTicket, markReadBySender, replyAsSender } from "@/features/suppor
 
 const ticketId = z.uuid();
 const REFUSED = "Doar administratorii cabinetului trimit sesizări.";
+
+// After the response: the team hears of it (#227). A failed send is logged,
+// never shown to the cabinet, whose sesizare is already saved.
+function tellTheTeam(sender: SupportSender, ticketId: string, kind: "new" | "message") {
+  after(async () => {
+    try {
+      const [t] = await db1
+        .select({ number: supportTickets.number, category: supportTickets.category, practiceName: practices.name })
+        .from(supportTickets)
+        .leftJoin(practices, eq(practices.id, supportTickets.practiceId))
+        .where(eq(supportTickets.id, ticketId))
+        .limit(1);
+      if (!t) return;
+      await notifyTeamOfSupport({
+        id: ticketId,
+        number: t.number,
+        kind,
+        category: t.category as Parameters<typeof notifyTeamOfSupport>[0]["category"],
+        origin: t.practiceName ?? sender.name,
+        demo: sender.source === "demo",
+      });
+    } catch (err) {
+      console.error("[support] team notification failed:", err instanceof Error ? err.message : err);
+    }
+  });
+}
 
 export async function createSupportTicket(input: {
   category: string;
@@ -30,7 +61,10 @@ export async function createSupportTicket(input: {
     userAgent: h.get("user-agent"),
     appVersion: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ?? null,
   });
-  if (created.ok) revalidatePath("/support", "layout");
+  if (created.ok) {
+    revalidatePath("/support", "layout");
+    tellTheTeam(sender, created.id, "new");
+  }
   return created;
 }
 
@@ -41,7 +75,10 @@ export async function replyToSupportTicket(input: { id: string; body: string }):
   const sender = await cabinetSender();
   if (!sender) return { ok: false, message: REFUSED };
   const result = await replyAsSender(sender, id.data, body);
-  if (result.ok) revalidatePath("/support", "layout");
+  if (result.ok) {
+    revalidatePath("/support", "layout");
+    tellTheTeam(sender, id.data, "message");
+  }
   return result;
 }
 
