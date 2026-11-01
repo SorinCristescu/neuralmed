@@ -1,7 +1,8 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 
-import { Hint, hasText, type HintSide } from "@/components/ui/hint";
+import { Hint, type HintSide } from "@/components/ui/hint";
+import { hasText } from "@/lib/has-text";
 import { cn } from "@/lib/utils";
 
 // NeuralMed DS button (docs/design.md § Components): Geist Mono uppercase

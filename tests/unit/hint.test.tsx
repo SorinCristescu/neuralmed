@@ -78,6 +78,12 @@ describe("Hint", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
+  it("exports only the component, so a Server Component never calls into this client module", async () => {
+    // NMButton renders in Server Components too; a helper exported from this
+    // "use client" file and called there crashes the page at render time.
+    expect(Object.keys(await import("@/components/ui/hint"))).toEqual(["Hint"]);
+  });
+
   it("renders the bare trigger outside a TooltipProvider instead of crashing", () => {
     render(
       <Hint text="Explicație">
