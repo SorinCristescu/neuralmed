@@ -24,6 +24,8 @@ type Props = {
   schema: FormSchema;
   onSubmit: (values: Record<string, unknown>) => void | Promise<void>;
   submitLabel?: string;
+  /** The submit button's contextual hint: what sending does here. */
+  submitHint?: string;
   disabled?: boolean;
   idPrefix?: string;
   // Seed the form with previously-entered values (e.g. an offline manual-note
@@ -55,6 +57,7 @@ export function FormRenderer({
   schema,
   onSubmit,
   submitLabel = "Trimite",
+  submitHint,
   disabled,
   idPrefix,
   initialValues,
@@ -120,6 +123,14 @@ export function FormRenderer({
           className="w-fit"
           disabled={disabled || form.formState.isSubmitting || blocked}
           aria-describedby={blocked ? hintId : undefined}
+          hint={submitHint}
+          disabledHint={
+            form.formState.isSubmitting
+              ? "Se trimite…"
+              : blocked
+                ? "Completați câmpurile marcate cu * ca să continuați"
+                : "Formularul nu se poate trimite acum"
+          }
         >
           {form.formState.isSubmitting ? "Se trimite…" : submitLabel}
         </NMButton>

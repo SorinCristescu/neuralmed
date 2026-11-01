@@ -14,6 +14,7 @@ import type { FormField } from "@/features/forms/schema";
 import { recordTargetLabel } from "@/features/forms/record-targets";
 import { builderExplanationFor } from "@/features/forms/safety-types";
 import { cn } from "@/lib/utils";
+import { Hint } from "@/components/ui/hint";
 
 // Builder canvas (TASK-018): the draft's field list as a sortable column.
 // Rows reorder by drag (grip), delete inline, and palette drops insert at
@@ -76,15 +77,17 @@ function CanvasRow({
         isDragging && "z-10 opacity-60",
       )}
     >
-      <button
-        type="button"
-        aria-label={`Mută câmpul ${field.label}`}
-        {...listeners}
-        {...attributes}
-        className="cursor-grab text-faint outline-none hover:text-foreground focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring"
-      >
-        <GripVertical className="size-4" />
-      </button>
+      <Hint text="Trageți ca să mutați câmpul" side="left">
+        <button
+          type="button"
+          aria-label={`Mută câmpul ${field.label}`}
+          {...listeners}
+          {...attributes}
+          className="cursor-grab text-faint outline-none hover:text-foreground focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring"
+        >
+          <GripVertical className="size-4" />
+        </button>
+      </Hint>
 
       <div className="min-w-0 flex-1">
         <p className="truncate font-mono text-sm text-foreground">
@@ -118,17 +121,19 @@ function CanvasRow({
         ))}
       </div>
 
-      <button
-        type="button"
-        aria-label={`Șterge câmpul ${field.label}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          onDelete(field.key);
-        }}
-        className="shrink-0 text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-destructive focus-visible:text-destructive"
-      >
-        <Trash2 className="size-4" />
-      </button>
+      <Hint text="Șterge câmpul din formular" side="left">
+        <button
+          type="button"
+          aria-label={`Șterge câmpul ${field.label}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onDelete(field.key);
+          }}
+          className="shrink-0 text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-destructive focus-visible:text-destructive"
+        >
+          <Trash2 className="size-4" />
+        </button>
+      </Hint>
     </li>
   );
 }

@@ -135,6 +135,7 @@ export function UpstreamUpdates({ updates }: { updates: UpstreamUpdate[] }) {
                     size="sm"
                     onClick={() => handleStay(u)}
                     disabled={pending !== null}
+                    hint="Rămâneți pe versiunea cabinetului; această actualizare nu se mai propune"
                   >
                     Păstrez versiunea mea
                   </NMButton>
@@ -144,6 +145,7 @@ export function UpstreamUpdates({ updates }: { updates: UpstreamUpdate[] }) {
                   size="sm"
                   onClick={() => handleMerge(u)}
                   disabled={pending !== null}
+                  hint="Formularul primește modificările platformei; câmpurile adăugate de dumneavoastră rămân"
                 >
                   {pending === u.practiceTemplateId
                     ? "Se actualizează…"

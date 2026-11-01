@@ -98,6 +98,7 @@ export function DocumentForm({
         onSubmit({ ...plain, ...coded });
       }}
       submitLabel={submitLabel}
+      submitHint="Documentul devine PDF semnat în fișă; după emitere nu se mai modifică"
       disabled={pending}
       idPrefix="doc"
     />

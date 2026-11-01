@@ -29,6 +29,7 @@ export function PreviewPane({ schema }: { schema: FormSchema }) {
       surface="cabinet"
       idPrefix="preview"
       submitLabel="Trimite (test)"
+      submitHint="Doar o probă: nimic nu se salvează"
       onSubmit={() => {
         notify.success("Previzualizare — datele nu se salvează nicăieri.");
       }}
