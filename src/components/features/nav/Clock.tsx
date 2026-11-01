@@ -29,8 +29,13 @@ export function Clock() {
   }, []);
 
   return (
-    // Left: the clock is the last thing in the top bar, flush right.
-    <Hint text="Ora României, după care se afișează toate orele din aplicație" side="left">
+    // Below, right-aligned: the clock is flush with the top bar's right edge,
+    // and a hint to its left would lie over the bell beside it.
+    <Hint
+      text="Ora României, după care se afișează toate orele din aplicație"
+      side="bottom"
+      align="end"
+    >
       <span
         // Matches the breadcrumb beside it: same mono face, same text-xs, same
         // tracking — at that size a different letter-spacing reads as a mistake
