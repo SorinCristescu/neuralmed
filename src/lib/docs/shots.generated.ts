@@ -302,40 +302,6 @@ export const SHOTS: Record<string, Shot> = {
       "dark"
     ]
   },
-  "configurare-cabinet/facturi": {
-    "width": 1440,
-    "height": 900,
-    "targets": {
-      "filtre": {
-        "x": 240,
-        "y": 596,
-        "w": 59,
-        "h": 29
-      },
-      "emite": {
-        "x": 892,
-        "y": 690,
-        "w": 72,
-        "h": 34
-      },
-      "pdf": {
-        "x": 1075,
-        "y": 690,
-        "w": 48,
-        "h": 34
-      },
-      "tabel": {
-        "x": 241,
-        "y": 638,
-        "w": 894,
-        "h": 394
-      }
-    },
-    "themes": [
-      "light",
-      "dark"
-    ]
-  },
   "configurare-cabinet/invitatie": {
     "width": 560,
     "height": 464,
