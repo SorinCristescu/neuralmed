@@ -83,7 +83,14 @@ export function ParafaSection() {
           />
         </NMField>
         <div>
-          <NMButton type="submit" size="sm" disabled={pending || !dirty} className="w-fit">
+          <NMButton
+            type="submit"
+            size="sm"
+            disabled={pending || !dirty}
+            className="w-fit"
+            hint="Parafa apare pe rețetele și documentele pe care le semnați"
+            disabledHint={pending ? "Se salvează…" : "Nu ați schimbat nimic încă"}
+          >
             Salvează
           </NMButton>
         </div>

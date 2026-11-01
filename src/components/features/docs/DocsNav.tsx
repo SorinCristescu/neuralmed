@@ -5,6 +5,7 @@ import { BookOpen, PanelLeft } from "lucide-react";
 import type * as PageTree from "fumadocs-core/page-tree";
 
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Hint } from "@/components/ui/hint";
 
 import { DocsSearch } from "./DocsSearch";
 import { DocsTree } from "./DocsTree";
@@ -39,13 +40,15 @@ export function DocsMobileNav({ tree }: { tree: PageTree.Root }) {
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <button
-          type="button"
-          className="flex h-9 items-center gap-2 border border-border-muted px-3 font-mono text-xs font-medium uppercase tracking-[0.04em] lg:hidden"
-        >
-          <PanelLeft aria-hidden className="size-4" />
-          Cuprins
-        </button>
+        <Hint text="Lista tuturor paginilor documentației" side="bottom">
+          <button
+            type="button"
+            className="flex h-9 items-center gap-2 border border-border-muted px-3 font-mono text-xs font-medium uppercase tracking-[0.04em] lg:hidden"
+          >
+            <PanelLeft aria-hidden className="size-4" />
+            Cuprins
+          </button>
+        </Hint>
       </SheetTrigger>
       <SheetContent side="left" className="w-80 overflow-y-auto rounded-none px-3 py-6 shadow-none">
         <SheetTitle className="sr-only">Cuprinsul documentației</SheetTitle>

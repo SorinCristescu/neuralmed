@@ -243,7 +243,15 @@ function SaveButton({ dirty, saving }: { dirty: boolean; saving: boolean }) {
   return (
     <div>
       {/* Matches the Asistent form's save: sm, content-width. */}
-      <NMButton type="submit" size="sm" disabled={!dirty || saving} className="w-fit" data-doc="salveaza-receptie">
+      <NMButton
+        type="submit"
+        size="sm"
+        disabled={!dirty || saving}
+        className="w-fit"
+        data-doc="salveaza-receptie"
+        hint="Recepția folosește noile setări de acum"
+        disabledHint={saving ? "Se salvează…" : "Nu ați schimbat nimic încă"}
+      >
         {saving ? "Se salvează…" : "Salvează"}
       </NMButton>
     </div>
@@ -568,6 +576,7 @@ function ReceptionVoiceFields({
             disabled={previewing}
             onClick={preview}
             data-doc="asculta-vocea-receptie"
+            hint="Ascultați o propoziție spusă cu vocea aleasă"
           >
             {previewing ? (
               <Loader2 aria-hidden className="animate-spin" />

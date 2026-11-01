@@ -21,6 +21,7 @@ import {
   NMSelectValue,
 } from "@/components/nm/select";
 import { NMSwitch } from "@/components/nm/switch";
+import { Hint } from "@/components/ui/hint";
 import { SPECIALTIES, specialtyLabel, type SpecialtyValue } from "@/features/onboarding/specialties";
 import { formatLei, parseLeiToCents } from "@/features/visit-types/pricing";
 import {
@@ -87,7 +88,13 @@ export function PricesPanel() {
               programări nu se șterge: îl dezactivați, iar istoricul rămâne.
             </p>
           </div>
-          <NMButton type="button" size="sm" onClick={() => setEditing("new")}>
+          <NMButton
+            type="button"
+            size="sm"
+            onClick={() => setEditing("new")}
+            hint="Un serviciu nou, cu durata și prețul lui"
+            hintSide="left"
+          >
             <Plus aria-hidden /> Tip de vizită nou
           </NMButton>
         </div>
@@ -128,9 +135,15 @@ export function PricesPanel() {
                   <td className="py-2.5 pr-3 text-right font-mono tabular-nums">{formatLei(t.priceCents)}</td>
                   <td className="py-2.5 pr-3">
                     <span className="flex flex-wrap gap-1">
-                      {!t.active && <span className={cn(CHIP, "bg-surface-deep text-muted-foreground")}>Inactiv</span>}
+                      {!t.active && (
+                        <Hint text="Nu se mai poate alege la programări; istoricul rămâne">
+                          <span className={cn(CHIP, "bg-surface-deep text-muted-foreground")}>Inactiv</span>
+                        </Hint>
+                      )}
                       {t.active && t.onlineBooking && (
-                        <span className={cn(CHIP, "bg-surface-card text-muted-foreground")}>Online</span>
+                        <Hint text="Pacienții îl pot programa singuri, din portal">
+                          <span className={cn(CHIP, "bg-surface-card text-muted-foreground")}>Online</span>
+                        </Hint>
                       )}
                     </span>
                   </td>
@@ -141,6 +154,8 @@ export function PricesPanel() {
                       variant="ghost"
                       aria-label={`Modifică ${t.name}`}
                       onClick={() => setEditing(t)}
+                      hint="Numele, durata, prețul și dacă se poate programa online"
+                      hintSide="left"
                     >
                       Modifică
                     </NMButton>
@@ -398,11 +413,22 @@ function VisitTypeDialog({
 
           <NMDialogFooter closeDisabled={pending}>
             {row && used === 0 && (
-              <NMButton type="button" variant="ghost" disabled={pending} onClick={() => void remove()}>
+              <NMButton
+                type="button"
+                variant="ghost"
+                disabled={pending}
+                onClick={() => void remove()}
+                hint="Tipul de vizită dispare; nicio programare nu îl folosește"
+              >
                 Șterge
               </NMButton>
             )}
-            <NMButton type="submit" disabled={pending || name.trim().length < 2}>
+            <NMButton
+              type="submit"
+              disabled={pending || name.trim().length < 2}
+              hint="Tipul de vizită apare la programări cu aceste date"
+              disabledHint={pending ? "Se salvează…" : "Scrieți întâi numele tipului de vizită"}
+            >
               {pending ? "Se salvează…" : "Salvează"}
             </NMButton>
           </NMDialogFooter>

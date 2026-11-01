@@ -13,6 +13,7 @@ import {
   NMDialogTitle,
 } from "@/components/nm/dialog";
 import { NMInput, NMLabel } from "@/components/nm/input";
+import { Hint } from "@/components/ui/hint";
 import { notify } from "@/lib/toast";
 
 // Urgency keyword settings (TASK-083, FR-017 / PRD § UI/UX Settings):
@@ -120,14 +121,16 @@ export function TriageKeywordsCard({
                 className="flex items-center gap-2 border border-border-muted px-2 py-1 text-sm"
               >
                 {keyword}
-                <button
-                  type="button"
-                  onClick={() => handleRemoveExtra(keyword)}
-                  className="text-faint hover:text-foreground"
-                  aria-label={`Elimină „${keyword}"`}
-                >
-                  ×
-                </button>
+                <Hint text="Ștergeți cuvântul adăugat de cabinet">
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveExtra(keyword)}
+                    className="text-faint hover:text-foreground"
+                    aria-label={`Elimină „${keyword}"`}
+                  >
+                    ×
+                  </button>
+                </Hint>
               </li>
             ))}
           </ul>
@@ -143,7 +146,12 @@ export function TriageKeywordsCard({
               maxLength={80}
             />
           </div>
-          <NMButton type="submit" disabled={saving || !newKeyword.trim()}>
+          <NMButton
+            type="submit"
+            disabled={saving || !newKeyword.trim()}
+            hint="Cuvântul intră în vigoare la următorul mesaj primit"
+            disabledHint={saving ? "Se salvează…" : "Scrieți întâi cuvântul"}
+          >
             Adaugă
           </NMButton>
         </form>
@@ -174,25 +182,29 @@ export function TriageKeywordsCard({
               >
                 {keyword}
                 {isRemoved ? (
-                  <button
-                    type="button"
-                    onClick={() => handleRestoreSeeded(keyword)}
-                    className="text-xs underline underline-offset-2"
-                  >
-                    reactivează
-                  </button>
+                  <Hint text="Cuvântul redevine activ pentru urgențe">
+                    <button
+                      type="button"
+                      onClick={() => handleRestoreSeeded(keyword)}
+                      className="text-xs underline underline-offset-2"
+                    >
+                      reactivează
+                    </button>
+                  </Hint>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPendingRemoval(keyword);
-                      setConfirmText("");
-                    }}
-                    className="text-faint hover:text-foreground"
-                    aria-label={`Dezactivează „${keyword}"`}
-                  >
-                    ×
-                  </button>
+                  <Hint text="Dezactivați cuvântul; vi se cere confirmarea">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPendingRemoval(keyword);
+                        setConfirmText("");
+                      }}
+                      className="text-faint hover:text-foreground"
+                      aria-label={`Dezactivează „${keyword}"`}
+                    >
+                      ×
+                    </button>
+                  </Hint>
                 )}
               </li>
             );
@@ -230,6 +242,8 @@ export function TriageKeywordsCard({
               variant="danger"
               disabled={saving || confirmText.trim() !== pendingRemoval}
               onClick={handleConfirmRemoval}
+              hint="Mesajele cu acest cuvânt nu mai sunt trimise automat la 112"
+              disabledHint={saving ? "Se salvează…" : "Tastați întâi cuvântul, exact"}
             >
               Dezactivează
             </NMButton>

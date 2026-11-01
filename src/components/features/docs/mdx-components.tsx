@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { Ecran, Marcaj, Sageata, Zona } from "./Ecran";
 import { Intrebare, Intrebari } from "./Intrebari";
 import { Tab, Taburi } from "./Taburi";
+import { Hint } from "@/components/ui/hint";
 
 // The vocabulary Documentație pages are written in (docs/plans/documentatie.md
 // §6). Everything is drawn with the NeuralMed DS — Inter headings, Geist Mono
@@ -148,13 +149,15 @@ function Heading({
     <Tag className={cn("group scroll-mt-6", className)} {...props}>
       {props.children}
       {props.id ? (
-        <a
-          href={`#${props.id}`}
-          aria-label="Link către această secțiune"
-          className="ml-2 text-faint no-underline opacity-0 transition-opacity group-hover:opacity-100"
-        >
-          #
-        </a>
+        <Hint text="Link direct la această secțiune; îl puteți copia și trimite">
+          <a
+            href={`#${props.id}`}
+            aria-label="Link către această secțiune"
+            className="ml-2 text-faint no-underline opacity-0 transition-opacity group-hover:opacity-100"
+          >
+            #
+          </a>
+        </Hint>
       ) : null}
     </Tag>
   );
@@ -164,7 +167,13 @@ function Anchor({ href = "", ...props }: React.ComponentProps<"a">) {
   if (href.startsWith("/") || href.startsWith("#")) {
     return <Link href={href} {...props} />;
   }
-  return <a href={href} target="_blank" rel="noreferrer" {...props} />;
+  // Links in the prose describe their own destination; an external one is the
+  // exception worth a hint, since it leaves the app in a new tab.
+  return (
+    <Hint text="Se deschide într-un tab nou, în afara aplicației">
+      <a href={href} target="_blank" rel="noreferrer" {...props} />
+    </Hint>
+  );
 }
 
 // "În demo: …" — how the page's feature behaves in the demo cabinet

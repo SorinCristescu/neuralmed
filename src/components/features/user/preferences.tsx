@@ -5,6 +5,7 @@ import { Moon, Sun } from "lucide-react";
 import { useTheme, type Theme } from "@/components/theme-provider";
 
 import { NMSwitch } from "@/components/nm/switch";
+import { Hint } from "@/components/ui/hint";
 import {
   setTooltipsEnabled,
   useTooltipsEnabled,
@@ -37,23 +38,25 @@ function Segmented({
       className="inline-flex w-fit border border-border"
     >
       {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          role="radio"
-          aria-checked={value === o.value}
-          aria-label={o.icon ? o.label : undefined}
-          title={o.icon ? o.label : undefined}
-          onClick={() => onChange(o.value)}
-          className={cn(
-            "flex items-center justify-center px-4 py-2 font-mono text-xs font-medium uppercase tracking-[0.04em] transition-colors duration-150 ease-out outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring",
-            value === o.value
-              ? "bg-primary text-primary-foreground"
-              : "bg-card text-foreground hover:bg-surface-card",
-          )}
-        >
-          {o.icon ?? o.label}
-        </button>
+        // Icon-only options name themselves in the shared hint (was a native
+        // title); a labelled one says nothing more.
+        <Hint key={o.value} text={o.icon ? o.label : undefined}>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={value === o.value}
+            aria-label={o.icon ? o.label : undefined}
+            onClick={() => onChange(o.value)}
+            className={cn(
+              "flex items-center justify-center px-4 py-2 font-mono text-xs font-medium uppercase tracking-[0.04em] transition-colors duration-150 ease-out outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring",
+              value === o.value
+                ? "bg-primary text-primary-foreground"
+                : "bg-card text-foreground hover:bg-surface-card",
+            )}
+          >
+            {o.icon ?? o.label}
+          </button>
+        </Hint>
       ))}
     </div>
   );

@@ -138,6 +138,11 @@ export function FormDispatchCard({ initial }: { initial: FormDispatchSettings })
                           variant={rule.channels.includes(c.value) ? "primary" : "ghost"}
                           disabled={saving}
                           onClick={() => toggleChannel(kind, c.value)}
+                          hint={
+                            rule.channels.includes(c.value)
+                              ? `Nu mai trimiteți formularele prin ${c.label.toLowerCase()}`
+                              : `Trimiteți formularele și prin ${c.label.toLowerCase()}`
+                          }
                         >
                           {c.label}
                         </NMButton>
