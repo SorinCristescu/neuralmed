@@ -14,6 +14,7 @@ import { ChartCard, Empty } from "./ChartCard";
 import { SERIES_PALETTE } from "./palette";
 import { tickLabel, tooltipLabel, type Bucket } from "./format";
 import type { Series } from "./AreaChartInteractive";
+import { Hint } from "@/components/ui/hint";
 
 // shadcn "Bar Chart – Interactive", generic: header buttons show each
 // series' total and switch the bars to that series.
@@ -51,23 +52,24 @@ export function BarChartInteractive<T extends { date: string }>({
       header={
         <div className="flex overflow-x-auto border-t border-border-muted sm:border-t-0 sm:border-l">
           {series.map((s) => (
-            <button
-              key={s.key}
-              type="button"
-              data-active={active === s.key}
-              onClick={() => setActive(s.key)}
-              className={cn(
-                "flex min-w-28 flex-1 cursor-pointer flex-col justify-center gap-1 border-r border-border-muted px-5 py-4 text-left transition-colors last:border-r-0 hover:bg-muted",
-                "data-[active=true]:bg-muted",
-              )}
-            >
-              <span className="font-mono text-[10px] uppercase tracking-[0.04em] text-muted-foreground">
-                {s.label}
-              </span>
-              <span className="text-lg leading-none font-bold tabular-nums sm:text-2xl">
-                {fmt(totals[s.key])}
-              </span>
-            </button>
+            <Hint key={s.key} text={`Arătați în grafic: ${s.label}`} side="bottom">
+              <button
+                type="button"
+                data-active={active === s.key}
+                onClick={() => setActive(s.key)}
+                className={cn(
+                  "flex min-w-28 flex-1 cursor-pointer flex-col justify-center gap-1 border-r border-border-muted px-5 py-4 text-left transition-colors last:border-r-0 hover:bg-muted",
+                  "data-[active=true]:bg-muted",
+                )}
+              >
+                <span className="font-mono text-[10px] uppercase tracking-[0.04em] text-muted-foreground">
+                  {s.label}
+                </span>
+                <span className="text-lg leading-none font-bold tabular-nums sm:text-2xl">
+                  {fmt(totals[s.key])}
+                </span>
+              </button>
+            </Hint>
           ))}
         </div>
       }

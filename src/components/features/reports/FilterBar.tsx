@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 
 import { presetRange, type Filters, type Preset } from "./period";
 import { specialtyLabel } from "@/features/onboarding/specialties";
+import { Hint } from "@/components/ui/hint";
 
 export type { Filters, Preset };
 
@@ -36,11 +37,11 @@ export function FilterBar({
   specialties: string[];
   busy?: boolean;
 }) {
-  const presets: { v: Preset; label: string }[] = [
-    { v: "1m", label: "1 lună" },
-    { v: "6m", label: "6 luni" },
-    { v: "1y", label: "1 an" },
-    { v: "custom", label: "Personalizat" },
+  const presets: { v: Preset; label: string; hint: string }[] = [
+    { v: "1m", label: "1 lună", hint: "Ultima lună, până azi" },
+    { v: "6m", label: "6 luni", hint: "Ultimele șase luni, până azi" },
+    { v: "1y", label: "1 an", hint: "Ultimele 12 luni, până azi" },
+    { v: "custom", label: "Personalizat", hint: "Alegeți dumneavoastră data de început și de sfârșit" },
   ];
   return (
     <div className="flex flex-wrap items-end gap-x-6 gap-y-3 border border-border-muted bg-card p-4">
@@ -48,25 +49,26 @@ export function FilterBar({
         <span className="font-mono text-[10px] uppercase tracking-[0.04em] text-faint">Perioadă</span>
         <div className="flex flex-wrap border border-border">
           {presets.map((p, i) => (
-            <button
-              key={p.v}
-              type="button"
-              aria-pressed={value.preset === p.v}
-              onClick={() =>
-                onChange(
-                  p.v === "custom"
-                    ? { ...value, preset: "custom" }
-                    : { ...value, preset: p.v, ...presetRange(p.v) },
-                )
-              }
-              className={cn(
-                "cursor-pointer whitespace-nowrap px-3 py-2 font-mono text-xs uppercase tracking-[0.04em] transition-colors outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring",
-                i > 0 && "border-l border-border",
-                value.preset === p.v ? "bg-primary text-white" : "text-foreground hover:bg-muted",
-              )}
-            >
-              {p.label}
-            </button>
+            <Hint key={p.v} text={p.hint} side="bottom">
+              <button
+                type="button"
+                aria-pressed={value.preset === p.v}
+                onClick={() =>
+                  onChange(
+                    p.v === "custom"
+                      ? { ...value, preset: "custom" }
+                      : { ...value, preset: p.v, ...presetRange(p.v) },
+                  )
+                }
+                className={cn(
+                  "cursor-pointer whitespace-nowrap px-3 py-2 font-mono text-xs uppercase tracking-[0.04em] transition-colors outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring",
+                  i > 0 && "border-l border-border",
+                  value.preset === p.v ? "bg-primary text-white" : "text-foreground hover:bg-muted",
+                )}
+              >
+                {p.label}
+              </button>
+            </Hint>
           ))}
         </div>
       </div>
@@ -107,9 +109,11 @@ export function FilterBar({
             value={value.physicianId ?? ALL}
             onValueChange={(v) => onChange({ ...value, physicianId: v === ALL ? null : v, specialty: null })}
           >
-            <NMSelectTrigger aria-label="Medic" className="h-9 w-full py-0 text-xs sm:w-52">
-              <NMSelectValue />
-            </NMSelectTrigger>
+            <Hint text="Rapoartele unui singur medic sau ale tuturor" side="bottom">
+              <NMSelectTrigger aria-label="Medic" className="h-9 w-full py-0 text-xs sm:w-52">
+                <NMSelectValue />
+              </NMSelectTrigger>
+            </Hint>
             <NMSelectContent>
               <NMSelectItem value={ALL}>Toți medicii</NMSelectItem>
               {physicians.map((p) => (
@@ -127,9 +131,11 @@ export function FilterBar({
             value={value.specialty ?? ALL}
             onValueChange={(v) => onChange({ ...value, specialty: v === ALL ? null : v, physicianId: null })}
           >
-            <NMSelectTrigger aria-label="Specialitate" className="h-9 w-full py-0 text-xs sm:w-52">
-              <NMSelectValue />
-            </NMSelectTrigger>
+            <Hint text="Rapoartele unei singure specialități sau ale tuturor" side="bottom">
+              <NMSelectTrigger aria-label="Specialitate" className="h-9 w-full py-0 text-xs sm:w-52">
+                <NMSelectValue />
+              </NMSelectTrigger>
+            </Hint>
             <NMSelectContent>
               <NMSelectItem value={ALL}>Toate specialitățile</NMSelectItem>
               {specialties.map((s) => (
