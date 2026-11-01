@@ -151,6 +151,20 @@ html:has(#nm-root) {
   --nm-flow: var(--lp-primary);
 }
 
+/* Assistant «Întreabă-mă» (AssistantAsk): hovering a source lights the line
+   from the assistant to it. */
+[data-nm-ask]:has([data-src="agenda"]:hover) [data-stream="agenda"],
+[data-nm-ask]:has([data-src="fisa"]:hover) [data-stream="fisa"],
+[data-nm-ask]:has([data-src="pacienti"]:hover) [data-stream="pacienti"] {
+  --nm-flow: var(--lp-primary);
+}
+
+/* Assistant «Acționez» (AssistantAct): under the pointer, «Confirmă» takes
+   the real button's hover shade. */
+[data-nm-act]:hover [data-btn-fill] {
+  fill: var(--lp-primary-hover);
+}
+
 /* Marketing illustrations (marketing/illustrations/use-illustration-loop.ts):
    with motion allowed, an illustration stays transparent until its timeline
    has set the first frame, so it never flashes its finished state. */

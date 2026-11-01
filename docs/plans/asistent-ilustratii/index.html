@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asistent virtual · ilustrații 03 și 04 — brief</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :root {
+    --lp-bg: #ffffff; --lp-surface: #ffffff; --lp-panel: #f2f0ee; --lp-surface-deep: #dedcda;
+    --lp-ink: #202020; --lp-soft: #3d3b3b; --lp-muted: #616060; --lp-faint: #9e9e9e;
+    --lp-hairline: #c5c2bd; --lp-primary: #4a6af6;
+    --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+  html, body { margin: 0; background: var(--lp-bg); color: var(--lp-ink); }
+  body { font-family: var(--mono); font-size: 14px; line-height: 1.65; }
+  main { max-width: 1120px; margin: 0 auto; padding: 56px 28px 96px; }
+  h1, h2, h3 { font-family: var(--sans); letter-spacing: -0.02em; margin: 0; }
+  h1 { font-size: clamp(32px, 4vw, 46px); line-height: 1.05; }
+  h2 { font-size: clamp(26px, 3vw, 34px); line-height: 1.1; margin-bottom: 10px; }
+  h3 { font-size: 17px; margin-bottom: 6px; }
+  p { margin: 0 0 12px; color: var(--lp-soft); }
+  .chip { display: inline-flex; height: 26px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 18px; }
+  .chip b { background: var(--lp-primary); color: #fff; padding: 0 8px; display: flex; align-items: center; font-weight: 500; }
+  .chip span { background: var(--lp-surface-deep); padding: 0 12px; display: flex; align-items: center; }
+  .lede { max-width: 760px; margin: 16px 0 0; }
+  .summary { margin-top: 28px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .summary div { border-top: 1px solid var(--lp-ink); padding-top: 12px; position: relative; }
+  .summary div::before { content: ""; position: absolute; top: -1px; left: 0; width: 14px; height: 14px; border-top: 2px solid var(--lp-primary); border-left: 2px solid var(--lp-primary); }
+  .summary small, .label { display: block; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--lp-muted); }
+  section.target { margin-top: 88px; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 40px; align-items: start; }
+  @media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  .frame { position: relative; border: 1px dashed var(--lp-hairline); padding: 22px; background: var(--lp-surface); }
+  .frame::before { content: ""; position: absolute; top: -1px; left: -1px; width: 14px; height: 14px; border-top: 2px solid var(--lp-primary); border-left: 2px solid var(--lp-primary); }
+  .frame svg { display: block; width: 100%; height: auto; }
+  .frame figcaption { margin-top: 12px; font-size: 11px; color: var(--lp-muted); letter-spacing: .04em; text-transform: uppercase; }
+  .before { margin-top: 18px; display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 14px; align-items: center; font-size: 12px; color: var(--lp-muted); }
+  .before .old { border: 1px solid var(--lp-hairline); padding: 6px 8px; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; background: var(--lp-panel); }
+  dl { margin: 0; display: grid; gap: 14px; }
+  dt { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--lp-primary); }
+  dd { margin: 2px 0 0; color: var(--lp-soft); }
+  ol.story { list-style: none; margin: 28px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0; border: 1px solid var(--lp-ink); }
+  ol.story li { padding: 14px 16px; border-right: 1px solid var(--lp-hairline); font-size: 12.5px; color: var(--lp-soft); }
+  ol.story li:last-child { border-right: 0; }
+  ol.story li > b:first-child { display: block; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--lp-ink); margin-bottom: 4px; font-weight: 500; }
+  ol.story li i { font-style: normal; color: var(--lp-primary); }
+  .rejected { margin-top: 24px; border-left: 1px dashed var(--lp-hairline); padding-left: 20px; }
+  .rejected li { margin-bottom: 6px; color: var(--lp-muted); font-size: 13px; }
+  .rejected li s { color: var(--lp-ink); text-decoration-color: var(--lp-primary); }
+  .tech { margin-top: 88px; background: var(--lp-panel); padding: 28px; }
+  .tech ul { margin: 0; padding-left: 18px; color: var(--lp-soft); }
+  .tech li { margin-bottom: 6px; }
+  code { font-size: 12.5px; background: var(--lp-surface); padding: 1px 4px; }
+  .ask { margin-top: 40px; border: 1px solid var(--lp-ink); padding: 22px 24px; }
+  .ask p { color: var(--lp-ink); margin: 0; }
+  svg text { font-family: var(--mono); }
+</style>
+</head>
+<body>
+<main>
+  <div class="chip"><b>BRIEF</b><span>Asistent virtual · 03 și 04</span></div>
+  <h1>Două ilustrații animate pentru „Întreabă-mă” și „Acționez”.</h1>
+  <p class="lede">Acum ambele secțiuni au diagrame statice de tip schemă: o casetă cu întrebarea legată printr-o linie de un card, și un lanț de pași care duce la un card de confirmare. Le înlocuiesc cu două ilustrații animate din aceeași serie cu Recepția, Scrib AI și „Ce face”: contur de 1,5 px, linii punctate, pachete indigo care circulă, orbul NeuralMed pentru asistent. Textul, titlurile și layout-ul secțiunilor rămân neatinse.</p>
+
+  <div class="summary">
+    <div><small>03 · Întreabă-mă</small><strong>Caută în cabinetul tău și scrie răspunsul pe loc.</strong></div>
+    <div><small>04 · Acționez</small><strong>Mutarea apare întâi ca o programare-fantomă. Devine reală doar la „Confirmă”.</strong></div>
+    <div><small>Tehnic</small><strong>GSAP + <code>useIllustrationLoop</code>, deja în proiect. Nicio dependență nouă.</strong></div>
+  </div>
+
+  <!-- ─────────────────────────── 03 ─────────────────────────── -->
+  <section class="target" id="brief-03">
+    <div class="chip"><b>03</b><span>Întreabă-mă</span></div>
+    <h2>Caută în cabinetul tău și scrie răspunsul pe loc.</h2>
+    <div class="grid">
+      <dl>
+        <div><dt>Concept</dt><dd>Întrebi orice despre pacienți și agendă, scris sau cu voce. Asistentul caută în datele cabinetului tău și răspunsul apare pe măsură ce îl scrie.</dd></div>
+        <div><dt>Metafora</dt><dd>Orbul asistentului stă între întrebarea ta și trei surse ale cabinetului: <b>Agenda de azi</b>, <b>Fișa de pe ecran</b>, <b>Pacienții</b>. La fiecare întrebare se aprinde o singură sursă și rândul exact unde e răspunsul, apoi răspunsul curge în card.</dd></div>
+        <div><dt>Punct focal</dt><dd>1. Orbul (ascultă, apoi caută) → 2. rândul aprins în sursă → 3. cardul de răspuns care se scrie → 4. întrebarea, ca intrare.</dd></div>
+        <div><dt>Interacțiune</dt><dd>Hover pe o sursă: linia ei devine indigo (200–300 ms), ca pe „Ce face” de pe Acasă.</dd></div>
+        <div><dt>Cum stă lângă text</dt><dd>Ilustrația ilustrează exact exemplele din paragraf: „pacientul de la 15:00”, „alergiile acestui pacient” și „doi pacienți cu același nume”. Nu adaugă afirmații noi. Rămâne în cadrul punctat existent, în dreapta textului.</dd></div>
+      </dl>
+      <figure class="frame" style="margin:0">
+        <svg viewBox="0 0 600 316" role="img" aria-label="Schiță 03: întrebarea, orbul, trei surse, răspunsul">
+          <title>Schița statică 03 — cadrul de repaus și varianta fără animație</title>
+          <!-- question -->
+          <text x="20" y="17" font-size="8.5" letter-spacing=".05em" fill="var(--lp-muted)">TU — SCRIS SAU CU VOCE</text>
+          <g id="q-bar"><title>Întrebarea (voce → text)</title>
+            <rect x="20" y="24" width="300" height="44" fill="var(--lp-surface)" stroke="var(--lp-ink)" stroke-width="1.5"/>
+            <g fill="var(--lp-primary)">
+              <rect x="33" y="42" width="3" height="8"/><rect x="39" y="38" width="3" height="16"/><rect x="45" y="35" width="3" height="22"/><rect x="51" y="39" width="3" height="14"/><rect x="57" y="41.5" width="3" height="9"/>
+            </g>
+            <text x="72" y="50" font-size="10.5" fill="var(--lp-ink)">Cine e pacientul de la 15:00?</text>
+          </g>
+          <!-- links -->
+          <g fill="none" stroke-width="1" stroke-dasharray="3 4">
+            <path d="M170 68 L170 122" stroke="var(--lp-ink)"/>
+            <path d="M170 178 L170 214" stroke="var(--lp-ink)"/>
+            <path id="l-agenda" d="M198 150 C300 150 300 66 400 66" stroke="var(--lp-primary)"><title>Linia spre sursa activă</title></path>
+            <path d="M198 150 C300 150 300 162 400 162" stroke="var(--lp-hairline)"/>
+            <path d="M198 150 C300 150 300 258 400 258" stroke="var(--lp-hairline)"/>
+          </g>
+          <rect x="340" y="94" width="7" height="7" fill="var(--lp-primary)" transform="rotate(-30 343 97)"/>
+          <!-- orb -->
+          <g id="orb"><title>Orbul asistentului</title>
+            <circle cx="170" cy="150" r="32" fill="none" stroke="var(--lp-primary)" stroke-width="1" stroke-dasharray="2 3" opacity=".6"/>
+            <circle cx="170" cy="150" r="20" fill="var(--lp-primary)"/>
+            <path d="M158 140 A15 15 0 0 0 180 162" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+          </g>
+          <text x="128" y="153" text-anchor="end" font-size="8.5" letter-spacing=".05em" fill="var(--lp-muted)">CAUT</text>
+          <!-- sources -->
+          <g id="src-agenda"><title>Agenda de azi (sursa activă)</title>
+            <rect x="400" y="24" width="180" height="84" fill="var(--lp-surface)" stroke="var(--lp-ink)" stroke-width="1.5"/>
+            <rect x="400" y="24" width="180" height="20" fill="var(--lp-ink)"/>
+            <text x="410" y="37.5" font-size="8.5" letter-spacing=".05em" fill="var(--lp-bg)">AGENDA · AZI</text>
+            <text x="410" y="62" font-size="8.5" fill="var(--lp-muted)">14:00</text><rect x="448" y="56.5" width="120" height="5" fill="var(--lp-panel)"/>
+            <rect x="404" y="71" width="172" height="17" fill="none" stroke="var(--lp-primary)" stroke-width="1"/>
+            <text x="410" y="83" font-size="8.5" fill="var(--lp-primary)">15:00</text><rect x="448" y="77.5" width="120" height="5" fill="var(--lp-primary)"/>
+            <text x="410" y="101" font-size="8.5" fill="var(--lp-muted)">16:00</text><rect x="448" y="95.5" width="88" height="5" fill="var(--lp-panel)"/>
+          </g>
+          <g id="src-fisa"><title>Fișa pacientului de pe ecran</title>
+            <rect x="400" y="120" width="180" height="84" fill="var(--lp-surface)" stroke="var(--lp-ink)" stroke-width="1.5"/>
+            <rect x="400" y="120" width="180" height="20" fill="var(--lp-ink)"/>
+            <text x="410" y="133.5" font-size="8.5" letter-spacing=".05em" fill="var(--lp-bg)">FIȘA · PE ECRAN</text>
+            <text x="410" y="158" font-size="8.5" fill="var(--lp-muted)">ALERGII</text><rect x="470" y="152.5" width="98" height="5" fill="var(--lp-panel)"/>
+            <text x="410" y="176" font-size="8.5" fill="var(--lp-muted)">MEDICAȚIE</text><rect x="470" y="170.5" width="80" height="5" fill="var(--lp-panel)"/>
+            <text x="410" y="194" font-size="8.5" fill="var(--lp-muted)">ANALIZE</text><rect x="470" y="188.5" width="90" height="5" fill="var(--lp-panel)"/>
+          </g>
+          <g id="src-pacienti"><title>Pacienții cabinetului</title>
+            <rect x="400" y="216" width="180" height="84" fill="var(--lp-surface)" stroke="var(--lp-ink)" stroke-width="1.5"/>
+            <rect x="400" y="216" width="180" height="20" fill="var(--lp-ink)"/>
+            <text x="410" y="229.5" font-size="8.5" letter-spacing=".05em" fill="var(--lp-bg)">PACIENȚI</text>
+            <text x="410" y="254" font-size="8.5" fill="var(--lp-muted)">POPESCU M.</text>
+            <text x="410" y="272" font-size="8.5" fill="var(--lp-muted)">POPESCU A.</text>
+            <text x="410" y="290" font-size="8.5" fill="var(--lp-muted)">IONESCU M.</text>
+            <rect x="480" y="248.5" width="88" height="5" fill="var(--lp-panel)"/><rect x="480" y="266.5" width="70" height="5" fill="var(--lp-panel)"/><rect x="480" y="284.5" width="80" height="5" fill="var(--lp-panel)"/>
+          </g>
+          <!-- answer -->
+          <g id="answer"><title>Răspunsul care se scrie</title>
+            <rect x="20" y="214" width="300" height="88" fill="var(--lp-panel)"/>
+            <text x="36" y="234" font-size="8.5" letter-spacing=".05em" fill="var(--lp-muted)">RĂSPUNSUL MEU — SE SCRIE ACUM</text>
+            <text x="36" y="258" font-family="Inter, sans-serif" font-size="15" font-weight="600" fill="var(--lp-ink)">15:00 — Elena Marinescu</text>
+            <text x="36" y="280" font-size="9" fill="var(--lp-muted)">CONTROL HTA · PROGRAMARE CONFIRMATĂ</text>
+            <rect x="266" y="270" width="2" height="13" fill="var(--lp-primary)"/>
+          </g>
+        </svg>
+        <figcaption>Cadrul static (și varianta fără animație): prima întrebare, cu răspunsul gata scris.</figcaption>
+      </figure>
+    </div>
+
+    <ol class="story">
+      <li><b>Intrare · 1,2 s</b>Sursele se așază de jos în sus, orbul apare, liniile punctate cresc din orb spre fiecare sursă.</li>
+      <li><b>Bucla 1 · voce · 0–3,3 s</b>Barele de voce pulsează și întrebarea se scrie: <i>„Cine e pacientul de la 15:00?”</i>. Un pachet merge în orb, apoi în <b>Agendă</b>. Rândul 15:00 se aprinde, iar în card se scrie „15:00 — Elena Marinescu”.</li>
+      <li><b>Bucla 2 · scris · 3,3–6,6 s</b>Cursor de text, fără voce: <i>„Ce alergii are acest pacient?”</i>. Merge spre <b>Fișa · pe ecran</b>, se aprinde rândul ALERGII și se scrie „Alergic la penicilină”.</li>
+      <li><b>Bucla 3 · omonimi · 6,6–10 s</b><i>„A confirmat doamna Popescu?”</i> Merge spre <b>Pacienți</b> și se aprind două rânduri, POPESCU M. și POPESCU A. Răspunsul: „Am găsit două paciente Popescu: pe care?”.</li>
+      <li><b>Ambient</b>Doar orbul respiră (scale 1→1,04, 4 s) între bucle. Bucla se oprește când ilustrația iese din ecran sau tab-ul e ascuns.</li>
+    </ol>
+
+    <ul class="rejected">
+      <li><s>Panoul asistentului, în miniatură</s>: o machetă de chat, nu o metaforă. În plus, secțiunea 05 are deja capturi reale ale panoului.</li>
+      <li><s>Doar vocea</s> (undă mare + cuvântul de activare): arată cum întrebi, nu și că răspunsul vine din datele cabinetului tău.</li>
+      <li><s>Lupa peste lista de pacienți</s> (căutare fără diacritice): prea îngustă, ilustrează un singur detaliu din paragraf.</li>
+    </ul>
+  </section>
+
+  <!-- ─────────────────────────── 04 ─────────────────────────── -->
+  <section class="target" id="brief-04">
+    <div class="chip"><b>04</b><span>Acționez</span></div>
+    <h2>Mutarea apare întâi ca o programare-fantomă.</h2>
+    <div class="grid">
+      <dl>
+        <div><dt>Concept</dt><dd>Asistentul pregătește acțiunea (aici, mutarea unei programări), dar nimic nu se schimbă până nu apeși „Confirmă”. „Renunță” lasă totul neschimbat.</dd></div>
+        <div><dt>Metafora</dt><dd>Propunerea apare în calendar ca o <b>fantomă punctată</b>, același limbaj ca „SCHIȚĂ” de pe Acasă. Abia la click devine programare plină și pleacă emailul către pacient.</dd></div>
+        <div><dt>Punct focal</dt><dd>1. Fantoma punctată de joi, 11:00 → 2. butonul „Confirmă” → 3. programarea care alunecă din marți în joi → 4. emailul care pleacă.</dd></div>
+        <div><dt>Interacțiune</dt><dd>Hover pe ilustrație: butonul „Confirmă” se întunecă puțin, ca butonul real (200 ms). Nimic nu se execută.</dd></div>
+        <div><dt>Cum stă lângă text</dt><dd>Urmează exact paragraful: „găsesc prima oră liberă, îți arăt propunerea, apeși Confirmă, calendarul se actualizează, pacientul primește emailul”, apoi „apeși Renunță și nu se schimbă nimic”. Rămâne în stânga textului, ca acum.</dd></div>
+      </dl>
+      <figure class="frame" style="margin:0">
+        <svg viewBox="0 0 600 350" role="img" aria-label="Schiță 04: comanda, calendarul cu fantoma, cardul de confirmare">
+          <title>Schița statică 04 — momentul propunerii</title>
+          <!-- command -->
+          <g id="cmd"><title>Comanda ta</title>
+            <rect x="20" y="20" width="340" height="42" fill="var(--lp-surface)" stroke="var(--lp-ink)" stroke-width="1.5"/>
+            <circle cx="42" cy="41" r="11" fill="var(--lp-primary)"/>
+            <path d="M35.5 35.5 A8 8 0 0 0 47.5 47.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+            <text x="62" y="45" font-size="10.5" fill="var(--lp-ink)">Mută-l pe Ionescu de la 14:30.</text>
+          </g>
+          <!-- calendar -->
+          <g id="cal"><title>Agenda ta</title>
+            <rect x="20" y="84" width="360" height="232" fill="var(--lp-surface)" stroke="var(--lp-ink)" stroke-width="1.5"/>
+            <rect x="20" y="84" width="360" height="24" fill="var(--lp-ink)"/>
+            <text x="34" y="100" font-size="8.5" letter-spacing=".05em" fill="var(--lp-bg)">AGENDA TA</text>
+            <g font-size="8.5" fill="var(--lp-muted)" letter-spacing=".04em">
+              <text x="86" y="126" fill="var(--lp-ink)">MAR · AZI</text><text x="186" y="126">MIE</text><text x="286" y="126">JOI</text>
+              <text x="30" y="153">09:00</text><text x="30" y="189">11:00</text><text x="30" y="225">13:00</text><text x="30" y="261">14:30</text><text x="30" y="297">16:00</text>
+            </g>
+            <g stroke="var(--lp-hairline)" stroke-width="1"><line x1="176" y1="112" x2="176" y2="316"/><line x1="276" y1="112" x2="276" y2="316"/><line x1="76" y1="112" x2="76" y2="316"/></g>
+            <g fill="var(--lp-panel)">
+              <rect x="82" y="140" width="88" height="22"/><rect x="82" y="176" width="88" height="22"/><rect x="82" y="212" width="88" height="22"/><rect x="82" y="284" width="88" height="22"/>
+              <rect x="182" y="140" width="88" height="22"/><rect x="182" y="176" width="88" height="22"/><rect x="182" y="212" width="88" height="22"/><rect x="182" y="248" width="88" height="22"/><rect x="182" y="284" width="88" height="22"/>
+              <rect x="282" y="140" width="88" height="22"/>
+            </g>
+            <g id="appt"><title>Programarea de mutat</title>
+              <rect x="82" y="248" width="88" height="22" fill="var(--lp-surface)" stroke="var(--lp-ink)" stroke-width="1.5"/>
+              <text x="90" y="262.5" font-size="8.5" fill="var(--lp-ink)">M. IONESCU</text>
+            </g>
+            <path d="M170 259 C232 259 226 187 278 187" fill="none" stroke="var(--lp-primary)" stroke-width="1" stroke-dasharray="3 4"/>
+            <g id="ghost"><title>Fantoma: propunerea</title>
+              <rect x="282" y="176" width="88" height="22" fill="var(--lp-primary)" fill-opacity=".07" stroke="var(--lp-primary)" stroke-width="1" stroke-dasharray="3 3"/>
+              <text x="290" y="190.5" font-size="8.5" fill="var(--lp-primary)">M. IONESCU</text>
+            </g>
+          </g>
+          <!-- card -->
+          <g id="card"><title>Cardul de confirmare</title>
+            <rect x="400" y="84" width="180" height="184" fill="var(--lp-surface)" stroke="var(--lp-ink)" stroke-width="1.5"/>
+            <rect x="400" y="84" width="180" height="26" fill="var(--lp-ink)"/>
+            <text x="410" y="101" font-size="8.5" letter-spacing=".05em" fill="var(--lp-bg)">REPROGRAMARE PROPUSĂ</text>
+            <text x="412" y="136" font-family="Inter, sans-serif" font-size="14" font-weight="600" fill="var(--lp-ink)">M. Ionescu</text>
+            <text x="412" y="156" font-size="9.5" fill="var(--lp-soft)">MAR 14:30 → JOI 11:00</text>
+            <text x="412" y="176" font-size="8" letter-spacing=".05em" fill="var(--lp-muted)">AȘTEAPTĂ CONFIRMAREA TA</text>
+            <rect x="412" y="192" width="156" height="28" fill="var(--lp-primary)"/>
+            <text x="490" y="210" text-anchor="middle" font-size="9.5" letter-spacing=".05em" fill="#fff">CONFIRMĂ</text>
+            <rect x="412" y="228" width="156" height="28" fill="none" stroke="var(--lp-ink)" stroke-width="1"/>
+            <text x="490" y="246" text-anchor="middle" font-size="9.5" letter-spacing=".05em" fill="var(--lp-ink)">RENUNȚĂ</text>
+          </g>
+          <path id="cursor" transform="translate(526 204)" d="M0 0 L0 16 L4.5 12 L7.5 18.5 L10 17.4 L7 11 L12.5 11 Z" fill="var(--lp-ink)" stroke="var(--lp-surface)" stroke-width="1"/>
+          <!-- email -->
+          <g id="mail" opacity=".35"><title>Emailul de mutare către pacient</title>
+            <rect x="400" y="284" width="180" height="32" fill="var(--lp-surface)" stroke="var(--lp-ink)" stroke-width="1"/>
+            <path d="M410 293 h16 v12 h-16z M410 293 l8 6 8 -6" fill="none" stroke="var(--lp-primary)" stroke-width="1"/>
+            <text x="434" y="303.5" font-size="8.5" letter-spacing=".04em" fill="var(--lp-ink)">EMAIL CĂTRE PACIENT</text>
+          </g>
+          <text x="300" y="342" text-anchor="middle" font-size="8.5" letter-spacing=".05em" fill="var(--lp-faint)">NIMIC NU SE SCHIMBĂ PÂNĂ NU APEȘI „CONFIRMĂ”</text>
+        </svg>
+        <figcaption>Cadrul static (și varianta fără animație): propunerea, înainte de click.</figcaption>
+      </figure>
+    </div>
+
+    <ol class="story">
+      <li><b>Intrare · 1,2 s</b>Calendarul se așază, programările ocupate apar rând cu rând, apoi comanda.</li>
+      <li><b>Caut · 0–2,6 s</b>Comanda se scrie, iar programarea lui Ionescu de marți se ridică ușor. Un marcaj indigo sare prin sloturile următoare, peste cele ocupate (marți 16:00, miercuri toată ziua, joi 09:00), și se oprește pe <i>joi, 11:00</i>, liber.</li>
+      <li><b>Propun · 2,6–3,8 s</b>Fantoma punctată apare joi la 11:00, arcul se desenează între cele două sloturi, iar cardul „Reprogramare propusă” intră din dreapta.</li>
+      <li><b>Confirmi · 3,8–6,5 s</b>Cursorul merge la „Confirmă” și apasă. Programarea alunecă pe arc în slotul fantomă și devine plină. Antetul cardului devine „CONFIRMAT ✓”, iar un pachet pleacă spre „Email către pacient”, care se aprinde.</li>
+      <li><b>Renunți · 6,5–10 s</b>A doua tură, mai scurtă: propunerea reapare, cursorul apasă „Renunță”, fantoma se stinge și cardul spune „RENUNȚAT”. Ionescu rămâne marți la 14:30 și nu pleacă niciun email.</li>
+    </ol>
+
+    <ul class="rejected">
+      <li><s>Lanțul de pași, animat</s> (diagrama de acum, pusă în mișcare): rămâne o schemă și nu arată ce se schimbă în calendar.</li>
+      <li><s>Cheie și lacăt</s> (acțiunea încuiată până la click-ul tău): abstract și rece, se citește ca „securitate”, nu ca „te ajut”.</li>
+      <li><s>Doar cardul de confirmare, mărit</s>: fidel produsului, dar nu arată rezultatul (calendarul mutat, emailul trimis) și nici că „Renunță” nu schimbă nimic.</li>
+    </ul>
+  </section>
+
+  <section class="tech">
+    <span class="label">Cum le construiesc</span>
+    <h3 style="margin:8px 0 12px">Aceeași rețetă ca ilustrațiile deja livrate</h3>
+    <ul>
+      <li>Două componente noi în <code>marketing/illustrations/</code>: <code>assistant-ask.tsx</code> și <code>assistant-act.tsx</code>. Rulează pe <code>useIllustrationLoop</code> (intrare la prima apariție; bucla e pe pauză când ilustrația e în afara ecranului sau tab-ul e ascuns) și au câte un layout lat și unul înalt, pentru telefon.</li>
+      <li>Orbul este componenta reală <code>MorphingLogo</code>, ca în „Ce face” și Recepție. Schițele de aici îl aproximează.</li>
+      <li>În <code>sections.tsx</code> se schimbă doar cele două montări (<code>&lt;AskDiagram/&gt;</code> → <code>&lt;AssistantAsk/&gt;</code>, <code>&lt;ActDiagram/&gt;</code> → <code>&lt;AssistantAct/&gt;</code>). Diagramele vechi ies din <code>diagrams.tsx</code>.</li>
+      <li>Animez doar <code>transform</code>, <code>opacity</code> și trasarea liniilor. Fără „prefers-reduced-motion” se vede cadrul static de mai sus, complet. Toate culorile vin din variabilele <code>--lp-*</code>, deci tema întunecată merge automat.</li>
+      <li>Textele din ilustrații sunt bilingve (RO/EN), cu <code>BiT</code>, ca restul paginii.</li>
+    </ul>
+  </section>
+
+  <div class="ask">
+    <p><b>Ce am nevoie de la tine:</b> un „da” pentru cele două direcții sau adnotări pe ce vrei schimbat (exemple, ordinea momentelor, ce scrie în carduri). Încep construcția abia după acord.</p>
+  </div>
+</main>
+</body>
+</html>

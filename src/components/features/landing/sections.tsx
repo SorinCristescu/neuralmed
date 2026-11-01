@@ -1,6 +1,7 @@
 import * as React from "react";
 
-import { ActDiagram, AskDiagram } from "./diagrams";
+import { AssistantAct } from "../marketing/illustrations/assistant-act";
+import { AssistantAsk } from "../marketing/illustrations/assistant-ask";
 import { useLandingLang } from "./lang-store";
 import { ArrowLink, Bi, DiagramFrame, SectionChip, Stat } from "./primitives";
 import { NARRATOR, type NarratedSectionId } from "./voice-lines";
@@ -39,7 +40,7 @@ function CapabilitySection({
       data-narr-ro={narr.ro}
       data-narr-en={narr.en}
       className={
-        className ?? "mx-auto max-w-300 h-screen items-center px-8 pt-37.5"
+        className ?? "mx-auto max-w-300 min-h-screen items-center px-8 pt-37.5"
       }
     >
       <div data-rv>{chip}</div>
@@ -232,8 +233,8 @@ export function AskSection() {
           />
         </p>
       </div>
-      <DiagramFrame>
-        <AskDiagram />
+      <DiagramFrame enlarge={false}>
+        <AssistantAsk />
       </DiagramFrame>
     </CapabilitySection>
   );
@@ -245,8 +246,8 @@ export function ActSection() {
       id="s-act"
       chip={<SectionChip number="04" labelRo="Acționez" labelEn="I act" />}
     >
-      <DiagramFrame>
-        <ActDiagram />
+      <DiagramFrame enlarge={false}>
+        <AssistantAct />
       </DiagramFrame>
       <div>
         <h2 data-split className={`${H2} mb-5`}>
