@@ -24,3 +24,18 @@ describe("sameMedication", () => {
     expect(sameMedication({ drug: "Concor" }, { drug: "Concor 5 mg" })).toBe(false);
   });
 });
+
+describe("sameMedication — name plus strength (#179, seen on demo)", () => {
+  it("a name carrying the strength matches the bare name with that dose", () => {
+    expect(sameMedication({ drug: "Aspenter 75 mg", dose: "75 mg" }, { drug: "Aspenter", dose: "75 mg" })).toBe(true);
+    expect(sameMedication({ drug: "Concor 2,5 mg" }, { drug: "Concor", dose: "2.5mg" })).toBe(true);
+  });
+
+  it("a different strength is a different medication", () => {
+    expect(sameMedication({ drug: "Concor 5 mg" }, { drug: "Concor", dose: "10 mg" })).toBe(false);
+  });
+
+  it("an unknown strength on one side still does not match", () => {
+    expect(sameMedication({ drug: "Concor" }, { drug: "Concor 5 mg" })).toBe(false);
+  });
+});
