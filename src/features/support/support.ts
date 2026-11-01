@@ -28,6 +28,22 @@ export const SUPPORT_SUBJECT_MAX = 120;
 export const SUPPORT_BODY_MAX = 5000;
 const PAGE_PATH_MAX = 300;
 
+// Screenshots on a new sesizare (#226).
+export const SUPPORT_MAX_ATTACHMENTS = 3;
+export const SUPPORT_ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
+export const SUPPORT_ATTACHMENT_MIMES = ["image/png", "image/jpeg"] as const;
+
+/** Why these files cannot be attached, or null when they can. */
+export function checkAttachments(files: { mime: string; size: number }[]): string | null {
+  if (files.length > SUPPORT_MAX_ATTACHMENTS) return `Atașați cel mult ${SUPPORT_MAX_ATTACHMENTS} imagini.`;
+  for (const f of files) {
+    if (!(SUPPORT_ATTACHMENT_MIMES as readonly string[]).includes(f.mime)) return "Atașați doar imagini PNG sau JPEG.";
+    if (!(f.size > 0)) return "Un fișier este gol.";
+    if (f.size > SUPPORT_ATTACHMENT_MAX_BYTES) return "O imagine are cel mult 5 MB.";
+  }
+  return null;
+}
+
 /** Shown wherever a sesizare is written: the team must never receive patient data. */
 export const SUPPORT_PHI_NOTE =
   "Nu includeți date ale pacienților (nume, CNP, diagnostice) în sesizare. Descrieți problema și ecranul pe care apare.";
@@ -103,6 +119,8 @@ export type SupportMessage = {
   authorName: string;
   body: string;
   createdAt: string; // ISO
+  /** Screenshots (#226); path null once deleted after closing (#229). */
+  attachments: { id: string; path: string | null }[];
 };
 
 export type SupportThread = SupportTicketSummary & {

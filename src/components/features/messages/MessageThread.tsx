@@ -22,7 +22,7 @@ const REFRESH_MS = 20_000;
 
 type Message = { id: string; author: string; body: string; createdAt: string; authorName: string | null };
 
-export function MessageThread({
+export function MessageThread<M extends Message = Message>({
   messages,
   mine,
   unread,
@@ -37,8 +37,9 @@ export function MessageThread({
   sendHint,
   otherName,
   closedNote,
+  renderExtra,
 }: {
-  messages: Message[];
+  messages: M[];
   /** Which side the reader is on. */
   mine: string;
   /** The other side's Mesaje not read yet: opening the thread reads them. */
@@ -59,6 +60,8 @@ export function MessageThread({
   otherName?: string;
   /** Set when the thread takes no more replies: shown instead of the composer. */
   closedNote?: string;
+  /** Under a message's text (Suport's screenshots). */
+  renderExtra?: (m: M) => React.ReactNode;
 }) {
   const router = useRouter();
   const [text, setText] = React.useState("");
@@ -127,6 +130,7 @@ export function MessageThread({
               >
                 {m.body}
               </p>
+              {renderExtra?.(m)}
               <span className={cn("font-mono text-[10px] text-muted-foreground", own && "text-right")}>
                 {own ? "Dumneavoastră" : (m.authorName ?? otherName ?? (m.author === "patient" ? "Pacientul" : "Recepția"))} ·{" "}
                 <time dateTime={m.createdAt}>{formatAppTime(m.createdAt, "d MMM, HH:mm")}</time>

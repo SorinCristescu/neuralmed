@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Plus, TriangleAlert } from "lucide-react";
 
+import { AttachmentPicker } from "@/components/features/support/AttachmentPicker";
 import { readLastPage } from "@/components/features/support/last-page";
 import { NMButton } from "@/components/nm/button";
 import {
@@ -15,7 +16,7 @@ import {
   NMDialogTitle,
 } from "@/components/nm/dialog";
 import { NMField, NMInput, NMTextarea } from "@/components/nm/input";
-import { createSupportTicket } from "@/features/support/server/actions";
+import { createSupportTicket, prepareSupportUploads } from "@/features/support/server/actions";
 import {
   SUPPORT_BODY_MAX,
   SUPPORT_CATEGORIES,
@@ -39,6 +40,7 @@ export function NewTicketDialog() {
   const [subject, setSubject] = React.useState("");
   const [body, setBody] = React.useState("");
   const [pagePath, setPagePath] = React.useState("");
+  const [files, setFiles] = React.useState<File[]>([]);
   const [errors, setErrors] = React.useState<Partial<Record<NewTicketField, string>>>({});
   const [pending, setPending] = React.useState(false);
 
@@ -46,8 +48,31 @@ export function NewTicketDialog() {
     setCategory(null);
     setSubject("");
     setBody("");
+    setFiles([]);
     setErrors({});
   };
+
+  // Straight to storage with signed URLs (#226); the server checks them on send.
+  async function uploadFiles(): Promise<string[] | null> {
+    if (files.length === 0) return [];
+    const prepared = await prepareSupportUploads({ files: files.map((f) => ({ mime: f.type, size: f.size })) });
+    if (!prepared.ok) {
+      notify.error(prepared.message);
+      return null;
+    }
+    for (let i = 0; i < files.length; i++) {
+      const res = await fetch(prepared.uploads[i].signedUrl, {
+        method: "PUT",
+        body: files[i],
+        headers: { "Content-Type": files[i].type, "x-upsert": "false" },
+      });
+      if (!res.ok) {
+        notify.error("O imagine nu s-a încărcat. Încercați din nou.");
+        return null;
+      }
+    }
+    return prepared.uploads.map((u) => u.path);
+  }
 
   const onOpenChange = (next: boolean) => {
     if (pending) return;
@@ -63,7 +88,9 @@ export function NewTicketDialog() {
     if (pending) return;
     setPending(true);
     try {
-      const res = await createSupportTicket({ category: category ?? "", subject, body, pagePath: pagePath || null });
+      const attachments = await uploadFiles();
+      if (attachments === null) return;
+      const res = await createSupportTicket({ category: category ?? "", subject, body, pagePath: pagePath || null, attachments });
       if (!res.ok) {
         if (res.field) setErrors({ [res.field]: res.message });
         else notify.error(res.message);
@@ -151,9 +178,11 @@ export function NewTicketDialog() {
             <NMInput id="sesizare-ecran" value={pagePath} onChange={(e) => setPagePath(e.target.value)} placeholder="/appointments" />
           </NMField>
 
+          <AttachmentPicker files={files} onChange={setFiles} disabled={pending} />
+
           <p role="note" className="flex items-start gap-2 border border-warning/40 bg-warning/10 p-3 text-xs leading-relaxed text-foreground">
             <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
-            {SUPPORT_PHI_NOTE}
+            {SUPPORT_PHI_NOTE} Acoperiți datele pacienților din capturi înainte de trimitere.
           </p>
 
           <NMDialogFooter closeDisabled={pending}>

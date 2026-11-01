@@ -1,6 +1,7 @@
 "use client";
 
 import { MessageThread } from "@/components/features/messages/MessageThread";
+import { MessageAttachments } from "@/components/features/support/MessageAttachments";
 import { markSupportTicketRead, replyToSupportTicket } from "@/features/support/server/actions";
 import { SUPPORT_BODY_MAX, SUPPORT_PHI_NOTE, type SupportMessage, type SupportStatus } from "@/features/support/support";
 import { notify } from "@/lib/toast";
@@ -11,11 +12,13 @@ export function CabinetSupportThread({
   messages,
   unread,
   status,
+  attachmentUrls,
 }: {
   id: string;
   messages: SupportMessage[];
   unread: boolean;
   status: SupportStatus;
+  attachmentUrls: Record<string, string>;
 }) {
   return (
     <MessageThread
@@ -35,6 +38,7 @@ export function CabinetSupportThread({
       otherName="Echipa NeuralMed"
       sendHint="Echipa NeuralMed vede răspunsul în sesizare; merge și ⌘/Ctrl + Enter"
       closedNote={status === "closed" ? "Sesizarea este închisă. Pentru o problemă nouă, trimiteți o sesizare nouă." : undefined}
+      renderExtra={(m) => <MessageAttachments message={m} urls={attachmentUrls} />}
     />
   );
 }

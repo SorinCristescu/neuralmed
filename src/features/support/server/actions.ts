@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import { parseNewTicket, parseReply, type NewTicketField } from "@/features/support/support";
 import { cabinetSender } from "@/features/support/server/sender";
+import { attachVerifiedUploads, prepareUploads, verifyPendingUploads } from "@/features/support/server/attachments";
 import { notifyTeamOfSupport } from "@/features/support/server/notify";
 import { createTicket, markReadBySender, replyAsSender, type SupportSender } from "@/features/support/server/tickets";
 import { db1 } from "@/lib/db/tier1/client";
@@ -46,22 +47,37 @@ function tellTheTeam(sender: SupportSender, ticketId: string, kind: "new" | "mes
   });
 }
 
+/** Signed upload URLs for a new sesizare's screenshots (#226). */
+export async function prepareSupportUploads(input: {
+  files: { mime: string; size: number }[];
+}): Promise<{ ok: true; uploads: { path: string; signedUrl: string }[] } | { ok: false; message: string }> {
+  const sender = await cabinetSender();
+  if (!sender) return { ok: false, message: REFUSED };
+  return prepareUploads(sender.clerkUserId, Array.isArray(input.files) ? input.files : []);
+}
+
 export async function createSupportTicket(input: {
   category: string;
   subject: string;
   body: string;
   pagePath: string | null;
+  /** Paths from prepareSupportUploads, already uploaded. */
+  attachments?: string[];
 }): Promise<{ ok: true; id: string; number: number } | { ok: false; message: string; field?: NewTicketField }> {
   const parsed = parseNewTicket(input);
   if (!parsed.ok) return { ok: false, message: parsed.message, field: parsed.field };
   const sender = await cabinetSender();
   if (!sender) return { ok: false, message: REFUSED };
+  const paths = Array.isArray(input.attachments) ? input.attachments.filter((p): p is string => typeof p === "string") : [];
+  const verified = await verifyPendingUploads(sender.clerkUserId, paths);
+  if (!verified.ok) return { ok: false, message: verified.message };
   const h = await headers();
   const created = await createTicket(sender, parsed.value, {
     userAgent: h.get("user-agent"),
     appVersion: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ?? null,
   });
   if (created.ok) {
+    await attachVerifiedUploads(created.id, created.messageId, verified.files);
     revalidatePath("/support", "layout");
     tellTheTeam(sender, created.id, "new");
   }

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  SUPPORT_ATTACHMENT_MAX_BYTES,
   SUPPORT_BODY_MAX,
+  checkAttachments,
   SUPPORT_SUBJECT_MAX,
   cleanPagePath,
   formatTicketNumber,
@@ -72,5 +74,19 @@ describe("formatTicketNumber", () => {
     expect(formatTicketNumber(42)).toBe("S-0042");
     expect(formatTicketNumber(1)).toBe("S-0001");
     expect(formatTicketNumber(12345)).toBe("S-12345");
+  });
+});
+
+describe("checkAttachments", () => {
+  const png = { mime: "image/png", size: 200_000 };
+  it("accepts up to 3 PNG or JPEG images of at most 5 MB", () => {
+    expect(checkAttachments([])).toBeNull();
+    expect(checkAttachments([png, { mime: "image/jpeg", size: SUPPORT_ATTACHMENT_MAX_BYTES }, png])).toBeNull();
+  });
+  it("refuses more than 3, another type, an empty or too large file", () => {
+    expect(checkAttachments([png, png, png, png])).toMatch(/cel mult 3/);
+    expect(checkAttachments([{ mime: "application/pdf", size: 10 }])).toMatch(/PNG sau JPEG/);
+    expect(checkAttachments([{ mime: "image/png", size: 0 }])).toMatch(/gol/);
+    expect(checkAttachments([{ mime: "image/png", size: SUPPORT_ATTACHMENT_MAX_BYTES + 1 }])).toMatch(/5 MB/);
   });
 });

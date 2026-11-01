@@ -9,6 +9,7 @@ import {
   type SupportThread,
   type SupportTicketSummary,
 } from "@/features/support/support";
+import { attachmentsByMessage } from "@/features/support/server/attachments";
 import { db1 } from "@/lib/db/tier1/client";
 import { supportMessages, supportTickets } from "@/lib/db/tier1/schema";
 
@@ -91,7 +92,7 @@ export async function createTicket(
   sender: SupportSender,
   input: NewTicket,
   meta: TicketMeta,
-): Promise<{ ok: true; id: string; number: number } | { ok: false; message: string }> {
+): Promise<{ ok: true; id: string; number: number; messageId: string } | { ok: false; message: string }> {
   const now = new Date();
   return db1.transaction(async (tx) => {
     const [ticket] = await tx
@@ -114,15 +115,18 @@ export async function createTicket(
         cabinetReadAt: now,
       })
       .returning({ id: supportTickets.id, number: supportTickets.number });
-    await tx.insert(supportMessages).values({
-      ticketId: ticket.id,
-      author: "cabinet",
-      authorClerkUserId: sender.clerkUserId,
-      authorName: sender.name.slice(0, 160),
-      body: input.body,
-      createdAt: now,
-    });
-    return { ok: true as const, id: ticket.id, number: ticket.number };
+    const [message] = await tx
+      .insert(supportMessages)
+      .values({
+        ticketId: ticket.id,
+        author: "cabinet",
+        authorClerkUserId: sender.clerkUserId,
+        authorName: sender.name.slice(0, 160),
+        body: input.body,
+        createdAt: now,
+      })
+      .returning({ id: supportMessages.id });
+    return { ok: true as const, id: ticket.id, number: ticket.number, messageId: message.id };
   });
 }
 
@@ -149,6 +153,7 @@ export async function getThreadFor(sender: SupportSender, id: string): Promise<S
     .from(supportMessages)
     .where(eq(supportMessages.ticketId, id))
     .orderBy(asc(supportMessages.createdAt));
+  const attachments = await attachmentsByMessage(messages.map((m) => m.id));
   return {
     ...toSummary(row),
     pagePath: row.pagePath,
@@ -160,6 +165,7 @@ export async function getThreadFor(sender: SupportSender, id: string): Promise<S
       authorName: m.author === "platform" ? PLATFORM_NAME : m.authorName,
       body: m.body,
       createdAt: m.createdAt.toISOString(),
+      attachments: attachments.get(m.id) ?? [],
     })),
   };
 }

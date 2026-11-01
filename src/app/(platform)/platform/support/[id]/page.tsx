@@ -9,6 +9,7 @@ import {
 } from "@/components/features/support/PlatformTicketControls";
 import { SourceBadge, fmtSupportDate, originOf } from "@/components/features/support/support-display";
 import { DEMO_TYPE_LABEL, type DemoType } from "@/features/platform/demoSchema";
+import { signedAttachmentUrls } from "@/features/support/server/attachments";
 import { githubIssuesConfigured } from "@/features/support/server/github";
 import { getTicketForPlatform } from "@/features/support/server/platform";
 import { SUPPORT_CATEGORY_LABEL, formatTicketNumber } from "@/features/support/support";
@@ -37,6 +38,7 @@ export default async function PlatformSupportTicketPage({ params }: { params: Pr
   if (!t) notFound();
   const number = formatTicketNumber(t.number);
   const canSeeClients = platformCaps(ctx).clients;
+  const attachmentUrls = await signedAttachmentUrls(t.messages.flatMap((m) => m.attachments));
 
   return (
     <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
@@ -49,7 +51,7 @@ export default async function PlatformSupportTicketPage({ params }: { params: Pr
             </p>
             <h1 className="font-sans text-xl font-semibold">{t.subject}</h1>
           </header>
-          <PlatformSupportThread id={t.id} number={t.number} messages={t.messages} unread={t.unread} status={t.status} />
+          <PlatformSupportThread id={t.id} number={t.number} messages={t.messages} unread={t.unread} status={t.status} attachmentUrls={attachmentUrls} />
         </section>
 
         <aside className="grid content-start gap-6 lg:border-l lg:border-border-muted lg:pl-6" aria-label="Detaliile sesizării">
