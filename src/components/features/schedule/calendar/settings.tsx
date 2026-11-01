@@ -20,7 +20,6 @@ import { Switch } from "@/components/ui/switch";
 import {
   Tooltip,
   TooltipContent,
-  TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useCalendar } from "./context";
@@ -90,7 +89,6 @@ export function CalendarSettings() {
 
       {/* 22rem: a working-hours row (switch, day, two hour selects) needs ~306px. */}
       <PopoverContent align="end" className="max-h-[70vh] w-[22rem] max-w-[calc(100vw-1rem)] overflow-y-auto">
-        <TooltipProvider delayDuration={100}>
         <div className="grid gap-5">
           <div className="grid gap-2">
             <p className="text-sm font-semibold">Stil programări</p>
@@ -200,7 +198,6 @@ export function CalendarSettings() {
             </div>
           </div>
         </div>
-        </TooltipProvider>
       </PopoverContent>
     </Popover>
   );
