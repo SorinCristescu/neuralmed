@@ -1,5 +1,7 @@
 # Plan unic NeuralMed (din 24 oct. 2026)
 
+> **Stare (2 noiembrie 2026):** în lucru — deschise: #66 (etapa 2), #67 (etapa 3), #95, #148; etapa 5 (telemedicina) neîncepută.
+
 Înlocuiește `docs/plans/plan-loturi-2026-10.md`. Preia tot ce a rămas din el, fără părțile cu WhatsApp, și adaugă comunicarea doar prin portal și email.
 
 - **Decizia de fond:** `docs/adr/0002-fara-whatsapp-doar-portal-si-email.md`.

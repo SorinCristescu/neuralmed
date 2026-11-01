@@ -1,5 +1,7 @@
 # Înregistrări noi pentru scribul AI din demo: trei consultații de cardiologie
 
+> **Stare (2 noiembrie 2026):** livrat — #159 (partea B, vocea Avei), #161 (partea A, consultațiile 05–07).
+
 Data: 29 oct. 2026. Worktree: `../neuralmed-scrib-audio`, ramura `feat/demo-scribe-audio`.
 
 Planul are două părți:

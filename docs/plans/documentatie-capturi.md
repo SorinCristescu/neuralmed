@@ -1,8 +1,6 @@
 # Documentație: capture the 90 planned screenshots
 
-> Status: done (2026-10-21): 87 shots captured, light and dark. All work happened in the worktree
-> `../neuralmed-docs` (branch `docs/capturi`), never in the main checkout,
-> where another session is working.
+> **Stare (2 noiembrie 2026):** livrat — 87 de capturi, luminos și întunecat (21 oct.); recapturarea automată din cabinetul demo în #237.
 
 ## Context
 

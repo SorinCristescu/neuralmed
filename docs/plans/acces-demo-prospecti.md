@@ -1,8 +1,6 @@
 # Demo access for prospects: one valid link per email
 
-> Rules agreed on 2026-10-21. **Nothing here is implemented yet.** They apply
-> once the demo cabinet (`docs/plans/cabinet-demo.md`) and the automation that
-> sends the access e-mail (`docs/plans/automatizari.md`) exist.
+> **Stare (2 noiembrie 2026):** livrat — `ad8c84a` (linkurile de acces de 14 zile), `1911db5` (a treia acordare de acces), #222.
 
 ## Context
 

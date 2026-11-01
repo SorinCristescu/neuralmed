@@ -1,5 +1,7 @@
 # Platformă → Clienți → cabinet: „Șterge cabinetul”
 
+> **Stare (2 noiembrie 2026):** livrat — `bc7547b`, `96aadfa`.
+
 ## Ce cere utilizatorul
 Un buton „Șterge cabinetul” pe pagina cabinetului din Platformă, cu un dialog care previne o ștergere din greșeală. La confirmare, **toate datele cabinetului dispar din baza de date**.
 

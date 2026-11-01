@@ -1,7 +1,6 @@
 # Recepție vocală în cabinetul demo (+40 373 804 011)
 
-Status: **implementat în demo** (2026-10-21), ramura `feat/voice-relay-fly`. Pasul 0
-(serviciul de voce pentru producție) **nu** e făcut încă.
+> **Stare (2 noiembrie 2026):** livrat parțial — rămâne: serviciul de voce pentru producție (#105).
 
 ## Stare implementare
 

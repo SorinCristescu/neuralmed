@@ -1,5 +1,7 @@
 # Telemedicina, v1
 
+> **Stare (2 noiembrie 2026):** amânat — etapa 5 din [plan-unic.md](plan-unic.md), fără tichete încă.
+
 Etapa 5 din `docs/plans/plan-unic.md`.
 - **Depinde de:** Contul de pacient și portal (etapa 2), Stripe (etapa 4).
 - **Decizii:** Q31–Q51 din interviul din 24 oct. 2026.

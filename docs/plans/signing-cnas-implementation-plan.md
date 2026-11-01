@@ -1,7 +1,8 @@
 # Digital signature and CNAS integration: implementation plan
 
-Status: 19 October 2026. This is the plan to continue from. Companion
-documents:
+> **Stare (2 noiembrie 2026):** livrat parțial — rămâne: P3–P7 (rețeta electronică în SIPE, raportarea lunară, PDF-uri semnate, semnarea la distanță); P2 rulează doar pe CNAS-ul de test.
+
+Companion documents:
 
 - **`docs/cnas-agent-protocol.md`**: the contract between the App, the hub and
   the clinic program.

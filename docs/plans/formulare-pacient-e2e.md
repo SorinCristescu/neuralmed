@@ -1,6 +1,7 @@
 # Formularele pacientului, cap-coadă: email, link, chioșc, bază de date, profil, vizită
 
-Status: **plan, așteaptă aprobare**.
+> **Stare (2 noiembrie 2026):** livrat — `59a1244`, `96b5dbd`, `ddb4b3a`, `0cab982`, `db53473`, `fa78b38`, `071b6ef`.
+
 Data: 2026-10-22.
 Worktree: `../neuralmed-formulare-emailuri`, ramura `feat/formulare-emailuri`.
 

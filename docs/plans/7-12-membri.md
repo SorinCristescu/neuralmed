@@ -1,5 +1,7 @@
 # 7.12 Membri: Activ/Suspendat, Rol clinic informativ, Admin temporar
 
+> **Stare (2 noiembrie 2026):** livrat — #236, #239.
+
 Ticket #178. Plan: `docs/plans/etapa-7.md` § 7.12.
 
 ## Today

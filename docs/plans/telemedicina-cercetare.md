@@ -1,5 +1,7 @@
 # Telemedicina: cercetare (24 oct. 2026)
 
+> **Stare (2 noiembrie 2026):** cercetare (fără cod).
+
 Faptele pe care se sprijină `docs/plans/telemedicina.md`. Sursele sunt paginile oficiale ale furnizorilor, citite pe 24 oct. 2026. Ce n-am putut confirma e marcat **[neverificat]**.
 
 ## Video

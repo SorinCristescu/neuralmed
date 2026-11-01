@@ -1,5 +1,7 @@
 # Schema unificată pacient ↔ programare (lotul 1.2)
 
+> **Stare (2 noiembrie 2026):** livrat — #1 (spec, închis) și tichetele lui, #2–#50.
+
 Decizii luate în interviul din 23 oct. 2026 (`/grill-with-docs`). Termenii sunt cei din `GLOSSARY.md`; decizia de fond e în `docs/adr/0001-pacientul-apartine-cabinetului.md`. Următorul pas: `/to-spec`, apoi `/to-tickets`.
 
 ## Problema

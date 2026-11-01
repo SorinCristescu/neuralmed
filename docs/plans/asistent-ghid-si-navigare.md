@@ -1,7 +1,6 @@
 # Assistant guided help & "show me": implementation plan
 
-> Deliverable for this session: save this plan as
-> `docs/plans/asistent-ghid-si-navigare.md`. **No implementation now.**
+> **Stare (2 noiembrie 2026):** livrat — `1593233` (turul ghidat), `5c0f30a` (turul cu voce), `6e7c3de` (documentația).
 
 ## Context
 
