@@ -1,5 +1,6 @@
 import { readinessKind, type FormsCounts, type ReadinessKind } from "@/features/onboarding/formsReadiness";
 import type { OutstandingForm } from "@/features/onboarding/server/assign";
+import { Hint } from "@/components/ui/hint";
 import { cn } from "@/lib/utils";
 
 // Shared readiness display (W9 UI, plan phase A′). Server-safe — no "use
@@ -69,34 +70,37 @@ export function ReadinessBadge({
   if (compact) {
     if (kind === "none") return null;
     return (
-      <span className={cn("shrink-0 font-mono text-xs", p.tone, className)} title={p.title}>
-        <span aria-hidden>{p.glyph}</span>
-        <span className="sr-only">
-          Formulare: {p.label}
-          {count ? ` · ${count}` : ""}
+      <Hint text={p.title}>
+        <span className={cn("shrink-0 font-mono text-xs", p.tone, className)}>
+          <span aria-hidden>{p.glyph}</span>
+          <span className="sr-only">
+            Formulare: {p.label}
+            {count ? ` · ${count}` : ""}
+          </span>
         </span>
-      </span>
+      </Hint>
     );
   }
 
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.04em]",
-        p.tone,
-        className,
-      )}
-      title={p.title}
-    >
-      <span aria-hidden>{p.glyph}</span>
-      {/* The glyph is aria-hidden and the meaning is in the text, so a screen
-          reader gets one clear reading rather than "black square, in
-          așteptare". */}
-      <span>
-        {p.label}
-        {count ? ` · ${count}` : ""}
+    <Hint text={p.title}>
+      <span
+        className={cn(
+          "inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.04em]",
+          p.tone,
+          className,
+        )}
+      >
+        <span aria-hidden>{p.glyph}</span>
+        {/* The glyph is aria-hidden and the meaning is in the text, so a screen
+            reader gets one clear reading rather than "black square, in
+            așteptare". */}
+        <span>
+          {p.label}
+          {count ? ` · ${count}` : ""}
+        </span>
       </span>
-    </span>
+    </Hint>
   );
 }
 

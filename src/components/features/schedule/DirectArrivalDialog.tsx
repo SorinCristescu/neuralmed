@@ -182,7 +182,11 @@ export function DirectArrivalDialog({
             </section>
             <NMDialogFooter close={false}>
               <NMDialogClose asChild>
-                <NMButton type="button" variant="ghost">
+                <NMButton
+                  type="button"
+                  variant="ghost"
+                  hint="Închide fereastra; pacientul rămâne în lista de azi"
+                >
                   Gata
                 </NMButton>
               </NMDialogClose>
@@ -282,6 +286,7 @@ export function DirectArrivalDialog({
                           variant="ghost"
                           className="tabular-nums"
                           disabled={saving}
+                          hint="Programează pacientul azi la această oră"
                           onClick={() => void book(patientInput(patient), s.startsAt)}
                         >
                           {hour(s.startsAt)}
@@ -298,7 +303,18 @@ export function DirectArrivalDialog({
               )}
 
               <NMDialogFooter closeDisabled={saving}>
-                <NMButton type="submit" disabled={saving || Boolean(confirm && patient.kind === "new") || Boolean(busy)}>
+                <NMButton
+                  type="submit"
+                  disabled={saving || Boolean(confirm && patient.kind === "new") || Boolean(busy)}
+                  hint="Pacientul intră acum în lista de azi; formularele le completează la cabinet"
+                  disabledHint={
+                    saving
+                      ? "Se programează…"
+                      : busy
+                        ? "Medicul nu e liber acum; alegeți mai sus o oră de azi"
+                        : "Răspundeți întâi: e aceeași persoană?"
+                  }
+                >
                   {saving ? "Se programează…" : "Programează acum"}
                 </NMButton>
               </NMDialogFooter>

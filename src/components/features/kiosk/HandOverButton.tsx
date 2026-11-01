@@ -105,6 +105,8 @@ export function HandOverButton({
         size="sm"
         onClick={handOver}
         disabled={pending || !deviceId || deviceId === "none"}
+        hint="Tableta afișează formularele acestui pacient; o sesiune deschisă pe ea se închide"
+        disabledHint={pending ? "Se predă…" : "Alegeți întâi o tabletă"}
       >
         {pending ? "Se predă…" : "Predă"}
       </NMButton>

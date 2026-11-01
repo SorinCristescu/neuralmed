@@ -72,6 +72,7 @@ export function ShowFormsQrButton({
         type="button"
         variant="ghost"
         size={size}
+        hint="Un cod pe care pacientul îl scanează ca să completeze formularele pe telefon"
         onClick={() => {
           setOpen(true);
           void load();
@@ -109,7 +110,11 @@ export function ShowFormsQrButton({
             (expired ? (
               <div className="grid gap-3">
                 <p className="text-sm text-muted-foreground">Codul a expirat.</p>
-                <NMButton type="button" onClick={() => void load()}>
+                <NMButton
+                  type="button"
+                  hint="Creează un cod nou pentru același pacient"
+                  onClick={() => void load()}
+                >
                   Generează alt cod
                 </NMButton>
               </div>

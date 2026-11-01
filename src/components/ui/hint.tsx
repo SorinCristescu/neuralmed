@@ -83,7 +83,9 @@ export function Hint({
   const trigger = explainDisabled ? (
     <span
       tabIndex={children.props.disabled ? 0 : undefined}
-      className={cn("inline-flex", wrapperClassName)}
+      // The child fills the span: where a layout stretches the span (a dialog
+      // footer on a narrow screen), the button stretches with it.
+      className={cn("inline-flex [&>*]:flex-1", wrapperClassName)}
     >
       {control}
     </span>
