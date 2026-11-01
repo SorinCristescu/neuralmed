@@ -61,6 +61,7 @@ export function ReviewQueue({
               meta={`${item.formName} · ${relativeTimeRo(new Date(item.draftReadyAt), now)}`}
               badge="Schiță"
               hoverLabel="Vezi schița"
+              hint="Verificați schița scrisă de scrib, corectați-o și confirmați nota"
             />
           ))}
         </DayList>

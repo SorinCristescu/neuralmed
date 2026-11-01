@@ -155,6 +155,7 @@ export function MessageThread({
               type="button"
               variant="ghost"
               size="sm"
+              hint="Completează răspunsul-tip; îl puteți modifica înainte să-l trimiteți"
               onClick={() => {
                 setText(standardReply);
                 box.current?.focus();
@@ -167,7 +168,24 @@ export function MessageThread({
               {text.length > MESSAGE_MAX - 200 ? `${text.length} / ${MESSAGE_MAX}` : ""}
             </span>
           )}
-          <NMButton type="submit" size="sm" disabled={!body || tooLong || sending} className="ml-auto">
+          <NMButton
+            type="submit"
+            size="sm"
+            disabled={!body || tooLong || sending}
+            className="ml-auto"
+            hint={
+              mine === "practice"
+                ? "Pacientul îl vede în portal și primește o notificare; merge și ⌘/Ctrl + Enter"
+                : "Mesajul ajunge la recepția cabinetului; merge și ⌘/Ctrl + Enter"
+            }
+            disabledHint={
+              tooLong
+                ? `Mesajul depășește ${MESSAGE_MAX} de caractere; scurtați-l`
+                : sending
+                  ? "Se trimite…"
+                  : "Scrieți întâi mesajul"
+            }
+          >
             {sending ? "Se trimite…" : "Trimite"}
           </NMButton>
         </div>

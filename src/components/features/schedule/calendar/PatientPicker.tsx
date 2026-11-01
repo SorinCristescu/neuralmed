@@ -4,6 +4,7 @@ import * as React from "react";
 import { Search, UserPlus, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
 import { describePatient } from "@/components/features/patients/describePatient";
 import {
@@ -76,15 +77,17 @@ export function PatientPicker({
             {describePatient(value.patient)}
           </p>
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => onChange({ kind: "none" })}
-          aria-label={`Alegeți alt pacient în locul lui ${value.patient.fullName}`}
-        >
-          Schimbă
-        </Button>
+        <Hint text="Renunțați la acest pacient și căutați altul" side="left">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => onChange({ kind: "none" })}
+            aria-label={`Alegeți alt pacient în locul lui ${value.patient.fullName}`}
+          >
+            Schimbă
+          </Button>
+        </Hint>
       </div>
     );
   }
@@ -94,16 +97,18 @@ export function PatientPicker({
       <fieldset className="grid gap-3 border border-border p-3">
         <div className="flex items-center justify-between">
           <legend className="text-sm font-medium">Pacient nou</legend>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => onChange({ kind: "none" })}
-            aria-label="Înapoi la căutare"
-          >
-            <X className="size-3.5" aria-hidden />
-            Caută în cabinet
-          </Button>
+          <Hint text="Renunțați la pacientul nou și căutați printre pacienții cabinetului" side="left">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => onChange({ kind: "none" })}
+              aria-label="Înapoi la căutare"
+            >
+              <X className="size-3.5" aria-hidden />
+              Caută în cabinet
+            </Button>
+          </Hint>
         </div>
         <NewPatientFields
           value={value.fields}
@@ -140,17 +145,19 @@ export function PatientPicker({
         <ul id="qb-patient-results" className="max-h-48 divide-y divide-border overflow-y-auto border border-border">
           {shown.map((p) => (
             <li key={p.id}>
-              <button
-                type="button"
-                onClick={() => onChange({ kind: "chosen", patient: p })}
-                className={cn(
-                  "flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left",
-                  "hover:bg-muted focus-visible:bg-muted focus-visible:outline-none",
-                )}
-              >
-                <span className="text-sm font-medium">{p.fullName}</span>
-                <span className="font-mono text-xs text-muted-foreground">{describePatient(p)}</span>
-              </button>
+              <Hint text="Alegeți acest pacient" side="right">
+                <button
+                  type="button"
+                  onClick={() => onChange({ kind: "chosen", patient: p })}
+                  className={cn(
+                    "flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left",
+                    "hover:bg-muted focus-visible:bg-muted focus-visible:outline-none",
+                  )}
+                >
+                  <span className="text-sm font-medium">{p.fullName}</span>
+                  <span className="font-mono text-xs text-muted-foreground">{describePatient(p)}</span>
+                </button>
+              </Hint>
             </li>
           ))}
         </ul>
@@ -164,15 +171,17 @@ export function PatientPicker({
               ? `Niciun pacient „${q}” în cabinet. Adăugați-l ca pacient nou.`
               : ""}
       </p>
-      <Button
-        type="button"
-        variant="outline"
-        className="justify-self-start"
-        onClick={() => onChange({ kind: "new", fields: fromSearch(q) })}
-      >
-        <UserPlus className="size-4" aria-hidden />
-        Pacient nou
-      </Button>
+      <Hint text="Completați datele unui pacient care nu e încă în cabinet" side="right">
+        <Button
+          type="button"
+          variant="outline"
+          className="justify-self-start"
+          onClick={() => onChange({ kind: "new", fields: fromSearch(q) })}
+        >
+          <UserPlus className="size-4" aria-hidden />
+          Pacient nou
+        </Button>
+      </Hint>
     </div>
   );
 }

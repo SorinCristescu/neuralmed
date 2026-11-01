@@ -95,11 +95,13 @@ function NMDialogFooter({
   close = true,
   closeDisabled = false,
   closeSize = "md",
+  closeHint = "Închide fereastra; modificările nesalvate se pierd",
   ...props
 }: React.ComponentProps<"div"> & {
   close?: boolean;
   closeDisabled?: boolean;
   closeSize?: "sm" | "md";
+  closeHint?: string;
 }) {
   return (
     <div
@@ -118,6 +120,7 @@ function NMDialogFooter({
             size={closeSize}
             disabled={closeDisabled}
             className="sm:mr-auto"
+            hint={closeHint}
           >
             Închide
           </NMButton>

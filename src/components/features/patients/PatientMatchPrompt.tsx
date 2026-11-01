@@ -38,7 +38,14 @@ export function PatientMatchPrompt({
               <span className="block truncate text-sm font-medium">{c.fullName}</span>
               <span className="block truncate font-mono text-xs text-muted-foreground">{describePatient(c)}</span>
             </span>
-            <NMButton type="button" variant="ghost" size="sm" disabled={pending} onClick={() => onChoose(c)}>
+            <NMButton
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={pending}
+              hint="Se folosește fișa existentă; nu se creează un pacient nou"
+              onClick={() => onChoose(c)}
+            >
               {chooseLabel}
             </NMButton>
           </li>
@@ -50,6 +57,7 @@ export function PatientMatchPrompt({
         size="sm"
         disabled={pending}
         className="justify-self-start"
+        hint="Se creează o fișă nouă, separată de cele găsite"
         onClick={onNew}
       >
         Nu, pacient nou
