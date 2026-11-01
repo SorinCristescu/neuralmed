@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 import { getPlatformContext } from "@/lib/auth/platform-context";
 import { demoAppUrl, grantStaffDemoAccess } from "@/lib/demo/access";
+import { demoEntryUrl } from "@/lib/demo/entry";
 
 // The superAdmin's Demo in the workspace switcher (the header dropdown;
 // docs/plans/cabinet-demo.md §Step 8): marks the staff member's
@@ -20,5 +21,5 @@ export async function GET() {
   await grantStaffDemoAccess(userId);
   const clerk = await clerkClient();
   const ticket = await clerk.signInTokens.createSignInToken({ userId, expiresInSeconds: 600 });
-  return NextResponse.redirect(`${base}/demo/intra#t=${encodeURIComponent(ticket.token)}`);
+  return NextResponse.redirect(demoEntryUrl(base, ticket.token, {}));
 }
