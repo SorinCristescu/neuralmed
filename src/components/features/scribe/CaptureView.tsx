@@ -563,7 +563,14 @@ export function CaptureView({
 
         <div className="flex flex-wrap items-center gap-3">
           {phase === "idle" && (
-            <NMButton onClick={start}>
+            <NMButton
+              onClick={start}
+              hint={
+                showResumeBanner
+                  ? "Continuați înregistrarea întreruptă; ce s-a înregistrat deja rămâne"
+                  : "Microfonul pornește; scribul ascultă consultația și scrie schița notei"
+              }
+            >
               {showResumeBanner ? "Reia înregistrarea" : "Pornește înregistrarea"}
             </NMButton>
           )}
@@ -571,17 +578,27 @@ export function CaptureView({
             <NMButton disabled>Se pornește…</NMButton>
           )}
           {recording && (
-            <NMButton variant="ghost" onClick={pause}>
+            <NMButton
+              variant="ghost"
+              onClick={pause}
+              hint="Opriți microfonul pentru moment; continuați când vreți"
+            >
               Pauză
             </NMButton>
           )}
           {phase === "paused" && (
-            <NMButton onClick={resume}>Continuă înregistrarea</NMButton>
+            <NMButton onClick={resume} hint="Microfonul pornește din nou, în aceeași consultație">
+              Continuă înregistrarea
+            </NMButton>
           )}
           {(recording ||
             phase === "paused" ||
             (phase === "idle" && (hasCapture || endFailed || finishBlocked))) && (
-            <NMButton variant="danger" onClick={() => setConfirmFinish(true)}>
+            <NMButton
+              variant="danger"
+              onClick={() => setConfirmFinish(true)}
+              hint="Înregistrarea pleacă la transcriere; schița apare în câteva minute"
+            >
               Încheie consultația
             </NMButton>
           )}
@@ -599,6 +616,7 @@ export function CaptureView({
               variant="ghost"
               className="ml-auto text-destructive"
               onClick={() => setConfirmAbort(true)}
+              hint="Înregistrarea se șterge și nu se trimite nimic; vi se cere confirmarea"
             >
               Anulează înregistrarea
             </NMButton>
@@ -632,6 +650,7 @@ export function CaptureView({
                         variant="ghost"
                         size="sm"
                         onClick={() => retryChunk(c.index)}
+                        hint="Trimite din nou segmentul care nu s-a încărcat"
                       >
                         Reîncearcă
                       </NMButton>
@@ -659,7 +678,11 @@ export function CaptureView({
             </NMDialogDescription>
           </NMDialogHeader>
           <NMDialogFooter close={false}>
-            <NMButton variant="ghost" onClick={() => setConfirmFinish(false)}>
+            <NMButton
+              variant="ghost"
+              onClick={() => setConfirmFinish(false)}
+              hint="Înregistrarea continuă; nu se trimite nimic încă"
+            >
               Înapoi la consultație
             </NMButton>
             <NMButton
@@ -668,6 +691,7 @@ export function CaptureView({
                 setConfirmFinish(false);
                 void finish();
               }}
+              hint="După încheiere nu mai puteți adăuga înregistrare la această consultație"
             >
               Da, încheie consultația
             </NMButton>
@@ -697,10 +721,16 @@ export function CaptureView({
               variant="ghost"
               disabled={phase === "aborting"}
               onClick={() => setConfirmAbort(false)}
+              hint="Înregistrarea rămâne; continuați consultația"
             >
               Înapoi la consultație
             </NMButton>
-            <NMButton variant="danger" disabled={phase === "aborting"} onClick={abort}>
+            <NMButton
+              variant="danger"
+              disabled={phase === "aborting"}
+              onClick={abort}
+              hint="Înregistrarea se șterge definitiv; consultația o porniți de la început"
+            >
               {phase === "aborting" ? "Se șterge…" : "Da, șterge și anulează"}
             </NMButton>
           </NMDialogFooter>
@@ -721,6 +751,7 @@ export function CaptureView({
           size="sm"
           disabled={phase === "finishing" || phase === "aborting" || phase === "switching"}
           onClick={() => setConfirmManual(true)}
+          hint="Documentați vizita în formularul cabinetului, fără scrib; vi se cere confirmarea"
         >
           Consultație fără înregistrare
         </NMButton>
@@ -747,10 +778,15 @@ export function CaptureView({
               variant="ghost"
               disabled={phase === "switching"}
               onClick={() => setConfirmManual(false)}
+              hint="Rămâneți la înregistrare; nimic nu se șterge"
             >
               Înapoi la înregistrare
             </NMButton>
-            <NMButton disabled={phase === "switching"} onClick={switchManual}>
+            <NMButton
+              disabled={phase === "switching"}
+              onClick={switchManual}
+              hint="Ce s-a înregistrat se șterge; completați nota manual"
+            >
               {phase === "switching" ? "Se șterge…" : "Da, completez manual"}
             </NMButton>
           </NMDialogFooter>

@@ -9,6 +9,7 @@ import { PreVisitPanel } from "@/components/features/scribe/PreVisitPanel";
 import { DiscardManualVisit } from "@/components/features/scribe/DiscardManualVisit";
 import { ProcessingRecovery } from "@/components/features/scribe/ProcessingRecovery";
 import { CaptureView, ManualNote, ReviewView } from "@/components/features/scribe/visit-views";
+import { Hint } from "@/components/ui/hint";
 import {
   getDraft,
   getManualForm,
@@ -191,12 +192,14 @@ export async function VisitSurface({
 
   return (
     <div className="grid gap-6">
-      <Link
-        href={backHref}
-        className="justify-self-start font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground underline-offset-4 hover:underline"
-      >
-        ← Înapoi la istoric
-      </Link>
+      <Hint text="Închideți consultația și reveniți la lista vizitelor" side="right">
+        <Link
+          href={backHref}
+          className="justify-self-start font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground underline-offset-4 hover:underline"
+        >
+          ← Înapoi la istoric
+        </Link>
+      </Hint>
 
       {manualMode && preVisit}
       {manualMode ? (
@@ -282,19 +285,23 @@ export async function VisitSurface({
                 <p>
                   Înregistrarea trece prin transcriere și extragere — schița
                   notei apare de regulă în aproximativ două minute, în{" "}
-                  <Link
-                    href="/dashboard"
-                    className="underline underline-offset-4"
-                  >
-                    coada de revizuire
-                  </Link>
+                  <Hint text="Pe Azi, lista schițelor de verificat">
+                    <Link
+                      href="/dashboard"
+                      className="underline underline-offset-4"
+                    >
+                      coada de revizuire
+                    </Link>
+                  </Hint>
                   . Sau{" "}
-                  <Link
-                    href={`${backHref}?visit=${visit.id}&manual=1`}
-                    className="underline underline-offset-4"
-                  >
-                    documentați manual
-                  </Link>
+                  <Hint text="Scrieți nota direct, fără să așteptați schița">
+                    <Link
+                      href={`${backHref}?visit=${visit.id}&manual=1`}
+                      className="underline underline-offset-4"
+                    >
+                      documentați manual
+                    </Link>
+                  </Hint>
                   .
                 </p>
               </StatusPanel>

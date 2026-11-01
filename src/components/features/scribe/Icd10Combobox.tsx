@@ -81,6 +81,8 @@ export function Icd10Combobox({
           className="justify-self-start"
           disabled={saving || selection.length === 0}
           onClick={() => void save()}
+          hint="Diagnosticele intră în nota consultației"
+          disabledHint={saving ? "Se salvează…" : "Alegeți întâi cel puțin un diagnostic"}
         >
           {saving ? "Se salvează…" : "Salvează diagnosticul"}
         </NMButton>

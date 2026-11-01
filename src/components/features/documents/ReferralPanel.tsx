@@ -135,10 +135,20 @@ export function ReferralPanel({
             />
           </div>
           <div className="flex gap-2">
-            <NMButton onClick={handleConfirm} disabled={busy || draft.body.trim().length < 20}>
+            <NMButton
+              onClick={handleConfirm}
+              disabled={busy || draft.body.trim().length < 20}
+              hint="Scrisoarea devine document emis în fișă"
+              disabledHint={busy ? "Se confirmă…" : "Textul scrisorii e prea scurt"}
+            >
               {busy ? "Se confirmă…" : "Confirm scrisoarea"}
             </NMButton>
-            <NMButton variant="ghost" onClick={() => setDraft(null)} disabled={busy}>
+            <NMButton
+              variant="ghost"
+              onClick={() => setDraft(null)}
+              disabled={busy}
+              hint="Schița se pierde; nimic nu se emite"
+            >
               Renunță
             </NMButton>
           </div>
@@ -157,7 +167,12 @@ export function ReferralPanel({
               maxLength={160}
             />
           </div>
-          <NMButton type="submit" disabled={busy || recipient.trim().length < 2}>
+          <NMButton
+            type="submit"
+            disabled={busy || recipient.trim().length < 2}
+            hint="AI-ul scrie o schiță din nota consultației; o citiți și o corectați"
+            disabledHint={busy ? "Se generează…" : "Scrieți întâi destinatarul"}
+          >
             {busy ? "Se generează…" : "Generează schița"}
           </NMButton>
         </form>

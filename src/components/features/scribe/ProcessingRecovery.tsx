@@ -9,6 +9,7 @@ import {
   retryProcessing,
 } from "@/features/scribe/server/actions";
 import { NMButton } from "@/components/nm/button";
+import { Hint } from "@/components/ui/hint";
 import { notify } from "@/lib/toast";
 
 // Flagged-pipeline recovery (TASK-076, PRD § Edge Cases — Scribe): retry
@@ -60,22 +61,29 @@ export function ProcessingRecovery({ visitId }: { visitId: string }) {
   return (
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center gap-3">
-        <NMButton onClick={handleRetry} disabled={retrying}>
+        <NMButton
+          onClick={handleRetry}
+          disabled={retrying}
+          hint="Trimite din nou înregistrarea la transcriere și extragere"
+        >
           {retrying ? "Se repornește…" : "Reîncearcă procesarea"}
         </NMButton>
         <NMButton
           variant="ghost"
           onClick={handleLoadAudio}
           disabled={loadingAudio}
+          hint="Ascultați secvențele înregistrate, ca să scrieți nota după ele"
         >
           {loadingAudio ? "Se încarcă…" : "Ascultați înregistrarea"}
         </NMButton>
-        <Link
-          href={`/visits/${visitId}?manual=1`}
-          className="text-sm underline underline-offset-4"
-        >
-          Documentați manual
-        </Link>
+        <Hint text="Scrieți nota direct, fără schița scribului">
+          <Link
+            href={`/visits/${visitId}?manual=1`}
+            className="text-sm underline underline-offset-4"
+          >
+            Documentați manual
+          </Link>
+        </Hint>
       </div>
 
       {chunks && (

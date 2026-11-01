@@ -103,7 +103,11 @@ export function StartVisitButton({
 
   return (
     <>
-      <NMButton size="sm" onClick={() => setOpen(true)}>
+      <NMButton
+        size="sm"
+        onClick={() => setOpen(true)}
+        hint="Alegeți tipul vizitei, apoi porniți înregistrarea sau scrieți nota manual"
+      >
         Începe consultația
       </NMButton>
       <NMDialog open={open} onOpenChange={setOpen}>
@@ -150,10 +154,20 @@ export function StartVisitButton({
                   variant="ghost"
                   disabled={pending !== null}
                   onClick={handleManual}
+                  hint="Nimic nu se înregistrează; completați nota în formularul cabinetului"
                 >
                   {pending === "manual" ? "Se pornește…" : "Consultație fără înregistrare"}
                 </NMButton>
-                <NMButton type="submit" disabled={pending !== null || !hasAudioConsent}>
+                <NMButton
+                  type="submit"
+                  disabled={pending !== null || !hasAudioConsent}
+                  hint="Microfonul pornește; scribul scrie schița notei pe formularul vizitei"
+                  disabledHint={
+                    !hasAudioConsent
+                      ? "Pacientul nu are consimțământ de înregistrare audio"
+                      : "Se pornește…"
+                  }
+                >
                   {pending === "capture" ? "Se pornește…" : "Pornește captura"}
                 </NMButton>
               </NMDialogFooter>

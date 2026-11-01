@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import { getCurrentRcp, type RcpView } from "@/features/medicines/server/rcp";
+import { Hint } from "@/components/ui/hint";
 
 // RCP §4.5 display (brief §9.4): VERBATIM text, attributed (ANMDMR + version
 // date + PDF link), physician-initiated only (this panel is opened on demand,
@@ -38,13 +39,15 @@ export function RcpPanel({
 
   if (state.status === "idle") {
     return (
-      <button
-        type="button"
-        className="text-sm underline underline-offset-2 hover:text-foreground"
-        onClick={load}
-      >
-        Vezi informațiile oficiale (RCP §4.5) pentru {drug}
-      </button>
+      <Hint text="Secțiunea despre interacțiuni din RCP; platforma nu verifică ea interacțiunile" align="start">
+        <button
+          type="button"
+          className="text-sm underline underline-offset-2 hover:text-foreground"
+          onClick={load}
+        >
+          Vezi informațiile oficiale (RCP §4.5) pentru {drug}
+        </button>
+      </Hint>
     );
   }
   if (state.status === "loading") {

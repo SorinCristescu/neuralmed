@@ -1,4 +1,5 @@
 import type { FormField, FormSchema } from "@/features/forms/schema";
+import { Hint } from "@/components/ui/hint";
 
 // TASK-057: a questionnaire the patient filled before the visit, read-only on
 // the visit surface. Open above the capture view, so the physician reads the
@@ -76,23 +77,25 @@ export function PreVisitPanel({
       open={!folded}
       className="group border border-border-muted bg-card"
     >
-      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 p-8 [&::-webkit-details-marker]:hidden">
-        <div className="grid gap-1">
-          <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
-            {title}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Completat de pacient pe {FILLED_AT.format(new Date(submittedAt))}{" "}
-            · doar pentru citire.
-          </p>
-        </div>
-        <span
-          aria-hidden
-          className="font-mono text-base text-muted-foreground transition-transform duration-150 group-open:rotate-45"
-        >
-          +
-        </span>
-      </summary>
+      <Hint text="Ce a completat pacientul înainte de vizită; apăsați ca să deschideți sau să închideți" align="start">
+        <summary className="flex cursor-pointer list-none items-start justify-between gap-4 p-8 [&::-webkit-details-marker]:hidden">
+          <div className="grid gap-1">
+            <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
+              {title}
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Completat de pacient pe {FILLED_AT.format(new Date(submittedAt))}{" "}
+              · doar pentru citire.
+            </p>
+          </div>
+          <span
+            aria-hidden
+            className="font-mono text-base text-muted-foreground transition-transform duration-150 group-open:rotate-45"
+          >
+            +
+          </span>
+        </summary>
+      </Hint>
       <dl className="grid gap-3 px-8 pb-8">
         {answered.map((f) => (
           <div key={f.key} className="grid gap-0.5">
