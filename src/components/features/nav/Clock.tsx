@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { Hint } from "@/components/ui/hint";
 import { formatAppTime } from "@/lib/datetime";
 
 // Wall clock in the top bar, in the practice's zone (Europe/Bucharest) like
@@ -28,15 +29,23 @@ export function Clock() {
   }, []);
 
   return (
-    <span
-      // Matches the breadcrumb beside it: same mono face, same text-xs, same
-      // tracking — at that size a different letter-spacing reads as a mistake
-      // rather than as emphasis. tabular-nums keeps the time from reflowing
-      // the line as the digits change.
-      className="shrink-0 font-mono text-xs tracking-[0.04em] tabular-nums text-muted-foreground"
-      aria-label="Data și ora curentă"
+    // Below, right-aligned: the clock is flush with the top bar's right edge,
+    // and a hint to its left would lie over the bell beside it.
+    <Hint
+      text="Ora României, după care se afișează toate orele din aplicație"
+      side="bottom"
+      align="end"
     >
-      {time ?? ""}
-    </span>
+      <span
+        // Matches the breadcrumb beside it: same mono face, same text-xs, same
+        // tracking — at that size a different letter-spacing reads as a mistake
+        // rather than as emphasis. tabular-nums keeps the time from reflowing
+        // the line as the digits change.
+        className="shrink-0 font-mono text-xs tracking-[0.04em] tabular-nums text-muted-foreground"
+        aria-label="Data și ora curentă"
+      >
+        {time ?? ""}
+      </span>
+    </Hint>
   );
 }

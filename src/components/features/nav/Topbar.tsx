@@ -17,6 +17,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { Hint } from "@/components/ui/hint";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 
 // Page labels for the breadcrumb. Exact-path first, then longest matching
@@ -100,9 +101,11 @@ export function Topbar({
                 // Links to the SECTION root, not `pathname`: on a record page
                 // (/patients/<id>) the "Pacienți" crumb must go back to the
                 // list, not to the record you are already looking at.
-                <BreadcrumbLink asChild className="truncate">
-                  <Link href={href}>{label}</Link>
-                </BreadcrumbLink>
+                <Hint text={`Înapoi la ${label}`} side="bottom">
+                  <BreadcrumbLink asChild className="truncate">
+                    <Link href={href}>{label}</Link>
+                  </BreadcrumbLink>
+                </Hint>
               ) : (
                 <BreadcrumbPage className="truncate">{label}</BreadcrumbPage>
               )}

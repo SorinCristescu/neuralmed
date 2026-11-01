@@ -22,7 +22,8 @@ type Side = "top" | "right" | "bottom" | "left"
 // opens into free space:
 //   sidebar (items, brand, user card) ............................. right
 //   top bar, left half (menu toggle, cabinet switcher, breadcrumb)  bottom
-//   top bar, right half (clock, bell) ............................. left
+//   top bar, right half (bell) .................................... left
+//   top bar, flush right (clock) ........................ bottom, align end
 //   fixed bottom-right button (assistant) ......................... left
 //   toolbars under the top bar, page tabs ......................... bottom
 //   row actions in tables, buttons inside content ................. top
