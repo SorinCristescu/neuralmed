@@ -73,7 +73,12 @@ export function ReadinessPanel({
             patientId={a.patientRef}
             patientName={a.patientName}
             trigger={
-              <NMButton type="button" variant="ghost" size="sm">
+              <NMButton
+                type="button"
+                variant="ghost"
+                size="sm"
+                hint="Ce formulare lipsesc și de ce i-au fost cerute pacientului"
+              >
                 Vezi formularele
               </NMButton>
             }

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowDownWideNarrow, ArrowUpNarrowWide } from "lucide-react";
 
 import type { SortDir } from "@/components/features/dashboard/day-sort";
+import { Hint } from "@/components/ui/hint";
 import { cn } from "@/lib/utils";
 
 // The two lists on Azi — today's appointments and the drafts to review —
@@ -29,16 +30,19 @@ export function DayListHeader({
       </h2>
       <div className="flex items-center gap-2">
         {sort && sortHref && (
-          <Link
-            href={sortHref}
-            scroll={false}
-            aria-label={`Sortare după dată: ${sort === "asc" ? "crescător" : "descrescător"}. Schimbați ordinea.`}
-            title={sort === "asc" ? "Cele mai vechi întâi" : "Cele mai noi întâi"}
-            className="inline-flex items-center gap-1.5 px-2 py-2 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-foreground focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring"
+          <Hint
+            text={`${sort === "asc" ? "Cele mai vechi întâi" : "Cele mai noi întâi"}; apăsați ca să inversați ordinea`}
           >
-            <Icon className="size-4" aria-hidden />
-            {sort === "asc" ? "Crescător" : "Descrescător"}
-          </Link>
+            <Link
+              href={sortHref}
+              scroll={false}
+              aria-label={`Sortare după dată: ${sort === "asc" ? "crescător" : "descrescător"}. Schimbați ordinea.`}
+              className="inline-flex items-center gap-1.5 px-2 py-2 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-foreground focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring"
+            >
+              <Icon className="size-4" aria-hidden />
+              {sort === "asc" ? "Crescător" : "Descrescător"}
+            </Link>
+          </Hint>
         )}
         {action}
       </div>
@@ -58,6 +62,7 @@ export function DayRow({
   extra,
   badge,
   hoverLabel,
+  hint,
 }: {
   href: string;
   /** Short, tabular: an hour, or a day for an older draft. */
@@ -68,47 +73,52 @@ export function DayRow({
   extra?: React.ReactNode;
   badge: string;
   hoverLabel: string;
+  /** What opening the row leads to, beyond its hover label. Opens above the
+   *  call to action at the row's right end. */
+  hint?: string;
 }) {
   return (
     <li className="bg-card">
-      <Link
-        href={href}
-        data-slot="day-row"
-        className="group flex flex-wrap items-center justify-between gap-4 p-4 outline-none transition-colors duration-150 ease-out hover:bg-primary focus-visible:bg-primary"
-      >
-        <span className="flex min-w-0 items-center gap-4">
-          <span className="w-12 shrink-0 font-mono text-sm tabular-nums text-foreground group-hover:text-white group-focus-visible:text-white">
-            {lead}
-          </span>
-          <span className="min-w-0">
-            <span className="block truncate font-mono text-sm text-foreground group-hover:text-white group-focus-visible:text-white">
-              {title}
-            </span>
-            {/* Secondary line and badge only lighten enough to stay legible
-                on the indigo hover, so the name and time still lead. */}
-            <span className="block truncate font-mono text-[11px] uppercase tracking-[0.04em] text-faint group-hover:text-white/70 group-focus-visible:text-white/70">
-              {meta}
-            </span>
-            {extra}
-          </span>
-        </span>
-
-        {/* The badge becomes the call to action on hover. Both labels share
-            ONE grid cell, so the badge is already as wide as the longer one
-            and nothing shifts. Visibility rather than `hidden`: an unlayered
-            .hidden injected by translation extensions outranks Tailwind. */}
-        <span
-          className={cn(
-            "grid shrink-0 place-items-center bg-surface-card px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground",
-            "group-hover:bg-white/15 group-hover:text-white group-focus-visible:bg-white/15 group-focus-visible:text-white",
-          )}
+      <Hint text={hint} align="end">
+        <Link
+          href={href}
+          data-slot="day-row"
+          className="group flex flex-wrap items-center justify-between gap-4 p-4 outline-none transition-colors duration-150 ease-out hover:bg-primary focus-visible:bg-primary"
         >
-          <span className="col-start-1 row-start-1 group-hover:invisible group-focus-visible:invisible">{badge}</span>
-          <span className="invisible col-start-1 row-start-1 group-hover:visible group-focus-visible:visible">
-            {hoverLabel}
+          <span className="flex min-w-0 items-center gap-4">
+            <span className="w-12 shrink-0 font-mono text-sm tabular-nums text-foreground group-hover:text-white group-focus-visible:text-white">
+              {lead}
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate font-mono text-sm text-foreground group-hover:text-white group-focus-visible:text-white">
+                {title}
+              </span>
+              {/* Secondary line and badge only lighten enough to stay legible
+                  on the indigo hover, so the name and time still lead. */}
+              <span className="block truncate font-mono text-[11px] uppercase tracking-[0.04em] text-faint group-hover:text-white/70 group-focus-visible:text-white/70">
+                {meta}
+              </span>
+              {extra}
+            </span>
           </span>
-        </span>
-      </Link>
+
+          {/* The badge becomes the call to action on hover. Both labels share
+              ONE grid cell, so the badge is already as wide as the longer one
+              and nothing shifts. Visibility rather than `hidden`: an unlayered
+              .hidden injected by translation extensions outranks Tailwind. */}
+          <span
+            className={cn(
+              "grid shrink-0 place-items-center bg-surface-card px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground",
+              "group-hover:bg-white/15 group-hover:text-white group-focus-visible:bg-white/15 group-focus-visible:text-white",
+            )}
+          >
+            <span className="col-start-1 row-start-1 group-hover:invisible group-focus-visible:invisible">{badge}</span>
+            <span className="invisible col-start-1 row-start-1 group-hover:visible group-focus-visible:visible">
+              {hoverLabel}
+            </span>
+          </span>
+        </Link>
+      </Hint>
     </li>
   );
 }

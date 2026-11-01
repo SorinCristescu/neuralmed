@@ -10,6 +10,7 @@ import {
 } from "@/features/notifications/server/actions";
 import { dispatchNotificationsChanged } from "@/components/features/nav/NotificationBell";
 import { NMButton } from "@/components/nm/button";
+import { Hint } from "@/components/ui/hint";
 import { relativeTimeRo } from "@/lib/time/relative";
 import { notify } from "@/lib/toast";
 
@@ -46,17 +47,26 @@ function Row({ item, now }: { item: NotificationItem; now: Date }) {
         high ? "border-l-2 border-warning bg-warning/10" : "bg-card"
       }`}
     >
-      <Link href={item.href} className="grid flex-1 gap-0.5">
-        <span className="text-sm font-medium text-foreground">{item.title}</span>
-        {item.detail ? (
-          <span className="text-xs text-muted-foreground">{item.detail}</span>
-        ) : null}
-        <span className="font-mono text-[11px] tabular-nums text-faint">
-          {relativeTimeRo(new Date(item.createdAt), now)}
-        </span>
-      </Link>
+      <Hint text="Deschide pagina unde se rezolvă" align="start">
+        <Link href={item.href} className="grid flex-1 gap-0.5">
+          <span className="text-sm font-medium text-foreground">{item.title}</span>
+          {item.detail ? (
+            <span className="text-xs text-muted-foreground">{item.detail}</span>
+          ) : null}
+          <span className="font-mono text-[11px] tabular-nums text-faint">
+            {relativeTimeRo(new Date(item.createdAt), now)}
+          </span>
+        </Link>
+      </Hint>
       {item.dismissible ? (
-        <NMButton variant="ghost" size="sm" disabled={pending} onClick={dismiss}>
+        <NMButton
+          variant="ghost"
+          size="sm"
+          disabled={pending}
+          onClick={dismiss}
+          hint="Închide sarcina fără altă acțiune; dispare și din clopoțel"
+          hintSide="left"
+        >
           Închide
         </NMButton>
       ) : null}

@@ -69,6 +69,11 @@ export function TodayAppointments({
           }
           badge={STATUS_LABELS[a.status] ?? a.status}
           hoverLabel="Vezi pacient"
+          hint={
+            isPhysician
+              ? "Fișa pacientului, de unde începeți consultația"
+              : "Fișa pacientului: date, istoric, formulare și programări"
+          }
         />
       ))}
     </DayList>

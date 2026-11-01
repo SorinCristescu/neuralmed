@@ -132,7 +132,12 @@ export default async function DashboardPage({
                     visitTypes={calendar.visitTypes}
                     defaultPhysicianId={ownDay ? ctx.memberId : undefined}
                   >
-                    <NMButton type="button" size="sm" variant="ghost">
+                    <NMButton
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      hint="Adăugați în lista de azi un pacient venit fără programare"
+                    >
                       <DoorOpen />
                       Pacient sosit
                     </NMButton>
