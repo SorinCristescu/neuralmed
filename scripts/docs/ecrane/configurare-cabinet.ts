@@ -18,18 +18,14 @@ function openTabReady(name: string, ready: string) {
   };
 }
 
-// Organizație › Recepție: the reception card, the keyword list and the
-// tablets all load on their own.
-async function openReception(page: Page) {
-  await openTabReady("Recepție", '[data-doc="stare-receptie"]')(page);
-  await page.locator('[data-doc="sectiune-urgente"]').waitFor();
-  await page.locator('[data-doc="sectiune-tablete"] >> text=Se încarcă…').waitFor({ state: "detached", timeout: 30_000 });
-}
-
-// Scrolls a block of the page column into view (the column scrolls
-// internally, so the window itself never moves), centred.
-async function centre(page: Page, selector: string) {
-  await page.locator(selector).first().evaluate((el) => el.scrollIntoView({ block: "center" }));
+// Organizație › Recepție › <subtab> (7.8): opens the tab, then the subtab,
+// and waits until `ready` shows.
+function openReceptionSection(name: string, ready: string) {
+  return async (page: Page) => {
+    await openTabReady("Recepție", '[data-doc="receptie-stare"]')(page);
+    await page.getByRole("tablist", { name: "Secțiunile recepției" }).getByRole("tab", { name }).click();
+    await page.locator(ready).first().waitFor({ timeout: 30_000 });
+  };
 }
 
 // Scrolls a section of the open tab into view (the page column scrolls
@@ -137,12 +133,11 @@ export const CONFIGURARE_CABINET: ShotDef[] = [
     persona: "admin",
     route: "/account",
     setup: async (page) => {
-      await openReception(page);
-      await centre(page, '[data-doc="sectiune-tablete"]');
-      // The section ends the page, under the floating assistant button.
+      await openReceptionSection("Tablete", '[data-doc="sectiune-tablete"]')(page);
+      await page.locator('[data-doc="sectiune-tablete"] >> text=Se încarcă…').waitFor({ state: "detached", timeout: 30_000 });
     },
     clipTo: "data-doc:sectiune-tablete",
-    note: "Organizație › Recepție, secțiunea Tablete la cabinet, cu o tabletă activă.",
+    note: "Organizație › Recepție › Tablete, secțiunea Tablete la cabinet, cu o tabletă activă.",
     targets: {
       sectiune: "data-doc:sectiune-tablete",
       nume: 'role=textbox[name="Nume dispozitiv"]',
@@ -153,14 +148,24 @@ export const CONFIGURARE_CABINET: ShotDef[] = [
     id: "configurare-cabinet/receptie",
     persona: "admin",
     route: "/account",
-    // Tall enough for the Salvează button under the voice sample.
     viewport: { width: 1440, height: 1080 },
-    setup: openReception,
-    note: "Organizație › Recepție, coloana stângă: starea recepției, numărul cabinetului, vocea.",
+    setup: openReceptionSection("Număr", '[data-doc="telefon-cabinet"]'),
+    note: "Organizație › Recepție › Număr: subtab-urile în stânga, numărul cabinetului și operatorul (blocate în demo).",
     targets: {
-      stare: "data-doc:stare-receptie",
+      subtaburi: 'role=tablist[name="Secțiunile recepției"]',
       telefon: "data-doc:telefon-cabinet",
       operator: "data-doc:operator-receptie",
+    },
+  },
+  {
+    id: "configurare-cabinet/receptie-voce",
+    persona: "admin",
+    route: "/account",
+    viewport: { width: 1440, height: 1080 },
+    setup: openReceptionSection("Voce", '[data-doc="asculta-vocea-receptie"]'),
+    note: "Organizație › Recepție › Voce: cum se prezintă asistentul, genul vocal, vocea și mostra.",
+    targets: {
+      prezentare: "#greeting",
       voce: "data-doc:asculta-vocea-receptie",
       salveaza: "data-doc:salveaza-receptie",
     },
@@ -169,8 +174,8 @@ export const CONFIGURARE_CABINET: ShotDef[] = [
     id: "configurare-cabinet/receptie-urgente",
     persona: "admin",
     route: "/account",
-    setup: openReception,
-    note: "Organizație › Recepție, coloana dreaptă: cuvintele-cheie de urgență (câmpul de adăugare și lista implicită).",
+    setup: openReceptionSection("Cuvinte-cheie", '[data-doc="sectiune-urgente"]'),
+    note: "Organizație › Recepție › Cuvinte-cheie: cuvintele-cheie de urgență (câmpul de adăugare și lista implicită).",
     targets: {
       urgente: "data-doc:sectiune-urgente",
       "cuvant-nou": 'role=textbox[name="Cuvânt sau expresie nouă"]',
@@ -210,8 +215,8 @@ export const CONFIGURARE_CABINET: ShotDef[] = [
     id: "configurare-cabinet/trimiterea-formularelor",
     persona: "admin",
     route: "/account",
-    setup: openTabAt("Recepție", "Trimiterea formularelor"),
-    note: "Secțiunea Trimiterea formularelor, cu setările implicite.",
+    setup: openReceptionSection("Trimitere formulare", 'h2:text-is("Trimiterea formularelor")'),
+    note: "Organizație › Recepție › Trimitere formulare, cu setările implicite.",
     targets: {
       sectiune: 'section:has-text("Trimiterea formularelor")',
       canale: "text=Canale >> nth=0",

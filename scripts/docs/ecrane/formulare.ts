@@ -156,9 +156,10 @@ export const FORMULARE: ShotDef[] = [
     route: "/account",
     setup: async (page) => {
       await page.getByRole("tab", { name: "Recepție" }).click();
-      await page.getByText("Trimiterea formularelor").scrollIntoViewIfNeeded();
+      await page.getByRole("tablist", { name: "Secțiunile recepției" }).getByRole("tab", { name: "Trimitere formulare" }).click();
+      await page.getByText("Trimiterea formularelor").waitFor();
     },
-    note: "Organizație › Recepție, cardul Trimiterea formularelor, cu chestionarul pre-consultație pornit.",
+    note: "Organizație › Recepție › Trimitere formulare, cardul Trimiterea formularelor, cu chestionarul pre-consultație pornit.",
     targets: {
       card: "text=Trimiterea formularelor",
       "comutator-chestionar": 'role=switch[name="Trimite Chestionar pre-consultație"]',

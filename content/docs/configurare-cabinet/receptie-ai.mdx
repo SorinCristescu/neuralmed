@@ -22,37 +22,51 @@ Asistentul preia **doar** apelurile la care recepția umană nu răspunde. Numă
 
 Recepția AI devine **Activă** după ce echipa NeuralMed vă alocă un număr NeuralMed și confirmă redirecționarea de la operator. Până atunci, starea este **În configurare**.
 
+## Subtab-urile
+
+Fila <Meniu>Organizație › Recepție</Meniu> are câte un subtab pentru fiecare subiect, în stânga:
+
+| Subtab | Ce setați |
+|---|---|
+| **Stare** | Vedeți dacă Recepția AI e **Activă**, numărul NeuralMed și redirecționarea. |
+| **Număr** | Numărul cabinetului, operatorul, secundele până la redirecționare, transferul la un om și codurile de redirecționare. |
+| **Voce** | Cum se prezintă asistentul și vocea lui. |
+| **Cuvinte-cheie** | Cuvintele-cheie de urgență. |
+| **Trimitere formulare** | Ce formulare primesc pacienții, când și pe ce canal. Vedeți [Trimiterea formularelor](/documentatie/configurare-cabinet/trimiterea-formularelor). |
+| **Mutări și anulări** | Până când își pot muta sau anula pacienții singuri programarea și întârzierile anunțate la telefon. |
+| **Tablete** | Tabletele de la cabinet. Vedeți [Tablete și calculatoare](/documentatie/configurare-cabinet/tablete-si-calculatoare). |
+
+**Număr** și **Voce** au fiecare butonul lor <Buton>Salvează</Buton>. Celelalte subtab-uri salvează fiecare modificare pe loc.
+
 ## Pași
 
 <Pasi>
-  <Pas titlu="Deschideți fila Recepție">
-    Apăsați <Meniu>Organizație › Recepție</Meniu>. Sus vedeți **Starea recepției AI**, **Număr NeuralMed** și **Redirecționare verificată**.
+  <Pas titlu="Verificați starea">
+    Apăsați <Meniu>Organizație › Recepție</Meniu>. La **Stare** vedeți **Starea recepției AI**, **Număr NeuralMed** și **Redirecționare verificată**.
   </Pas>
   <Pas titlu="Completați numărul cabinetului">
-    La **Numărul cabinetului**, completați **Telefon** (numărul actual) și alegeți **Operator**: Orange, Vodafone, Digi sau Telekom.
-  </Pas>
-  <Pas titlu="Alegeți cum se prezintă asistentul">
-    Completați **Cum se prezintă asistentul**, de exemplu „Cabinetul Dr. Popescu”, și **Secunde până la redirecționare** (implicit 10).
+    La **Număr**, completați **Telefon** (numărul actual), alegeți **Operator** (Orange, Vodafone, Digi sau Telekom) și **Secunde până la redirecționare** (implicit 10).
 
-    La **Transfer la un om: mobilul asistentei**, introduceți numărul pe care asistentul face legătura când un pacient cere să vorbească cu un om, în program. Nu folosiți numărul cabinetului: apelul a ajuns la asistent tocmai pentru că acolo nu a răspuns nimeni. Lăsați gol dacă nu doriți transfer; atunci asistentul ia doar mesaje.
+    La **Transfer la un om: mobilul asistentei**, introduceți numărul pe care asistentul face legătura când un pacient cere să vorbească cu un om, în program. Nu folosiți numărul cabinetului: apelul a ajuns la asistent tocmai pentru că acolo nu a răspuns nimeni. Lăsați gol dacă nu doriți transfer; atunci asistentul ia doar mesaje. Apăsați <Buton>Salvează</Buton>.
   </Pas>
-  <Pas titlu="Alegeți vocea">
-    La **Vocea recepției**, alegeți **Gen vocal** și **Voce**. Apăsați <Buton secundar>Ascultă vocea</Buton> ca să auziți o mostră.
-  </Pas>
-  <Pas titlu="Salvați">
-    Apăsați <Buton>Salvează</Buton>.
+  <Pas titlu="Alegeți cum se prezintă și vocea">
+    La **Voce**, completați **Cum se prezintă asistentul**, de exemplu „Cabinetul Dr. Popescu”, apoi alegeți **Gen vocal** și **Voce**. Apăsați <Buton secundar>Ascultă vocea</Buton> ca să auziți o mostră, apoi <Buton>Salvează</Buton>.
   </Pas>
   <Pas titlu="Activați redirecționarea">
-    După ce primiți numărul NeuralMed, apar **Coduri de redirecționare**. Formați-le de pe telefonul cabinetului. Primul cod este cel esențial: trimite la asistent doar apelurile la care nu răspundeți.
+    După ce primiți numărul NeuralMed, la **Număr** apar **Coduri de redirecționare**. Formați-le de pe telefonul cabinetului. Primul cod este cel esențial: trimite la asistent doar apelurile la care nu răspundeți.
   </Pas>
 </Pasi>
 
-<Ecran id="configurare-cabinet/receptie" alt="Organizație, fila Recepție, cu starea recepției AI și numărul cabinetului">
-  <Marcaj tinta="stare" nr={1} eticheta="Starea recepției AI." />
+<Ecran id="configurare-cabinet/receptie" alt="Organizație, fila Recepție, subtab-ul Număr">
+  <Marcaj tinta="subtaburi" nr={1} eticheta="Subtab-urile recepției." />
   <Marcaj tinta="telefon" nr={2} eticheta="Numărul cabinetului." />
   <Sageata tinta="operator" eticheta="Alegeți operatorul" pozitie="jos" />
-  <Marcaj tinta="voce" nr={4} eticheta="Ascultați vocea înainte de a salva." />
-  <Sageata tinta="salveaza" eticheta="5. Apăsați Salvează" pozitie="sus" />
+</Ecran>
+
+<Ecran id="configurare-cabinet/receptie-voce" alt="Organizație, fila Recepție, subtab-ul Voce">
+  <Marcaj tinta="prezentare" nr={1} eticheta="Cum se prezintă asistentul." />
+  <Marcaj tinta="voce" nr={2} eticheta="Ascultați vocea înainte de a salva." />
+  <Sageata tinta="salveaza" eticheta="Apăsați Salvează" pozitie="sus" />
 </Ecran>
 
 <Nota tip="atentie">
@@ -61,7 +75,7 @@ Operatorul poate taxa partea redirecționată a apelului. Verificați condițiil
 
 ## Întârzieri anunțate la telefon
 
-Când un pacient sună să spună că întârzie, asistentul vă anunță printr-o sarcină. În cardul **Întârzieri anunțate la telefon** alegeți până la câte minute întârzierea e doar anunțată (implicit 15). Peste această limită, sarcina e urgentă, iar pacientul află că un coleg îl sună să-i spună dacă medicul îl mai poate primi.
+Când un pacient sună să spună că întârzie, asistentul vă anunță printr-o sarcină. La **Mutări și anulări**, în cardul **Întârzieri anunțate la telefon**, alegeți până la câte minute întârzierea e doar anunțată (implicit 15). Peste această limită, sarcina e urgentă, iar pacientul află că un coleg îl sună să-i spună dacă medicul îl mai poate primi.
 
 ## Prețurile și programarea online
 
@@ -69,7 +83,7 @@ Dacă Recepția AI poate comunica prețurile și ce tipuri de vizită se program
 
 ## Cuvintele-cheie de urgență
 
-Mesajele care conțin aceste cuvinte sunt redirecționate imediat către 112 și către echipă, înaintea oricărui răspuns automat. Lista implicită acoperă urgențele comune.
+La **Cuvinte-cheie**: mesajele care conțin aceste cuvinte sunt redirecționate imediat către 112 și către echipă, înaintea oricărui răspuns automat. Lista implicită acoperă urgențele comune.
 
 - Ca să adăugați un cuvânt, completați **Cuvânt sau expresie nouă** și apăsați <Buton>Adaugă</Buton>.
 - Ca să dezactivați un cuvânt din lista implicită, apăsați „×” lângă el, scrieți cuvântul pentru confirmare și apăsați <Buton>Dezactivează</Buton>. Îl puteți reactiva oricând.

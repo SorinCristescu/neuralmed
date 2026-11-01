@@ -25,13 +25,10 @@ export const COMUNICARE: ShotDef[] = [
       await page.getByRole("tab", { name: "Recepție" }).click();
       await page.locator('[data-doc="stare-receptie"]').waitFor();
     },
-    note:
-      "Organizație › Recepție: starea recepției AI (Activă), numărul NeuralMed, codurile de redirecționare și, în dreapta, cuvintele-cheie de urgență. Număr demo, nu unul real.",
+    note: "Organizație › Recepție › Stare: subtab-urile în stânga și starea recepției AI (Activă). Număr demo, nu unul real.",
     targets: {
+      subtaburi: 'role=tablist[name="Secțiunile recepției"]',
       stare: "data-doc:stare-receptie",
-      secunde: "#no-answer",
-      coduri: "data-doc:coduri-redirectionare",
-      "cuvinte-cheie": "data-doc:sectiune-urgente",
     },
   },
 ];
