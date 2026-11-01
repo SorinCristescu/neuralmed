@@ -48,7 +48,6 @@ export const PATIENT_TABS = {
 export const REPORT_TABS = {
   operational: "Operațional",
   clinic: "Clinic",
-  financiar: "Financiar",
   export: "Export",
 } as const;
 

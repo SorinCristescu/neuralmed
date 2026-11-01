@@ -8,13 +8,15 @@ import {
   NMTabsList,
   NMTabsTrigger,
 } from "@/components/nm/tabs";
+import { nmButtonVariants } from "@/components/nm/button";
+import { specialtyLabel } from "@/features/onboarding/specialties";
 import { getReportsSeries, type ReportsSeries } from "@/features/reports/server/actions";
 import { REPORT_TABS, tabKeys } from "@/lib/nav/tabs";
 import { useUrlTab } from "@/lib/url-tab";
 import { FilterBar, type Filters } from "./FilterBar";
 import dynamic from "next/dynamic";
 
-import { fillGaps, int, ron } from "./charts/format";
+import { fillGaps, int } from "./charts/format";
 import { CHART_COLORS } from "./charts/palette";
 import type { AreaChartInteractive as AreaChartType } from "./charts/AreaChartInteractive";
 import type { BarChartInteractive as BarChartType } from "./charts/BarChartInteractive";
@@ -38,15 +40,18 @@ const BreakdownBars = dynamic(
   { ssr: false, loading: ChartLoading },
 ) as typeof BreakdownBarsType;
 
-// /reports — four tabs over one filter bar. Series come from one server
-// action; every chart is a reusable component from ./charts.
+// /reports — three tabs over one filter bar. Series come from one server
+// action; every chart is a reusable component from ./charts. What a member
+// sees follows features/reports/scope.ts (7.11): the administrator the whole
+// cabinet, a physician their own activity — no per-physician breakdown, no
+// Recepția AI, and of the AI only their own scribe notes.
 
 const TABS = tabKeys(REPORT_TABS);
 const TAB_LABELS = REPORT_TABS;
 
 function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="grid gap-0.5 border border-border-muted bg-card p-4">
+    <div className="grid min-w-0 content-start gap-0.5 border border-border-muted bg-card p-4">
       <span className="font-mono text-[10px] uppercase tracking-[0.04em] text-faint">{label}</span>
       <span className="text-2xl font-bold tabular-nums">{value}</span>
       {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
@@ -56,7 +61,7 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint?: stri
 
 function ExportLink({ href, label }: { href: string; label: string }) {
   return (
-    <a href={href} className="border border-border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-primary hover:text-white">
+    <a href={href} className={nmButtonVariants({ variant: "ghost", size: "sm" })}>
       {label}
     </a>
   );
@@ -99,19 +104,17 @@ export function ReportsDashboard({
     booked: 0, completed: 0, cancelled: 0, noShow: 0, phone: 0, portal: 0, direct: 0, manual: 0,
   });
   const ai = fillGaps(data.ai, bucket, range.fromIso, range.toIso, {
-    chat: 0, extract: 0, formDraft: 0, classify: 0, scribeDrafts: 0, sttMinutes: 0, ttsChars: 0, tokens: 0,
+    assistant: 0, reception: 0, extract: 0, formDraft: 0, classify: 0, scribeDrafts: 0, sttMinutes: 0, ttsChars: 0, tokens: 0,
   });
   const reception = data.reception
     ? fillGaps(data.reception, bucket, range.fromIso, range.toIso, {
         sessions: 0, booked: 0, rescheduled: 0, cancelled: 0, escalated: 0, abandoned: 0,
       })
     : null;
-  const revenue = data.revenue
-    ? fillGaps(data.revenue, bucket, range.fromIso, range.toIso, { issuedCents: 0, paidCents: 0, invoices: 0 })
-    : null;
 
   const visits = sum(scheduling, "booked") + sum(scheduling, "completed");
   const lost = sum(scheduling, "cancelled") + sum(scheduling, "noShow");
+  const cabinet = data.aiUsage === "cabinet";
   const scopeNote =
     filters.physicianId || filters.specialty
       ? "Consumul AI este la nivel de cabinet — filtrul pe medic/specialitate nu se aplică aici."
@@ -122,7 +125,13 @@ export function ReportsDashboard({
     // column owns the height (min-h-0 lets the scroller shrink inside flex).
     <div className="flex min-h-0 flex-1 flex-col gap-6">
       <div className="shrink-0">
-        <FilterBar value={filters} onChange={apply} physicians={data.physicians} specialties={specialties} busy={pending} />
+        <FilterBar
+          value={filters}
+          onChange={apply}
+          physicians={cabinet ? data.physicians : []}
+          specialties={cabinet ? specialties : []}
+          busy={pending}
+        />
       </div>
 
       <NMTabs
@@ -137,13 +146,13 @@ export function ReportsDashboard({
         </NMTabsList>
 
         <div
-          className={`min-h-0 flex-1 overflow-y-auto pb-8 transition-opacity ${
+          className={`min-h-0 min-w-0 flex-1 overflow-y-auto pb-8 transition-opacity ${
             pending ? "opacity-60" : ""
           }`}
         >
           {/* ── Operațional ─────────────────────────────────────────── */}
-          <NMTabsContent value="operational" className="grid gap-6 pt-6">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <NMTabsContent value="operational" className="grid min-w-0 grid-cols-1 gap-6 pt-6">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Kpi label="Vizite" value={int(visits)} hint="programate + efectuate" />
               <Kpi label="Anulări" value={int(sum(scheduling, "cancelled"))} hint={`${pct(sum(scheduling, "cancelled"), visits + lost)} din total`} />
               <Kpi label="Neprezentări" value={int(sum(scheduling, "noShow"))} hint={`${pct(sum(scheduling, "noShow"), visits + sum(scheduling, "noShow"))} rată`} />
@@ -173,7 +182,8 @@ export function ReportsDashboard({
                 { key: "manual", label: "Manual", color: CHART_COLORS.faint },
               ]}
             />
-            <div className="grid gap-6 lg:grid-cols-2">
+            {cabinet && (
+            <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
               <BreakdownBars
                 title="Pe medic"
                 description="Vizite și pierderi (anulări + neprezentări). Click pe un medic filtrează."
@@ -184,21 +194,22 @@ export function ReportsDashboard({
               />
               <BreakdownBars
                 title="Pe specialitate"
-                items={data.bySpecialty}
+                items={data.bySpecialty.map((b) => ({ ...b, label: specialtyLabel(b.key) }))}
                 valueLabel="Vizite"
                 secondaryLabel="Pierdute"
                 onSelect={(s) => apply({ ...filters, specialty: s, physicianId: null })}
               />
             </div>
+            )}
             {reception && (
               <>
                 <BarChartInteractive
-                  title="Recepția AI — conversații"
-                  description="Sesiuni preluate de asistent, pe canal și pe rezultat."
+                  title="Recepția AI — apeluri"
+                  description="Apelurile preluate de Recepția AI la telefon, pe rezultat."
                   data={reception}
                   bucket={bucket}
                   series={[
-                    { key: "sessions", label: "Conversații", color: CHART_COLORS.strong },
+                    { key: "sessions", label: "Apeluri", color: CHART_COLORS.strong },
                     { key: "booked", label: "Programate", color: CHART_COLORS.light },
                     { key: "rescheduled", label: "Reprogramate", color: CHART_COLORS.pale },
                     { key: "cancelled", label: "Anulate", color: CHART_COLORS.faint },
@@ -210,12 +221,16 @@ export function ReportsDashboard({
           </NMTabsContent>
 
           {/* ── Clinic ──────────────────────────────────────────────── */}
-          <NMTabsContent value="clinic" className="grid gap-6 pt-6">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <NMTabsContent value="clinic" className="grid min-w-0 grid-cols-1 gap-6 pt-6">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Kpi label="Consultații efectuate" value={int(sum(scheduling, "completed"))} />
               <Kpi label="Note Scrib AI" value={int(sum(ai, "scribeDrafts"))} hint={`${pct(sum(ai, "scribeDrafts"), sum(scheduling, "completed"))} din consultații`} />
-              <Kpi label="Documente extrase" value={int(sum(ai, "extract"))} hint="analize, scrisori, PDF-uri" />
-              <Kpi label="Întrebări asistent" value={int(sum(ai, "chat"))} hint="text + voce" />
+              {cabinet && (
+                <>
+                  <Kpi label="Întrebări asistent" value={int(sum(ai, "assistant"))} hint="asistentul medicilor, text + voce" />
+                  <Kpi label="Recepția AI" value={int(sum(ai, "reception"))} hint="replici la telefon" />
+                </>
+              )}
             </div>
             <AreaChartInteractive
               title="Consultații vs. note Scrib AI"
@@ -228,81 +243,54 @@ export function ReportsDashboard({
                 { key: "scribe", label: "Note Scrib", color: CHART_COLORS.primary },
               ]}
             />
-            <BarChartInteractive
-              title="Utilizare AI pe activități"
-              description={scopeNote ?? "Fiecare apel AI, pe tip de activitate."}
-              data={ai}
-              bucket={bucket}
-              series={[
-                { key: "scribeDrafts", label: "Scrib", color: CHART_COLORS.primary },
-                { key: "chat", label: "Asistent", color: CHART_COLORS.strong },
-                { key: "extract", label: "Extracție", color: CHART_COLORS.light },
-                { key: "formDraft", label: "Formulare", color: CHART_COLORS.pale },
-                { key: "classify", label: "Triaj", color: CHART_COLORS.faint },
-              ]}
-            />
-            <div className="grid gap-6 lg:grid-cols-2">
-              <AreaChartInteractive
-                title="Voce"
-                description="Minute de audio transcrise (STT)."
-                data={ai}
-                bucket={bucket}
-                series={[{ key: "sttMinutes", label: "Minute STT", color: CHART_COLORS.primary }]}
-              />
-              <AreaChartInteractive
-                title="Tokeni AI"
-                description="Consum total de tokeni (intrare + ieșire)."
-                data={ai}
-                bucket={bucket}
-                valueFormatter={(v) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))}
-                series={[{ key: "tokens", label: "Tokeni", color: CHART_COLORS.strong }]}
-              />
-            </div>
-          </NMTabsContent>
-
-          {/* ── Financiar ───────────────────────────────────────────── */}
-          <NMTabsContent value="financiar" className="grid gap-6 pt-6">
-            {revenue ? (
+            {cabinet ? (
               <>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <Kpi label="Emis" value={ron(sum(revenue, "issuedCents"))} />
-                  <Kpi label="Încasat" value={ron(sum(revenue, "paidCents"))} hint={`${pct(sum(revenue, "paidCents"), sum(revenue, "issuedCents"))} din emis`} />
-                  <Kpi label="De încasat" value={ron(sum(revenue, "issuedCents") - sum(revenue, "paidCents"))} />
-                  <Kpi label="Facturi" value={int(sum(revenue, "invoices"))} hint={sum(revenue, "invoices") > 0 ? `${ron(Math.round(sum(revenue, "issuedCents") / sum(revenue, "invoices")))} / factură` : undefined} />
-                </div>
-                <AreaChartInteractive
-                  title="Venituri"
-                  description="Emis vs. încasat, pe perioadă."
-                  data={revenue}
-                  bucket={bucket}
-                  stacked={false}
-                  valueFormatter={ron}
-                  series={[
-                    { key: "issuedCents", label: "Emis", color: CHART_COLORS.pale },
-                    { key: "paidCents", label: "Încasat", color: CHART_COLORS.primary },
-                  ]}
-                />
                 <BarChartInteractive
-                  title="Facturi"
-                  description="Număr de facturi emise și valoarea lor."
-                  data={revenue}
+                  title="Utilizare AI pe activități"
+                  description={scopeNote ?? "Fiecare apel AI, pe tip de activitate."}
+                  data={ai}
                   bucket={bucket}
                   series={[
-                    { key: "invoices", label: "Facturi", color: CHART_COLORS.primary },
-                    { key: "issuedCents", label: "Valoare", color: CHART_COLORS.light },
+                    { key: "scribeDrafts", label: "Scrib", color: CHART_COLORS.primary },
+                    { key: "assistant", label: "Asistent", color: CHART_COLORS.strong },
+                    { key: "reception", label: "Recepția AI", color: CHART_COLORS.pressed },
+                    { key: "extract", label: "Extracție", color: CHART_COLORS.light },
+                    { key: "formDraft", label: "Formulare", color: CHART_COLORS.pale },
+                    { key: "classify", label: "Triaj", color: CHART_COLORS.faint },
                   ]}
-                  valueFormatter={(v) => (v > 9999 ? ron(v) : int(v))}
                 />
+                <div className="grid gap-6 lg:grid-cols-2">
+                  <AreaChartInteractive
+                    title="Voce"
+                    description="Minute de audio transcrise (STT)."
+                    data={ai}
+                    bucket={bucket}
+                    series={[{ key: "sttMinutes", label: "Minute STT", color: CHART_COLORS.primary }]}
+                  />
+                  <AreaChartInteractive
+                    title="Tokeni AI"
+                    description="Consum total de tokeni (intrare + ieșire)."
+                    data={ai}
+                    bucket={bucket}
+                    valueFormatter={(v) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))}
+                    series={[{ key: "tokens", label: "Tokeni", color: CHART_COLORS.strong }]}
+                  />
+                </div>
               </>
             ) : (
-              <p className="text-sm text-muted-foreground">Rapoartele financiare sunt disponibile administratorilor și medicilor.</p>
+              <p className="max-w-prose text-sm text-muted-foreground">
+                Consumul AI se înregistrează pe cabinet, nu pe medic, așa că îl vede administratorul cabinetului.
+                Aici vedeți notele Scrib AI ale consultațiilor dumneavoastră.
+              </p>
             )}
           </NMTabsContent>
 
           {/* ── Export ──────────────────────────────────────────────── */}
-          <NMTabsContent value="export" className="grid gap-6 pt-6">
-            <p className="text-sm text-muted-foreground">
-              Exporturile acoperă luna curentă. Datele clinice sunt doar ale medicului care exportă.
+          <NMTabsContent value="export" className="grid min-w-0 grid-cols-1 gap-6 pt-6">
+            <p className="max-w-prose text-sm text-muted-foreground">
+              {cabinet
+                ? "Exporturile acoperă luna curentă. Datele clinice sunt doar ale medicului care exportă."
+                : "Exporturile acoperă luna curentă și doar activitatea dumneavoastră."}
             </p>
             <section className="grid gap-3">
               <h3 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">Operațional</h3>
@@ -321,15 +309,6 @@ export function ReportsDashboard({
                 <ExportLink href="/reports/export/prescriptions" label="Rețete (xlsx)" />
               </div>
             </section>
-            {revenue && (
-              <section className="grid gap-3">
-                <h3 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">Financiar</h3>
-                <div className="flex flex-wrap gap-2">
-                  <ExportLink href="/reports/export/revenue" label="Venituri (xlsx)" />
-                  <ExportLink href="/reports/export/collections" label="Încasări (xlsx)" />
-                </div>
-              </section>
-            )}
             {(data.canExportAccessLog || data.canExportConsents) && (
               <section className="grid gap-3">
                 <h3 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">Conformitate & audit</h3>

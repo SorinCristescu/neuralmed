@@ -29,6 +29,12 @@ export const SPECIALTIES = [
 
 export type SpecialtyValue = (typeof SPECIALTIES)[number]["value"];
 
+/** «medicina_familie» → «Medicină de familie»; an unknown value as it is. */
+export function specialtyLabel(value: string): string {
+  if (value === "nespecificat") return "Nespecificat";
+  return SPECIALTIES.find((s) => s.value === value)?.label ?? value;
+}
+
 export const SPECIALTY_VALUES = SPECIALTIES.map((s) => s.value) as [
   SpecialtyValue,
   ...SpecialtyValue[],

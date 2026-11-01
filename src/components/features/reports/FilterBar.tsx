@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 // the dashboard owns the state and refetches.
 
 import { presetRange, type Filters, type Preset } from "./period";
+import { specialtyLabel } from "@/features/onboarding/specialties";
 
 export type { Filters, Preset };
 
@@ -45,7 +46,7 @@ export function FilterBar({
     <div className="flex flex-wrap items-end gap-x-6 gap-y-3 border border-border-muted bg-card p-4">
       <div className="grid gap-1.5">
         <span className="font-mono text-[10px] uppercase tracking-[0.04em] text-faint">Perioadă</span>
-        <div className="flex border border-border">
+        <div className="flex flex-wrap border border-border">
           {presets.map((p, i) => (
             <button
               key={p.v}
@@ -59,7 +60,7 @@ export function FilterBar({
                 )
               }
               className={cn(
-                "cursor-pointer px-3 py-2 font-mono text-xs uppercase tracking-[0.04em] transition-colors",
+                "cursor-pointer whitespace-nowrap px-3 py-2 font-mono text-xs uppercase tracking-[0.04em] transition-colors outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring",
                 i > 0 && "border-l border-border",
                 value.preset === p.v ? "bg-primary text-white" : "text-foreground hover:bg-muted",
               )}
@@ -100,13 +101,13 @@ export function FilterBar({
       )}
 
       {physicians.length > 0 && (
-        <div className="grid gap-1.5">
+        <div className="grid w-full gap-1.5 sm:w-auto">
           <span className="font-mono text-[10px] uppercase tracking-[0.04em] text-faint">Medic</span>
           <NMSelect
             value={value.physicianId ?? ALL}
             onValueChange={(v) => onChange({ ...value, physicianId: v === ALL ? null : v, specialty: null })}
           >
-            <NMSelectTrigger aria-label="Medic" className="h-9 w-52 py-0 text-xs">
+            <NMSelectTrigger aria-label="Medic" className="h-9 w-full py-0 text-xs sm:w-52">
               <NMSelectValue />
             </NMSelectTrigger>
             <NMSelectContent>
@@ -120,19 +121,19 @@ export function FilterBar({
       )}
 
       {specialties.length > 1 && (
-        <div className="grid gap-1.5">
+        <div className="grid w-full gap-1.5 sm:w-auto">
           <span className="font-mono text-[10px] uppercase tracking-[0.04em] text-faint">Specialitate</span>
           <NMSelect
             value={value.specialty ?? ALL}
             onValueChange={(v) => onChange({ ...value, specialty: v === ALL ? null : v, physicianId: null })}
           >
-            <NMSelectTrigger aria-label="Specialitate" className="h-9 w-52 py-0 text-xs">
+            <NMSelectTrigger aria-label="Specialitate" className="h-9 w-full py-0 text-xs sm:w-52">
               <NMSelectValue />
             </NMSelectTrigger>
             <NMSelectContent>
               <NMSelectItem value={ALL}>Toate specialitățile</NMSelectItem>
               {specialties.map((s) => (
-                <NMSelectItem key={s} value={s}>{s}</NMSelectItem>
+                <NMSelectItem key={s} value={s}>{specialtyLabel(s)}</NMSelectItem>
               ))}
             </NMSelectContent>
           </NMSelect>

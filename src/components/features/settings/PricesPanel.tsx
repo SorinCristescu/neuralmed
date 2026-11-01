@@ -21,7 +21,7 @@ import {
   NMSelectValue,
 } from "@/components/nm/select";
 import { NMSwitch } from "@/components/nm/switch";
-import { SPECIALTIES, type SpecialtyValue } from "@/features/onboarding/specialties";
+import { SPECIALTIES, specialtyLabel, type SpecialtyValue } from "@/features/onboarding/specialties";
 import { formatLei, parseLeiToCents } from "@/features/visit-types/pricing";
 import {
   deleteVisitTypeSetting,
@@ -40,8 +40,6 @@ import { cn } from "@/lib/utils";
 // nothing.
 
 const NONE = "none";
-
-const specialtyLabel = (value: string) => SPECIALTIES.find((s) => s.value === value)?.label ?? value;
 
 const CHIP = "inline-block px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em]";
 

@@ -7,7 +7,7 @@ import { getReportsSeries } from "@/features/reports/server/actions";
 export const metadata = { title: "Rapoarte" };
 
 // Reports (TASK-069/070 + interactive dashboard): one filter bar (period,
-// doctor, specialty), four tabs — Operațional, Clinic, Financiar, Export.
+// doctor, specialty), three tabs — Operațional, Clinic, Export.
 // The server action assembles only the role-appropriate series; the client
 // refetches on filter change.
 export default async function ReportsPage() {
@@ -22,10 +22,21 @@ export default async function ReportsPage() {
       <div className="flex w-full max-w-6xl flex-1 flex-col gap-6 overflow-hidden p-8 pb-0">
         <header className="grid shrink-0 gap-1">
           <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">Rapoarte</p>
-          <h1 className="font-sans text-2xl font-bold tracking-tight">Activitatea cabinetului</h1>
-          <p className="text-sm text-muted-foreground">
-            Programări, consultații, utilizare AI și venituri — filtrate pe perioadă, medic și specialitate.
-          </p>
+          {initial.aiUsage === "cabinet" ? (
+            <>
+              <h1 className="font-sans text-2xl font-bold tracking-tight">Activitatea cabinetului</h1>
+              <p className="text-sm text-muted-foreground">
+                Programări, consultații și utilizarea AI — filtrate pe perioadă, medic și specialitate.
+              </p>
+            </>
+          ) : (
+            <>
+              <h1 className="font-sans text-2xl font-bold tracking-tight">Activitatea dumneavoastră</h1>
+              <p className="text-sm text-muted-foreground">
+                Programările și consultațiile dumneavoastră, cu notele Scrib AI — filtrate pe perioadă.
+              </p>
+            </>
+          )}
         </header>
         <ReportsDashboard
           initial={initial}
