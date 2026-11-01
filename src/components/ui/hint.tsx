@@ -92,15 +92,14 @@ export function Hint({
   const show = text != null && text !== "" && enabled && finePointer
 
   return (
-    <Tooltip>
-      {/* Nothing to show: the two events that open a tooltip are cancelled
-          here, and Radix skips its own handler for a cancelled event. The
-          tooltip stays shut, so the trigger never points aria-describedby at
-          a panel that is not there. The tree stays the same either way. */}
+    // Nothing to show: held shut, so the trigger never points aria-describedby
+    // at a panel that is not there, and the event is left alone for any hint
+    // around this one. The tree is the same either way.
+    <Tooltip open={show ? undefined : false}>
       <TooltipTrigger
         asChild
-        onPointerMove={show ? undefined : preventOpen}
-        onFocus={show ? undefined : preventOpen}
+        onPointerMove={show ? claimOrYield : undefined}
+        onFocus={show ? claimOrYield : undefined}
       >
         {trigger}
       </TooltipTrigger>
@@ -113,8 +112,17 @@ export function Hint({
   )
 }
 
-function preventOpen(event: React.SyntheticEvent) {
-  event.preventDefault()
+// Hints can nest: a channel icon inside an appointment card, a badge inside a
+// row. The event that opens one bubbles from the innermost trigger outwards,
+// and every trigger it reaches would open, the outermost last, closing the
+// rest. So the first hint to see an event claims it, and each one around it
+// yields: cancelling the event makes Radix skip its own handler. The innermost
+// hint, the most specific one, is the one that opens.
+const claimed = new WeakSet<Event>()
+
+function claimOrYield(event: React.SyntheticEvent) {
+  if (claimed.has(event.nativeEvent)) event.preventDefault()
+  else claimed.add(event.nativeEvent)
 }
 
 export type { Side as HintSide }

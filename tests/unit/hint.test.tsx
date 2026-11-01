@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import * as React from "react";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { NMButton } from "@/components/nm/button";
@@ -114,6 +114,37 @@ describe("Hint", () => {
     );
     await act(async () => screen.getByRole("button", { name: "Pacient sosit" }).click());
     expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("lets a hinted element inside another hinted one show its own hint", async () => {
+    inShell(
+      <Hint text="Detaliile programării">
+        <div role="button" tabIndex={0}>
+          Ana Pop
+          <Hint text="Programată de pacient, din portal">
+            <span>icon</span>
+          </Hint>
+        </div>
+      </Hint>,
+    );
+    fireEvent.pointerMove(screen.getByText("icon"), { pointerType: "mouse" });
+    expect((await screen.findByRole("tooltip")).textContent).toBe(
+      "Programată de pacient, din portal",
+    );
+  });
+
+  it("does not block the hint around it when it has nothing to say itself", async () => {
+    inShell(
+      <Hint text="Fișa pacientului">
+        <a href="/p">
+          <Hint text={undefined}>
+            <span>badge</span>
+          </Hint>
+        </a>
+      </Hint>,
+    );
+    fireEvent.pointerMove(screen.getByText("badge"), { pointerType: "mouse" });
+    expect((await screen.findByRole("tooltip")).textContent).toBe("Fișa pacientului");
   });
 
   it("exports only the component, so a Server Component never calls into this client module", async () => {
