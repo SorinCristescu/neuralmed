@@ -170,6 +170,11 @@ export function MyCertificateSection() {
                     variant={o.claimedBy === "mine" ? "ghost" : "primary"}
                     disabled={proving !== null}
                     onClick={() => handleProve(o)}
+                    hint={
+                      o.claimedBy === "mine"
+                        ? "Confirmați din nou, cu PIN-ul tokenului, că certificatul e al dumneavoastră"
+                        : "Confirmați cu PIN-ul tokenului că acest certificat e al dumneavoastră"
+                    }
                   >
                     {proving === key
                       ? "Se așteaptă PIN-ul…"

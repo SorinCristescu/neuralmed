@@ -93,6 +93,8 @@ export function DemoPanel() {
                 disabled={pending || p.key === data.active}
                 onClick={() => choose(p.key)}
                 className="w-fit"
+                hint="Aplicația se vede ca pentru acest rol; reveniți oricând de aici"
+                disabledHint={p.key === data.active ? "Vedeți deja aplicația ca acest rol" : "Se schimbă…"}
               >
                 {p.key === data.active ? "Activ acum" : "Vedeți ca acesta"}
               </NMButton>
@@ -169,6 +171,11 @@ export function DemoPanel() {
           onClick={reset}
           onBlur={() => setConfirmReset(false)}
           className={cn("w-fit")}
+          hint={
+            confirmReset
+              ? "Apăsați din nou: tot ce s-a modificat în demo se pierde"
+              : "Cabinetul demo revine la starea inițială; vi se cere confirmarea"
+          }
         >
           {confirmReset ? "Confirmați resetarea" : "Resetează acum"}
         </NMButton>

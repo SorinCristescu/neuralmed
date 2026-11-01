@@ -28,6 +28,7 @@ import {
 import { NotificationPrefsForm } from "@/components/features/notifications/NotificationPrefsForm";
 import { MyCertificateSection } from "@/components/features/user/MyCertificateSection";
 import { ParafaSection } from "@/components/features/user/ParafaSection";
+import { Hint } from "@/components/ui/hint";
 import { getMyAssistantConfig } from "@/features/assistant/server/configActions";
 import { getMyNotificationPrefs } from "@/features/notifications/server/prefsActions";
 import { getBillingSnapshot } from "@/features/billing/server/actions";
@@ -171,15 +172,39 @@ export default function ProfilePage() {
       >
         <div className="sticky top-0 z-10 flex items-center justify-between gap-4 bg-background px-8 pt-6">
           <NMTabsList>
-            <NMTabsTrigger value="date-personale" data-doc="tab-date-personale">Date personale</NMTabsTrigger>
-            <NMTabsTrigger value="preferinte" data-doc="tab-preferinte">Preferințe</NMTabsTrigger>
+            <NMTabsTrigger
+              value="date-personale"
+              data-doc="tab-date-personale"
+              hint="Numele, fotografia, telefonul și, pentru medic, parafa și certificatul"
+            >
+              Date personale
+            </NMTabsTrigger>
+            <NMTabsTrigger value="preferinte" data-doc="tab-preferinte" hint="Tema, limba și sfaturile contextuale">
+              Preferințe
+            </NMTabsTrigger>
             {/* Unconditional: every member has notification prefs, and a tab
                 that appeared a beat late would be worse than one that waits. */}
-            <NMTabsTrigger value="notificari" data-doc="tab-notificari">Notificări</NMTabsTrigger>
+            <NMTabsTrigger
+              value="notificari"
+              data-doc="tab-notificari"
+              hint="Ce vă anunță aplicația, pe ce canal, și sunetul de amintire"
+            >
+              Notificări
+            </NMTabsTrigger>
             {assistant && (
-              <NMTabsTrigger value="asistent" data-doc="tab-asistent">Asistent AI</NMTabsTrigger>
+              <NMTabsTrigger
+                value="asistent"
+                data-doc="tab-asistent"
+                hint="Numele, vocea și felul în care vă răspunde asistentul"
+              >
+                Asistent AI
+              </NMTabsTrigger>
             )}
-            {billing && <NMTabsTrigger value="cont" data-doc="tab-cont">Contul meu</NMTabsTrigger>}
+            {billing && (
+              <NMTabsTrigger value="cont" data-doc="tab-cont" hint="Abonamentul cabinetului și exportul datelor">
+                Contul meu
+              </NMTabsTrigger>
+            )}
           </NMTabsList>
           <SignOutButton />
         </div>
@@ -208,9 +233,11 @@ export default function ProfilePage() {
                     Sunteți titularul cabinetului: contul dumneavoastră se
                     închide odată cu cabinetul. Pentru închiderea cabinetului,
                     scrieți-ne la{" "}
-                    <a href="mailto:office@neuralmed.io" className="underline underline-offset-4">
-                      office@neuralmed.io
-                    </a>
+                    <Hint text="Scrieți-ne un email despre închiderea cabinetului">
+                      <a href="mailto:office@neuralmed.io" className="underline underline-offset-4">
+                        office@neuralmed.io
+                      </a>
+                    </Hint>
                     . Exportați mai întâi datele de care aveți nevoie.
                   </p>
                 )}
@@ -231,6 +258,7 @@ export default function ProfilePage() {
                         variant="danger"
                         size="sm"
                         className="w-fit"
+                        hint="Contul și accesul la toate cabinetele se pierd; vi se cere confirmarea"
                       >
                         Șterge cont
                       </NMButton>
@@ -262,6 +290,8 @@ export default function ProfilePage() {
                             size="sm"
                             disabled={pending || deleteConfirm !== "ȘTERGE"}
                             onClick={handleDelete}
+                            hint="Definitiv; fișele pacienților rămân la cabinet"
+                            disabledHint={pending ? "Se șterge…" : "Scrieți întâi ȘTERGE, cu majuscule"}
                           >
                             Șterge contul definitiv
                           </NMButton>
@@ -337,6 +367,7 @@ export default function ProfilePage() {
                     size="sm"
                     className="w-fit"
                     disabled
+                    disabledHint="Exportul va fi disponibil în curând"
                   >
                     <Download aria-hidden />
                     Descarcă CSV

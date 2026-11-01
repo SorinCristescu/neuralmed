@@ -8,6 +8,7 @@ import {
   type BillingSnapshot,
 } from "@/features/billing/server/actions";
 import { NMButton } from "@/components/nm/button";
+import { Hint } from "@/components/ui/hint";
 import { notify } from "@/lib/toast";
 
 // Billing settings (TASK-064, PRD §10). Shows the current tier, the three
@@ -88,7 +89,13 @@ export function BillingPanel({ snapshot }: { snapshot: BillingSnapshot }) {
           )}
         </p>
         {snapshot.hasSubscription && (
-          <NMButton variant="ghost" size="sm" disabled={busy !== null} onClick={portal}>
+          <NMButton
+            variant="ghost"
+            size="sm"
+            disabled={busy !== null}
+            onClick={portal}
+            hint="Deschide portalul de plăți: card, facturi și anularea abonamentului"
+          >
             Gestionează abonamentul
           </NMButton>
         )}
@@ -97,17 +104,21 @@ export function BillingPanel({ snapshot }: { snapshot: BillingSnapshot }) {
       {annualOffered && (
         <div role="group" aria-label="Perioada de facturare" className="flex w-fit border border-border-muted">
           {(["year", "month"] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={interval === value}
-              onClick={() => setPeriod(value)}
-              className={`min-h-10 cursor-pointer px-4 font-mono text-xs uppercase tracking-[0.04em] ${
-                interval === value ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-surface-deep"
-              }`}
-            >
-              {value === "year" ? "Anual · 2 luni gratuite" : "Lunar"}
-            </button>
+            <Hint
+                key={value}
+                text={value === "year" ? "Prețurile pe an; plătiți 10 luni din 12" : "Prețurile pe lună"}
+              >
+              <button
+                type="button"
+                aria-pressed={interval === value}
+                onClick={() => setPeriod(value)}
+                className={`min-h-10 cursor-pointer px-4 font-mono text-xs uppercase tracking-[0.04em] ${
+                  interval === value ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-surface-deep"
+                }`}
+              >
+                {value === "year" ? "Anual · 2 luni gratuite" : "Lunar"}
+              </button>
+            </Hint>
           ))}
         </div>
       )}
@@ -150,6 +161,16 @@ export function BillingPanel({ snapshot }: { snapshot: BillingSnapshot }) {
                 variant={current ? "ghost" : "primary"}
                 disabled={busy !== null || !snapshot.configured || current || unavailable}
                 onClick={() => checkout(t.tier)}
+                hint="Continuați la plată, pe pagina securizată a procesatorului"
+                disabledHint={
+                  current
+                    ? "Acesta e planul cabinetului acum"
+                    : unavailable
+                      ? "Planul acesta nu are variantă anuală"
+                      : !snapshot.configured
+                        ? "Plățile nu sunt încă active pentru acest cabinet"
+                        : "Se redirecționează…"
+                }
               >
                 {current
                   ? "Plan curent"

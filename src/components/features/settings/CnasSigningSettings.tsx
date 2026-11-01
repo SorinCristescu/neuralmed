@@ -232,7 +232,14 @@ export function CnasSigningSettings() {
           )}
 
           <div>
-            <NMButton type="submit" size="sm" disabled={pending} className="w-fit" data-doc="salveaza-cnas">
+            <NMButton
+              type="submit"
+              size="sm"
+              disabled={pending}
+              className="w-fit"
+              data-doc="salveaza-cnas"
+              hint="Datele contractului se folosesc la raportări și la verificările CNAS"
+            >
               Salvează
             </NMButton>
           </div>

@@ -30,6 +30,7 @@ import {
 } from "@/components/nm/dialog";
 import { NMField, NMInput, NMLabel } from "@/components/nm/input";
 import { NMPhoneInput } from "@/components/nm/phone-input";
+import { Hint } from "@/components/ui/hint";
 import {
   NMSelect,
   NMSelectContent,
@@ -136,18 +137,20 @@ const CLINICAL_ROLE_OPTIONS = [
 function StatusBadge({ status }: { status: "active" | "pending" }) {
   const pending = status === "pending";
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-foreground",
-        pending ? "bg-warning-soft" : "bg-success-soft",
-      )}
-    >
+    <Hint text={pending ? "Invitația e trimisă; persoana încă nu a intrat" : "Are acces la cabinet"}>
       <span
-        aria-hidden
-        className={cn("size-1.5", pending ? "bg-warning" : "bg-success")}
-      />
-      {pending ? "În așteptare" : "Activ"}
-    </span>
+        className={cn(
+          "inline-flex items-center gap-1.5 px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-foreground",
+          pending ? "bg-warning-soft" : "bg-success-soft",
+        )}
+      >
+        <span
+          aria-hidden
+          className={cn("size-1.5", pending ? "bg-warning" : "bg-success")}
+        />
+        {pending ? "În așteptare" : "Activ"}
+      </span>
+    </Hint>
   );
 }
 
@@ -269,6 +272,8 @@ function MemberRow({
                   if (!pendingSpecialty) return;
                   void changeClinicalRole("physician", pendingSpecialty);
                 }}
+                hint="Membrul devine medic, cu specialitatea aleasă"
+                disabledHint={saving ? "Se salvează…" : "Alegeți întâi specialitatea"}
               >
                 Salvează
               </NMButton>
@@ -295,15 +300,17 @@ function MemberRow({
         <td className="py-2.5 text-right">
           {/* The owner is never removable; nor is your own account. */}
           {!isSelf && !isOwner && (
-            <button
-              type="button"
-              aria-label={`Elimină pe ${member.displayName} din organizație`}
-              disabled={saving}
-              onClick={onRemove}
-              className="inline-flex text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-destructive focus-visible:text-destructive disabled:pointer-events-none disabled:opacity-50"
-            >
-              <Trash2 className="size-4" />
-            </button>
+            <Hint text="Membrul pierde accesul la cabinet; vi se cere confirmarea" side="left">
+              <button
+                type="button"
+                aria-label={`Elimină pe ${member.displayName} din organizație`}
+                disabled={saving}
+                onClick={onRemove}
+                className="inline-flex text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-destructive focus-visible:text-destructive disabled:pointer-events-none disabled:opacity-50"
+              >
+                <Trash2 className="size-4" />
+              </button>
+            </Hint>
           )}
         </td>
       )}
@@ -510,6 +517,8 @@ function CabinetProfileForm({
             size="sm"
             disabled={saving || !dirty}
             className="w-fit"
+            hint="Datele cabinetului se actualizează"
+            disabledHint={saving ? "Se salvează…" : "Nu ați schimbat nimic încă"}
           >
             {saving ? "Se salvează…" : "Salvează"}
           </NMButton>
@@ -751,16 +760,36 @@ export default function OrganizationPage() {
       >
         <div className="sticky top-0 z-10 bg-background px-8 pt-6">
           <NMTabsList>
-            <NMTabsTrigger value="date-organizatie" data-doc="tab-date-organizatie">
+            <NMTabsTrigger
+              value="date-organizatie"
+              data-doc="tab-date-organizatie"
+              hint="Numele, sigla, specialitatea și adresa cabinetului"
+            >
               Date organizație
             </NMTabsTrigger>
-            <NMTabsTrigger value="membri" data-doc="tab-membri">Membri</NMTabsTrigger>
+            <NMTabsTrigger value="membri" data-doc="tab-membri" hint="Echipa: roluri, administratori și invitații">
+              Membri
+            </NMTabsTrigger>
             {canManage && (
-              <NMTabsTrigger value="preturi" data-doc="tab-preturi">Prețuri</NMTabsTrigger>
+              <NMTabsTrigger value="preturi" data-doc="tab-preturi" hint="Tipurile de vizită, cu durata și prețul lor">
+                Prețuri
+              </NMTabsTrigger>
             )}
-            <NMTabsTrigger value="receptie" data-doc="tab-receptie">Recepție</NMTabsTrigger>
+            <NMTabsTrigger
+              value="receptie"
+              data-doc="tab-receptie"
+              hint="Recepția AI la telefon, trimiterea formularelor, mutări și tablete"
+            >
+              Recepție
+            </NMTabsTrigger>
             {canManage && (
-              <NMTabsTrigger value="cnas" data-doc="tab-cnas">CNAS și semnătură</NMTabsTrigger>
+              <NMTabsTrigger
+                value="cnas"
+                data-doc="tab-cnas"
+                hint="Contractul CNAS, parafele și semnătura electronică a medicilor"
+              >
+                CNAS și semnătură
+              </NMTabsTrigger>
             )}
           </NMTabsList>
         </div>
@@ -771,28 +800,30 @@ export default function OrganizationPage() {
         >
           <section className="grid max-w-2xl gap-4 border-t border-border-muted pt-6">
             <div className="flex items-center gap-4">
-              <button
-                type="button"
-                onClick={() => canManage && logoInputRef.current?.click()}
-                disabled={!canManage || pending}
-                className="flex size-16 shrink-0 items-center justify-center overflow-hidden border border-border bg-card transition-colors duration-150 ease-out hover:bg-surface-card disabled:cursor-default"
-                aria-label="Schimbă sigla"
-              >
-                {organization.imageUrl ? (
-                  <Image
-                    src={organization.imageUrl}
-                    alt="Sigla organizației"
-                    width={64}
-                    height={64}
-                    unoptimized
-                    className="size-full object-cover"
-                  />
-                ) : (
-                  <span aria-hidden className="text-2xl text-faint">
-                    +
-                  </span>
-                )}
-              </button>
+              <Hint text={canManage ? "Încărcați o imagine nouă pentru sigla cabinetului" : undefined} side="right">
+                <button
+                  type="button"
+                  onClick={() => canManage && logoInputRef.current?.click()}
+                  disabled={!canManage || pending}
+                  className="flex size-16 shrink-0 items-center justify-center overflow-hidden border border-border bg-card transition-colors duration-150 ease-out hover:bg-surface-card disabled:cursor-default"
+                  aria-label="Schimbă sigla"
+                >
+                  {organization.imageUrl ? (
+                    <Image
+                      src={organization.imageUrl}
+                      alt="Sigla organizației"
+                      width={64}
+                      height={64}
+                      unoptimized
+                      className="size-full object-cover"
+                    />
+                  ) : (
+                    <span aria-hidden className="text-2xl text-faint">
+                      +
+                    </span>
+                  )}
+                </button>
+              </Hint>
               <NMLabel>
                 {canManage
                   ? "Click pe sigla pentru a o schimba"
@@ -841,7 +872,7 @@ export default function OrganizationPage() {
                 {canManage && (
                 <NMDialog open={inviteOpen} onOpenChange={setInviteOpen}>
                   <NMDialogTrigger asChild>
-                    <NMButton size="sm">
+                    <NMButton size="sm" hint="Trimiteți o invitație pe email, cu rolul ales" hintSide="left">
                       <Plus aria-hidden />
                       Adaugă membru
                     </NMButton>
@@ -917,6 +948,10 @@ export default function OrganizationPage() {
                             !inviteEmail ||
                             (inviteRole === "physician" && !inviteSpecialty)
                           }
+                          hint="Persoana primește pe email linkul de intrare în cabinet"
+                          disabledHint={
+                            pending ? "Se trimite…" : "Completați emailul și, pentru medic, specialitatea"
+                          }
                         >
                           Trimite invitația
                         </NMButton>
@@ -991,21 +1026,23 @@ export default function OrganizationPage() {
                     </td>
                     {canManage && (
                       <td className="py-2.5 text-right">
-                        <button
-                          type="button"
-                          aria-label={`Anulează invitația pentru ${inv.emailAddress}`}
-                          disabled={pending}
-                          onClick={() =>
-                            setRemoveTarget({
-                              id: inv.id,
-                              name: inv.emailAddress,
-                              kind: "invitation",
-                            })
-                          }
-                          className="inline-flex text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-destructive focus-visible:text-destructive disabled:pointer-events-none disabled:opacity-50"
-                        >
-                          <Trash2 className="size-4" />
-                        </button>
+                        <Hint text="Anulează invitația; linkul trimis nu mai funcționează" side="left">
+                          <button
+                            type="button"
+                            aria-label={`Anulează invitația pentru ${inv.emailAddress}`}
+                            disabled={pending}
+                            onClick={() =>
+                              setRemoveTarget({
+                                id: inv.id,
+                                name: inv.emailAddress,
+                                kind: "invitation",
+                              })
+                            }
+                            className="inline-flex text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-destructive focus-visible:text-destructive disabled:pointer-events-none disabled:opacity-50"
+                          >
+                            <Trash2 className="size-4" />
+                          </button>
+                        </Hint>
                       </td>
                     )}
                   </tr>
@@ -1042,6 +1079,11 @@ export default function OrganizationPage() {
                   size="sm"
                   disabled={pending}
                   onClick={handleConfirmRemove}
+                  hint={
+                    removeTarget?.kind === "member"
+                      ? "Membrul pierde accesul la cabinet; nu se poate anula"
+                      : "Invitația se anulează; nu se poate anula"
+                  }
                 >
                   {removeTarget?.kind === "member"
                     ? "Elimină membrul"

@@ -54,6 +54,16 @@ export function ReceptionSubtabs({
   dispatch: FormDispatchSettings | null;
 }) {
   const sections = receptionSections(isAdmin);
+  // What each section holds: its contextual hint (right of the vertical list).
+  const SECTION_HINTS: Record<keyof typeof RECEPTION_TABS, string> = {
+    stare: "Dacă Recepția AI răspunde acum la telefon",
+    numar: "Numărul de telefon la care răspunde Recepția AI",
+    voce: "Vocea cu care vorbește Recepția AI",
+    "cuvinte-cheie": "Cuvintele de urgență care trimit pacientul la 112 și anunță echipa",
+    formulare: "Cum primesc pacienții formularele înainte de consultație",
+    mutari: "Până când își pot muta pacienții singuri programarea și ce se întâmplă la întârzieri",
+    tablete: "Tabletele din sala de așteptare, pe care pacienții completează formularele",
+  };
   const [section, setSection] = useUrlTab(sections, "stare", "sectiune");
   const reception = useReceptionData();
 
@@ -76,6 +86,8 @@ export function ReceptionSubtabs({
             value={s}
             data-doc={`receptie-${s}`}
             className="shrink-0 px-3 text-left whitespace-nowrap lg:-mb-0 lg:-ml-px lg:border-b-0 lg:border-l-2 lg:py-2.5 lg:data-[state=active]:border-primary"
+            hint={SECTION_HINTS[s]}
+            hintSide="right"
           >
             {RECEPTION_TABS[s]}
           </NMTabsTrigger>
