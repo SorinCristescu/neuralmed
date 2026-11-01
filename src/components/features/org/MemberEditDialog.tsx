@@ -245,9 +245,6 @@ export function MemberEditDialog({
         </div>
 
         <NMDialogFooter>
-          <NMButton variant="ghost" disabled={saving} onClick={() => handleOpenChange(false)}>
-            Renunță
-          </NMButton>
           <NMButton
             variant={suspended && statusChanged ? "danger" : "primary"}
             disabled={saving || !!missing || nothing}
