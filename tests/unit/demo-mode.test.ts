@@ -138,7 +138,6 @@ describe("demo background jobs", () => {
     for (const id of [
       "send-followups",
       "recall-inactive-patients",
-      "generate-invoices",
       "monthly-report",
       "platform-rollup",
       "mark-no-shows",

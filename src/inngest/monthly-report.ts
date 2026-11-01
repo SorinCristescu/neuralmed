@@ -12,8 +12,8 @@ import { inngest } from "./client";
 import { notReceptionTestPractice } from "@/features/reception-lab/testCabinet";
 
 // Monthly practice report (TASK-071, §3.3 "Monthly activity report"). First
-// of the month, per practice: TIER1-ONLY aggregates (appointments, no-show
-// rate, invoices issued/paid) for the PREVIOUS month → admin email via
+// of the month, per practice: TIER1-ONLY aggregates (appointments, no-shows,
+// cancellations) for the PREVIOUS month → admin email via
 // Resend. No PHI — business figures only, exactly what the admin role may
 // see. In-app, the same numbers live on /reports (the email is a nudge, not
 // the record).
@@ -23,9 +23,6 @@ export type MonthlyFigures = {
   appointments: number;
   noShow: number;
   cancelled: number;
-  invoicesIssued: number;
-  issuedCents: number;
-  paidCents: number;
 };
 
 export async function monthlyFigures(
@@ -49,34 +46,18 @@ export async function monthlyFigures(
       and starts_at >= ${fromIso}::timestamptz and starts_at < ${toIso}::timestamptz
   `)) as unknown as { total: number; no_show: number; cancelled: number }[];
 
-  const [inv] = (await db1.execute(sql`
-    select count(*) filter (where status in ('issued','paid'))::int as issued,
-           coalesce(sum(total_cents) filter (where status in ('issued','paid')), 0)::int as issued_cents,
-           coalesce(sum(total_cents) filter (where status = 'paid'), 0)::int as paid_cents
-    from tier1.invoices
-    where practice_id = ${practiceId}
-      and coalesce(issued_at, created_at) >= ${fromIso}::timestamptz
-      and coalesce(issued_at, created_at) < ${toIso}::timestamptz
-  `)) as unknown as { issued: number; issued_cents: number; paid_cents: number }[];
-
   return {
     month: `${monthStart.getFullYear()}-${String(monthStart.getMonth() + 1).padStart(2, "0")}`,
     appointments: appts.total,
     noShow: appts.no_show,
     cancelled: appts.cancelled,
-    invoicesIssued: inv.issued,
-    issuedCents: inv.issued_cents,
-    paidCents: inv.paid_cents,
   };
 }
 
 export function monthlyEmailBody(practiceName: string, f: MonthlyFigures): string {
-  const ron = (c: number) => `${(c / 100).toLocaleString("ro-RO")} RON`;
   return (
     `Raport lunar ${f.month} — ${practiceName}\n\n` +
-    `Programări: ${f.appointments} (neprezentări: ${f.noShow}, anulate: ${f.cancelled})\n` +
-    `Facturi emise: ${f.invoicesIssued} — total ${ron(f.issuedCents)}\n` +
-    `Încasat: ${ron(f.paidCents)}\n\n` +
+    `Programări: ${f.appointments} (neprezentări: ${f.noShow}, anulate: ${f.cancelled})\n\n` +
     `Detalii complete: secțiunea Rapoarte din aplicație.\n` +
     `Mesaj generat automat de NeuralMed.`
   );

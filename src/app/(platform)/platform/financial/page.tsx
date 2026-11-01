@@ -12,9 +12,6 @@ export const dynamic = "force-dynamic";
 function eur(cents: number): string {
   return `${(cents / 100).toLocaleString("ro-RO")} EUR`;
 }
-function ron(cents: number): string {
-  return `${(cents / 100).toLocaleString("ro-RO")} RON`;
-}
 
 export default async function PlatformFinancialPage() {
   const data = await getFinancialOverview();
@@ -54,25 +51,6 @@ export default async function PlatformFinancialPage() {
           </div>
         </section>
 
-        <section className="grid gap-3 border border-border-muted bg-card p-6">
-          <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
-            Facturi emise de cabinete (volum de utilizare, 6 luni)
-          </h2>
-          {data.invoiceVolume.length === 0 ? (
-            <p className="text-sm text-faint">Nicio factură emisă încă.</p>
-          ) : (
-            <ul className="grid gap-1">
-              {data.invoiceVolume.map((v) => (
-                <li key={v.month} className="flex justify-between text-sm">
-                  <span className="font-mono text-xs">{v.month}</span>
-                  <span>
-                    {v.count} facturi · {ron(v.totalCents)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
       </div>
     </main>
   );

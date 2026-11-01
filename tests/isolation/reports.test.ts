@@ -294,8 +294,6 @@ describe("phase-5 reports (TASK-069/070/071)", () => {
 
     const figures = await monthlyFigures(s.practiceId, new Date(prev.getFullYear(), prev.getMonth(), 1));
     expect(figures.appointments).toBe(1);
-    expect(figures.invoicesIssued).toBe(1);
-    expect(figures.paidCents).toBe(15000);
 
     const sent: { to: string; subject: string; text: string }[] = [];
     const result = await runMonthlyReport(new Date(), {

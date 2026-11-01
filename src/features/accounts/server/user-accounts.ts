@@ -62,14 +62,12 @@ export type ListUserAccountsInput = {
 // Platform → Pacienți lists the accounts of real cabinets' patients
 // only. tier1 cannot see which cabinet created a patient (tier2), so an
 // account belongs to a cabinet through what tier1 does hold: an appointment,
-// an invoice or a portal link there. Test fixtures stay in the table.
+// or a portal link there. Test fixtures stay in the table.
 // ${userAccounts} renders "tier1"."user_accounts", so the outer columns
 // cannot be captured by the subqueries' own patient_ref / id.
 const ofRealCabinet = sql`(
   exists (select 1 from tier1.appointments a
           where a.patient_ref = ${userAccounts}."patient_ref" and a.practice_id in ${realPracticeIdsSql})
-  or exists (select 1 from tier1.invoices i
-             where i.patient_ref = ${userAccounts}."patient_ref" and i.practice_id in ${realPracticeIdsSql})
   or exists (select 1 from tier1.user_account_links l
              where l.account_id = ${userAccounts}."id" and l.practice_id in ${realPracticeIdsSql})
 )`;

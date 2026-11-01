@@ -45,7 +45,7 @@ describe("useUrlTab", () => {
   });
 
   it("ignores a tab this viewer does not have", () => {
-    search.value = "tab=facturi";
+    search.value = "tab=cnas";
     const { result } = renderHook(() => useUrlTab(["date-organizatie", "membri"], "date-organizatie"));
     expect(result.current[0]).toBe("date-organizatie");
   });

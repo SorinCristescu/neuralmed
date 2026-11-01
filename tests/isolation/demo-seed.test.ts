@@ -257,7 +257,7 @@ describe("seedDemoCabinet", () => {
     }
   });
 
-  it("keeps the deliberate states: 2 draft_ready visits, pending proposals, draft invoices", async () => {
+  it("keeps the deliberate states: 2 draft_ready visits, pending proposals", async () => {
     for (const c of cabinets) {
       for (const key of ["owner", "doctor"] as const) {
         const drafts = await q<{ n: number; fields: number }>(
@@ -279,10 +279,6 @@ describe("seedDemoCabinet", () => {
         sql`select count(*)::int as n from tier2.patient_proposed_update where status = 'pending'`,
       );
       expect(proposals[0].n).toBe(4);
-      const invoices = (await db1.execute(
-        sql`select count(*)::int as n from tier1.invoices where practice_id = ${c.practiceId} and status = 'draft'`,
-      )) as unknown as { n: number }[];
-      expect(invoices[0].n).toBeGreaterThan(0);
     }
   });
 

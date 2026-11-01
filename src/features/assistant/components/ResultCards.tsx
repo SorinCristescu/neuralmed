@@ -25,9 +25,6 @@ const dateRo = (iso: string) =>
     timeZone: "Europe/Bucharest",
   });
 
-const money = (cents: number, currency: string) =>
-  `${(cents / 100).toLocaleString("ro-RO")} ${currency}`;
-
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="grid gap-2 border border-border-muted bg-surface-card p-3">
@@ -54,17 +51,6 @@ function ScheduleCard({ data }: { data: { items: { appointmentId: string; starts
           </li>
         ))}
       </ul>
-    </Card>
-  );
-}
-
-function BillingCard({ data }: { data: { outstandingCents: number; outstandingCount: number; draftCount: number; currency: string } }) {
-  return (
-    <Card title="Facturi">
-      <p className="text-xs">
-        <span className="font-medium">{money(data.outstandingCents, data.currency)}</span>{" "}
-        neîncasați ({data.outstandingCount} facturi emise) · {data.draftCount} ciorne
-      </p>
     </Card>
   );
 }
@@ -127,8 +113,6 @@ export function ResultCards({ cards }: { cards: AssistantCard[] }) {
         switch (card.tool) {
           case "getSchedule":
             return <ScheduleCard key={i} data={card.data as Parameters<typeof ScheduleCard>[0]["data"]} />;
-          case "getBillingStatus":
-            return <BillingCard key={i} data={card.data as Parameters<typeof BillingCard>[0]["data"]} />;
           case "getPendingReviews": {
             const d = card.data as { items: { visitId: string; patientName: string; formName: string }[] };
             return (

@@ -5,7 +5,6 @@ import { DEMO_FUNCTION_IDS, DEMO_ONLY_FUNCTION_IDS } from "@/inngest/demo-functi
 import { demoReset } from "@/inngest/demo-reset";
 import { draftFormFromUpload } from "@/inngest/draft-form-from-upload";
 import { generateVisitSummary } from "@/inngest/generate-visit-summary";
-import { generateInvoices } from "@/inngest/generate-invoices";
 import { monthlyReport } from "@/inngest/monthly-report";
 import { heartbeat } from "@/inngest/heartbeat";
 import { processVisitRecording } from "@/inngest/process-visit-recording";
@@ -45,7 +44,6 @@ const ALL_FUNCTIONS = [
     platformRollup,
     sendReminders,
     sendInvitations,
-    generateInvoices,
     monthlyReport,
     syncAnmdmr,
     syncRcp,

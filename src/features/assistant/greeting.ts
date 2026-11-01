@@ -40,7 +40,7 @@ export function buildGreeting(input: {
       ? `Bună ziua, dr. ${name}!`
       : "Bună ziua!";
 
-  return `${salutation} Sunt ${input.assistantName}, asistentul dumneavoastră automat. Vă pot ajuta cu programul și intervalele libere, pacienții dumneavoastră — istoric, analize, programări —, facturile și informațiile despre cabinet. Caut, rezum și pregătesc acțiuni pe care le confirmați dumneavoastră.
+  return `${salutation} Sunt ${input.assistantName}, asistentul dumneavoastră automat. Vă pot ajuta cu programul și intervalele libere, pacienții dumneavoastră — istoric, analize, programări — și informațiile despre cabinet. Caut, rezum și pregătesc acțiuni pe care le confirmați dumneavoastră.
 
 Cu ce începem?`;
 }

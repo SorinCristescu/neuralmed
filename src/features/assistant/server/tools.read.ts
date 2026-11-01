@@ -7,7 +7,6 @@ import {
   assistantClinicalContext,
   type ClinicalContext,
 } from "@/features/assistant/server/clinicalContext";
-import { listInvoices } from "@/features/billing/server/invoiceViews";
 import { listPatientLabResultsForContext } from "@/features/lab/server/results";
 import { FOLLOWUP_IN_PORTAL_RO } from "@/features/portal/comesInPortal";
 import { patientNameFilter } from "@/features/patients/server/identity";
@@ -634,29 +633,7 @@ export async function getRecallList(
   };
 }
 
-// --- billing / reviews / activity ------------------------------------------
-
-export async function getBillingStatus(
-  ctx: PracticeContext,
-): Promise<{
-  outstandingCents: number;
-  outstandingCount: number;
-  draftCount: number;
-  currency: string;
-}> {
-  // Own-appointment subset, same scope as the invoicing UI (TASK-067).
-  const rows = await listInvoices(ctx.practiceId, {
-    isAdmin: false,
-    physicianId: ctx.memberId,
-  });
-  const outstanding = rows.filter((r) => r.status === "issued");
-  return {
-    outstandingCents: outstanding.reduce((sum, r) => sum + r.totalCents, 0),
-    outstandingCount: outstanding.length,
-    draftCount: rows.filter((r) => r.status === "draft").length,
-    currency: rows[0]?.currency ?? "RON",
-  };
-}
+// --- reviews / activity ------------------------------------------
 
 export async function getPendingReviews(
   ctx: PracticeContext,
@@ -726,8 +703,6 @@ export async function executeReadTool(
       return getFollowupsDue();
     case "getRecallList":
       return getRecallList(ctx, input as { months?: number });
-    case "getBillingStatus":
-      return getBillingStatus(ctx);
     case "getPendingReviews":
       return getPendingReviews(ctx);
     case "getMyActivityStats":

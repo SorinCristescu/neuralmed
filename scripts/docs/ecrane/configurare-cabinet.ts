@@ -224,19 +224,6 @@ export const CONFIGURARE_CABINET: ShotDef[] = [
     },
   },
   {
-    id: "configurare-cabinet/facturi",
-    persona: "admin",
-    route: "/account",
-    setup: openTab("Facturi"),
-    note: "Organizație › Facturi, cu o ciornă, o factură emisă și una plătită.",
-    targets: {
-      filtre: 'role=button[name="Toate"]',
-      emite: 'role=button[name="Emite"] >> nth=0',
-      pdf: 'role=link[name="PDF"] >> nth=0',
-      tabel: "role=table",
-    },
-  },
-  {
     id: "configurare-cabinet/abonament",
     persona: "admin",
     route: "/profile",
