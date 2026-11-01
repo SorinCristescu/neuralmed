@@ -38,6 +38,7 @@ export function MessageThread<M extends Message = Message>({
   otherName,
   closedNote,
   renderExtra,
+  ownName,
 }: {
   messages: M[];
   /** Which side the reader is on. */
@@ -62,6 +63,8 @@ export function MessageThread<M extends Message = Message>({
   closedNote?: string;
   /** Under a message's text (Suport's screenshots). */
   renderExtra?: (m: M) => React.ReactNode;
+  /** The name under the reader's side, when that side has several people (the NeuralMed team). */
+  ownName?: (m: M) => string;
 }) {
   const router = useRouter();
   const [text, setText] = React.useState("");
@@ -132,7 +135,7 @@ export function MessageThread<M extends Message = Message>({
               </p>
               {renderExtra?.(m)}
               <span className={cn("font-mono text-[10px] text-muted-foreground", own && "text-right")}>
-                {own ? "Dumneavoastră" : (m.authorName ?? otherName ?? (m.author === "patient" ? "Pacientul" : "Recepția"))} ·{" "}
+                {own ? (ownName?.(m) ?? "Dumneavoastră") : (m.authorName ?? otherName ?? (m.author === "patient" ? "Pacientul" : "Recepția"))} ·{" "}
                 <time dateTime={m.createdAt}>{formatAppTime(m.createdAt, "d MMM, HH:mm")}</time>
               </span>
             </li>
