@@ -153,6 +153,7 @@ export function PlatformSupportThread({
       sendHint="Expeditorul vede răspunsul în Suport; merge și ⌘/Ctrl + Enter"
       closedNote={status === "closed" ? "Sesizarea este închisă. Schimbați starea ca să răspundeți." : undefined}
       renderExtra={(m) => <MessageAttachments message={m} urls={attachmentUrls} />}
+      ownName={(m) => m.authorName}
     />
   );
 }
