@@ -9,6 +9,7 @@ import {
   NMTabsTrigger,
 } from "@/components/nm/tabs";
 import { nmButtonVariants } from "@/components/nm/button";
+import { Hint } from "@/components/ui/hint";
 import { specialtyLabel } from "@/features/onboarding/specialties";
 import { getReportsSeries, type ReportsSeries } from "@/features/reports/server/actions";
 import { REPORT_TABS, tabKeys } from "@/lib/nav/tabs";
@@ -59,13 +60,22 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint?: stri
   );
 }
 
-function ExportLink({ href, label }: { href: string; label: string }) {
+function ExportLink({ href, label, hint }: { href: string; label: string; hint: string }) {
   return (
-    <a href={href} className={nmButtonVariants({ variant: "ghost", size: "sm" })}>
-      {label}
-    </a>
+    <Hint text={hint}>
+      <a href={href} className={nmButtonVariants({ variant: "ghost", size: "sm" })}>
+        {label}
+      </a>
+    </Hint>
   );
 }
+
+// What each tab holds: its contextual hint.
+const TAB_HINTS: Record<keyof typeof REPORT_TABS, string> = {
+  operational: "Programări, canale de programare și Recepția AI",
+  clinic: "Consultații, notele scribului și utilizarea AI",
+  export: "Descărcați rapoartele lunii, ca Excel sau CSV",
+};
 
 const sum = <T,>(rows: T[], k: keyof T) => rows.reduce((a, r) => a + Number(r[k] ?? 0), 0);
 const pct = (n: number, d: number) => (d > 0 ? `${Math.round((n / d) * 1000) / 10}%` : "—");
@@ -141,7 +151,9 @@ export function ReportsDashboard({
       >
         <NMTabsList className="shrink-0">
           {TABS.map((t) => (
-            <NMTabsTrigger key={t} value={t}>{TAB_LABELS[t]}</NMTabsTrigger>
+            <NMTabsTrigger key={t} value={t} hint={TAB_HINTS[t]}>
+              {TAB_LABELS[t]}
+            </NMTabsTrigger>
           ))}
         </NMTabsList>
 
@@ -295,26 +307,26 @@ export function ReportsDashboard({
             <section className="grid gap-3">
               <h3 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">Operațional</h3>
               <div className="flex flex-wrap gap-2">
-                <ExportLink href="/reports/export/scheduling" label="Programări (xlsx)" />
-                <ExportLink href="/reports/export/utilization" label="Utilizare (xlsx)" />
-                {data.canExportTeamActivity && <ExportLink href="/reports/export/team-activity" label="Activitate echipă (csv)" />}
+                <ExportLink href="/reports/export/scheduling" label="Programări (xlsx)" hint="Programările lunii: total, neprezentări, anulări și canale" />
+                <ExportLink href="/reports/export/utilization" label="Utilizare (xlsx)" hint="Programări și ore programate, pe fiecare medic" />
+                {data.canExportTeamActivity && <ExportLink href="/reports/export/team-activity" label="Activitate echipă (csv)" hint="Ce a făcut fiecare membru al echipei în aplicație" />}
               </div>
             </section>
             <section className="grid gap-3">
               <h3 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">Clinic</h3>
               <div className="flex flex-wrap gap-2">
-                <ExportLink href="/reports/export/clinical-activity" label="Activitate (xlsx)" />
-                <ExportLink href="/reports/export/extraction-quality" label="Calitate AI (xlsx)" />
-                <ExportLink href="/reports/export/recall" label="Recall (xlsx)" />
-                <ExportLink href="/reports/export/prescriptions" label="Rețete (xlsx)" />
+                <ExportLink href="/reports/export/clinical-activity" label="Activitate (xlsx)" hint="Consultații, note confirmate și timpul de documentare" />
+                <ExportLink href="/reports/export/extraction-quality" label="Calitate AI (xlsx)" hint="Cât au fost corectate schițele scribului" />
+                <ExportLink href="/reports/export/recall" label="Recall (xlsx)" hint="Pacienții fără vizită recentă, de rechemat" />
+                <ExportLink href="/reports/export/prescriptions" label="Rețete (xlsx)" hint="Rețetele emise, cu medicamentele fiecăreia" />
               </div>
             </section>
             {(data.canExportAccessLog || data.canExportConsents) && (
               <section className="grid gap-3">
                 <h3 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">Conformitate & audit</h3>
                 <div className="flex flex-wrap gap-2">
-                  {data.canExportAccessLog && <ExportLink href="/reports/export/access-log" label="Jurnal de acces (csv)" />}
-                  {data.canExportConsents && <ExportLink href="/reports/export/consents" label="Consimțăminte (xlsx)" />}
+                  {data.canExportAccessLog && <ExportLink href="/reports/export/access-log" label="Jurnal de acces (csv)" hint="Cine a accesat date și când; fără identitatea pacienților" />}
+                  {data.canExportConsents && <ExportLink href="/reports/export/consents" label="Consimțăminte (xlsx)" hint="Consimțămintele pacienților, cu datele acordării și revocării" />}
                 </div>
               </section>
             )}
