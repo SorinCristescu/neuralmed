@@ -7,11 +7,11 @@ export const metadata: Metadata = {
   // brand on the homepage.
   title: { absolute: "NeuralMed — mai puțin timp pe documentație, mai mult timp cu pacientul" },
   description:
-    "Scrib AI schițează nota consultației pe formularul cabinetului tău. Asistentul îți răspunde despre pacienți și agendă. Pacienții au aplicația lor pentru programări, formulare și fișă. Tu confirmi, tu decizi.",
+    "Scrib AI scrie nota consultației pe formularul cabinetului tău, în română, iar tu o confirmi câmp cu câmp. Agenda, fișa pacientului și asistentul medicului, într-o singură platformă.",
   openGraph: {
     title: "NeuralMed — mai puțin timp pe documentație, mai mult timp cu pacientul",
     description:
-      "Scrib AI, asistentul medicului, aplicația pacientului și Recepția AI la telefon, într-o singură fișă. Decizia clinică rămâne a medicului.",
+      "Platforma pentru cabinete medicale private: Scrib AI, asistentul medicului, agenda și fișa pacientului. Decizia clinică rămâne a medicului.",
     type: "website",
     locale: "ro_RO",
   },

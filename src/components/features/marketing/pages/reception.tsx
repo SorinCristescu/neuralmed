@@ -48,7 +48,7 @@ export function ReceptionPage() {
         ctas={
           <>
             <ArrowLink href="/contact#demo" className="h-13 px-6">
-              <Bi ro="Programează demo" en="Book a demo" />
+              <Bi ro="Cere acces la demo" en="Get demo access" />
             </ArrowLink>
             <ArrowLink href="/pricing" variant="ghost" className="h-13 px-6">
               <Bi ro="Prețuri" en="Pricing" />
