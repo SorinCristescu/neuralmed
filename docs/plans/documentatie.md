@@ -4,7 +4,7 @@
 - **Step 1 — done.** `/documentatie` (practice shell) and `/platform/documentatie`; role-filtered tree, search, TOC, DS-styled MDX components, annotated `<Ecran>`; sidebar links. Cards to sections the reader cannot open are not drawn.
 - **Steps 2–3 — done (text).** 96 pages in 13 sections, every app screen covered by a page's `routes`. Authoring rules: `docs/documentatie-ghid-autor.md`.
 - **Screenshots — captured (2026-10-21).** 87 shots, light and dark, in `public/docs/img/` (registry `src/lib/docs/shots.generated.ts`). Cabinet shots come from the demo app run locally (demo DB, fictional patients; the persona is picked per shot), platform shots from platform mode on fictional platform data (`scripts/docs/seed-platform.ts`). Extra screen states: `scripts/docs/prepare-cabinet.ts`. Three screens that cannot exist in the demo (external history, the onboarding wizard steps) stay text-only. How to recapture: `docs/documentatie-ghid-autor.md` § Checks; the work log: `docs/plans/documentatie-capturi.md`.
-- **Step 4 tooling — done, not yet live.** `docs:lint` (blocking in ci.yml: frontmatter, icons, shots, targets, quoted labels, internal links, data-doc anchors, route coverage), `docs:login`, `docs:capture`, `docs:check`, `docs:update`, `docs:seed`, `.github/workflows/docs-drift.yml` (skips itself until its secrets exist).
+- **Step 4 tooling — done, not yet live.** `docs:lint` (blocking in ci.yml: frontmatter, icons, shots, targets, quoted labels, internal links, data-doc anchors, route coverage), `docs:login`, `docs:capture`, `docs:check`, `docs:update`, `docs:sync`, `.github/workflows/docs-drift.yml` (skips itself until its secrets exist). Since #181 the run captures the demo cabinet on demo.neuralmed.io; `docs:seed` / `seed-demo.ts`, which wrote to production, are gone.
 - Deviations: no `fumadocs-ui` at all; the folder audience lives in `meta.json`; dialog screenshots are cropped to the dialog (`clipTo`).
 
 ## Context
@@ -207,7 +207,7 @@ Annotations are drawn **by the docs page over the screenshot**, not baked into t
 
 **3. Stable anchors.** Add `data-doc="buton-confirma"`-style attributes to the key elements as each section is written. They don't change behaviour, and text-based locators work as a fallback.
 
-**4. Demo data.** A seed script, `scripts/docs/seed-demo.ts`, makes sure a demo cabinet exists with:
+**4. Demo data.** The capture user's demo cabinet (the demo seed plus `scripts/docs/prepare-cabinet.ts`; originally `scripts/docs/seed-demo.ts`, removed in #181) has:
 - demo doctors, a receptionist and patients (fictional names);
 - appointments in every status;
 - a finished visit with a schiță;
@@ -248,7 +248,7 @@ Triggers:
 
 Steps:
 1. Checkout, Node 24, `npm ci`, and `npx playwright install chromium`.
-2. Reset the **demo cabinet** with `scripts/docs/seed-demo.ts`. It is idempotent, and appointments are recreated relative to the frozen clock. The production DB is shared, so it touches only the demo practice.
+2. Prepare the capture user's **demo cabinet** on the demo database with `scripts/docs/prepare-cabinet.ts` (refuses production). Replaced `seed-demo.ts` in #181.
 3. Sign in the demo users with **Clerk testing tokens** (`@clerk/testing`), so CI doesn't need real passwords or a CAPTCHA.
 4. Run `docs:check` against the deployment URL.
 5. **On drift:** upload the HTML report as an artifact and run `docs:update`. Then open or update a PR, `docs/drift-<branch>`, containing:
@@ -268,7 +268,7 @@ Steps:
 - `docs:lint`
 - `docs:check`
 - `docs:update`
-- `docs:seed`
+- `docs:sync` (replaced `docs:seed` in #181)
 
 ### Step 5 (optional, later)
 - Contextual "?" links from app pages to the matching docs page (e.g. the Emite document dialog → `/documentatie/documente/emite-document`).
@@ -283,7 +283,7 @@ Steps:
   - `src/app/api/docs/search/route.ts`
   - `src/components/features/docs/*`
   - `tests/unit/docs-audience.test.ts`
-  - `scripts/docs/{shots,capture,check,lint,seed-demo}.ts`
+  - `scripts/docs/{shots,capture,check,lint,sync}.ts` (`seed-demo.ts` removed in #181)
   - `.github/workflows/docs-drift.yml`
 - **Modified:**
   - `.github/workflows/ci.yml` (adds the `docs:lint` step)

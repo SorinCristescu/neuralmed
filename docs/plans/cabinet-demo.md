@@ -51,7 +51,7 @@ It is reset to the same clean state, re-dated to today, every night.
 | Fake members without Clerk users | `scripts/seed-mock-data.ts` (`upsertMockMember`, fake `user_mock_*` ids) |
 | Full patient records | `scripts/seed-patient-record.ts`, `patient-record-profiles.ts` (6 cardiology profiles), `patient-record-extras.ts` |
 | Appointments inside availability | `scripts/seed-appointments.ts`, the slot engine `src/features/schedule/server/slots.ts` |
-| Relative-time demo seed | `scripts/docs/seed-demo.ts` (statuses around "now") |
+| Relative-time demo seed | `src/lib/demo/seed.ts` (statuses around "now"; `scripts/docs/seed-demo.ts` was removed in #181) |
 | Effective identity everywhere | `getPracticeContext` (`src/lib/auth/context.ts`); role and isAdmin come from the `members` row; 109 call sites, so one override point |
 | RLS follows the context | `runWithPracticeContext` sets `app.member_id/role/is_admin`, so switching persona switches visibility automatically |
 | Feature gates | `requireTier` reads `practices.subscription_tier`/`billing_status`, so the demo seeds `premium`/`active` |

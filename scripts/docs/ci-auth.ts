@@ -5,7 +5,7 @@ import { clerk, clerkSetup } from "@clerk/testing/playwright";
 
 import { APP_URL, AUTH_DIR, authFile, type Session } from "./engine";
 
-// CI sign-in for docs:check (docs-drift.yml). Two sessions: "demo", a user
+// CI sign-in for docs:sync (docs-drift.yml). Two sessions: "demo", a user
 // with demo staff access (the engine picks the persona per shot), and
 // "platforma". Signed in with a Clerk sign-in token minted from
 // CLERK_SECRET_KEY: no password, no CAPTCHA. Locally, use npm run docs:auth.

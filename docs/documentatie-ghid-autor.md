@@ -151,3 +151,10 @@ Each `id` must be defined in `scripts/docs/ecrane/<section>.ts`:
 - `npm run docs:check` — replays every captured screen, reports UI/UX drift.
 - `npm run docs:update` — recaptures what drifted and lists the pages to
   re-read.
+- `npm run docs:sync` — both in one run against the deployed demo cabinet
+  (`DOCS_APP_URL`, default https://demo.neuralmed.io; sign in first with
+  `DOCS_APP_URL=https://demo.neuralmed.io npm run docs:auth demo`). Checks
+  every shot whose session is signed in, recaptures the drift, runs
+  docs:lint, and writes `docs-drift-report/summary.md`: the changed screens,
+  the pages to re-read, the broken flows. The nightly `docs-drift.yml` runs it
+  and opens a PR with the new screenshots. Exit 1 means screens changed.
