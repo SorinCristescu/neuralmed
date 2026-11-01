@@ -23,6 +23,7 @@ import {
   NMDialogTitle,
 } from "@/components/nm/dialog";
 import { NMLabel } from "@/components/nm/input";
+import { Hint } from "@/components/ui/hint";
 import {
   NMSelect,
   NMSelectContent,
@@ -179,7 +180,11 @@ function GrantDialog({
             </p>
           </fieldset>
           <NMDialogFooter>
-            <NMButton type="submit" disabled={pending}>
+            <NMButton
+              type="submit"
+              disabled={pending}
+              hint="Se înregistrează acordul, cine l-a luat și cum; formularul de consimțământ se închide"
+            >
               {pending ? "Se salvează…" : "Confirm — pacientul a fost de acord"}
             </NMButton>
           </NMDialogFooter>
@@ -234,7 +239,12 @@ function RevokeDialog({
           </NMDialogDescription>
         </NMDialogHeader>
         <NMDialogFooter>
-          <NMButton variant="danger" disabled={pending} onClick={handleRevoke}>
+          <NMButton
+            variant="danger"
+            disabled={pending}
+            onClick={handleRevoke}
+            hint="Se aplică imediat; istoricul acordului rămâne păstrat"
+          >
             {pending ? "Se revocă…" : "Revocă"}
           </NMButton>
         </NMDialogFooter>
@@ -286,26 +296,33 @@ export function ConsentsCard({
                 </span>
               </span>
               <span className="flex shrink-0 items-center gap-2">
-                <span
-                  className={cn(
-                    "inline-block px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em]",
-                    active
-                      ? "bg-success-soft text-foreground"
-                      : "bg-warning-soft text-foreground",
-                  )}
-                >
-                  {active ? "Activ" : "Lipsă"}
-                </span>
+                <Hint text={active ? "Acordul e dat și în vigoare" : "Acordul nu a fost dat încă"}>
+                  <span
+                    className={cn(
+                      "inline-block px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em]",
+                      active
+                        ? "bg-success-soft text-foreground"
+                        : "bg-warning-soft text-foreground",
+                    )}
+                  >
+                    {active ? "Activ" : "Lipsă"}
+                  </span>
+                </Hint>
                 {active ? (
                   <NMButton
                     variant="ghost"
                     size="sm"
                     onClick={() => setRevoking(current)}
+                    hint="Pacientul își retrage acordul; vi se cere confirmarea"
                   >
                     Revocă
                   </NMButton>
                 ) : (
-                  <NMButton size="sm" onClick={() => setGrantKind(kind)}>
+                  <NMButton
+                    size="sm"
+                    onClick={() => setGrantKind(kind)}
+                    hint="Înregistrați acordul dat de pacient la cabinet"
+                  >
                     Colectează
                   </NMButton>
                 )}

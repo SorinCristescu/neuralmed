@@ -30,6 +30,7 @@ import {
 } from "@/components/features/patients/NewPatientFields";
 import { describePatient } from "@/components/features/patients/describePatient";
 import { PatientMatchPrompt } from "@/components/features/patients/PatientMatchPrompt";
+import { Hint } from "@/components/ui/hint";
 import type { PatientCandidate } from "@/features/patients/server/identity";
 import { formatAppTime } from "@/lib/datetime";
 import { notify } from "@/lib/toast";
@@ -99,7 +100,12 @@ function NewPatientDialog() {
   return (
     <NMDialog open={open} onOpenChange={onOpenChange}>
       <NMDialogTrigger asChild>
-        <NMButton className="shrink-0 whitespace-nowrap" data-doc="buton-pacient-nou">
+        <NMButton
+          className="shrink-0 whitespace-nowrap"
+          data-doc="buton-pacient-nou"
+          hint="Înregistrați un pacient; nume, telefon și email ajung pentru fișă"
+          hintSide="left"
+        >
           <Plus aria-hidden /> Pacient nou
         </NMButton>
       </NMDialogTrigger>
@@ -130,12 +136,14 @@ function NewPatientDialog() {
             <div role="alert" className="grid gap-2 border border-warning bg-warning-soft p-3">
               <p className="text-sm font-medium">{found.message}</p>
               <p className="font-mono text-xs text-muted-foreground">{describePatient(found.patient)}</p>
-              <Link
-                href={`/patients/${found.patient.id}`}
-                className={cn(nmButtonVariants({ variant: "ghost", size: "sm" }), "justify-self-start")}
-              >
-                Deschide fișa
-              </Link>
+              <Hint text="Pacientul există deja; deschideți fișa lui în locul uneia noi" side="right">
+                <Link
+                  href={`/patients/${found.patient.id}`}
+                  className={cn(nmButtonVariants({ variant: "ghost", size: "sm" }), "justify-self-start")}
+                >
+                  Deschide fișa
+                </Link>
+              </Hint>
             </div>
           )}
 
@@ -151,7 +159,19 @@ function NewPatientDialog() {
           )}
 
           <NMDialogFooter>
-            <NMButton type="submit" disabled={pending || found !== null} data-doc="salveaza-pacient">
+            <NMButton
+              type="submit"
+              disabled={pending || found !== null}
+              data-doc="salveaza-pacient"
+              hint="Se creează fișa; un pacient deja înregistrat vi se arată în loc să fie dublat"
+              disabledHint={
+                pending
+                  ? "Se salvează…"
+                  : found?.kind === "exists"
+                    ? "Pacientul există deja; deschideți fișa lui"
+                    : "Răspundeți întâi: e aceeași persoană?"
+              }
+            >
               {pending ? "Se salvează…" : "Înregistrează pacientul"}
             </NMButton>
           </NMDialogFooter>
@@ -225,9 +245,11 @@ export function PatientsView({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-sans text-2xl font-bold tracking-tight">Pacienți</h1>
           {showMergeLog && (
-            <Link href="/patients/uniri" className={cn(nmButtonVariants({ variant: "ghost", size: "sm" }))}>
-              Jurnalul unirilor
-            </Link>
+            <Hint text="Ce fișe au fost unite, de cine și când" side="left">
+              <Link href="/patients/uniri" className={cn(nmButtonVariants({ variant: "ghost", size: "sm" }))}>
+                Jurnalul unirilor
+              </Link>
+            </Hint>
           )}
         </div>
 
@@ -252,40 +274,46 @@ export function PatientsView({
             />
           </form>
           {showMine && (
+            <Hint text={mine ? "Arătați din nou toți pacienții cabinetului" : "Doar pacienții dumneavoastră: consultați sau programați la dumneavoastră"} side="bottom">
+              <Link
+                href={patientsHref(q, 1, filter, !mine)}
+                aria-pressed={mine}
+                data-doc="filtru-pacientii-mei"
+                className={cn(
+                  nmButtonVariants({ variant: mine ? "dark" : "ghost" }),
+                  "shrink-0 whitespace-nowrap",
+                )}
+              >
+                <UserCheck aria-hidden /> Pacienții mei
+              </Link>
+            </Hint>
+          )}
+          <Hint text={filter === "duplicates" ? "Arătați din nou toți pacienții" : "Fișele care par să fie aceeași persoană, de verificat și unit"} side="bottom">
             <Link
-              href={patientsHref(q, 1, filter, !mine)}
-              aria-pressed={mine}
-              data-doc="filtru-pacientii-mei"
+              href={patientsHref(q, 1, filter === "duplicates" ? "all" : "duplicates", mine)}
+              aria-pressed={filter === "duplicates"}
+              data-doc="filtru-duplicate"
               className={cn(
-                nmButtonVariants({ variant: mine ? "dark" : "ghost" }),
+                nmButtonVariants({ variant: filter === "duplicates" ? "dark" : "ghost" }),
                 "shrink-0 whitespace-nowrap",
               )}
             >
-              <UserCheck aria-hidden /> Pacienții mei
+              <CopyPlus aria-hidden /> Posibile duplicate
             </Link>
-          )}
-          <Link
-            href={patientsHref(q, 1, filter === "duplicates" ? "all" : "duplicates", mine)}
-            aria-pressed={filter === "duplicates"}
-            data-doc="filtru-duplicate"
-            className={cn(
-              nmButtonVariants({ variant: filter === "duplicates" ? "dark" : "ghost" }),
-              "shrink-0 whitespace-nowrap",
-            )}
-          >
-            <CopyPlus aria-hidden /> Posibile duplicate
-          </Link>
-          <Link
-            href={patientsHref(q, 1, filter === "missing-email" ? "all" : "missing-email", mine)}
-            aria-pressed={filter === "missing-email"}
-            data-doc="filtru-lipseste-emailul"
-            className={cn(
-              nmButtonVariants({ variant: filter === "missing-email" ? "dark" : "ghost" }),
-              "shrink-0 whitespace-nowrap",
-            )}
-          >
-            <MailX aria-hidden /> Lipsește emailul
-          </Link>
+          </Hint>
+          <Hint text={filter === "missing-email" ? "Arătați din nou toți pacienții" : "Pacienții fără email, care nu primesc confirmări și mementouri"} side="bottom">
+            <Link
+              href={patientsHref(q, 1, filter === "missing-email" ? "all" : "missing-email", mine)}
+              aria-pressed={filter === "missing-email"}
+              data-doc="filtru-lipseste-emailul"
+              className={cn(
+                nmButtonVariants({ variant: filter === "missing-email" ? "dark" : "ghost" }),
+                "shrink-0 whitespace-nowrap",
+              )}
+            >
+              <MailX aria-hidden /> Lipsește emailul
+            </Link>
+          </Hint>
           <NewPatientDialog />
         </div>
       </div>
@@ -338,6 +366,7 @@ export function PatientsView({
                       keyboard and open-in-new-tab; the row onClick is only a
                       convenience on top of it. */}
                   <td className="px-3 py-2 text-foreground group-hover:text-white">
+                    <Hint text="Deschide fișa pacientului" side="right">
                     <Link
                       href={`/patients/${p.id}`}
                       onClick={(e) => e.stopPropagation()}
@@ -345,10 +374,13 @@ export function PatientsView({
                     >
                       {p.firstName ?? p.fullName}
                     </Link>
+                    </Hint>
                     {p.possibleDuplicate && (
-                      <span className="ml-2 inline-block bg-warning-soft px-1.5 py-0.5 text-xs font-medium uppercase tracking-[0.04em] text-foreground group-hover:text-foreground">
-                        Posibil duplicat
-                      </span>
+                      <Hint text="Seamănă cu altă fișă; deschideți-o ca să le comparați">
+                        <span className="ml-2 inline-block bg-warning-soft px-1.5 py-0.5 text-xs font-medium uppercase tracking-[0.04em] text-foreground group-hover:text-foreground">
+                          Posibil duplicat
+                        </span>
+                      </Hint>
                     )}
                   </td>
                   <td className="px-3 py-2 text-foreground group-hover:text-white">
@@ -360,12 +392,11 @@ export function PatientsView({
                   <td className="px-3 py-2 text-muted-foreground group-hover:text-white">
                     {p.email ??
                       (p.noEmailReason ? (
-                        <span
-                          title={p.noEmailReason}
-                          className="inline-block bg-warning-soft px-1.5 py-0.5 text-xs font-medium uppercase tracking-[0.04em] text-foreground"
-                        >
-                          Fără email
-                        </span>
+                        <Hint text={`${p.noEmailReason}; pacientul nu primește nimic automat pe email`}>
+                          <span className="inline-block bg-warning-soft px-1.5 py-0.5 text-xs font-medium uppercase tracking-[0.04em] text-foreground">
+                            Fără email
+                          </span>
+                        </Hint>
                       ) : (
                         "—"
                       ))}
@@ -392,6 +423,8 @@ export function PatientsView({
             size="sm"
             disabled={page <= 1}
             onClick={() => router.push(patientsHref(q, page - 1, filter, mine))}
+            hint="Pagina anterioară a listei"
+            disabledHint="Sunteți pe prima pagină"
           >
             <ChevronLeft aria-hidden /> Înapoi
           </NMButton>
@@ -403,6 +436,8 @@ export function PatientsView({
             size="sm"
             disabled={page >= totalPages}
             onClick={() => router.push(patientsHref(q, page + 1, filter, mine))}
+            hint="Pagina următoare a listei"
+            disabledHint="Sunteți pe ultima pagină"
           >
             Înainte <ChevronRight aria-hidden />
           </NMButton>

@@ -3,6 +3,15 @@ import type { PatientIdentity } from "@/features/patients/server/medical-record"
 import type { PatientAppointment } from "@/features/schedule/server/appointments";
 import { formatAppTime } from "@/lib/datetime";
 import { STATUS_LABEL_RO } from "@/components/features/schedule/calendar/types";
+
+// What each status means for the reception: the badge's hint.
+const APPOINTMENT_STATUS_HINT: Record<string, string> = {
+  booked: "Făcută, încă neconfirmată de pacient",
+  confirmed: "Pacientul a confirmat că vine",
+  completed: "Consultația a avut loc",
+  no_show: "Pacientul nu s-a prezentat",
+  cancelled: "Anulată; ora a fost eliberată",
+};
 import { Datum, day, EmptyState, SectionTitle, StatusPill } from "./record-ui";
 
 // The non-clinical side of the Fișa pacientului (spec #1, D19): Datele de
@@ -87,7 +96,9 @@ export function PatientAppointmentsPanel({ appointments }: { appointments: Patie
                 {a.physicianName} · {a.visitTypeName}
               </span>
             </span>
-            <StatusPill>{STATUS_LABEL_RO[a.status] ?? a.status}</StatusPill>
+            <StatusPill hint={APPOINTMENT_STATUS_HINT[a.status]}>
+              {STATUS_LABEL_RO[a.status] ?? a.status}
+            </StatusPill>
           </li>
         ))}
       </ul>

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { HandOverButton } from "@/components/features/kiosk/HandOverButton";
 import { ShowFormsQrButton } from "@/components/features/onboarding/ShowFormsQrButton";
 import { NMButton } from "@/components/nm/button";
+import { Hint } from "@/components/ui/hint";
 import { resendFormsLink } from "@/features/onboarding/server/patient-forms-actions";
 import type { PatientFormItem, PatientFormsAppointment } from "@/features/onboarding/server/patient-forms";
 import { MAX_SEND_ATTEMPTS, SEND_ERROR_TEXT } from "@/features/onboarding/send-attempts";
@@ -117,9 +118,11 @@ export function PatientFormsCard({ patientId, rows }: { patientId: string; rows:
                       className={`font-mono text-[11px] ${failed ? "text-destructive" : "text-muted-foreground"}`}
                     >
                       {failed && (
-                        <span className="mr-2 bg-danger-soft px-1.5 py-0.5 uppercase tracking-[0.04em] text-foreground">
-                          Netrimis
-                        </span>
+                        <Hint text="Emailul cu linkul nu a putut fi trimis; încercați Retrimite">
+                          <span className="mr-2 bg-danger-soft px-1.5 py-0.5 uppercase tracking-[0.04em] text-foreground">
+                            Netrimis
+                          </span>
+                        </Hint>
                       )}
                       {invitationLine(a)}
                     </p>
@@ -131,6 +134,7 @@ export function PatientFormsCard({ patientId, rows }: { patientId: string; rows:
                         variant="ghost"
                         disabled={busy === a.invitation.id}
                         onClick={() => resend(a.invitation!.id)}
+                        hint="Pacientul primește din nou pe email linkul spre formulare"
                       >
                         {busy === a.invitation.id ? "Se trimite…" : "Retrimite linkul"}
                       </NMButton>

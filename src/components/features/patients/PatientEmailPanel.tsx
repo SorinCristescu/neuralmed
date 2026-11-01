@@ -77,7 +77,12 @@ function EmailDialog({ patientId, reason, label }: { patientId: string; reason: 
   return (
     <NMDialog open={open} onOpenChange={setOpen}>
       <NMDialogTrigger asChild>
-        <NMButton type="button" variant="ghost" size="sm">
+        <NMButton
+          type="button"
+          variant="ghost"
+          size="sm"
+          hint="Aici ajung confirmările, mementourile și formularele pacientului"
+        >
           {label}
         </NMButton>
       </NMDialogTrigger>
@@ -131,7 +136,11 @@ function EmailDialog({ patientId, reason, label }: { patientId: string; reason: 
             </NMField>
           )}
           <NMDialogFooter>
-            <NMButton type="submit" disabled={pending}>
+            <NMButton
+              type="submit"
+              disabled={pending}
+              hint="Emailul intră în fișă; de acum pacientul primește mesajele cabinetului"
+            >
               {pending ? "Se salvează…" : "Salvează"}
             </NMButton>
           </NMDialogFooter>

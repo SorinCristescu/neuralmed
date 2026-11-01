@@ -1,5 +1,6 @@
 import type { IssuedDocument } from "@/features/documents/server/issued";
 import { formatAppTime } from "@/lib/datetime";
+import { Hint } from "@/components/ui/hint";
 
 // The patient's issued documents (W7 UI, plan phase B). Server component —
 // rendered on the server and handed to PatientTabs as a ReactNode prop, the
@@ -48,12 +49,22 @@ export function IssuedDocumentsPanel({
               physician asked "is this the document we gave them" needs
               something to compare rather than a reassurance. */}
           {d.sha256 ? (
-            <span
-              className="shrink-0 font-mono text-[11px] uppercase tracking-[0.04em] text-faint"
-              title={`SHA-256: ${d.sha256}`}
+            <Hint
+              text={
+                <span className="grid gap-1">
+                  <span>Amprenta documentului: arată că PDF-ul nu s-a schimbat de la emitere.</span>
+                  <span className="break-all font-mono text-[11px]">SHA-256: {d.sha256}</span>
+                </span>
+              }
+              side="left"
             >
-              {d.sha256.slice(0, 12)}
-            </span>
+              <span className="shrink-0 font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
+                <span aria-hidden>{d.sha256.slice(0, 12)}</span>
+                {/* The full value, for a screen reader and for copying out of
+                    the page; the hint shows it on hover. */}
+                <span className="sr-only">SHA-256: {d.sha256}</span>
+              </span>
+            </Hint>
           ) : null}
         </li>
       ))}

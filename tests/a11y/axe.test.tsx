@@ -269,7 +269,9 @@ describe("axe: W7 issued documents panel", () => {
     // compare against, not a reassurance.
     const { container } = render(<IssuedDocumentsPanel documents={docs} />);
     expect(container.textContent).toContain("aaaaaaaaaaaa");
-    expect(container.querySelector('[title^="SHA-256"]')).not.toBeNull();
+    // The full value: in the text for a screen reader (the hover hint shows
+    // it too, see tests/unit/patient-hints.test.tsx).
+    expect(container.querySelector(".sr-only")?.textContent).toMatch(/^SHA-256: a{64}$/);
   });
 
   it("renders a document with no hash without breaking", async () => {

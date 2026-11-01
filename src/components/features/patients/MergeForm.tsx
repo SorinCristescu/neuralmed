@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 
 import { NMButton, nmButtonVariants } from "@/components/nm/button";
 import { NMField, NMInput } from "@/components/nm/input";
+import { Hint } from "@/components/ui/hint";
 import { mergeIdentity, typedNameMatches, type MergeChoices, type MergeRecord } from "@/features/patients/merge";
 import { mergePatients } from "@/features/patients/server/merge-actions";
 import { notify } from "@/lib/toast";
@@ -48,12 +49,14 @@ export function MergeForm({ keep, absorb }: { keep: Side; absorb: Side }) {
           vizitele, formularele și datele clinice ale fișei <span className="font-medium text-foreground">{absorb.fullName}</span>{" "}
           trec pe ea, iar fișa aceasta dispare.
         </p>
-        <Link
-          href={`/patients/${absorb.id}/unire?cu=${keep.id}`}
-          className={cn(nmButtonVariants({ variant: "ghost", size: "sm" }))}
-        >
-          Inversează fișa principală
-        </Link>
+        <Hint text="Păstrați cealaltă fișă ca principală; aceasta trece pe ea" side="left">
+          <Link
+            href={`/patients/${absorb.id}/unire?cu=${keep.id}`}
+            className={cn(nmButtonVariants({ variant: "ghost", size: "sm" }))}
+          >
+            Inversează fișa principală
+          </Link>
+        </Hint>
       </div>
 
       {outcome.blocked && (
@@ -123,10 +126,24 @@ export function MergeForm({ keep, absorb }: { keep: Side; absorb: Side }) {
           <NMInput id="unire-nume" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
         </NMField>
         <div className="flex flex-wrap justify-end gap-2">
-          <Link href={`/patients/${keep.id}`} className={cn(nmButtonVariants({ variant: "ghost" }))}>
-            Renunță
-          </Link>
-          <NMButton type="submit" variant="danger" disabled={!confirmed || pending || outcome.blocked !== null}>
+          <Hint text="Înapoi la fișă, fără să uniți nimic">
+            <Link href={`/patients/${keep.id}`} className={cn(nmButtonVariants({ variant: "ghost" }))}>
+              Renunță
+            </Link>
+          </Hint>
+          <NMButton
+            type="submit"
+            variant="danger"
+            disabled={!confirmed || pending || outcome.blocked !== null}
+            hint="Cele două fișe devin una; unirea nu se poate anula"
+            disabledHint={
+              outcome.blocked !== null
+                ? "Unirea e blocată; motivul e scris mai sus"
+                : pending
+                  ? "Se unesc…"
+                  : "Tastați întâi numele complet al fișei care rămâne"
+            }
+          >
             {pending ? "Se unesc…" : "Unește fișele"}
           </NMButton>
         </div>
