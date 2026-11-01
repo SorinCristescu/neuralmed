@@ -66,7 +66,9 @@ export function ReceptionSubtabs({
     >
       <NMTabsList
         aria-label="Secțiunile recepției"
-        className="shrink-0 gap-0 overflow-x-auto lg:w-52 lg:flex-col lg:items-stretch lg:overflow-visible lg:border-b-0 lg:border-l"
+        // lg:self-start: the strip (and its grey line) is as tall as its tabs,
+        // and stays put while the right pane scrolls.
+        className="shrink-0 gap-0 overflow-x-auto lg:w-52 lg:flex-col lg:items-stretch lg:self-start lg:overflow-visible lg:border-b-0 lg:border-l"
       >
         {sections.map((s) => (
           <NMTabsTrigger
