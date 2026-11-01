@@ -22,6 +22,11 @@ import { confirmNoteForContext } from "@/features/scribe/server/confirm";
 import { addLineToCurrentMedicationForContext } from "@/features/scribe/server/current-medication";
 import { getMedicationTargetForContext } from "@/features/scribe/server/medication-target";
 import {
+  addVisitPickForContext,
+  listVisitPicksForContext,
+  removeVisitPickForContext,
+} from "@/features/scribe/server/visit-picks";
+import {
   getManualFormForContext,
   manualNoteForContext,
 } from "@/features/scribe/server/manual";
@@ -291,7 +296,8 @@ export async function addMedicineToVisit(input: z.infer<typeof addMedicineSchema
     });
     if (!added.ok) return fail(added.error.code, added.error.message);
   } else {
-    return fail("CONFLICT", "În timpul înregistrării, medicamentele se adaugă din panoul consultației.");
+    const picked = await addVisitPickForContext(ctx, { visitId, line });
+    if (!picked.ok) return fail(picked.error.code, picked.error.message);
   }
 
   let current: { added: boolean } | null = null;
@@ -301,6 +307,42 @@ export async function addMedicineToVisit(input: z.infer<typeof addMedicineSchema
     current = r.ok ? { added: r.added } : null;
   }
   return { ok: true as const, data: { mode: target.mode, current } };
+}
+
+// „Caută medicament” while recording (7.13 b, #179): picks saved on the
+// visit, merged with the extraction when the draft is built.
+const visitPicksSchema = z.object({ visitId: z.uuid() });
+
+export async function listVisitPicks(input: z.infer<typeof visitPicksSchema>) {
+  const parsed = visitPicksSchema.safeParse(input);
+  if (!parsed.success) return fail("VALIDATION", "Date invalide.");
+  const ctx = await requirePhysician();
+  if (!ctx) return FORBIDDEN;
+  return { ok: true as const, data: { picks: await listVisitPicksForContext(ctx, parsed.data.visitId) } };
+}
+
+const addPickSchema = z.object({ visitId: z.uuid(), line: medicationLineInput });
+
+export async function addVisitPick(input: z.infer<typeof addPickSchema>) {
+  const parsed = addPickSchema.safeParse(input);
+  if (!parsed.success) return fail("VALIDATION", "Date invalide.");
+  const ctx = await requirePhysician();
+  if (!ctx) return FORBIDDEN;
+  const result = await addVisitPickForContext(ctx, parsed.data);
+  if (!result.ok) return fail(result.error.code, result.error.message);
+  return { ok: true as const, data: { picks: result.picks } };
+}
+
+const removePickSchema = z.object({ visitId: z.uuid(), pickId: z.uuid() });
+
+export async function removeVisitPick(input: z.infer<typeof removePickSchema>) {
+  const parsed = removePickSchema.safeParse(input);
+  if (!parsed.success) return fail("VALIDATION", "Date invalide.");
+  const ctx = await requirePhysician();
+  if (!ctx) return FORBIDDEN;
+  const result = await removeVisitPickForContext(ctx, parsed.data);
+  if (!result.ok) return fail(result.error.code, result.error.message);
+  return { ok: true as const, data: { picks: result.picks } };
 }
 
 const reviewIcd10Schema = z.object({

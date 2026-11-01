@@ -8,7 +8,7 @@ import { listReferrals } from "@/features/documents/server/actions";
 import { PreVisitPanel } from "@/components/features/scribe/PreVisitPanel";
 import { DiscardManualVisit } from "@/components/features/scribe/DiscardManualVisit";
 import { ProcessingRecovery } from "@/components/features/scribe/ProcessingRecovery";
-import { CaptureView, ManualNote, ReviewView } from "@/components/features/scribe/visit-views";
+import { CaptureView, ManualNote, ReviewView, VisitMedicationPicks } from "@/components/features/scribe/visit-views";
 import { Hint } from "@/components/ui/hint";
 import {
   getDraft,
@@ -16,6 +16,7 @@ import {
   getPreVisitBrief,
   getRecordingState,
   getReview,
+  listVisitPicks,
 } from "@/features/scribe/server/actions";
 
 // Performance budget (TASK-080): capture, review, and manual are mutually
@@ -151,6 +152,8 @@ export async function VisitSurface({
   // manual mode — CaptureView never mounts, so the audited read is wasted.
   let uploadedCount = 0;
   let brief: Awaited<ReturnType<typeof getPreVisitBrief>> | null = null;
+  // Medicines picked while recording (7.13 b): they survive a reload.
+  let picks: Awaited<ReturnType<typeof listVisitPicks>> | null = null;
   if (visit.status === "in_progress" && !manualMode) {
     const rec = await getRecordingState({ visitId: visit.id });
     if (!rec.ok) throw new Error(rec.error.message);
@@ -159,6 +162,7 @@ export async function VisitSurface({
     brief = await getPreVisitBrief({ patientId: visit.patientId }).catch(
       () => null,
     );
+    if (recordingOpen) picks = await listVisitPicks({ visitId: visit.id }).catch(() => null);
   }
 
   // Referral letters live on the CONFIRMED visit (TASK-088).
@@ -262,6 +266,9 @@ export async function VisitSurface({
               uploadedCount={uploadedCount}
               backHref={backHref}
             />
+          )}
+          {recordingOpen && picks?.ok && (
+            <VisitMedicationPicks visitId={visit.id} initialPicks={picks.data.picks} />
           )}
 
           {(visit.status === "ended" || visit.status === "processing") &&
