@@ -98,7 +98,7 @@ const NAV: NavItem[] = [
   {
     href: "/reports",
     label: "Rapoarte",
-    hint: "Activitatea cabinetului: indicatori operaționali, clinici, financiari și export",
+    hint: "Activitatea cabinetului: indicatori operaționali și clinici, plus exporturi",
     icon: BarChart3,
     show: (c) => c.reports,
   },
@@ -107,7 +107,7 @@ const NAV: NavItem[] = [
   {
     href: "/account",
     label: "Organizație",
-    hint: "Datele cabinetului, membrii echipei, recepția, facturile și CNAS",
+    hint: "Datele cabinetului, membrii echipei, prețurile, recepția și CNAS",
     icon: Building2,
     show: (c) => c.organization,
   },
