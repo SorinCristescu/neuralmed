@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { getDashboardTrends } from "@/features/reports/server/actions";
+import { Hint } from "@/components/ui/hint";
 
 export const metadata = { title: "Tablou de bord" };
 
@@ -71,9 +72,11 @@ export default async function DashboardTrendsPage() {
           </h1>
           <p className="text-sm text-muted-foreground">
             Agregate operaționale și financiare — detaliile pe rapoartele din{" "}
-            <Link href="/reports" className="underline underline-offset-4">
-              secțiunea Rapoarte
-            </Link>
+            <Hint text="Rapoartele detaliate, pe perioade, medici și specialități">
+              <Link href="/reports" className="underline underline-offset-4">
+                secțiunea Rapoarte
+              </Link>
+            </Hint>
             .
           </p>
         </header>
