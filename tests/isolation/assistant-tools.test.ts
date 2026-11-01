@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import { runAssistantTurn } from "@/features/assistant/server/agent";
 import {
   findOwnPatient,
-  getBillingStatus,
   getCabinetInfo,
   getFollowupsDue,
   getFreeSlots,
@@ -74,12 +73,12 @@ async function seed() {
   });
 
   // A's world: an appointment today, a patient with a confirmed visit (this
-  // month) + an OLD visit patient (recall), a followup, an issued invoice, a
+  // month) + an OLD visit patient (recall), a followup, a
   // draft_ready visit (pending review).
   const patientA = randomUUID();
   const recallPatient = randomUUID();
   const startsAt = new Date(Date.now() + 2 * 3600_000);
-  const [appt] = await db1
+  await db1
     .insert(appointments)
     .values({
       practiceId: practice.id,
@@ -126,14 +125,6 @@ async function seed() {
     `);
   });
 
-  // Issued invoice on A's appointment.
-  await db1.execute(sql`
-    insert into tier1.invoices (practice_id, appointment_id, patient_ref, seq, number, lines, total_cents, currency, status, issued_at)
-    values (${practice.id}, ${appt.id}, ${patientA}, 1, '2026-000001',
-            '[{"code":"CONS","description":"Consult","qty":1,"unit_cents":10000}]'::jsonb,
-            10000, 'RON', 'issued', now())
-  `);
-
   return { practiceId: practice.id, docA, docB, ctx, patientA };
 }
 
@@ -164,11 +155,6 @@ describe("assistant read tools scoping (TASK-100)", () => {
     const recallA = await getRecallList(a, { months: 6 });
     expect(recallA.items.map((i) => i.patientName)).toEqual(["Ion Vechi AT"]);
     expect((await getRecallList(b, { months: 6 })).items).toHaveLength(0);
-
-    const billA = await getBillingStatus(a);
-    expect(billA.outstandingCount).toBe(1);
-    expect(billA.outstandingCents).toBe(10000);
-    expect((await getBillingStatus(b)).outstandingCount).toBe(0);
 
     expect((await getPendingReviews(a)).items).toHaveLength(1);
     expect((await getPendingReviews(b)).items).toHaveLength(0);

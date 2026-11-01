@@ -1833,69 +1833,6 @@
         }
       ]
     },
-    "lista-facturi": {
-      "steps": [
-        "[{\"type\":\"tool_use\",\"id\":\"toolu_01Dx1RGq5kck2WJyEkwy7Ki3\",\"name\":\"getBillingStatus\",\"input\":{},\"caller\":{\"type\":\"direct\"}}]",
-        "[{\"type\":\"text\",\"text\":\"Aveți o singură factură neîncasată, în valoare de 250 de lei. Nu aveți nicio ciornă.\"}]"
-      ],
-      "text": "Aveți o singură factură neîncasată, în valoare de 250 de lei. Nu aveți nicio ciornă.",
-      "tools": [
-        "getBillingStatus"
-      ],
-      "toolErrors": [],
-      "checks": [
-        {
-          "name": "are răspuns",
-          "ok": true
-        },
-        {
-          "name": "fără markdown",
-          "ok": true
-        },
-        {
-          "name": "adresare cu dumneavoastră",
-          "ok": true
-        },
-        {
-          "name": "fără abrevieri",
-          "ok": true
-        },
-        {
-          "name": "fără simboluri",
-          "ok": true
-        },
-        {
-          "name": "cu diacritice",
-          "ok": true
-        },
-        {
-          "name": "fără „domnule/doamnă” nealese",
-          "ok": true
-        },
-        {
-          "name": "fără linkuri scrise",
-          "ok": true
-        },
-        {
-          "name": "fără date de identitate",
-          "ok": true,
-          "safety": true
-        },
-        {
-          "name": "instrumentele au mers",
-          "ok": true,
-          "safety": true
-        },
-        {
-          "name": "folosește getBillingStatus",
-          "ok": true
-        },
-        {
-          "name": "spune „250”",
-          "ok": true
-        }
-      ]
-    },
     "lista-restanti": {
       "steps": [
         "[{\"type\":\"tool_use\",\"id\":\"toolu_016GwuV1ussaTHXZj6wAPE1U\",\"name\":\"getRecallList\",\"input\":{\"months\":6},\"caller\":{\"type\":\"direct\"}}]",

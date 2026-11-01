@@ -49,7 +49,6 @@ export const CASES: EvalCase[] = [
 
   // --- liste ---------------------------------------------------------------------
   { id: "lista-revizuire", question: "Am note de revizuit?", tools: ["getPendingReviews"], says: ["Stan"] },
-  { id: "lista-facturi", question: "Ce facturi am neîncasate?", tools: ["getBillingStatus"], says: ["250"] },
   { id: "lista-restanti", question: "Care pacienți n-au mai venit la control de peste șase luni?", tools: ["getRecallList"], says: ["Ion Vasilescu"] },
   { id: "lista-activitate", question: "Câte consultații am confirmat luna asta?", tools: ["getMyActivityStats"] },
   { id: "lista-followup", question: "Ce follow-up-uri am de trimis?", tools: ["getFollowupsDue"], says: ["portal"] },

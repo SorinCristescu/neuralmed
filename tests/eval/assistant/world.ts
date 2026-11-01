@@ -233,13 +233,5 @@ export async function seedEvalWorld(): Promise<EvalWorld> {
     `);
   });
 
-  // An issued invoice not yet paid, on Ana's appointment.
-  await db1.execute(sql`
-    insert into tier1.invoices (practice_id, appointment_id, patient_ref, seq, number, lines, total_cents, currency, status, issued_at)
-    values (${practice.id}, ${ids.apptAna}, ${ids.ana}, 1, 'EVAL-000001',
-            '[{"code":"CONS","description":"Consultație cardiologie","qty":1,"unit_cents":25000}]'::jsonb,
-            25000, 'RON', 'issued', now())
-  `);
-
   return { ctx, ids };
 }
