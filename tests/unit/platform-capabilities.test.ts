@@ -14,7 +14,14 @@ describe("platformCaps", () => {
       databases: true,
       workflows: true,
       reception: true,
+      support: true,
     });
+  });
+
+  it("Suport (#225): superAdmin and Vânzări", () => {
+    expect(platformCaps({ isSuperAdmin: false, platformRole: "sales" }).support).toBe(true);
+    expect(platformCaps({ isSuperAdmin: false, platformRole: "marketer" }).support).toBe(false);
+    expect(platformCaps({ isSuperAdmin: false, platformRole: "financial" }).support).toBe(false);
   });
 
   it("the reception lab (Configurare recepție) is superAdmin-only", () => {

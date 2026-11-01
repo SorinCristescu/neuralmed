@@ -9,6 +9,7 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { getPlatformContext } from "@/lib/auth/platform-context";
 import { platformCaps } from "@/lib/auth/platform-capabilities";
+import { platformUnreadCount } from "@/features/support/server/platform";
 
 // Structural guard for the whole (platform) group. Two gates:
 //   1. signed in (else Clerk sign-in), and
@@ -33,6 +34,8 @@ export default async function PlatformLayout({
   }
 
   const caps = platformCaps(ctx);
+  // Suport (#225): sesizări with a cabinet message the team has not read.
+  const supportUnread = caps.support ? await platformUnreadCount() : 0;
   const cookieStore = await cookies();
   const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
 
@@ -46,7 +49,7 @@ export default async function PlatformLayout({
     // tooltip. Keep this list in step with (practice)/layout.tsx.
     <TooltipProvider delayDuration={300}>
       <SidebarProvider defaultOpen={defaultOpen} className="h-svh overflow-hidden">
-        <PlatformSidebar caps={caps} />
+        <PlatformSidebar caps={caps} badges={{ "/platform/support": supportUnread }} />
         <BreadcrumbTabProvider>
           <div className="flex h-svh min-w-0 flex-1 flex-col overflow-hidden">
             <Topbar plane="platform" superAdmin={ctx.isSuperAdmin} />
