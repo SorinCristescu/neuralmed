@@ -33,7 +33,13 @@ export function PublishDialog({
   return (
     <NMDialog open={open} onOpenChange={setOpen}>
       <NMDialogTrigger asChild>
-        <NMButton type="button" size="sm" disabled={pending}>
+        <NMButton
+          type="button"
+          size="sm"
+          disabled={pending}
+          hint="Faceți versiunea curentă permanentă și folosiți-o în cabinet"
+          hintSide="bottom"
+        >
           Publică
         </NMButton>
       </NMDialogTrigger>
@@ -57,6 +63,7 @@ export function PublishDialog({
               const ok = await onConfirm();
               if (ok) setOpen(false);
             }}
+            hint="Versiunea nu se mai poate modifica; schimbările ulterioare fac una nouă"
           >
             {pending ? "Se publică…" : `Publică v${nextVersion}`}
           </NMButton>

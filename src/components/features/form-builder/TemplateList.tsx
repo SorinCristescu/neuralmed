@@ -26,6 +26,7 @@ import {
   NMDialogTrigger,
 } from "@/components/nm/dialog";
 import { NMField, NMInput, NMLabel } from "@/components/nm/input";
+import { Hint } from "@/components/ui/hint";
 import {
   NMSelect,
   NMSelectContent,
@@ -81,19 +82,37 @@ const SOURCE_LABELS: Record<string, string> = {
 function StatusChip({ status, version }: { status: string; version: number }) {
   return (
     <span className="flex shrink-0 items-center gap-1.5">
-      <span
-        className={cn(
-          "inline-block px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em]",
-          status === "active" && "bg-success-soft text-foreground",
-          status === "draft" && "bg-warning-soft text-foreground",
-          status === "archived" && "bg-surface-deep text-muted-foreground",
-        )}
+      <Hint
+        text={
+          status === "active"
+            ? "Publicat și folosit acum în cabinet"
+            : status === "draft"
+              ? "În lucru; nu se folosește până îl publicați"
+              : "Nu se mai folosește; îl puteți restaura"
+        }
       >
-        {status === "active" ? "Activ" : status === "draft" ? "Schiță" : "Arhivat"}
-      </span>
-      <span className="inline-block bg-surface-card px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
-        {version > 0 ? `v${version}` : "nepublicat"}
-      </span>
+        <span
+          className={cn(
+            "inline-block px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em]",
+            status === "active" && "bg-success-soft text-foreground",
+            status === "draft" && "bg-warning-soft text-foreground",
+            status === "archived" && "bg-surface-deep text-muted-foreground",
+          )}
+        >
+          {status === "active" ? "Activ" : status === "draft" ? "Schiță" : "Arhivat"}
+        </span>
+      </Hint>
+      <Hint
+        text={
+          version > 0
+            ? `Versiunea publicată ${version}; ce s-a completat rămâne pe versiunea de atunci`
+            : "Nicio versiune publicată încă"
+        }
+      >
+        <span className="inline-block bg-surface-card px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
+          {version > 0 ? `v${version}` : "nepublicat"}
+        </span>
+      </Hint>
     </span>
   );
 }
@@ -154,7 +173,7 @@ function CreateDialog({
   return (
     <NMDialog open={open} onOpenChange={setOpen}>
       <NMDialogTrigger asChild>
-        <NMButton size="sm">
+        <NMButton size="sm" hint="Porniți de la zero, dintr-un șablon sau dintr-un PDF/Word" hintSide="left">
           <Plus aria-hidden /> Formular nou
         </NMButton>
       </NMDialogTrigger>
@@ -271,6 +290,16 @@ function CreateDialog({
                   (mode === "starter" &&
                     (!starterKey || installedStarterKeys.has(starterKey)))
                 }
+                hint="Formularul se creează ca schiță; îl editați, apoi îl publicați"
+                disabledHint={
+                  pending
+                    ? "Se creează…"
+                    : mode === "blank"
+                      ? "Scrieți întâi numele formularului"
+                      : starterKey && installedStarterKeys.has(starterKey)
+                        ? "Șablonul acesta e deja în cabinet"
+                        : "Alegeți întâi un șablon"
+                }
               >
                 {pending ? "Se creează…" : "Creează formularul"}
               </NMButton>
@@ -291,12 +320,14 @@ function RowMenu({ row }: { row: TemplateListRow }) {
     <>
       <DropdownMenu.Root modal={false}>
         {/* Quiet on purpose: archiving is rare, the row's main action is opening the form. */}
-        <DropdownMenu.Trigger
-          className="flex size-9 shrink-0 cursor-pointer items-center justify-center text-muted-foreground outline-none transition-colors duration-150 ease-out hover:bg-surface-card hover:text-foreground focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring data-[state=open]:bg-surface-card data-[state=open]:text-foreground"
-          aria-label={`Acțiuni pentru ${row.name}`}
-        >
-          <Ellipsis aria-hidden className="size-4" />
-        </DropdownMenu.Trigger>
+        <Hint text="Alte acțiuni: arhivare" side="left">
+          <DropdownMenu.Trigger
+            className="flex size-9 shrink-0 cursor-pointer items-center justify-center text-muted-foreground outline-none transition-colors duration-150 ease-out hover:bg-surface-card hover:text-foreground focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring data-[state=open]:bg-surface-card data-[state=open]:text-foreground"
+            aria-label={`Acțiuni pentru ${row.name}`}
+          >
+            <Ellipsis aria-hidden className="size-4" />
+          </DropdownMenu.Trigger>
+        </Hint>
         <DropdownMenu.Portal>
           <DropdownMenu.Content
             side="bottom"
@@ -363,7 +394,13 @@ function ArchiveDialog({
           )}
         </ul>
         <NMDialogFooter closeDisabled={pending}>
-          <NMButton type="button" variant="danger" disabled={pending} onClick={archive}>
+          <NMButton
+            type="button"
+            variant="danger"
+            disabled={pending}
+            onClick={archive}
+            hint="Nu se mai folosește de acum; ce s-a completat rămâne, îl puteți restaura"
+          >
             {pending ? "Se arhivează…" : "Arhivează"}
           </NMButton>
         </NMDialogFooter>
@@ -413,6 +450,8 @@ function RestoreButton({ row }: { row: TemplateListRow }) {
       disabled={pending}
       onClick={restore}
       aria-label={`Restaurează ${row.name}`}
+      hint="Formularul revine în listă: activ dacă avea o versiune publicată, altfel schiță"
+      hintSide="left"
     >
       {pending ? "Se restaurează…" : "Restaurează"}
     </NMButton>
@@ -430,20 +469,22 @@ function TemplateRows({
     <ul className="grid gap-px border border-border-muted bg-border-muted">
       {rows.map((t) => (
         <li key={t.id} className="flex items-center gap-2 bg-card pr-2">
-          <Link
-            href={`/forms/${t.id}`}
-            className="flex min-w-0 flex-1 items-center justify-between gap-4 p-4 transition-colors duration-150 ease-out hover:bg-surface-card"
-          >
-            <span className="min-w-0">
-              <span className="block truncate font-mono text-sm text-foreground">
-                {t.name}
+          <Hint text="Deschideți formularul în editor" align="start">
+            <Link
+              href={`/forms/${t.id}`}
+              className="flex min-w-0 flex-1 items-center justify-between gap-4 p-4 transition-colors duration-150 ease-out hover:bg-surface-card"
+            >
+              <span className="min-w-0">
+                <span className="block truncate font-mono text-sm text-foreground">
+                  {t.name}
+                </span>
+                <span className="block font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
+                  {SOURCE_LABELS[t.source] ?? t.source}
+                </span>
               </span>
-              <span className="block font-mono text-[11px] uppercase tracking-[0.04em] text-faint">
-                {SOURCE_LABELS[t.source] ?? t.source}
-              </span>
-            </span>
-            <StatusChip status={t.status} version={t.currentVersion} />
-          </Link>
+              <StatusChip status={t.status} version={t.currentVersion} />
+            </Link>
+          </Hint>
           {manageableKinds.has(t.kind) &&
             (t.status === "archived" ? <RestoreButton row={t} /> : <RowMenu row={t} />)}
         </li>
@@ -505,12 +546,14 @@ export function TemplateList({
 
       {archived.length > 0 && (
         <details className="group grid gap-2">
-          <summary
-            className="cursor-pointer font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground hover:text-foreground"
-            data-doc="formulare-arhivate"
-          >
-            Arhivate ({archived.length})
-          </summary>
+          <Hint text="Formularele scoase din uz; le puteți restaura" align="start">
+            <summary
+              className="cursor-pointer font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground hover:text-foreground"
+              data-doc="formulare-arhivate"
+            >
+              Arhivate ({archived.length})
+            </summary>
+          </Hint>
           <div className="mt-2">
             <TemplateRows rows={archived} manageableKinds={manageable} />
           </div>
