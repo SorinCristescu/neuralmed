@@ -14,12 +14,13 @@ import {
   SUPPORT_BUCKET,
   attachVerifiedUploads,
   prepareUploads,
+  purgeClosedAttachments,
   signedAttachmentUrls,
   verifyPendingUploads,
 } from "@/features/support/server/attachments";
 import { createTicket, getThreadFor, type SupportSender } from "@/features/support/server/tickets";
 import { db1 } from "@/lib/db/tier1/client";
-import { members, practices, supportAttachments } from "@/lib/db/tier1/schema";
+import { members, practices, supportAttachments, supportTickets } from "@/lib/db/tier1/schema";
 import { storageAdmin } from "@/lib/storage/client";
 
 // Suport screenshots (#226): uploaded straight to storage under the sender's
@@ -82,5 +83,37 @@ describe("support attachments (#226)", () => {
     expect(await verifyPendingUploads("user_a", [pdfPath])).toMatchObject({ ok: false });
     expect(await verifyPendingUploads("user_a", [`pending/user_a/${randomUUID()}`])).toMatchObject({ ok: false });
     expect(await verifyPendingUploads("user_a", ["../x", "pending/user_a/../../etc"])).toMatchObject({ ok: false });
+  });
+
+  it("deletes the screenshots of sesizări closed more than 90 days ago, and only those (#229)", async () => {
+    const sender = await cabinet();
+    const withImage = async () => {
+      const prepared = await prepareUploads(sender.clerkUserId, [{ mime: "image/png", size: PNG.length }]);
+      if (!prepared.ok) throw new Error("not prepared");
+      await upload(prepared.uploads[0].path, PNG);
+      const verified = await verifyPendingUploads(sender.clerkUserId, [prepared.uploads[0].path]);
+      if (!verified.ok) throw new Error("not verified");
+      const created = await createTicket(sender, { category: "bug", subject: "x", body: "y", pagePath: null }, { userAgent: null, appVersion: null });
+      if (!created.ok) throw new Error("not created");
+      await attachVerifiedUploads(created.id, created.messageId, verified.files);
+      return created.id;
+    };
+    const now = new Date();
+    const old = await withImage();
+    const recent = await withImage();
+    const open = await withImage();
+    await db1.update(supportTickets).set({ status: "closed", closedAt: new Date(now.getTime() - 91 * 86_400_000) }).where(eq(supportTickets.id, old));
+    await db1.update(supportTickets).set({ status: "closed", closedAt: new Date(now.getTime() - 10 * 86_400_000) }).where(eq(supportTickets.id, recent));
+
+    await purgeClosedAttachments(now);
+
+    const [gone] = await db1.select().from(supportAttachments).where(eq(supportAttachments.ticketId, old));
+    expect(gone.purgedAt).not.toBeNull();
+    expect((await storageAdmin.storage.from(SUPPORT_BUCKET).download(gone.storagePath)).error).toBeTruthy();
+    expect((await getThreadFor(sender, old))?.messages[0].attachments[0].path).toBeNull();
+    for (const kept of [recent, open]) {
+      const [row] = await db1.select().from(supportAttachments).where(eq(supportAttachments.ticketId, kept));
+      expect(row.purgedAt, kept).toBeNull();
+    }
   });
 });

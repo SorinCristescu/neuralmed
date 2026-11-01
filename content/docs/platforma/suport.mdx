@@ -1,0 +1,57 @@
+---
+title: Suport
+description: Sesizările cabinetelor și ale demo-ului, răspunsuri, stări și issue-uri în GitHub.
+routes: ["/platform/support", "/platform/support/[id]"]
+---
+
+Răspundeți la sesizările trimise din cabinete și din demo și urmăriți-le până la rezolvare.
+
+## Pentru cine
+
+Super-admin și <Rol>Vânzări</Rol>.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți lista">
+    Apăsați <Meniu>Suport</Meniu>. Numărul de lângă meniu arată câte sesizări au un mesaj necitit de la cabinet.
+  </Pas>
+  <Pas titlu="Găsiți sesizarea">
+    Căutați după număr, subiect, cabinet, expeditor sau e-mail. Filtrați după **Sursă** (**Cabinete reale** sau **Demo**), **Tip** și **Stare**.
+  </Pas>
+  <Pas titlu="Deschideți sesizarea">
+    Apăsați numărul sau subiectul. Deschiderea marchează mesajele cabinetului ca citite.
+  </Pas>
+  <Pas titlu="Răspundeți">
+    Scrieți răspunsul și apăsați <Buton>Trimite</Buton>. Expeditorul îl vede în Suport și îl primește pe e-mail, cu numărul sesizării în subiect. La primul răspuns, o sesizare **Nouă** trece **În lucru**.
+  </Pas>
+  <Pas titlu="Schimbați starea">
+    Din **Stare**, alegeți **Nouă**, **În lucru**, **Rezolvată** sau **Închisă**.
+  </Pas>
+  <Pas titlu="Creați un issue în GitHub">
+    Apăsați <Buton>Creează issue în GitHub</Buton>. Issue-ul primește titlul „[S-0042] subiect”, tipul, sursa, ecranul, versiunea, descrierea și linkul înapoi la sesizare. E-mailul expeditorului nu intră în issue. Butonul devine linkul issue-ului; o sesizare are un singur issue.
+  </Pas>
+</Pasi>
+
+## Ce vedeți
+
+- **Sursă**: **Cabinet**, sau o etichetă **Demo** plină, cu tipul vizitatorului: **Prospect**, **Echipa NeuralMed** sau **Cabinet real în demo**. Rândurile din demo au și o margine colorată în stânga;
+- **Cabinet / Prospect**, **Trimis de** (nume și e-mail), **Tip**, **Subiect**, **Stare**, **Primită** și **Ultima activitate**;
+- pe pagina sesizării: cabinetul (cu link spre Clienți), sau, pentru un prospect, cabinetul declarat, persoana de contact, tipul de demo și până când are acces; apoi ecranul, versiunea aplicației și browserul.
+
+Pe pagina unui client, secțiunea **Suport** arată sesizările acelui cabinet.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Butonul GitHub este inactiv">
+    Legătura cu GitHub nu este configurată pe server (`GITHUB_ISSUES_TOKEN`). Anunțați echipa tehnică.
+  </Intrebare>
+  <Intrebare intrebare="Nu pot răspunde la o sesizare">
+    Sesizarea este **Închisă**. Schimbați starea înainte de a răspunde.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Clienți](/documentatie/platforma/clienti)
