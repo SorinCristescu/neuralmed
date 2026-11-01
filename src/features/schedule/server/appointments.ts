@@ -44,6 +44,9 @@ export type CalendarPhysician = {
   name: string;
   // Drives quick-book eligibility (visit type specialty must match).
   specialty: string | null;
+  // Still drawn on the agenda with their existing appointments, but never
+  // offered for a new booking or as the target of a move (#178).
+  suspended?: boolean;
 };
 
 export type CalendarVisitType = {
@@ -168,6 +171,9 @@ async function alternativesFor(
   }
 }
 
+// A suspended physician (#178) keeps the appointments they have; they get no new ones.
+const SUSPENDED_PHYSICIAN = "Medicul este suspendat și nu primește programări noi. Alegeți alt medic.";
+
 // ── Calendar read ───────────────────────────────────────────────────────────
 
 export async function listCalendarDataForContext(
@@ -199,6 +205,7 @@ export async function listCalendarDataForContext(
       id: members.id,
       name: members.displayName,
       specialty: members.specialty,
+      suspended: sql<boolean>`${members.status} = 'suspended'`,
     })
     .from(members)
     .where(
@@ -357,6 +364,7 @@ export async function listProviders(params: {
       and(
         eq(members.practiceId, params.practiceId),
         eq(members.role, "physician"),
+        eq(members.status, "active"),
         // Case-insensitive: the reception agent passes free text and a
         // casing mismatch must not report "no such doctor".
         ...(params.specialty
@@ -564,7 +572,7 @@ export async function bookAppointmentForContext(
     return failure("GONE", "Tipul de vizită nu există sau nu este activ.");
   }
   const [doc] = await db1
-    .select({ id: members.id })
+    .select({ id: members.id, status: members.status })
     .from(members)
     .where(
       and(
@@ -574,6 +582,7 @@ export async function bookAppointmentForContext(
       ),
     );
   if (!doc) return failure("GONE", "Medicul nu există în acest cabinet.");
+  if (doc.status === "suspended") return failure("CONFLICT", SUSPENDED_PHYSICIAN);
   if (startsAt.getTime() < Date.now() - 60_000) {
     return failure("VALIDATION", "Nu se poate programa în trecut.");
   }
@@ -722,7 +731,7 @@ export async function rescheduleAppointmentForContext(
   const physicianId = params.physicianId ?? appt.physicianId;
   if (physicianId !== appt.physicianId) {
     const [doc] = await db1
-      .select({ id: members.id })
+      .select({ id: members.id, status: members.status })
       .from(members)
       .where(
         and(
@@ -732,6 +741,7 @@ export async function rescheduleAppointmentForContext(
         ),
       );
     if (!doc) return failure("GONE", "Medicul nu există în acest cabinet.");
+    if (doc.status === "suspended") return failure("CONFLICT", SUSPENDED_PHYSICIAN);
   }
 
   // A drag preserves the appointment's own duration (it may have been booked

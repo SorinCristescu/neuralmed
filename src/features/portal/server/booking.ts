@@ -55,7 +55,7 @@ export async function portalBookingOptions(ctx: PatientPortalContext): Promise<B
   const doctors = await db1
     .select({ id: members.id, practiceId: members.practiceId, name: members.displayName, specialty: members.specialty })
     .from(members)
-    .where(and(inArray(members.practiceId, practiceIds), eq(members.role, "physician")))
+    .where(and(inArray(members.practiceId, practiceIds), eq(members.role, "physician"), eq(members.status, "active")))
     .orderBy(members.displayName);
 
   const offer = (practiceId: string): BookingVisitType[] =>

@@ -155,12 +155,18 @@ export const members = tier1.table(
     parafa: varchar("parafa", { length: 32 }),
     // 0086: one of the four demo personas (demo cabinets only).
     demoPersona: varchar("demo_persona", { length: 12 }),
+    // 0140 (#178): a suspended member cannot enter the cabinet nor take new
+    // bookings. admin_until: the admin grant lapses then; NULL = permanent.
+    status: varchar("status", { length: 12 }).notNull().default("active"),
+    suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+    adminUntil: timestamp("admin_until", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
     unique().on(t.practiceId, t.clerkUserId),
     index("members_practice_idx").on(t.practiceId),
     check("members_role_check", sql`${t.role} IN ('physician','assistant','receptionist','none')`),
+    check("members_status_check", sql`${t.status} IN ('active','suspended')`),
   ],
 );
 

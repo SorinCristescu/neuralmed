@@ -75,7 +75,7 @@ export const CONFIGURARE_CABINET: ShotDef[] = [
     note: "Organizație › Membri: proprietar, un medic, un asistent, un recepționer și o invitație În așteptare.",
     targets: {
       adauga: 'role=button[name="Adaugă membru"]',
-      "rol-clinic": 'role=combobox[name="Rol clinic"] >> nth=0',
+      "rol-clinic": 'role=columnheader[name="Rol clinic"]',
       admin: 'role=columnheader[name="Admin"]',
       tabel: "role=table",
     },

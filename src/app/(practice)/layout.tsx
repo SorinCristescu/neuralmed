@@ -23,6 +23,8 @@ import { isSuperAdmin } from "@/lib/auth/platform-capabilities";
 import { DemoIdentityProvider } from "@/components/features/demo/DemoIdentity";
 import { DemoNoAccess, DemoPreparing } from "@/components/features/demo/DemoScreens";
 import { DemoAccessError, DemoPreparingError, demoAccessEnded } from "@/lib/demo/cabinet";
+import { MemberSuspended } from "@/components/features/members/MemberSuspended";
+import { MemberSuspendedError } from "@/features/members/access";
 import { isDemo } from "@/lib/demo/mode";
 import { getDemoIdentity } from "@/lib/demo/identity";
 import { practiceShellKeys } from "@/lib/practice-shell-keys";
@@ -66,6 +68,7 @@ export default async function PracticeLayout({
     ctx = await getPracticeContext();
   } catch (err) {
     if (err instanceof DemoPreparingError) return <DemoPreparing />;
+    if (err instanceof MemberSuspendedError) return <MemberSuspended demo={isDemo()} />;
     if (err instanceof DemoAccessError) {
       // A prospect whose link expired or was revoked: the page that says so
       // and how to ask for a new one.

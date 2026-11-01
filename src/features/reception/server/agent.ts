@@ -1062,7 +1062,8 @@ async function getCabinetInfo(practiceId: string): Promise<unknown> {
       memberAvailability,
       eq(memberAvailability.memberId, members.id),
     )
-    .where(and(eq(members.practiceId, practiceId), eq(members.role, "physician")));
+    // A suspended physician takes no new bookings (#178): the agent never offers them.
+    .where(and(eq(members.practiceId, practiceId), eq(members.role, "physician"), eq(members.status, "active")));
 
   // Collapse the availability rows into one schedule per doctor.
   const byDoctor = new Map<

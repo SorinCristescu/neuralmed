@@ -75,6 +75,8 @@ export async function listSlots(params: {
       from tier1.members m, vt
       where m.practice_id = ${params.practiceId}
         and m.role = 'physician'
+        -- A suspended physician takes no new bookings (#178).
+        and m.status = 'active'
         and m.specialty = vt.specialty
         and (${physicianId}::uuid is null or m.id = ${physicianId}::uuid)
     ),

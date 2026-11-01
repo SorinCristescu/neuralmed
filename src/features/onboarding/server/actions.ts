@@ -9,6 +9,8 @@ import {
   removeTeamMemberForContext,
   setMemberAdminForContext,
   setMemberClinicalRoleForContext,
+  updateMemberForContext,
+  type MemberChangeEffects,
 } from "@/features/onboarding/server/members";
 import { SPECIALTY_VALUES } from "@/features/onboarding/specialties";
 import { isValidRoPhone } from "@/features/platform/demoSchema";
@@ -89,6 +91,8 @@ export async function getOnboarding() {
         clinicalRole: m.role,
         isAdmin: m.isAdmin,
         specialty: m.specialty,
+        status: m.status as "active" | "suspended",
+        adminUntil: m.adminUntil?.toISOString() ?? null,
       })),
       physicianCount: team.filter((m) => m.role === "physician").length,
       self: { memberId: ctx.memberId, isAdmin: ctx.isAdmin, clinicalRole: ctx.clinicalRole },
@@ -316,6 +320,85 @@ export async function setMemberAdmin(params: z.infer<typeof setAdminSchema>) {
   }
 
   return { ok: true as const };
+}
+
+// onboarding.updateTeamMember — Organizație › Membri › „Modifică” (#178):
+// clinical role, admin grant (permanent or until a date) and access
+// (Activ/Suspendat), saved together. Only the fields the dialog changed are
+// sent. The DB is the source of truth; Clerk then mirrors the admin role and,
+// on suspension, loses the member's sessions (both best-effort, never in the
+// demo, which shares the real Clerk instance).
+const updateMemberSchema = z.object({
+  memberId: z.uuid(),
+  clinicalRole: z
+    .object({
+      role: z.enum(["physician", "assistant", "receptionist", "none"]),
+      specialty: z.enum(SPECIALTY_VALUES).optional(),
+    })
+    .optional(),
+  admin: z.object({ isAdmin: z.boolean(), until: z.iso.datetime({ offset: true }).nullable() }).optional(),
+  status: z.enum(["active", "suspended"]).optional(),
+});
+
+export async function updateTeamMember(params: z.infer<typeof updateMemberSchema>) {
+  const parsed = updateMemberSchema.safeParse(params);
+  if (!parsed.success) return fail("VALIDATION", parsed.error.issues[0]?.message ?? "Date invalide.");
+  const ctx = await getPracticeContext();
+  if (!canManage(ctx)) return fail("FORBIDDEN", "Doar administratorul modifică membrii.");
+
+  const { memberId, clinicalRole, admin, status } = parsed.data;
+  const demo = isDemo();
+  const { orgId } = demo ? { orgId: null } : await auth();
+  // The titular (#171): the Clerk org:owner; the „owner” persona in the demo.
+  let ownerClerkUserId: string | null = null;
+  if (!demo && orgId) {
+    const clerk = await clerkClient();
+    const list = await clerk.organizations.getOrganizationMembershipList({ organizationId: orgId, limit: 100 });
+    ownerClerkUserId = list.data.find((m) => m.role === "org:owner")?.publicUserData?.userId ?? null;
+  }
+
+  const result = await updateMemberForContext(
+    ctx,
+    {
+      memberId,
+      change: {
+        ...(clinicalRole ? { clinicalRole } : {}),
+        ...(admin ? { admin: { isAdmin: admin.isAdmin, until: admin.until ? new Date(admin.until) : null } } : {}),
+        ...(status ? { status } : {}),
+      },
+    },
+    {
+      isOwner: (m) => (demo ? m.demoPersona === "owner" : !!ownerClerkUserId && m.clerkUserId === ownerClerkUserId),
+    },
+  );
+  if (!result.ok) return fail(result.error.code as OnboardingErrorCode, result.error.message);
+  if (!demo && orgId) await mirrorInClerk(orgId, result.effects);
+  return { ok: true as const };
+}
+
+async function mirrorInClerk(orgId: string, effects: MemberChangeEffects) {
+  const clerk = await clerkClient();
+  if (effects.clerkRole) {
+    try {
+      await clerk.organizations.updateOrganizationMembership({
+        organizationId: orgId,
+        userId: effects.clerkUserId,
+        role: effects.clerkRole,
+      });
+    } catch (err) {
+      console.error("[members] Clerk role mirror failed:", err instanceof Error ? err.message : err);
+    }
+  }
+  if (effects.revokeSessions) {
+    // Signs the person out of every cabinet; the others let them back in,
+    // this one refuses them until reactivation (getPracticeContext).
+    try {
+      const sessions = await clerk.sessions.getSessionList({ userId: effects.clerkUserId, status: "active" });
+      await Promise.all(sessions.data.map((sess) => clerk.sessions.revokeSession(sess.id)));
+    } catch (err) {
+      console.error("[members] Clerk session revocation failed:", err instanceof Error ? err.message : err);
+    }
+  }
 }
 
 // onboarding.removeTeamMember — admin-only; deletes the Clerk membership

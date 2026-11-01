@@ -5,6 +5,7 @@ import {
   upsertMember,
   upsertPractice,
 } from "@/features/onboarding/server/sync";
+import { memberAccess } from "@/features/members/access";
 import type { ClinicalRole } from "@/lib/auth/capabilities";
 import { getDemoPracticeContext } from "@/lib/demo/cabinet";
 import { isDemo } from "@/lib/demo/mode";
@@ -103,10 +104,11 @@ export async function getPracticeContext(): Promise<PracticeContext> {
     throw new Error("Member sync failed (Clerk membership lookup)");
   }
 
+  const { isAdmin } = memberAccess(member);
   return {
     practiceId: practice.id,
     memberId: member.id,
-    isAdmin: member.isAdmin,
+    isAdmin,
     clinicalRole: member.role as ClinicalRole, // DB column `role` holds the clinical function
     clerkUserId: userId,
   };

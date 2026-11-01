@@ -25,6 +25,7 @@ import { runWorkflow } from "@/inngest/run-workflow";
 import { workflowScheduler } from "@/inngest/workflow-scheduler";
 import { workflowDispatch } from "@/inngest/workflow-dispatch";
 import { demoAccessExpiry } from "@/inngest/demo-access-expiry";
+import { expireTemporaryAdminsJob } from "@/inngest/expire-temporary-admins";
 import { ensurePatientAccountFn } from "@/inngest/ensure-patient-account";
 import { announceRecordNewsFn } from "@/inngest/announce-record-news";
 import { classifyFollowupResponseFn } from "@/inngest/classify-followup-response";
@@ -58,6 +59,7 @@ const ALL_FUNCTIONS = [
     workflowScheduler,
     workflowDispatch,
     demoAccessExpiry,
+    expireTemporaryAdminsJob,
     ensurePatientAccountFn,
     announceRecordNewsFn,
     sendFollowups,
