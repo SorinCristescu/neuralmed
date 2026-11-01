@@ -25,12 +25,12 @@ export function ReportingPage() {
         chip={{ number: "01", ro: "Rapoarte", en: "Reports" }}
         title={{ ro: "Cum merge cabinetul, dintr-o privire.", en: "How the practice is doing, at a glance." }}
         lead={{
-          ro: "Rapoartele se fac din ce se întâmplă deja în NeuralMed, fără nimic de completat în plus. Filtrezi pe perioadă, medic și specialitate și exporți în Excel.",
+          ro: "Rapoartele se construiesc din ce se întâmplă deja în NeuralMed, fără nimic de completat în plus. Filtrați după perioadă, medic și specialitate și exportați în Excel.",
           en: "Reports are built from what already happens in NeuralMed, with nothing extra to fill in. Filter by period, physician and specialty, and export to Excel.",
         }}
         ctas={
           <ArrowLink href="/contact#demo" className="h-13 px-6">
-            <Bi ro="Programează demo" en="Book a demo" />
+            <Bi ro="Solicitați acces la demo" en="Get demo access" />
           </ArrowLink>
         }
         aside={
@@ -38,24 +38,24 @@ export function ReportingPage() {
             shot="rapoarte/activitate"
             priority
             alt="Rapoarte › Operațional: vizite, anulări, neprezentări și programările pe canale, pe o lună."
-            caption={{ ro: "Raportul operațional pe o lună, pe medic.", en: "The operational report for one month, per physician." }}
+            caption={{ ro: "Raportul operațional al unei luni, pentru fiecare medic.", en: "The operational report for one month, per physician." }}
           />
         }
       />
 
       <Section
         id="reports"
-        chip={{ number: "02", ro: "Ce vezi", en: "What you see" }}
+        chip={{ number: "02", ro: "Ce vedeți", en: "What you see" }}
         title={{ ro: "Patru rapoarte, aceleași filtre.", en: "Four reports, the same filters." }}
         lead={{
-          ro: "Fiecare medic își vede activitatea lui. Administratorul vede tot cabinetul.",
+          ro: "Fiecare medic își vede propria activitate. Administratorul vede tot cabinetul.",
           en: "Each physician sees their own activity. The admin sees the whole practice.",
         }}
       >
         <FeatureGrid
           columns={4}
           items={[
-            { icon: <BarChart3 />, title: { ro: "Operațional", en: "Operational" }, body: { ro: "Vizite, anulări, neprezentări. Programările pe canale (Recepția AI, aplicația pacientului, venit direct, recepție), pe medic și pe specialitate.", en: "Visits, cancellations, no-shows. Bookings by channel (AI reception, patient app, walk-in, front desk), per physician and specialty." } },
+            { icon: <BarChart3 />, title: { ro: "Operațional", en: "Operational" }, body: { ro: "Vizite, anulări, neprezentări. Programările pe canale (Recepția AI, aplicația pacientului, venit direct, recepție), pentru fiecare medic și specialitate.", en: "Visits, cancellations, no-shows. Bookings by channel (AI reception, patient app, walk-in, front desk), per physician and specialty." } },
             { icon: <PhoneCall />, title: { ro: "Recepția AI", en: "AI reception" }, body: { ro: "Pe Premium: apeluri, programări, mutări, anulări și câte au ajuns la un om.", en: "On Premium: calls, bookings, moves, cancellations and how many reached a person." } },
             { icon: <Stethoscope />, title: { ro: "Clinic", en: "Clinical" }, body: { ro: "Consultații, note Scrib AI, documente extrase, întrebări puse asistentului.", en: "Visits, Scrib AI notes, extracted documents, questions put to the assistant." } },
             { icon: <ShieldCheck />, title: { ro: "Conformitate", en: "Compliance" }, body: { ro: "Jurnalul de acces (cine a deschis ce fișă și când) și consimțămintele, de exportat oricând.", en: "The access log (who opened which record, and when) and consents, exportable any time." } },
@@ -66,9 +66,9 @@ export function ReportingPage() {
       <Section
         id="trends"
         chip={{ number: "03", ro: "Tendințe și exporturi", en: "Trends and exports" }}
-        title={{ ro: "Ultimele șase luni. Și raportul lunii, pe email.", en: "The last six months. And the monthly report, by e-mail." }}
+        title={{ ro: "Ultimele șase luni. Și raportul lunii, pe e-mail.", en: "The last six months. And the monthly report, by e-mail." }}
         lead={{
-          ro: "Pe 1 ale lunii, administratorul primește pe email rezumatul lunii trecute. Orice raport se exportă în Excel sau CSV.",
+          ro: "Pe 1 ale fiecărei luni, administratorul primește pe e-mail rezumatul lunii trecute. Orice raport se exportă în Excel sau CSV.",
           en: "On the 1st of every month, the admin gets last month's summary by e-mail. Any report exports to Excel or CSV.",
         }}
         className="bg-(--lp-panel)"
@@ -88,8 +88,8 @@ export function ReportingPage() {
           <FeatureGrid
             columns={2}
             items={[
-              { icon: <ClipboardCheck />, title: { ro: "Asiguratul", en: "Insured status" }, body: { ro: "Verifici statutul de asigurat al pacientului direct din fișă.", en: "Check the patient's insured status right from the record." } },
-              { icon: <ClipboardCheck />, title: { ro: "Biletele primite", en: "Incoming referrals" }, body: { ro: "Cauți biletul de trimitere cu care vine pacientul.", en: "Look up the referral the patient comes with." } },
+              { icon: <ClipboardCheck />, title: { ro: "Asiguratul", en: "Insured status" }, body: { ro: "Verificați statutul de asigurat al pacientului direct din fișă.", en: "Check the patient's insured status right from the record." } },
+              { icon: <ClipboardCheck />, title: { ro: "Biletele primite", en: "Incoming referrals" }, body: { ro: "Căutați biletul de trimitere cu care vine pacientul.", en: "Look up the referral the patient comes with." } },
             ]}
           />
           <div data-rv className="grid gap-3">
@@ -110,8 +110,8 @@ export function ReportingPage() {
       </Section>
 
       <CTABand
-        title={{ ro: "Vezi rapoartele pe un cabinet demo.", en: "See the reports on a demo practice." }}
-        lead={{ ro: "Primești acces la un cabinet demo, cu pacienți și programări fictive, și explorezi rapoartele singur.", en: "Get access to a demo practice with sample patients and appointments, and explore the reports yourself." }}
+        title={{ ro: "Vedeți rapoartele pe un cabinet demo.", en: "See the reports on a demo practice." }}
+        lead={{ ro: "Primiți acces la un cabinet demo, cu pacienți și programări fictive, și explorați singur rapoartele.", en: "Get access to a demo practice with sample patients and appointments, and explore the reports yourself." }}
       />
     </MotionRoot>
   );

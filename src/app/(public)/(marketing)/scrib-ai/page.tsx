@@ -5,7 +5,7 @@ import { ScribPage } from "@/components/features/marketing/pages/scrib";
 export const metadata: Metadata = {
   title: "Scrib AI",
   description:
-    "Înregistrezi consultația cu acordul pacientului. După vizită primești schița notei pe formularul cabinetului, cu sursa fiecărui câmp din transcriere. O confirmi câmp cu câmp.",
+    "Înregistrați consultația cu acordul pacientului. După vizită primiți schița notei pe formularul cabinetului, cu sursa fiecărui câmp din transcriere. O confirmați câmp cu câmp.",
   openGraph: { title: "Scrib AI — NeuralMed", type: "website", locale: "ro_RO" },
 };
 

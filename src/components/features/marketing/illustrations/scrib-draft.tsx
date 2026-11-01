@@ -216,7 +216,7 @@ function Scene({ layout, className }: { layout: Layout; className: string }) {
         <rect x={d.x} y={d.y} width={d.w} height={d.h} fill="var(--lp-surface)" stroke="var(--lp-ink)" strokeWidth={1.5} />
         <rect x={d.x} y={d.y} width={d.w} height={30} fill="var(--lp-ink)" />
         <text data-head x={d.x + 14} y={d.y + 19} style={MONO} fill="var(--lp-bg)" opacity={0}>
-          <BiT ro="SCHIȚA NOTEI · FORMULARUL TĂU" en="DRAFT NOTE · YOUR FORM" />
+          <BiT ro="SCHIȚA NOTEI · FORMULARUL DVS." en="DRAFT NOTE · YOUR FORM" />
         </text>
         <g data-done>
           <text x={d.x + 14} y={d.y + 19} style={MONO} fill="var(--lp-bg)">
@@ -257,7 +257,7 @@ function Scene({ layout, className }: { layout: Layout; className: string }) {
           );
         })}
         <text x={d.x + 14} y={d.y + d.h - 16} style={SMALL} fill="var(--lp-muted)">
-          <BiT ro="CONFIRMI CÂMP CU CÂMP" en="YOU CONFIRM FIELD BY FIELD" />
+          <BiT ro="CONFIRMAȚI CÂMP CU CÂMP" en="YOU CONFIRM FIELD BY FIELD" />
         </text>
       </g>
     </svg>

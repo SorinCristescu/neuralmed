@@ -87,7 +87,7 @@ export function HeroSection({ onToggleSound }: { onToggleSound: () => void }) {
         <Bi
           ro={
             <>
-              Bună — eu sunt{" "}
+              Bună ziua, sunt{" "}
               <span className="name-cycle inline-block min-w-[3ch] text-left text-(--lp-primary)">
                 Ava
               </span>
@@ -107,14 +107,14 @@ export function HeroSection({ onToggleSound }: { onToggleSound: () => void }) {
       </h1>
       <p data-rv className={`${BODY} mb-7.5 max-w-150 text-(--lp-soft)`}>
         <Bi
-          ro="Sau cum alegi tu să-mi spui. Candidez la postul de asistent al tău în NeuralMed: mă întrebi despre agendă și pacienți, scris sau cu voce, și îți răspund pe loc. Derulează — mă prezint pe scurt."
+          ro="Sau cum alegeți să-mi spuneți. Candidez la postul de asistent al dumneavoastră în NeuralMed: mă întrebați despre agendă și pacienți, în scris sau cu voce, și vă răspund pe loc. Derulați — mă prezint pe scurt."
           en="Or whatever you’d like to call me. I’m applying to be your assistant in NeuralMed: ask me about your schedule and patients, by text or voice, and I answer on the spot. Scroll — let me introduce myself."
         />
       </p>
       <div data-rv className="flex flex-col items-center gap-6.5">
         <div className="flex flex-wrap items-center justify-center gap-3">
           <ArrowLink href="/contact#demo" variant="primary" className="px-4.5 py-3">
-            <Bi ro="Programează demo" en="Book a demo" />
+            <Bi ro="Solicitați acces la demo" en="Get demo access" />
           </ArrowLink>
           <button
             id="sound-btn"
@@ -128,10 +128,10 @@ export function HeroSection({ onToggleSound }: { onToggleSound: () => void }) {
             <span data-wavebar />
           </span>
           <span data-snd="off">
-            <Bi ro="Pornește sunetul" en="Turn sound on" />
+            <Bi ro="Porniți sunetul" en="Turn sound on" />
           </span>
           <span data-snd="on">
-            <Bi ro="Sunet pornit — îți vorbesc" en="Sound on — I’m speaking" />
+            <Bi ro="Sunet pornit — vă vorbesc" en="Sound on — I’m speaking" />
           </span>
         </button>
         </div>
@@ -182,7 +182,7 @@ export function NotSection() {
       <div className="mt-7.5 grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] items-start gap-14">
         <h2 data-split className={H2}>
           <Bi
-            ro="Înainte să-ți spun ce nu fac."
+            ro="Înainte să vă spun ce nu fac."
             en="Before I tell you what I don’t."
           />
         </h2>
@@ -195,7 +195,7 @@ export function NotSection() {
           </p>
           <p data-rv className={`${BODY} text-(--lp-muted)`}>
             <Bi
-              ro="Orice schimbare pe care ți-o propun se face doar după ce apeși „Confirmă”. Și oricât de fermecătoare aș fi: sunt un asistent automat."
+              ro="Orice schimbare pe care v-o propun se face doar după ce apăsați „Confirmă”. Și oricât de fermecătoare aș fi, sunt un asistent automat."
               en="Any change I propose happens only after you press “Confirm”. And however charming I get: I’m an automated assistant."
             />
           </p>
@@ -211,24 +211,24 @@ export function AskSection() {
   return (
     <CapabilitySection
       id="s-ask"
-      chip={<SectionChip number="03" labelRo="Întreabă-mă" labelEn="Ask me" />}
+      chip={<SectionChip number="03" labelRo="Întrebați-mă" labelEn="Ask me" />}
     >
       <div>
         <h2 data-split className={`${H2} mb-5`}>
           <Bi
-            ro="Întreabă-mă orice despre pacienții și agenda ta."
+            ro="Întrebați-mă orice despre pacienții și agenda dumneavoastră."
             en="Ask me anything about your patients and your schedule."
           />
         </h2>
         <p data-rv className={`${BODY} mb-3.5 max-w-130 text-(--lp-soft)`}>
           <Bi
-            ro="Scris sau cu voce, inclusiv cu cuvântul de activare. «Cine e pacientul de la 15:00?» «A confirmat doamna Popescu?» «Ce alergii are acest pacient?» «Cine n-a mai venit la control de șase luni?» Răspunsul apare pe măsură ce îl scriu."
+            ro="În scris sau cu voce, inclusiv cu cuvântul de activare. «Cine e pacientul de la 15:00?» «A confirmat doamna Popescu?» «Ce alergii are acest pacient?» «Cine n-a mai venit la control de șase luni?» Răspunsul apare pe măsură ce îl scriu."
             en="By text or voice, wake word included. “Who’s my 3 p.m.?” “Did Mrs. Popescu confirm?” “What allergies does this patient have?” “Who hasn’t been back for a check-up in six months?” The answer appears as I write it."
           />
         </p>
         <p data-rv className={`${BODY} max-w-130 text-(--lp-muted)`}>
           <Bi
-            ro="Pe fișa unui pacient, „acest pacient” e cel de pe ecran. Îl găsesc și fără diacritice sau cu numele în altă ordine; dacă sunt doi cu același nume, ți-i arăt pe amândoi."
+            ro="Pe fișa unui pacient, „acest pacient” este cel de pe ecran. Îl găsesc și fără diacritice sau cu numele în altă ordine; dacă sunt doi cu același nume, vi-i arăt pe amândoi."
             en="On a patient's record, “this patient” is the one on screen. I find them without diacritics or with the names swapped; if two share a name, I show you both."
           />
         </p>
@@ -252,19 +252,19 @@ export function ActSection() {
       <div>
         <h2 data-split className={`${H2} mb-5`}>
           <Bi
-            ro="Îți propun. Tu confirmi."
+            ro="Eu vă propun. Dumneavoastră confirmați."
             en="I propose. You confirm."
           />
         </h2>
         <p data-rv className={`${BODY} mb-3.5 max-w-130 text-(--lp-soft)`}>
           <Bi
-            ro="Spune-mi să muți o programare: îți găsesc prima oră liberă și îți arăt propunerea. Apeși „Confirmă” și calendarul se actualizează, iar pacientul primește emailul de mutare."
+            ro="Spuneți-mi să mut o programare: vă găsesc prima oră liberă și vă arăt propunerea. Apăsați „Confirmă”, calendarul se actualizează, iar pacientul primește e-mailul de mutare."
             en="Tell me to move an appointment: I find your next free slot and show you the proposal. Press “Confirm” and the calendar updates, and the patient gets the change e-mail."
           />
         </p>
         <p data-rv className={`${BODY} max-w-130 text-(--lp-muted)`}>
           <Bi
-            ro="Apeși „Renunță” și nu se schimbă nimic. Același lucru pentru programări noi, anulări și Nota de la medic."
+            ro="Apăsați „Renunță” și nu se schimbă nimic. La fel pentru programări noi, anulări și Nota de la medic."
             en="Press “Cancel” and nothing changes. The same goes for new bookings, cancellations and the Physician's note."
           />
         </p>
@@ -308,14 +308,14 @@ export function SafetySection() {
           <div data-rv>
             <Stat
               value="Doar"
-              labelRo="pacienții tăi: nu văd pacienții altui medic"
+              labelRo="pacienții dumneavoastră: nu văd pacienții altui medic"
               labelEn="your patients: I can't see another physician's patients"
             />
           </div>
           <div data-rv>
             <Stat
               value="Pe ecran"
-              labelRo="răspunsurile clinice; citirea cu voce tare o pornești tu, din profil"
+              labelRo="răspunsurile clinice; citirea cu voce tare o porniți dumneavoastră, din profil"
               labelEn="clinical answers; reading aloud is something you turn on, in your profile"
             />
           </div>
@@ -393,13 +393,13 @@ export function HireSection({
         className="mt-7 mb-5 max-w-205 font-sans text-[clamp(38px,5.4vw,68px)] font-bold leading-[1.04] tracking-[-0.03em] text-(--lp-ink)"
       >
         <Bi
-          ro="Mulțumesc că m-ai ascultat."
+          ro="Vă mulțumesc că m-ați ascultat."
           en="Thank you for hearing me out."
         />
       </h2>
       <p data-rv className={`${BODY} mb-3 max-w-155 text-(--lp-soft)`}>
         <Bi
-          ro="Dă-mi postul și promit că nu te dezamăgesc: pleci acasă la o oră normală, iar pacienții tăi se simt mai îngrijiți ca oricând."
+          ro="Dați-mi postul și vă promit că nu vă dezamăgesc: plecați acasă la o oră normală, iar pacienții dumneavoastră se simt mai bine îngrijiți ca oricând."
           en="Give me the job and I promise you won’t be disappointed: you leave at a normal hour, and your patients feel more cared for than ever."
         />
       </p>
@@ -407,22 +407,22 @@ export function HireSection({
         data-rv
         className="mb-7.5 font-sans text-[22px] font-semibold tracking-[-0.01em] text-(--lp-ink)"
       >
-        <Bi ro="Deci — cum îmi vei spune?" en="So — what will you name me?" />
+        <Bi ro="Deci — cum îmi veți spune?" en="So — what will you name me?" />
       </p>
       <div data-rv className="flex flex-wrap justify-center gap-0">
         <input
           id="name-input"
           value={name}
           onChange={(e) => onNameChange(e.target.value)}
-          placeholder={lang === "ro" ? "Scrie-mi numele…" : "Type my name…"}
+          placeholder={lang === "ro" ? "Scrieți-mi numele…" : "Type my name…"}
           aria-label={lang === "ro" ? "Numele asistentului" : "Assistant name"}
           className="box-border h-13 w-60 border border-(--lp-line) bg-(--lp-surface) px-4.5 font-mono text-sm text-(--lp-ink) outline-[#005fcc] placeholder:text-(--lp-faint)"
         />
         <ArrowLink href="/sign-up" className="h-13 px-6">
-          <Bi ro="Creează cont" en="Create an account" />
+          <Bi ro="Creați contul cabinetului" en="Create your practice account" />
         </ArrowLink>
         <ArrowLink href="/contact#demo" variant="ghost" className="ml-3 h-13 px-6">
-          <Bi ro="Programează demo" en="Book a demo" />
+          <Bi ro="Solicitați acces la demo" en="Get demo access" />
         </ArrowLink>
       </div>
       <p
@@ -441,7 +441,7 @@ export function HireSection({
           <Bi
             ro={
               <>
-                Ne-am înțeles. De azi, îmi spui{" "}
+                Ne-am înțeles. De azi, îmi spuneți{" "}
                 <span className="font-semibold text-(--lp-ink)">{name.trim()}</span>.
               </>
             }
@@ -459,7 +459,7 @@ export function HireSection({
         className="mt-9 max-w-140 font-mono text-[13px] leading-relaxed text-(--lp-muted)"
       >
         <Bi
-          ro="Fiecare medic din cabinet are propriul asistent, cu numele ales de el. Asistentul e inclus în toate planurile."
+          ro="Fiecare medic din cabinet are propriul asistent, cu numele ales de el. Asistentul este inclus în toate planurile."
           en="Every physician in the practice gets their own assistant, with the name they choose. The assistant is in every plan."
         />
       </p>

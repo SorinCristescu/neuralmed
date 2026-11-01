@@ -32,7 +32,7 @@ const QUESTIONS = [
   { ro: "Alergii la medicamente?", en: "Drug allergies?" },
 ];
 const DOCS = [
-  { ro: "Sumarul vizitei", en: "Visit summary", sro: "PE ÎNȚELESUL TĂU", sen: "IN PLAIN WORDS" },
+  { ro: "Sumarul vizitei", en: "Visit summary", sro: "PE ÎNȚELES", sen: "IN PLAIN WORDS" },
   { ro: "Rețetă", en: "Prescription", sro: "PDF", sen: "PDF" },
   { ro: "Analize", en: "Labs", sro: "CONFIRMATE DE MEDIC", sen: "CONFIRMED BY YOUR DOCTOR" },
   { ro: "Nota de la medic", en: "Physician's note", sro: "", sen: "" },
@@ -168,7 +168,7 @@ export function PatientPhone() {
           {/* 1. Sign in with the code sent by e-mail. */}
           <Screen n={1}>
             <text x={X0} y={92} style={INTER} fill="var(--lp-ink)">
-              <BiT ro="Intră în cont" en="Sign in" />
+              <BiT ro="Intrați în cont" en="Sign in" />
             </text>
             <text x={X0} y={112} style={BODY} fill="var(--lp-muted)">
               <BiT ro="Am trimis un cod de conectare" en="We sent a sign-in code" />
@@ -193,7 +193,7 @@ export function PatientPhone() {
           {/* 2. Acasă: the next appointment, what's left to fill in, the record. */}
           <Screen n={2}>
             <text x={X0} y={84} style={INTER} fill="var(--lp-ink)">
-              <BiT ro="Bună, Maria" en="Hello, Maria" />
+              <BiT ro="Bună ziua, Maria" en="Hello, Maria" />
             </text>
             <rect x={X0} y={98} width={CW} height={92} rx={6} fill="none" stroke="var(--lp-ink)" strokeWidth={1} />
             <text x={X0 + 10} y={115} style={LABEL} fill="var(--lp-muted)">
@@ -277,7 +277,7 @@ export function PatientPhone() {
             })}
             <rect x={X0} y={264} width={CW} height={26} rx={4} fill="var(--lp-primary)" />
             <text x={X0 + CW / 2} y={280} style={LABEL} fill="#fff" textAnchor="middle">
-              <BiT ro="TRIMITE" en="SEND" />
+              <BiT ro="TRIMITEȚI" en="SEND" />
             </text>
             <g data-sent>
               <rect x={X0} y={300} width={CW} height={24} rx={4} fill="var(--lp-ink)" />

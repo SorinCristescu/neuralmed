@@ -33,7 +33,7 @@ export function NewsletterForm() {
     return (
       <p role="status" className="font-mono text-[13px] text-(--lp-primary)">
         <Bi
-          ro="Gata — ești pe listă. Un email pe lună, fără spam."
+          ro="Gata, sunteți pe listă. Un e-mail pe lună, fără spam."
           en="Done — you're on the list. One email a month, no spam."
         />
       </p>
@@ -44,7 +44,7 @@ export function NewsletterForm() {
     <form onSubmit={onSubmit} className="grid gap-2">
       <div className="flex">
         <label htmlFor="nl-email" className="sr-only">
-          Email
+          E-mail
         </label>
         <input
           id="nl-email"
@@ -60,7 +60,7 @@ export function NewsletterForm() {
           disabled={state === "busy"}
           className="h-12 cursor-pointer bg-(--lp-primary) px-5 font-mono text-xs font-medium uppercase tracking-[0.04em] text-white transition-colors hover:bg-(--lp-primary-hover) disabled:opacity-60"
         >
-          <Bi ro="Abonează-mă" en="Subscribe" />
+          <Bi ro="Abonați-vă" en="Subscribe" />
         </button>
       </div>
       {/* Honeypot — invisible to humans, irresistible to bots. */}
@@ -75,7 +75,7 @@ export function NewsletterForm() {
       )}
       <p className="font-mono text-[13px] leading-relaxed text-(--lp-faint)">
         <Bi
-          ro="Noutăți despre produs, o dată pe lună. Te dezabonezi oricând, dintr-un click."
+          ro="Noutăți despre produs, o dată pe lună. Vă dezabonați oricând, dintr-un clic."
           en="Product news, once a month. Unsubscribe any time, with one click."
         />
       </p>

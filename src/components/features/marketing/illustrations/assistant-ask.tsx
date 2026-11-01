@@ -80,7 +80,7 @@ const BEATS: {
     rows: [0, 1],
     q: { ro: "A confirmat doamna Popescu?", en: "Did Mrs. Popescu confirm?" },
     title: { ro: "Două paciente Popescu", en: "Two patients named Popescu" },
-    sub: { ro: "MARIA SAU ANA? ȚI LE ARĂT PE AMÂNDOUĂ", en: "MARIA OR ANA? I SHOW YOU BOTH" },
+    sub: { ro: "MARIA SAU ANA? VI LE ARĂT PE AMÂNDOUĂ", en: "MARIA OR ANA? I SHOW YOU BOTH" },
   },
 ];
 const BEAT = 4; // seconds per question
@@ -307,7 +307,7 @@ function Scene({ layout, className }: { layout: Layout; className: string }) {
 
       {/* Your question, spoken or typed. */}
       <text x={qb.x} y={qb.y - 9} style={LABEL} fill="var(--lp-muted)">
-        <BiT ro="TU — SCRIS SAU CU VOCE" en="YOU — TEXT OR VOICE" />
+        <BiT ro="DVS. — SCRIS SAU CU VOCE" en="YOU — TEXT OR VOICE" />
       </text>
       <g data-frame>
         <rect x={qb.x} y={qb.y} width={qb.w} height={qb.h} fill="var(--lp-surface)" stroke="var(--lp-ink)" strokeWidth={1.5} />

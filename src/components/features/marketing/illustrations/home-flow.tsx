@@ -31,10 +31,10 @@ const SCENES: Scene[] = [
   { id: "programare", w: 1095, h: 881, ro: "PROGRAMARE", en: "BOOKING", tro: "Din orice canal, în aceeași agendă", ten: "From any channel, into one agenda", alt: "Calendarul programărilor" },
   { id: "memento", w: 1139, h: 916, ro: "MEMENTO", en: "REMINDER", tro: "Pacientul confirmă din memento", ten: "The patient confirms from the reminder", alt: "Programările de azi" },
   { id: "formulare", w: 1110, h: 518, ro: "FORMULARE", en: "FORMS", tro: "Ce trimite pacientul ajunge ca propunere", ten: "What the patient sends arrives as a proposal", alt: "Propunerile de la pacient" },
-  { id: "consultatia", w: 1258, h: 491, ro: "CONSULTAȚIA", en: "THE VISIT", tro: "Tu vorbești cu pacientul", ten: "You talk to the patient", alt: "Înregistrarea consultației" },
-  { id: "schita", w: 1151, h: 833, ro: "SCHIȚA", en: "THE DRAFT", tro: "Confirmi schița câmp cu câmp", ten: "You confirm the draft field by field", alt: "Revizuirea schiței Scrib AI" },
+  { id: "consultatia", w: 1258, h: 491, ro: "CONSULTAȚIA", en: "THE VISIT", tro: "Vorbiți cu pacientul", ten: "You talk to the patient", alt: "Înregistrarea consultației" },
+  { id: "schita", w: 1151, h: 833, ro: "SCHIȚA", en: "THE DRAFT", tro: "Confirmați schița câmp cu câmp", ten: "You confirm the draft field by field", alt: "Revizuirea schiței Scrib AI" },
   { id: "documente", w: 1022, h: 760, ro: "DOCUMENTE", en: "DOCUMENTS", tro: "Scrisorile se completează din notă", ten: "Letters are filled in from the note", alt: "Scrisoarea medicală" },
-  { id: "asistent", w: 1022, h: 690, ro: "ASISTENTUL", en: "ASSISTANT", tro: "Asistentul propune. Tu confirmi.", ten: "The assistant proposes. You confirm.", alt: "Asistentul cu o programare de confirmat" },
+  { id: "asistent", w: 1022, h: 690, ro: "ASISTENTUL", en: "ASSISTANT", tro: "Asistentul propune. Dumneavoastră confirmați.", ten: "The assistant proposes. You confirm.", alt: "Asistentul cu o programare de confirmat" },
 ];
 const STATIC = 4; // the scene shown without motion
 const D = 2.8; // seconds per scene

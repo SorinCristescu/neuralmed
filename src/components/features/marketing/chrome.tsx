@@ -174,7 +174,7 @@ export function LandingNav() {
           <Bi ro="Demo" en="Demo" />
         </ArrowLink>
         <ArrowLink href="/contact#demo" variant="ghost" className="max-sm:hidden h-10 px-4">
-          <Bi ro="Programează demo" en="Book a demo" />
+          <Bi ro="Solicitați acces la demo" en="Get demo access" />
         </ArrowLink>
         {isSignedIn ? (
           // Same action as the Profile page's Deconectare, in the nav's
@@ -197,7 +197,7 @@ export function LandingNav() {
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
           aria-controls="nm-mobile-nav"
-          aria-label={open ? "Închide meniul" : "Deschide meniul"}
+          aria-label={open ? "Închideți meniul" : "Deschideți meniul"}
           className="flex h-11 w-11 cursor-pointer items-center justify-center border border-(--lp-line) text-(--lp-ink) xl:hidden"
         >
           {open ? <X className="size-4" /> : <Menu className="size-4" />}
@@ -265,7 +265,7 @@ export function LandingFooter() {
                 Contact
               </Link>
               <Link href="/contact#demo" className="py-1.5 text-white hover:underline">
-                <Bi ro="Programează demo" en="Book a demo" />
+                <Bi ro="Solicitați acces la demo" en="Get demo access" />
               </Link>
               <Link href="/sign-in" className="py-1.5 text-white hover:underline">
                 <Bi ro="Autentificare" en="Sign in" />

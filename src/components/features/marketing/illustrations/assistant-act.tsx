@@ -259,7 +259,7 @@ function Scene({ layout, className }: { layout: Layout; className: string }) {
         <rect x={cal.x} y={cal.y} width={cal.w} height={cal.h} fill="var(--lp-surface)" stroke="var(--lp-ink)" strokeWidth={1.5} />
         <rect x={cal.x} y={cal.y} width={cal.w} height={24} fill="var(--lp-ink)" />
         <text x={cal.x + 12} y={cal.y + 16} style={LABEL} fill="var(--lp-bg)">
-          <BiT ro="AGENDA TA" en="YOUR SCHEDULE" />
+          <BiT ro="AGENDA DVS." en="YOUR SCHEDULE" />
         </text>
         {DAYS.map((d, i) => {
           const x = cal.x + cal.gutter + i * cal.colW;
@@ -319,7 +319,7 @@ function Scene({ layout, className }: { layout: Layout; className: string }) {
           <BiT ro="MAR 14:30 → JOI 11:00" en="TUE 14:30 → THU 11:00" />
         </text>
         <text data-wait x={card.wait.x} y={card.wait.y} style={STATUS} fill="var(--lp-muted)">
-          <BiT ro="AȘTEAPTĂ CONFIRMAREA TA" en="WAITING FOR YOUR OK" />
+          <BiT ro="AȘTEAPTĂ CONFIRMAREA DVS." en="WAITING FOR YOUR OK" />
         </text>
         <text data-done="ok" x={card.wait.x} y={card.wait.y} style={STATUS} fill="var(--lp-primary)" opacity={0}>
           <BiT ro="CALENDAR ACTUALIZAT" en="CALENDAR UPDATED" />
@@ -351,12 +351,12 @@ function Scene({ layout, className }: { layout: Layout; className: string }) {
           strokeWidth={1}
         />
         <text x={mail.x + 34} y={mail.y + mail.h / 2 + 3} style={LABEL} fill="var(--lp-ink)">
-          <BiT ro="EMAIL CĂTRE PACIENT" en="E-MAIL TO THE PATIENT" />
+          <BiT ro="E-MAIL CĂTRE PACIENT" en="E-MAIL TO THE PATIENT" />
         </text>
       </g>
 
       <text x={layout.caption.x} y={layout.caption.y} style={LABEL} fill="var(--lp-faint)" textAnchor="middle">
-        <BiT ro="NIMIC NU SE SCHIMBĂ PÂNĂ NU APEȘI „CONFIRMĂ”" en="NOTHING CHANGES UNTIL YOU PRESS “CONFIRM”" />
+        <BiT ro="NIMIC NU SE SCHIMBĂ PÂNĂ NU APĂSAȚI „CONFIRMĂ”" en="NOTHING CHANGES UNTIL YOU PRESS “CONFIRM”" />
       </text>
 
       <rect data-pk x={0} y={0} width={7} height={7} fill="var(--lp-primary)" opacity={0} />

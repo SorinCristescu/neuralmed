@@ -316,7 +316,7 @@ function Flows({ layout, className }: { layout: Layout; className: string }) {
           <BiT ro="SCHIȚĂ" en="DRAFT" />
         </text>
         <text data-gate-on x={gate.label[0]} y={gate.label[1]} style={SMALL} fill="var(--lp-primary)" textAnchor={gate.label[2]} opacity={0}>
-          <BiT ro="CONFIRMI" en="YOU CONFIRM" />
+          <BiT ro="CONFIRMAȚI" en="YOU CONFIRM" />
         </text>
       </g>
 
