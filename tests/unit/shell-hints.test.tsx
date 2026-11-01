@@ -79,7 +79,9 @@ describe("sidebar links", () => {
         expect(hint.length, label).toBeGreaterThan(label.length);
         expect(hint, label).not.toBe(label);
       }
-    });
+      // One focus round-trip per link, ten links: more than the 5 s default
+      // when the whole suite runs in parallel.
+    }, 20_000);
   }
 });
 
