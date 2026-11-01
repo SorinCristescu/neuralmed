@@ -19,6 +19,11 @@ function useInTooltipShell() {
 
 function TooltipProvider({
   delayDuration = 0,
+  // A hint is text, with nothing in it to click, so it closes as soon as the
+  // pointer leaves its trigger. Left hoverable, a hint lying over a neighbour
+  // (the clock's over the bell) blocked that neighbour, and Radix ignored
+  // every other trigger while the pointer was "on its way" to the open panel.
+  disableHoverableContent = true,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Provider>) {
   return (
@@ -26,6 +31,7 @@ function TooltipProvider({
       <TooltipPrimitive.Provider
         data-slot="tooltip-provider"
         delayDuration={delayDuration}
+        disableHoverableContent={disableHoverableContent}
         {...props}
       />
     </TooltipShellContext.Provider>
