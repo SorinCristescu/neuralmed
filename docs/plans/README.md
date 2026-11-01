@@ -6,7 +6,7 @@ Starea fiecărui plan, la 2 noiembrie 2026. Detaliile și dovezile sunt în lini
 |---|---|---|
 | [plan-unic.md](plan-unic.md) | în lucru | planul general, pe etape |
 | [plan-loturi-2026-10.md](plan-loturi-2026-10.md) | înlocuit de plan-unic.md | vechiul plan pe loturi |
-| [etapa-7.md](etapa-7.md) | livrat parțial (rămâne 7.16) | îmbunătățiri de produs, etapa 7 |
+| [etapa-7.md](etapa-7.md) | livrat | îmbunătățiri de produs, etapa 7 |
 | [7-12-membri.md](7-12-membri.md) | livrat | membri: suspendare, admin temporar |
 | [schema-pacient-programare.md](schema-pacient-programare.md) | livrat | o singură potrivire a pacientului |
 | [formulare-pacient-e2e.md](formulare-pacient-e2e.md) | livrat | formularele pacientului, cap-coadă |
