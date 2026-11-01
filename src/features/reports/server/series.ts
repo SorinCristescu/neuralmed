@@ -7,7 +7,7 @@ import { runWithAuditedPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 
 // Time series for the reports dashboard — tier1 aggregates only (counts,
-// cents, seconds, tokens), plus one content-free count over tier2 (scribe
+// seconds, tokens), plus one content-free count over tier2 (scribe
 // drafts). Every query takes the same filter: period, optional physician,
 // optional specialty; all bucket on the same grain so the charts line up.
 
@@ -27,7 +27,7 @@ export type SchedulingPoint = {
   completed: number;
   cancelled: number;
   noShow: number;
-  /** Recepția AI: the phone, plus the old WhatsApp bookings (ADR-0002). */
+  /** Recepția AI: phone calls only (7.11). Old WhatsApp bookings count as manual. */
   phone: number;
   portal: number;
   /** Venit direct (ticket #10): patients who came without an appointment. */
@@ -37,7 +37,10 @@ export type SchedulingPoint = {
 
 export type AiPoint = {
   date: string;
-  chat: number; // assistant turns
+  /** Questions to the doctor's assistant (text and voice). */
+  assistant: number;
+  /** Turns of the Recepția AI on the phone, counted apart from the assistant (7.11). */
+  reception: number;
   extract: number; // document extractions
   formDraft: number;
   classify: number;
@@ -49,20 +52,13 @@ export type AiPoint = {
 
 export type ReceptionPoint = {
   date: string;
-  /** Every session, including the old WhatsApp ones (ADR-0002). */
+  /** Phone calls only (7.11); the old WhatsApp sessions are left out. */
   sessions: number;
   booked: number;
   rescheduled: number;
   cancelled: number;
   escalated: number;
   abandoned: number;
-};
-
-export type RevenuePoint = {
-  date: string;
-  issuedCents: number;
-  paidCents: number;
-  invoices: number;
 };
 
 export type Breakdown = { key: string; label: string; value: number; secondary?: number }[];
@@ -95,12 +91,12 @@ export async function schedulingSeries(
       count(*) filter (where a.status = 'cancelled')::int as cancelled,
       count(*) filter (where a.status = 'no_show')::int as no_show,
       -- The appointment Canal values (0015, 0110). 'phone_ai' is the Recepția
-      -- AI on the phone, counted with the old 'whatsapp' rows (ADR-0002);
-      -- «Manual» is a booking a member made in the calendar.
-      count(*) filter (where a.channel in ('phone_ai','whatsapp'))::int as phone,
+      -- AI on the phone (7.11: calls only); «Manual» is everything else — a
+      -- booking a member made, and the old 'whatsapp' rows (ADR-0002).
+      count(*) filter (where a.channel = 'phone_ai')::int as phone,
       count(*) filter (where a.channel = 'portal')::int as portal,
       count(*) filter (where a.channel = 'direct')::int as direct,
-      count(*) filter (where a.channel not in ('whatsapp','phone_ai','portal','direct'))::int as manual
+      count(*) filter (where a.channel not in ('phone_ai','portal','direct'))::int as manual
     from tier1.appointments a
     where a.practice_id = ${ctx.practiceId}
       and a.starts_at between ${f.fromIso}::timestamptz and ${f.toIso}::timestamptz
@@ -159,14 +155,20 @@ export async function bySpecialty(
   return rows.map((r) => ({ key: r.specialty, label: r.specialty, value: r.visits, secondary: r.lost }));
 }
 
-export async function aiSeries(ctx: PracticeContext, f: SeriesFilter): Promise<AiPoint[]> {
-  // ai_usage + voice_usage are practice-level (no physician column): the
-  // doctor/specialty filter does not apply here and the UI says so.
-  const ai = (await db1.execute(sql`
+export async function aiSeries(
+  ctx: PracticeContext,
+  f: SeriesFilter,
+  usage: "cabinet" | "own",
+): Promise<AiPoint[]> {
+  // ai_usage + voice_usage are practice-level (no physician column): only the
+  // administrator sees them ("cabinet"); a physician gets their own scribe
+  // drafts and nothing else ("own", 7.11).
+  const ai = usage === "own" ? [] : ((await db1.execute(sql`
     select ${trunc(f, sql`created_at`)} as date,
-      -- The doctor's assistant logs its own tasks since 0135 (#101); older
-      -- rows are 'chat' (the reception's chat counted there too).
-      count(*) filter (where task in ('chat', 'chat_escalated', 'assistant', 'assistant_escalated'))::int as chat,
+      -- The doctor's assistant logs its own tasks since 0135 (#101); 'chat'
+      -- is the Recepția AI's turns (and, before 0135, the assistant's too).
+      count(*) filter (where task in ('assistant', 'assistant_escalated'))::int as assistant,
+      count(*) filter (where task in ('chat', 'chat_escalated'))::int as reception,
       count(*) filter (where task = 'extract')::int as extract,
       count(*) filter (where task = 'form_draft')::int as form_draft,
       count(*) filter (where task = 'classify')::int as classify,
@@ -175,8 +177,8 @@ export async function aiSeries(ctx: PracticeContext, f: SeriesFilter): Promise<A
     where practice_id = ${ctx.practiceId}
       and created_at between ${f.fromIso}::timestamptz and ${f.toIso}::timestamptz
     group by 1
-  `)) as unknown as Record<string, number | string>[];
-  const voice = (await db1.execute(sql`
+  `)) as unknown as Record<string, number | string>[]);
+  const voice = usage === "own" ? [] : ((await db1.execute(sql`
     select ${trunc(f, sql`created_at`)} as date,
       coalesce(sum(audio_seconds) filter (where kind like 'stt%'), 0)::int as stt_seconds,
       coalesce(sum(characters) filter (where kind = 'tts'), 0)::int as tts_chars
@@ -184,7 +186,7 @@ export async function aiSeries(ctx: PracticeContext, f: SeriesFilter): Promise<A
     where practice_id = ${ctx.practiceId}
       and created_at between ${f.fromIso}::timestamptz and ${f.toIso}::timestamptz
     group by 1
-  `)) as unknown as Record<string, number | string>[];
+  `)) as unknown as Record<string, number | string>[]);
   const scribe = await runWithAuditedPracticeContext(
     ctx,
     { action: "draft.read", resourceTable: "tier2.note_drafts" },
@@ -203,14 +205,15 @@ export async function aiSeries(ctx: PracticeContext, f: SeriesFilter): Promise<A
   const get = (d: string) => {
     let p = map.get(d);
     if (!p) {
-      p = { date: d, chat: 0, extract: 0, formDraft: 0, classify: 0, scribeDrafts: 0, sttMinutes: 0, ttsChars: 0, tokens: 0 };
+      p = { date: d, assistant: 0, reception: 0, extract: 0, formDraft: 0, classify: 0, scribeDrafts: 0, sttMinutes: 0, ttsChars: 0, tokens: 0 };
       map.set(d, p);
     }
     return p;
   };
   for (const r of ai) {
     const p = get(String(r.date));
-    p.chat = Number(r.chat);
+    p.assistant = Number(r.assistant);
+    p.reception = Number(r.reception);
     p.extract = Number(r.extract);
     p.formDraft = Number(r.form_draft);
     p.classify = Number(r.classify);
@@ -239,6 +242,7 @@ export async function receptionSeries(
       count(*) filter (where outcome = 'abandoned')::int as abandoned
     from tier1.reception_session
     where practice_id = ${ctx.practiceId}
+      and channel = 'voice'
       and started_at between ${f.fromIso}::timestamptz and ${f.toIso}::timestamptz
     group by 1 order by 1
   `)) as unknown as Record<string, number | string>[];
@@ -253,47 +257,12 @@ export async function receptionSeries(
   }));
 }
 
-export async function revenueSeries(
-  ctx: PracticeContext,
-  f: SeriesFilter,
-  scope: { isAdmin: boolean; physicianId: string },
-): Promise<RevenuePoint[]> {
-  // Physician scope = invoices tied to the physician's own appointments,
-  // same split as financial.ts.
-  const own = scope.isAdmin
-    ? sql``
-    : sql`and exists (select 1 from tier1.appointments a
-         where a.id = i.appointment_id and a.physician_id = ${scope.physicianId})`;
-  const filter = f.physicianId
-    ? sql`and exists (select 1 from tier1.appointments a
-         where a.id = i.appointment_id and a.physician_id = ${f.physicianId})`
-    : f.specialty
-      ? sql`and exists (select 1 from tier1.appointments a join tier1.members m on m.id = a.physician_id
-         where a.id = i.appointment_id and m.specialty = ${f.specialty})`
-      : sql``;
-  const rows = (await db1.execute(sql`
-    select ${trunc(f, sql`coalesce(i.issued_at, i.created_at)`)} as date,
-      coalesce(sum(i.total_cents) filter (where i.status in ('issued','paid')), 0)::bigint as issued,
-      coalesce(sum(i.total_cents) filter (where i.status = 'paid'), 0)::bigint as paid,
-      count(*) filter (where i.status in ('issued','paid'))::int as n
-    from tier1.invoices i
-    where i.practice_id = ${ctx.practiceId}
-      and coalesce(i.issued_at, i.created_at) between ${f.fromIso}::timestamptz and ${f.toIso}::timestamptz
-      ${own} ${filter}
-    group by 1 order by 1
-  `)) as unknown as Record<string, number | string>[];
-  return rows.map((r) => ({
-    date: String(r.date),
-    issuedCents: Number(r.issued),
-    paidCents: Number(r.paid),
-    invoices: Number(r.n),
-  }));
-}
-
-export async function physiciansList(ctx: PracticeContext) {
+/** The physicians a filter may offer; `only` narrows it to the caller (a physician). */
+export async function physiciansList(ctx: PracticeContext, only: string | null = null) {
   const rows = (await db1.execute(sql`
     select id, display_name, specialty from tier1.members
     where practice_id = ${ctx.practiceId} and role = 'physician'
+      ${only ? sql`and id = ${only}` : sql``}
     order by display_name
   `)) as unknown as { id: string; display_name: string; specialty: string | null }[];
   return rows.map((r) => ({ id: r.id, name: r.display_name, specialty: r.specialty }));

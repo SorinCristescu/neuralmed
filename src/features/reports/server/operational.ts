@@ -4,14 +4,14 @@ import { and, eq, gte, lte } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 
 import type { PracticeContext } from "@/lib/auth/context";
-import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { appointments, members } from "@/lib/db/tier1/schema";
 import type { Period } from "@/features/reports/server/reports";
 
-// Operational reports (TASK-070, §2.2) — Assistant/Admin/Physician,
-// AGGREGATE ONLY, zero clinical content: counts, rates, and channel mixes
-// from tier1 plus content-free counts over tier2.conversations.
+// Operational reports (TASK-070, §2.2) — AGGREGATE ONLY, zero clinical
+// content: counts, rates and channel mixes from tier1. `physicianId` narrows
+// a report to one physician: a physician's own activity (7.11,
+// features/reports/scope.ts); null is the whole cabinet (the administrator).
 
 // --- Scheduling: volume, no-show rate, channel mix --------------------------
 
@@ -26,6 +26,7 @@ export type SchedulingReport = {
 export async function schedulingReport(
   ctx: PracticeContext,
   period: Period,
+  physicianId: string | null = null,
 ): Promise<SchedulingReport> {
   const rows = await db1
     .select({ status: appointments.status, channel: appointments.channel })
@@ -35,6 +36,7 @@ export async function schedulingReport(
         eq(appointments.practiceId, ctx.practiceId),
         gte(appointments.startsAt, new Date(period.fromIso)),
         lte(appointments.startsAt, new Date(period.toIso)),
+        physicianId ? eq(appointments.physicianId, physicianId) : undefined,
       ),
     );
   const total = rows.length;
@@ -54,39 +56,6 @@ export async function schedulingReport(
   };
 }
 
-// --- Reception: AI vs human, content-free ------------------------------------
-
-export type ReceptionReport = {
-  voiceCalls: number;
-  handedOffToHuman: number; // threads the bot froze for staff
-};
-
-export async function receptionReport(
-  ctx: PracticeContext,
-  period: Period,
-): Promise<ReceptionReport> {
-  // COUNTS only — message bodies never leave tier2. The member-less system
-  // context suffices (conversations RLS is practice-scoped).
-  const [row] = await runWithAuditedSystemContext(
-    ctx.practiceId,
-    { action: "conversation.read", resourceTable: "tier2.conversations" },
-    async (tx) =>
-      (await tx.execute(sql`
-        select
-          count(*) filter (where channel = 'voice')::int as voice,
-          count(*) filter (where (state->>'botFrozen')::boolean is true)::int as frozen
-        from tier2.conversations
-        where practice_id = ${ctx.practiceId}
-          and last_message_at between ${period.fromIso}::timestamptz
-                                  and ${period.toIso}::timestamptz
-      `)) as unknown as { voice: number; frozen: number }[],
-  );
-  return {
-    voiceCalls: row.voice,
-    handedOffToHuman: row.frozen,
-  };
-}
-
 // --- Calendar utilization per physician --------------------------------------
 
 export type UtilizationRow = {
@@ -99,6 +68,7 @@ export type UtilizationRow = {
 export async function utilizationReport(
   ctx: PracticeContext,
   period: Period,
+  physicianId: string | null = null,
 ): Promise<UtilizationRow[]> {
   // ponytail: booked-hours per physician (sum of appointment durations) —
   // true slot-utilization (booked vs available) needs the availability
@@ -114,6 +84,7 @@ export async function utilizationReport(
      and a.status in ('booked', 'confirmed', 'completed')
      and a.starts_at between ${period.fromIso}::timestamptz and ${period.toIso}::timestamptz
     where m.practice_id = ${ctx.practiceId} and m.role = 'physician'
+      ${physicianId ? sql`and m.id = ${physicianId}` : sql``}
     group by m.id, m.display_name, m.specialty
     order by appts desc
   `)) as unknown as {
