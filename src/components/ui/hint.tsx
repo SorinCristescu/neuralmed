@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { Slot } from "radix-ui"
 
 import {
   Tooltip,
@@ -46,6 +47,7 @@ export function Hint({
   explainDisabled = false,
   wrapperClassName,
   children,
+  ...forwarded
 }: {
   // Nothing to say: no hint opens. Call sites can pass a conditional hint.
   text: React.ReactNode | undefined
@@ -61,22 +63,31 @@ export function Hint({
   // full-width button.
   wrapperClassName?: string
   children: React.ReactElement<{ disabled?: boolean }>
-}) {
+  // Anything else came from a parent Slot (DialogTrigger asChild, …) and is
+  // meant for the control; see `control` below.
+} & React.HTMLAttributes<HTMLElement> & { ref?: React.Ref<HTMLElement> }) {
   const inShell = useInTooltipShell()
   const enabled = useTooltipsEnabled()
   const finePointer = useFinePointer()
+  // A parent `asChild` trigger hands its props (onClick, aria-expanded, ref…)
+  // to its child, and that child can be this Hint: a Server Component sends
+  // <DialogTrigger asChild><NMButton hint> with NMButton already rendered, so
+  // the trigger's child is NMButton's <Hint>. Those props belong to the real
+  // control, so a Slot passes them on. Always present, so the tree is fixed.
+  const control = <Slot.Root {...forwarded}>{children}</Slot.Root>
+
   // Static per surface: a shell either mounts a TooltipProvider or it doesn't.
-  if (!inShell) return children
+  if (!inShell) return control
 
   const trigger = explainDisabled ? (
     <span
       tabIndex={children.props.disabled ? 0 : undefined}
       className={cn("inline-flex", wrapperClassName)}
     >
-      {children}
+      {control}
     </span>
   ) : (
-    children
+    control
   )
   const show = text != null && text !== "" && enabled && finePointer
 

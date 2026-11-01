@@ -5,6 +5,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { NMButton } from "@/components/nm/button";
+import { NMDialog, NMDialogContent, NMDialogTitle, NMDialogTrigger } from "@/components/nm/dialog";
 import { Hint } from "@/components/ui/hint";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
@@ -76,6 +77,43 @@ describe("Hint", () => {
     );
     await focus(screen.getByRole("button"));
     expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("passes a parent Slot's props on to the real control (a dialog trigger still opens)", async () => {
+    // What a Server Component sends for <DialogTrigger asChild><NMButton hint>:
+    // NMButton has already run on the server, so the trigger's child is the
+    // Hint element itself, and the trigger's onClick lands on Hint.
+    inShell(
+      <NMDialog>
+        <NMDialogTrigger asChild>
+          <Hint text="Deschide fereastra">
+            <button>Pacient sosit</button>
+          </Hint>
+        </NMDialogTrigger>
+        <NMDialogContent>
+          <NMDialogTitle>Fereastra</NMDialogTitle>
+        </NMDialogContent>
+      </NMDialog>,
+    );
+    await act(async () => screen.getByRole("button", { name: "Pacient sosit" }).click());
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("passes a parent Slot's props on outside the shell too", async () => {
+    render(
+      <NMDialog>
+        <NMDialogTrigger asChild>
+          <Hint text="Deschide fereastra">
+            <button>Pacient sosit</button>
+          </Hint>
+        </NMDialogTrigger>
+        <NMDialogContent>
+          <NMDialogTitle>Fereastra</NMDialogTitle>
+        </NMDialogContent>
+      </NMDialog>,
+    );
+    await act(async () => screen.getByRole("button", { name: "Pacient sosit" }).click());
+    expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
   it("exports only the component, so a Server Component never calls into this client module", async () => {
