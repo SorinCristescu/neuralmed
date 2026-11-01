@@ -43,6 +43,7 @@ function NMButton({
   variant,
   size,
   hint,
+  disabledHint,
   hintSide,
   ...props
 }: React.ComponentProps<"button"> &
@@ -50,6 +51,8 @@ function NMButton({
     // Contextual hint shown on hover and focus (components/ui/hint.tsx says
     // what to write and which side to pick).
     hint?: string;
+    // Shown instead while the button is disabled: why it cannot be used yet.
+    disabledHint?: string;
     hintSide?: HintSide;
   }) {
   // An icon-only button has no name of its own; its hint becomes one, so a
@@ -59,8 +62,9 @@ function NMButton({
     (hint && !hasText(props.children) ? hint : undefined);
   return (
     <Hint
-      text={hint}
+      text={props.disabled && disabledHint ? disabledHint : hint}
       side={hintSide}
+      explainDisabled={disabledHint != null}
       wrapperClassName={size === "bar" ? "flex w-full" : undefined}
     >
       <button

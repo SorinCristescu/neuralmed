@@ -8,6 +8,8 @@ import {
   TooltipTrigger,
   useInTooltipShell,
 } from "@/components/ui/tooltip"
+import { useFinePointer } from "@/hooks/use-fine-pointer"
+import { useTooltipsEnabled } from "@/lib/tooltip-preference"
 import { cn } from "@/lib/utils"
 
 type Side = "top" | "right" | "bottom" | "left"
@@ -32,47 +34,76 @@ type Side = "top" | "right" | "bottom" | "left"
 // A labelled button gets what happens or what it costs, never its own label
 // repeated. An icon-only button gets the action's name (which then also
 // serves as its accessible name, see NMButton). A disabled one gets why it is
-// disabled.
+// disabled (NMButton's `disabledHint`).
+//
+// The element tree never depends on `text` or on the child's `disabled`, so a
+// button that turns disabled mid-click (a submit) keeps its DOM node and its
+// keyboard focus.
 export function Hint({
   text,
   side = "top",
   align,
+  explainDisabled = false,
   wrapperClassName,
   children,
 }: {
-  // Nothing to say: the child renders untouched, so call sites can pass a
-  // conditional hint without branching.
+  // Nothing to say: no hint opens. Call sites can pass a conditional hint.
   text: React.ReactNode | undefined
   side?: Side
   align?: "start" | "center" | "end"
-  // Classes for the span that stands in for a disabled trigger (see below).
-  // Default `inline-flex`; pass `flex w-full` for a full-width button.
+  // A disabled control fires no pointer or focus events (NMButton even sets
+  // pointer-events: none), so its hint could never open, and that hint is
+  // what explains WHY it is disabled. With this set, a span always wraps the
+  // child and is the trigger; it joins the tab order only while the child is
+  // disabled. Keep it constant per call site: switching it remounts the child.
+  explainDisabled?: boolean
+  // Classes for that span. Default `inline-flex`; `flex w-full` for a
+  // full-width button.
   wrapperClassName?: string
   children: React.ReactElement<{ disabled?: boolean }>
 }) {
   const inShell = useInTooltipShell()
-  if (text == null || text === "" || !inShell) return children
+  const enabled = useTooltipsEnabled()
+  const finePointer = useFinePointer()
+  // Static per surface: a shell either mounts a TooltipProvider or it doesn't.
+  if (!inShell) return children
 
-  // A disabled control fires no pointer or focus events (NMButton even sets
-  // pointer-events: none), so Radix would never open its hint, and the hint
-  // is what explains WHY it is disabled. A focusable span takes its place as
-  // the trigger.
-  const trigger = children.props.disabled ? (
-    <span tabIndex={0} className={cn("inline-flex", wrapperClassName)}>
+  const trigger = explainDisabled ? (
+    <span
+      tabIndex={children.props.disabled ? 0 : undefined}
+      className={cn("inline-flex", wrapperClassName)}
+    >
       {children}
     </span>
   ) : (
     children
   )
+  const show = text != null && text !== "" && enabled && finePointer
 
   return (
     <Tooltip>
-      <TooltipTrigger asChild>{trigger}</TooltipTrigger>
-      <TooltipContent side={side} align={align}>
-        {text}
-      </TooltipContent>
+      {/* Nothing to show: the two events that open a tooltip are cancelled
+          here, and Radix skips its own handler for a cancelled event. The
+          tooltip stays shut, so the trigger never points aria-describedby at
+          a panel that is not there. The tree stays the same either way. */}
+      <TooltipTrigger
+        asChild
+        onPointerMove={show ? undefined : preventOpen}
+        onFocus={show ? undefined : preventOpen}
+      >
+        {trigger}
+      </TooltipTrigger>
+      {show && (
+        <TooltipContent side={side} align={align}>
+          {text}
+        </TooltipContent>
+      )}
     </Tooltip>
   )
+}
+
+function preventOpen(event: React.SyntheticEvent) {
+  event.preventDefault()
 }
 
 // Whether a React tree contains any text, visible or screen-reader-only. A

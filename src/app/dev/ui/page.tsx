@@ -243,7 +243,11 @@ export default function UiGalleryPage() {
           <NMButton hint="Fișa devine definitivă și nu mai poate fi modificată">
             Semnează
           </NMButton>
-          <NMButton disabled hint="Completați diagnosticul ca să puteți semna">
+          <NMButton
+            disabled
+            hint="Fișa devine definitivă și nu mai poate fi modificată"
+            disabledHint="Completați diagnosticul ca să puteți semna"
+          >
             Semnează
           </NMButton>
           <NMButton variant="ghost" size="sm" hint="Șterge rândul" hintSide="right">

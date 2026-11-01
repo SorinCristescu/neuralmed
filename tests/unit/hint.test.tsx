@@ -87,9 +87,9 @@ describe("Hint", () => {
     expect(screen.getByRole("button", { name: "Acțiune" })).toBeTruthy();
   });
 
-  it("still explains a disabled trigger, which cannot take focus itself", async () => {
+  it("explains a disabled trigger when asked to, through a focusable stand-in", async () => {
     inShell(
-      <Hint text="Completați diagnosticul ca să puteți semna">
+      <Hint text="Completați diagnosticul ca să puteți semna" explainDisabled>
         <button disabled>Semnează</button>
       </Hint>,
     );
@@ -100,17 +100,83 @@ describe("Hint", () => {
     );
   });
 
-  it("renders the child untouched when there is no text", () => {
-    const { container } = inShell(
+  it("keeps the same button element when it turns disabled, so focus stays put", async () => {
+    function Toggle({ disabled }: { disabled: boolean }) {
+      return (
+        <Hint text="Explicație" explainDisabled>
+          <button disabled={disabled}>Trimite</button>
+        </Hint>
+      );
+    }
+    const { rerender } = inShell(<Toggle disabled={false} />);
+    const before = screen.getByRole("button", { name: "Trimite" });
+    rerender(
+      <TooltipProvider>
+        <Toggle disabled />
+      </TooltipProvider>,
+    );
+    expect(screen.getByRole("button", { name: "Trimite" })).toBe(before);
+  });
+
+  it("keeps the same element when its text comes and goes", async () => {
+    function Maybe({ text }: { text?: string }) {
+      return (
+        <Hint text={text}>
+          <button>Acțiune</button>
+        </Hint>
+      );
+    }
+    const { rerender } = inShell(<Maybe />);
+    const before = screen.getByRole("button");
+    rerender(
+      <TooltipProvider>
+        <Maybe text="Acum are un sfat" />
+      </TooltipProvider>,
+    );
+    expect(screen.getByRole("button")).toBe(before);
+  });
+
+  it("opens nothing, and points at nothing, when there is no text", async () => {
+    inShell(
       <Hint text={undefined}>
         <button>Acțiune</button>
       </Hint>,
     );
-    expect(container.innerHTML).toBe("<button>Acțiune</button>");
+    const button = screen.getByRole("button");
+    await focus(button);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(button.getAttribute("aria-describedby")).toBeNull();
   });
 });
 
 describe("NMButton hint", () => {
+  it("says why it is disabled while disabled, and what it does otherwise", async () => {
+    function Sign({ disabled }: { disabled: boolean }) {
+      return (
+        <NMButton
+          disabled={disabled}
+          hint="Fișa devine definitivă"
+          disabledHint="Completați diagnosticul ca să puteți semna"
+        >
+          Semnează
+        </NMButton>
+      );
+    }
+    const { rerender } = inShell(<Sign disabled />);
+    await focus(screen.getByRole("button").parentElement!);
+    expect((await screen.findByRole("tooltip")).textContent).toBe(
+      "Completați diagnosticul ca să puteți semna",
+    );
+    rerender(
+      <TooltipProvider>
+        <Sign disabled={false} />
+      </TooltipProvider>,
+    );
+    await act(async () => screen.getByRole("button").parentElement!.blur());
+    await focus(screen.getByRole("button"));
+    expect((await screen.findByRole("tooltip")).textContent).toBe("Fișa devine definitivă");
+  });
+
   it("names an icon-only button after its hint", () => {
     inShell(
       <NMButton hint="Șterge rândul">
