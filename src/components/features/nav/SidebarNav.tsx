@@ -8,7 +8,7 @@ import {
   Building2,
   CalendarClock,
   FileText,
-  HandHelping,
+  LifeBuoy,
   SlidersHorizontal,
   LayoutDashboard,
   type LucideIcon,
@@ -120,7 +120,7 @@ const NAV: NavItem[] = [
     href: "/support",
     label: "Suport",
     hint: "Sesizări către echipa NeuralMed: erori, îmbunătățiri, funcționalități noi",
-    icon: HandHelping,
+    icon: LifeBuoy,
     show: (c) => c.support,
   },
   // Documentație (docs/plans/documentatie.md): everyone; the tree inside is
