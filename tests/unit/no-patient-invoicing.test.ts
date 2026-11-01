@@ -3,15 +3,9 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-// 7.10: cabinets no longer invoice patients. Nothing may read or write
-// tier1.invoices except the offboarding export (the safety copy before the
-// DROP); the financial reports went in 7.11. Once the DROP lands, this list
-// empties.
-
-const STILL_ALLOWED = new Set([
-  "src/lib/db/tier1/schema.ts",
-  "scripts/export-practice-offboarding.mts",
-]);
+// 7.10: cabinets no longer invoice patients. Step 1 removed every reader and
+// writer, 7.11 the financial reports, and 0139 dropped tier1.invoices after a
+// read-only export. Nothing in src/ or scripts/ may name the table again.
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -28,18 +22,28 @@ const READS_INVOICES = [
 ];
 
 describe("patient invoicing is gone (7.10)", () => {
-  it("only the offboarding export still touches tier1.invoices", () => {
-    const offenders = [...files("src"), ...files("scripts")]
-      .filter((f) => !STILL_ALLOWED.has(f))
-      .filter((f) => READS_INVOICES.some((re) => re.test(readFileSync(f, "utf8"))));
+  it("nothing touches tier1.invoices", () => {
+    const offenders = [...files("src"), ...files("scripts")].filter((f) =>
+      READS_INVOICES.some((re) => re.test(readFileSync(f, "utf8"))),
+    );
     expect(offenders).toEqual([]);
   });
 
+  it("migration 0139 drops the table", () => {
+    expect(
+      readFileSync("db/migrations/0139_drop_invoices.sql", "utf8"),
+    ).toMatch(/^DROP TABLE IF EXISTS tier1\.invoices;$/m);
+  });
+
   it("the daily invoice job is not registered", () => {
-    expect(readFileSync("src/app/api/inngest/route.ts", "utf8")).not.toContain("generateInvoices");
+    expect(readFileSync("src/app/api/inngest/route.ts", "utf8")).not.toContain(
+      "generateInvoices",
+    );
   });
 
   it("the doctor's assistant has no invoice tool", () => {
-    expect(readFileSync("src/features/assistant/server/agent.ts", "utf8")).not.toContain("getBillingStatus");
+    expect(
+      readFileSync("src/features/assistant/server/agent.ts", "utf8"),
+    ).not.toContain("getBillingStatus");
   });
 });

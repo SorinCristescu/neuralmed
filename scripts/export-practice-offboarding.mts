@@ -2,7 +2,7 @@
 // package docs/runbooks/offboarding-export.md promises ("export first,
 // never delete first").
 //
-// Assembles, per practice: tier1 (appointments, visit types, invoices, form
+// Assembles, per practice: tier1 (appointments, visit types, form
 // templates + versions, members), tier2 under the admin connection
 // (patients, visits, notes + amendments, prescriptions, intake responses,
 // summaries, follow-ups, conversations, consents, transcripts), and the
@@ -60,7 +60,6 @@ async function main() {
       members: await sql`select * from tier1.members where practice_id = ${practiceId}`,
       visit_types: await sql`select * from tier1.visit_types where practice_id = ${practiceId}`,
       appointments: await sql`select * from tier1.appointments where practice_id = ${practiceId}`,
-      invoices: await sql`select * from tier1.invoices where practice_id = ${practiceId}`,
       form_templates: await sql`select * from tier1.form_templates where practice_id = ${practiceId}`,
       form_template_versions: await sql`
         select v.* from tier1.form_template_versions v

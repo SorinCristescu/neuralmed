@@ -11,7 +11,7 @@
    grace (billing_status 'grace' — AI off, data + exports up). Nothing is
    removed at this step, ever.
 2. **Export package.** Assemble per practice:
-   - tier1: appointments, visit types, invoices, form templates+versions
+   - tier1: appointments, visit types, form templates+versions
      (JSON/CSV);
    - tier2 (under an audited context): patients, visits, notes +
      amendments, prescriptions, intake responses, summaries, follow-ups,
