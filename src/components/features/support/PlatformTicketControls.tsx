@@ -8,6 +8,7 @@ import { NMButton, nmButtonVariants } from "@/components/nm/button";
 import { NMLabel } from "@/components/nm/input";
 import { NMSelect, NMSelectContent, NMSelectItem, NMSelectTrigger, NMSelectValue } from "@/components/nm/select";
 import { MessageThread } from "@/components/features/messages/MessageThread";
+import { MessageAttachments } from "@/components/features/support/MessageAttachments";
 import {
   createGithubIssueForTicket,
   markTicketReadByPlatform,
@@ -124,12 +125,14 @@ export function PlatformSupportThread({
   messages,
   unread,
   status,
+  attachmentUrls,
 }: {
   id: string;
   number: number;
   messages: SupportMessage[];
   unread: boolean;
   status: SupportStatus;
+  attachmentUrls: Record<string, string>;
 }) {
   return (
     <MessageThread
@@ -149,6 +152,7 @@ export function PlatformSupportThread({
       otherName="Cabinetul"
       sendHint="Expeditorul vede răspunsul în Suport; merge și ⌘/Ctrl + Enter"
       closedNote={status === "closed" ? "Sesizarea este închisă. Schimbați starea ca să răspundeți." : undefined}
+      renderExtra={(m) => <MessageAttachments message={m} urls={attachmentUrls} />}
     />
   );
 }

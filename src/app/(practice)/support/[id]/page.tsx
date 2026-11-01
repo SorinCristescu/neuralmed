@@ -5,6 +5,7 @@ import { ChevronLeft } from "lucide-react";
 import { ReportBreadcrumbTrail } from "@/components/features/nav/breadcrumb-tabs";
 import { CabinetSupportThread } from "@/components/features/support/CabinetSupportThread";
 import { Hint } from "@/components/ui/hint";
+import { signedAttachmentUrls } from "@/features/support/server/attachments";
 import { cabinetSender } from "@/features/support/server/sender";
 import { getThreadFor } from "@/features/support/server/tickets";
 import { SUPPORT_CATEGORY_LABEL, SUPPORT_STATUS_LABEL, formatTicketNumber } from "@/features/support/support";
@@ -21,6 +22,7 @@ export default async function SupportTicketPage({ params }: { params: Promise<{ 
   const thread = sender ? await getThreadFor(sender, id) : null;
   if (!thread) notFound();
   const number = formatTicketNumber(thread.number);
+  const attachmentUrls = await signedAttachmentUrls(thread.messages.flatMap((m) => m.attachments));
   return (
     <section className="grid max-w-3xl gap-4 p-8 pt-6">
       <ReportBreadcrumbTrail labels={[number]} />
@@ -54,7 +56,7 @@ export default async function SupportTicketPage({ params }: { params: Promise<{ 
           )}
         </dl>
       </header>
-      <CabinetSupportThread id={thread.id} messages={thread.messages} unread={thread.unread} status={thread.status} />
+      <CabinetSupportThread id={thread.id} messages={thread.messages} unread={thread.unread} status={thread.status} attachmentUrls={attachmentUrls} />
     </section>
   );
 }

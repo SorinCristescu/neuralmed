@@ -8,6 +8,7 @@ import {
   type SupportStatus,
 } from "@/features/support/support";
 import { realPracticeIdsSql } from "@/features/platform/realPractices";
+import { attachmentsByMessage } from "@/features/support/server/attachments";
 import { db1 } from "@/lib/db/tier1/client";
 import { demoAccess, demoRequests, practices, supportMessages, supportTickets } from "@/lib/db/tier1/schema";
 
@@ -166,6 +167,7 @@ export async function getTicketForPlatform(id: string): Promise<PlatformTicket |
     .from(supportMessages)
     .where(eq(supportMessages.ticketId, id))
     .orderBy(asc(supportMessages.createdAt));
+  const attachments = await attachmentsByMessage(messages.map((m) => m.id));
   return {
     ...toRow(row),
     pagePath: row.pagePath,
@@ -180,6 +182,7 @@ export async function getTicketForPlatform(id: string): Promise<PlatformTicket |
       authorName: m.authorName,
       body: m.body,
       createdAt: m.createdAt.toISOString(),
+      attachments: attachments.get(m.id) ?? [],
     })),
   };
 }
