@@ -73,7 +73,6 @@ export type DataSource = {
 
 /** Tables that must never back a source (tested). */
 export const DENYLIST = [
-  "invoices",
   "appointments",
   "intake_tokens",
   "platform_push_subscriptions",

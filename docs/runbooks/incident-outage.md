@@ -29,7 +29,7 @@ degraded path is available, communicate, recover.
 | Stripe | Checkout/billing webhooks | The product keeps working — billing_status only changes via webhooks, no cliff | Replay webhooks from the Stripe dashboard after recovery |
 | Supabase (DB) | Everything | — (full outage) | Vendor recovery; if data corruption: PITR per docs/runbooks/restore-drill.md |
 | Vercel | The app | AI phone reception also down (webhooks) | Vendor recovery; consider `vercel rollback` if it's our deploy |
-| Inngest | Async jobs (pipeline, reminders, sweeps, invoices) | Capture + manual notes work; jobs queue and run on recovery (all idempotent) | Vendor recovery; check the Inngest dashboard for stuck runs |
+| Inngest | Async jobs (pipeline, reminders, sweeps) | Capture + manual notes work; jobs queue and run on recovery (all idempotent) | Vendor recovery; check the Inngest dashboard for stuck runs |
 
 ## Deploy-caused incidents
 

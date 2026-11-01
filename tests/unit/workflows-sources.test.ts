@@ -24,7 +24,7 @@ describe("sources", () => {
       expect(DENYLIST, s.key).not.toContain(name);
     }
     expect(DENYLIST).toEqual(
-      expect.arrayContaining(["invoices", "appointments", "intake_tokens", "platform_push_subscriptions"]),
+      expect.arrayContaining(["appointments", "intake_tokens", "platform_push_subscriptions"]),
     );
   });
 
