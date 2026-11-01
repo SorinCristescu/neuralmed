@@ -79,8 +79,10 @@ export default async function PracticeLayout({
   const demoIdentity = isDemo() ? await getDemoIdentity(ctx) : null;
   const pages: AppPage[] = ["today", "appointments", "patients", "messages", "medications", "forms", "reports", "organization", "support"];
   const caps = Object.fromEntries(pages.map((p) => [p, canOpen(ctx, p)])) as NavCaps;
-  // Suport (#224): the sesizări with a reply from the NeuralMed team not read yet.
-  const supportUnread = caps.support ? await unreadCountForPractice(ctx.practiceId) : 0;
+  // Suport (#224): the sesizări with a reply from the NeuralMed team not read
+  // yet. Not in the demo, whose sesizări live in production (#228): the
+  // Suport page shows them there, without a relay call on every navigation.
+  const supportUnread = caps.support && !isDemo() ? await unreadCountForPractice(ctx.practiceId) : 0;
   const shellKeys = practiceShellKeys(ctx);
 
   // Viewport-locked shell on the shadcn SidebarProvider: the collapsible

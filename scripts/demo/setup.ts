@@ -41,6 +41,8 @@ const COPY = [
   /^NEXT_PUBLIC_CLERK_/,
   /^CLERK_SECRET_KEY$/,
   /^SUPERADMIN_CLERK_IDS$/,
+  // Suport (#228): the demo relays sesizări to the real app with the same secret.
+  /^SUPPORT_RELAY_SECRET$/,
   /^ANTHROPIC_API_KEY$/,
   /^AI_MODEL_/,
   /^ELEVENLABS_(API_KEY|API_URL|STT_URL|STT_MODEL|STT_LANGUAGE|STT_BATCH_MODEL|MODEL|ZRM_CONFIRMED)$/,

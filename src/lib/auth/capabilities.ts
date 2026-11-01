@@ -46,8 +46,9 @@ export const isPhysician = (c: MemberCaps) => c.clinicalRole === "physician";
 // Every admin also opens Mesaje.
 //   No role, no admin        Documentație, Profil
 //
-// Documentație and Profil are open to everyone. Suport (#224): every admin,
-// in the main app; the demo opens it once it relays to production (#228).
+// Documentație and Profil are open to everyone. Suport (#224): every admin
+// in the main app; in the demo every visitor, whatever the persona, since the
+// personas are fictional and the sesizare comes from the real person (#228).
 export type AppPage =
   | "today"
   | "appointments"
@@ -84,7 +85,7 @@ export function canOpen(c: MemberCaps, page: AppPage): boolean {
     case "organization":
       return canManage(c);
     case "support":
-      return canManage(c) && process.env.NEXT_PUBLIC_DEMO_MODE !== "1";
+      return canManage(c) || process.env.NEXT_PUBLIC_DEMO_MODE === "1";
   }
 }
 

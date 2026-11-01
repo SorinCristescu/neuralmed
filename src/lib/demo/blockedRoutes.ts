@@ -25,6 +25,8 @@ export const DEMO_BLOCKED_API = [
   "/api/webhooks/stripe(.*)",
   "/api/webhooks/twilio/status(.*)",
   "/api/agent/(.*)",
+  // Suport (#228): the demo relays sesizări TO production and serves none.
+  "/api/support/(.*)",
 ];
 
 // Pages whose forms only work on the real site. On the demo deployment a
