@@ -48,12 +48,14 @@ function senderScope(sender: SupportSender): SQL {
     : and(eq(supportTickets.source, "demo"), eq(supportTickets.clerkUserId, sender.clerkUserId))!;
 }
 
-// A reply from the platform the sender has not read yet.
+// A reply from the platform the sender has not read yet. The outer table is
+// named in full: interpolated, Drizzle writes a bare "id", which inside the
+// subquery would mean the message's own id.
 const unreadBySender = sql<boolean>`exists (
   select 1 from tier1.support_messages m
-  where m.ticket_id = ${supportTickets.id}
+  where m.ticket_id = "support_tickets"."id"
     and m.author = 'platform'
-    and m.created_at > coalesce(${supportTickets.cabinetReadAt}, '-infinity'::timestamptz)
+    and m.created_at > coalesce("support_tickets"."cabinet_read_at", '-infinity'::timestamptz)
 )`;
 
 const summaryColumns = {

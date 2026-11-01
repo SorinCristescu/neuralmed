@@ -30,7 +30,8 @@ async function ensureSupportBucket(): Promise<void> {
 }
 
 const pendingPrefix = (clerkUserId: string) => `pending/${clerkUserId}/`;
-const PENDING_RE = /^pending\/[A-Za-z0-9_]+\/[0-9a-f-]{36}$/;
+// No slash or dot in the user part: the path cannot leave pending/<user>/.
+const PENDING_RE = /^pending\/[A-Za-z0-9_-]+\/[0-9a-f-]{36}$/;
 
 export async function prepareUploads(
   clerkUserId: string,
