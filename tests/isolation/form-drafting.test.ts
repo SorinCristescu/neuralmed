@@ -93,10 +93,12 @@ describe.skipIf(!hasCreds)("draft-form-from-upload pipeline (live)", () => {
       const extracted = await extractDocumentText(uploadId);
       expect(extracted.ok, "PDF text extraction").toBe(true);
       if (!extracted.ok) return;
-      expect(extracted.value).toContain("CARDIOLOGIE");
-      expect(extracted.value).toContain("Tensiune");
+      expect(extracted.value.kind).toBe("text");
+      if (extracted.value.kind !== "text") return;
+      expect(extracted.value.text).toContain("CARDIOLOGIE");
+      expect(extracted.value.text).toContain("Tensiune");
 
-      const drafted = await draftSchema(practiceId, extracted.value);
+      const drafted = await draftSchema(practiceId, extracted.value, uploadId);
       expect(drafted.ok, "AI draft passes the Zod contract").toBe(true);
       if (!drafted.ok) return;
 
@@ -124,7 +126,8 @@ describe.skipIf(!hasCreds)("draft-form-from-upload pipeline (live)", () => {
     },
   );
 
-  it("flags an image-only (textless) PDF as permanent failure", async () => {
+  // 7.9: a scan is no longer a failure — it is read by the model as a PDF.
+  it("hands an image-only (textless) PDF on as a scan, with its page count", async () => {
     const { storageAdmin, FORM_UPLOADS_BUCKET } = await import(
       "@/lib/storage/client"
     );
@@ -140,8 +143,7 @@ describe.skipIf(!hasCreds)("draft-form-from-upload pipeline (live)", () => {
       .upload(emptyPdfPath, emptyPdf, { contentType: "application/pdf" });
     try {
       const outcome = await extractDocumentText(emptyPdfPath);
-      expect(outcome.ok).toBe(false);
-      if (!outcome.ok) expect(outcome.reason).toContain("text lizibil");
+      expect(outcome).toEqual({ ok: true, value: { kind: "scanned", pages: 1 } });
     } finally {
       await storageAdmin.storage
         .from(FORM_UPLOADS_BUCKET)

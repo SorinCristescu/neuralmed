@@ -327,8 +327,9 @@ export function BuilderShell({
 
       {aiDraftPending && (
         <p className="border border-border-muted bg-primary-soft p-3 font-mono text-xs uppercase tracking-[0.04em] text-foreground">
-          Schița AI se pregătește din documentul încărcat (~1 minut) —
-          reîncărcați pagina pentru a o vedea. Puteți începe și manual: orice
+          Schița AI se pregătește din documentul încărcat (~1 minut; un PDF
+          scanat poate dura câteva minute) — reîncărcați pagina pentru a o
+          vedea. Puteți începe și manual: orice
           salvare are prioritate.
         </p>
       )}
