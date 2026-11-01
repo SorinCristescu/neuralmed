@@ -1,6 +1,8 @@
 import { cva } from "class-variance-authority";
 import { ClipboardPen, DoorOpen, Globe, MessageCircle, Phone, type LucideIcon } from "lucide-react";
 
+import { Hint } from "@/components/ui/hint";
+import { CHANNEL_LABEL_RO } from "@/features/schedule/channels";
 import type { AppointmentChannel, TEventColor } from "./types";
 
 // Shared status-color styling for appointment badges/blocks/cards. One
@@ -58,6 +60,15 @@ const CHANNEL_ICON: Record<AppointmentChannel, LucideIcon> = {
   staff: ClipboardPen,
 };
 
+// How each channel reads in the icon's hint: who made the booking.
+const CHANNEL_HINT: Record<AppointmentChannel, string> = {
+  whatsapp: "Programată prin WhatsApp",
+  phone_ai: "Programată la telefon, de Recepția AI",
+  portal: "Programată de pacient, din portal",
+  direct: "Venit direct, fără programare",
+  staff: "Programată de cabinet",
+};
+
 export function ChannelIcon({
   channel,
   className,
@@ -66,5 +77,11 @@ export function ChannelIcon({
   className?: string;
 }) {
   const Icon = CHANNEL_ICON[channel];
-  return <Icon className={className} aria-label={channel} />;
+  // Named in Romanian for screen readers (it used to read the raw key,
+  // "phone_ai"); the hint says who made the booking.
+  return (
+    <Hint text={CHANNEL_HINT[channel]}>
+      <Icon className={className} role="img" aria-label={CHANNEL_LABEL_RO[channel]} />
+    </Hint>
+  );
 }
