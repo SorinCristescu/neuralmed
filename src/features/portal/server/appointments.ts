@@ -1,5 +1,7 @@
 import "server-only";
 
+import { portalAppointmentEvent } from "@/features/notifications/center";
+import { recordPatientEvent } from "@/features/notifications/server/center";
 import {
   appointmentView,
   cancelAppointment,
@@ -130,6 +132,9 @@ export async function actOnPortalAppointment(
       resourceTable: "tier1.appointments",
       resourceId: appt.id,
     });
+    // A move or a cancellation reaches the cabinet's bell (#180).
+    const event = portalAppointmentEvent(appt, action);
+    if (event) await recordPatientEvent(event);
   }
   return result;
 }

@@ -10,6 +10,7 @@ import {
   NOTIFICATION_META,
   NOTIFICATION_TYPES,
   MESSAGE_ONLY_TYPES,
+  NOT_FOR_RECEPTION_TYPES,
   PHYSICIAN_ONLY_TYPES,
   type NotificationPrefs,
   type NotificationType,
@@ -85,11 +86,14 @@ export function NotificationPrefsForm({
   initial,
   isPhysician,
   canMessage = false,
+  seesForms = true,
 }: {
   initial: NotificationPrefs;
   isPhysician: boolean;
   /** The Recepție and the Admini: the Mesaje row (#90). */
   canMessage?: boolean;
+  /** Everyone but the Recepție: the completed-forms row (#180). */
+  seesForms?: boolean;
 }) {
   const [prefs, setPrefs] = React.useState(initial);
   // See AssistantConfigForm: `initial` is a prop and never moves, so the
@@ -101,7 +105,8 @@ export function NotificationPrefsForm({
   const types = NOTIFICATION_TYPES.filter(
     (t) =>
       (isPhysician || !PHYSICIAN_ONLY_TYPES.includes(t)) &&
-      (canMessage || !MESSAGE_ONLY_TYPES.includes(t)),
+      (canMessage || !MESSAGE_ONLY_TYPES.includes(t)) &&
+      (seesForms || !NOT_FOR_RECEPTION_TYPES.includes(t)),
   );
 
   const set = (

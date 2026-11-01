@@ -127,7 +127,7 @@ export function Topbar({
           cannot tell you something is waiting, whereas a bell in the shell
           can. */}
       <div className="flex shrink-0 items-center gap-3">
-        <NotificationBell />
+        <NotificationBell panel={plane !== "platform"} />
         <Clock />
       </div>
     </header>

@@ -18,12 +18,15 @@ export async function getMyNotificationPrefs(): Promise<{
   prefs: NotificationPrefs;
   isPhysician: boolean;
   canMessage: boolean;
+  /** Forms completed by patients reach everyone but a Recepție-only member (0142). */
+  seesForms: boolean;
 }> {
   const ctx = await getPracticeContext();
   return {
     prefs: await getNotificationPrefs(ctx.memberId),
     isPhysician: isPhysician(ctx),
     canMessage: canMessage(ctx),
+    seesForms: ctx.isAdmin || ctx.clinicalRole !== "receptionist",
   };
 }
 

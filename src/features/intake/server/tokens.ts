@@ -9,6 +9,7 @@ import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { parseFormSchema, type FormSchema } from "@/features/forms/schema";
 import { buildFormValuesSchema } from "@/features/forms/values";
 import { persistSubmission } from "@/features/forms/server/submit";
+import { recordFormCompleted } from "@/features/notifications/server/center";
 import { intakeUrl } from "@/features/intake/url";
 import { readConsentSigner } from "@/features/patients/server/messageSubject";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
@@ -189,6 +190,16 @@ export async function submitIntake(
     .where(eq(intakeTokens.token, token));
 
   await closeMatchingAssignment(appt.practiceId, claimed.appointmentId, claimed.templateVersionId, appt.patientRef);
+
+  // The cabinet's bell (#180). Best-effort.
+  if (appt.patientRef) {
+    await recordFormCompleted({
+      practiceId: appt.practiceId,
+      physicianId: appt.physicianId,
+      patientId: appt.patientRef,
+      form: { templateVersionId: claimed.templateVersionId },
+    });
+  }
 
   return { ok: true };
 }

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { recordFormCompleted } from "@/features/notifications/server/center";
 import { sql } from "drizzle-orm";
 
 import { afterSubmission, submittedValues } from "@/features/forms/server/submit";
@@ -155,6 +156,13 @@ export async function submitPortalForm(
     { practiceId: target.practice_id, patientId: target.patient_id, physicianId, schema: version.schema, context: { kind: "portal", refId: target.id } },
     values,
   );
+  // The cabinet's bell (#180). Best-effort.
+  await recordFormCompleted({
+    practiceId: target.practice_id,
+    physicianId: physicianId ?? null,
+    patientId: target.patient_id,
+    form: { templateId: target.form_template_ref },
+  });
 
   // What the Programare still owes; none left closes its e-mail invitation,
   // exactly as when the last form is filled from the link.

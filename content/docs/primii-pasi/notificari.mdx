@@ -1,6 +1,6 @@
 ---
 title: Notificările
-description: Clopoțelul, centrul de notificări și cum alegeți ce notificări primiți.
+description: Clopoțelul, panoul de notificări, citit și necitit, și cum alegeți ce notificări primiți.
 routes: ["/notifications"]
 ---
 
@@ -12,11 +12,13 @@ Notificările push nu se trimit în demo.
 
 ## Pentru cine
 
-Toți utilizatorii. Unele notificări sunt doar pentru medici, de exemplu **Notă gata de revizuire**. **Mesaj nou de la un pacient** este doar pentru recepție și administratori.
+Toți utilizatorii. Unele notificări sunt doar pentru medici, de exemplu **Notă gata de revizuire**. **Mesaj nou de la un pacient** este doar pentru recepție și administratori. **Formular completat de pacient** nu ajunge la recepție.
 
 ## Clopoțelul
 
-Clopoțelul din dreapta barei de sus numără lucrurile **încă deschise**, nu pe cele necitite. Numărul scade doar când rezolvați ceva. Fără nimic în așteptare, clopoțelul este gri.
+Clopoțelul din dreapta barei de sus numără notificările **necitite**. O notificare cu prioritate ridicată rămâne în număr cât timp este deschisă, chiar dacă ați citit-o. Fără nimic necitit, clopoțelul este gri.
+
+Apăsați pe clopoțel ca să deschideți **panoul de notificări**. Notificările sunt grupate: **Urgente** primele, apoi **Azi**, **Ieri** și **Mai devreme**. O notificare necitită are un pătrat albastru în stânga.
 
 ## Ce notificări există
 
@@ -33,27 +35,34 @@ Clopoțelul din dreapta barei de sus numără lucrurile **încă deschise**, nu 
 | **Notă gata de revizuire** (doar medici) | Normală |
 | **Mesaj nou de la un pacient** (doar recepție și administratori; vedeți [Mesajele de la pacienți](/documentatie/comunicare-cu-pacientii/mesaje)) | Normală |
 | **Următorul pacient** | Normală |
+| **Programare nouă din portal**, **Programare mutată din portal**, **Programare anulată din portal** (pacientul a programat, a mutat sau a anulat singur, din portal sau din aplicația pacientului; o vede medicul programării, recepția, asistenții și administratorii) | Normală |
+| **Formular completat de pacient** (din portal sau din linkul primit pe e-mail; îl vede medicul, asistenții și administratorii) | Normală |
 
-Notificările cu prioritate ridicată apar primele, cu o bară galbenă în stânga.
+Notificările despre pacienți rămân în panou 14 zile.
+
+Notificările cu prioritate ridicată apar primele, în grupul **Urgente**, pe fond galben.
 
 ## Pași
 
 <Pasi>
-  <Pas titlu="Deschideți centrul de notificări">
-    Apăsați pe clopoțel. Se deschide **Centrul de notificări**.
+  <Pas titlu="Deschideți panoul">
+    Apăsați pe clopoțel. Panoul se deschide sub el. Pentru lista întreagă, apăsați <Buton secundar>Toate notificările</Buton> în josul panoului.
   </Pas>
   <Pas titlu="Deschideți o notificare">
-    Apăsați pe rândul notificării. Ajungeți la pagina unde o rezolvați, de exemplu fișa pacientului sau consultația.
+    Apăsați pe rândul notificării. Notificarea devine citită și ajungeți la pagina unde o rezolvați, de exemplu fișa pacientului, consultația sau agenda, în ziua programării.
+  </Pas>
+  <Pas titlu="Marcați ca citite">
+    Apăsați pe pătratul albastru din stânga unui rând ca să marcați doar acea notificare. Apăsați <Buton secundar>Marchează toate ca citite</Buton> ca să le marcați pe toate.
   </Pas>
   <Pas titlu="Închideți ce ați rezolvat">
-    Apăsați <Buton secundar>Închide</Buton> pe rândul notificării. Schițele de note, „Următorul pacient” și mesajele de la pacienți nu au acest buton: ele dispar singure când nu mai sunt valabile, iar un mesaj când îl citiți.
+    Apăsați pe **X** de pe rândul notificării. Schițele de note, „Următorul pacient”, mesajele de la pacienți și notificările despre programări și formulare nu au X: ele dispar singure când nu mai sunt valabile.
   </Pas>
 </Pasi>
 
 <Ecran id="primii-pasi/notificari" alt="Centrul de notificări, cu lista notificărilor deschise">
-  <Marcaj tinta="clopotel" nr={1} eticheta="Clopoțelul cu numărul de notificări deschise." />
+  <Marcaj tinta="clopotel" nr={1} eticheta="Clopoțelul cu numărul de notificări necitite." />
   <Marcaj tinta="lista" nr={2} eticheta="Lista notificărilor." />
-  <Sageata tinta="buton-inchide" eticheta="3. Apăsați Închide" pozitie="stanga" />
+  <Sageata tinta="buton-inchide" eticheta="4. Apăsați X" pozitie="stanga" />
 </Ecran>
 
 ## Alegeți ce primiți
@@ -94,8 +103,8 @@ Deschideți profilul (numele dumneavoastră, jos în meniu) și fila <Meniu>Noti
   <Intrebare intrebare="Nu văd secțiunea Notificări push pe acest dispozitiv.">
     Browserul dumneavoastră nu acceptă alertele push sau ele nu sunt disponibile încă. Notificările din aplicație funcționează normal.
   </Intrebare>
-  <Intrebare intrebare="Clopoțelul arată un număr, dar am rezolvat totul.">
-    Numărul se actualizează când schimbați pagina sau reveniți în fereastră. Poate întârzia cel mult 30 de secunde.
+  <Intrebare intrebare="Clopoțelul arată un număr, dar am citit totul.">
+    O notificare cu prioritate ridicată rămâne în număr până o rezolvați. Altfel, numărul se actualizează când închideți panoul, schimbați pagina sau reveniți în fereastră; poate întârzia cel mult 30 de secunde.
   </Intrebare>
   <Intrebare intrebare="Comutatorul Asistent AI nu are niciun efect.">
     Preferința se salvează de pe acum. Se va aplica atunci când asistentul vocal va putea anunța notificările.

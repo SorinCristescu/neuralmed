@@ -14,6 +14,13 @@ import { listCalendarDataForContext } from "@/features/schedule/server/appointme
 import { countNotificationsForContext } from "@/features/notifications/server/count";
 import { listInboxForContext } from "@/features/messages/server/inbox";
 import { getNotificationPrefs } from "@/features/notifications/server/prefs";
+import { eventNotification } from "@/features/notifications/center";
+import {
+  eventType,
+  listPatientEventsForContext,
+  markReadForContext,
+  readIdsForContext,
+} from "@/features/notifications/server/center";
 import { taskDetail, taskHref } from "@/features/notifications/task-items";
 import {
   isUpcoming,
@@ -52,6 +59,9 @@ export type NotificationItem = {
   createdAt: string;
   // Task-backed items can be dismissed; derived items (draft-ready) cannot.
   dismissible: boolean;
+  // Read by this member (0142, #180). An urgent item stays in the bell's
+  // count while open, read or not.
+  read: boolean;
 };
 
 export async function getNotifications(): Promise<{
@@ -79,6 +89,7 @@ export async function getNotifications(): Promise<{
         href: taskHref(t.source, t.detail) ?? meta.href,
         createdAt: t.createdAt,
         dismissible: true,
+        read: false,
       };
     });
 
@@ -95,6 +106,7 @@ export async function getNotifications(): Promise<{
         href: `/visits/${q.visitId}`,
         createdAt: q.draftReadyAt,
         dismissible: false,
+        read: false,
       });
     }
   }
@@ -105,13 +117,15 @@ export async function getNotifications(): Promise<{
     for (const t of await listInboxForContext(ctx)) {
       if (t.unread === 0) continue;
       items.push({
-        id: `msg:${t.patientId}`,
+        // The last Mesaj is part of the id: a new one makes the thread unread again.
+        id: messageItemId(t.patientId, t.last.createdAt),
         priority: "normal",
         title: NOTIFICATION_META.patient_message.title,
         detail: t.unread > 1 ? `${t.patientName} · ${t.unread} mesaje` : t.patientName,
         href: `/mesaje/${t.patientId}`,
         createdAt: t.last.createdAt,
         dismissible: false,
+        read: false,
       });
     }
   }
@@ -155,10 +169,25 @@ export async function getNotifications(): Promise<{
           // the top of the normal band — where a 10-minute warning belongs.
           createdAt: now.toISOString(),
           dismissible: false,
+          read: false,
         });
       }
     }
   }
+
+  // What patients did on their own (#180): bookings, moves, cancellations
+  // and forms. RLS decides who sees which (0142).
+  const events = await listPatientEventsForContext(ctx).catch(() => []);
+  for (const e of events) {
+    if (prefs[eventType(e.kind)].inApp === false) continue;
+    items.push(eventNotification(e));
+  }
+
+  const read = await readIdsForContext(
+    ctx,
+    items.map((i) => i.id),
+  ).catch(() => new Set<string>());
+  for (const i of items) i.read = read.has(i.id);
 
   // High priority first, then newest.
   items.sort((a, b) => {
@@ -166,6 +195,22 @@ export async function getNotifications(): Promise<{
     return b.createdAt.localeCompare(a.createdAt);
   });
   return { items };
+}
+
+// The thread's id carries its last Mesaj (epoch ms), like count.ts builds it.
+function messageItemId(patientId: string, lastAt: string): string {
+  return `msg:${patientId}:${new Date(lastAt).getTime()}`;
+}
+
+const markSchema = z.object({ ids: z.array(z.string().min(1).max(120)).min(1).max(200) });
+
+// „Citit”: one item when it is opened, or the whole panel at once (#180).
+export async function markNotificationsRead(input: z.infer<typeof markSchema>): Promise<{ ok: boolean }> {
+  const parsed = markSchema.safeParse(input);
+  if (!parsed.success) return { ok: false };
+  const ctx = await getPracticeContext();
+  await markReadForContext(ctx, parsed.data.ids);
+  return { ok: true };
 }
 
 // Badge count for the header bell — the cheap sibling of getNotifications.

@@ -149,6 +149,29 @@ export const TASKS: DemoTask[] = [
   { assigneeRole: "physician", physician: "doctor", patientKey: "f08", source: "followup_attention", status: "done", reason: "Răspuns la follow-up: fără crize de astm, Ventolin rar", createdAt: { day: -6, time: "12:10" } },
 ];
 
+/**
+ * What patients did on their own from the portal (tier2.notification_events,
+ * #180): the bell's panel shows them to the physician of the appointment and
+ * to the Recepție. `startsAt` is the appointment's time (the new one for a
+ * move); none of these is a seeded appointment, so the agenda is untouched.
+ */
+export type DemoPatientEvent = {
+  patientKey: string;
+  physician: DemoPhysicianKey;
+  kind: "portal_booked" | "portal_moved" | "portal_cancelled" | "form_completed";
+  createdAt: DemoAt;
+  startsAt?: DemoAt;
+  previousStartsAt?: DemoAt;
+  formName?: string;
+};
+
+export const PATIENT_EVENTS: DemoPatientEvent[] = [
+  { patientKey: "c03", physician: "owner", kind: "portal_booked", createdAt: { day: 0, time: "06:40" }, startsAt: { day: 6, time: "10:30" } },
+  { patientKey: "f05", physician: "doctor", kind: "portal_moved", createdAt: { day: -1, time: "19:12" }, startsAt: { day: 4, time: "09:00" }, previousStartsAt: { day: 2, time: "11:30" } },
+  { patientKey: "c05", physician: "owner", kind: "portal_cancelled", createdAt: { day: -1, time: "08:05" }, startsAt: { day: 3, time: "12:00" } },
+  { patientKey: "f02", physician: "doctor", kind: "form_completed", createdAt: { day: -3, time: "21:47" }, formName: "Chestionar pre-consultație" },
+];
+
 // ---------------------------------------------------------------------------
 // Patient-proposed updates (pending on purpose) and pre-visit answers
 // ---------------------------------------------------------------------------

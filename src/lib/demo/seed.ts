@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import { inArray, sql } from "drizzle-orm";
 
 import { assignForAppointment } from "@/features/onboarding/server/assign";
-import type { PracticeContext } from "@/lib/auth/context";
+import { systemPracticeContext, type PracticeContext } from "@/lib/auth/context";
 import { runWithPatientContext, runWithPracticeContext, type Tier2Tx } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { icd10Codes, specialty } from "@/lib/db/tier1/schema";
@@ -30,6 +30,7 @@ import { DEMO_ICD10 } from "@/lib/demo/blueprint/icd10";
 import { demoCnp, demoEmail, MAX_DEMO_SLOT } from "@/lib/demo/blueprint/identity";
 import { insertRows, json, type Row } from "@/lib/demo/builders/bulk";
 import { noteFieldRows } from "@/lib/demo/builders/notes";
+import { patientEventRows } from "@/lib/demo/builders/notifications";
 import {
   agendaIdentityRows,
   clinicalRows,
@@ -250,6 +251,24 @@ export async function seedDemoCabinet(input: {
 
   // --- 6. Mesaje between the Pacienți and the Recepție ---------------------
   await writeMessages(bp, ctx, ctxFor("owner"), patientId, personas, input.today);
+
+  // --- 7. What patients did on their own, for the bell (#180) -------------
+  // Written by the system context, as the portal's own paths write them.
+  await runWithPracticeContext(systemPracticeContext(ctx.practiceId), (tx) =>
+    insertRows(
+      tx,
+      "tier2.notification_events",
+      patientEventRows({
+        events: bp.patientEvents,
+        practiceId: ctx.practiceId,
+        physicianId: ctx.physicianId,
+        patientId,
+        instant: ctx.instant,
+        newId: ctx.newId,
+        now: new Date(),
+      }),
+    ),
+  );
 }
 
 /**
