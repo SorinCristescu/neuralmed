@@ -5,14 +5,12 @@ import {
   BellRing,
   CalendarDays,
   ClipboardList,
-  FileText,
-  Home,
   MessageCircle,
-  UserRound,
   Users,
 } from "lucide-react";
 
 import { ArrowLink, Bi } from "@/components/features/landing/primitives";
+import { PatientPhone } from "../illustrations/patient-phone";
 import { MotionRoot } from "../motion";
 import {
   CAPTION,
@@ -28,76 +26,9 @@ import {
 // Pacienți: the Portalul pacientului (src/app/(patient)/portal, Etapa 2).
 // Live only where PATIENT_ACCOUNTS_ENABLED=1. There are no captures of the
 // portal yet (they need the demo "Pacient" persona, #95), so the hero shows a
-// labelled sketch built from the portal's real sections and tab names
-// (PortalShell TABS) instead of a fake screenshot.
+// labelled, animated sketch on the portal's real tab names (PatientPhone)
+// instead of a fake screenshot.
 // Evidence: docs/marketing/texte-landing.md §5.
-
-function PortalSketch() {
-  const tabs = [
-    { icon: <Home />, ro: "Acasă", en: "Home", active: true },
-    { icon: <CalendarDays />, ro: "Programări", en: "Appointments" },
-    { icon: <MessageCircle />, ro: "Mesaje", en: "Messages" },
-    { icon: <UserRound />, ro: "Profil", en: "Profile" },
-  ];
-  return (
-    <figure data-pop className="mx-auto w-full max-w-80">
-      <div className="rounded-[32px] border-2 border-(--lp-line) bg-(--lp-surface) p-2.5 shadow-[6px_6px_0_var(--lp-primary)]">
-        <div aria-hidden className="mx-auto mb-3 h-1.5 w-16 rounded-full bg-(--lp-line)" />
-        <div className="grid gap-3 px-2 pb-3">
-          <div className={`${SMALL} font-semibold text-(--lp-ink)`}>
-            <Bi ro="Bună, Maria" en="Hello, Maria" />
-          </div>
-          <div className="border border-(--lp-line) p-3">
-            <div className="font-mono text-xs uppercase tracking-[0.06em] text-(--lp-muted)">
-              <Bi ro="Următoarea programare" en="Next appointment" />
-            </div>
-            <div className="mt-1 font-sans text-base font-semibold text-(--lp-ink)">
-              <Bi ro="Joi, 18:00 · dr. Ionescu" en="Thu, 6 pm · Dr. Ionescu" />
-            </div>
-            <div className="mt-3 grid grid-cols-3 gap-1.5 font-mono text-[11px] uppercase">
-              <span className="bg-(--lp-primary) py-1.5 text-center text-white">
-                <Bi ro="Confirm" en="Confirm" />
-              </span>
-              <span className="border border-(--lp-line) py-1.5 text-center text-(--lp-ink)">
-                <Bi ro="Mut" en="Move" />
-              </span>
-              <span className="border border-(--lp-line) py-1.5 text-center text-(--lp-ink)">
-                <Bi ro="Anulez" en="Cancel" />
-              </span>
-            </div>
-          </div>
-          <div className="flex items-center gap-2.5 border border-(--lp-hairline) bg-(--lp-panel) p-3 font-mono text-[13px] text-(--lp-ink)">
-            <ClipboardList aria-hidden className="size-4 shrink-0 text-(--lp-primary)" />
-            <Bi ro="De completat: chestionarul dinaintea vizitei" en="To fill in: the pre-visit questionnaire" />
-          </div>
-          <div className="flex items-center gap-2.5 border border-(--lp-hairline) bg-(--lp-panel) p-3 font-mono text-[13px] text-(--lp-ink)">
-            <FileText aria-hidden className="size-4 shrink-0 text-(--lp-primary)" />
-            <Bi ro="Fișa: sumarul vizitei, rețeta, analizele" en="Record: visit summary, prescription, labs" />
-          </div>
-        </div>
-        <div className="grid grid-cols-4 border-t border-(--lp-hairline) pt-2">
-          {tabs.map((t) => (
-            <span
-              key={t.ro}
-              className={`flex flex-col items-center gap-1 py-1 font-mono text-[11px] [&_svg]:size-4 ${
-                t.active ? "text-(--lp-primary)" : "text-(--lp-muted)"
-              }`}
-            >
-              <span aria-hidden>{t.icon}</span>
-              <Bi ro={t.ro} en={t.en} />
-            </span>
-          ))}
-        </div>
-      </div>
-      <figcaption className={`${CAPTION} mt-5 text-center`}>
-        <Bi
-          ro="Schiță: ecranul de start al aplicației pacientului, cu filele ei reale."
-          en="Sketch: the patient app's start screen, with its real tabs."
-        />
-      </figcaption>
-    </figure>
-  );
-}
 
 export function PatientsPage() {
   return (
@@ -119,7 +50,17 @@ export function PatientsPage() {
             </ArrowLink>
           </>
         }
-        aside={<PortalSketch />}
+        aside={
+          <figure className="mx-auto w-full max-w-80">
+            <PatientPhone />
+            <figcaption className={`${CAPTION} mt-5 text-center`}>
+              <Bi
+                ro="Schiță animată: contul pacientului, cu filele reale ale aplicației."
+                en="Animated sketch: the patient account, with the app's real tabs."
+              />
+            </figcaption>
+          </figure>
+        }
       />
 
       <Section
