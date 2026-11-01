@@ -5,6 +5,7 @@ import { format, isSameDay, parseISO } from "date-fns";
 import { ro } from "date-fns/locale";
 
 import { isAppToday } from "@/lib/datetime";
+import { Hint } from "@/components/ui/hint";
 import { cn } from "@/lib/utils";
 import { useCalendar } from "./context";
 import { EventBullet } from "./month-view";
@@ -28,45 +29,54 @@ function YearDayCell({
   onOpenDay: (date: Date) => void;
 }) {
   return (
-    <button
-      type="button"
-      onClick={() => onOpenDay(date)}
-      aria-label={format(date, "d MMMM yyyy", { locale: ro })}
-      className="flex h-11 flex-1 flex-col items-center justify-start gap-0.5 pt-1 hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+    <Hint
+      text={
+        (appointments.length === 0
+          ? ""
+          : `${appointments.length} ${appointments.length === 1 ? "programare" : "programări"} · `) +
+        `Vedeți ${format(date, "d MMMM", { locale: ro })}, pe ore`
+      }
     >
-      <div
-        className={cn(
-          "flex size-6 items-center justify-center rounded-full text-xs font-medium",
-          isAppToday(date) && "bg-primary font-semibold text-primary-foreground",
-        )}
+      <button
+        type="button"
+        onClick={() => onOpenDay(date)}
+        aria-label={format(date, "d MMMM yyyy", { locale: ro })}
+        className="flex h-11 flex-1 flex-col items-center justify-start gap-0.5 pt-1 hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
       >
-        {day}
-      </div>
-
-      {appointments.length > 0 && (
-        <div className="mt-0.5 flex gap-0.5">
-          {appointments.length <= MAX_INDICATORS ? (
-            appointments.map((a) => (
-              <EventBullet
-                key={a.id}
-                color={STATUS_COLOR[a.status]}
-                className="size-1.5"
-              />
-            ))
-          ) : (
-            <>
-              <EventBullet
-                color={STATUS_COLOR[appointments[0].status]}
-                className="size-1.5"
-              />
-              <span className="text-[7px] text-muted-foreground">
-                +{appointments.length - 1}
-              </span>
-            </>
+        <div
+          className={cn(
+            "flex size-6 items-center justify-center rounded-full text-xs font-medium",
+            isAppToday(date) && "bg-primary font-semibold text-primary-foreground",
           )}
+        >
+          {day}
         </div>
-      )}
-    </button>
+
+        {appointments.length > 0 && (
+          <div className="mt-0.5 flex gap-0.5">
+            {appointments.length <= MAX_INDICATORS ? (
+              appointments.map((a) => (
+                <EventBullet
+                  key={a.id}
+                  color={STATUS_COLOR[a.status]}
+                  className="size-1.5"
+                />
+              ))
+            ) : (
+              <>
+                <EventBullet
+                  color={STATUS_COLOR[appointments[0].status]}
+                  className="size-1.5"
+                />
+                <span className="text-[7px] text-muted-foreground">
+                  +{appointments.length - 1}
+                </span>
+              </>
+            )}
+          </div>
+        )}
+      </button>
+    </Hint>
   );
 }
 
@@ -93,13 +103,15 @@ function YearMonth({
 
   return (
     <div className="flex flex-col">
-      <button
-        type="button"
-        onClick={() => onOpenMonth(new Date(month.getFullYear(), month.getMonth(), 1))}
-        className="w-full border px-3 py-2 text-sm font-semibold capitalize hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-      >
-        {format(month, "MMMM", { locale: ro })}
-      </button>
+      <Hint text={`Vedeți ${format(month, "MMMM", { locale: ro })}, pe zile`}>
+        <button
+          type="button"
+          onClick={() => onOpenMonth(new Date(month.getFullYear(), month.getMonth(), 1))}
+          className="w-full border px-3 py-2 text-sm font-semibold capitalize hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        >
+          {format(month, "MMMM", { locale: ro })}
+        </button>
+      </Hint>
 
       <div className="flex-1 space-y-2 border border-t-0 p-3">
         <div className="grid grid-cols-7 gap-x-0.5 text-center">

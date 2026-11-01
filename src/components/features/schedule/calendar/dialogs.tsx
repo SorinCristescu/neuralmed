@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { NMButton } from "@/components/nm/button";
+import { Hint } from "@/components/ui/hint";
 import {
   NMDialog,
   NMDialogContent,
@@ -312,7 +313,12 @@ export function QuickBookDialog({
           </div>
 
           <NMDialogFooter>
-            <NMButton type="submit" disabled={saving || Boolean(confirm && patient.kind === "new")}>
+            <NMButton
+              type="submit"
+              disabled={saving || Boolean(confirm && patient.kind === "new")}
+              hint="Programarea apare în calendar; pacientul primește confirmarea pe e-mail, dacă are adresă"
+              disabledHint={saving ? "Se salvează…" : "Răspundeți întâi: e aceeași persoană?"}
+            >
               {saving ? "Se salvează…" : "Programează"}
             </NMButton>
           </NMDialogFooter>
@@ -437,7 +443,11 @@ function RescheduleDialog({
           )}
 
           <NMDialogFooter>
-            <NMButton type="submit" disabled={saving}>
+            <NMButton
+              type="submit"
+              disabled={saving}
+              hint="Programarea trece la ora aleasă; pacientul primește un e-mail, dacă are adresă"
+            >
               {saving ? "Se salvează…" : "Mută"}
             </NMButton>
           </NMDialogFooter>
@@ -568,13 +578,15 @@ export function AppointmentDetailsDialog({
             <div>
               <p>Telefon pacient</p>
               {appointment.patientPhone ? (
-                <a
-                  data-doc="telefon-pacient"
-                  href={`tel:${appointment.patientPhone}`}
-                  className="font-mono text-sm text-primary underline underline-offset-4"
-                >
-                  {appointment.patientPhone}
-                </a>
+                <Hint text="Sunați pacientul de pe acest dispozitiv" side="right">
+                  <a
+                    data-doc="telefon-pacient"
+                    href={`tel:${appointment.patientPhone}`}
+                    className="font-mono text-sm text-primary underline underline-offset-4"
+                  >
+                    {appointment.patientPhone}
+                  </a>
+                </Hint>
               ) : (
                 <p className="text-sm text-muted-foreground">Fără număr în fișă</p>
               )}
@@ -657,7 +669,7 @@ export function AppointmentDetailsDialog({
                 data-doc="buton-confirma"
                 disabled={confirming}
                 onClick={confirm}
-                title="Pacientul a confirmat sau este la recepție"
+                hint="Marcați că pacientul a confirmat sau a venit la recepție"
               >
                 {confirming ? "Se confirmă…" : "Confirmă"}
               </NMButton>
@@ -669,6 +681,11 @@ export function AppointmentDetailsDialog({
               data-doc="buton-anuleaza"
               disabled={cancelling}
               onClick={cancel}
+              hint={
+                confirmCancel
+                  ? "Apăsați din nou ca să anulați; nu se poate reveni"
+                  : "Ora se eliberează; pacientul primește un e-mail, dacă are adresă"
+              }
             >
               {cancelling
                 ? "Se anulează…"
@@ -680,7 +697,11 @@ export function AppointmentDetailsDialog({
               appointment={appointment}
               onDone={() => onOpenChange(false)}
             >
-              <NMButton type="button" data-doc="buton-muta">
+              <NMButton
+                type="button"
+                data-doc="buton-muta"
+                hint="Alegeți altă zi, oră sau alt medic"
+              >
                 Mută
               </NMButton>
             </RescheduleDialog>

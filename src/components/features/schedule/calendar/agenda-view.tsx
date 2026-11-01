@@ -13,11 +13,12 @@ import { ro } from "date-fns/locale";
 import { CalendarX2, Clock, Stethoscope, UserRound } from "lucide-react";
 
 import { ReadinessBadge } from "@/components/features/onboarding/OutstandingWork";
+import { Hint } from "@/components/ui/hint";
 import { cn } from "@/lib/utils";
 import { useCalendar } from "./context";
 import { AppointmentDetailsDialog } from "./dialogs";
 import { ChannelIcon, EventDot, eventColorKey, eventColorVariants } from "./event-styles";
-import { confirmationAlertClass } from "./helpers";
+import { appointmentCardHint, confirmationAlertClass } from "./helpers";
 import { useConfirmationAlert } from "./use-now";
 import {
   STATUS_COLOR,
@@ -53,58 +54,60 @@ function AgendaCard({
 
   return (
     <AppointmentDetailsDialog appointment={appointment}>
-      <div
-        role="button"
-        tabIndex={0}
-        onKeyDown={onKeyDown}
-        className={cn(
-          "flex select-none items-center justify-between gap-3 border p-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-          eventColorVariants({ color }),
-          confirmationAlertClass(alert),
-        )}
-      >
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-1.5">
-            {["mixed", "dot"].includes(badgeVariant) && (
-              <EventDot className="event-dot shrink-0" />
-            )}
-            <p className="font-medium">
-              {currentDay && totalDays && (
-                <span className="mr-1 text-xs">
-                  Ziua {currentDay}/{totalDays} •{" "}
-                </span>
+      <Hint text={appointmentCardHint(appointment, alert, null)}>
+        <div
+          role="button"
+          tabIndex={0}
+          onKeyDown={onKeyDown}
+          className={cn(
+            "flex select-none items-center justify-between gap-3 border p-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+            eventColorVariants({ color }),
+            confirmationAlertClass(alert),
+          )}
+        >
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center gap-1.5">
+              {["mixed", "dot"].includes(badgeVariant) && (
+                <EventDot className="event-dot shrink-0" />
               )}
-              {appointment.patientName}
-            </p>
+              <p className="font-medium">
+                {currentDay && totalDays && (
+                  <span className="mr-1 text-xs">
+                    Ziua {currentDay}/{totalDays} •{" "}
+                  </span>
+                )}
+                {appointment.patientName}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-1">
+              <UserRound className="size-3 shrink-0" />
+              <p className="text-xs">{appointment.physician.name}</p>
+            </div>
+
+            <div className="flex items-center gap-1">
+              <Clock className="size-3 shrink-0" />
+              <p className="font-mono text-xs">
+                {format(start, "HH:mm")} – {format(end, "HH:mm")}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-1">
+              <Stethoscope className="size-3 shrink-0" />
+              <p className="text-xs">{appointment.visitTypeName}</p>
+            </div>
           </div>
 
-          <div className="flex items-center gap-1">
-            <UserRound className="size-3 shrink-0" />
-            <p className="text-xs">{appointment.physician.name}</p>
-          </div>
-
-          <div className="flex items-center gap-1">
-            <Clock className="size-3 shrink-0" />
-            <p className="font-mono text-xs">
-              {format(start, "HH:mm")} – {format(end, "HH:mm")}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-1">
-            <Stethoscope className="size-3 shrink-0" />
-            <p className="text-xs">{appointment.visitTypeName}</p>
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            <ChannelIcon channel={appointment.channel} className="size-4" />
+            <span className="font-mono text-[10px] uppercase tracking-[0.04em]">
+              {STATUS_LABEL_RO[appointment.status]}
+            </span>
+            {/* The forms' state (#106); nothing while it is unknown. */}
+            {appointment.forms && <ReadinessBadge row={appointment.forms} className="text-[10px]" />}
           </div>
         </div>
-
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          <ChannelIcon channel={appointment.channel} className="size-4" />
-          <span className="font-mono text-[10px] uppercase tracking-[0.04em]">
-            {STATUS_LABEL_RO[appointment.status]}
-          </span>
-          {/* The forms' state (#106); nothing while it is unknown. */}
-          {appointment.forms && <ReadinessBadge row={appointment.forms} className="text-[10px]" />}
-        </div>
-      </div>
+      </Hint>
     </AppointmentDetailsDialog>
   );
 }

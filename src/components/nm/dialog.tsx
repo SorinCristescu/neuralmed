@@ -59,7 +59,10 @@ function NMDialogContent({
         <Hint text="Închide" side="left">
           <DialogPrimitive.Close
             aria-label="Închide"
-            className="absolute top-4 right-4 text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-foreground focus-visible:text-foreground"
+            // size-4: the dialog's sizing rule (globals.css) gives every
+            // non-footer child inline-size containment, which collapsed this
+            // shrink-to-fit button to 0px wide and anchored its hint off-centre.
+            className="absolute top-4 right-4 size-4 text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-foreground focus-visible:text-foreground"
           >
             <X className="size-4" />
           </DialogPrimitive.Close>

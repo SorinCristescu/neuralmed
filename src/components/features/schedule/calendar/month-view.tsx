@@ -3,14 +3,16 @@
 import * as React from "react";
 import { cva } from "class-variance-authority";
 import { endOfDay, format, isSameDay, parseISO, startOfDay } from "date-fns";
+import { ro } from "date-fns/locale";
 
 import { isAppToday } from "@/lib/datetime";
+import { Hint } from "@/components/ui/hint";
 import { cn } from "@/lib/utils";
 import { useCalendar } from "./context";
 import { DraggableAppointment, DroppableDayCell } from "./dnd";
 import { AppointmentDetailsDialog } from "./dialogs";
 import { ChannelIcon, EventDot, eventColorKey, eventColorVariants } from "./event-styles";
-import { confirmationAlertClass } from "./helpers";
+import { appointmentCardHint, confirmationAlertClass } from "./helpers";
 import { useConfirmationAlert } from "./use-now";
 import {
   calculateMonthEventPositions,
@@ -103,42 +105,44 @@ export function AppointmentBadge({
   return (
     <DraggableAppointment appointment={appointment}>
       <AppointmentDetailsDialog appointment={appointment}>
-        <div
-          role="button"
-          tabIndex={0}
-          onKeyDown={onKeyDown}
-          className={cn(
-            "mx-1 flex h-6.5 select-none items-center justify-between gap-1.5 truncate whitespace-nowrap border px-2 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-            eventColorVariants({ color }),
-            confirmationAlertClass(alert),
-            multiDayPositionClasses[position],
-            className,
-          )}
-        >
-          <div className="flex items-center gap-1.5 truncate">
-            {!["middle", "last"].includes(position) &&
-              ["mixed", "dot"].includes(badgeVariant) && (
-                <EventDot className="event-dot shrink-0" />
-              )}
-            {renderText && (
-              <p className="flex-1 truncate font-semibold">
-                {currentDay && (
-                  <span className="text-xs">
-                    Ziua {currentDay}/{totalDays} •{" "}
-                  </span>
+        <Hint text={appointmentCardHint(appointment, alert, "day")}>
+          <div
+            role="button"
+            tabIndex={0}
+            onKeyDown={onKeyDown}
+            className={cn(
+              "mx-1 flex h-6.5 select-none items-center justify-between gap-1.5 truncate whitespace-nowrap border px-2 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+              eventColorVariants({ color }),
+              confirmationAlertClass(alert),
+              multiDayPositionClasses[position],
+              className,
+            )}
+          >
+            <div className="flex items-center gap-1.5 truncate">
+              {!["middle", "last"].includes(position) &&
+                ["mixed", "dot"].includes(badgeVariant) && (
+                  <EventDot className="event-dot shrink-0" />
                 )}
-                {appointment.patientName}
-              </p>
+              {renderText && (
+                <p className="flex-1 truncate font-semibold">
+                  {currentDay && (
+                    <span className="text-xs">
+                      Ziua {currentDay}/{totalDays} •{" "}
+                    </span>
+                  )}
+                  {appointment.patientName}
+                </p>
+              )}
+            </div>
+
+            {renderText && (
+              <span className="flex shrink-0 items-center gap-1">
+                <ChannelIcon channel={appointment.channel} className="size-3" />
+                {format(parseISO(appointment.startsAt), "HH:mm")}
+              </span>
             )}
           </div>
-
-          {renderText && (
-            <span className="flex shrink-0 items-center gap-1">
-              <ChannelIcon channel={appointment.channel} className="size-3" />
-              {format(parseISO(appointment.startsAt), "HH:mm")}
-            </span>
-          )}
-        </div>
+        </Hint>
       </AppointmentDetailsDialog>
     </DraggableAppointment>
   );
@@ -171,18 +175,20 @@ function DayCell({
           isMonday && "border-l-0",
         )}
       >
-        <button
-          onClick={() => onOpenDay(date)}
-          aria-label={`Deschide ziua ${format(date, "d MMMM")}`}
-          className={cn(
-            "flex size-6 translate-x-1 items-center justify-center rounded-full text-xs font-semibold hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring lg:px-2",
-            !currentMonth && "opacity-20",
-            isAppToday(date) &&
-              "bg-primary font-bold text-primary-foreground hover:bg-primary",
-          )}
-        >
-          {day}
-        </button>
+        <Hint text={`Vedeți ${format(date, "d MMMM", { locale: ro })}, pe ore`} align="start">
+          <button
+            onClick={() => onOpenDay(date)}
+            aria-label={`Deschide ziua ${format(date, "d MMMM", { locale: ro })}`}
+            className={cn(
+              "flex size-6 translate-x-1 items-center justify-center rounded-full text-xs font-semibold hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring lg:px-2",
+              !currentMonth && "opacity-20",
+              isAppToday(date) &&
+                "bg-primary font-bold text-primary-foreground hover:bg-primary",
+            )}
+          >
+            {day}
+          </button>
+        </Hint>
 
         <div
           className={cn(
