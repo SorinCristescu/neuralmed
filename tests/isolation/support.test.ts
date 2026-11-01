@@ -41,7 +41,9 @@ const input = { category: "bug" as const, subject: "Calendarul nu se încarcă",
 const meta = { userAgent: "vitest", appVersion: "test" };
 
 async function platformReply(ticketId: string, body = "Ne uităm acum.") {
-  const at = new Date(Date.now() + 1000);
+  // A moment after the sesizare was written, as when the team answers.
+  await new Promise((r) => setTimeout(r, 10));
+  const at = new Date();
   await db1.insert(supportMessages).values({ ticketId, author: "platform", authorClerkUserId: "user_staff", authorName: "Echipa NeuralMed", body, createdAt: at });
   await db1.update(supportTickets).set({ lastMessageAt: at }).where(eq(supportTickets.id, ticketId));
 }

@@ -52,11 +52,12 @@ export type PlatformTicket = PlatformTicketRow & {
 
 const visible = or(eq(supportTickets.source, "demo"), sql`${supportTickets.practiceId} in ${realPracticeIdsSql}`);
 
+// The outer table named in full (see tickets.ts: a bare "id" would be the message's).
 const unreadByPlatform = sql<boolean>`exists (
   select 1 from tier1.support_messages m
-  where m.ticket_id = ${supportTickets.id}
+  where m.ticket_id = "support_tickets"."id"
     and m.author = 'cabinet'
-    and m.created_at > coalesce(${supportTickets.platformReadAt}, '-infinity'::timestamptz)
+    and m.created_at > coalesce("support_tickets"."platform_read_at", '-infinity'::timestamptz)
 )`;
 
 const rowColumns = {
