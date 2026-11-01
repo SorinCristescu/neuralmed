@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Tabs as TabsPrimitive } from "radix-ui";
 
+import { Hint, type HintSide } from "@/components/ui/hint";
 import { cn } from "@/lib/utils";
 
 // NeuralMed tabs on the Radix Tabs primitive. Underline style, flat (radius
@@ -39,20 +40,29 @@ function NMTabsList({
 
 function NMTabsTrigger({
   className,
+  hint,
+  // Tabs sit under the top bar or at the head of a card: open downwards.
+  hintSide = "bottom",
   ...props
-}: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
+}: React.ComponentProps<typeof TabsPrimitive.Trigger> & {
+  // What the tab holds (components/ui/hint.tsx says what to write).
+  hint?: string;
+  hintSide?: HintSide;
+}) {
   return (
-    <TabsPrimitive.Trigger
-      data-slot="nm-tabs-trigger"
-      className={cn(
-        "-mb-px border-b-2 border-transparent px-1 py-3 font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground outline-none transition-colors duration-150 ease-out",
-        "hover:text-foreground focus-visible:text-foreground",
-        "data-[state=active]:border-primary data-[state=active]:text-foreground",
-        "disabled:pointer-events-none disabled:opacity-50",
-        className,
-      )}
-      {...props}
-    />
+    <Hint text={hint} side={hintSide}>
+      <TabsPrimitive.Trigger
+        data-slot="nm-tabs-trigger"
+        className={cn(
+          "-mb-px border-b-2 border-transparent px-1 py-3 font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground outline-none transition-colors duration-150 ease-out",
+          "hover:text-foreground focus-visible:text-foreground",
+          "data-[state=active]:border-primary data-[state=active]:text-foreground",
+          "disabled:pointer-events-none disabled:opacity-50",
+          className,
+        )}
+        {...props}
+      />
+    </Hint>
   );
 }
 

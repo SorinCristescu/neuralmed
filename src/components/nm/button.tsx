@@ -1,6 +1,7 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 
+import { Hint, hasText, type HintSide } from "@/components/ui/hint";
 import { cn } from "@/lib/utils";
 
 // NeuralMed DS button (docs/design.md § Components): Geist Mono uppercase
@@ -41,14 +42,34 @@ function NMButton({
   className,
   variant,
   size,
+  hint,
+  hintSide,
   ...props
-}: React.ComponentProps<"button"> & VariantProps<typeof nmButtonVariants>) {
+}: React.ComponentProps<"button"> &
+  VariantProps<typeof nmButtonVariants> & {
+    // Contextual hint shown on hover and focus (components/ui/hint.tsx says
+    // what to write and which side to pick).
+    hint?: string;
+    hintSide?: HintSide;
+  }) {
+  // An icon-only button has no name of its own; its hint becomes one, so a
+  // pointer user and a screen-reader user are told the same thing.
+  const ariaLabel =
+    props["aria-label"] ??
+    (hint && !hasText(props.children) ? hint : undefined);
   return (
-    <button
-      data-slot="nm-button"
-      className={cn(nmButtonVariants({ variant, size }), className)}
-      {...props}
-    />
+    <Hint
+      text={hint}
+      side={hintSide}
+      wrapperClassName={size === "bar" ? "flex w-full" : undefined}
+    >
+      <button
+        data-slot="nm-button"
+        className={cn(nmButtonVariants({ variant, size }), className)}
+        {...props}
+        aria-label={ariaLabel}
+      />
+    </Hint>
   );
 }
 

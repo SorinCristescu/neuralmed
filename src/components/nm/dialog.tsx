@@ -5,6 +5,7 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import { X } from "lucide-react";
 
 import { NMButton } from "@/components/nm/button";
+import { Hint } from "@/components/ui/hint";
 import { cn } from "@/lib/utils";
 
 // NeuralMed dialog on the Radix Dialog primitive. Flat (radius 0), ink border,
@@ -54,12 +55,15 @@ function NMDialogContent({
         {...props}
       >
         {children}
-        <DialogPrimitive.Close
-          aria-label="Închide"
-          className="absolute top-4 right-4 text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-foreground focus-visible:text-foreground"
-        >
-          <X className="size-4" />
-        </DialogPrimitive.Close>
+        {/* Left: the button sits in the dialog's top-right corner. */}
+        <Hint text="Închide" side="left">
+          <DialogPrimitive.Close
+            aria-label="Închide"
+            className="absolute top-4 right-4 text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-foreground focus-visible:text-foreground"
+          >
+            <X className="size-4" />
+          </DialogPrimitive.Close>
+        </Hint>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );

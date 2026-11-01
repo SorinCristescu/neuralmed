@@ -1,7 +1,11 @@
 "use client";
 
+import { Trash2 } from "lucide-react";
 import { notFound } from "next/navigation";
 import { toast } from "sonner";
+
+import { NMButton } from "@/components/nm/button";
+import { NMTabs, NMTabsList, NMTabsTrigger } from "@/components/nm/tabs";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -46,6 +50,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 const specialties = [
   "Cardiologie",
@@ -209,6 +219,48 @@ export default function UiGalleryPage() {
           </CardContent>
         </Card>
       </Section>
+
+      {/* The shells mount one provider; this gallery sits outside them. */}
+      <TooltipProvider delayDuration={300}>
+        <Section title="Sfaturi contextuale — cele patru laturi, deschise">
+          <div className="grid w-full grid-cols-2 gap-x-4 gap-y-20 py-12">
+            {(["top", "right", "bottom", "left"] as const).map((side) => (
+              <div key={side} className="flex justify-center">
+                <Tooltip open>
+                  <TooltipTrigger asChild>
+                    <NMButton variant="ghost" size="sm">
+                      {side}
+                    </NMButton>
+                  </TooltipTrigger>
+                  <TooltipContent side={side}>Sfat pe latura {side}</TooltipContent>
+                </Tooltip>
+              </div>
+            ))}
+          </div>
+        </Section>
+
+        <Section title="Sfaturi contextuale — la hover și focus">
+          <NMButton hint="Fișa devine definitivă și nu mai poate fi modificată">
+            Semnează
+          </NMButton>
+          <NMButton disabled hint="Completați diagnosticul ca să puteți semna">
+            Semnează
+          </NMButton>
+          <NMButton variant="ghost" size="sm" hint="Șterge rândul" hintSide="right">
+            <Trash2 aria-hidden />
+          </NMButton>
+          <NMTabs defaultValue="istoric">
+            <NMTabsList>
+              <NMTabsTrigger value="istoric" hint="Consultațiile anterioare ale pacientului">
+                Istoric
+              </NMTabsTrigger>
+              <NMTabsTrigger value="documente" hint="Rețete, trimiteri și scrisori emise">
+                Documente
+              </NMTabsTrigger>
+            </NMTabsList>
+          </NMTabs>
+        </Section>
+      </TooltipProvider>
 
       <Section title="Skeleton">
         <div className="w-full max-w-sm space-y-2">
