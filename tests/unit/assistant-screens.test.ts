@@ -54,6 +54,14 @@ describe("resolveScreen", () => {
     });
   });
 
+  it("opens a subtab of Organizație › Recepție (7.8)", () => {
+    expect(resolveScreen(owner, "account", { tab: "receptie", sectiune: "voce" })).toMatchObject({
+      ok: true,
+      target: { href: "/account?tab=receptie&sectiune=voce", label: "Organizație › Recepție › Voce" },
+    });
+    expect(resolveScreen(owner, "account", { tab: "receptie", sectiune: "nu-exista" }).ok).toBe(false);
+  });
+
   it("refuses unknown screens, bad params and pages the role does not open", () => {
     expect(resolveScreen(doctor, "https://evil.example", {}).ok).toBe(false);
     expect(resolveScreen(doctor, "patient", { patientId: "../../platform" }).ok).toBe(false);
