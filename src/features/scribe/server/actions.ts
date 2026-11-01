@@ -19,6 +19,8 @@ import {
   reviewMedicationLineForContext,
 } from "@/features/scribe/server/review";
 import { confirmNoteForContext } from "@/features/scribe/server/confirm";
+import { addLineToCurrentMedicationForContext } from "@/features/scribe/server/current-medication";
+import { getMedicationTargetForContext } from "@/features/scribe/server/medication-target";
 import {
   getManualFormForContext,
   manualNoteForContext,
@@ -217,6 +219,10 @@ const medicationLineInput = z.object({
   dose: z.string().max(120).nullable(),
   frequency: z.string().max(120).nullable(),
   duration: z.string().max(120).nullable(),
+  // The nomenclator binding (§6). Without it zod stripped the key and a line
+  // picked from the nomenclator reached the server as free text. Existence is
+  // checked server-side (lookupMedicine), so a client cannot invent one.
+  cimCode: z.string().trim().min(1).max(40).nullable().optional(),
 });
 
 const reviewMedicationSchema = z.object({
@@ -242,6 +248,59 @@ export async function reviewMedicationLine(
   const result = await reviewMedicationLineForContext(ctx, parsed.data);
   if (!result.ok) return fail(result.error.code, result.error.message);
   return { ok: true as const, data: { entry: result.entry } };
+}
+
+// „Adaugă și la medicația curentă” (7.13, #179): a line of the physician's
+// own visit goes into the patient's current medication.
+const addCurrentSchema = z.object({ visitId: z.uuid(), line: medicationLineInput });
+
+export async function addToCurrentMedication(input: z.infer<typeof addCurrentSchema>) {
+  const parsed = addCurrentSchema.safeParse(input);
+  if (!parsed.success) return fail("VALIDATION", "Date invalide.");
+  const ctx = await requirePhysician();
+  if (!ctx) return FORBIDDEN;
+  const result = await addLineToCurrentMedicationForContext(ctx, parsed.data);
+  if (!result.ok) return fail(result.error.code, result.error.message);
+  return { ok: true as const, data: { added: result.added, name: result.name } };
+}
+
+// /medications?visit= › „Adaugă la pacient” (7.13, #179): a nomenclator
+// medicine onto the visit — a reviewed line of the draft, or a pick saved
+// while recording — and, when asked, into the current medication too.
+const addMedicineSchema = z.object({
+  visitId: z.uuid(),
+  line: medicationLineInput.extend({ cimCode: z.string().trim().min(1).max(40) }),
+  alsoCurrent: z.boolean(),
+});
+
+export async function addMedicineToVisit(input: z.infer<typeof addMedicineSchema>) {
+  const parsed = addMedicineSchema.safeParse(input);
+  if (!parsed.success) return fail("VALIDATION", "Date invalide.");
+  const ctx = await requirePhysician();
+  if (!ctx) return FORBIDDEN;
+  const { visitId, line, alsoCurrent } = parsed.data;
+
+  const target = await getMedicationTargetForContext(ctx, visitId);
+  if (!target) return fail("CONFLICT", "Vizita nu mai primește medicamente din nomenclator.");
+  if (target.mode === "review") {
+    const added = await reviewMedicationLineForContext(ctx, {
+      visitId,
+      fieldKey: target.fieldKey!,
+      lineIndex: -1,
+      action: { kind: "add", line },
+    });
+    if (!added.ok) return fail(added.error.code, added.error.message);
+  } else {
+    return fail("CONFLICT", "În timpul înregistrării, medicamentele se adaugă din panoul consultației.");
+  }
+
+  let current: { added: boolean } | null = null;
+  if (alsoCurrent) {
+    const r = await addLineToCurrentMedicationForContext(ctx, { visitId, line });
+    // The visit line is saved either way; a failed record write is reported.
+    current = r.ok ? { added: r.added } : null;
+  }
+  return { ok: true as const, data: { mode: target.mode, current } };
 }
 
 const reviewIcd10Schema = z.object({
