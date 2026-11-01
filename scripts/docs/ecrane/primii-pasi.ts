@@ -69,7 +69,7 @@ export const PRIMII_PASI: ShotDef[] = [
     targets: {
       clopotel: "data-doc:clopotel",
       lista: "text=Centrul de notificări",
-      "buton-inchide": 'role=button[name="Închide"] >> nth=0',
+      "buton-inchide": 'role=button[name=/^Închide:/] >> nth=0',
     },
   },
   {

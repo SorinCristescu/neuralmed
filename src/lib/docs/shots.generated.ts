@@ -341,22 +341,22 @@ export const SHOTS: Record<string, Shot> = {
         "h": 34
       },
       "rol-clinic": {
-        "x": 635,
-        "y": 231,
-        "w": 160,
-        "h": 34
+        "x": 515,
+        "y": 196,
+        "w": 448,
+        "h": 25
       },
       "admin": {
-        "x": 1031,
+        "x": 963,
         "y": 196,
-        "w": 167,
+        "w": 72,
         "h": 25
       },
       "tabel": {
         "x": 240,
         "y": 196,
         "w": 1168,
-        "h": 245
+        "h": 300
       }
     },
     "themes": [
@@ -2073,7 +2073,7 @@ export const SHOTS: Record<string, Shot> = {
         "h": 16
       },
       "clopotel": {
-        "x": 1192,
+        "x": 1199,
         "y": 10,
         "w": 36,
         "h": 36
@@ -2095,7 +2095,7 @@ export const SHOTS: Record<string, Shot> = {
     "height": 900,
     "targets": {
       "clopotel": {
-        "x": 1192,
+        "x": 1199,
         "y": 10,
         "w": 36,
         "h": 36
@@ -2107,10 +2107,10 @@ export const SHOTS: Record<string, Shot> = {
         "h": 32
       },
       "buton-inchide": {
-        "x": 839,
-        "y": 303,
-        "w": 88,
-        "h": 34
+        "x": 903,
+        "y": 336,
+        "w": 24,
+        "h": 24
       }
     },
     "themes": [
