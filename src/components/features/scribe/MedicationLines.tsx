@@ -2,7 +2,9 @@
 
 import * as React from "react";
 
-import { reviewMedicationLine } from "@/features/scribe/server/actions";
+import Link from "next/link";
+
+import { addToCurrentMedication, reviewMedicationLine } from "@/features/scribe/server/actions";
 import { MedicineCombobox } from "@/components/features/scribe/MedicineCombobox";
 import type { MedicationLine } from "@/lib/ai/extraction/extract";
 import type {
@@ -156,6 +158,8 @@ export function MedicationLines({
   const [editingIndex, setEditingIndex] = React.useState<number | null>(null);
   const [adding, setAdding] = React.useState(false);
   const [pendingIndex, setPendingIndex] = React.useState<number | null>(null);
+  // Lines already in the patient's current medication, this session (#179).
+  const [inCurrent, setInCurrent] = React.useState<Set<string>>(new Set());
 
   const lines: MedicationLine[] = Array.isArray(entry.value)
     ? (entry.value as MedicationLine[])
@@ -192,6 +196,29 @@ export function MedicationLines({
       if (action.kind === "add") setAdding(false);
     } catch {
       notify.error("Acțiunea nu a fost salvată — reîncercați.");
+    } finally {
+      setPendingIndex(null);
+    }
+  };
+
+  // „Adaugă și la medicația curentă” (7.13, #179): the line also goes into
+  // the patient's record, confirmed by this physician; never twice.
+  const addCurrent = async (lineIndex: number, line: MedicationLine) => {
+    setPendingIndex(lineIndex);
+    try {
+      const result = await addToCurrentMedication({ visitId, line });
+      if (!result.ok) {
+        notify.error(result.error.message);
+        return;
+      }
+      setInCurrent((prev) => new Set(prev).add(line.drug));
+      notify.success(
+        result.data.added
+          ? `${result.data.name} este acum în medicația curentă.`
+          : `${result.data.name} era deja în medicația curentă.`,
+      );
+    } catch {
+      notify.error("Medicamentul nu a fost adăugat — reîncercați.");
     } finally {
       setPendingIndex(null);
     }
@@ -279,6 +306,22 @@ export function MedicationLines({
                         Respinge
                       </NMButton>
                     )}
+                    {(status === "confirmed" || status === "edited") &&
+                      (inCurrent.has(line.drug) ? (
+                        <span className="self-center font-mono text-[11px] uppercase tracking-[0.04em] text-success">
+                          În medicația curentă
+                        </span>
+                      ) : (
+                        <NMButton
+                          size="sm"
+                          variant="ghost"
+                          disabled={busy}
+                          onClick={() => void addCurrent(i, line)}
+                          hint="Medicamentul intră și în medicația curentă din fișa pacientului"
+                        >
+                          Adaugă și la medicația curentă
+                        </NMButton>
+                      ))}
                   </div>
                 )}
               </>
@@ -297,15 +340,24 @@ export function MedicationLines({
             />
           </div>
         ) : (
-          <NMButton
-            size="sm"
-            variant="ghost"
-            className="justify-self-start"
-            onClick={() => setAdding(true)}
-            hint="Adăugați un medicament pe care scribul nu l-a prins"
-          >
-            + Adaugă medicament
-          </NMButton>
+          <div className="flex flex-wrap items-center gap-4">
+            <NMButton
+              size="sm"
+              variant="ghost"
+              onClick={() => setAdding(true)}
+              hint="Adăugați un medicament pe care scribul nu l-a prins"
+            >
+              + Adaugă medicament
+            </NMButton>
+            <Hint text="Căutați în nomenclator, cu informațiile oficiale, și adăugați în vizită">
+              <Link
+                href={`/medications?visit=${visitId}`}
+                className="font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground underline-offset-4 hover:underline"
+              >
+                Caută în nomenclator
+              </Link>
+            </Hint>
+          </div>
         ))}
     </div>
   );

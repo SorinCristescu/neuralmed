@@ -18,6 +18,8 @@ import { dispatchTranscription } from "@/lib/stt/dispatch";
 import { CHUNK_SECONDS, VISIT_RECORDINGS_BUCKET } from "@/lib/capture/recorder";
 import { storageAdmin } from "@/lib/storage/client";
 import { writeNoteFields } from "@/features/scribe/server/note-fields";
+import { readVisitPicks } from "@/features/scribe/server/visit-picks";
+import { applyPicks } from "@/features/scribe/medication-picks";
 
 // visit.ended → assemble chunks → STT (transcript.ready) → redaction gate →
 // extraction → note_drafts row → draft.ready event (TASK-039, PRD § API —
@@ -362,12 +364,17 @@ export const processVisitRecording = inngest.createFunction(
           // ⚠️ Guarded on status='pending' inside writeNoteFields: a pipeline
           // replay must never overwrite review a physician has already done
           // (tests/isolation/note-field-rows.test.ts).
+          // Medicines the physician picked while recording (7.13 b, #179)
+          // join the extraction once each. Read here, in the save
+          // transaction: picks close when the recording ends, so none can
+          // arrive after this read.
+          const picks = await readVisitPicks(tx, visitId);
           await writeNoteFields(tx, {
             visitId,
             practiceId: ctx.practiceId,
             physicianId: ctx.memberId!,
             schema,
-            fields,
+            fields: applyPicks(schema, fields, picks),
           });
           await tx.execute(sql`
             update tier2.visits
