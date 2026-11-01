@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Plus, Trash2 } from "lucide-react";
 
 import { useReportBreadcrumbTrail } from "@/components/features/nav/breadcrumb-tabs";
@@ -67,7 +67,7 @@ import {
 import { CITIES, isValidRoPhone } from "@/features/platform/demoSchema";
 import { useOrganizationView } from "@/lib/identity-view";
 import { notify } from "@/lib/toast";
-import { ACCOUNT_TABS } from "@/lib/nav/tabs";
+import { ACCOUNT_TABS, RECEPTION_TABS } from "@/lib/nav/tabs";
 import { useUrlTab } from "@/lib/url-tab";
 import { cn } from "@/lib/utils";
 
@@ -640,7 +640,15 @@ export default function OrganizationPage() {
     "date-organizatie",
   );
 
-  useReportBreadcrumbTrail(TAB_LABELS[tab]);
+  // Organizație › Recepție › <subtab> (7.8). Read straight from the URL: the
+  // subtab strip validates it against what this member may open.
+  const section = useSearchParams().get("sectiune");
+  useReportBreadcrumbTrail(
+    TAB_LABELS[tab],
+    tab === "receptie" && section && section in RECEPTION_TABS
+      ? RECEPTION_TABS[section as keyof typeof RECEPTION_TABS]
+      : null,
+  );
 
   if (!isLoaded || !organization) {
     return (
@@ -1079,7 +1087,7 @@ export default function OrganizationPage() {
           value="receptie"
           className="flex min-h-0 flex-1 flex-col p-8 pt-6"
         >
-          <ReceptionSettings triage={triage} dispatch={dispatch} />
+          <ReceptionSettings isAdmin={self ? self.isAdmin : null} triage={triage} dispatch={dispatch} />
         </NMTabsContent>
 
         {invoices && (

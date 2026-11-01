@@ -1,15 +1,8 @@
 import type { FormDispatchSettings } from "@/features/onboarding/dispatch-settings";
-import { DemoCallCard } from "@/components/features/demo/DemoCallCard";
-import { VisitTypesPointerCard } from "@/components/features/reception/VisitTypesPointerCard";
-import { SelfServiceWindowCard } from "@/components/features/reception/SelfServiceWindowCard";
-import { LateArrivalCard } from "@/components/features/reception/LateArrivalCard";
 import { AssistantConfigForm } from "@/features/assistant/components/AssistantConfigForm";
 import { BillingPanel } from "@/components/features/billing/BillingPanel";
 import { InvoiceTable } from "@/components/features/billing/InvoiceTable";
-import { KioskDevicesCard } from "@/components/features/kiosk/KioskDevicesCard";
-import { FormDispatchCard } from "@/components/features/reception/FormDispatchCard";
-import { TriageKeywordsCard } from "@/components/features/reception/TriageKeywordsCard";
-import { ReceptionPanel } from "@/components/features/reception/ReceptionPanel";
+import { ReceptionSubtabs } from "@/components/features/reception/ReceptionSubtabs";
 import type { getMyAssistantConfig } from "@/features/assistant/server/configActions";
 import type { getBillingSnapshot } from "@/features/billing/server/actions";
 import type {
@@ -59,54 +52,17 @@ export function AssistantSettings({ config }: { config: AssistantConfig }) {
   );
 }
 
-// Reception (number, carrier, forwarding codes, voice) with the urgency
-// keyword list beside it. Moved out of Organizație: it configures how the
-// practice ANSWERS, which is a setting, not a fact about the organisation.
-//
-// Two columns because the two halves are read differently — the left is a
-// form you fill in once and save; the right is a live list you scan and edit
-// item by item. Stacking them would bury the keywords below a long form.
+// Organizație › Recepție: one subject per subtab (7.8) — ReceptionSubtabs.
 export function ReceptionSettings({
+  isAdmin,
   triage,
   dispatch,
 }: {
+  isAdmin: boolean | null;
   triage: Triage | null;
   dispatch: FormDispatchSettings | null;
 }) {
-  return (
-    // Both columns are full height; each scrolls independently so a long
-    // keyword list never pushes the reception form off screen.
-    <div className="grid h-full min-h-0 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      {/* The panel fetches and gates itself. */}
-      <div className="min-h-0 overflow-y-auto pr-1">
-        {/* Demo only — renders nothing in the real app. */}
-        <DemoCallCard />
-        <ReceptionPanel />
-      </div>
-      <div className="grid min-h-0 gap-8 overflow-y-auto pr-1">
-        {triage && (
-          <TriageKeywordsCard
-            seeded={triage.seeded}
-            extraKeywords={triage.extraKeywords}
-          />
-        )}
-        {/* Which forms reach the patient, and when. Sits beside the triage
-            keywords because both answer "what does reception send in our
-            name" — the left column is the cabinet's own phone setup. */}
-        {dispatch && <FormDispatchCard initial={dispatch} />}
-        {/* How close to the appointment patients may still change it
-            themselves — the assistant enforces it server-side. */}
-        <SelfServiceWindowCard />
-        {/* Online booking and prices live on each visit type now (7.7). */}
-        <VisitTypesPointerCard />
-        {/* Patients who call to say they are late. */}
-        <LateArrivalCard />
-        {/* The in-office half of the same story: what the patient could not
-            complete online, they complete on one of these. */}
-        <KioskDevicesCard canManage={dispatch !== null} />
-      </div>
-    </div>
-  );
+  return <ReceptionSubtabs isAdmin={isAdmin} triage={triage} dispatch={dispatch} />;
 }
 
 export function BillingSettings({ snapshot }: { snapshot: BillingSnapshot }) {
