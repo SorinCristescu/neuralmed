@@ -27,6 +27,18 @@ import {
 // so a null panel drops it for everyone else.
 const TABS = tabKeys(PATIENT_TABS).map((value) => ({ value, label: PATIENT_TABS[value] }));
 
+// What each tab holds: its contextual hint (components/ui/hint.tsx).
+const TAB_HINTS: Record<keyof typeof PATIENT_TABS, string> = {
+  fisa: "Identitate, asigurare, antecedente, medicație și diagnosticele pe consultații",
+  analize: "Rezultatele de laborator și buletinele încărcate",
+  tratamente: "Tratamentele prescrise la consultații",
+  vizite: "Consultațiile încheiate; le deschideți pe cele ținute de dumneavoastră",
+  documente: "Documentele emise pacientului și notele pentru el",
+  identitate: "Datele de identitate, de contact și asigurarea",
+  programari: "Programările pacientului, trecute și viitoare",
+  consimtaminte: "Formularele trimise pacientului și consimțămintele lui",
+};
+
 export function PatientTabs({
   patientName,
   visitLabel,
@@ -97,7 +109,12 @@ export function PatientTabs({
       <div className="flex items-center justify-between gap-4">
         <NMTabsList>
           {available.map((t) => (
-            <NMTabsTrigger key={t.value} value={t.value} data-doc={`tab-${t.value}`}>
+            <NMTabsTrigger
+              key={t.value}
+              value={t.value}
+              data-doc={`tab-${t.value}`}
+              hint={TAB_HINTS[t.value]}
+            >
               {t.label}
             </NMTabsTrigger>
           ))}

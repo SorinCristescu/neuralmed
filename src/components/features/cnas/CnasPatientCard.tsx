@@ -112,10 +112,22 @@ export function CnasPatientCard({ patientId }: { patientId: string }) {
           CNAS
         </h2>
         <div className="flex flex-wrap gap-2">
-          <NMButton size="sm" variant="ghost" disabled={busy !== null} onClick={runInsured}>
+          <NMButton
+            size="sm"
+            variant="ghost"
+            disabled={busy !== null}
+            onClick={runInsured}
+            hint="Întreabă CNAS dacă pacientul e asigurat azi, după CNP"
+          >
             {busy === "insured" ? "Se verifică…" : "Verifică asigurarea"}
           </NMButton>
-          <NMButton size="sm" variant="ghost" disabled={busy !== null} onClick={() => setShowReferral((v) => !v)}>
+          <NMButton
+            size="sm"
+            variant="ghost"
+            disabled={busy !== null}
+            onClick={() => setShowReferral((v) => !v)}
+            hint="Completați seria și numărul biletului, ca să-l verificați la CNAS"
+          >
             Verifică bilet de trimitere
           </NMButton>
         </div>
@@ -190,7 +202,13 @@ export function CnasPatientCard({ patientId }: { patientId: string }) {
               />
             </NMField>
           </div>
-          <NMButton type="submit" size="sm" disabled={busy !== null} className="w-fit">
+          <NMButton
+            type="submit"
+            size="sm"
+            disabled={busy !== null}
+            className="w-fit"
+            hint="Întreabă CNAS dacă biletul e valid și neconsumat"
+          >
             {busy === "referral" ? "Se verifică…" : "Verifică la CNAS"}
           </NMButton>
           {referral?.ok && (

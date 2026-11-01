@@ -23,6 +23,7 @@ import {
 } from "@/components/nm/dialog";
 import { NMInput, NMLabel } from "@/components/nm/input";
 import { PdfViewer } from "@/components/features/lab/PdfViewer";
+import { Hint } from "@/components/ui/hint";
 import { LAB_NOTICE_IN_PORTAL_RO } from "@/features/portal/comesInPortal";
 import { notify } from "@/lib/toast";
 
@@ -126,6 +127,7 @@ function LabDocuments({
           variant="ghost"
           disabled={uploading}
           onClick={() => fileRef.current?.click()}
+          hint="PDF sau fotografie a buletinului; se păstrează ca atare în fișă"
         >
           <Upload aria-hidden />
           {uploading ? "Se încarcă…" : "Încarcă document"}
@@ -175,17 +177,20 @@ function LabDocuments({
                   size="sm"
                   variant="ghost"
                   onClick={() => setViewing(d)}
+                  hint="Vedeți documentul așa cum a fost încărcat"
                 >
                   Vezi
                 </NMButton>
-                <button
-                  type="button"
-                  onClick={() => setDeleting(d)}
-                  aria-label={`Șterge ${d.fileName}`}
-                  className="flex size-7 items-center justify-center text-faint transition-colors hover:text-destructive"
-                >
-                  <Trash2 aria-hidden className="size-4" />
-                </button>
+                <Hint text="Șterge documentul; valorile deja extrase rămân în fișă" side="left">
+                  <button
+                    type="button"
+                    onClick={() => setDeleting(d)}
+                    aria-label={`Șterge ${d.fileName}`}
+                    className="flex size-7 items-center justify-center text-faint transition-colors hover:text-destructive"
+                  >
+                    <Trash2 aria-hidden className="size-4" />
+                  </button>
+                </Hint>
               </div>
             </li>
           ))}
@@ -216,6 +221,7 @@ function LabDocuments({
                 size="sm"
                 disabled={deleteBusy}
                 onClick={handleDelete}
+                hint="Documentul se șterge definitiv; valorile deja extrase rămân"
               >
                 {deleteBusy ? "Se șterge…" : "Șterge documentul"}
               </NMButton>
@@ -390,6 +396,11 @@ export function LabResultsPanel({
             size="sm"
             variant="ghost"
             onClick={() => setAdding(!adding)}
+            hint={
+              adding
+                ? "Renunțați la rezultatul început"
+                : "Înregistrați o valoare de pe buletin; rămâne schiță până o confirmați"
+            }
           >
             {adding ? "Închide" : "Adaugă rezultat"}
           </NMButton>
@@ -415,26 +426,28 @@ export function LabResultsPanel({
                 <ul className="absolute top-full z-10 mt-1 w-full border border-border bg-card shadow-sm">
                   {hits.map((hit) => (
                     <li key={hit.id}>
-                      <button
-                        type="button"
-                        className="w-full px-3 py-2 text-left text-sm hover:bg-primary hover:text-white"
-                        onClick={() => {
-                          setForm((f) => ({
-                            ...f,
-                            labTestRef: hit.id,
-                            testName: hit.name,
-                          }));
-                          setHits([]);
-                        }}
-                      >
-                        {hit.name}
-                        {hit.category && (
-                          <span className="text-xs opacity-70">
-                            {" "}
-                            · {hit.category}
-                          </span>
-                        )}
-                      </button>
+                      <Hint text="Alegeți analiza din nomenclator" side="right">
+                        <button
+                          type="button"
+                          className="w-full px-3 py-2 text-left text-sm hover:bg-primary hover:text-white"
+                          onClick={() => {
+                            setForm((f) => ({
+                              ...f,
+                              labTestRef: hit.id,
+                              testName: hit.name,
+                            }));
+                            setHits([]);
+                          }}
+                        >
+                          {hit.name}
+                          {hit.category && (
+                            <span className="text-xs opacity-70">
+                              {" "}
+                              · {hit.category}
+                            </span>
+                          )}
+                        </button>
+                      </Hint>
                     </li>
                   ))}
                 </ul>
@@ -505,6 +518,8 @@ export function LabResultsPanel({
                   !form.valueText.trim() ||
                   form.performedByLab.trim().length < 2
                 }
+                hint="Valoarea intră în fișă ca schiță; o confirmați după aceea"
+                disabledHint={busy ? "Se salvează…" : "Completați analiza, valoarea și laboratorul"}
               >
                 {busy ? "Se salvează…" : "Salvează ca schiță"}
               </NMButton>
@@ -550,6 +565,7 @@ export function LabResultsPanel({
                       size="sm"
                       onClick={() => handleConfirm(r.id)}
                       disabled={busy}
+                      hint="Confirmați că valoarea e corectă, exact ca pe buletin"
                     >
                       Confirmă valoarea
                     </NMButton>

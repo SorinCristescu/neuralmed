@@ -6,6 +6,7 @@ import { getPracticeContext } from "@/lib/auth/context";
 import { formatAppTime } from "@/lib/datetime";
 import { db1 } from "@/lib/db/tier1/client";
 import { members } from "@/lib/db/tier1/schema";
+import { Hint } from "@/components/ui/hint";
 
 export const metadata = { title: "Jurnalul unirilor" };
 
@@ -58,9 +59,11 @@ export default async function MergeLogPage() {
                     <td className="px-3 py-2">{(e.mergedBy && memberName.get(e.mergedBy)) ?? "—"}</td>
                     <td className="px-3 py-2">
                       {e.keptName ? (
-                        <Link href={`/patients/${e.keptId}`} className="underline underline-offset-2">
-                          {e.keptName}
-                        </Link>
+                        <Hint text="Deschide fișa rămasă după unire" side="right">
+                          <Link href={`/patients/${e.keptId}`} className="underline underline-offset-2">
+                            {e.keptName}
+                          </Link>
+                        </Hint>
                       ) : (
                         "—"
                       )}

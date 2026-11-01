@@ -61,6 +61,7 @@ import { getPracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
 import { members, practices, visitTypes } from "@/lib/db/tier1/schema";
 import { CnasPatientCard } from "@/components/features/cnas/CnasPatientCard";
+import { Hint } from "@/components/ui/hint";
 import { formatAppTime } from "@/lib/datetime";
 
 export const metadata = { title: "Fișă pacient" };
@@ -68,6 +69,16 @@ export const metadata = { title: "Fișă pacient" };
 // Patient record shell (TASK-032, PRD § UI/UX — Patients): demographics,
 // consents (the in-office flow lives here, FR-007), and the visit timeline.
 // Notes/prescriptions render here once the scribe lands (TASK-040+).
+
+// What each status means: the badge's hint.
+const VISIT_STATUS_HINTS: Record<string, string> = {
+  in_progress: "Consultația e în curs",
+  ended: "Consultația s-a încheiat; urmează schița scribului",
+  processing: "Scribul scrie schița notei",
+  draft_ready: "Schița e gata de verificat și confirmat",
+  confirmed: "Nota e confirmată de medic",
+  manual: "Notă scrisă direct de medic, fără scrib",
+};
 
 const VISIT_STATUS_LABELS: Record<string, string> = {
   in_progress: "În desfășurare",
@@ -389,7 +400,13 @@ export default async function PatientPage({
             visitId={selectedVisit.id}
             options={documentOptions}
             trigger={
-              <NMButton type="button" variant="ghost" size="sm" data-doc="buton-emite-document">
+              <NMButton
+                type="button"
+                variant="ghost"
+                size="sm"
+                data-doc="buton-emite-document"
+                hint="Alegeți documentul, completați-l și îl emiteți ca PDF"
+              >
                 Emite document
               </NMButton>
             }
@@ -452,7 +469,9 @@ export default async function PatientPage({
                       {physicianName.get(v.physicianId) ?? "Medic"}
                     </span>
                   </span>
-                  <StatusPill>{VISIT_STATUS_LABELS[v.status] ?? v.status}</StatusPill>
+                  <StatusPill hint={VISIT_STATUS_HINTS[v.status]}>
+                    {VISIT_STATUS_LABELS[v.status] ?? v.status}
+                  </StatusPill>
                 </>
               );
               // The visit surface is physician-scoped (getDraft checks
@@ -461,12 +480,14 @@ export default async function PatientPage({
               return (
                 <li key={v.id} className="bg-card">
                   {linked ? (
-                    <Link
-                      href={`/patients/${patient.id}?visit=${v.id}`}
-                      className="flex items-center justify-between gap-4 p-4 transition-colors duration-150 hover:bg-surface-card"
-                    >
-                      {body}
-                    </Link>
+                    <Hint text="Deschide consultația: nota, diagnosticele și documentele ei" align="start">
+                      <Link
+                        href={`/patients/${patient.id}?visit=${v.id}`}
+                        className="flex items-center justify-between gap-4 p-4 transition-colors duration-150 hover:bg-surface-card"
+                      >
+                        {body}
+                      </Link>
+                    </Hint>
                   ) : (
                     <div className="flex items-center justify-between gap-4 p-4">
                       {body}

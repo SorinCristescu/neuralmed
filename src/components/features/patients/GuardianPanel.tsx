@@ -93,7 +93,12 @@ function GuardianDialog({ patientId, current, label }: { patientId: string; curr
   return (
     <NMDialog open={open} onOpenChange={setOpen}>
       <NMDialogTrigger asChild>
-        <NMButton type="button" variant="ghost" size="sm">
+        <NMButton
+          type="button"
+          variant="ghost"
+          size="sm"
+          hint="Emailurile despre pacient merg la aparținător; contul lui din portal îl vede pe pacient"
+        >
           {label}
         </NMButton>
       </NMDialogTrigger>
@@ -138,7 +143,11 @@ function GuardianDialog({ patientId, current, label }: { patientId: string; curr
             <NMInput id="ap-email" data-doc="apartinator-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />
           </NMField>
           <NMDialogFooter>
-            <NMButton type="submit" disabled={pending}>
+            <NMButton
+              type="submit"
+              disabled={pending}
+              hint="Aparținătorul primește de acum emailurile despre pacient"
+            >
               {pending ? "Se salvează…" : "Salvează"}
             </NMButton>
           </NMDialogFooter>
