@@ -12,61 +12,6 @@ const MONO = {
   letterSpacing: ".05em",
 } as const;
 
-// Scrib: a voice waveform on the left becomes structured note lines on the
-// right — the "speech → text" story of the mark itself.
-export function WaveToDocDiagram() {
-  const bars = [8, 22, 40, 28, 52, 34, 60, 26, 44, 18, 30, 12];
-  return (
-    <svg aria-hidden viewBox="0 0 560 300" width="100%" className="block">
-      <g transform="translate(40 150)">
-        {bars.map((h, i) => (
-          <rect
-            key={i}
-            x={i * 14}
-            y={-h / 2}
-            width={6}
-            height={h}
-            fill="var(--lp-primary)"
-            data-grow
-          />
-        ))}
-      </g>
-      <text x={40} y={215} style={MONO} fill="var(--lp-muted)" data-pop>
-        <BiT ro="CONSULTAȚIE · AUDIO" en="VISIT · AUDIO" />
-      </text>
-      <path
-        d="M225 150 C 260 150, 260 150, 300 150"
-        stroke="var(--lp-ink)"
-        strokeWidth={1.5}
-        fill="none"
-        data-draw
-      />
-      <polygon points="300,145 310,150 300,155" fill="var(--lp-ink)" data-pop />
-      <rect x={330} y={60} width={190} height={180} fill="var(--lp-surface)" stroke="var(--lp-ink)" strokeWidth={1.5} data-draw />
-      <text x={345} y={85} style={MONO} fill="var(--lp-ink)" data-pop>
-        <BiT ro="NOTĂ DE CONSULTAȚIE" en="VISIT NOTE" />
-      </text>
-      {[
-        ["ANAMNEZĂ", "HISTORY", 110, 120],
-        ["EXAMEN", "EXAM", 140, 90],
-        ["DIAGNOSTIC", "DIAGNOSIS", 170, 140],
-        ["PLAN", "PLAN", 200, 100],
-      ].map(([ro, en, y, w], i) => (
-        <g key={i}>
-          <text x={345} y={Number(y)} style={MONO} fill="var(--lp-muted)" data-pop>
-            <BiT ro={String(ro)} en={String(en)} />
-          </text>
-          <line x1={345} y1={Number(y) + 10} x2={345 + Number(w)} y2={Number(y) + 10} stroke="var(--lp-hairline)" strokeWidth={6} data-draw />
-        </g>
-      ))}
-      <rect x={445} y={215} width={65} height={16} fill="var(--lp-primary)" data-pop />
-      <text x={477} y={226} style={MONO} fill="#fff" textAnchor="middle" data-pop>
-        <BiT ro="CONFIRMI" en="CONFIRM" />
-      </text>
-    </svg>
-  );
-}
-
 // Reception: the four booking channels (src/features/schedule/channels.ts)
 // converge on one agenda; e-mail is the outbound leg back to the patient.
 export function ChannelsDiagram() {

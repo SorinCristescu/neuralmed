@@ -2,11 +2,11 @@
 
 import * as React from "react";
 import { gsap } from "gsap";
-import { DrawSVGPlugin } from "gsap/DrawSVGPlugin";
-import { MotionPathPlugin } from "gsap/MotionPathPlugin";
 
 import { MorphingLogo } from "@/components/brand/morphing-logo";
 import { BiT } from "@/components/features/landing/primitives";
+
+import { MONO, SETTLE, SMALL, TRAVEL, useIllustrationLoop } from "./use-illustration-loop";
 
 // «Ce face» (home, section 02): four parts, one patient record. Each part sends
 // a packet along its line and fills the row it writes; the assistant reads
@@ -85,12 +85,7 @@ const TALL: Layout = {
   gate: { x: 60, y: 112, label: [73, 115, "start"] },
 };
 
-const MONO = { fontFamily: "var(--font-geist-mono)", fontSize: "9.5px", letterSpacing: ".05em" } as const;
-const SMALL = { ...MONO, fontSize: "8.5px" } as const;
 const INK = "var(--nm-flow, var(--lp-ink))";
-// cubic-bezier(0.22, 1, 0.36, 1) ≈ expo-like settle; the site's reveals use power3.out.
-const SETTLE = "power3.out";
-const TRAVEL = "power2.inOut"; // cubic-bezier(0.65, 0, 0.35, 1)
 
 function SourceIcon({ k }: { k: Key }) {
   const s = { fill: "none", stroke: "var(--lp-primary)", strokeWidth: 1.5, strokeLinejoin: "round" as const };
@@ -119,139 +114,110 @@ function SourceIcon({ k }: { k: Key }) {
   }
 }
 
+function build(svg: SVGSVGElement) {
+  const q = gsap.utils.selector(svg);
+  const one = (sel: string) => svg.querySelector<SVGElement>(sel)!;
+  const fill = (k: Key) => one(`[data-fill="${k}"]`);
+  const ring = (k: Key) => one(`[data-ring="${k}"]`);
+  const packet = (k: Key) => one(`[data-pk="${k}"]`);
+  const line = (name: string) => svg.querySelector<SVGPathElement>(`[data-line="${name}"]`)!;
+  const along = (name: string, reverse = false) => ({
+    path: line(name),
+    align: line(name),
+    alignOrigin: [0.5, 0.5] as [number, number],
+    ...(reverse ? { start: 1, end: 0 } : {}),
+  });
+
+  // The loop starts from an empty record (the read-only row stays known).
+  gsap.set([fill("scrib"), fill("rec"), fill("pac")], { scaleX: 0, transformOrigin: "0% 50%" });
+  gsap.set(q("[data-pk], [data-ring], [data-sweep], [data-gate-on]"), { opacity: 0 });
+  gsap.set(one("[data-check]"), { drawSVG: "0%" });
+  gsap.set(one("[data-gate-idle]"), { opacity: 1 });
+
+  // Entrance: the record settles, the lines draw out from it toward each
+  // part, then the parts and the gate appear.
+  const entrance = gsap.timeline({ defaults: { ease: SETTLE } });
+  entrance
+    .from(q("[data-record]"), { y: 10, opacity: 0, duration: 0.7 })
+    .from(q("[data-row]"), { opacity: 0, x: -6, duration: 0.5, stagger: 0.09 }, 0.25)
+    .from(q("[data-mask]"), { drawSVG: "100% 100%", duration: 0.9, ease: "power2.out", stagger: 0.12 }, 0.35)
+    .from(q("[data-src]"), { opacity: 0, y: 6, duration: 0.6, stagger: 0.1 }, 0.6)
+    .from(q("[data-gate]"), { opacity: 0, duration: 0.5 }, 1.0);
+
+  // One 10 s cycle: Scrib's draft waits at the gate until you confirm it,
+  // the assistant reads the chart, reception books, the patient fills a form.
+  const loop = gsap.timeline({ repeat: -1, delay: 0.3 });
+  const write = (k: "rec" | "pac", at: number) => {
+    loop
+      .to(ring(k), { opacity: 1, duration: 0.3 }, at)
+      .to(packet(k), { opacity: 1, duration: 0.15 }, at + 0.1)
+      .to(packet(k), { motionPath: along(k), duration: 1.1, ease: TRAVEL }, at + 0.1)
+      .to(packet(k), { opacity: 0, duration: 0.15 }, at + 1.1)
+      .to(fill(k), { scaleX: 1, duration: 0.7, ease: SETTLE }, at + 1.1)
+      .to(ring(k), { opacity: 0, duration: 0.5 }, at + 1.3);
+  };
+  // Scrib sends (its pulse moves only now); the draft stops at the gate,
+  // the packet steps aside while the check is drawn, then the confirmed
+  // note enters the record.
+  loop
+    .to(ring("scrib"), { opacity: 1, duration: 0.3 }, 0.2)
+    .to(
+      q("[data-wave] rect"),
+      {
+        scaleY: 0.35,
+        transformOrigin: "50% 50%",
+        duration: 0.25,
+        ease: "sine.inOut",
+        stagger: { each: 0.06, repeat: 3, yoyo: true },
+      },
+      0.2,
+    )
+    .to(packet("scrib"), { opacity: 1, duration: 0.15 }, 0.3)
+    .to(packet("scrib"), { motionPath: along("scribIn"), duration: 0.8, ease: TRAVEL }, 0.3)
+    .to(one("[data-gate-idle]"), { opacity: 0, duration: 0.3 }, 1.0)
+    .to(ring("scrib"), { opacity: 0, duration: 0.5 }, 1.2)
+    .to(packet("scrib"), { opacity: 0, scale: 0.6, transformOrigin: "50% 50%", duration: 0.2 }, 1.5)
+    .to(one("[data-check]"), { drawSVG: "100%", duration: 0.35, ease: SETTLE }, 1.65)
+    .to(one("[data-gate-wait]"), { opacity: 0, duration: 0.2 }, 1.65)
+    .to(one("[data-gate-on]"), { opacity: 1, duration: 0.2 }, 1.75)
+    .to(packet("scrib"), { opacity: 1, scale: 1, duration: 0.2 }, 2.1)
+    .to(packet("scrib"), { motionPath: along("scribOut"), duration: 0.6, ease: TRAVEL }, 2.1)
+    .to(packet("scrib"), { opacity: 0, duration: 0.15 }, 2.6)
+    .to(fill("scrib"), { scaleX: 1, duration: 0.7, ease: SETTLE }, 2.65);
+  // The assistant reads: a highlight sweeps the row, then the answer leaves.
+  loop
+    .fromTo(one("[data-sweep]"), { x: 0, opacity: 0 }, { keyframes: { opacity: [0, 1, 1, 0] }, x: 108, duration: 0.8, ease: "sine.inOut" }, 3.3)
+    .to(packet("asist"), { opacity: 1, duration: 0.15 }, 4.0)
+    .to(packet("asist"), { motionPath: along("asist", true), duration: 1.1, ease: TRAVEL }, 4.0)
+    .to(packet("asist"), { opacity: 0, duration: 0.15 }, 5.0)
+    .to(ring("asist"), { opacity: 1, duration: 0.3 }, 5.0)
+    .to(ring("asist"), { opacity: 0, duration: 0.5 }, 5.6);
+  write("rec", 5.5);
+  write("pac", 7.2);
+  // Reset quietly for the next cycle.
+  loop
+    .to([fill("scrib"), fill("rec"), fill("pac")], { opacity: 0, duration: 0.5 }, 9.4)
+    .to(one("[data-gate-on]"), { opacity: 0, duration: 0.3 }, 9.4)
+    .to(one("[data-gate-wait]"), { opacity: 1, duration: 0.3 }, 9.6)
+    .to(one("[data-gate-idle]"), { opacity: 1, duration: 0.4 }, 9.4)
+    .to(one("[data-check]"), { drawSVG: "0%", duration: 0.3 }, 9.4)
+    .set([fill("scrib"), fill("rec"), fill("pac")], { scaleX: 0, opacity: 1 }, 10);
+  return { entrance, loop };
+}
+
 function Flows({ layout, className }: { layout: Layout; className: string }) {
   const ref = React.useRef<SVGSVGElement>(null);
   const maskId = `nm-flows-${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const { record: r, sources, lines, gate } = layout;
   const pathFor = (k: Key) => (k === "scrib" ? [lines.scribIn, lines.scribOut] : [lines[k]]);
 
-  React.useLayoutEffect(() => {
-    const svg = ref.current;
-    if (!svg || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    gsap.registerPlugin(DrawSVGPlugin, MotionPathPlugin);
-
-    let visible = false;
-    let entered = false;
-    const ctx = gsap.context(() => {
-      const q = gsap.utils.selector(svg);
-      const one = (sel: string) => svg.querySelector<SVGElement>(sel)!;
-      const fill = (k: Key) => one(`[data-fill="${k}"]`);
-      const ring = (k: Key) => one(`[data-ring="${k}"]`);
-      const packet = (k: Key) => one(`[data-pk="${k}"]`);
-      const line = (name: string) => svg.querySelector<SVGPathElement>(`[data-line="${name}"]`)!;
-      const along = (name: string, reverse = false) => ({
-        path: line(name),
-        align: line(name),
-        alignOrigin: [0.5, 0.5] as [number, number],
-        ...(reverse ? { start: 1, end: 0 } : {}),
-      });
-
-      // The loop starts from an empty record (the read-only row stays known).
-      gsap.set([fill("scrib"), fill("rec"), fill("pac")], { scaleX: 0, transformOrigin: "0% 50%" });
-      gsap.set(q("[data-pk], [data-ring], [data-sweep], [data-gate-on]"), { opacity: 0 });
-      gsap.set(one("[data-check]"), { drawSVG: "0%" });
-      gsap.set(one("[data-gate-idle]"), { opacity: 1 });
-
-      // Entrance: the record settles, the lines draw out from it toward each
-      // part, then the parts and the gate appear.
-      const entrance = gsap.timeline({ paused: true, defaults: { ease: SETTLE } });
-      entrance
-        .from(q("[data-record]"), { y: 10, opacity: 0, duration: 0.7 })
-        .from(q("[data-row]"), { opacity: 0, x: -6, duration: 0.5, stagger: 0.09 }, 0.25)
-        .from(q("[data-mask]"), { drawSVG: "100% 100%", duration: 0.9, ease: "power2.out", stagger: 0.12 }, 0.35)
-        .from(q("[data-src]"), { opacity: 0, y: 6, duration: 0.6, stagger: 0.1 }, 0.6)
-        .from(q("[data-gate]"), { opacity: 0, duration: 0.5 }, 1.0);
-
-      // One 10 s cycle: Scrib's draft waits at the gate until you confirm it,
-      // the assistant reads the chart, reception books, the patient fills a form.
-      const loop = gsap.timeline({ paused: true, repeat: -1, delay: 0.3 });
-      const write = (k: "rec" | "pac", at: number) => {
-        loop
-          .to(ring(k), { opacity: 1, duration: 0.3 }, at)
-          .to(packet(k), { opacity: 1, duration: 0.15 }, at + 0.1)
-          .to(packet(k), { motionPath: along(k), duration: 1.1, ease: TRAVEL }, at + 0.1)
-          .to(packet(k), { opacity: 0, duration: 0.15 }, at + 1.1)
-          .to(fill(k), { scaleX: 1, duration: 0.7, ease: SETTLE }, at + 1.1)
-          .to(ring(k), { opacity: 0, duration: 0.5 }, at + 1.3);
-      };
-      // Scrib sends (its pulse moves only now); the draft stops at the gate,
-      // the packet steps aside while the check is drawn, then the confirmed
-      // note enters the record.
-      loop
-        .to(ring("scrib"), { opacity: 1, duration: 0.3 }, 0.2)
-        .to(
-          q("[data-wave] rect"),
-          {
-            scaleY: 0.35,
-            transformOrigin: "50% 50%",
-            duration: 0.25,
-            ease: "sine.inOut",
-            stagger: { each: 0.06, repeat: 3, yoyo: true },
-          },
-          0.2,
-        )
-        .to(packet("scrib"), { opacity: 1, duration: 0.15 }, 0.3)
-        .to(packet("scrib"), { motionPath: along("scribIn"), duration: 0.8, ease: TRAVEL }, 0.3)
-        .to(one("[data-gate-idle]"), { opacity: 0, duration: 0.3 }, 1.0)
-        .to(ring("scrib"), { opacity: 0, duration: 0.5 }, 1.2)
-        .to(packet("scrib"), { opacity: 0, scale: 0.6, transformOrigin: "50% 50%", duration: 0.2 }, 1.5)
-        .to(one("[data-check]"), { drawSVG: "100%", duration: 0.35, ease: SETTLE }, 1.65)
-        .to(one("[data-gate-wait]"), { opacity: 0, duration: 0.2 }, 1.65)
-        .to(one("[data-gate-on]"), { opacity: 1, duration: 0.2 }, 1.75)
-        .to(packet("scrib"), { opacity: 1, scale: 1, duration: 0.2 }, 2.1)
-        .to(packet("scrib"), { motionPath: along("scribOut"), duration: 0.6, ease: TRAVEL }, 2.1)
-        .to(packet("scrib"), { opacity: 0, duration: 0.15 }, 2.6)
-        .to(fill("scrib"), { scaleX: 1, duration: 0.7, ease: SETTLE }, 2.65);
-      // The assistant reads: a highlight sweeps the row, then the answer leaves.
-      loop
-        .fromTo(one("[data-sweep]"), { x: 0, opacity: 0 }, { keyframes: { opacity: [0, 1, 1, 0] }, x: 108, duration: 0.8, ease: "sine.inOut" }, 3.3)
-        .to(packet("asist"), { opacity: 1, duration: 0.15 }, 4.0)
-        .to(packet("asist"), { motionPath: along("asist", true), duration: 1.1, ease: TRAVEL }, 4.0)
-        .to(packet("asist"), { opacity: 0, duration: 0.15 }, 5.0)
-        .to(ring("asist"), { opacity: 1, duration: 0.3 }, 5.0)
-        .to(ring("asist"), { opacity: 0, duration: 0.5 }, 5.6);
-      write("rec", 5.5);
-      write("pac", 7.2);
-      // Reset quietly for the next cycle.
-      loop
-        .to([fill("scrib"), fill("rec"), fill("pac")], { opacity: 0, duration: 0.5 }, 9.4)
-        .to(one("[data-gate-on]"), { opacity: 0, duration: 0.3 }, 9.4)
-        .to(one("[data-gate-wait]"), { opacity: 1, duration: 0.3 }, 9.6)
-        .to(one("[data-gate-idle]"), { opacity: 1, duration: 0.4 }, 9.4)
-        .to(one("[data-check]"), { drawSVG: "0%", duration: 0.3 }, 9.4)
-        .set([fill("scrib"), fill("rec"), fill("pac")], { scaleX: 0, opacity: 1 }, 10);
-
-      const sync = () => {
-        const on = visible && !document.hidden;
-        if (on && !entered) {
-          entered = true;
-          entrance.play();
-        }
-        if (on && entrance.progress() === 1) loop.play();
-        else if (!on) loop.pause();
-      };
-      entrance.eventCallback("onComplete", sync);
-      const io = new IntersectionObserver(
-        ([e]) => {
-          visible = e.isIntersecting;
-          sync();
-        },
-        { threshold: 0.35 },
-      );
-      io.observe(svg);
-      document.addEventListener("visibilitychange", sync);
-      return () => {
-        io.disconnect();
-        document.removeEventListener("visibilitychange", sync);
-      };
-    }, svg);
-    return () => ctx.revert();
-  }, []);
+  useIllustrationLoop(ref, build);
 
   return (
     <svg
       ref={ref}
       aria-hidden
+      data-nm-loop
       viewBox={`0 0 ${layout.w} ${layout.h}`}
       width="100%"
       className={`block overflow-visible ${className}`}

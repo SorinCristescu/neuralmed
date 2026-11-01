@@ -24,63 +24,6 @@ const MONO_10 = {
   letterSpacing: ".04em",
 } as const;
 
-// 05 — the scribe: listening bars flow into the form; the diagnosis field
-// is an empty dashed indigo box (only the physician fills it); the drawn
-// physician's confirmation is the finale.
-export function ScribeDiagram() {
-  return (
-    <svg id="dgm-scribe" aria-hidden viewBox="0 0 560 320" width="100%" className="block">
-      <g id="dgm-scribe-listen">
-        <g style={MONO_95}>
-          <text x={70} y={66} textAnchor="middle" fill="var(--lp-muted)" data-pop>
-            <BiT ro="AUDIO" en="AUDIO" />
-          </text>
-        </g>
-        <g fill="var(--lp-primary)">
-          <rect x={52} y={88} width={5} height={18} data-pop />
-          <rect x={61} y={80} width={5} height={34} data-pop />
-          <rect x={70} y={74} width={5} height={46} data-pop />
-          <rect x={79} y={80} width={5} height={34} data-pop />
-          <rect x={88} y={88} width={5} height={18} data-pop />
-        </g>
-        <line id="dgm-scribe-flow" x1={104} y1={97} x2={160} y2={97} stroke="var(--lp-ink)" strokeWidth={1.5} data-draw />
-      </g>
-      <rect id="dgm-scribe-doc" x={170} y={24} width={240} height={272} fill="none" stroke="var(--lp-ink)" strokeWidth={1.5} data-draw />
-      <g id="dgm-scribe-fields" style={MONO_9}>
-        <text x={192} y={62} fill="var(--lp-faint)" data-pop>
-          <BiT ro="MOTIVUL VIZITEI" en="REASON FOR VISIT" />
-        </text>
-        <line x1={192} y1={76} x2={388} y2={76} stroke="var(--lp-hairline)" strokeWidth={6} data-pop />
-        <rect id="dgm-scribe-check-1" x={376} y={52} width={12} height={12} fill="var(--lp-primary)" data-pop />
-        <text x={192} y={112} fill="var(--lp-faint)" data-pop>
-          <BiT ro="EXAMEN CLINIC" en="CLINICAL EXAM" />
-        </text>
-        <line x1={192} y1={126} x2={388} y2={126} stroke="var(--lp-hairline)" strokeWidth={6} data-pop />
-        <line x1={192} y1={140} x2={340} y2={140} stroke="var(--lp-hairline)" strokeWidth={6} data-pop />
-        <rect id="dgm-scribe-check-2" x={376} y={102} width={12} height={12} fill="var(--lp-primary)" data-pop />
-        <text x={192} y={176} fill="var(--lp-faint)" data-pop>
-          <BiT ro="DIAGNOSTIC — DOAR TU" en="DIAGNOSIS — ONLY YOU" />
-        </text>
-        <rect x={192} y={188} width={196} height={22} fill="none" stroke="var(--lp-primary)" strokeWidth={1} strokeDasharray="3 3" data-pop />
-        <text x={192} y={240} fill="var(--lp-faint)" data-pop>
-          <BiT ro="CONFIRMAREA MEDICULUI" en="PHYSICIAN CONFIRMATION" />
-        </text>
-      </g>
-      <path
-        id="dgm-scribe-sig"
-        d="M192,268 C210,250 224,278 240,262 C256,246 268,272 288,258 C302,248 314,262 330,256"
-        fill="none"
-        stroke="var(--lp-primary)"
-        strokeWidth={2}
-        data-draw
-      />
-      <text x={440} y={286} textAnchor="middle" style={MONO_95} fill="var(--lp-ink)" data-pop>
-        <BiT ro="TU CONFIRMI" en="YOU CONFIRM" />
-      </text>
-    </svg>
-  );
-}
-
 // 07 — ask me anything: your question links to the on-screen answer card;
 // clinical answers render on screen unless the physician turns on read-aloud.
 export function AskDiagram() {
@@ -213,4 +156,3 @@ export function ActDiagram() {
     </svg>
   );
 }
-

@@ -150,3 +150,12 @@ html:has(#nm-root) {
 #pillars:has([data-part="pac"]:is(:hover, :focus-visible)) [data-stream="pac"] {
   --nm-flow: var(--lp-primary);
 }
+
+/* Marketing illustrations (marketing/illustrations/use-illustration-loop.ts):
+   with motion allowed, an illustration stays transparent until its timeline
+   has set the first frame, so it never flashes its finished state. */
+@media (prefers-reduced-motion: no-preference) {
+  svg[data-nm-loop]:not([data-ready]) {
+    opacity: 0;
+  }
+}

@@ -3,9 +3,9 @@
 import * as React from "react";
 import { FileUp, Languages, Lock, Mic, NotebookPen, PenLine } from "lucide-react";
 
-import { ScribeDiagram } from "@/components/features/landing/diagrams";
 import { ArrowLink, Bi, DiagramFrame } from "@/components/features/landing/primitives";
-import { WaveToDocDiagram } from "../diagrams";
+import { NoteDocuments } from "../illustrations/note-documents";
+import { ScribDraft } from "../illustrations/scrib-draft";
 import { MotionRoot } from "../motion";
 import {
   CAPTION,
@@ -47,8 +47,8 @@ export function ScribPage() {
           </>
         }
         aside={
-          <DiagramFrame>
-            <WaveToDocDiagram />
+          <DiagramFrame enlarge={false}>
+            <ScribDraft />
           </DiagramFrame>
         }
       />
@@ -126,8 +126,8 @@ export function ScribPage() {
               <Bi ro="Rețeta electronică CNAS și biletele de trimitere CNAS sunt în lucru." en="CNAS e-prescriptions and CNAS referral forms are in progress." />
             </p>
           </div>
-          <DiagramFrame>
-            <ScribeDiagram />
+          <DiagramFrame enlarge={false}>
+            <NoteDocuments />
           </DiagramFrame>
         </div>
       </Section>
