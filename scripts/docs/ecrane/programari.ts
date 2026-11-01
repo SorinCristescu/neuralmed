@@ -53,7 +53,7 @@ export const PROGRAMARI: ShotDef[] = [
     setup: openUnconfirmedAppointment,
     clipTo: "data-doc:dialog-programare",
     mask: ["data-doc:data-programare", "data-doc:interval-programare"],
-    note: "Dialogul unei programări Programat care începe în ~20 min (seed-demo).",
+    note: "Dialogul unei programări Programat care începe în ~20 min (seed-ul demo).",
     targets: {
       dialog: "data-doc:dialog-programare",
       "banner-alerta": "data-doc:banner-alerta",
@@ -152,7 +152,7 @@ export const PROGRAMARI: ShotDef[] = [
     clipTo: "data-doc:dialog-programare",
     mask: ["data-doc:data-programare", "data-doc:interval-programare"],
     note:
-      "Dialogul unei programări Neprezentat (seed-demo: o programare neconfirmată de azi, cu ora trecută): mesajul „Ora programării a trecut…” și fără butoane.",
+      "Dialogul unei programări Neprezentat (seed-ul demo: o programare neconfirmată de azi, cu ora trecută): mesajul „Ora programării a trecut…” și fără butoane.",
     targets: {
       dialog: "data-doc:dialog-programare",
       "banner-alerta": "data-doc:banner-alerta",

@@ -188,6 +188,7 @@ For each section:
 - **`PRODUCT.md`:** drop "screenshots pending".
 - `scripts/docs/seed-demo.ts`, which writes to the shared production DB, is
   removed from the capture flow and deleted at the end, with the user's OK.
+  Done in #181.
 
 ### 7. Later (not in this plan's rounds)
 

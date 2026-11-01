@@ -1,80 +1,73 @@
-# Documentație drift (docs/plans/documentatie.md, Step 4).
+# Documentație drift (docs/plans/documentatie.md, Step 4; ticket #181).
 #
-# Replays every documented screen (scripts/docs/shots.ts) on a deployed app
-# and compares it with the screenshots in the docs. A broken documented flow
-# (UX) or a changed screen (UI) fails the run, uploads the before/after
-# report, and opens a PR with the recaptured screenshots plus the checklist of
-# docs pages whose text needs a look. The PR is always reviewed by a human.
+# Replays every documented screen on the demo cabinet (demo.neuralmed.io, the
+# demo app, redeployed from main) with `npm run docs:sync`: a broken
+# documented flow (UX) or a changed screen (UI) is recaptured, and a PR opens
+# with the new screenshots plus the checklist of docs pages whose text needs
+# a look. The PR is always reviewed by a human.
 #
-# Runs on every successful Vercel Preview deployment (so a UI change is caught
-# before it reaches main), nightly against production, and by hand.
+# The data is the capture user's own demo cabinet on the DEMO database, put
+# into its extra states by scripts/docs/prepare-cabinet.ts (which refuses
+# any production URL). Nothing here touches the production database.
+#
+# Nightly and by hand. Not on Vercel Preview deployments: those are the real
+# app, not the demo app the captures need.
 #
 # Repository secrets (added by the owner, never committed):
-#   CLERK_SECRET_KEY                  sign-in tokens for the demo users (@clerk/testing)
-#   DOCS_USER_DEMO (demo staff access) / DOCS_USER_PLATFORMA
-#                                     email of each demo user (demo cabinet only)
-#   VERCEL_AUTOMATION_BYPASS_SECRET   opens protected Preview deployments
+#   DOCS_CLERK_SECRET_KEY        the DEMO app's Clerk development key (sk_test_…):
+#                                sign-in tokens for the capture user (@clerk/testing)
+#   DOCS_USER_DEMO               the capture user's e-mail
+#                                (documentatie+clerk_test@example.com, demo staff access)
 #   DOCS_DATABASE_URL_TIER1 / _TIER2 (optional)
-#                                     reset the demo cabinet before the run
-#                                     (scripts/docs/seed-demo.ts touches only it)
-# Repository variable:
-#   DOCS_PRODUCTION_URL               e.g. https://neuralmed-smoky.vercel.app
+#                                the DEMO database; prepare the capture cabinet first
+# Repository variables:
+#   DOCS_CLERK_PUBLISHABLE_KEY   the DEMO app's Clerk publishable key (pk_test_…; public)
+#   DOCS_DEMO_URL (optional)     default https://demo.neuralmed.io
 name: docs-drift
 
 on:
-  deployment_status:
   schedule:
     - cron: "30 3 * * *"
   workflow_dispatch:
     inputs:
       url:
-        description: "App URL to check (default: production)"
+        description: "Demo app URL to check (default: https://demo.neuralmed.io)"
         required: false
         type: string
 
 permissions:
   contents: write
   pull-requests: write
-  deployments: read
 
 concurrency:
-  group: docs-drift-${{ github.event.deployment.sha || github.ref }}
+  group: docs-drift
   cancel-in-progress: true
 
 jobs:
   drift:
-    if: >-
-      github.event_name != 'deployment_status' ||
-      github.event.deployment_status.state == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
-      DOCS_APP_URL: >-
-        ${{ github.event.deployment_status.environment_url
-            || inputs.url
-            || vars.DOCS_PRODUCTION_URL }}
-      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
-      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      DOCS_APP_URL: ${{ inputs.url || vars.DOCS_DEMO_URL || 'https://demo.neuralmed.io' }}
+      CLERK_SECRET_KEY: ${{ secrets.DOCS_CLERK_SECRET_KEY }}
+      CLERK_PUBLISHABLE_KEY: ${{ vars.DOCS_CLERK_PUBLISHABLE_KEY }}
       DOCS_USER_DEMO: ${{ secrets.DOCS_USER_DEMO }}
-      DOCS_USER_PLATFORMA: ${{ secrets.DOCS_USER_PLATFORMA }}
       DATABASE_URL_TIER1: ${{ secrets.DOCS_DATABASE_URL_TIER1 }}
       DATABASE_URL_TIER2: ${{ secrets.DOCS_DATABASE_URL_TIER2 }}
     steps:
       # Until the owner adds the secrets above there is nothing to sign in
-      # with: skip quietly instead of failing every deployment.
+      # with: skip quietly instead of failing every night.
       - name: Configured?
         id: cfg
         run: |
-          if [ -n "$CLERK_SECRET_KEY" ] && [ -n "$DOCS_APP_URL" ] && [ -n "$DOCS_USER_DEMO" ]; then
+          if [ -n "$CLERK_SECRET_KEY" ] && [ -n "$CLERK_PUBLISHABLE_KEY" ] && [ -n "$DOCS_USER_DEMO" ]; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::docs-drift not configured yet (secrets CLERK_SECRET_KEY, DOCS_USER_*, variable DOCS_PRODUCTION_URL) — skipped."
+            echo "::notice::docs-drift not configured yet (secrets DOCS_CLERK_SECRET_KEY, DOCS_USER_DEMO; variable DOCS_CLERK_PUBLISHABLE_KEY) — skipped."
           fi
 
       - uses: actions/checkout@v4
         if: steps.cfg.outputs.ok == 'true'
-        with:
-          ref: ${{ github.event.deployment.sha || github.sha }}
 
       - uses: actions/setup-node@v4
         if: steps.cfg.outputs.ok == 'true'
@@ -89,23 +82,25 @@ jobs:
         if: steps.cfg.outputs.ok == 'true'
         run: npx playwright install --with-deps chromium
 
-      - name: Reset the demo cabinet
+      - name: Prepare the capture cabinet (demo database)
         if: steps.cfg.outputs.ok == 'true' && env.DATABASE_URL_TIER1 != ''
-        run: npm run docs:seed
+        run: node --import tsx scripts/docs/prepare-cabinet.ts
 
-      - name: Sign in the demo users
+      - name: Sign in the capture user
         if: steps.cfg.outputs.ok == 'true'
         run: node --import tsx scripts/docs/ci-auth.ts
 
-      - name: Check the documented screens
+      # Platform shots are not checked here: the demo app has no platform
+      # plane. They stay a local capture (docs/documentatie-ghid-autor.md).
+      - name: Check and recapture the documented screens
         if: steps.cfg.outputs.ok == 'true'
-        id: check
+        id: sync
         run: |
           set +e
-          npm run docs:check
+          npm run docs:sync
           code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
-          # 1 = drift found (handled below); anything else is a broken run.
+          # 1 = drift found and recaptured (handled below); anything else is a broken run.
           if [ "$code" -ne 0 ] && [ "$code" -ne 1 ]; then exit "$code"; fi
 
       - name: Upload the drift report
@@ -116,16 +111,11 @@ jobs:
           path: docs-drift-report/
           if-no-files-found: ignore
 
-      - name: Recapture the changed screens
-        if: steps.check.outputs.code == '1'
-        run: npm run docs:update
-
       - name: Open the documentation PR
-        if: steps.check.outputs.code == '1'
-        id: pr
+        if: steps.sync.outputs.code == '1'
         uses: peter-evans/create-pull-request@v7
         with:
-          branch: docs/drift-${{ github.event.deployment.ref || github.ref_name }}
+          branch: docs/drift
           base: main
           title: "docs: capturi actualizate după schimbări în aplicație"
           commit-message: "docs: recapture screens changed in the app"
@@ -135,22 +125,8 @@ jobs:
           body-path: docs-drift-report/summary.md
           labels: documentatie
 
-      - name: Tell the source PR
-        if: steps.check.outputs.code == '1' && github.event_name == 'deployment_status'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.event.deployment.sha }}
-          DRIFT_PR: ${{ steps.pr.outputs.pull-request-url }}
-        run: |
-          pr=$(gh api "repos/${{ github.repository }}/commits/$SHA/pulls" --jq '.[0].number' || true)
-          if [ -n "$pr" ] && [ "$pr" != "null" ]; then
-            { cat docs-drift-report/summary.md; echo; echo "PR cu capturile actualizate: $DRIFT_PR"; \
-              echo "Raport complet: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"; } > comment.md
-            gh pr comment "$pr" --body-file comment.md
-          fi
-
       - name: Fail on drift
-        if: steps.check.outputs.code == '1'
+        if: steps.sync.outputs.code == '1'
         run: |
           cat docs-drift-report/summary.md
           exit 1

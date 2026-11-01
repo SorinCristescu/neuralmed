@@ -216,8 +216,8 @@ From the code (`src/features/billing/server/stripe.ts`,
   and portability dark.
 - EU AI Act: not yet assessed (gap).
 - The production database is shared with local development: scripts that
-  write must be scoped (e.g. `scripts/docs/seed-demo.ts` touches only a
-  practice named „Demo”).
+  write must refuse it or be scoped (e.g. `scripts/docs/prepare-cabinet.ts`
+  refuses any non-demo database).
 
 ## 10. Voice and tone
 

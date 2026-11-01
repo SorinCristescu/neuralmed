@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import type { ShotDef } from "./types";
 
 // Opens the demo cabinet's pre-consultation questionnaire in the builder
-// (seed-demo keeps one form created from "Chestionar pre-consult (generic)").
+// (the demo seed keeps one form created from "Chestionar pre-consult (generic)").
 async function openIntakeBuilder(page: Page) {
   await page.getByRole("link", { name: /Chestionar pre-consult/ }).first().click();
   await page.getByRole("tab", { name: "Proprietăți" }).waitFor();

@@ -28,7 +28,7 @@
     "docs:capture": "DOCS_APP_URL=${DOCS_APP_URL:-http://localhost:3100} node --env-file-if-exists=.env --import tsx scripts/docs/capture.ts",
     "docs:check": "node --env-file-if-exists=.env --import tsx scripts/docs/check.ts",
     "docs:update": "node --env-file-if-exists=.env --import tsx scripts/docs/capture.ts --update",
-    "docs:seed": "node --env-file-if-exists=.env --import tsx scripts/docs/seed-demo.ts"
+    "docs:sync": "DOCS_APP_URL=${DOCS_APP_URL:-https://demo.neuralmed.io} node --import tsx scripts/docs/sync.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.110.0",
