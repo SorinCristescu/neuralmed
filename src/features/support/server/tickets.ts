@@ -37,6 +37,8 @@ export type SupportSender =
       email: string | null;
     };
 
+const PLATFORM_NAME = "Echipa NeuralMed";
+
 export type TicketMeta = { userAgent: string | null; appVersion: string | null };
 
 function senderScope(sender: SupportSender): SQL {
@@ -154,7 +156,8 @@ export async function getThreadFor(sender: SupportSender, id: string): Promise<S
     messages: messages.map((m) => ({
       id: m.id,
       author: m.author as "cabinet" | "platform",
-      authorName: m.authorName,
+      // The cabinet hears from the team, not from one staff member.
+      authorName: m.author === "platform" ? PLATFORM_NAME : m.authorName,
       body: m.body,
       createdAt: m.createdAt.toISOString(),
     })),

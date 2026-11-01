@@ -29,6 +29,7 @@ export type PlatformCaps = {
   databases: boolean; // M2 (reference-data operations)
   workflows: boolean; // Automatizări (docs/plans/automatizari.md)
   reception: boolean; // Configurare recepție (docs/plans/receptie-ai-v2.md §11)
+  support: boolean; // Suport: the cabinets' sesizări (docs/plans/suport-cabinete.md)
 };
 
 // Derives what a platform staffer can see from superAdmin + their single
@@ -53,5 +54,7 @@ export function platformCaps(ctx: {
     // The reception lab writes to the test cabinet and will edit the prompt
     // every cabinet's receptionist runs on: superAdmin-only.
     reception: sa,
+    // Sales answers the cabinets and prospects (#225).
+    support: sa || r === "sales",
   };
 }

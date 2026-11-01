@@ -10,6 +10,7 @@ import {
   FileStack,
   Headset,
   LayoutDashboard,
+  LifeBuoy,
   LineChart,
   Mail,
   Megaphone,
@@ -44,6 +45,7 @@ const PLATFORM_NAV: NavItem[] = [
   { href: "/platform/today", label: "Azi", icon: LayoutDashboard, show: () => true },
   { href: "/platform/clients", label: "Clienți", icon: Building2, show: (c) => c.clients },
   { href: "/platform/emails", label: "Emailuri", icon: Mail, show: (c) => c.clients },
+  { href: "/platform/support", label: "Suport", icon: LifeBuoy, show: (c) => c.support },
   { href: "/platform/users", label: "Pacienți", icon: Users, show: (c) => c.users },
   { href: "/platform/databases", label: "Baze de date", icon: Database, show: (c) => c.databases },
   { href: "/platform/templates", label: "Șabloane", icon: FileStack, show: (c) => c.databases },
@@ -72,7 +74,10 @@ export function platformSection(pathname: string): { href: string; label: string
   return item ? { href: item.href, label: item.label } : null;
 }
 
-export function PlatformSidebarNav({ caps }: { caps: PlatformCaps }) {
+/** A count beside a link, by href (Suport's unread sesizări, #225). */
+export type PlatformNavBadges = Partial<Record<string, number>>;
+
+export function PlatformSidebarNav({ caps, badges }: { caps: PlatformCaps; badges?: PlatformNavBadges }) {
   const pathname = usePathname();
 
   return (
@@ -82,6 +87,7 @@ export function PlatformSidebarNav({ caps }: { caps: PlatformCaps }) {
           {PLATFORM_NAV.filter((item) => item.show(caps)).map((item) => {
             const active =
               pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const badge = badges?.[item.href] ?? 0;
             return (
               <SidebarMenuItem key={item.href}>
                 <SidebarMenuButton
@@ -99,6 +105,17 @@ export function PlatformSidebarNav({ caps }: { caps: PlatformCaps }) {
                   >
                     <item.icon aria-hidden className="size-4.5!" />
                     <span>{item.label}</span>
+                    {badge > 0 && (
+                      <span
+                        className={cn(
+                          "ml-auto px-1.5 font-mono text-[10px] leading-5",
+                          active ? "bg-white text-primary" : "bg-primary text-white",
+                        )}
+                        aria-label={`${badge} necitite`}
+                      >
+                        {badge}
+                      </span>
+                    )}
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
