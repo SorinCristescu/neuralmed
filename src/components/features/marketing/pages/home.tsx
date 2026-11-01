@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 
 import { ArrowLink, Bi, DiagramFrame } from "@/components/features/landing/primitives";
-import { PlatformDiagram } from "../diagrams";
+import { RecordFlows } from "../illustrations/record-flows";
 import { MotionRoot } from "../motion";
 import { MARKETING_PLANS } from "../plans";
 import {
@@ -62,6 +62,7 @@ function FloatingCard({
 
 const PARTS = [
   {
+    part: "scrib",
     icon: <Mic />,
     tier: { ro: "Professional", en: "Professional" },
     title: { ro: "Scrib AI", en: "Scrib AI" },
@@ -72,6 +73,7 @@ const PARTS = [
     href: "/scrib-ai",
   },
   {
+    part: "asist",
     icon: <Sparkles />,
     title: { ro: "Asistentul medicului", en: "The physician's assistant" },
     body: {
@@ -81,6 +83,7 @@ const PARTS = [
     href: "/asistent-virtual",
   },
   {
+    part: "pac",
     icon: <Smartphone />,
     title: { ro: "Aplicația pacientului", en: "The patient app" },
     body: {
@@ -90,6 +93,7 @@ const PARTS = [
     href: "/pacienti",
   },
   {
+    part: "rec",
     icon: <PhoneCall />,
     tier: { ro: "Premium", en: "Premium" },
     title: { ro: "Recepția AI", en: "AI reception" },
@@ -175,14 +179,15 @@ export function HomePage() {
         }}
       >
         <div className="mb-14 grid gap-10 lg:grid-cols-[1fr_1fr] lg:items-center">
-          <DiagramFrame>
-            <PlatformDiagram />
+          <DiagramFrame enlarge={false}>
+            <RecordFlows />
           </DiagramFrame>
           <div className="grid gap-4">
             {PARTS.map((m) => (
               <a
                 key={m.href}
                 href={m.href}
+                data-part={m.part}
                 data-rv
                 className="group grid grid-cols-[auto_1fr] items-start gap-4 border border-(--lp-hairline) bg-(--lp-surface) p-5 transition-colors duration-200 hover:border-(--lp-primary) hover:bg-(--lp-panel)"
               >

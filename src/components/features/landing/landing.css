@@ -141,3 +141,12 @@ html:has(#nm-root) {
     scroll-behavior: auto;
   }
 }
+
+/* «Ce face» (home #pillars): hovering or focusing a part's card lights its
+   stream in the RecordFlows illustration (marketing/illustrations). */
+#pillars:has([data-part="scrib"]:is(:hover, :focus-visible)) [data-stream="scrib"],
+#pillars:has([data-part="asist"]:is(:hover, :focus-visible)) [data-stream="asist"],
+#pillars:has([data-part="rec"]:is(:hover, :focus-visible)) [data-stream="rec"],
+#pillars:has([data-part="pac"]:is(:hover, :focus-visible)) [data-stream="pac"] {
+  --nm-flow: var(--lp-primary);
+}

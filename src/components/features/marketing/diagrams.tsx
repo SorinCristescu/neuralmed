@@ -115,33 +115,3 @@ export function ChannelsDiagram() {
     </svg>
   );
 }
-
-// Home: the four parts around the patient record.
-export function PlatformDiagram() {
-  const nodes = [
-    ["SCRIB AI", "AI SCRIBE", 90, 70],
-    ["RECEPȚIA AI", "AI RECEPTION", 470, 70],
-    ["ASISTENT", "ASSISTANT", 90, 230],
-    ["PACIENȚI", "PATIENTS", 470, 230],
-  ];
-  return (
-    <svg aria-hidden viewBox="0 0 560 300" width="100%" className="block">
-      {nodes.map(([ro, en, x, y], i) => (
-        <g key={i}>
-          <line x1={Number(x)} y1={Number(y)} x2={280} y2={150} stroke="var(--lp-ink)" strokeWidth={1} strokeDasharray="4 4" data-draw />
-          <rect x={Number(x) - 60} y={Number(y) - 14} width={120} height={28} fill="var(--lp-surface)" stroke="var(--lp-ink)" strokeWidth={1.5} data-pop />
-          <text x={Number(x)} y={Number(y) + 4} style={MONO} fill="var(--lp-ink)" textAnchor="middle" data-pop>
-            <BiT ro={String(ro)} en={String(en)} />
-          </text>
-        </g>
-      ))}
-      <rect x={210} y={115} width={140} height={70} fill="var(--lp-primary)" data-pop />
-      <text x={280} y={146} style={MONO} fill="#fff" textAnchor="middle" data-pop>
-        <BiT ro="FIȘA PACIENTULUI" en="PATIENT RECORD" />
-      </text>
-      <text x={280} y={162} style={MONO} fill="#fff" textAnchor="middle" opacity={0.8} data-pop>
-        <BiT ro="UN SINGUR LOC" en="ONE PLACE" />
-      </text>
-    </svg>
-  );
-}

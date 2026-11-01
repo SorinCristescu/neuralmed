@@ -126,7 +126,14 @@ export function ArrowLink({
 
 // The dashed diagram plate with its indigo corner bracket (DS § Shapes:
 // corner-bracket markers, 2px L-strokes at the top-left).
-export function DiagramFrame({ children }: { children: React.ReactNode }) {
+export function DiagramFrame({
+  children,
+  enlarge = true,
+}: {
+  children: React.ReactNode;
+  /** Off for artwork drawn to fill the plate itself (no 125% overscale). */
+  enlarge?: boolean;
+}) {
   return (
     <div className="relative border border-dashed border-(--lp-hairline) bg-(--lp-surface) p-7">
       <span
@@ -136,7 +143,7 @@ export function DiagramFrame({ children }: { children: React.ReactNode }) {
       {/* Illustration rendered 25% larger than the plate, centered. Transform
           (not width) so the dashed frame keeps its size and only the artwork
           grows. */}
-      <div className="origin-center scale-125">{children}</div>
+      <div className={enlarge ? "origin-center scale-125" : undefined}>{children}</div>
     </div>
   );
 }
