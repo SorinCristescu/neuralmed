@@ -6,6 +6,7 @@ import { searchIcd10, type Icd10Hit } from "@/features/forms/server/icd10";
 import type { Icd10Selection } from "@/lib/ai/extraction/extract";
 import { NMButton } from "@/components/nm/button";
 import { NMInput } from "@/components/nm/input";
+import { Hint } from "@/components/ui/hint";
 import { cn } from "@/lib/utils";
 
 // ICD-10 nomenclature picker (TASK-041, FR-013), controlled: the selection is
@@ -73,15 +74,16 @@ export function Icd10Picker({
         <p className="text-xs text-muted-foreground">
           Termeni propuși de AI (căutați-i mai jos):{" "}
           {suggestions.map((term) => (
-            <button
-              key={term}
-              type="button"
-              className="mr-1 underline underline-offset-2 hover:text-foreground"
-              onClick={() => setQuery(term)}
-              disabled={readOnly}
-            >
-              {term}
-            </button>
+            <Hint key={term} text="Căutați acest termen în ICD-10">
+              <button
+                type="button"
+                className="mr-1 underline underline-offset-2 hover:text-foreground"
+                onClick={() => setQuery(term)}
+                disabled={readOnly}
+              >
+                {term}
+              </button>
+            </Hint>
           ))}
         </p>
       )}
@@ -103,6 +105,7 @@ export function Icd10Picker({
                   size="sm"
                   variant="ghost"
                   aria-label={`Elimină ${s.code}`}
+                  hint="Scoateți diagnosticul din listă"
                   onClick={() => onChange(value.filter((x) => x.code !== s.code))}
                 >
                   ×

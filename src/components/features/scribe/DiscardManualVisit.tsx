@@ -58,6 +58,7 @@ export function DiscardManualVisit({
         size="sm"
         className="justify-self-start text-destructive"
         onClick={() => setOpen(true)}
+        hint="Consultația se închide fără notă; vi se cere confirmarea"
       >
         Renunță la consultație
       </NMButton>
@@ -75,10 +76,16 @@ export function DiscardManualVisit({
               variant="ghost"
               disabled={pending}
               onClick={() => setOpen(false)}
+              hint="Continuați nota; nimic nu se pierde"
             >
               Înapoi la formular
             </NMButton>
-            <NMButton variant="danger" disabled={pending} onClick={discard}>
+            <NMButton
+              variant="danger"
+              disabled={pending}
+              onClick={discard}
+              hint="Ce ați completat se pierde; consultația o puteți porni din nou din fișă"
+            >
               {pending ? "Se anulează…" : "Da, renunță"}
             </NMButton>
           </NMDialogFooter>

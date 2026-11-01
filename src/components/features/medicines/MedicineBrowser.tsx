@@ -5,6 +5,7 @@ import * as React from "react";
 import { searchMedicines } from "@/features/medicines/server/search";
 import type { MedicineHit } from "@/features/medicines/search-grouping";
 import { RcpPanel } from "@/components/features/medicines/RcpPanel";
+import { Hint } from "@/components/ui/hint";
 
 // Clinical browse list over the medicines nomenclator (M2a databases
 // relocation, Task 4): search + expandable RCP detail only. The sync-status /
@@ -47,16 +48,21 @@ export function MedicineBrowser() {
       <ul className="grid gap-2">
         {hits.map((h) => (
           <li key={h.cimCode} className="border bg-card p-3">
-            <button
-              type="button"
-              className="flex w-full flex-col items-start text-left"
-              onClick={() => setOpenCim(openCim === h.cimCode ? null : h.cimCode)}
+            <Hint
+              text={openCim === h.cimCode ? "Ascunde detaliile" : "Arată informațiile oficiale ale medicamentului"}
+              align="start"
             >
-              <span className="text-sm font-medium">{h.commercialName}</span>
-              <span className="text-xs text-muted-foreground">
-                {[h.dci, h.pharmForm].filter(Boolean).join(" · ")}
-              </span>
-            </button>
+              <button
+                type="button"
+                className="flex w-full flex-col items-start text-left"
+                onClick={() => setOpenCim(openCim === h.cimCode ? null : h.cimCode)}
+              >
+                <span className="text-sm font-medium">{h.commercialName}</span>
+                <span className="text-xs text-muted-foreground">
+                  {[h.dci, h.pharmForm].filter(Boolean).join(" · ")}
+                </span>
+              </button>
+            </Hint>
             {openCim === h.cimCode && (
               <div className="mt-3">
                 <RcpPanel cimCode={h.cimCode} drug={h.commercialName} />

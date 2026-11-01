@@ -221,6 +221,18 @@ export function IssueDocumentDialog({
                 data-doc="buton-genereaza-document"
                 onClick={handlePreview}
                 disabled={pending || !kind || Boolean(selected?.unavailable)}
+                hint={
+                  selected?.mode === "form"
+                    ? "Completați câmpurile documentului, apoi îl emiteți"
+                    : "Pregătește textul din datele consultației; îl verificați înainte de emitere"
+                }
+                disabledHint={
+                  pending
+                    ? "Se pregătește…"
+                    : selected?.unavailable
+                      ? "Documentul nu poate fi emis acum; motivul e scris mai sus"
+                      : "Alegeți întâi documentul"
+                }
               >
                 {pending
                   ? "Se pregătește…"
@@ -246,6 +258,7 @@ export function IssueDocumentDialog({
               className="justify-self-start"
               onClick={() => setStep("choose")}
               disabled={pending}
+              hint="Înapoi la alegerea documentului; nimic nu se emite"
             >
               Înapoi
             </NMButton>
@@ -269,10 +282,17 @@ export function IssueDocumentDialog({
                 size="sm"
                 onClick={() => setStep("choose")}
                 disabled={pending}
+                hint="Înapoi la alegerea documentului; textul nu se păstrează"
               >
                 Înapoi
               </NMButton>
-              <NMButton type="button" onClick={handleIssue} disabled={pending} data-doc="buton-emite-documentul">
+              <NMButton
+                type="button"
+                onClick={handleIssue}
+                disabled={pending}
+                data-doc="buton-emite-documentul"
+                hint="Documentul devine PDF semnat în fișă; după emitere nu se mai modifică"
+              >
                 {pending ? "Se emite…" : "Emite documentul"}
               </NMButton>
             </NMDialogFooter>

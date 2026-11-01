@@ -11,6 +11,7 @@ import type {
 } from "@/features/scribe/server/review";
 import { NMButton } from "@/components/nm/button";
 import { NMInput } from "@/components/nm/input";
+import { Hint } from "@/components/ui/hint";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -24,6 +25,14 @@ const LINE_STATUS_LABEL: Record<ReviewFieldStatus, string> = {
   confirmed: "Confirmat",
   edited: "Editat",
   rejected: "Respins",
+};
+
+// What each status means: the badge's hint.
+const LINE_STATUS_HINT: Record<ReviewFieldStatus, string> = {
+  pending: "Propus de scrib; confirmați-l, editați-l sau respingeți-l",
+  confirmed: "Intră în notă așa cum l-a propus scribul",
+  edited: "Intră în notă cu corecturile dumneavoastră",
+  rejected: "Nu intră în notă",
 };
 
 const LINE_STATUS_CLASS: Record<ReviewFieldStatus, string> = {
@@ -114,10 +123,16 @@ export function LineEditor({
         />
       </div>
       <div className="flex gap-2">
-        <NMButton type="button" size="sm" onClick={save}>
+        <NMButton type="button" size="sm" onClick={save} hint="Linia intră în notă cu acest dozaj">
           Salvează linia
         </NMButton>
-        <NMButton type="button" size="sm" variant="ghost" onClick={onCancel}>
+        <NMButton
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={onCancel}
+          hint="Închideți editarea fără să schimbați linia"
+        >
           Renunță
         </NMButton>
       </div>
@@ -221,14 +236,16 @@ export function MedicationLines({
                         .join(" · ") || "fără detalii de dozaj"}
                     </span>
                   </p>
-                  <span
-                    className={cn(
-                      "shrink-0 px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em]",
-                      LINE_STATUS_CLASS[status],
-                    )}
-                  >
-                    {LINE_STATUS_LABEL[status]}
-                  </span>
+                  <Hint text={LINE_STATUS_HINT[status]}>
+                    <span
+                      className={cn(
+                        "shrink-0 px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.04em]",
+                        LINE_STATUS_CLASS[status],
+                      )}
+                    >
+                      {LINE_STATUS_LABEL[status]}
+                    </span>
+                  </Hint>
                 </div>
                 {!readOnly && (
                   <div className="flex flex-wrap gap-2">
@@ -237,6 +254,7 @@ export function MedicationLines({
                         size="sm"
                         disabled={busy}
                         onClick={() => void act(i, { kind: "confirm" })}
+                        hint="Medicamentul intră în notă așa cum l-a propus scribul"
                       >
                         Confirmă linia
                       </NMButton>
@@ -246,6 +264,7 @@ export function MedicationLines({
                       variant="ghost"
                       disabled={busy}
                       onClick={() => setEditingIndex(i)}
+                      hint="Corectați medicamentul sau dozajul înainte să intre în notă"
                     >
                       Editează
                     </NMButton>
@@ -255,6 +274,7 @@ export function MedicationLines({
                         variant="ghost"
                         disabled={busy}
                         onClick={() => void act(i, { kind: "reject" })}
+                        hint="Medicamentul nu intră în notă"
                       >
                         Respinge
                       </NMButton>
@@ -282,6 +302,7 @@ export function MedicationLines({
             variant="ghost"
             className="justify-self-start"
             onClick={() => setAdding(true)}
+            hint="Adăugați un medicament pe care scribul nu l-a prins"
           >
             + Adaugă medicament
           </NMButton>

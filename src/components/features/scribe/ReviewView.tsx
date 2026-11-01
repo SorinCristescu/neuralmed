@@ -240,9 +240,10 @@ export function ReviewView({
               size="sm"
               disabled={!canConfirm}
               onClick={submitNote}
-              title={
-                canConfirm
-                  ? "Semnează și blochează nota"
+              hint="Semnează și blochează nota; după confirmare nu se mai poate modifica"
+              disabledHint={
+                confirming
+                  ? "Se confirmă…"
                   : "Rezolvați câmpurile obligatorii și medicamentele înainte de confirmare"
               }
             >
