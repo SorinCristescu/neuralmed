@@ -7,6 +7,7 @@ import { LoaderCircle } from "lucide-react";
 
 import { BrandLock } from "@/components/brand/brand-lock";
 import { nmButtonVariants } from "@/components/nm/button";
+import { demoLandingPath } from "@/lib/demo/entry";
 import { DEMO_PROSPECT_COOKIE } from "@/lib/demo/prospect-cookie";
 
 // Demo deployment: the way in from the real app. On *.vercel.app the two
@@ -74,8 +75,9 @@ export default function DemoSignIn() {
       // A cabinet member opens that cabinet's demo (src/lib/demo/cabinet.ts).
       if (organization) await setActive({ organization }).catch(() => undefined);
       // A full load, so the demo's first-visit welcome runs; replace() drops
-      // the ticket from the history.
-      window.location.replace("/dashboard");
+      // the ticket from the history. The first open of a prospect's link
+      // starts on Documentație (src/lib/demo/entry.ts).
+      window.location.replace(demoLandingPath(hash));
     })();
   }, [isLoaded, isSignedIn, signIn, signOut, setActive, router]);
 

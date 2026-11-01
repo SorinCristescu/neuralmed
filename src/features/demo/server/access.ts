@@ -18,6 +18,7 @@ import { sendViaResend, type EmailSender } from "@/features/notifications/server
 import { db1 } from "@/lib/db/tier1/client";
 import { demoAccess, demoRequests } from "@/lib/db/tier1/schema";
 import { demoAppUrl, type DemoAccessMetadata } from "@/lib/demo/access";
+import { demoEntryUrl } from "@/lib/demo/entry";
 import { receptionPhoneE164 } from "@/features/reception/phone";
 
 // Prospect access to the demo app, in the REAL app (prod DB + Clerk):
@@ -241,8 +242,8 @@ export async function openDemoAccess(token: string, now = new Date()): Promise<O
     .where(eq(demoAccess.id, row.id));
 
   const ticket = await clerk.signInTokens.createSignInToken({ userId, expiresInSeconds: 600 });
-  // p=1 marks the browser as a prospect's (src/app/(public)/demo/intra).
-  return { ok: true, redirectTo: `${demo}/demo/intra#t=${encodeURIComponent(ticket.token)}&p=1` };
+  // The first open of the link starts on Documentație (src/lib/demo/entry.ts).
+  return { ok: true, redirectTo: demoEntryUrl(demo, ticket.token, { prospect: true, firstOpen: !row.firstUsedAt }) };
 }
 
 // --------------------------------------------------------- extend/revoke ---

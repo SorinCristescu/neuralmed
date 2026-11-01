@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { DEMO_PROSPECT_COOKIE } from "@/lib/demo/prospect-cookie";
 import { DEMO_BLOCKED_API, DEMO_BLOCKED_PAGES, DEMO_REDIRECT_TO_MAIN, mainSiteUrl } from "@/lib/demo/blockedRoutes";
+import { DEMO_WELCOME_PATH } from "@/lib/demo/entry";
 
 // The (practice) route group is Clerk-org-protected (PRD § Repository
 // Structure: "/(practice)/** requires active org membership"). Route groups
@@ -63,9 +64,9 @@ const isDemoBlockedApi = createRouteMatcher(DEMO_BLOCKED_API);
 const isDemoMainSitePage = createRouteMatcher(DEMO_REDIRECT_TO_MAIN);
 
 // Demo: the first page a visitor opens is the welcome page of Documentație
-// (docs/plans/documentatie-demo.md). Remembered per browser for a year.
+// (docs/plans/documentatie-demo.md). Remembered per browser for a year; the
+// first open of a prospect's link starts there too (src/lib/demo/entry.ts).
 const DEMO_WELCOMED_COOKIE = "nm_demo_welcomed";
-const DEMO_WELCOME_PATH = "/documentatie";
 
 function demoFirstVisit(req: NextRequest) {
   if (req.cookies.get(DEMO_WELCOMED_COOKIE)) return undefined;
