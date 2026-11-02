@@ -1199,6 +1199,19 @@ export const teleconsultSessions = tier1.table("teleconsult_sessions", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+// Telemedicina (0147, #256): how a Teleconsultație ended, once per appointment.
+export const teleconsultOutcomes = tier1.table("teleconsult_outcomes", {
+  appointmentId: uuid("appointment_id")
+    .primaryKey()
+    .references(() => appointments.id, { onDelete: "cascade" }),
+  practiceId: uuid("practice_id")
+    .notNull()
+    .references(() => practices.id, { onDelete: "cascade" }),
+  outcome: text("outcome").notNull(),
+  decidedBy: uuid("decided_by"),
+  decidedAt: timestamp("decided_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 // Telemedicina (0143, #250): the specialties of HG 1133/2022 Anexa 1 art. 2,
 // one row per catalogue code, with the Platform's two switches.
 export const teleconsultSpecialties = tier1.table("teleconsult_specialties", {

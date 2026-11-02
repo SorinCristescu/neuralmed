@@ -5,7 +5,6 @@ import { z } from "zod";
 import {
   doctorCallAccess,
   doctorOwnsSession,
-  endCall,
   markAdmitted,
   markPatientSeen,
   patientCallAccess,
@@ -17,6 +16,7 @@ import {
   type PatientCallAccess,
 } from "@/features/telemedicine/server/call";
 import { portalContextFromClerk } from "@/features/portal/server/actions";
+import { closeTeleconsult, journalPreview, moveTeleconsult, type CloseResult } from "@/features/telemedicine/server/close";
 import { getPracticeContext } from "@/lib/auth/context";
 
 // The call's actions (#253). The patient's take no context: the account comes
@@ -25,7 +25,7 @@ import { getPracticeContext } from "@/lib/auth/context";
 // appointment's session.
 
 const id = z.uuid();
-const INVALID: CallActionResult = { ok: false, message: "Date invalide." };
+const INVALID = { ok: false, message: "Date invalide." } as const;
 
 export async function getMyCall(appointmentId: string): Promise<PatientCallAccess> {
   const ctx = id.safeParse(appointmentId).success ? await portalContextFromClerk() : null;
@@ -65,9 +65,25 @@ export async function doctorIncident(appointmentId: string, kind: string): Promi
   }
 }
 
-export async function closeCall(appointmentId: string): Promise<CallActionResult> {
+const OUTCOME = z.enum(["completed", "converted", "technical", "patient_absent"]);
+
+/** The journal as it would be written now, and whether «Pacientul nu a venit» is open (#256). */
+export async function getCloseJournal(appointmentId: string): ReturnType<typeof journalPreview> {
   if (!id.safeParse(appointmentId).success) return INVALID;
-  return endCall(await getPracticeContext(), appointmentId);
+  return journalPreview(await getPracticeContext(), appointmentId);
+}
+
+/** The doctor closes the Teleconsultație with its outcome (#256). */
+export async function closeTeleconsultation(appointmentId: string, outcome: string, reason?: string): Promise<CloseResult> {
+  const parsed = OUTCOME.safeParse(outcome);
+  if (!id.safeParse(appointmentId).success || !parsed.success) return INVALID;
+  return closeTeleconsult(await getPracticeContext(), appointmentId, { outcome: parsed.data, reason: reason?.slice(0, 300) ?? null });
+}
+
+/** «Mută teleconsultația»: the journal of this hour, then the calendar (#256). */
+export async function moveTeleconsultation(appointmentId: string): ReturnType<typeof moveTeleconsult> {
+  if (!id.safeParse(appointmentId).success) return INVALID;
+  return moveTeleconsult(await getPracticeContext(), appointmentId);
 }
 
 export async function quickMessage(appointmentId: string, key: string): Promise<CallActionResult> {

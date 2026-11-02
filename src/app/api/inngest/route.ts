@@ -10,6 +10,7 @@ import { heartbeat } from "@/inngest/heartbeat";
 import { processVisitRecording } from "@/inngest/process-visit-recording";
 import { sendReminders } from "@/inngest/send-reminders";
 import { sendTeleconsultReminders } from "@/inngest/send-teleconsult-reminders";
+import { markTeleconsultDoctorAbsentFn } from "@/inngest/mark-teleconsult-doctor-absent";
 import { sweepStuckVisits } from "@/inngest/sweep-stuck-visits";
 import { markNoShowsFn } from "@/inngest/mark-no-shows";
 import { recallInactivePatients } from "@/inngest/recall-inactive-patients";
@@ -47,6 +48,7 @@ const ALL_FUNCTIONS = [
     platformRollup,
     sendReminders,
     sendTeleconsultReminders,
+    markTeleconsultDoctorAbsentFn,
     sendInvitations,
     monthlyReport,
     syncAnmdmr,

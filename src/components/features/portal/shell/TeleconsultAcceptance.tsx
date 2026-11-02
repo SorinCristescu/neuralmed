@@ -39,9 +39,11 @@ export function TeleconsultAcceptance({ block }: { block: TeleconsultBlock }) {
             Intră în teleconsultație
           </Link>
         )}
-        <p className="text-sm text-muted-foreground">
-          Intrarea se deschide cu 10 minute înainte; primiți un memento atunci.
-        </p>
+        {block.open && (
+          <p className="text-sm text-muted-foreground">
+            Intrarea se deschide cu 10 minute înainte; primiți un memento atunci.
+          </p>
+        )}
       </section>
     );
   }

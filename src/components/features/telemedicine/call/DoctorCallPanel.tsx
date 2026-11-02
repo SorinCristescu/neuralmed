@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { NMButton } from "@/components/nm/button";
 import {
   admitPatient,
-  closeCall,
   confirmIdentity,
   doctorIncident,
   getDoctorCall,
@@ -19,6 +18,7 @@ import { notify } from "@/lib/toast";
 import { waitingToastId } from "../live/TeleconsultLive";
 
 import { useCall, type CallIncident } from "./call-context";
+import { afterClose, CloseSheet, type Closed } from "./CloseSheet";
 import SimulatedCall from "./SimulatedCall";
 import { CallControls, VideoTile } from "./ui";
 import WherebyCall from "./WherebyCall";
@@ -44,6 +44,7 @@ export default function DoctorCallPanel({ appointmentId, patientName }: { appoin
   const router = useRouter();
   const [access, setAccess] = React.useState<DoctorCallAccess | null>(null);
   const [entered, setEntered] = React.useState(false);
+  const [closing, setClosing] = React.useState(false);
   const onIncident = React.useCallback((kind: CallIncident) => void doctorIncident(appointmentId, kind), [appointmentId]);
 
   React.useEffect(() => {
@@ -56,6 +57,12 @@ export default function DoctorCallPanel({ appointmentId, patientName }: { appoin
   }, [appointmentId]);
 
   const close = () => router.replace(window.location.pathname + window.location.search.replace(/[?&]teleconsult=[^&]*/, "").replace(/^&/, "?"));
+  const onClosed = (c: Closed) => {
+    const next = afterClose(c);
+    notify.success(next.message);
+    if (next.href) router.push(next.href);
+    else close();
+  };
 
   if (!access) return <p className="p-4 font-mono text-xs text-[#9E9E9E]">Se pregătește apelul…</p>;
   if (!access.ok) {
@@ -68,6 +75,9 @@ export default function DoctorCallPanel({ appointmentId, patientName }: { appoin
       </div>
     );
   }
+  if (!entered && closing) {
+    return <CloseSheet appointmentId={appointmentId} onBack={() => setClosing(false)} beforeClose={() => undefined} onClosed={onClosed} />;
+  }
   if (!entered) {
     return (
       <div className="grid gap-3 p-4 text-white" data-doc="panou-teleconsultatie">
@@ -77,6 +87,9 @@ export default function DoctorCallPanel({ appointmentId, patientName }: { appoin
           Intră în apel
         </NMButton>
         <QuickMessages appointmentId={appointmentId} />
+        <NMButton type="button" variant="ghost" size="sm" onClick={() => setClosing(true)}>
+          Închide teleconsultația
+        </NMButton>
         <NMButton type="button" variant="ghost" size="sm" onClick={close}>
           Închide panoul
         </NMButton>
@@ -89,7 +102,7 @@ export default function DoctorCallPanel({ appointmentId, patientName }: { appoin
     remoteName: patientName,
     onIncident,
   };
-  const room = <Room access={access} patientName={patientName} onDone={close} />;
+  const room = <Room access={access} patientName={patientName} onClosed={onClosed} />;
   return access.provider === "whereby" && access.hostRoomUrl ? (
     <WherebyCall {...common} roomUrl={access.hostRoomUrl}>
       {room}
@@ -102,15 +115,15 @@ export default function DoctorCallPanel({ appointmentId, patientName }: { appoin
 function Room({
   access,
   patientName,
-  onDone,
+  onClosed,
 }: {
   access: Extract<DoctorCallAccess, { ok: true }>;
   patientName: string;
-  onDone: () => void;
+  onClosed: (c: Closed) => void;
 }) {
   const call = useCall();
   const [identityAt, setIdentityAt] = React.useState(access.identityVerifiedAt);
-  const [ending, setEnding] = React.useState(false);
+  const [closing, setClosing] = React.useState(false);
 
   React.useEffect(() => {
     call.join();
@@ -129,16 +142,11 @@ function Room({
     else notify.error(r.message);
   }
 
-  async function end() {
-    setEnding(true);
-    call.endForAll();
-    const r = await closeCall(access.appointmentId);
-    if (!r.ok) notify.error(r.message);
-    else notify.success("Teleconsultația s-a încheiat.");
-    onDone();
-  }
 
   const inCall = Boolean(call.remote);
+  if (closing) {
+    return <CloseSheet appointmentId={access.appointmentId} onBack={() => setClosing(false)} beforeClose={call.endForAll} onClosed={onClosed} />;
+  }
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 p-2 text-white" data-doc="apel-medic">
       {call.lost && (
@@ -150,7 +158,7 @@ function Room({
             <NMButton type="button" size="sm" variant="ghost" onClick={call.dismissLost}>
               Mai aștept
             </NMButton>
-            <NMButton type="button" size="sm" onClick={() => !ending && void end()}>
+            <NMButton type="button" size="sm" onClick={() => setClosing(true)}>
               Închide teleconsultația
             </NMButton>
           </div>
@@ -202,8 +210,8 @@ function Room({
         camOn={call.camOn}
         onMic={call.toggleMic}
         onCam={call.toggleCam}
-        onLeave={() => !ending && void end()}
-        leaveLabel="Închide teleconsultația pentru amândoi"
+        onLeave={() => setClosing(true)}
+        leaveLabel="Închide teleconsultația"
       />
     </div>
   );

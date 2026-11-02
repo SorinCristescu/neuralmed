@@ -186,3 +186,85 @@ export function teleconsultReminderEmail(input: TeleconsultReminderInput): Telec
   });
   return { subject, preheader, text, html };
 }
+
+export type TeleconsultNotHeldInput = Common & {
+  outcome: "technical" | "doctor_absent" | "patient_absent";
+  /** The cabinet's contact line (Q-A8). */
+  contact: string;
+  /** Where the patient books again: Programare nouă in the portal. */
+  bookUrl: string;
+};
+
+/**
+ * A Teleconsultație that did not happen (#256, the design's «stările roșii»):
+ * not held for technical reasons, the doctor never came in, or the patient
+ * did not come. Says what happened and the way to a new hour. (Faza B adds
+ * the refund line.)
+ */
+export function teleconsultNotHeldEmail(input: TeleconsultNotHeldInput): TeleconsultEmail {
+  const practice = input.practiceName.trim();
+  const name = input.patientName?.trim() || null;
+  const child = input.forChild?.trim() || null;
+  const when = `${dayShort(input.startsAt)}, ora ${time(input.startsAt)}`;
+  const whose = child ? `pentru ${child}` : "dumneavoastră";
+  const copy = {
+    technical: {
+      subject: `Teleconsultația de ${dayShort(input.startsAt)} nu s-a putut ține`,
+      eyebrow: "Teleconsultație neefectuată",
+      intro: `Teleconsultația ${whose} cu ${input.physicianName}, de ${when}, nu s-a putut ține din motive tehnice. Ne pare rău.`,
+      next: "Cabinetul vă contactează pentru o nouă oră. O puteți alege și singur din portal.",
+    },
+    doctor_absent: {
+      subject: `Teleconsultația de ${dayShort(input.startsAt)} nu a avut loc`,
+      eyebrow: "Teleconsultație neefectuată",
+      intro: `Teleconsultația ${whose} cu ${input.physicianName}, de ${when}, nu a avut loc: medicul nu a putut intra în apel. Ne cerem scuze.`,
+      next: "Cabinetul vă contactează pentru o nouă oră. O puteți alege și singur din portal.",
+    },
+    patient_absent: {
+      subject: `Teleconsultația de ${dayShort(input.startsAt)} a fost ratată`,
+      eyebrow: "Teleconsultație ratată",
+      intro: `Medicul v-a așteptat la teleconsultația ${whose} de ${when}, dar nimeni nu a intrat în apel. Programarea a fost marcată ca ratată.`,
+      next: "Dacă doriți o nouă teleconsultație, o puteți programa din portal.",
+    },
+  }[input.outcome];
+  const preheader = copy.next;
+  const ACTION = "Programați din nou";
+  const help = `Întrebări: ${input.contact}.`;
+
+  const text = [
+    name ? `Bună ziua, ${name},` : "Bună ziua,",
+    "",
+    copy.intro,
+    "",
+    copy.next,
+    `${ACTION}: ${input.bookUrl}`,
+    "",
+    help,
+    "",
+    AUTO,
+    "",
+    "Cu stimă,",
+    practice,
+    "",
+    `${whyYou(practice, child)} Mesaj trimis prin NeuralMed în numele cabinetului.`,
+  ].join("\n");
+
+  const e = escapeHtml;
+  const rows = [
+    introRow({ eyebrow: copy.eyebrow, title: name ? `Bună ziua, ${e(name)}` : "Bună ziua", intro: e(copy.intro) }),
+    calloutRow({ label: "Ce urmează", body: e(copy.next) }),
+    actionRow({ href: e(input.bookUrl), label: ACTION, top: 16 }),
+    noteRow(`${e(help)} ${AUTO}`),
+    practiceSignatureRow(practice),
+  ].join("");
+
+  const html = brandedEmail({
+    title: `${copy.eyebrow} · ${e(practice)}`,
+    preheader: e(preheader),
+    tag: e(practice),
+    rows,
+    assetBase: input.assetBase,
+    footer: [`${whyYou(e(practice), child && e(child))} Mesaj trimis prin NeuralMed în numele cabinetului.`],
+  });
+  return { subject: copy.subject, preheader, text, html };
+}
