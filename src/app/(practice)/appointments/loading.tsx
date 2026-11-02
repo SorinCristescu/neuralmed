@@ -27,7 +27,7 @@ export default function AppointmentsLoading() {
                 </div>
               </div>
 
-              <div className="order-3 flex w-full items-center gap-1.5 @min-[72rem]:order-2 @min-[72rem]:ml-auto @min-[72rem]:w-auto">
+              <div className="order-3 flex w-full items-center gap-1.5 @min-[40rem]:justify-end @min-[72rem]:order-2 @min-[72rem]:ml-auto @min-[72rem]:w-auto">
                 {/* the five view-switcher icon buttons, as one strip */}
                 <Skeleton className="h-8 w-40" />
                 <Skeleton className="h-8 w-44" />
