@@ -145,6 +145,26 @@ function InitialsAvatar({ name, className }: { name: string; className?: string 
   );
 }
 
+/** Programări › «Video» (#252, Q-D2): shown only when the cabinet has a video visit type. */
+export function ModalitySelect() {
+  const { visitTypes, modalityFilter, setModalityFilter } = useCalendar();
+  if (!visitTypes.some((v) => v.modality === "video")) return null;
+  return (
+    <Select value={modalityFilter} onValueChange={(v) => setModalityFilter(v as "all" | "office" | "video")}>
+      <Hint text="Arătați toate programările, doar cele la cabinet sau doar teleconsultațiile" side="bottom">
+        <SelectTrigger className="flex-1 md:w-40" aria-label="Filtru: la cabinet sau video" data-doc="filtru-video">
+          <SelectValue />
+        </SelectTrigger>
+      </Hint>
+      <SelectContent align="end">
+        <SelectItem value="all">Toate</SelectItem>
+        <SelectItem value="office">La cabinet</SelectItem>
+        <SelectItem value="video">Video</SelectItem>
+      </SelectContent>
+    </Select>
+  );
+}
+
 export function PhysicianSelect() {
   const { physicians, selectedPhysicianId, setSelectedPhysicianId } =
     useCalendar();
@@ -249,6 +269,7 @@ export function CalendarHeader({
             ))}
           </div>
 
+          <ModalitySelect />
           <PhysicianSelect />
           <CalendarSettings />
         </div>

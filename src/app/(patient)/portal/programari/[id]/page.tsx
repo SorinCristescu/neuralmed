@@ -6,7 +6,8 @@ import { AppointmentButtons } from "@/components/features/schedule/self-service/
 import { cancelMyAppointment, confirmMyAppointment } from "@/features/portal/server/appointment-actions";
 import { InvitationForms } from "@/components/features/onboarding/InvitationForms";
 import { submitMyForm } from "@/features/portal/server/form-actions";
-import { getMyAppointment, getMyAppointmentForms, getPortalFamily } from "@/features/portal/server/actions";
+import { getMyAppointment, getMyAppointmentForms, getMyTeleconsult, getPortalFamily } from "@/features/portal/server/actions";
+import { TeleconsultAcceptance } from "@/components/features/portal/shell/TeleconsultAcceptance";
 import { callLineFor, deadlineLine } from "@/features/schedule/move-days";
 import { formatAppTime } from "@/lib/datetime";
 
@@ -27,7 +28,12 @@ export default async function PortalAppointment({
   searchParams: Promise<{ mutata?: string; noua?: string }>;
 }) {
   const [{ id }, { mutata, noua }] = await Promise.all([params, searchParams]);
-  const [appt, family, forms] = await Promise.all([getMyAppointment(id), getPortalFamily(), getMyAppointmentForms(id)]);
+  const [appt, family, forms, teleconsult] = await Promise.all([
+    getMyAppointment(id),
+    getPortalFamily(),
+    getMyAppointmentForms(id),
+    getMyTeleconsult(id),
+  ]);
   if (!appt) notFound();
 
   const { page } = appt;
@@ -41,7 +47,12 @@ export default async function PortalAppointment({
     ["Ora", formatAppTime(page.startsAt, "HH:mm")],
     ["Medic", page.physicianName],
     ["Cabinet", page.practiceName],
-    ...(page.address ? [["Adresa", page.address] as [string, string]] : []),
+    // A Teleconsultație (#252) happens in the portal, not at the address.
+    ...(appt.modality === "video"
+      ? [["Unde", "Teleconsultație (video), din portal"] as [string, string]]
+      : page.address
+        ? [["Adresa", page.address] as [string, string]]
+        : []),
     ...(page.practicePhone ? [["Telefon", page.practicePhone] as [string, string]] : []),
   ];
   const stateLine =
@@ -89,6 +100,8 @@ export default async function PortalAppointment({
           </p>
         )}
       </div>
+
+      {teleconsult && <TeleconsultAcceptance block={teleconsult} />}
 
       {/* The forms this Programare owes (#88): where the invitation e-mail leads. */}
       {live && forms && (forms.forms.length > 0 || forms.inOffice.length > 0) && (

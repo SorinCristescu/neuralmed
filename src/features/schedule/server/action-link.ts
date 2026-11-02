@@ -249,6 +249,10 @@ const COLUMNS = {
   visitTypeId: appointments.visitTypeId,
   physicianName: members.displayName,
   visitTypeName: visitTypes.name,
+  // A Teleconsultație (#252): the portal page shows its information and acceptance.
+  modality: appointments.modality,
+  priceCents: visitTypes.priceCents,
+  physicianSpecialty: members.specialty,
   practiceName: practices.name,
   settings: practices.settings,
   addressLine: practices.addressLine,
@@ -269,6 +273,9 @@ export type SelfServiceAppointment = {
   visitTypeId: string;
   physicianName: string;
   visitTypeName: string;
+  modality: string;
+  priceCents: number;
+  physicianSpecialty: string | null;
   practiceName: string;
   settings: unknown;
   addressLine: string | null;

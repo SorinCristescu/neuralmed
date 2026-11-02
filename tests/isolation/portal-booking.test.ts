@@ -95,7 +95,24 @@ describe("«Programare nouă» from the portal (#87)", () => {
         id: patientId,
         fullName: "Ana Pop",
         relation: "self",
-        practices: [{ id: c.ctx.practiceId, name: "Online A", visitTypes: [{ id: c.online, name: "Control", durationMin: 30, physicians: [{ id: c.physicianId, name: "Dr. Online A" }] }] }],
+        needsCnp: false,
+        practices: [
+          {
+            id: c.ctx.practiceId,
+            name: "Online A",
+            teleconsult: null,
+            visitTypes: [
+              {
+                id: c.online,
+                name: "Control",
+                durationMin: 30,
+                modality: "office",
+                priceCents: 0,
+                physicians: [{ id: c.physicianId, name: "Dr. Online A", specialtyName: "Cardiologie" }],
+              },
+            ],
+          },
+        ],
       },
     ]);
   });

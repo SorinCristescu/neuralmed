@@ -8,10 +8,12 @@ import { patientAccountsEnabled } from "@/features/portal/patient-accounts";
 import { isReceptionTestSettings } from "@/features/reception-lab/testCabinet";
 import { appointmentConfirmationEmail } from "@/features/schedule/confirmation-email";
 import { appointmentPagePath, mintAppointmentKey } from "@/features/schedule/server/action-key";
+import { teleconsultConfirmationEmail } from "@/features/telemedicine/emails";
+import { parseTelemedicineTexts } from "@/features/telemedicine/setup";
 import type { AppointmentChannel } from "@/features/schedule/server/appointments";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
-import { appointments, members, practices, visitTypes } from "@/lib/db/tier1/schema";
+import { appointments, members, practices, specialty, visitTypes } from "@/lib/db/tier1/schema";
 
 // The confirmation e-mail of a new Programare (ticket #69, spec #65). The
 // booking funnel (bookAppointmentForContext) calls this once, right after the
@@ -50,7 +52,16 @@ export type AppointmentEmailContext = {
   patientName: string | null;
   /** A minor: the child's first name. */
   forChild: string | null;
+  /** A Teleconsultație (#252): what its e-mails add; null for a visit in the cabinet. */
+  teleconsult: {
+    fee: string;
+    physicianQualification: string;
+    contact: string;
+    support: string;
+  } | null;
 };
+
+const lei = (cents: number) => `${(cents / 100).toLocaleString("ro-RO", { maximumFractionDigits: 2 })} lei`;
 
 /**
  * Loads a Programare for an e-mail to its Pacient, or null when none may
@@ -75,11 +86,15 @@ export async function loadAppointmentEmailContext(input: {
       city: practices.city,
       county: practices.county,
       contactPhone: practices.contactPhone,
+      modality: appointments.modality,
+      priceCents: visitTypes.priceCents,
+      specialtyName: specialty.nameRo,
     })
     .from(appointments)
     .innerJoin(practices, eq(practices.id, appointments.practiceId))
     .innerJoin(members, eq(members.id, appointments.physicianId))
     .innerJoin(visitTypes, eq(visitTypes.id, appointments.visitTypeId))
+    .leftJoin(specialty, eq(specialty.code, members.specialty))
     .where(and(eq(appointments.id, input.appointmentId), eq(appointments.practiceId, input.practiceId)))
     .limit(1);
   if (!row || isReceptionTestSettings(row.settings)) return null;
@@ -121,6 +136,18 @@ export async function loadAppointmentEmailContext(input: {
     to,
     patientName: subject ? subject.guardianName : patient.full_name,
     forChild: subject?.child ?? null,
+    teleconsult:
+      row.modality === "video"
+        ? (() => {
+            const texts = parseTelemedicineTexts(row.settings);
+            return {
+              fee: lei(row.priceCents),
+              physicianQualification: row.specialtyName ? `medic, ${row.specialtyName}` : "medic",
+              contact: texts.contact || row.contactPhone || row.practiceName,
+              support: texts.support || "Echipa NeuralMed: office@neuralmed.io",
+            };
+          })()
+        : null,
   };
 }
 
@@ -132,6 +159,7 @@ export async function sendAppointmentConfirmation(
   try {
     const a = await loadAppointmentEmailContext(input);
     if (!a) return false;
+    if (a.teleconsult) return await sendTeleconsultConfirmation(input, a, a.teleconsult, email);
     const pageUrl = await appointmentPageUrl(input.practiceId, input.appointmentId);
     const message = appointmentConfirmationEmail({
       practiceName: a.practiceName,
@@ -160,6 +188,44 @@ export async function sendAppointmentConfirmation(
     );
     return false;
   }
+}
+
+/**
+ * A Teleconsultație's confirmation (#252): the HG 1133 information in the
+ * e-mail, and the way into the portal. Booked from the portal, the patient
+ * has just accepted the information; booked by the cabinet, they still must.
+ */
+async function sendTeleconsultConfirmation(
+  input: { practiceId: string; appointmentId: string; channel: AppointmentChannel },
+  a: AppointmentEmailContext,
+  t: NonNullable<AppointmentEmailContext["teleconsult"]>,
+  email: PatientEmailSender,
+): Promise<boolean> {
+  const base = (process.env.APP_URL ?? "").trim().replace(/\/$/, "");
+  const message = teleconsultConfirmationEmail({
+    practiceName: a.practiceName,
+    patientName: a.patientName,
+    forChild: a.forChild,
+    startsAt: a.startsAt,
+    physicianName: a.physicianName,
+    physicianQualification: t.physicianQualification,
+    visitTypeName: a.visitTypeName,
+    fee: t.fee,
+    contact: t.contact,
+    support: t.support,
+    practicePhone: a.practicePhone,
+    portalUrl: `${base}/portal/programari/${input.appointmentId}`,
+    needsConsent: input.channel !== "portal",
+    assetBase: process.env.APP_URL,
+  });
+  return email({
+    kind: "appointment_confirmation",
+    practiceId: input.practiceId,
+    to: a.to,
+    subject: message.subject,
+    text: message.text,
+    html: message.html,
+  });
 }
 
 /**

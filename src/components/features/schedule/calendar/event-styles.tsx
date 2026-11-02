@@ -1,5 +1,5 @@
 import { cva } from "class-variance-authority";
-import { ClipboardPen, DoorOpen, Globe, MessageCircle, Phone, type LucideIcon } from "lucide-react";
+import { ClipboardPen, DoorOpen, Globe, MessageCircle, Phone, Video, type LucideIcon } from "lucide-react";
 
 import { Hint } from "@/components/ui/hint";
 import { CHANNEL_LABEL_RO } from "@/features/schedule/channels";
@@ -82,6 +82,16 @@ export function ChannelIcon({
   return (
     <Hint text={CHANNEL_HINT[channel]}>
       <Icon className={className} role="img" aria-label={CHANNEL_LABEL_RO[channel]} />
+    </Hint>
+  );
+}
+
+/** A Teleconsultație's mark on its card (#252): nothing for a visit in the cabinet. */
+export function VideoMark({ modality, className }: { modality?: "office" | "video"; className?: string }) {
+  if (modality !== "video") return null;
+  return (
+    <Hint text="Teleconsultație: prin video, din portal">
+      <Video className={className} role="img" aria-label="Teleconsultație" />
     </Hint>
   );
 }

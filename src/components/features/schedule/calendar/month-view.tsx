@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { useCalendar } from "./context";
 import { DraggableAppointment, DroppableDayCell } from "./dnd";
 import { AppointmentDetailsDialog } from "./dialogs";
-import { ChannelIcon, EventDot, eventColorKey, eventColorVariants } from "./event-styles";
+import { ChannelIcon, EventDot, eventColorKey, eventColorVariants, VideoMark } from "./event-styles";
 import { appointmentCardHint, confirmationAlertClass } from "./helpers";
 import { useConfirmationAlert } from "./use-now";
 import {
@@ -137,6 +137,7 @@ export function AppointmentBadge({
 
             {renderText && (
               <span className="flex shrink-0 items-center gap-1">
+                <VideoMark modality={appointment.modality} className="size-3 text-primary" />
                 <ChannelIcon channel={appointment.channel} className="size-3" />
                 {format(parseISO(appointment.startsAt), "HH:mm")}
               </span>

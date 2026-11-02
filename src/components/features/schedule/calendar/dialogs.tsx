@@ -43,7 +43,7 @@ import type { PatientCandidate } from "@/features/patients/server/identity";
 import { appNow, formatAppTime } from "@/lib/datetime";
 import { notify } from "@/lib/toast";
 import { useCalendar } from "./context";
-import { ChannelIcon } from "./event-styles";
+import { ChannelIcon, VideoMark } from "./event-styles";
 import { newPatientGap } from "@/components/features/patients/NewPatientFields";
 
 import { eligiblePhysicians, patientInput, sameAsCandidate, type BookingPatientInput } from "./booking";
@@ -244,7 +244,7 @@ export function QuickBookDialog({
               <NMSelectContent>
                 {visitTypes.map((v) => (
                   <NMSelectItem key={v.id} value={v.id}>
-                    {v.name} · {v.durationMin} min
+                    {v.name} · {v.durationMin} min{v.modality === "video" ? " · video" : ""}
                   </NMSelectItem>
                 ))}
               </NMSelectContent>
@@ -555,6 +555,15 @@ export function AppointmentDetailsDialog({
               <ChannelIcon channel={appointment.channel} className="size-3.5" />
               {CHANNEL_LABEL_RO[appointment.channel]}
             </span>
+            {appointment.modality === "video" && (
+              <>
+                <span aria-hidden>·</span>
+                <span className="flex items-center gap-1 text-primary-strong" data-doc="marcaj-teleconsultatie">
+                  <VideoMark modality="video" className="size-3.5" />
+                  Teleconsultație
+                </span>
+              </>
+            )}
           </NMDialogDescription>
         </NMDialogHeader>
 

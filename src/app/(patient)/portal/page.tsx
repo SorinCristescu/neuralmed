@@ -11,6 +11,7 @@ import {
   getLinkQuestions,
   getMyFollowupsDue,
   getMyFormsDue,
+  getBookingOptions,
   getPortalAppointments,
   getPortalFamily,
   getPortalLinkState,
@@ -35,7 +36,15 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
 
   // The questions first: answering them can link records (#83).
   const questions = await getLinkQuestions();
-  const [family, appointments, formsDue, followups] = await Promise.all([getPortalFamily(), getPortalAppointments(), getMyFormsDue(), getMyFollowupsDue()]);
+  const [family, appointments, formsDue, followups, booking] = await Promise.all([
+    getPortalFamily(),
+    getPortalAppointments(),
+    getMyFormsDue(),
+    getMyFollowupsDue(),
+    getBookingOptions(),
+  ]);
+  // Teleconsultații (#252, Q-B1): a row of its own when a cabinet of the family offers them.
+  const teleconsult = booking.some((p) => p.practices.some((c) => c.visitTypes.some((t) => t.modality === "video")));
 
   if (family.length === 0 && questions.length > 0) {
     return (
@@ -115,6 +124,13 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
           <Folder key={p.id} person={p} people={family} next={nextOf(p.id)} />
         ))}
       </div>
+      {teleconsult && (
+        <Section title="Teleconsultație">
+          <List>
+            <Row href="/portal/programari/noua?mod=video" title="Programați o teleconsultație" subtitle="Consultație prin video, de acasă" />
+          </List>
+        </Section>
+      )}
       {cabinets.length > 0 && (
         <Section title="Cabinetele dumneavoastră">
           <List>

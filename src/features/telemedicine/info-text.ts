@@ -25,8 +25,8 @@ export function teleconsultInfo(input: {
     ? `${input.doctor.name}, ${input.doctor.qualification}.`
     : "Numele și calificarea medicului ales.";
   const fee = input.fee
-    ? `${input.fee}, stabilit de cabinet. Se plătește cu cardul, în portal, la programare.`
-    : "Tariful tipului de teleconsultație ales, stabilit de cabinet. Se plătește cu cardul, în portal, la programare.";
+    ? `${input.fee}, stabilit de cabinet. Se plătește cu cardul, în portal, înainte de teleconsultație.`
+    : "Tariful tipului de teleconsultație ales, stabilit de cabinet. Se plătește cu cardul, în portal, înainte de teleconsultație.";
   return [
     { key: "medic", title: "Medicul", body: doctor },
     { key: "contact", title: "Contactul cabinetului", body: input.contact },
