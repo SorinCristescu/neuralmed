@@ -52,7 +52,7 @@ describe("stripe billing lifecycle (TASK-065)", () => {
     const out = interpretStripeEvent(
       {
         type: "checkout.session.completed",
-        data: { object: { customer: cus, subscription: "sub_x", metadata: { practiceId: id, tier: "professional" } } },
+        data: { object: { mode: "subscription", customer: cus, subscription: "sub_x", metadata: { practiceId: id, tier: "professional" } } },
       },
       new Date(),
     )!;

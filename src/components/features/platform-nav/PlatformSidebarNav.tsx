@@ -17,6 +17,7 @@ import {
   type LucideIcon,
   UserCog,
   Users,
+  Video,
   Workflow,
 } from "lucide-react";
 
@@ -46,6 +47,7 @@ const PLATFORM_NAV: NavItem[] = [
   { href: "/platform/clients", label: "Clienți", icon: Building2, show: (c) => c.clients },
   { href: "/platform/emails", label: "Emailuri", icon: Mail, show: (c) => c.clients },
   { href: "/platform/support", label: "Suport", icon: LifeBuoy, show: (c) => c.support },
+  { href: "/platform/telemedicine", label: "Teleconsultații", icon: Video, show: (c) => c.telemedicine },
   { href: "/platform/users", label: "Pacienți", icon: Users, show: (c) => c.users },
   { href: "/platform/databases", label: "Baze de date", icon: Database, show: (c) => c.databases },
   { href: "/platform/templates", label: "Șabloane", icon: FileStack, show: (c) => c.databases },

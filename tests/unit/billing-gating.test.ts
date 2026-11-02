@@ -48,6 +48,7 @@ describe("interpretStripeEvent", () => {
         type: "checkout.session.completed",
         data: {
           object: {
+            mode: "subscription",
             customer: "cus_1",
             subscription: "sub_1",
             metadata: { practiceId: "p1", tier: "professional" },
@@ -67,6 +68,34 @@ describe("interpretStripeEvent", () => {
       },
       paymentFailed: false,
     });
+  });
+
+  // A Checkout that is not a subscription (a teleconsultation payment, #250)
+  // must never touch the cabinet's subscription state.
+  it("checkout.session.completed for a one-off payment is ignored", () => {
+    const out = interpretStripeEvent(
+      {
+        type: "checkout.session.completed",
+        data: {
+          object: {
+            mode: "payment",
+            customer: "cus_1",
+            subscription: null,
+            metadata: { practiceId: "p1" },
+          },
+        },
+      },
+      NOW,
+    );
+    expect(out).toBeNull();
+  });
+
+  it("checkout.session.completed without a mode is ignored", () => {
+    const out = interpretStripeEvent(
+      { type: "checkout.session.completed", data: { object: { customer: "cus_1", metadata: { practiceId: "p1" } } } },
+      NOW,
+    );
+    expect(out).toBeNull();
   });
 
   it("subscription deleted → read-only grace, tier kept", () => {

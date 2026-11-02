@@ -1,3 +1,5 @@
+import { telemedicineEnabled } from "@/features/telemedicine/eligibility";
+
 export type PlatformRole = "marketer" | "sales" | "financial";
 
 export const PLATFORM_ROLE_LABEL: Record<PlatformRole, string> = {
@@ -30,6 +32,7 @@ export type PlatformCaps = {
   workflows: boolean; // Automatizări (docs/plans/automatizari.md)
   reception: boolean; // Configurare recepție (docs/plans/receptie-ai-v2.md §11)
   support: boolean; // Suport: the cabinets' sesizări (docs/plans/suport-cabinete.md)
+  telemedicine: boolean; // Teleconsultații (docs/plans/telemedicina.md)
 };
 
 // Derives what a platform staffer can see from superAdmin + their single
@@ -56,5 +59,9 @@ export function platformCaps(ctx: {
     reception: sa,
     // Sales answers the cabinets and prospects (#225).
     support: sa || r === "sales",
+    // Teleconsultații (#250): the cabinets that turned it on and the
+    // specialties; hidden while the feature is off. Only superAdmin flips a
+    // specialty switch (setTeleconsultSpecialty).
+    telemedicine: (sa || r === "sales") && telemedicineEnabled(),
   };
 }

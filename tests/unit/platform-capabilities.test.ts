@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { isSuperAdmin, platformCaps } from "@/lib/auth/platform-capabilities";
 
@@ -22,6 +22,24 @@ describe("platformCaps", () => {
     expect(platformCaps({ isSuperAdmin: false, platformRole: "sales" }).support).toBe(true);
     expect(platformCaps({ isSuperAdmin: false, platformRole: "marketer" }).support).toBe(false);
     expect(platformCaps({ isSuperAdmin: false, platformRole: "financial" }).support).toBe(false);
+  });
+
+  describe("Teleconsultații (#250)", () => {
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("superAdmin and Vânzări, while telemedicine is on", () => {
+      vi.stubEnv("TELEMEDICINE_ENABLED", "1");
+      expect(platformCaps({ isSuperAdmin: true, platformRole: null }).telemedicine).toBe(true);
+      expect(platformCaps({ isSuperAdmin: false, platformRole: "sales" }).telemedicine).toBe(true);
+      expect(platformCaps({ isSuperAdmin: false, platformRole: "marketer" }).telemedicine).toBe(false);
+      expect(platformCaps({ isSuperAdmin: false, platformRole: "financial" }).telemedicine).toBe(false);
+    });
+
+    it("nobody while telemedicine is off", () => {
+      vi.stubEnv("TELEMEDICINE_ENABLED", "");
+      vi.stubEnv("DEMO_MODE", "");
+      expect(platformCaps({ isSuperAdmin: true, platformRole: null }).telemedicine).toBe(false);
+    });
   });
 
   it("the reception lab (Configurare recepție) is superAdmin-only", () => {

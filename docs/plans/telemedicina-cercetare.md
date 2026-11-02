@@ -73,7 +73,7 @@ Textele primare citite: Legea 95/2006 (consolidată în aprilie 2026), HG 1133/2
   - doar unitățile medicale autorizate (cabinete, centre), fără contract CNAS obligatoriu (art. 30¹, 30¹⁰);
   - nu cere autorizație separată;
   - acreditarea ANMCS e neclară pentru cabinetele private.
-- **Specialitățile:** sunt permise doar cele **49 din HG 1133**, Anexa 1 art. 2.
+- **Specialitățile:** sunt permise doar cele **51 din HG 1133**, Anexa 1 art. 2 (recitit pe 2 nov. 2026; prima lectură număra 49). Lista e în `db/migrations/0143_telemedicine.sql`.
 - **Pacient nou** (văzut prima dată la distanță): azi nu e interzis. Se poate schimba prin normele de la art. 30¹².
 - **Înainte de sesiune**, pacientul trebuie să primească (HG 1133, Anexa 2, art. 3 și art. 5):
   - numele și calificarea medicului;
@@ -133,7 +133,7 @@ Textele primare citite: Legea 95/2006 (consolidată în aprilie 2026), HG 1133/2
 - **Asigurarea de malpraxis** e obligatorie; acoperirea actelor la distanță trebuie verificată cu asigurătorul.
 
 ### Constrângeri pentru produs
-1. Doar Cabinete autorizate, doar cele 49 de specialități din HG 1133.
+1. Doar Cabinete autorizate, doar cele 51 de specialități din HG 1133.
 2. Cabinetul e vânzătorul; banii trec prin Stripe (direct charges), nu prin NeuralMed.
 3. Informațiile obligatorii se arată înainte de plată.
 4. Consimțământ expres, cu dată și oră. Înregistrarea e oprită.

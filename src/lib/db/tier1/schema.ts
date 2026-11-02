@@ -51,6 +51,11 @@ export const practices = tier1.table("practices", {
   // this cabinet (src/features/platform/serviceSwitches.ts). The WhatsApp
   // switch was dropped by 0119.
   voiceEnabled: boolean("voice_enabled").notNull().default(true),
+  // 0143 (#250): the admin turned Telemedicina on alone, declaring the
+  // cabinet an authorised medical unit (Q-A1); who and when.
+  telemedicineEnabled: boolean("telemedicine_enabled").notNull().default(false),
+  telemedicineEnabledAt: timestamp("telemedicine_enabled_at", { withTimezone: true }),
+  telemedicineEnabledBy: text("telemedicine_enabled_by"),
   name: varchar("name", { length: 255 }).notNull(),
   specialty: varchar("specialty", { length: 100 }).notNull(),
   // Telephony lives in tier1.cabinet_telephony (0051) — the cabinet's own
@@ -160,6 +165,9 @@ export const members = tier1.table(
     status: varchar("status", { length: 12 }).notNull().default("active"),
     suspendedAt: timestamp("suspended_at", { withTimezone: true }),
     adminUntil: timestamp("admin_until", { withTimezone: true }),
+    // 0143 (#250): picked for Teleconsultații; their test call passed (Q-A7).
+    teleconsultEnabled: boolean("teleconsult_enabled").notNull().default(false),
+    teleconsultTestPassedAt: timestamp("teleconsult_test_passed_at", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
@@ -187,9 +195,15 @@ export const visitTypes = tier1.table(
     active: boolean("active").notNull().default(true),
     // «Se poate programa online» (0122): the patient portal offers it (#87).
     onlineBooking: boolean("online_booking").notNull().default(false),
+    // 0143 (#250): «office» or «video» (Q-A4); a video one costs more than 0 (Q-P4).
+    modality: text("modality").notNull().default("office"),
     ...timestamps,
   },
-  (t) => [index("visit_types_practice_idx").on(t.practiceId)],
+  (t) => [
+    index("visit_types_practice_idx").on(t.practiceId),
+    check("visit_types_modality_check", sql`${t.modality} IN ('office','video')`),
+    check("visit_types_video_price_check", sql`${t.modality} <> 'video' OR ${t.priceCents} > 0`),
+  ],
 );
 
 export const memberAvailability = tier1.table(
@@ -205,10 +219,13 @@ export const memberAvailability = tier1.table(
     weekday: smallint("weekday").notNull(), // 0 = Monday
     startTime: time("start_time").notNull(),
     endTime: time("end_time").notNull(),
+    // 0143 (#250): the interval serves «office», «video» or «both» (Q-A3).
+    modality: text("modality").notNull().default("office"),
     ...timestamps,
   },
   (t) => [
     index("member_availability_member_idx").on(t.memberId, t.weekday),
+    check("member_availability_modality_check", sql`${t.modality} IN ('office','video','both')`),
     check("member_availability_weekday_check", sql`${t.weekday} BETWEEN 0 AND 6`),
     check("member_availability_range_check", sql`${t.endTime} > ${t.startTime}`),
   ],
@@ -733,6 +750,8 @@ export const appointments = tier1.table(
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
     status: varchar("status", { length: 20 }).notNull().default("booked"),
     channel: varchar("channel", { length: 15 }).notNull(),
+    // 0143 (#250): «office» or «video», copied from the visit type.
+    modality: text("modality").notNull().default("office"),
     reminderT24SentAt: timestamp("reminder_t24_sent_at", { withTimezone: true }),
     reminderT2SentAt: timestamp("reminder_t2_sent_at", { withTimezone: true }),
     // 0079: a move is recorded, not just applied — the calendar counts them.
@@ -762,6 +781,7 @@ export const appointments = tier1.table(
       sql`${t.channel} <> 'whatsapp' OR ${t.createdAt} < TIMESTAMPTZ '2026-10-27 00:00:00+02'`,
     ),
     check("appointments_range_check", sql`${t.endsAt} > ${t.startsAt}`),
+    check("appointments_modality_check", sql`${t.modality} IN ('office','video')`),
   ],
 );
 
@@ -1147,6 +1167,20 @@ export const specialty = tier1.table("specialty", {
   defaultTemplateId: uuid("default_template_id"),
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Telemedicina (0143, #250): the specialties of HG 1133/2022 Anexa 1 art. 2,
+// one row per catalogue code, with the Platform's two switches.
+export const teleconsultSpecialties = tier1.table("teleconsult_specialties", {
+  specialtyCode: text("specialty_code")
+    .primaryKey()
+    .references(() => specialty.code),
+  hgName: text("hg_name").notNull(),
+  hgLetter: text("hg_letter").notNull(),
+  enabled: boolean("enabled").notNull().default(true),
+  inPersonFirst: boolean("in_person_first").notNull().default(false),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedBy: text("updated_by"),
 });
 
 // Complementary competences (*atestate*). They drive which templates are
