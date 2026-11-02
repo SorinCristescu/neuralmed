@@ -1,6 +1,6 @@
 # Telemedicina, v1
 
-> **Stare (2 noiembrie 2026):** design gata, fără tichete încă. Etapa 5 din [plan-unic.md](plan-unic.md).
+> **Stare (2 noiembrie 2026):** în lucru — tichetul părinte #249 (5.1–5.13: #250–#262); 5.1 în lucru. Etapa 5 din [plan-unic.md](plan-unic.md).
 
 - **Designul:** [telemedicina-design/index.html](telemedicina-design/index.html). Conține parcursurile, machetele și tabelul cu toate deciziile.
 - **Depinde de:** Contul de pacient și portalul (etapa 2, aproape gata pe `main`). Plata depinde de Stripe Connect.
@@ -9,7 +9,7 @@
   - Q-A1…Q-G3 și Q-P1…Q-P5 din designul din 2 nov. 2026.
 - **Fapte și surse:** [telemedicina-cercetare.md](telemedicina-cercetare.md).
 - **Termeni:** Teleconsultație, Taxa de serviciu, Cont de pacient, Notă de la medic (`GLOSSARY.md`).
-- **Următorul pas:** tichetele T1–T13 de mai jos, în GitHub.
+- **Tichete:** #249 (părinte), T1–T13 = #250–#262.
 
 ## Ce construim
 Cabinetele care vor oferă **Teleconsultații**: video, la o oră programată, în Portalul pacientului.
@@ -52,7 +52,7 @@ Cabinetele care vor oferă **Teleconsultații**: video, la o oră programată, �
 - **Programul:** fiecare interval din Disponibilitate se marchează La cabinet / Video / Ambele (Q-A3).
 - **Tipul video:** un tip de vizită separat, creat cu bifa „Video” în Prețuri, cu prețul și durata lui (Q-A4). Prețul îl stabilește cabinetul (Q36) și e mereu peste zero (Q-P4).
 - **Abonamente:** telemedicina intră în toate (Q34, Q-A5).
-- **Specialități:** doar cele 49 din HG 1133. Medicul fără o astfel de specialitate apare gri, cu motivul scris (Q-A6).
+- **Specialități:** doar cele 51 din HG 1133 (textul actual, citit pe 2 nov. 2026; cercetarea din oct. spunea 49). Medicul fără o astfel de specialitate apare gri, cu motivul scris (Q-A6).
 - **Platforma** are, pentru fiecare specialitate, comutatoarele „permisă” și „prima consultație la cabinet obligatorie”, pentru normele viitoare de la art. 30¹².
 - **Apelul de test** e obligatoriu, o dată pentru fiecare medic, cu un pacient simulat. Pacienții văd „Video” abia după primul test reușit (Q-A7).
 - **Textele HG 1133:** șablonul NeuralMed se completează automat din datele cabinetului; adminul editează doar contactul și suportul tehnic (Q-A8).
@@ -147,7 +147,7 @@ Cabinetele care vor oferă **Teleconsultații**: video, la o oră programată, �
 
 **T1 — Fundația**
 - **Migrația:**
-  - `tier1.teleconsult_specialties`: cele 49 din HG 1133, verificate pe legislatie.just.ro, legate de `tier1.specialty`, cu comutatoarele `enabled` și `in_person_first`;
+  - `tier1.teleconsult_specialties`: cele 51 din HG 1133, verificate pe legislatie.just.ro (50 de rânduri: hematologia și oncologia pediatrică au un singur cod în catalog), legate de `tier1.specialty`, cu comutatoarele `enabled` și `in_person_first`;
   - `practices.telemedicine_enabled`, plus declarația (cine, când);
   - `members.teleconsult_enabled`;
   - `visit_types.modality` (`office` | `video`), cu prețul peste zero la `video`;

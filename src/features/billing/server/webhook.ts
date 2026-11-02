@@ -62,6 +62,10 @@ export function interpretStripeEvent(
 
   switch (event.type) {
     case "checkout.session.completed": {
+      // Only a subscription Checkout activates the plan. A one-off payment
+      // (a teleconsultation, #250) completes a Checkout too and must leave
+      // the subscription alone.
+      if (obj.mode !== "subscription") return null;
       const metadata = (obj.metadata ?? {}) as Record<string, unknown>;
       const tier = str(metadata.tier) as Tier | null;
       return {
