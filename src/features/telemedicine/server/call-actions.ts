@@ -10,6 +10,7 @@ import {
   markPatientSeen,
   patientCallAccess,
   recordIncident,
+  sendQuickMessage,
   verifyIdentity,
   type CallActionResult,
   type DoctorCallAccess,
@@ -31,10 +32,10 @@ export async function getMyCall(appointmentId: string): Promise<PatientCallAcces
   return ctx ? patientCallAccess(ctx, appointmentId) : { ok: false, reason: "not_found" };
 }
 
-/** The patient's page reports it is still there (waiting room or call). */
-export async function imHere(appointmentId: string): Promise<boolean> {
+/** The patient's page reports it is still there (waiting room or call); gets the doctor's quick message back. */
+export async function imHere(appointmentId: string): Promise<{ message: string | null } | null> {
   const ctx = id.safeParse(appointmentId).success ? await portalContextFromClerk() : null;
-  return ctx ? markPatientSeen(ctx, appointmentId) : false;
+  return ctx ? markPatientSeen(ctx, appointmentId) : null;
 }
 
 export async function patientIncident(appointmentId: string, kind: string): Promise<void> {
@@ -67,4 +68,9 @@ export async function doctorIncident(appointmentId: string, kind: string): Promi
 export async function closeCall(appointmentId: string): Promise<CallActionResult> {
   if (!id.safeParse(appointmentId).success) return INVALID;
   return endCall(await getPracticeContext(), appointmentId);
+}
+
+export async function quickMessage(appointmentId: string, key: string): Promise<CallActionResult> {
+  if (!id.safeParse(appointmentId).success) return INVALID;
+  return sendQuickMessage(await getPracticeContext(), appointmentId, key);
 }

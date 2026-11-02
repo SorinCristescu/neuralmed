@@ -19,7 +19,9 @@ export type NotificationType =
   // What a patient did on their own (0142, #180): a booking, a move or a
   // cancellation from the portal or the patient app; a form filled in.
   | "portal_appointment"
-  | "form_completed";
+  | "form_completed"
+  // A patient in the waiting room of the doctor's Teleconsultație (#253, Q-C2).
+  | "teleconsult_waiting";
 
 export type NotificationPriority = "high" | "normal";
 
@@ -92,6 +94,11 @@ export const NOTIFICATION_META: Record<
     priority: "normal",
     href: "/notifications",
   },
+  teleconsult_waiting: {
+    title: "Pacient în sala de așteptare a teleconsultației",
+    priority: "high",
+    href: "/dashboard",
+  },
 };
 
 // Derived from the metadata so there is no second list to drift.
@@ -101,7 +108,8 @@ export const NOTIFICATION_TYPES = Object.keys(
 
 // Fed by the review queue, which is physician-only — the settings form hides
 // these rows for everyone else rather than offering a dead toggle.
-export const PHYSICIAN_ONLY_TYPES: NotificationType[] = ["draft_ready"];
+// The Teleconsultație's waiting room: only the appointment's doctor lets the patient in.
+export const PHYSICIAN_ONLY_TYPES: NotificationType[] = ["draft_ready", "teleconsult_waiting"];
 
 // Fed by the Mesaje (#90), which only the Recepție and the Admini read.
 export const MESSAGE_ONLY_TYPES: NotificationType[] = ["patient_message"];
@@ -166,6 +174,8 @@ export const DEFAULT_PREFS: NotificationPrefs = {
   // Information, not work: in the panel, no phone buzz unless asked for.
   portal_appointment: channels(true, false),
   form_completed: channels(true, false),
+  // A patient waiting on camera: the doctor hears a chime in the app (Q-C2).
+  teleconsult_waiting: channels(true, false),
   appointment_upcoming: {
     inApp: true,
     push: false,

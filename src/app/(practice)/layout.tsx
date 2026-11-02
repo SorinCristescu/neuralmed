@@ -28,6 +28,8 @@ import { MemberSuspendedError } from "@/features/members/access";
 import { isDemo } from "@/lib/demo/mode";
 import { getDemoIdentity } from "@/lib/demo/identity";
 import { practiceShellKeys } from "@/lib/practice-shell-keys";
+import { TeleconsultLiveProvider } from "@/components/features/telemedicine/live/TeleconsultLive";
+import { telemedicineEnabled } from "@/features/telemedicine/eligibility";
 
 // Navigation is capability-driven, not role-driven, so a member who is both an
 // admin and a doctor sees the union of both. Capabilities come from the DB
@@ -128,7 +130,10 @@ export default async function PracticeLayout({
             <ParafaMissingBanner ctx={ctx} />
             {/* Pre-fills a sesizare's «Ecran» (#224); inside the keyed column. */}
             {caps.support && <LastPageTracker />}
-            {children}
+            {/* Teleconsultații (#253): the live state for Azi and the calendar,
+                and the doctor's chime when a patient waits. Inside the keyed
+                column, so a cabinet switch starts it over. */}
+            {telemedicineEnabled() ? <TeleconsultLiveProvider>{children}</TeleconsultLiveProvider> : children}
           </div>
           {/* Ask NeuralMed launcher (TASK-102): physicians only — the server
             action forbids everyone else regardless. Inside the breadcrumb

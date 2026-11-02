@@ -30,7 +30,7 @@ export type SetupStep = { key: StepKey; status: StepStatus };
 
 const done = (ok: boolean): StepStatus => (ok ? "done" : "todo");
 
-export function setupSteps(input: SetupInput, opts: { testCallAvailable: boolean }): SetupStep[] {
+export function setupSteps(input: SetupInput): SetupStep[] {
   const eligible = input.doctors.filter((d) => d.eligible);
   const picked = eligible.filter((d) => d.picked);
   return [
@@ -40,10 +40,7 @@ export function setupSteps(input: SetupInput, opts: { testCallAvailable: boolean
     { key: "tipuri", status: done(input.videoTypeCount > 0) },
     { key: "program", status: done(picked.some((d) => d.hasVideoHours)) },
     { key: "texte", status: done(input.textsConfirmed) },
-    {
-      key: "apel_test",
-      status: opts.testCallAvailable ? done(picked.some((d) => d.testPassed)) : "blocked",
-    },
+    { key: "apel_test", status: done(picked.some((d) => d.testPassed)) },
     { key: "plata", status: "later" },
   ];
 }

@@ -5,6 +5,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { ownPortalAppointment } from "@/features/portal/server/appointments";
 import { callProvider, callWindow, roomEndsAt } from "@/features/telemedicine/call-window";
 import { telemedicineEnabled } from "@/features/telemedicine/eligibility";
+import { isQuickMessage, quickMessageText } from "@/features/telemedicine/live";
 import { getAcceptance } from "@/features/telemedicine/server/portal";
 import type { PracticeContext } from "@/lib/auth/context";
 import { isDemo } from "@/lib/demo/mode";
@@ -167,19 +168,26 @@ export async function doctorCallAccess(
   };
 }
 
-/** The patient's page is in the waiting room or the call (for «Vă așteaptă», 5.4b). */
-export async function markPatientSeen(ctx: PatientPortalContext, appointmentId: string): Promise<boolean> {
+/**
+ * The patient's page is in the waiting room or the call (Azi's «Vă așteaptă»).
+ * Answers with the doctor's quick message, if one is fresh; null when the
+ * Programare isn't theirs or the call is over.
+ */
+export async function markPatientSeen(
+  ctx: PatientPortalContext,
+  appointmentId: string,
+): Promise<{ message: string | null } | null> {
   const appt = await ownPortalAppointment(ctx, appointmentId);
-  if (!appt || appt.modality !== "video") return false;
-  const updated = await db1
+  if (!appt || appt.modality !== "video") return null;
+  const [row] = await db1
     .update(teleconsultSessions)
     .set({
       patientArrivedAt: sql`coalesce(${teleconsultSessions.patientArrivedAt}, now())`,
       patientLastSeenAt: sql`now()`,
     })
     .where(and(eq(teleconsultSessions.appointmentId, appointmentId), isNull(teleconsultSessions.endedAt)))
-    .returning({ id: teleconsultSessions.appointmentId });
-  return updated.length > 0;
+    .returning({ key: teleconsultSessions.doctorMessage, at: teleconsultSessions.doctorMessageAt });
+  return row ? { message: quickMessageText(row) } : null;
 }
 
 /** The appointment's doctor, while the session is open: the only one who may act on the call. */
@@ -218,6 +226,18 @@ export async function verifyIdentity(ctx: PracticeContext, appointmentId: string
   await db1
     .update(teleconsultSessions)
     .set({ identityVerifiedAt: new Date(), identityVerifiedBy: ctx.memberId })
+    .where(eq(teleconsultSessions.appointmentId, appointmentId));
+  return { ok: true };
+}
+
+/** A quick message to the waiting patient (Q-C5): one of a fixed list, never free text. */
+export async function sendQuickMessage(ctx: PracticeContext, appointmentId: string, key: string): Promise<CallActionResult> {
+  if (!isQuickMessage(key)) return { ok: false, message: "Mesaj necunoscut." };
+  const s = await ownSession(ctx, appointmentId);
+  if (!s || s.endedAt) return NOT_YOURS;
+  await db1
+    .update(teleconsultSessions)
+    .set({ doctorMessage: key, doctorMessageAt: new Date() })
     .where(eq(teleconsultSessions.appointmentId, appointmentId));
   return { ok: true };
 }

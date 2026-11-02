@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  teleconsultWaitingItem,
+  teleconsultWaitingItemId,
   eventAudience,
   eventNotification,
   groupNotifications,
@@ -168,6 +170,26 @@ describe("portalAppointmentEvent", () => {
     expect(portalAppointmentEvent(appt, { kind: "move", startsAt: "2026-11-14T07:00:00.000Z" })).toMatchObject({
       kind: "portal_moved",
       detail: { startsAt: "2026-11-14T07:00:00.000Z", previousStartsAt: "2026-11-12T08:30:00.000Z" },
+    });
+  });
+});
+
+describe("teleconsultWaitingItem (#253, Q-C2)", () => {
+  const item = {
+    appointmentId: "a1",
+    patientRef: "p1",
+    startsAt: "2026-11-06T12:30:00Z",
+    waitingSince: "2026-11-06T12:25:00Z",
+  };
+  it("is urgent, opens the call beside the Fișa, and says since when", () => {
+    expect(teleconsultWaitingItemId(item)).toBe("tele:a1");
+    expect(teleconsultWaitingItem(item, new Date("2026-11-06T12:28:10Z"))).toMatchObject({
+      id: "tele:a1",
+      priority: "high",
+      title: "Pacientul vă așteaptă la teleconsultație",
+      detail: "Programarea de la 14:30 · în sala de așteptare de 3 min",
+      href: "/patients/p1?teleconsult=a1",
+      dismissible: false,
     });
   });
 });

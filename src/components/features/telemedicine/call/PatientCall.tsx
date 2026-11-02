@@ -7,7 +7,7 @@ import { NMButton } from "@/components/nm/button";
 import { imHere, patientIncident } from "@/features/telemedicine/server/call-actions";
 import type { CallProvider } from "@/features/telemedicine/server/call";
 
-import { useCall } from "./call-context";
+import { useCall, type CallIncident } from "./call-context";
 import SimulatedCall from "./SimulatedCall";
 import { CallControls, VideoTile } from "./ui";
 import WherebyCall from "./WherebyCall";
@@ -15,9 +15,9 @@ import WherebyCall from "./WherebyCall";
 // The patient's Teleconsultație (#253), one page from start to end (on an
 // iPhone the camera permission is asked again on every load, so nothing
 // navigates during the call): the camera check (Q-B5), the waiting room
-// (Q-B6: the state, the doctor's message), then the call. While it is open
-// the page tells the server every 15 s that the patient is there («Vă
-// așteaptă» in the doctor's Azi).
+// (Q-B6: the state, the doctor's quick message), then the call. While it is
+// open the page tells the server every 15 s that the patient is there («Vă
+// așteaptă» in the doctor's Azi) and gets the doctor's message back.
 
 export type PatientCallProps = {
   appointmentId: string;
@@ -29,13 +29,10 @@ export type PatientCallProps = {
 
 export default function PatientCall(props: PatientCallProps) {
   const [checked, setChecked] = React.useState(false);
+  const { appointmentId } = props;
+  const onIncident = React.useCallback((kind: CallIncident) => void patientIncident(appointmentId, kind), [appointmentId]);
   if (!checked) return <DeviceCheck onReady={() => setChecked(true)} />;
-  const common = {
-    host: false,
-    displayName: "Pacient",
-    remoteName: props.physicianName,
-    onIncident: (kind: "reconnecting" | "reconnected") => void patientIncident(props.appointmentId, kind),
-  };
+  const common = { host: false, displayName: "Pacient", remoteName: props.physicianName, onIncident };
   return props.provider === "whereby" && props.roomUrl ? (
     <WherebyCall {...common} roomUrl={props.roomUrl}>
       <InCall {...props} />
@@ -48,7 +45,7 @@ export default function PatientCall(props: PatientCallProps) {
 }
 
 /** The camera, the microphone and the connection, before the waiting room (Q-B5). */
-function DeviceCheck({ onReady }: { onReady: () => void }) {
+export function DeviceCheck({ onReady }: { onReady: () => void }) {
   const [stream, setStream] = React.useState<MediaStream | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [level, setLevel] = React.useState(0);
@@ -120,6 +117,7 @@ function DeviceCheck({ onReady }: { onReady: () => void }) {
 function InCall({ appointmentId, physicianName }: PatientCallProps) {
   const call = useCall();
   const { join, status } = call;
+  const [doctorMessage, setDoctorMessage] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     join();
@@ -127,11 +125,13 @@ function InCall({ appointmentId, physicianName }: PatientCallProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // «I am here», every 15 s, while waiting or in the call.
+  // «I am here», every 15 s, while waiting or in the call; the answer
+  // carries the doctor's quick message (Q-C5).
   React.useEffect(() => {
     if (!["knocking", "on_hold", "connected"].includes(status)) return;
-    void imHere(appointmentId);
-    const t = window.setInterval(() => void imHere(appointmentId), 15_000);
+    const beat = () => void imHere(appointmentId).then((r) => r && setDoctorMessage(r.message));
+    beat();
+    const t = window.setInterval(beat, 15_000);
     return () => window.clearInterval(t);
   }, [status, appointmentId]);
 
@@ -157,10 +157,10 @@ function InCall({ appointmentId, physicianName }: PatientCallProps) {
           <p className="mt-1 font-medium">{status === "connecting" ? "Se conectează…" : `${physicianName} a fost anunțat(ă).`}</p>
           <p className="text-sm text-muted-foreground">Vă primește în curând. Nu închideți pagina.</p>
         </div>
-        {call.holdMessage && (
-          <div role="status" className="rounded-[var(--r-card)] bg-primary-soft p-3 text-sm">
+        {doctorMessage && (
+          <div role="status" className="rounded-[var(--r-card)] bg-primary-soft p-3 text-sm" data-doc="mesaj-medic">
             <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">{physicianName}</p>
-            {call.holdMessage}
+            {doctorMessage}
           </div>
         )}
         <VideoTile stream={call.local} muted mirrored label="Previzualizare" className="aspect-video w-full rounded-[var(--r-card)]" />
@@ -178,7 +178,9 @@ function InCall({ appointmentId, physicianName }: PatientCallProps) {
         <VideoTile stream={call.local} muted mirrored className="absolute right-2 top-2 aspect-[3/4] w-[30%] max-w-40 rounded-[10px] border border-white/25" />
         {call.reconnecting && (
           <p role="status" className="absolute inset-x-2 top-2 rounded-[8px] bg-warning-soft px-3 py-2 text-center text-sm">
-            Legătura s-a întrerupt. Se reconectează…
+            {call.lost
+              ? "Legătura nu s-a refăcut. Verificați internetul sau reîncărcați pagina; medicul vă așteaptă."
+              : "Legătura s-a întrerupt. Se reconectează…"}
           </p>
         )}
       </div>
