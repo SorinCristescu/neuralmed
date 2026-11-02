@@ -209,7 +209,7 @@ export default function ProfilePage() {
           <SignOutButton />
         </div>
         {/* Only what is under the tab bar scrolls; the bar stays put. */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">
 
           <NMTabsContent
             value="date-personale"
