@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { Pencil } from "lucide-react";
 
 import { NMButton } from "@/components/nm/button";
 import {
@@ -13,6 +14,7 @@ import {
   NMDialogTrigger,
 } from "@/components/nm/dialog";
 import { NMInput, NMLabel } from "@/components/nm/input";
+import { Hint } from "@/components/ui/hint";
 import {
   NMSelect,
   NMSelectContent,
@@ -140,9 +142,15 @@ export function MemberEditDialog({
   return (
     <NMDialog open={open} onOpenChange={handleOpenChange}>
       <NMDialogTrigger asChild>
-        <NMButton size="sm" variant="ghost" hint="Rol clinic, drepturi de administrare și acces" hintSide="left">
-          Modifică
-        </NMButton>
+        <Hint text="Modifică rolul clinic, drepturile de administrare și accesul" side="left">
+          <button
+            type="button"
+            aria-label={`Modifică pe ${member.displayName}`}
+            className="inline-flex text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-foreground focus-visible:text-foreground"
+          >
+            <Pencil className="size-4" />
+          </button>
+        </Hint>
       </NMDialogTrigger>
       <NMDialogContent>
         <NMDialogHeader>

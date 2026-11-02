@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 
 import { NMButton } from "@/components/nm/button";
 import {
@@ -148,17 +148,16 @@ export function PricesPanel() {
                     </span>
                   </td>
                   <td className="py-2.5 text-right">
-                    <NMButton
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`Modifică ${t.name}`}
-                      onClick={() => setEditing(t)}
-                      hint="Numele, durata, prețul și dacă se poate programa online"
-                      hintSide="left"
-                    >
-                      Modifică
-                    </NMButton>
+                    <Hint text="Modifică numele, durata, prețul și programarea online" side="left">
+                      <button
+                        type="button"
+                        aria-label={`Modifică ${t.name}`}
+                        onClick={() => setEditing(t)}
+                        className="inline-flex text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-foreground focus-visible:text-foreground"
+                      >
+                        <Pencil className="size-4" />
+                      </button>
+                    </Hint>
                   </td>
                 </tr>
               ))}
