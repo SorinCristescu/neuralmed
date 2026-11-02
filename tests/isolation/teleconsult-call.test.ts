@@ -18,6 +18,15 @@ import {
 import { markNoShows } from "@/features/schedule/server/no-show";
 import { closeTeleconsult, moveTeleconsult } from "@/features/telemedicine/server/close";
 import { markDoctorAbsent } from "@/features/telemedicine/server/doctor-absent";
+import {
+  answerReport,
+  cabinetReport,
+  callQuality,
+  decideReport,
+  myReportState,
+  reportNotHeld,
+  reportsAwaitingCabinet,
+} from "@/features/telemedicine/server/reports";
 import { listTeleconsultLive } from "@/features/telemedicine/server/live";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
 import { sql } from "drizzle-orm";
@@ -246,5 +255,45 @@ describe("the Teleconsultație call (#253)", () => {
     expect(await statusOf(s.appointmentId)).toBe("booked");
     await markNoShows(new Date(s.startsAt.getTime() + 51 * 60_000), scope); // 20 min + 30 min window + 1
     expect(await statusOf(s.appointmentId)).toBe("no_show");
+  });
+
+  // ── «Nu s-a ținut» (#256, 5.7b) ─────────────────────────────────────────
+  it("lets the patient say «Nu s-a ținut» once, within 24 h of a held one; the cabinet answers, the Platform decides", async () => {
+    const s = await inCall();
+    await markAdmitted(s.ctx, s.appointmentId);
+    expect(await reportNotHeld(s.patient, s.appointmentId, { reason: "not_held" })).toMatchObject({ ok: false }); // not closed yet
+    await closeTeleconsult(s.ctx, s.appointmentId, { outcome: "completed" });
+    expect(await myReportState(s.patient, s.appointmentId)).toEqual({ canReport: true, report: null });
+    expect(await reportNotHeld(s.patient, s.appointmentId, { reason: "made-up" })).toMatchObject({ ok: false });
+    const late = new Date(Date.now() + 25 * 3_600_000);
+    expect(await reportNotHeld(s.patient, s.appointmentId, { reason: "cut_short" }, late)).toMatchObject({ ok: false });
+    expect(await reportNotHeld(s.patient, s.appointmentId, { reason: "cut_short", note: "  S-a închis după 2 minute.  " })).toEqual({ ok: true });
+    expect(await reportNotHeld(s.patient, s.appointmentId, { reason: "not_held" })).toMatchObject({ ok: false });
+
+    // The cabinet: the appointment's doctor (or the Admin), nobody else.
+    expect(await reportsAwaitingCabinet(s.ctx)).toEqual([expect.objectContaining({ appointmentId: s.appointmentId })]);
+    expect(await reportsAwaitingCabinet(s.otherCtx)).toEqual([]);
+    expect(await cabinetReport(s.otherCtx, s.appointmentId)).toBeNull();
+    const seen = await cabinetReport(s.ctx, s.appointmentId);
+    expect(seen).toMatchObject({ reason: "cut_short", patientNote: "S-a închis după 2 minute.", facts: { outcome: "completed" } });
+    expect(await answerReport(s.otherCtx, s.appointmentId, "Nu")).toMatchObject({ ok: false });
+    expect(await answerReport(s.ctx, s.appointmentId, "Apelul a durat 15 minute.")).toEqual({ ok: true });
+    expect(await reportsAwaitingCabinet(s.ctx)).toEqual([]);
+
+    // The Platform decides once; the patient sees it.
+    expect(await decideReport(s.appointmentId, { decision: "not_held", note: "Jurnalul arată o întrerupere." }, "user_platform")).toEqual({ ok: true });
+    expect(await decideReport(s.appointmentId, { decision: "held" }, "user_platform")).toMatchObject({ ok: false });
+    expect(await answerReport(s.ctx, s.appointmentId, "Altă versiune")).toMatchObject({ ok: false });
+    expect((await myReportState(s.patient, s.appointmentId))?.report).toMatchObject({ reason: "cut_short", decision: "not_held" });
+  });
+
+  it("offers no «Nu s-a ținut» for one already marked not held", async () => {
+    const s = await inCall();
+    await closeTeleconsult(s.ctx, s.appointmentId, { outcome: "technical" }, new Date(), { email: async () => true });
+    expect(await myReportState(s.patient, s.appointmentId)).toEqual({ canReport: false, report: null });
+  });
+
+  it("reads the call quality per cabinet without error", async () => {
+    expect(Array.isArray(await callQuality(30))).toBe(true);
   });
 });

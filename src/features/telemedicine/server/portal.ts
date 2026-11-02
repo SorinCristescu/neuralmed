@@ -12,6 +12,7 @@ import {
 import { db1 } from "@/lib/db/tier1/client";
 import { appointments, specialty, teleconsultOutcomes } from "@/lib/db/tier1/schema";
 import type { Outcome } from "@/features/telemedicine/outcome";
+import { myReportState, type MyReport } from "@/features/telemedicine/server/reports";
 import { parseTelemedicineTexts } from "@/features/telemedicine/setup";
 
 // The patient's side of a Teleconsultație booking (#252): the identity it
@@ -155,6 +156,9 @@ export type TeleconsultBlock = {
   open: boolean;
   /** How it ended (#256), once it did. */
   outcome: Outcome | null;
+  /** «Nu s-a ținut» (#256): whether it may be reported now, and the report if it was. */
+  canReport: boolean;
+  report: MyReport | null;
 };
 
 const lei = (cents: number) => `${(cents / 100).toLocaleString("ro-RO", { maximumFractionDigits: 2 })} lei`;
@@ -198,5 +202,6 @@ export async function teleconsultBlock(
     acceptance: await getAcceptance(ctx, { appointmentId: appt.id, patientId: appt.patientRef }),
     open: !outcome && (appt.status === "booked" || appt.status === "confirmed") && appt.endsAt.getTime() > now.getTime(),
     outcome,
+    ...((outcome && (await myReportState(ctx, appt.id, now))) || { canReport: false, report: null }),
   };
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  teleconsultReportItem,
   teleconsultWaitingItem,
   teleconsultWaitingItemId,
   eventAudience,
@@ -190,6 +191,18 @@ describe("teleconsultWaitingItem (#253, Q-C2)", () => {
       detail: "Programarea de la 14:30 · în sala de așteptare de 3 min",
       href: "/patients/p1?teleconsult=a1",
       dismissible: false,
+    });
+  });
+});
+
+describe("teleconsultReportItem (#256, Q-E2)", () => {
+  it("leads the cabinet to the report, to write its version", () => {
+    expect(teleconsultReportItem({ appointmentId: "a1", reportedAt: "2026-11-06T13:00:00Z", startsAt: "2026-11-06T12:30:00Z" })).toMatchObject({
+      id: "tele-report:a1",
+      priority: "normal",
+      title: "Un pacient spune că teleconsultația nu s-a ținut",
+      detail: "Teleconsultația din 6 noiembrie, 14:30 · scrieți versiunea cabinetului",
+      href: "/appointments/semnalari/a1",
     });
   });
 });

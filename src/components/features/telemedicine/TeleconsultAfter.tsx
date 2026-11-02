@@ -1,6 +1,10 @@
 import Link from "next/link";
 
 import { PATIENT_OUTCOME_TEXT } from "@/features/telemedicine/outcome";
+import { DECISION_LABEL, REPORT_REASONS } from "@/features/telemedicine/reports";
+import { formatAppTime } from "@/lib/datetime";
+
+import { ReportNotHeld } from "./reports/ReportNotHeld";
 import type { TeleconsultBlock } from "@/features/telemedicine/server/portal";
 
 // The patient's screen after a Teleconsultație (#256, Q-B9): how it ended,
@@ -27,6 +31,20 @@ export function TeleconsultAfter({ block }: { block: TeleconsultBlock }) {
         </Link>
       </div>
       {!held && <p className="text-xs text-muted-foreground">Întrebări: {block.contact}.</p>}
+      {block.report ? (
+        <div role="status" className="grid gap-1 rounded-[var(--r-ctl)] bg-surface-card p-3 text-sm" data-doc="semnalare-trimisa">
+          <p>
+            Ați semnalat pe {formatAppTime(block.report.reportedAt, "d MMMM, 'ora' HH:mm")}: {REPORT_REASONS[block.report.reason]}.
+          </p>
+          <p className="text-muted-foreground">
+            {block.report.decision
+              ? `Decizia echipei NeuralMed: ${DECISION_LABEL[block.report.decision]}.${block.report.decisionNote ? ` ${block.report.decisionNote}` : ""}`
+              : "Cabinetul își spune versiunea, apoi echipa NeuralMed decide. Vedeți decizia aici."}
+          </p>
+        </div>
+      ) : (
+        block.canReport && <ReportNotHeld appointmentId={block.appointmentId} />
+      )}
     </section>
   );
 }

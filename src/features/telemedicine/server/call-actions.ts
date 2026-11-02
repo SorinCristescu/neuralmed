@@ -17,6 +17,8 @@ import {
 } from "@/features/telemedicine/server/call";
 import { portalContextFromClerk } from "@/features/portal/server/actions";
 import { closeTeleconsult, journalPreview, moveTeleconsult, type CloseResult } from "@/features/telemedicine/server/close";
+import { answerReport, reportNotHeld } from "@/features/telemedicine/server/reports";
+import { revalidatePath } from "next/cache";
 import { getPracticeContext } from "@/lib/auth/context";
 
 // The call's actions (#253). The patient's take no context: the account comes
@@ -89,4 +91,21 @@ export async function moveTeleconsultation(appointmentId: string): ReturnType<ty
 export async function quickMessage(appointmentId: string, key: string): Promise<CallActionResult> {
   if (!id.safeParse(appointmentId).success) return INVALID;
   return sendQuickMessage(await getPracticeContext(), appointmentId, key);
+}
+
+/** The patient: «Nu s-a ținut», within 24 h of a held Teleconsultație (#256). */
+export async function reportMyTeleconsultNotHeld(appointmentId: string, reason: string, note?: string): Promise<CallActionResult> {
+  const ctx = id.safeParse(appointmentId).success ? await portalContextFromClerk() : null;
+  if (!ctx) return INVALID;
+  const r = await reportNotHeld(ctx, appointmentId, { reason, note: note ?? null });
+  if (r.ok) revalidatePath(`/portal/programari/${appointmentId}`);
+  return r;
+}
+
+/** The cabinet's version of a «Nu s-a ținut» (#256). */
+export async function answerTeleconsultReport(appointmentId: string, version: string): Promise<CallActionResult> {
+  if (!id.safeParse(appointmentId).success) return INVALID;
+  const r = await answerReport(await getPracticeContext(), appointmentId, version);
+  if (r.ok) revalidatePath(`/appointments/semnalari/${appointmentId}`);
+  return r;
 }
