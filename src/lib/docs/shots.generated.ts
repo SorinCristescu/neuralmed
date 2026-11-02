@@ -341,22 +341,22 @@ export const SHOTS: Record<string, Shot> = {
         "h": 34
       },
       "rol-clinic": {
-        "x": 515,
+        "x": 555,
         "y": 196,
-        "w": 448,
+        "w": 514,
         "h": 25
       },
       "admin": {
-        "x": 963,
+        "x": 1069,
         "y": 196,
-        "w": 72,
+        "w": 83,
         "h": 25
       },
       "tabel": {
         "x": 240,
         "y": 196,
         "w": 1168,
-        "h": 300
+        "h": 251
       }
     },
     "themes": [
@@ -409,10 +409,10 @@ export const SHOTS: Record<string, Shot> = {
         "h": 34
       },
       "modifica": {
-        "x": 1016,
-        "y": 477,
-        "w": 95,
-        "h": 34
+        "x": 1095,
+        "y": 483,
+        "w": 16,
+        "h": 16
       }
     },
     "themes": [
