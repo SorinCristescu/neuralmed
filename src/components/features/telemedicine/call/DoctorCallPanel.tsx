@@ -19,6 +19,7 @@ import { waitingToastId } from "../live/TeleconsultLive";
 
 import { useCall, type CallIncident } from "./call-context";
 import { afterClose, CloseSheet, type Closed } from "./CloseSheet";
+import { TeleconsultChat } from "../chat/TeleconsultChat";
 import SimulatedCall from "./SimulatedCall";
 import { CallControls, VideoTile } from "./ui";
 import WherebyCall from "./WherebyCall";
@@ -87,6 +88,7 @@ export default function DoctorCallPanel({ appointmentId, patientName }: { appoin
           Intră în apel
         </NMButton>
         <QuickMessages appointmentId={appointmentId} />
+        <TeleconsultChat appointmentId={appointmentId} side="doctor" otherName={patientName} dark className="max-h-80 border-t border-white/15 pt-2" />
         <NMButton type="button" variant="ghost" size="sm" onClick={() => setClosing(true)}>
           Închide teleconsultația
         </NMButton>
@@ -179,7 +181,7 @@ function Room({
           ))}
         </div>
       )}
-      <div className="relative min-h-0 flex-1">
+      <div className="relative min-h-0 flex-[3]">
         <VideoTile stream={call.remote} label={patientName} className="size-full" />
         {!inCall && call.waiting.length === 0 && (
           <p className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center font-mono text-xs text-[#9E9E9E]">
@@ -194,6 +196,8 @@ function Room({
         )}
       </div>
       {(!inCall || call.reconnecting) && <QuickMessages appointmentId={access.appointmentId} />}
+      {/* The chat under the video (layout A, Q-C1; Q-B11). */}
+      <TeleconsultChat appointmentId={access.appointmentId} side="doctor" otherName={patientName} dark className="min-h-0 flex-[2] border-t border-white/15 pt-2" />
       {inCall && !identityAt && (
         <div className="flex flex-wrap items-center justify-between gap-2 border border-warning bg-warning-soft p-2 text-sm text-foreground" data-doc="confirmare-identitate">
           <span>
