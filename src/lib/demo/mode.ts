@@ -50,6 +50,9 @@ const BLOCKED_HOST_SUFFIXES = [
   "push.services.mozilla.com",
   "notify.windows.com",
   "push.apple.com",
+  // Telemedicina (#253): the demo's calls are simulated, never a Whereby room.
+  "whereby.dev",
+  "whereby.com",
 ];
 
 export function isBlockedOutbound(url: string): boolean {

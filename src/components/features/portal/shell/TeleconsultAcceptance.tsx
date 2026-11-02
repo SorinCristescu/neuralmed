@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { NMButton } from "@/components/nm/button";
@@ -29,8 +30,17 @@ export function TeleconsultAcceptance({ block }: { block: TeleconsultBlock }) {
           Ați acceptat informațiile pe {formatAppTime(new Date(block.acceptance.acceptedAt), "d MMMM yyyy, 'ora' HH:mm")}.
           Asistentul AI al medicului {block.acceptance.scribeConsent ? "poate asculta apelul" : "nu ascultă apelul"}.
         </p>
+        {block.open && (
+          <Link
+            href={`/portal/teleconsultatie/${block.appointmentId}`}
+            className="justify-self-start rounded-[var(--r-ctl)] bg-primary px-4 py-2.5 font-mono text-xs font-medium uppercase tracking-[0.04em] text-primary-foreground"
+            data-doc="intra-teleconsultatie"
+          >
+            Intră în teleconsultație
+          </Link>
+        )}
         <p className="text-sm text-muted-foreground">
-          Cu 10 minute înainte primiți un memento și puteți intra în apel din portal.
+          Intrarea se deschide cu 10 minute înainte; primiți un memento atunci.
         </p>
       </section>
     );

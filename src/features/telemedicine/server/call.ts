@@ -1,0 +1,248 @@
+import "server-only";
+
+import { and, eq, isNull, sql } from "drizzle-orm";
+
+import { ownPortalAppointment } from "@/features/portal/server/appointments";
+import { callWindow, roomEndsAt } from "@/features/telemedicine/call-window";
+import { telemedicineEnabled } from "@/features/telemedicine/eligibility";
+import { getAcceptance } from "@/features/telemedicine/server/portal";
+import type { PracticeContext } from "@/lib/auth/context";
+import { isDemo } from "@/lib/demo/mode";
+import type { PatientPortalContext } from "@/lib/db/session";
+import { db1 } from "@/lib/db/tier1/client";
+import { appointments, members, teleconsultSessions } from "@/lib/db/tier1/schema";
+import { createMeeting, deleteMeeting, wherebyConfigured } from "@/lib/video/whereby";
+
+// The call of a Teleconsultație (docs/plans/telemedicina.md T4, #253).
+//
+// The room is created the first time the patient or the doctor enters the
+// window (callWindow: 10 minutes before until 30 after), and lives as long:
+// a cancelled or moved Programare leaves nothing at Whereby. The demo, and a
+// machine without WHEREBY_API_KEY, get a «simulated» session: same rules, no
+// room (the client's simulator plays both sides).
+//
+// The patient gets the room's URL, the appointment's doctor the host URL
+// (only they enter, Q-C6), each only while the window is open; the patient
+// only after accepting the HG 1133 information (Q-B2, Q-D1).
+
+export type CallProvider = "whereby" | "simulated";
+
+function providerNow(): CallProvider {
+  return !isDemo() && wherebyConfigured() ? "whereby" : "simulated";
+}
+
+type SessionRow = typeof teleconsultSessions.$inferSelect;
+
+/** The session of a Teleconsultație, created with its room on the first entry. */
+export async function ensureSession(appt: { id: string; practiceId: string; endsAt: Date }): Promise<SessionRow> {
+  const [existing] = await db1.select().from(teleconsultSessions).where(eq(teleconsultSessions.appointmentId, appt.id));
+  if (existing) return existing;
+  const provider = providerNow();
+  const endsAt = roomEndsAt(appt);
+  const meeting = provider === "whereby" ? await createMeeting({ endDate: endsAt, prefix: "tc" }) : null;
+  const [inserted] = await db1
+    .insert(teleconsultSessions)
+    .values({
+      appointmentId: appt.id,
+      practiceId: appt.practiceId,
+      provider,
+      meetingId: meeting?.meetingId ?? null,
+      roomUrl: meeting?.roomUrl ?? null,
+      hostRoomUrl: meeting?.hostRoomUrl ?? null,
+      roomEndsAt: endsAt,
+    })
+    .onConflictDoNothing()
+    .returning();
+  if (inserted) return inserted;
+  // Someone else created it a moment earlier: keep theirs, drop ours.
+  if (meeting) await deleteMeeting(meeting.meetingId).catch(() => undefined);
+  const [winner] = await db1.select().from(teleconsultSessions).where(eq(teleconsultSessions.appointmentId, appt.id));
+  return winner;
+}
+
+export type CallRefusal = "unavailable" | "not_found" | "not_video" | "cancelled" | "consent" | "early" | "closed" | "ended";
+
+export type PatientCallAccess =
+  | {
+      ok: true;
+      provider: CallProvider;
+      roomUrl: string | null;
+      appointmentId: string;
+      startsAt: string;
+      endsAt: string;
+      physicianName: string;
+      practiceName: string;
+    }
+  | { ok: false; reason: CallRefusal; startsAt?: string };
+
+export async function patientCallAccess(
+  ctx: PatientPortalContext,
+  appointmentId: string,
+  now: Date = new Date(),
+): Promise<PatientCallAccess> {
+  if (!telemedicineEnabled()) return { ok: false, reason: "unavailable" };
+  const appt = await ownPortalAppointment(ctx, appointmentId);
+  if (!appt) return { ok: false, reason: "not_found" };
+  if (appt.modality !== "video") return { ok: false, reason: "not_video" };
+  if (appt.status === "cancelled") return { ok: false, reason: "cancelled" };
+  const startsAt = new Date(appt.startsAt).toISOString();
+  if (!(await getAcceptance(ctx, { appointmentId, patientId: appt.patientRef }))) {
+    return { ok: false, reason: "consent", startsAt };
+  }
+  const window = callWindow({ startsAt: new Date(appt.startsAt), endsAt: new Date(appt.endsAt) }, now);
+  if (window !== "open") return { ok: false, reason: window, startsAt };
+  const session = await ensureSession({ id: appt.id, practiceId: appt.practiceId, endsAt: new Date(appt.endsAt) });
+  if (session.endedAt) return { ok: false, reason: "ended", startsAt };
+  return {
+    ok: true,
+    provider: session.provider as CallProvider,
+    roomUrl: session.roomUrl,
+    appointmentId: appt.id,
+    startsAt,
+    endsAt: new Date(appt.endsAt).toISOString(),
+    physicianName: appt.physicianName,
+    practiceName: appt.practiceName,
+  };
+}
+
+export type DoctorCallAccess =
+  | {
+      ok: true;
+      provider: CallProvider;
+      hostRoomUrl: string | null;
+      appointmentId: string;
+      startsAt: string;
+      endsAt: string;
+      physicianName: string;
+      identityVerifiedAt: string | null;
+      admittedAt: string | null;
+    }
+  | { ok: false; reason: CallRefusal | "not_your_patient" };
+
+export async function doctorCallAccess(
+  ctx: PracticeContext,
+  appointmentId: string,
+  now: Date = new Date(),
+): Promise<DoctorCallAccess> {
+  if (!telemedicineEnabled()) return { ok: false, reason: "unavailable" };
+  const [appt] = await db1
+    .select({
+      id: appointments.id,
+      practiceId: appointments.practiceId,
+      physicianId: appointments.physicianId,
+      modality: appointments.modality,
+      status: appointments.status,
+      startsAt: appointments.startsAt,
+      endsAt: appointments.endsAt,
+      physicianName: members.displayName,
+    })
+    .from(appointments)
+    .innerJoin(members, eq(members.id, appointments.physicianId))
+    .where(and(eq(appointments.id, appointmentId), eq(appointments.practiceId, ctx.practiceId)));
+  if (!appt) return { ok: false, reason: "not_found" };
+  if (appt.modality !== "video") return { ok: false, reason: "not_video" };
+  // Only the appointment's own doctor enters (Q-C6).
+  if (appt.physicianId !== ctx.memberId) return { ok: false, reason: "not_your_patient" };
+  if (appt.status === "cancelled") return { ok: false, reason: "cancelled" };
+  const window = callWindow(appt, now);
+  if (window !== "open") return { ok: false, reason: window };
+  const session = await ensureSession(appt);
+  if (session.endedAt) return { ok: false, reason: "ended" };
+  await db1
+    .update(teleconsultSessions)
+    .set({ doctorJoinedAt: sql`coalesce(${teleconsultSessions.doctorJoinedAt}, now())` })
+    .where(eq(teleconsultSessions.appointmentId, appt.id));
+  return {
+    ok: true,
+    provider: session.provider as CallProvider,
+    hostRoomUrl: session.hostRoomUrl,
+    appointmentId: appt.id,
+    startsAt: appt.startsAt.toISOString(),
+    endsAt: appt.endsAt.toISOString(),
+    physicianName: appt.physicianName,
+    identityVerifiedAt: session.identityVerifiedAt?.toISOString() ?? null,
+    admittedAt: session.admittedAt?.toISOString() ?? null,
+  };
+}
+
+/** The patient's page is in the waiting room or the call (for «Vă așteaptă», 5.4b). */
+export async function markPatientSeen(ctx: PatientPortalContext, appointmentId: string): Promise<boolean> {
+  const appt = await ownPortalAppointment(ctx, appointmentId);
+  if (!appt || appt.modality !== "video") return false;
+  const updated = await db1
+    .update(teleconsultSessions)
+    .set({
+      patientArrivedAt: sql`coalesce(${teleconsultSessions.patientArrivedAt}, now())`,
+      patientLastSeenAt: sql`now()`,
+    })
+    .where(and(eq(teleconsultSessions.appointmentId, appointmentId), isNull(teleconsultSessions.endedAt)))
+    .returning({ id: teleconsultSessions.appointmentId });
+  return updated.length > 0;
+}
+
+/** The appointment's doctor, while the session is open: the only one who may act on the call. */
+async function ownSession(ctx: PracticeContext, appointmentId: string): Promise<SessionRow | null> {
+  const [row] = await db1
+    .select({ session: teleconsultSessions, physicianId: appointments.physicianId })
+    .from(teleconsultSessions)
+    .innerJoin(appointments, eq(appointments.id, teleconsultSessions.appointmentId))
+    .where(and(eq(teleconsultSessions.appointmentId, appointmentId), eq(teleconsultSessions.practiceId, ctx.practiceId)));
+  return row && row.physicianId === ctx.memberId ? row.session : null;
+}
+
+/** Whether this is the appointment's doctor, on a session that exists. */
+export async function doctorOwnsSession(ctx: PracticeContext, appointmentId: string): Promise<boolean> {
+  return (await ownSession(ctx, appointmentId)) !== null;
+}
+
+export type CallActionResult = { ok: true } | { ok: false; message: string };
+const NOT_YOURS: CallActionResult = { ok: false, message: "Teleconsultația nu a fost găsită." };
+
+/** The doctor let the patient in from the waiting room. */
+export async function markAdmitted(ctx: PracticeContext, appointmentId: string): Promise<CallActionResult> {
+  const s = await ownSession(ctx, appointmentId);
+  if (!s) return NOT_YOURS;
+  await db1
+    .update(teleconsultSessions)
+    .set({ admittedAt: sql`coalesce(${teleconsultSessions.admittedAt}, now())` })
+    .where(eq(teleconsultSessions.appointmentId, appointmentId));
+  return { ok: true };
+}
+
+/** «Am verificat actul de identitate» (Q-C3). */
+export async function verifyIdentity(ctx: PracticeContext, appointmentId: string): Promise<CallActionResult> {
+  const s = await ownSession(ctx, appointmentId);
+  if (!s) return NOT_YOURS;
+  await db1
+    .update(teleconsultSessions)
+    .set({ identityVerifiedAt: new Date(), identityVerifiedBy: ctx.memberId })
+    .where(eq(teleconsultSessions.appointmentId, appointmentId));
+  return { ok: true };
+}
+
+const INCIDENTS = new Set(["reconnecting", "reconnected", "connection_lost"]);
+
+/** A technical incident in the call, for the journal in the Fișa (HG 1133 art. 10). */
+export async function recordIncident(
+  appointmentId: string,
+  input: { kind: string; side: "doctor" | "patient" },
+): Promise<void> {
+  if (!INCIDENTS.has(input.kind)) return;
+  const entry = JSON.stringify([{ at: new Date().toISOString(), kind: input.kind, side: input.side }]);
+  await db1
+    .update(teleconsultSessions)
+    .set({ incidents: sql`${teleconsultSessions.incidents} || ${entry}::jsonb` })
+    .where(and(eq(teleconsultSessions.appointmentId, appointmentId), isNull(teleconsultSessions.endedAt)));
+}
+
+/** The doctor closes the call: the room ends for everyone. The outcome buttons come with T7. */
+export async function endCall(ctx: PracticeContext, appointmentId: string): Promise<CallActionResult> {
+  const s = await ownSession(ctx, appointmentId);
+  if (!s) return NOT_YOURS;
+  await db1
+    .update(teleconsultSessions)
+    .set({ endedAt: sql`coalesce(${teleconsultSessions.endedAt}, now())` })
+    .where(eq(teleconsultSessions.appointmentId, appointmentId));
+  if (s.meetingId) await deleteMeeting(s.meetingId).catch(() => undefined);
+  return { ok: true };
+}

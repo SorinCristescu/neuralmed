@@ -1171,6 +1171,31 @@ export const specialty = tier1.table("specialty", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+// Telemedicina (0145, #253): one Teleconsultație's call — the Whereby room
+// (host_room_url is the doctor's, server-only), the milestones and incidents.
+export const teleconsultSessions = tier1.table("teleconsult_sessions", {
+  appointmentId: uuid("appointment_id")
+    .primaryKey()
+    .references(() => appointments.id, { onDelete: "cascade" }),
+  practiceId: uuid("practice_id")
+    .notNull()
+    .references(() => practices.id, { onDelete: "cascade" }),
+  provider: text("provider").notNull(),
+  meetingId: text("meeting_id"),
+  roomUrl: text("room_url"),
+  hostRoomUrl: text("host_room_url"),
+  roomEndsAt: timestamp("room_ends_at", { withTimezone: true }).notNull(),
+  patientArrivedAt: timestamp("patient_arrived_at", { withTimezone: true }),
+  patientLastSeenAt: timestamp("patient_last_seen_at", { withTimezone: true }),
+  doctorJoinedAt: timestamp("doctor_joined_at", { withTimezone: true }),
+  admittedAt: timestamp("admitted_at", { withTimezone: true }),
+  identityVerifiedAt: timestamp("identity_verified_at", { withTimezone: true }),
+  identityVerifiedBy: uuid("identity_verified_by"),
+  endedAt: timestamp("ended_at", { withTimezone: true }),
+  incidents: jsonb("incidents").notNull().default([]),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 // Telemedicina (0143, #250): the specialties of HG 1133/2022 Anexa 1 art. 2,
 // one row per catalogue code, with the Platform's two switches.
 export const teleconsultSpecialties = tier1.table("teleconsult_specialties", {

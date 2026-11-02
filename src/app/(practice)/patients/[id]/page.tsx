@@ -60,6 +60,7 @@ import { canClinical, isPhysician } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
 import { members, practices, visitTypes } from "@/lib/db/tier1/schema";
+import { DoctorCallLoader } from "@/components/features/telemedicine/call/DoctorCallLoader";
 import { CnasPatientCard } from "@/components/features/cnas/CnasPatientCard";
 import { Hint } from "@/components/ui/hint";
 import { formatAppTime } from "@/lib/datetime";
@@ -107,9 +108,9 @@ export default async function PatientPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ visit?: string; manual?: string }>;
+  searchParams: Promise<{ visit?: string; manual?: string; teleconsult?: string }>;
 }) {
-  const [{ id }, { visit: selectedVisitId, manual }, ctx] = await Promise.all([
+  const [{ id }, { visit: selectedVisitId, manual, teleconsult }, ctx] = await Promise.all([
     params,
     searchParams,
     getPracticeContext(),
@@ -503,7 +504,8 @@ export default async function PatientPage({
   );
 
   return (
-    <main className="flex flex-1 flex-col overflow-y-auto">
+    <div className="flex min-h-0 flex-1">
+    <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
       <div className="grid gap-6 p-8">
         {/* Name and demographics share one row, so the identity check a
             clinician makes before a consultation is a single glance. The
@@ -596,5 +598,12 @@ export default async function PatientPage({
         />
       </div>
     </main>
+    {/* A Teleconsultație (#253): the call beside the Fișa, for its doctor. */}
+    {teleconsult && isPhysicianView && UUID_RE.test(teleconsult) && (
+      <DoctorCallLoader appointmentId={teleconsult} patientName={patient.fullName} />
+    )}
+    </div>
   );
 }
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
