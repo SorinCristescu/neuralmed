@@ -31,8 +31,15 @@ const PRODUCT_LINKS = NAV_LINKS.filter((l) =>
   ["/scrib-ai", "/asistent-virtual", "/receptie", "/pacienti", "/raportare"].includes(l.href),
 );
 
-// Appended last to the nav only for signed-in visitors.
-const DASHBOARD_LINK = { href: "/dashboard", ro: "Dashboard", en: "Dashboard" } as const;
+// The demo deployment (DEMO_MODE=1) serves this landing too: the cabinet's
+// logo leads here. A build-time constant, so each build renders one variant.
+const IS_DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === "1";
+
+// Appended last to the nav only for signed-in visitors. On the demo it is
+// the way back into the demo cabinet, so it says so.
+const DASHBOARD_LINK = IS_DEMO
+  ? ({ href: "/dashboard", ro: "Demo", en: "Demo" } as const)
+  : ({ href: "/dashboard", ro: "Dashboard", en: "Dashboard" } as const);
 
 // RO/EN switch — lives in the footer (moved out of the nav per founder
 // request). `onDark` restyles it for the dark footer while keeping the same
@@ -159,6 +166,11 @@ export function LandingNav() {
   const { isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
   const { signOut } = useClerk();
   const links = isSignedIn ? [...NAV_LINKS, DASHBOARD_LINK] : NAV_LINKS;
+  // Signed in on the demo: the visitor already has access, so "request demo
+  // access" means nothing, and there is no sign-out — a prospect enters only
+  // through their e-mail link and, signed out, would land on the "access
+  // ended" page (src/proxy.ts). One action instead: back into the cabinet.
+  const inDemo = IS_DEMO && isSignedIn;
   return (
     <nav className="fixed top-0 right-0 left-0 z-100 box-border flex h-16 items-center justify-between gap-4 border-b border-(--lp-hairline) bg-(--lp-nav) px-5 backdrop-blur-xl md:px-8">
       <BrandLock href="/" />
@@ -168,15 +180,23 @@ export function LandingNav() {
         ))}
       </div>
       <div className="flex items-center gap-2">
-        {/* The demo is the primary action, so on a phone it takes the
-            sign-in button's place; sign-in moves into the menu sheet. */}
-        <ArrowLink href="/contact#demo" className="h-11 px-4 sm:hidden">
-          <Bi ro="Demo" en="Demo" />
-        </ArrowLink>
-        <ArrowLink href="/contact#demo" variant="ghost" className="max-sm:hidden h-10 px-4">
-          <Bi ro="Solicitați acces la demo" en="Get demo access" />
-        </ArrowLink>
-        {isSignedIn ? (
+        {inDemo ? (
+          <ArrowLink href="/dashboard" className="h-11 px-4 sm:h-10">
+            <Bi ro="Înapoi în demo" en="Back to the demo" />
+          </ArrowLink>
+        ) : (
+          <>
+            {/* The demo is the primary action, so on a phone it takes the
+                sign-in button's place; sign-in moves into the menu sheet. */}
+            <ArrowLink href="/contact#demo" className="h-11 px-4 sm:hidden">
+              <Bi ro="Demo" en="Demo" />
+            </ArrowLink>
+            <ArrowLink href="/contact#demo" variant="ghost" className="max-sm:hidden h-10 px-4">
+              <Bi ro="Solicitați acces la demo" en="Get demo access" />
+            </ArrowLink>
+          </>
+        )}
+        {inDemo ? null : isSignedIn ? (
           // Same action as the Profile page's Deconectare, in the nav's
           // primary-button styling.
           <button
@@ -211,7 +231,7 @@ export function LandingNav() {
           {links.map((l) => (
             <NavLink key={l.href} {...l} onClick={close} className="flex min-h-11 items-center" />
           ))}
-          {isSignedIn ? (
+          {inDemo ? null : isSignedIn ? (
             <button
               type="button"
               onClick={() => signOut({ redirectUrl: "/" })}
