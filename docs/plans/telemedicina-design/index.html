@@ -1,0 +1,944 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telemedicina v1 · design</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  --bg:#FFFFFF;--fg:#000000;--ink:#202020;--muted:#616060;--faint:#9E9E9E;
+  --border:#202020;--border-muted:#D8D5D0;--surface:#F2F0EE;--surface-deep:#DEDCDA;
+  --card:#FFFFFF;--primary:#4A6AF6;--primary-strong:#3D55D8;--primary-soft:#E9EDFE;--on-primary:#FFFFFF;
+  --success:#0DC0AF;--success-soft:#E2F8F5;--warning:#D98A00;--warning-soft:#FBEFD2;
+  --danger:#E65800;--danger-soft:#FDE6DC;
+  --portal-ground:#F2F0EE;--portal-tile:#F2F0EE;
+  --fam-sky:#0B6A9E;--fam-sky-soft:#E4F2FA;--fam-sky-ink:#0B6A9E;
+  --fam-rose:#B8325E;--fam-rose-soft:#FBE9EF;
+  --video:#1B1D22;--video-2:#2A2D35;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141414;--fg:#FFFFFF;--ink:#EDEDED;--muted:#9E9E9E;--faint:#7A7A7A;
+    --border:#3D3B3B;--border-muted:#2F2D2D;--surface:#202020;--surface-deep:#3D3B3B;--card:#202020;
+    --primary-soft:#1C2650;--success-soft:#0D2F2B;--warning-soft:#33280A;--danger-soft:#3A1E10;
+    --portal-ground:#141414;--portal-tile:#2C2A2A;--fam-sky-soft:#10293A;--fam-sky-ink:#7CC4EC;--fam-rose-soft:#3A1A26;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141414;--fg:#FFFFFF;--ink:#EDEDED;--muted:#9E9E9E;--faint:#7A7A7A;
+  --border:#3D3B3B;--border-muted:#2F2D2D;--surface:#202020;--surface-deep:#3D3B3B;--card:#202020;
+  --primary-soft:#1C2650;--success-soft:#0D2F2B;--warning-soft:#33280A;--danger-soft:#3A1E10;
+  --portal-ground:#141414;--portal-tile:#2C2A2A;--fam-sky-soft:#10293A;--fam-sky-ink:#7CC4EC;--fam-rose-soft:#3A1A26;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "Geist Mono",ui-monospace,monospace}
+h1,h2,h3,h4{font-family:Inter,system-ui,sans-serif;color:var(--fg);letter-spacing:-.025em;margin:0}
+h1{font-size:32px;font-weight:700;line-height:1.15}
+h2{font-size:24px;font-weight:700;margin-bottom:6px}
+h3{font-size:17px;font-weight:600;margin:22px 0 8px}
+h4{font-size:14px;font-weight:600;margin:0 0 4px}
+p{margin:6px 0}
+a{color:var(--primary-strong)}
+.wrap{max-width:1220px;margin:0 auto;padding:32px 20px 100px}
+.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.lede{color:var(--muted);max-width:860px}
+section{border-top:1px solid var(--border-muted);padding:36px 0 8px;margin-top:36px}
+.grid{display:grid;gap:14px}
+.g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr))}
+.card{border:1px solid var(--border-muted);background:var(--surface);padding:14px 16px;min-width:0}
+.card h4{margin-bottom:6px}
+.card ul{margin:6px 0 0;padding-left:18px}
+.card li{margin:3px 0}
+.k{display:inline-block;font-size:10.5px;padding:1px 7px;border:1px solid var(--border-muted);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);background:var(--bg);white-space:nowrap}
+.k.ok{color:#08796E;border-color:var(--success);background:var(--success-soft)}
+.k.warn{color:#8A5800;border-color:var(--warning);background:var(--warning-soft)}
+.k.pri{color:var(--primary-strong);border-color:var(--primary);background:var(--primary-soft)}
+.k.q{color:var(--primary-strong);border-color:var(--primary);background:var(--bg);font-weight:600}
+:root[data-theme="dark"] .k.ok,:root[data-theme="dark"] .phone .chip.ok{color:var(--success)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .k.ok,:root:not([data-theme="light"]) .phone .chip.ok,:root:not([data-theme="light"]) .pro{color:var(--success)}:root:not([data-theme="light"]) .k.warn,:root:not([data-theme="light"]) .phone .chip.warn{color:var(--warning)}} :root[data-theme="dark"] .k.warn{color:var(--warning)}
+.nav{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 0}
+.nav a{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;text-decoration:none;border:1px solid var(--border-muted);padding:4px 9px;color:var(--ink);background:var(--surface)}
+.nav a:hover{border-color:var(--primary);color:var(--primary-strong)}
+.topbar{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.btn{font:500 12px/1 "Geist Mono",monospace;text-transform:uppercase;letter-spacing:.05em;padding:10px 14px;border:1px solid var(--border);background:var(--bg);color:var(--ink);cursor:pointer}
+.btn.pri{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.pri:hover{background:var(--primary-strong)}
+.note{border-left:2px solid var(--primary);background:var(--primary-soft);padding:10px 14px;margin:12px 0;color:var(--ink)}
+.note.warn{border-color:var(--warning);background:var(--warning-soft)}
+.qref{font-size:11px;color:var(--primary-strong);font-weight:600;white-space:nowrap}
+figure{margin:16px 0 0}
+figcaption{font-size:12px;color:var(--muted);margin-top:8px}
+svg.fig{width:100%;height:auto;display:block;color:var(--ink)}
+.figbox{border:1px solid var(--border-muted);background:var(--bg);padding:12px;overflow:hidden}
+.phase{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:0;border:1px solid var(--border);margin-top:14px}
+.phase>div{padding:14px 16px;border-right:1px solid var(--border-muted);min-width:0}
+.phase>div:last-child{border-right:0}
+.phase .tag{font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.phase .a{background:var(--primary-soft)} .phase .b{background:var(--surface)} .phase .c{background:var(--bg);color:var(--muted)}
+
+/* ---------- Phone mockups (portal § 14) ---------- */
+.phones{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:22px;margin-top:16px}
+.step{min-width:0}
+.step .cap{font-size:12px;color:var(--muted);margin-top:10px}
+.step .cap b{color:var(--fg);font-weight:600}
+.phone{width:100%;max-width:270px;margin:0 auto;aspect-ratio:9/18.5;border:1px solid var(--border);border-radius:34px;background:var(--portal-ground);overflow:hidden;position:relative;display:flex;flex-direction:column;font-size:11.5px;line-height:1.45}
+.phone .sb{height:26px;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font:600 10.5px Inter,sans-serif;color:var(--fg)}
+.phone .body{flex:1;padding:4px 14px 10px;overflow:hidden;display:flex;flex-direction:column;gap:9px;min-height:0}
+.phone .body>*{flex-shrink:0}
+.phone .back{color:var(--primary);font-size:11.5px}
+.phone .lt{font:700 22px/1.15 Inter,sans-serif;letter-spacing:-.03em;color:var(--fg)}
+.phone .sub{color:var(--muted);font-size:11px}
+.phone .grp{background:var(--card);border-radius:12px;overflow:hidden}
+.phone .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--border-muted)}
+.phone .row:last-child{border-bottom:0}
+.phone .row .m{color:var(--muted)}
+.phone .chev{color:var(--muted);opacity:.6}
+.phone .pbtn{border-radius:12px;background:var(--primary);color:#fff;text-align:center;padding:11px;font:500 11px "Geist Mono",monospace;text-transform:uppercase;letter-spacing:.05em}
+.phone .pbtn.ghost{background:var(--card);color:var(--primary)}
+.phone .pbtn.dis{background:var(--surface-deep);color:var(--muted)}
+.phone .tabbar{height:46px;border-top:1px solid var(--border-muted);background:color-mix(in oklab,var(--card) 85%,transparent);display:flex;justify-content:space-around;align-items:center;font-size:9.5px;color:var(--muted)}
+.phone .tabbar .on{color:var(--primary)}
+.phone .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--surface-deep);border-radius:9px;padding:2px;gap:2px}
+.phone .seg span{text-align:center;padding:6px;border-radius:7px;font-size:11px}
+.phone .seg .on{background:var(--card);color:var(--fg);font-weight:600}
+.phone .folder{border-radius:12px;background:var(--card);overflow:hidden}
+.phone .folder .tab{background:var(--fam-sky);color:#fff;padding:6px 12px;font:600 11px Inter,sans-serif;display:flex;justify-content:space-between}
+.phone .folder .in{padding:10px 12px;display:flex;gap:10px;align-items:center}
+.phone .dt{width:40px;flex:0 0 40px;border-radius:9px;background:var(--fam-sky-soft);color:var(--fam-sky-ink);text-align:center;padding:5px 0;font:700 15px/1.05 Inter,sans-serif}
+.phone .dt small{display:block;font:500 8.5px "Geist Mono",monospace;text-transform:uppercase}
+.phone .chip{display:inline-flex;gap:5px;align-items:center;border-radius:99px;padding:2px 8px;font-size:10px;background:var(--primary-soft);color:var(--primary-strong)}
+.phone .chip.ok{background:var(--success-soft);color:#08796E}
+.phone .chip.warn{background:var(--warning-soft);color:#8A5800}
+.phone .slots{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.phone .slots span{border-radius:8px;background:var(--card);text-align:center;padding:7px 0;font-size:11px}
+.phone .slots .on{background:var(--primary);color:#fff}
+.phone .chk{display:flex;gap:8px;align-items:flex-start;font-size:10.5px}
+.phone .chk i{flex:0 0 15px;height:15px;border-radius:4px;border:1.5px solid var(--muted);margin-top:1px}
+.phone .chk i.on{background:var(--primary);border-color:var(--primary);position:relative}
+.phone .chk i.on::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.phone .info p{margin:0 0 5px;font-size:10.5px}
+.phone .info b{color:var(--fg)}
+.phone.dark{background:#0E0F12;border-color:#3D3B3B;color:#EDEDED}
+.phone.dark .sb{color:#fff}
+.vid{position:relative;border-radius:14px;background:linear-gradient(160deg,var(--video-2),var(--video));overflow:hidden;color:#cfd3dc}
+.vid svg{position:absolute;inset:0;margin:auto;width:46%;height:auto;opacity:.55}
+.vid .lbl{position:absolute;left:8px;bottom:7px;font-size:9.5px;background:rgba(0,0,0,.45);padding:1px 6px;border-radius:5px;color:#fff}
+.vid .self{position:absolute;right:8px;top:8px;width:30%;aspect-ratio:3/4;border-radius:9px;background:linear-gradient(160deg,#3a3f4b,#262931);border:1px solid rgba(255,255,255,.25)}
+.ctrl{display:flex;justify-content:center;gap:10px;padding:8px 0}
+.ctrl span{width:34px;height:34px;border-radius:50%;background:#2A2D35;display:grid;place-items:center;color:#fff;font-size:12px}
+.ctrl .end{background:#DC2626;width:48px;border-radius:17px}
+.meter{display:flex;gap:2px;align-items:flex-end;height:14px}
+.meter i{width:4px;background:var(--success);border-radius:1px}
+
+/* ---------- Desktop cabinet mockups (radius 0) ---------- */
+.desk{border:1px solid var(--border);background:var(--bg);display:grid;grid-template-columns:150px minmax(0,1fr);font-size:11.5px;line-height:1.45;min-width:0;overflow:hidden}
+.desk .side{background:var(--surface);border-right:1px solid var(--border-muted);padding:12px 10px;display:flex;flex-direction:column;gap:3px}
+.desk .side .brand{font:700 13px Inter,sans-serif;color:var(--fg);margin-bottom:10px}
+.desk .side span{padding:5px 8px;color:var(--muted)}
+.desk .side .on{background:var(--primary-soft);color:var(--primary-strong)}
+.desk .main{padding:14px 16px;min-width:0;display:flex;flex-direction:column;gap:10px}
+.desk .pt{font:700 18px Inter,sans-serif;color:var(--fg);letter-spacing:-.025em}
+.desk .tabs{display:flex;gap:16px;border-bottom:1px solid var(--border-muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);flex-wrap:wrap}
+.desk .tabs span{padding:0 0 6px}
+.desk .tabs .on{color:var(--fg);box-shadow:inset 0 -2px 0 var(--primary)}
+.desk .box{border:1px solid var(--border-muted);padding:10px 12px;min-width:0}
+.desk .lab{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.desk .dbtn{display:inline-block;font:500 10px "Geist Mono",monospace;text-transform:uppercase;letter-spacing:.05em;padding:6px 10px;border:1px solid var(--border);color:var(--ink);background:var(--bg);white-space:nowrap}
+.desk .dbtn.pri{background:var(--primary);border-color:var(--primary);color:#fff}
+.desk .dbtn.dis{border-color:var(--border-muted);color:var(--faint)}
+.desk table{width:100%;border-collapse:collapse}
+.desk td,.desk th{text-align:left;padding:6px 6px;border-bottom:1px dashed var(--border-muted);vertical-align:middle}
+.desk th{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:500}
+.tog{display:inline-block;width:26px;height:14px;border:1px solid var(--border);position:relative;vertical-align:middle;background:var(--bg)}
+.tog::after{content:"";position:absolute;top:2px;left:2px;width:8px;height:8px;background:var(--faint)}
+.tog.on{background:var(--primary);border-color:var(--primary)}
+.tog.on::after{left:14px;background:#fff}
+.tog.dis{border-color:var(--border-muted)}
+.checklist{display:flex;flex-direction:column}
+.checklist .it{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px dashed var(--border-muted)}
+.checklist .n{width:20px;height:20px;border:1px solid var(--border);display:grid;place-items:center;font-size:10px}
+.checklist .done .n{background:var(--success);border-color:var(--success);color:#fff}
+.checklist .cur .n{background:var(--primary);border-color:var(--primary);color:#fff}
+.checklist .off{color:var(--faint)} .checklist .off .n{border-color:var(--border-muted)}
+.progress{height:6px;background:var(--surface-deep)} .progress i{display:block;height:100%;background:var(--primary)}
+.dayrow{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border-bottom:1px dashed var(--border-muted)}
+.dayrow .t{font-weight:600;color:var(--fg)}
+.dayrow.live{background:var(--success-soft);box-shadow:inset 3px 0 0 var(--success)}
+.vbadge{display:inline-flex;align-items:center;gap:4px;font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--primary-strong);border:1px solid var(--primary);padding:0 5px;background:var(--primary-soft)}
+.pulse{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--success);box-shadow:0 0 0 3px color-mix(in oklab,var(--success) 30%,transparent)}
+.fisa{display:flex;flex-direction:column;gap:6px;min-width:0}
+.fisa .ln{height:7px;background:var(--surface-deep)}
+.fisa .ln.s{width:60%} .fisa .ln.m{width:82%}
+.layouts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:18px;margin-top:14px}
+.lay .frame{border:1px solid var(--border);aspect-ratio:16/10;display:grid;background:var(--bg);position:relative;overflow:hidden;font-size:10px}
+.lay .pane{padding:8px;min-width:0;border-right:1px solid var(--border-muted);display:flex;flex-direction:column;gap:5px;overflow:hidden}
+.lay .vpane{background:var(--video);padding:6px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.lay .vpane .vid{flex:1;border-radius:0}
+.lay .chat{background:var(--surface);flex:0 0 32%;padding:6px;font-size:9.5px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+.lay .chat i{display:block;height:6px;background:var(--surface-deep);width:70%}
+.lay .float{position:absolute;right:12px;bottom:12px;width:34%;aspect-ratio:4/3;border:1px solid var(--border);background:var(--video);box-shadow:0 0 0 4px var(--bg)}
+.lay .float .vid{position:absolute;inset:0;border-radius:0}
+.lay h4{margin-top:10px}
+.lay ul{margin:4px 0 0;padding-left:18px;font-size:12px}
+.lay li{margin:2px 0}
+.pro{color:#08796E} .con{color:var(--danger)}
+:root[data-theme="dark"] .pro{color:var(--success)}
+
+/* ---------- Questions ---------- */
+.qform{display:flex;flex-direction:column;gap:0;margin-top:14px}
+.qgroup{border:1px solid var(--border);margin-top:18px}
+.qgroup>h3{margin:0;padding:10px 14px;background:var(--surface);border-bottom:1px solid var(--border-muted);font-size:15px}
+fieldset.q{border:0;border-bottom:1px dashed var(--border-muted);margin:0;padding:14px 14px 12px;min-width:0}
+fieldset.q:last-child{border-bottom:0}
+fieldset.q legend{float:left;width:100%;padding:0;margin-bottom:4px;font-family:Inter,sans-serif;font-weight:600;font-size:14.5px;color:var(--fg);letter-spacing:-.01em}
+fieldset.q legend .id{font:600 11px "Geist Mono",monospace;color:var(--primary-strong);margin-right:8px;letter-spacing:0}
+fieldset.q .why{clear:both;color:var(--muted);font-size:12.5px;margin:0 0 8px}
+fieldset.q label.opt{display:flex;gap:10px;align-items:flex-start;padding:7px 10px;border:1px solid var(--border-muted);margin:5px 0;cursor:pointer;background:var(--bg)}
+fieldset.q label.opt:hover{border-color:var(--primary)}
+fieldset.q label.opt:has(input:checked){border-color:var(--primary);background:var(--primary-soft)}
+fieldset.q label.opt input{margin-top:3px;accent-color:var(--primary)}
+fieldset.q .rec{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--primary-strong);border:1px solid var(--primary);padding:0 5px;margin-left:6px;white-space:nowrap}
+fieldset.q textarea{width:100%;margin-top:6px;font:12.5px/1.5 "Geist Mono",monospace;padding:7px 9px;border:1px solid var(--border-muted);background:var(--bg);color:var(--ink);min-height:34px;resize:vertical}
+fieldset.q.changed{box-shadow:inset 3px 0 0 var(--warning)}
+.sendbar{position:sticky;bottom:0;background:var(--bg);border:1px solid var(--border);padding:12px 14px;margin-top:18px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;z-index:5}
+.sendbar .st{font-size:12px;color:var(--muted)}
+.mono-s{font-size:12px;color:var(--muted)}
+.dtable{border:1px solid var(--border);margin-top:14px;overflow-x:auto}
+.dtable table{width:100%;border-collapse:collapse;font-size:12.5px}
+.dtable th,.dtable td{text-align:left;padding:8px 12px;border-bottom:1px dashed var(--border-muted);vertical-align:top}
+.dtable th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:500;background:var(--surface)}
+.dtable tr.grp td{font:600 13px Inter,sans-serif;color:var(--fg);background:var(--surface);border-bottom:1px solid var(--border-muted)}
+.dtable .did{font-weight:600;color:var(--primary-strong);white-space:nowrap}
+.desk .main{overflow-x:auto}
+@media (max-width:700px){.desk{grid-template-columns:minmax(0,1fr)!important}.desk .side{display:none}.desk table{font-size:10.5px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="person" viewBox="0 0 100 100"><circle cx="50" cy="36" r="18" fill="currentColor"/><path d="M14 98c3-22 18-34 36-34s33 12 36 34z" fill="currentColor"/></symbol>
+  <symbol id="arrow" viewBox="0 0 10 10"><path d="M0 0L10 5L0 10z" fill="currentColor"/></symbol>
+</svg>
+<div class="wrap">
+
+<div class="topbar">
+  <div>
+    <div class="eyebrow">NeuralMed · Telemedicina v1 · design · 2 noiembrie 2026</div>
+    <h1>Teleconsultația, de la pornirea în cabinet până după apel</h1>
+    <p class="lede">Parcursul fiecărui om implicat, machetele ecranelor și deciziile luate pe 2 noiembrie (secțiunea 9). Pe machete și pe desene puteți lăsa în continuare adnotări direct.</p>
+  </div>
+  <button class="btn" type="button" id="themeBtn">Temă: auto</button>
+</div>
+<nav class="nav">
+  <a href="#rezumat">1 · Pe scurt</a><a href="#parcurs">2 · Parcursul</a><a href="#activare">3 · Activarea</a><a href="#pacient">4 · Pacientul</a><a href="#plata">4b · Plata</a><a href="#medic">5 · Medicul</a><a href="#receptie">6 · Recepția</a><a href="#stari">7 · Stările</a><a href="#demo">8 · Demo</a><a href="#intrebari">9 · Deciziile</a>
+</nav>
+
+<!-- ====================== 1 ====================== -->
+<section id="rezumat">
+  <div class="eyebrow">1 · Pe scurt</div>
+  <h2>Ce construim și ce e deja decis</h2>
+  <div class="grid g3" style="margin-top:12px">
+    <div class="card">
+      <h4>Ce construim</h4>
+      <p>Cabinetele care vor pot oferi <b>Teleconsultații</b>: video, la o oră programată, din Portalul pacientului. Medicul are Fișa deschisă lângă video, iar scribe-ul poate asculta apelul, doar cu acordul pacientului. După apel, Fișa primește automat jurnalul, iar documentele ajung în portal.</p>
+    </div>
+    <div class="card">
+      <h4>Deja decis</h4>
+      <ul>
+        <li>Video întâi, plata după <span class="k pri">2 nov.</span></li>
+        <li>Whereby Browser SDK, cu scribe-ul în apel din v1 <span class="k pri">2 nov.</span></li>
+        <li>Prețul îl stabilește cabinetul; platforma nu-l influențează <span class="k">Q36</span></li>
+        <li>Doar cele 49 de specialități din HG 1133 <span class="k">Q47</span></li>
+        <li>Informațiile obligatorii și consimțământul expres înainte de programare <span class="k">Q37</span></li>
+        <li>Fără înregistrare video, fără stele sau recenzii <span class="k">Q38 · Q43</span></li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>Ce există deja în aplicație (refolosim)</h4>
+      <ul>
+        <li>Conturi de pacient, persoane în grijă, programare online cu ore libere <span class="k ok">portal</span></li>
+        <li>Tipuri de vizită cu preț și durată <span class="k ok">Prețuri</span></li>
+        <li>Fișa din portal, Nota de la medic, push și emailuri <span class="k ok">portal</span></li>
+        <li>Scribe-ul, clopoțelul de notificări <span class="k ok">cabinet</span></li>
+        <li>Nu există: video, lista HG 1133, Stripe Connect <span class="k warn">de făcut</span></li>
+      </ul>
+    </div>
+  </div>
+  <div class="phase">
+    <div class="a"><div class="tag">Faza A · acum</div><b>Apelul, fără bani.</b> Activare, programare video, sala de așteptare, apel, scribe, după apel, demo. Ascunsă după un comutator.</div>
+    <div class="b"><div class="tag">Faza B · după Connect și aviz</div><b>Banii.</b> Stripe pentru cabinet, plata la programare, Taxa de serviciu, anulări și rambursări, facturi. Abia apoi pornim la cabinetele reale.</div>
+    <div class="c"><div class="tag">Faza C · în afara v1</div><b>Marketplace.</b> Pacienți noi care caută un cabinet. După aviz și normele de la art. 30¹².</div>
+  </div>
+</section>
+
+<!-- ====================== 2 ====================== -->
+<section id="parcurs">
+  <div class="eyebrow">2 · Parcursul</div>
+  <h2>Cine face ce, de la pornire până după apel</h2>
+  <p class="lede">Fiecare rând e un om implicat, fiecare coloană e o etapă. Linia albastră urmărește pacientul, cea neagră medicul. Codurile „Q-…” trimit la deciziile din secțiunea 9.</p>
+  <figure class="figbox">
+  <svg class="fig" viewBox="0 0 1240 590" role="img" aria-labelledby="jt">
+    <title id="jt">Parcursul pe actori și etape</title>
+    <style>
+      .hd{font:600 12px Inter,sans-serif;fill:var(--fg)}
+      .ln{font:500 11.5px Inter,sans-serif;fill:var(--fg)}
+      .tx{font:10.5px "Geist Mono",monospace;fill:var(--ink)}
+      .tq{font:600 10px "Geist Mono",monospace;fill:var(--primary-strong)}
+      .cell{fill:var(--surface);stroke:var(--border-muted)}
+      .cellp{fill:var(--primary-soft);stroke:var(--primary)}
+      .cellm{fill:var(--bg);stroke:var(--border)}
+      .grid line{stroke:var(--border-muted)}
+    </style>
+    <g class="grid">
+      <line x1="150" y1="40" x2="1240" y2="40"/>
+      <line x1="0" y1="140" x2="1240" y2="140"/><line x1="0" y1="250" x2="1240" y2="250"/><line x1="0" y1="350" x2="1240" y2="350"/><line x1="0" y1="450" x2="1240" y2="450"/><line x1="0" y1="560" x2="1240" y2="560"/>
+    </g>
+    <g id="stages">
+      <text class="hd" x="158" y="28">1 · Activare</text><text class="hd" x="314" y="28">2 · Descoperire</text><text class="hd" x="470" y="28">3 · Programare</text><text class="hd" x="626" y="28">4 · Pregătire</text><text class="hd" x="782" y="28">5 · Sala de așteptare</text><text class="hd" x="938" y="28">6 · Apel</text><text class="hd" x="1094" y="28">7 · După apel</text>
+    </g>
+    <g id="lanes">
+      <text class="ln" x="8" y="92">Pacient /</text><text class="ln" x="8" y="108">Aparținător</text>
+      <text class="ln" x="8" y="200">Medic</text>
+      <text class="ln" x="8" y="304">Recepție</text>
+      <text class="ln" x="8" y="398">Admin</text><text class="ln" x="8" y="414">cabinet</text>
+      <text class="ln" x="8" y="508">Platformă</text>
+    </g>
+    <!-- patient lane -->
+    <g id="lane-pacient">
+      <rect class="cellp" x="306" y="58" width="146" height="66"><title>Pacientul vede opțiunea Video</title></rect><text class="tx" x="314" y="80">Vede „Video” în</text><text class="tx" x="314" y="95">Programare nouă</text><text class="tq" x="314" y="114">Q-B1</text>
+      <rect class="cellp" x="462" y="58" width="146" height="66"><title>Pacientul programează</title></rect><text class="tx" x="470" y="80">Tip, medic, oră;</text><text class="tx" x="470" y="95">acceptă info HG</text><text class="tq" x="470" y="114">Q-B2 · Q-B3</text>
+      <rect class="cellp" x="618" y="58" width="146" height="66"><title>Pacientul se pregătește</title></rect><text class="tx" x="626" y="80">Memento T-10,</text><text class="tx" x="626" y="95">verifică camera</text><text class="tq" x="626" y="114">Q-B4 · Q-B5</text>
+      <rect class="cellp" x="774" y="58" width="146" height="66"><title>Pacientul așteaptă</title></rect><text class="tx" x="782" y="80">Așteaptă, poate</text><text class="tx" x="782" y="95">scrie în chat</text><text class="tq" x="782" y="114">Q-B6</text>
+      <rect class="cellp" x="930" y="58" width="146" height="66"><title>Pacientul e în apel</title></rect><text class="tx" x="938" y="80">Vorbește, trimite</text><text class="tx" x="938" y="95">poze sau PDF</text><text class="tq" x="938" y="114">Q-B11</text>
+      <rect class="cellp" x="1086" y="58" width="146" height="66"><title>Pacientul după apel</title></rect><text class="tx" x="1094" y="80">Documente în Fișă;</text><text class="tx" x="1094" y="95">„Nu s-a ținut”</text><text class="tq" x="1094" y="114">Q-B9</text>
+      <path d="M452 91H462M608 91H618M764 91H774M920 91H930M1076 91H1086" stroke="var(--primary)" stroke-width="2"/>
+    </g>
+    <!-- doctor lane -->
+    <g id="lane-medic">
+      <rect class="cellm" x="150" y="160" width="146" height="70"><title>Apelul de test al medicului</title></rect><text class="tx" x="158" y="183">Apel de test</text><text class="tx" x="158" y="198">cu pacient simulat</text><text class="tq" x="158" y="218">Q-A7</text>
+      <rect class="cellm" x="462" y="160" width="146" height="70"><title>Medicul vede programarea</title></rect><text class="tx" x="470" y="183">Programarea apare</text><text class="tx" x="470" y="198">în Azi, cu „Video”</text>
+      <rect class="cellm" x="618" y="160" width="146" height="70"><title>Medicul e anunțat</title></rect><text class="tx" x="626" y="183">„Vă așteaptă”:</text><text class="tx" x="626" y="198">Azi, clopoțel, sunet</text><text class="tq" x="626" y="218">Q-C2</text>
+      <rect class="cellm" x="774" y="160" width="146" height="70"><title>Medicul primește pacientul</title></rect><text class="tx" x="782" y="183">Primește pacientul,</text><text class="tx" x="782" y="198">verifică actul</text><text class="tq" x="782" y="218">Q-C3</text>
+      <rect class="cellm" x="930" y="160" width="146" height="70"><title>Medicul în apel</title></rect><text class="tx" x="938" y="183">Fișa + video,</text><text class="tx" x="938" y="198">scribe, chat</text><text class="tq" x="938" y="218">Q-C1 · Q-C4</text>
+      <rect class="cellm" x="1086" y="160" width="146" height="70"><title>Medicul după apel</title></rect><text class="tx" x="1094" y="183">Jurnal automat,</text><text class="tx" x="1094" y="198">documente, notă</text>
+      <path d="M608 195H618M764 195H774M920 195H930M1076 195H1086" stroke="var(--border)" stroke-width="2"/>
+    </g>
+    <!-- reception lane -->
+    <g id="lane-receptie">
+      <rect class="cell" x="462" y="268" width="146" height="64"><title>Recepția programează video</title></rect><text class="tx" x="470" y="290">Programează video</text><text class="tx" x="470" y="305">din calendar</text><text class="tq" x="470" y="323">Q-D1</text>
+      <rect class="cell" x="618" y="268" width="302" height="64"><title>Recepția vede starea</title></rect><text class="tx" x="626" y="290">Vede doar starea: în sala de așteptare / în apel,</text><text class="tx" x="626" y="305">fără conținut clinic</text><text class="tq" x="626" y="323">Q-D3</text>
+      <rect class="cell" x="1086" y="268" width="146" height="64"><title>Recepția mută</title></rect><text class="tx" x="1094" y="290">Mută sau face</text><text class="tx" x="1094" y="305">programarea la cab.</text>
+    </g>
+    <!-- admin lane -->
+    <g id="lane-admin">
+      <rect class="cell" x="150" y="366" width="146" height="68"><title>Adminul pornește telemedicina</title></rect><text class="tx" x="158" y="388">Pornește; medici,</text><text class="tx" x="158" y="403">tipuri, program</text><text class="tq" x="158" y="422">Q-A1 · Q-A2 · Q-A3</text>
+      <rect class="cell" x="306" y="366" width="146" height="68"><title>Textele obligatorii</title></rect><text class="tx" x="314" y="388">Textele HG 1133</text><text class="tx" x="314" y="403">din șablon</text><text class="tq" x="314" y="422">Q-A8</text>
+    </g>
+    <!-- platform lane -->
+    <g id="lane-platforma">
+      <rect class="cell" x="150" y="466" width="146" height="76"><title>Platforma permite specialitățile și vede cine a pornit</title></rect><text class="tx" x="158" y="488">Specialități HG;</text><text class="tx" x="158" y="503">vede cine a pornit</text><text class="tq" x="158" y="530">Q-A1</text>
+      <rect class="cell" x="930" y="466" width="146" height="76"><title>Platforma vede calitatea</title></rect><text class="tx" x="938" y="488">Durată, incidente,</text><text class="tx" x="938" y="503">fără conținut</text><text class="tq" x="938" y="530">Q-E1</text>
+      <rect class="cell" x="1086" y="466" width="146" height="76"><title>Platforma rezolvă semnalări</title></rect><text class="tx" x="1094" y="488">Rezolvă „Nu s-a</text><text class="tx" x="1094" y="503">ținut” (B: virament)</text><text class="tq" x="1094" y="530">Q-E2</text>
+    </g>
+  </svg>
+  <figcaption>Etapele 2–7 se repetă la fiecare teleconsultație. Etapa 1 se face o dată pe cabinet și o dată pe medic (apelul de test).</figcaption>
+  </figure>
+</section>
+
+<!-- ====================== 3 ====================== -->
+<section id="activare">
+  <div class="eyebrow">3 · Activarea în cabinet</div>
+  <h2>Cum ajunge un cabinet să ofere Teleconsultații</h2>
+  <p class="lede">Adminul cabinetului pornește singur telemedicina, fără aprobarea platformei, apoi o configurează pas cu pas. Fiecare medic face un apel de test. Pacienții văd opțiunea „Video” abia când primul medic e gata. Platforma doar vede ce cabinete au pornit-o.</p>
+  <figure class="figbox">
+  <svg class="fig" viewBox="0 0 1200 250" role="img" aria-labelledby="at">
+    <title id="at">Fluxul de activare</title>
+    <style>
+      .nd{fill:var(--bg);stroke:var(--border)} .ndp{fill:var(--primary-soft);stroke:var(--primary)} .ndg{fill:var(--surface);stroke:var(--border-muted);stroke-dasharray:4 3}
+      .t1{font:600 11.5px Inter,sans-serif;fill:var(--fg)} .t2{font:10.5px "Geist Mono",monospace;fill:var(--muted)} .tq2{font:600 10px "Geist Mono",monospace;fill:var(--primary-strong)}
+      .ar{stroke:var(--ink);stroke-width:1.5;fill:none}
+    </style>
+    <defs><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker></defs>
+    <g id="a1"><rect class="nd" x="10" y="40" width="170" height="78"/><title>Platforma</title><text class="t2" x="20" y="60">PLATFORMĂ</text><text class="t1" x="20" y="80">Specialitatea e</text><text class="t1" x="20" y="96">permisă (HG 1133)</text></g>
+    <g id="a2"><rect class="nd" x="210" y="40" width="170" height="78"/><title>Adminul cere</title><text class="t2" x="220" y="60">ADMIN CABINET</text><text class="t1" x="220" y="80">„Pornește</text><text class="t1" x="220" y="96">telemedicina”</text></g>
+    <g id="a3"><rect class="nd" x="410" y="40" width="170" height="78"/><title>Declarația adminului</title><text class="t2" x="420" y="60">ADMIN CABINET</text><text class="t1" x="420" y="80">Bifează: unitate</text><text class="t1" x="420" y="96">medicală autorizată</text><text class="tq2" x="420" y="112">Q-A1</text></g>
+    <g id="a4"><rect class="nd" x="610" y="40" width="190" height="78"/><title>Configurarea</title><text class="t2" x="620" y="60">ADMIN CABINET</text><text class="t1" x="620" y="80">Medici · tipuri video</text><text class="t1" x="620" y="96">· program · texte</text><text class="tq2" x="620" y="112">Q-A2…A6 · Q-A8</text></g>
+    <g id="a5"><rect class="nd" x="830" y="40" width="160" height="78"/><title>Apel de test</title><text class="t2" x="840" y="60">FIECARE MEDIC</text><text class="t1" x="840" y="80">Apel de test,</text><text class="t1" x="840" y="96">pacient simulat</text><text class="tq2" x="840" y="112">Q-A7</text></g>
+    <g id="a6"><rect class="ndp" x="1020" y="40" width="170" height="78"/><title>Live</title><text class="t2" x="1030" y="60">LIVE</text><text class="t1" x="1030" y="80">Pacienții văd</text><text class="t1" x="1030" y="96">„Video” în portal</text></g>
+    <path class="ar" d="M180 79H206" marker-end="url(#m)"/><path class="ar" d="M380 79H406" marker-end="url(#m)"/><path class="ar" d="M580 79H606" marker-end="url(#m)"/><path class="ar" d="M800 79H826" marker-end="url(#m)"/><path class="ar" d="M990 79H1016" marker-end="url(#m)"/>
+    <g id="aB"><rect class="ndg" x="610" y="160" width="380" height="62"/><title>Faza B</title><text class="t2" x="620" y="182">FAZA B · DUPĂ CONNECT ȘI AVIZ</text><text class="t1" x="620" y="202">Conectează Stripe → plata online la programare</text></g>
+    <path d="M800 160V122" stroke="var(--border-muted)" stroke-dasharray="4 3"/>
+  </svg>
+  <figcaption>Nu există aprobare din partea platformei (Q-A1). Adminul bifează doar, pe propria răspundere, că cabinetul e unitate medicală autorizată, pentru că legea permite teleconsultații numai unităților autorizate. Platforma vede cabinetele pornite în Platformă › Teleconsultații.</figcaption>
+  </figure>
+
+  <h3>Organizație › Telemedicină (macheta)</h3>
+  <div class="grid g2">
+    <div class="desk" id="mock-org">
+      <div class="side"><div class="brand">NeuralMed</div><span>Azi</span><span>Programări</span><span>Pacienți</span><span>Mesaje</span><span>Documente</span><span class="on">Organizație</span><span>Suport</span></div>
+      <div class="main">
+        <div class="pt">Organizație</div>
+        <div class="tabs"><span>Date organizație</span><span>Membri</span><span>Prețuri</span><span>Recepție</span><span>CNAS</span><span class="on">Telemedicină</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <div><div class="lab">Pregătire</div><b style="color:var(--fg)">4 din 6 pași</b></div>
+          <span class="k ok">Pornită de admin · 28 oct.</span>
+        </div>
+        <div class="progress"><i style="width:66%"></i></div>
+        <div class="checklist">
+          <div class="it done"><span class="n">✓</span><div><b>Specialități eligibile</b><div class="mono-s">Cardiologie, Medicină internă (din HG 1133)</div></div><span class="dbtn">Vezi</span></div>
+          <div class="it done"><span class="n">✓</span><div><b>Medici</b><div class="mono-s">2 din 3 · Dr. Pop nu poate (Chirurgie generală nu e în HG 1133)</div></div><span class="dbtn">Modifică</span></div>
+          <div class="it done"><span class="n">✓</span><div><b>Tipuri video și prețuri</b><div class="mono-s">„Consultație video cardiologie”, 20 min, 250 lei</div></div><span class="dbtn">Modifică</span></div>
+          <div class="it done"><span class="n">✓</span><div><b>Programul video</b><div class="mono-s">Intervale marcate Video sau Ambele în Disponibilitate</div></div><span class="dbtn">Modifică</span></div>
+          <div class="it cur"><span class="n">5</span><div><b>Textele pentru pacient (HG 1133)</b><div class="mono-s">Șablon completat; verificați contactul și suportul tehnic</div></div><span class="dbtn pri">Verifică</span></div>
+          <div class="it"><span class="n">6</span><div><b>Apel de test</b><div class="mono-s">Fiecare medic, o dată · 0 din 2</div></div><span class="dbtn">Pornește</span></div>
+          <div class="it off"><span class="n">B</span><div><b>Plata online (Stripe)</b><div class="mono-s">Vine în Faza B</div></div><span class="dbtn dis">Curând</span></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--border-muted);padding-top:10px">
+          <span class="mono-s">Pacienții văd „Video” după primul apel de test reușit.</span>
+          <span><span class="tog"></span> <span class="mono-s">Vizibil în portal</span></span>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="card"><h4>De ce o listă de pași, nu un asistent</h4><p>Adminul o poate lăsa la jumătate și reveni. Fiecare pas arată ce lipsește, iar butonul duce direct unde se rezolvă: Membri, Prețuri, Disponibilitate. Nu dublăm setări care există deja, doar adunăm într-un loc tot ce trebuie pentru telemedicină. <span class="qref">Q-A2</span></p></div>
+      <div class="card" style="margin-top:12px"><h4>Medicii care nu pot</h4><p>Apar gri, cu motivul („Chirurgie generală nu e în lista HG 1133”), ca adminul să nu creadă că e o eroare. <span class="qref">Q-A6</span></p></div>
+      <div class="card" style="margin-top:12px"><h4>Tipul video</h4><p>Un tip de vizită separat, creat din Prețuri cu bifa „Video”, cu prețul și durata lui. O consultație video durează de obicei mai puțin și poate costa altfel. <span class="qref">Q-A4</span></p></div>
+      <div class="card" style="margin-top:12px"><h4>Cabinetul fără telemedicină</h4><p>Vede tabul Telemedicină cu o descriere scurtă și butonul „Pornește telemedicina”. Nimic altceva nu se schimbă în aplicație. <span class="qref">Q-G3</span></p></div>
+    </div>
+  </div>
+
+  <h3>Platformă › Teleconsultații (macheta)</h3>
+  <div class="desk" id="mock-platform">
+    <div class="side"><div class="brand">Platformă</div><span>Azi</span><span>Clienți</span><span>Suport</span><span class="on">Teleconsultații</span><span>Facturare</span><span>Rapoarte</span></div>
+    <div class="main">
+      <div class="pt">Teleconsultații</div>
+      <div class="tabs"><span class="on">Cabinete · 2</span><span>Specialități</span><span>Semnalări · 1</span><span>Calitate</span><span style="color:var(--faint)">Plăți (Faza B)</span></div>
+      <table>
+        <tr><th>Cabinet</th><th>Specialități</th><th>Medici gata</th><th>Pornită</th><th></th></tr>
+        <tr><td>CardioVita SRL</td><td>Cardiologie, Medicină internă</td><td>2 din 3</td><td>28 oct.</td><td><span class="dbtn">Vezi</span></td></tr>
+        <tr><td>Dermaclinic</td><td>Dermatovenerologie</td><td><span class="k warn">0 din 1 · apel de test</span></td><td>2 nov.</td><td><span class="dbtn">Vezi</span></td></tr>
+      </table>
+      <div class="box"><div class="lab">Specialități (extras)</div>
+        <table>
+          <tr><th>Specialitate (HG 1133)</th><th>Permisă</th><th>Prima consultație la cabinet obligatorie</th></tr>
+          <tr><td>Cardiologie</td><td><span class="tog on"></span></td><td><span class="tog"></span></td></tr>
+          <tr><td>Dermatovenerologie</td><td><span class="tog on"></span></td><td><span class="tog on"></span></td></tr>
+          <tr><td>Psihiatrie</td><td><span class="tog on"></span></td><td><span class="tog"></span></td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+  <p class="mono-s">Al doilea comutator pregătește normele viitoare de la art. 30¹². Când e pornit, pacientul fără o consultație anterioară la acel cabinet nu poate alege „Video”.</p>
+</section>
+
+<!-- ====================== 4 ====================== -->
+<section id="pacient">
+  <div class="eyebrow">4 · Pacientul</div>
+  <h2>Parcursul pacientului, pe telefon</h2>
+  <p class="lede">Machetele urmează portalul aprobat („The Family Folder”): pe telefon e rotunjit, ca o aplicație nativă, cu culoarea persoanei pe dosar. Pe desktop, aceleași ecrane au colțuri drepte, ca aplicația cabinetului. Exemplul: Ana programează o teleconsultație pentru ea, la Dr. Ionescu (cardiologie).</p>
+
+  <div class="phones">
+    <!-- P1 -->
+    <div class="step" id="p1">
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span>●●● ▮</span></div>
+        <div class="body">
+          <div class="lt">Familia mea</div>
+          <div class="folder"><div class="tab"><span>Ana</span><span>›</span></div><div class="in"><div class="dt">14<small>nov</small></div><div><b>Control cardiologie</b><div class="sub">La cabinet · 10:30</div></div></div></div>
+          <div class="folder"><div class="tab" style="background:var(--fam-rose)"><span>Matei (în grijă)</span><span>›</span></div><div class="in"><div class="sub">Nicio programare</div></div></div>
+          <div class="grp"><div class="row"><span><b>Programare nouă</b><div class="sub">La cabinet sau video</div></span><span class="chev">›</span></div><div class="row"><span><b>Teleconsultație</b><div class="sub">Consultație prin video, de acasă</div></span><span class="chev">›</span></div></div>
+          <div style="flex:1"></div>
+        </div>
+        <div class="tabbar"><span class="on">Acasă</span><span>Programări</span><span>Mesaje</span><span>Profil</span></div>
+      </div>
+      <div class="cap"><b>1 · Acasă.</b> Teleconsultația are un rând propriu, pe lângă „Programare nouă”. Apare doar dacă măcar un cabinet al familiei o oferă. <span class="qref">Q-B1 · Q-G1</span></div>
+    </div>
+    <!-- P2 -->
+    <div class="step" id="p2">
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span>●●● ▮</span></div>
+        <div class="body">
+          <div class="back">‹ Acasă</div>
+          <div class="lt">Programare nouă</div>
+          <div class="sub">Pentru cine</div>
+          <div class="grp"><div class="row"><span><b>Ana</b></span><span style="color:var(--primary)">✓</span></div><div class="row"><span>Matei</span></div></div>
+          <div class="sub">Cum</div>
+          <div class="seg"><span>La cabinet</span><span class="on">Video</span></div>
+          <div class="sub">Cabinet și tip</div>
+          <div class="grp"><div class="row"><span><b>CardioVita</b><div class="sub">Consultație video cardiologie · 20 min</div></span><span class="m">250 lei</span></div><div class="row"><span>Consultație video medicină internă<div class="sub">15 min</div></span><span class="m">180 lei</span></div></div>
+          <div style="flex:1"></div>
+          <div class="pbtn">Continuă</div>
+        </div>
+      </div>
+      <div class="cap"><b>2 · Alegerea „Video”.</b> Același flux ca la cabinet, cu un comutator în plus. Apar doar tipurile video, cu prețul stabilit de cabinet. <span class="qref">Q-A4</span></div>
+    </div>
+    <!-- P3 -->
+    <div class="step" id="p3">
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span>●●● ▮</span></div>
+        <div class="body">
+          <div class="back">‹ Înapoi</div>
+          <div class="lt">Medicul și ora</div>
+          <div class="grp"><div class="row"><span><b>Dr. Elena Ionescu</b><div class="sub">Medic primar cardiologie</div></span><span style="color:var(--primary)">✓</span></div><div class="row"><span>Dr. Radu Marin<div class="sub">Medic specialist medicină internă</div></span></div></div>
+          <div class="sub">Joi, 6 noiembrie</div>
+          <div class="slots"><span>09:00</span><span>09:20</span><span class="on">09:40</span><span>17:00</span><span>17:20</span><span>17:40</span></div>
+          <div class="sub">Vineri, 7 noiembrie</div>
+          <div class="slots"><span>12:00</span><span>12:20</span><span>18:00</span></div>
+          <div style="flex:1"></div>
+          <div class="pbtn">Continuă</div>
+        </div>
+      </div>
+      <div class="cap"><b>3 · Medicul și ora.</b> Se văd doar intervalele marcate Video sau Ambele în programul medicului. <span class="qref">Q-A3</span></div>
+    </div>
+    <!-- P4 -->
+    <div class="step" id="p4">
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span>●●● ▮</span></div>
+        <div class="body">
+          <div class="back">‹ Înapoi</div>
+          <div class="lt">Înainte să confirmați</div>
+          <div class="grp info" style="padding:10px 12px">
+            <p><b>Medicul:</b> Dr. Elena Ionescu, medic primar cardiologie, CMR 12345</p>
+            <p><b>Tariful:</b> 250 lei, plătiți la cabinet <span class="chip warn">Faza A</span></p>
+            <p><b>Limitele:</b> o teleconsultație nu înlocuiește examinarea fizică. Medicul vă poate cere să veniți la cabinet.</p>
+            <p><b>Suport tehnic</b> · <b>Datele dumneavoastră</b> · <b>Cum decurge</b> <span style="color:var(--primary)">Citiți tot ›</span></p>
+          </div>
+          <div class="chk"><i class="on"></i><span>Am citit informațiile și sunt de acord cu teleconsultația. <b>(obligatoriu)</b></span></div>
+          <div class="chk"><i></i><span>Sunt de acord ca asistentul AI al medicului să asculte apelul pentru notițe. Sunetul nu se păstrează. <b>(opțional)</b></span></div>
+          <div style="flex:1"></div>
+          <div class="pbtn">Confirm programarea</div>
+        </div>
+      </div>
+      <div class="cap"><b>4 · Informațiile și consimțământul.</b> Sunt cerute de HG 1133, se păstrează cu data și ora și se arată la fiecare programare. Acordul pentru scribe e separat și nebifat. <span class="qref">Q-B2 · Q-B3 · Q-F2</span></div>
+    </div>
+    <!-- P5 -->
+    <div class="step" id="p5">
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span>●●● ▮</span></div>
+        <div class="body">
+          <div class="lt">Programarea e făcută</div>
+          <div class="folder"><div class="tab"><span>Ana</span><span>Teleconsultație</span></div><div class="in"><div class="dt">6<small>nov</small></div><div><b>Joi, 09:40 – 10:00</b><div class="sub">Dr. Elena Ionescu · CardioVita</div></div></div></div>
+          <div class="grp"><div class="row"><span>Vă trimitem un memento cu 10 minute înainte, pe email și pe telefon.</span></div><div class="row"><span>Puteți intra din portal cu 10 minute înainte.</span></div><div class="row"><span><b>Testați camera acum</b></span><span class="chev">›</span></div></div>
+          <div class="grp"><div class="row"><span><b>Scrieți medicului</b><div class="sub">Simptome, poze cu analize · până la apel</div></span><span class="chev">›</span></div></div>
+          <div style="flex:1"></div>
+          <div class="pbtn ghost">Gata</div>
+        </div>
+      </div>
+      <div class="cap"><b>5 · Confirmarea.</b> Emailul de confirmare are informațiile obligatorii. Chat-ul cu medicul se deschide de acum, conform deciziei din plan. <span class="qref">Q-B11</span></div>
+    </div>
+    <!-- P6 -->
+    <div class="step" id="p6">
+      <div class="phone">
+        <div class="sb"><span>9:31</span><span>●●● ▮</span></div>
+        <div class="body">
+          <div class="grp" style="padding:10px 12px;border:1px solid var(--border-muted)"><div class="sub">NEURALMED · acum</div><b>Teleconsultația începe în 10 minute</b><div class="sub">Dr. Ionescu · intrați din portal</div></div>
+          <div class="lt">Familia mea</div>
+          <div class="folder"><div class="tab"><span>Ana</span><span>›</span></div><div class="in" style="flex-direction:column;align-items:stretch"><div style="display:flex;gap:10px;align-items:center"><div class="dt">6<small>nov</small></div><div><b>Teleconsultație · 09:40</b><div class="sub">Începe în 9 min</div></div></div><div class="pbtn" style="margin-top:8px">Intră în teleconsultație</div></div></div>
+          <div style="flex:1"></div>
+        </div>
+        <div class="tabbar"><span class="on">Acasă</span><span>Programări</span><span>Mesaje</span><span>Profil</span></div>
+      </div>
+      <div class="cap"><b>6 · Mementoul și intrarea.</b> Push și email cu 10 minute înainte. Pe dosarul persoanei apare butonul mare „Intră”. <span class="qref">Q-B4</span></div>
+    </div>
+    <!-- P7 -->
+    <div class="step" id="p7">
+      <div class="phone">
+        <div class="sb"><span>9:32</span><span>●●● ▮</span></div>
+        <div class="body">
+          <div class="back">‹ Acasă</div>
+          <div class="lt">Verificăm camera</div>
+          <div class="vid" style="aspect-ratio:1/1"><svg viewBox="0 0 100 100"><use href="#person"/></svg><div class="lbl">Dumneavoastră</div></div>
+          <div class="grp"><div class="row"><span>Camera</span><span class="chip ok">merge</span></div><div class="row"><span>Microfonul</span><span class="meter"><i style="height:5px"></i><i style="height:9px"></i><i style="height:13px"></i><i style="height:7px"></i></span></div><div class="row"><span>Internetul</span><span class="chip ok">bun</span></div></div>
+          <div class="pbtn">Intră în sala de așteptare</div>
+        </div>
+      </div>
+      <div class="cap"><b>7 · Verificarea camerei.</b> Tot apelul stă pe o singură pagină, din cauza iPhone-ului, care cere permisiunea la fiecare pornire. Dacă ceva nu merge, arătăm pașii pentru iPhone și Android. <span class="qref">Q-B5</span></div>
+    </div>
+    <!-- P8 -->
+    <div class="step" id="p8">
+      <div class="phone">
+        <div class="sb"><span>9:39</span><span>●●● ▮</span></div>
+        <div class="body">
+          <div class="lt">Sala de așteptare</div>
+          <div class="grp" style="padding:12px;text-align:center"><span class="pulse"></span><div style="margin-top:6px"><b>Dr. Ionescu a fost anunțată</b></div><div class="sub">Vă primește în curând. Nu închideți pagina.</div></div>
+          <div class="grp" style="padding:10px 12px;background:var(--primary-soft)"><div class="sub">DR. IONESCU · 09:41</div>Întârzii 5 minute, vă rog să așteptați.</div>
+          <div class="vid" style="aspect-ratio:16/10"><svg viewBox="0 0 100 100"><use href="#person"/></svg><div class="lbl">Previzualizare</div></div>
+          <div class="grp"><div class="row"><span><b>Chat</b> · scrieți medicului</span><span class="chev">›</span></div></div>
+          <div style="flex:1"></div>
+          <div class="pbtn ghost">Ies din sală</div>
+        </div>
+      </div>
+      <div class="cap"><b>8 · Sala de așteptare.</b> Pacientul vede starea și mesajele rapide ale medicului și poate scrie în chat. <span class="qref">Q-B6 · Q-C5</span></div>
+    </div>
+    <!-- P9 -->
+    <div class="step" id="p9">
+      <div class="phone dark">
+        <div class="sb"><span>9:46</span><span>12:04 ●</span></div>
+        <div class="body" style="padding:4px 8px 6px">
+          <div class="vid" style="flex:1;border-radius:18px"><svg viewBox="0 0 100 100"><use href="#person"/></svg><div class="lbl">Dr. Elena Ionescu</div><div class="self"></div></div>
+          <div class="ctrl"><span>🎙</span><span>📷</span><span>💬</span><span>📎</span><span class="end">✕</span></div>
+          <div style="text-align:center;font-size:9.5px;color:#9E9E9E">Asistentul AI ascultă · sunetul nu se păstrează</div>
+        </div>
+      </div>
+      <div class="cap"><b>9 · Apelul.</b> Medicul pe tot ecranul, pacientul în colț. Chat-ul și fișierele se deschid ca o foaie de jos, fără să părăsiți pagina. Banda „Asistentul AI ascultă” apare doar cu acord. <span class="qref">Q-B8 · Q-B11</span></div>
+    </div>
+    <!-- P10 -->
+    <div class="step" id="p10">
+      <div class="phone">
+        <div class="sb"><span>10:02</span><span>●●● ▮</span></div>
+        <div class="body">
+          <div class="lt">Teleconsultația s-a încheiat</div>
+          <div class="sub">Joi, 6 nov. · 09:46 – 10:01 · Dr. Ionescu</div>
+          <div class="grp"><div class="row"><span><b>Rețetă</b><div class="sub">Disponibilă în Fișă</div></span><span class="chev">›</span></div><div class="row"><span><b>Nota de la medic</b><div class="sub">Recomandări</div></span><span class="chev">›</span></div><div class="row"><span><b>Programați controlul</b><div class="sub">Recomandat peste 3 luni</div></span><span class="chev">›</span></div></div>
+          <div class="grp"><div class="row"><span>Teleconsultația nu a avut loc?</span><span style="color:var(--primary)">Semnalez</span></div></div>
+          <div class="sub">Puteți semnala în 24 de ore.</div>
+          <div style="flex:1"></div>
+          <div class="pbtn ghost">Acasă</div>
+        </div>
+      </div>
+      <div class="cap"><b>10 · După apel.</b> Documentele pe care le emite medicul ajung în Fișa din portal pe calea de azi (email „Aveți un document nou” plus push). Semnalarea „Nu s-a ținut” e deschisă 24 de ore. <span class="qref">Q-B9 · Q-E2</span></div>
+    </div>
+  </div>
+  <div class="note"><b>Pacientul programat la telefon sau de recepție</b> are deja cont (se creează automat). Emailul de confirmare îl trimite în portal, unde acceptă informațiile și consimțământul înainte de apel. Până nu acceptă, butonul „Intră” nu apare. <span class="qref">Q-B7 · Q-D1</span></div>
+</section>
+
+<!-- ====================== 4b ====================== -->
+<section id="plata">
+  <div class="eyebrow">4b · Plata (Faza B)</div>
+  <h2>Cum plătește pacientul</h2>
+  <p class="lede">Decis pe 24 oct. (Q35, Q44–Q46): pacientul plătește cu cardul <b>la programare</b>. Banii intră <b>direct în contul Stripe al cabinetului</b>, nu trec prin NeuralMed. Platforma își ia doar Taxa de serviciu. Viramentul către cabinet pleacă la 24 de ore după apel, dacă pacientul nu a semnalat „Nu s-a ținut”. Factura o emite cabinetul (SmartBill sau Oblio, cu e-Factura). Până la Faza B, ecranele de mai jos nu apar.</p>
+  <figure class="figbox">
+  <svg class="fig" viewBox="0 0 1200 210" role="img" aria-labelledby="pt">
+    <title id="pt">Drumul banilor</title>
+    <style>.pn{fill:var(--bg);stroke:var(--border)} .pp{fill:var(--primary-soft);stroke:var(--primary)} .pg{fill:var(--surface);stroke:var(--border-muted)} .p1{font:600 12px Inter,sans-serif;fill:var(--fg)} .p2{font:10.5px "Geist Mono",monospace;fill:var(--muted)} .pa{stroke:var(--ink);stroke-width:1.5;fill:none}</style>
+    <defs><marker id="m4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker></defs>
+    <g id="pm-pac"><rect class="pn" x="10" y="60" width="190" height="80"/><title>Pacientul</title><text class="p2" x="22" y="82">PACIENT</text><text class="p1" x="22" y="102">Plătește 259 lei</text><text class="p2" x="22" y="122">250 tarif + 9 taxă</text></g>
+    <g id="pm-cab"><rect class="pp" x="300" y="60" width="230" height="80"/><title>Contul Stripe al cabinetului</title><text class="p2" x="312" y="82">CONTUL STRIPE AL CABINETULUI</text><text class="p1" x="312" y="102">Încasează 259 lei</text><text class="p2" x="312" y="122">pe extras: numele cabinetului</text></g>
+    <g id="pm-nm"><rect class="pg" x="630" y="12" width="230" height="64"/><title>Taxa platformei</title><text class="p2" x="642" y="34">NEURALMED</text><text class="p1" x="642" y="54">Taxa de serviciu: 9 lei</text></g>
+    <g id="pm-hold"><rect class="pn" x="630" y="100" width="230" height="80"/><title>Ținut până după apel</title><text class="p2" x="642" y="122">ȚINUT ÎN STRIPE</text><text class="p1" x="642" y="142">250 lei (minus comisionul Stripe)</text><text class="p2" x="642" y="162">până la apel + 24 h</text></g>
+    <g id="pm-iban"><rect class="pn" x="960" y="100" width="230" height="80"/><title>Virament</title><text class="p2" x="972" y="122">VIRAMENT</text><text class="p1" x="972" y="142">În IBAN-ul cabinetului</text><text class="p2" x="972" y="162">dacă nu e „Nu s-a ținut”</text></g>
+    <path class="pa" d="M200 100H296" marker-end="url(#m4)"/><path class="pa" d="M530 90C580 70 600 50 626 46" marker-end="url(#m4)"/><path class="pa" d="M530 110C580 125 600 138 626 140" marker-end="url(#m4)"/><path class="pa" d="M860 140H956" marker-end="url(#m4)"/>
+  </svg>
+  <figcaption>Exemplul de 250 + 9 lei vine din plan. Taxa de serviciu e configurabilă în Platformă, iar comisionul procentual din tarif rămâne oprit până la avizul juridic.</figcaption>
+  </figure>
+
+  <div class="phones">
+    <div class="step" id="pay1">
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span>●●● ▮</span></div>
+        <div class="body">
+          <div class="back">‹ Înapoi</div>
+          <div class="lt">Plata</div>
+          <div class="grp"><div class="row"><span>Teleconsultație cardiologie<div class="sub">Dr. Ionescu · joi 6 nov., 09:40</div></span><span>250 lei</span></div><div class="row"><span>Taxa de serviciu NeuralMed</span><span>9 lei</span></div><div class="row"><span><b>Total</b></span><span><b>259 lei</b></span></div></div>
+          <div class="pbtn" style="background:#000;color:#fff;text-transform:none;font-family:Inter,sans-serif;font-size:13px"> Pay</div>
+          <div class="grp" style="padding:10px 12px"><div class="sub">Sau cu cardul</div><div style="border:1px solid var(--border-muted);border-radius:8px;padding:7px 9px;margin-top:6px;color:var(--muted)">1234 1234 1234 1234</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px"><div style="border:1px solid var(--border-muted);border-radius:8px;padding:7px 9px;color:var(--muted)">LL / AA</div><div style="border:1px solid var(--border-muted);border-radius:8px;padding:7px 9px;color:var(--muted)">CVC</div></div></div>
+          <div class="sub">Anulare gratuită până miercuri, 09:40. Ora e păstrată 15 minute.</div>
+          <div style="flex:1"></div>
+          <div class="pbtn">Plătesc 259 lei</div>
+        </div>
+      </div>
+      <div class="cap"><b>A · Plata, după consimțământ.</b> Tariful cabinetului și Taxa de serviciu apar pe rânduri separate. Apple Pay sau Google Pay, plus cardul, direct în portal, fără să plecați pe alt site. Ora rămâne rezervată 15 minute. <span class="qref">Q-P1 · Q-P2</span></div>
+    </div>
+    <div class="step" id="pay2">
+      <div class="phone">
+        <div class="sb"><span>9:42</span><span>●●● ▮</span></div>
+        <div class="body">
+          <div class="lt">Plătit, programarea e făcută</div>
+          <div class="folder"><div class="tab"><span>Ana</span><span>Teleconsultație</span></div><div class="in"><div class="dt">6<small>nov</small></div><div><b>Joi, 09:40 – 10:00</b><div class="sub">Dr. Elena Ionescu · CardioVita</div></div></div></div>
+          <div class="grp"><div class="row"><span>Plătit 259 lei<div class="sub">Visa •••• 4242 · pe extras: CARDIOVITA SRL</div></span></div><div class="row"><span><b>Factura cabinetului</b><div class="sub">250 lei · trimisă pe email</div></span><span class="chev">›</span></div><div class="row"><span><b>Factura NeuralMed</b><div class="sub">Taxa de serviciu · 9 lei</div></span><span class="chev">›</span></div></div>
+          <div style="flex:1"></div>
+          <div class="pbtn ghost">Gata</div>
+        </div>
+      </div>
+      <div class="cap"><b>B · Confirmarea.</b> Ambele facturi vin pe email și stau în portal, la Profil › Plăți. <span class="qref">Q-P5</span></div>
+    </div>
+    <div class="step" id="pay3">
+      <div class="phone">
+        <div class="sb"><span>18:10</span><span>●●● ▮</span></div>
+        <div class="body">
+          <div class="back">‹ Programarea</div>
+          <div class="lt">Anulați teleconsultația?</div>
+          <div class="grp"><div class="row"><span>Mai sunt <b>39 de ore</b> până la apel</span></div><div class="row"><span>Primiți înapoi</span><span><b>259 lei</b></span></div><div class="row"><span class="sub">Banii ajung pe card în 5–10 zile lucrătoare.</span></div></div>
+          <div class="grp" style="padding:10px 12px"><div class="sub">Regula cabinetului</div>Cu mai mult de 24 h înainte: banii înapoi integral. Mai târziu sau dacă nu intrați: banii nu se mai întorc.</div>
+          <div style="flex:1"></div>
+          <div class="pbtn" style="background:#DC2626">Anulez și primesc banii</div>
+          <div class="pbtn ghost">Mut la altă oră</div>
+        </div>
+      </div>
+      <div class="cap"><b>C · Anularea.</b> Pacientul vede înainte de confirmare cât primește înapoi. Dacă medicul nu intră sau apelul nu se face din motive tehnice, banii se întorc automat, integral, inclusiv taxa. <span class="qref">Q35</span></div>
+    </div>
+    <div class="step" id="pay4">
+      <div class="phone">
+        <div class="sb"><span>11:05</span><span>●●● ▮</span></div>
+        <div class="body">
+          <div class="lt">Teleconsultație de plătit</div>
+          <div class="grp" style="padding:10px 12px">Recepția CardioVita v-a programat la <b>Dr. Ionescu, vineri 7 nov., 12:00</b>.</div>
+          <div class="grp"><div class="row"><span>Teleconsultație cardiologie</span><span>250 lei</span></div><div class="row"><span>Taxa de serviciu</span><span>9 lei</span></div></div>
+          <div class="chip warn" style="align-self:flex-start">Plătiți până vineri, 10:00, altfel ora se eliberează</div>
+          <div style="flex:1"></div>
+          <div class="pbtn">Citesc informațiile și plătesc</div>
+        </div>
+      </div>
+      <div class="cap"><b>D · Programarea făcută de recepție.</b> Pacientul primește emailul, intră în portal, acceptă informațiile și plătește. Până nu plătește, butonul „Intră” nu apare. <span class="qref">Q-P3</span></div>
+    </div>
+  </div>
+
+  <div class="dtable" id="plata-decizii"><table>
+    <tr><th>ID</th><th>Întrebarea</th><th>Decizia (2 nov.)</th></tr>
+    <tr id="d-Q-P1"><td class="did">Q-P1</td><td>Unde introduce pacientul cardul?</td><td>În portal, cu formularul Stripe înglobat în pagină (Embedded Checkout)</td></tr>
+    <tr id="d-Q-P2"><td class="did">Q-P2</td><td>Ce metode de plată?</td><td>Card, Apple Pay și Google Pay; cardul nu se salvează</td></tr>
+    <tr id="d-Q-P3"><td class="did">Q-P3</td><td>Programarea făcută de recepție</td><td>Doar cu cardul, în portal, până cu 2 ore înainte; memento la 24 h; neplătită, ora se eliberează automat. Fără „Plătit la cabinet” <span class="k warn">schimbat</span></td></tr>
+    <tr id="d-Q-P4"><td class="did">Q-P4</td><td>Teleconsultațiile gratuite</td><td>Nu sunt permise: un tip video are mereu un preț peste zero <span class="k warn">schimbat</span></td></tr>
+    <tr id="d-Q-P5"><td class="did">Q-P5</td><td>Unde găsește pacientul plățile și facturile?</td><td>Email plus lista Profil › Plăți în portal (plăți, rambursări, facturi)</td></tr>
+  </table></div>
+</section>
+
+<!-- ====================== 5 ====================== -->
+<section id="medic">
+  <div class="eyebrow">5 · Medicul</div>
+  <h2>Parcursul medicului, în aplicația cabinetului</h2>
+
+  <h3>Azi: cine așteaptă</h3>
+  <div class="grid g2">
+    <div class="desk" id="mock-azi">
+      <div class="side"><div class="brand">NeuralMed</div><span class="on">Azi</span><span>Programări</span><span>Pacienți</span><span>Mesaje</span><span>Documente</span><span>Organizație</span></div>
+      <div class="main">
+        <div style="display:flex;justify-content:space-between;align-items:center"><div class="pt">Azi</div><span class="mono-s">Joi, 6 noiembrie</span></div>
+        <div class="box" style="padding:0">
+          <div class="dayrow"><span class="t">09:00</span><div><b>Ion Georgescu</b><div class="mono-s">Control · la cabinet</div></div><span class="k ok">Sosit</span></div>
+          <div class="dayrow live"><span class="t">09:40</span><div><b>Ana Dumitrescu</b> <span class="vbadge">▶ Video</span><div class="mono-s"><span class="pulse"></span>&nbsp; Vă așteaptă de 2 min · camera verificată</div></div><span class="dbtn pri">Intră în apel</span></div>
+          <div class="dayrow"><span class="t">10:00</span><div><b>Maria Stan</b> <span class="vbadge">▶ Video</span><div class="mono-s">Încă nu a intrat · consimțământ acceptat</div></div><span class="dbtn dis">Din 09:50</span></div>
+          <div class="dayrow"><span class="t">10:30</span><div><b>Victor Enache</b><div class="mono-s">Consultație · la cabinet</div></div><span></span></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="card"><h4>Cum află că pacientul așteaptă</h4><ul><li>rândul din Azi se colorează și arată de cât timp așteaptă;</li><li>o notificare în clopoțel, chiar dacă medicul e pe altă pagină;</li><li>un sunet scurt, o singură dată.</li></ul><p><span class="qref">Q-C2</span></p></div>
+      <div class="card" style="margin-top:12px"><h4>De unde pornește</h4><p>„Intră în apel” apare cu 10 minute înainte, în Azi și în dialogul programării din Programări. Butonul deschide Fișa pacientului cu apelul alături. <span class="qref">Q-C8</span></p></div>
+      <div class="card" style="margin-top:12px"><h4>Recepția vede același rând</h4><p>Vede starea („Vă așteaptă”, „În apel”), dar fără butonul de intrare și fără conținut clinic. <span class="qref">Q-D3 · Q-C6</span></p></div>
+    </div>
+  </div>
+
+  <h3>Apelul: trei variante de layout</h3>
+  <p class="lede">HG 1133 cere ca medicul să aibă Fișa deschisă în timpul apelului. Scribe-ul și notele trăiesc deja în Fișă (în „Istoric vizite”), deci întrebarea e unde stă video-ul.</p>
+  <div class="layouts">
+    <div class="lay" id="lay-a">
+      <div class="frame" style="grid-template-columns:minmax(0,1fr) 34%">
+        <div class="pane"><b style="font-size:11px;color:var(--fg)">Ana Dumitrescu · Fișa</b><div class="desk-tabs mono-s" style="font-size:9px">FIȘA · ANALIZE · TRATAMENTE · <span style="color:var(--primary-strong)">VIZITA DE AZI</span></div><div class="fisa"><div class="ln"></div><div class="ln m"></div><div class="ln s"></div><div class="ln"></div><div class="ln m"></div></div><div class="box" style="font-size:9px;padding:5px">● Scribe ascultă · 04:12</div><div class="fisa"><div class="ln m"></div><div class="ln s"></div></div></div>
+        <div class="vpane"><div class="vid"><svg viewBox="0 0 100 100"><use href="#person"/></svg><div class="lbl">Ana</div></div><div class="chat">CHAT · FIȘIERE<i></i><i style="width:50%"></i><i style="width:60%"></i></div></div>
+      </div>
+      <h4>A · Fișa la stânga, video îngust la dreapta <span class="rec" style="font:600 10px 'Geist Mono';color:var(--primary-strong);border:1px solid var(--primary);padding:0 5px">Ales</span></h4>
+      <ul><li class="pro">+ Fișa are loc ca de obicei, scribe-ul și nota se văd întregi</li><li class="pro">+ chat-ul stă sub video, mereu la îndemână</li><li class="con">− fața pacientului e mai mică (se poate mări)</li></ul>
+    </div>
+    <div class="lay" id="lay-b">
+      <div class="frame" style="grid-template-columns:1fr 1fr">
+        <div class="pane"><b style="font-size:11px;color:var(--fg)">Fișa</b><div class="fisa"><div class="ln"></div><div class="ln m"></div><div class="ln s"></div><div class="ln m"></div></div><div class="box" style="font-size:9px;padding:5px">● Scribe ascultă</div><div class="fisa"><div class="ln s"></div></div></div>
+        <div class="vpane"><div class="vid"><svg viewBox="0 0 100 100"><use href="#person"/></svg><div class="lbl">Ana</div></div></div>
+      </div>
+      <h4>B · Împărțit 50/50</h4>
+      <ul><li class="pro">+ contact vizual bun cu pacientul</li><li class="con">− Fișa devine îngustă, tabelele de analize se înghesuie</li><li class="con">− chat-ul trebuie ascuns într-un tab</li></ul>
+    </div>
+    <div class="lay" id="lay-c">
+      <div class="frame" style="grid-template-columns:1fr">
+        <div class="pane" style="border:0"><b style="font-size:11px;color:var(--fg)">Fișa (pe tot ecranul)</b><div class="fisa"><div class="ln"></div><div class="ln m"></div><div class="ln s"></div><div class="ln"></div><div class="ln m"></div><div class="ln s"></div></div><div class="box" style="font-size:9px;padding:5px;width:50%">● Scribe ascultă</div></div>
+        <div class="float"><div class="vid"><svg viewBox="0 0 100 100"><use href="#person"/></svg><div class="lbl">Ana</div></div></div>
+      </div>
+      <h4>C · Video plutitor peste Fișă</h4>
+      <ul><li class="pro">+ Fișa folosește tot ecranul</li><li class="con">− fereastra acoperă o parte din Fișă și trebuie mutată</li><li class="con">− chat-ul nu are loc fix</li></ul>
+    </div>
+  </div>
+  <p class="mono-s" style="margin-top:10px">Indiferent de variantă: pe ecran mic (laptop de 13") video-ul se poate restrânge la o bandă, iar pe tabletă trecem la varianta C. <span class="qref">Q-C1</span></p>
+
+  <h3>În apel: bara de sus a medicului</h3>
+  <div class="desk" style="grid-template-columns:1fr" id="mock-callbar">
+    <div class="main" style="padding:10px 14px">
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="vbadge">▶ În apel · 06:12</span><b style="color:var(--fg)">Ana Dumitrescu, 46 ani</b><span class="mono-s">Consimțământ informații ✓ · Scribe: acceptat ✓</span></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="dbtn">Mesaj rapid ▾</span><span class="dbtn">● Pornește scribe</span><span class="dbtn" style="border-color:#DC2626;color:#DC2626">Închide apelul</span></div>
+      </div>
+      <div class="note warn" style="margin:4px 0 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between"><span><b>Confirmați identitatea.</b> Rugați pacientul să arate actul la cameră.</span><span><span class="dbtn pri">Am verificat actul</span></span></div>
+    </div>
+  </div>
+  <p class="mono-s">Identitatea: pacientul arată actul la cameră, medicul bifează. La pacienții deja cunoscuți la cabinet, bifa ajunge. <span class="qref">Q-C3</span> · Scribe-ul e pregătit, dar îl pornește medicul, ca la cabinet. <span class="qref">Q-C4</span> · Dacă se rupe legătura, reconectăm automat timp de 60 de secunde, iar incidentul intră în jurnal. <span class="qref">Q-C7</span></p>
+
+  <h3>Închiderea apelului</h3>
+  <div class="grid g2">
+    <div class="desk" style="grid-template-columns:1fr" id="mock-end">
+      <div class="main">
+        <div class="pt" style="font-size:16px">Închideți teleconsultația</div>
+        <div class="box"><div class="lab">Se scrie automat în Fișă (HG 1133, art. 10)</div>
+          <table><tr><td class="mono-s">Canal</td><td>Video (Whereby), din portal</td></tr><tr><td class="mono-s">Interval</td><td>6 nov. 2026, 09:46 – 10:01</td></tr><tr><td class="mono-s">Participanți</td><td>Dr. Elena Ionescu; Ana Dumitrescu (identitate verificată 09:47)</td></tr><tr><td class="mono-s">Documente</td><td>Rețetă nr. 0412</td></tr><tr><td class="mono-s">Incidente</td><td>O reconectare, 09:52 (8 s)</td></tr></table>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="dbtn pri">Încheiată normal</span><span class="dbtn">Transformă în consultație la cabinet</span><span class="dbtn">Mută teleconsultația</span><span class="dbtn">Neefectuată (motive tehnice)</span></div>
+      </div>
+    </div>
+    <div>
+      <div class="card"><h4>Ce face fiecare buton</h4><ul><li><b>Încheiată normal:</b> se scrie jurnalul; documentele și nota pleacă în portal.</li><li><b>Transformă în consultație la cabinet:</b> deschide calendarul cu o programare la cabinet pentru pacient, iar jurnalul notează motivul.</li><li><b>Mută:</b> o oră nouă, fără cost, cu cameră nouă.</li><li><b>Neefectuată (motive tehnice):</b> pacientul e anunțat. În Faza B, banii se întorc integral.</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== 6 ====================== -->
+<section id="receptie">
+  <div class="eyebrow">6 · Recepția și calendarul</div>
+  <h2>Video în calendar, fără pagină nouă</h2>
+  <div class="grid g2">
+    <div class="desk" id="mock-cal">
+      <div class="side"><div class="brand">NeuralMed</div><span>Azi</span><span class="on">Programări</span><span>Pacienți</span><span>Mesaje</span></div>
+      <div class="main">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><div class="pt">Programări</div><span><span class="k">Toate</span> <span class="k">La cabinet</span> <span class="k pri">Video</span></span></div>
+        <div style="display:grid;grid-template-columns:44px repeat(2,minmax(0,1fr));gap:0;border:1px solid var(--border-muted);font-size:10.5px">
+          <div class="mono-s" style="padding:6px">09:00</div><div style="padding:6px;border-left:1px solid var(--border-muted);background:var(--surface)"><b>I. Georgescu</b><div class="mono-s">Control</div></div><div style="padding:6px;border-left:1px solid var(--border-muted)"></div>
+          <div class="mono-s" style="padding:6px">09:40</div><div style="padding:6px;border-left:1px solid var(--border-muted);background:var(--primary-soft);box-shadow:inset 3px 0 0 var(--primary)"><b>A. Dumitrescu</b> <span class="vbadge">▶</span><div class="mono-s">Video · în sala de așteptare</div></div><div style="padding:6px;border-left:1px solid var(--border-muted)"></div>
+          <div class="mono-s" style="padding:6px">10:00</div><div style="padding:6px;border-left:1px solid var(--border-muted);background:var(--primary-soft);box-shadow:inset 3px 0 0 var(--primary)"><b>M. Stan</b> <span class="vbadge">▶</span><div class="mono-s">Video</div></div><div style="padding:6px;border-left:1px solid var(--border-muted);background:var(--surface)"><b>D. Pavel</b><div class="mono-s">Consultație</div></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="card"><h4>Programarea video de la recepție</h4><p>În dialogul de programare, recepția alege un tip video. Pacientul primește emailul cu informațiile și acceptă consimțământul în portal înainte de apel. <span class="qref">Q-D1</span></p></div>
+      <div class="card" style="margin-top:12px"><h4>Fără meniu nou</h4><p>Teleconsultațiile sunt programări ca oricare altele: au un marcaj „Video” și un filtru în Programări. Nu adăugăm o intrare în meniul lateral. <span class="qref">Q-D2 · Q-G2</span></p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== 7 ====================== -->
+<section id="stari">
+  <div class="eyebrow">7 · Stările unei teleconsultații</div>
+  <h2>De la programare la închidere, inclusiv ce poate merge prost</h2>
+  <figure class="figbox">
+  <svg class="fig" viewBox="0 0 1200 330" role="img" aria-labelledby="st">
+    <title id="st">Stările teleconsultației</title>
+    <style>
+      .s{fill:var(--bg);stroke:var(--border)} .sp{fill:var(--primary-soft);stroke:var(--primary)} .sb2{fill:var(--surface);stroke:var(--border-muted)} .sx{fill:var(--danger-soft);stroke:var(--danger)}
+      .st1{font:600 12px Inter,sans-serif;fill:var(--fg)} .st2{font:10px "Geist Mono",monospace;fill:var(--muted)}
+      .ed{stroke:var(--ink);stroke-width:1.4;fill:none} .edd{stroke:var(--muted);stroke-width:1.2;fill:none;stroke-dasharray:4 3}
+    </style>
+    <defs><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker><marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
+    <g id="s-prog"><rect class="s" x="10" y="110" width="150" height="56"/><title>Programată</title><text class="st1" x="22" y="135">Programată</text><text class="st2" x="22" y="153">cameră creată</text></g>
+    <g id="s-desch"><rect class="s" x="215" y="110" width="150" height="56"/><title>Deschisă</title><text class="st1" x="227" y="135">Deschisă</text><text class="st2" x="227" y="153">de la T-10 min</text></g>
+    <g id="s-sala"><rect class="s" x="420" y="110" width="170" height="56"/><title>În sala de așteptare</title><text class="st1" x="432" y="135">În sala de așteptare</text><text class="st2" x="432" y="153">pacientul a intrat</text></g>
+    <g id="s-apel"><rect class="sp" x="645" y="110" width="150" height="56"/><title>În apel</title><text class="st1" x="657" y="135">În apel</text><text class="st2" x="657" y="153">medicul l-a primit</text></g>
+    <g id="s-inch"><rect class="s" x="850" y="110" width="150" height="56"/><title>Încheiată</title><text class="st1" x="862" y="135">Încheiată</text><text class="st2" x="862" y="153">jurnal în Fișă</text></g>
+    <g id="s-24"><rect class="sb2" x="1040" y="110" width="150" height="56"/><title>Fereastra de 24 de ore</title><text class="st1" x="1052" y="135">24 h</text><text class="st2" x="1052" y="153">„Nu s-a ținut”?</text></g>
+    <path class="ed" d="M160 138H211" marker-end="url(#m2)"/><path class="ed" d="M365 138H416" marker-end="url(#m2)"/><path class="ed" d="M590 138H641" marker-end="url(#m2)"/><path class="ed" d="M795 138H846" marker-end="url(#m2)"/><path class="ed" d="M1000 138H1036" marker-end="url(#m2)"/>
+    <g id="s-anul"><rect class="sx" x="10" y="12" width="150" height="50"/><title>Anulată</title><text class="st1" x="22" y="34">Anulată</text><text class="st2" x="22" y="51">pacient sau cabinet</text></g>
+    <path class="edd" d="M85 110V66" marker-end="url(#m3)"/>
+    <g id="s-pabs"><rect class="sx" x="215" y="248" width="170" height="56"/><title>Pacientul nu a venit</title><text class="st1" x="227" y="272">Pacientul nu a venit</text><text class="st2" x="227" y="290">medicul marchează</text></g>
+    <path class="edd" d="M290 166V244" marker-end="url(#m3)"/>
+    <g id="s-mabs"><rect class="sx" x="420" y="248" width="190" height="56"/><title>Medicul nu a intrat</title><text class="st1" x="432" y="272">Medicul nu a intrat</text><text class="st2" x="432" y="290">automat, după 15 min</text></g>
+    <path class="edd" d="M505 166V244" marker-end="url(#m3)"/>
+    <g id="s-teh"><rect class="sx" x="645" y="248" width="170" height="56"/><title>Neefectuată tehnic</title><text class="st1" x="657" y="272">Neefectuată tehnic</text><text class="st2" x="657" y="290">buton medic</text></g>
+    <path class="edd" d="M720 166V244" marker-end="url(#m3)"/>
+    <g id="s-conv"><rect class="sb2" x="850" y="248" width="190" height="56"/><title>Transformată</title><text class="st1" x="862" y="272">Transformată în cons.</text><text class="st2" x="862" y="290">la cabinet</text></g>
+    <path class="edd" d="M795 158C830 200 860 220 900 244" marker-end="url(#m3)"/>
+    <g id="s-mut"><rect class="sb2" x="420" y="12" width="190" height="50"/><title>Mutată</title><text class="st1" x="432" y="34">Mutată</text><text class="st2" x="432" y="51">→ Programată, cameră nouă</text></g>
+    <path class="edd" d="M290 110C320 70 380 45 416 40" marker-end="url(#m3)"/><path class="edd" d="M700 110C680 70 640 45 614 40" marker-end="url(#m3)"/>
+  </svg>
+  <figcaption>Stările roșii trimit un email pacientului. În Faza B, fiecare stare are regula ei de bani (din Q35): anulată la timp, banii înapoi; pacientul absent, nimic; medicul absent sau problema tehnică, banii înapoi integral.</figcaption>
+  </figure>
+  <div class="note"><b>Pacientul întârzie.</b> Teleconsultația rămâne deschisă până la sfârșitul intervalului, iar după 10 minute medicul poate marca „Pacientul nu a venit”. <span class="qref">Q-B10</span></div>
+</section>
+
+<!-- ====================== 8 ====================== -->
+<section id="demo">
+  <div class="eyebrow">8 · Demo</div>
+  <h2>Vizitatorul vede ambele părți</h2>
+  <div class="grid g2">
+    <div class="desk" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)" id="mock-demo">
+      <div class="main" style="border-right:1px solid var(--border-muted)">
+        <div class="lab">Ca medic</div>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 38%;gap:8px;min-height:160px"><div class="fisa" style="border:1px solid var(--border-muted);padding:8px"><b style="font-size:11px;color:var(--fg)">Fișa · Ana Demo</b><div class="ln"></div><div class="ln m"></div><div class="ln s"></div><div class="ln m"></div></div><div class="vid" style="border-radius:0"><svg viewBox="0 0 100 100"><use href="#person"/></svg><div class="lbl">Pacient simulat</div></div></div>
+      </div>
+      <div class="main" style="background:var(--portal-ground)">
+        <div class="lab">Ca pacient</div>
+        <div class="vid" style="flex:1;min-height:150px"><svg viewBox="0 0 100 100"><use href="#person"/></svg><div class="lbl">Medic simulat</div></div>
+        <span class="dbtn">Deschide pe telefon (QR)</span>
+      </div>
+    </div>
+    <div>
+      <div class="card"><h4>Cum arată în demo</h4><ul><li>în demo nu există apeluri reale: video-ul celeilalte părți e o filmare în buclă, iar camera vizitatorului apare doar local;</li><li>ecranul împărțit arată ce vede fiecare: medicul primește pacientul, pacientul trece din sala de așteptare în apel;</li><li>„Deschide pe telefon” pornește partea de pacient pe telefonul vizitatorului, tot simulat;</li><li>e nevoie de persoana „Pacient” în demo (#95) și de portalul pornit în demo.</li></ul><p><span class="qref">Q-F1</span></p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== 9 ====================== -->
+<section id="intrebari">
+  <div class="eyebrow">9 · Deciziile</div>
+  <h2>Deciziile din 2 noiembrie</h2>
+  <p class="lede">Răspunsurile la cele 38 de întrebări de design, plus cele 5 despre plată. Față de recomandări, s-au schimbat Q-A1, Q-P3 și Q-P4. La <b>Q-A1</b>: Adminul pornește telemedicina singur, iar platforma doar vede, fără verificare și fără aprobare.</p>
+  <div class="dtable"><table>
+    <tr><th>ID</th><th>Întrebarea</th><th>Decizia</th></tr>
+<tr class="grp"><td colspan="3">A · Activarea în cabinet</td></tr>
+<tr id="d-Q-A1"><td class="did">Q-A1</td><td>Cine pornește telemedicina într-un cabinet?</td><td>Adminul pornește singur; Platforma doar vede cine a pornit <span class="k warn">schimbat</span></td></tr>
+<tr id="d-Q-A2"><td class="did">Q-A2</td><td>Cum arată configurarea?</td><td>Listă de pași cu progres, în tabul Organizație › Telemedicină; fiecare pas trimite unde se rezolvă </td></tr>
+<tr id="d-Q-A3"><td class="did">Q-A3</td><td>Cum se stabilește programul video al medicului?</td><td>Același program; fiecare interval din Disponibilitate se marchează La cabinet / Video / Ambele </td></tr>
+<tr id="d-Q-A4"><td class="did">Q-A4</td><td>Ce este un tip de vizită video?</td><td>Un tip de vizită separat (bifa „Video” în Prețuri), cu prețul și durata lui </td></tr>
+<tr id="d-Q-A5"><td class="did">Q-A5</td><td>În ce abonamente intră telemedicina?</td><td>Toate abonamentele (rămâne Q34) </td></tr>
+<tr id="d-Q-A6"><td class="did">Q-A6</td><td>Medicul a cărui specialitate nu e în HG 1133</td><td>Apare gri, cu motivul scris </td></tr>
+<tr id="d-Q-A7"><td class="did">Q-A7</td><td>Apelul de test</td><td>Obligatoriu, o dată pentru fiecare medic, cu un pacient simulat, înainte ca pacienții să-l poată programa video </td></tr>
+<tr id="d-Q-A8"><td class="did">Q-A8</td><td>Textele obligatorii pentru pacient (HG 1133)</td><td>Șablon NeuralMed completat automat din datele cabinetului; adminul poate edita doar contactul și suportul tehnic </td></tr>
+<tr class="grp"><td colspan="3">B · Pacientul</td></tr>
+<tr id="d-Q-B1"><td class="did">Q-B1</td><td>De unde pornește pacientul o teleconsultație?</td><td>Ambele: rândul „Teleconsultație” pe Acasă și alegerea La cabinet / Video în Programare nouă </td></tr>
+<tr id="d-Q-B2"><td class="did">Q-B2</td><td>Cât de des acceptă pacientul informațiile și consimțământul?</td><td>La fiecare programare (ecran scurt; textul complet la un clic) </td></tr>
+<tr id="d-Q-B3"><td class="did">Q-B3</td><td>Unde se cere acordul pentru scribe?</td><td>La programare (bifă separată, nebifată), modificabil până la intrarea în apel </td></tr>
+<tr id="d-Q-B4"><td class="did">Q-B4</td><td>Cu cât timp înainte poate intra pacientul?</td><td>10 minute </td></tr>
+<tr id="d-Q-B5"><td class="did">Q-B5</td><td>Verificarea camerei</td><td>Mereu, dar trece singură în câteva secunde dacă totul merge </td></tr>
+<tr id="d-Q-B6"><td class="did">Q-B6</td><td>Ce vede pacientul în sala de așteptare?</td><td>Starea, mesajele rapide ale medicului („Întârzii 5 minute”) și chat-ul </td></tr>
+<tr id="d-Q-B7"><td class="did">Q-B7</td><td>Pacientul programat la telefon sau de recepție</td><td>Intră în cont (cod pe email) și acceptă informațiile în portal; fără cont nu se poate </td></tr>
+<tr id="d-Q-B8"><td class="did">Q-B8</td><td>Mai mulți participanți (aparținătorul de pe alt telefon, un interpret)</td><td>Mai târziu; în v1 aparținătorul stă lângă pacient, pe același dispozitiv </td></tr>
+<tr id="d-Q-B9"><td class="did">Q-B9</td><td>Ce vede pacientul după apel? (mai multe variante)</td><td>Documentele emise (rețetă, scrisoare medicală) | Nota de la medic | Rezumatul vizitei, dacă medicul îl trimite | „Programați controlul”, când medicul îl recomandă </td></tr>
+<tr id="d-Q-B10"><td class="did">Q-B10</td><td>Pacientul întârzie</td><td>Rămâne deschisă până la sfârșitul intervalului; după 10 minute medicul poate marca „Pacientul nu a venit” </td></tr>
+<tr id="d-Q-B11"><td class="did">Q-B11</td><td>Ce fișiere poate trimite pacientul în chat?</td><td>Imagini și PDF, cel mult 3 pe mesaj, 10 MB fiecare </td></tr>
+<tr class="grp"><td colspan="3">C · Medicul</td></tr>
+<tr id="d-Q-C1"><td class="did">Q-C1</td><td>Layout-ul apelului pentru medic</td><td>A · Fișa la stânga, video îngust la dreapta, cu chat-ul sub video </td></tr>
+<tr id="d-Q-C2"><td class="did">Q-C2</td><td>Cum află medicul că pacientul așteaptă?</td><td>Toate: rândul din Azi, notificarea în clopoțel și un sunet scurt, o dată </td></tr>
+<tr id="d-Q-C3"><td class="did">Q-C3</td><td>Confirmarea identității</td><td>Pacientul arată actul la cameră, medicul bifează; la pacienții cunoscuți la cabinet, bifa ajunge </td></tr>
+<tr id="d-Q-C4"><td class="did">Q-C4</td><td>Pornirea scribe-ului în apel</td><td>Pregătit; medicul apasă „Pornește scribe”, ca la cabinet </td></tr>
+<tr id="d-Q-C5"><td class="did">Q-C5</td><td>Mesajele rapide ale medicului</td><td>Da: „Întârzii 5 minute”, „Vă primesc imediat”, „Vă rog să reîncercați conexiunea” </td></tr>
+<tr id="d-Q-C6"><td class="did">Q-C6</td><td>Poate asistenta să primească pacientul înaintea medicului?</td><td>Nu în v1; doar medicul intră în apel </td></tr>
+<tr id="d-Q-C7"><td class="did">Q-C7</td><td>Când se rupe legătura</td><td>Reconectare automată 60 de secunde, incidentul intră în jurnal; apoi medicul alege Continuă / Mută / Neefectuată </td></tr>
+<tr id="d-Q-C8"><td class="did">Q-C8</td><td>De unde intră medicul în apel?</td><td>Din Azi și din dialogul programării din Programări, cu 10 minute înainte </td></tr>
+<tr class="grp"><td colspan="3">D · Recepția și calendarul</td></tr>
+<tr id="d-Q-D1"><td class="did">Q-D1</td><td>Poate recepția face programări video?</td><td>Da, din calendar; pacientul acceptă informațiile în portal înainte de apel </td></tr>
+<tr id="d-Q-D2"><td class="did">Q-D2</td><td>Unde apar teleconsultațiile?</td><td>În Programări, cu marcaj „Video” și filtru; fără pagină nouă </td></tr>
+<tr id="d-Q-D3"><td class="did">Q-D3</td><td>Recepția vede starea apelului?</td><td>Da, doar starea (în sala de așteptare / în apel / încheiată), fără conținut </td></tr>
+<tr class="grp"><td colspan="3">E · Platforma</td></tr>
+<tr id="d-Q-E1"><td class="did">Q-E1</td><td>Calitatea apelurilor în Platformă</td><td>Da: durata, reconectările și incidentele pe cabinet, fără niciun conținut </td></tr>
+<tr id="d-Q-E2"><td class="did">Q-E2</td><td>Cine rezolvă semnalarea „Nu s-a ținut”?</td><td>Platforma decide, după ce cabinetul își spune versiunea (cum s-a decis pe 24 oct.) </td></tr>
+<tr class="grp"><td colspan="3">F · Demo și Faza A</td></tr>
+<tr id="d-Q-F1"><td class="did">Q-F1</td><td>Cum arată teleconsultația în demo?</td><td>Ecran împărțit Medic | Pacient, simulat, plus „Deschide pe telefon” (QR) pentru partea de pacient </td></tr>
+<tr id="d-Q-F2"><td class="did">Q-F2</td><td>Cine folosește Faza A (fără plată online)?</td><td>Doar demo până la Faza B </td></tr>
+<tr class="grp"><td colspan="3">G · Cuvinte și meniu</td></tr>
+<tr id="d-Q-G1"><td class="did">Q-G1</td><td>Cum îi spunem în ecranele pacientului?</td><td>„Teleconsultație” peste tot, cu subtitlul „consultație prin video, de acasă” acolo unde apare prima dată </td></tr>
+<tr id="d-Q-G2"><td class="did">Q-G2</td><td>Intrare în meniul lateral al cabinetului?</td><td>Nu; tabul Organizație › Telemedicină și filtrul din Programări ajung </td></tr>
+<tr id="d-Q-G3"><td class="did">Q-G3</td><td>Ce vede un cabinet care nu are telemedicina pornită?</td><td>Tabul Telemedicină cu o descriere scurtă și butonul „Pornește telemedicina”; nimic altceva </td></tr>
+<tr class="grp"><td colspan="3">H · Altceva</td></tr>
+<tr id="d-Q-H1"><td class="did">Q-H1</td><td>Ce lipsește din acest design?</td><td>— (nimic adăugat) </td></tr>
+<tr class="grp"><td colspan="3">P · Plata (Faza B)</td></tr>
+<tr><td class="did">Q-P1</td><td>Unde introduce pacientul cardul?</td><td>În portal, Embedded Checkout</td></tr>
+<tr><td class="did">Q-P2</td><td>Ce metode de plată?</td><td>Card, Apple Pay, Google Pay; fără card salvat</td></tr>
+<tr><td class="did">Q-P3</td><td>Programarea făcută de recepție</td><td>Plată în portal până la T-2 h, altfel ora se eliberează; fără excepții <span class="k warn">schimbat</span></td></tr>
+<tr><td class="did">Q-P4</td><td>Teleconsultațiile gratuite</td><td>Nu sunt permise <span class="k warn">schimbat</span></td></tr>
+<tr><td class="did">Q-P5</td><td>Unde găsește pacientul plățile și facturile?</td><td>Email plus Profil › Plăți</td></tr>
+  </table></div>
+</section>
+
+</div>
+<script>
+(function(){
+  const root=document.documentElement, btn=document.getElementById('themeBtn');
+  const modes=['auto','light','dark']; let i=0;
+  const f=document.getElementById('payform');
+  if(f){const qs=[...f.querySelectorAll('fieldset.q:not(.decided)')];
+   const collect=()=>qs.map(fs=>{const id=fs.dataset.q;const ins=[...fs.querySelectorAll('input')];const ch=ins.filter(x=>x.checked).map(x=>x.value);const rec=ins.filter(x=>x.hasAttribute('data-rec')).map(x=>x.value);const changed=ch.length!==rec.length||ch.some(v=>!rec.includes(v));fs.classList.toggle('changed',changed);return {id,label:fs.querySelector('legend').textContent.replace(id,'').trim(),disposition:ch.join(' | ')||'(fără)',changed,note:(fs.querySelector('textarea')?.value||'').trim()};});
+   f.addEventListener('change',collect);
+   f.addEventListener('submit',e=>{e.preventDefault();const items=collect();const st=document.getElementById('paystatus');
+     if(window.lavish&&window.lavish.queuePrompt){window.lavish.queuePrompt('Răspunsurile despre plată (Q-P1…Q-P5). Aplică fiecare în design și în plan; confirmă fiecare ID.',{tag:'tracked-batch',text:'Răspunsuri plată: '+items.length+' întrebări, '+items.filter(x=>x.changed).length+' schimbate',element:f,queueKey:'telemedicina-plata',data:{items}});st.textContent='În coadă. Apăsați „Send to Agent” în bara Lavish.';}
+     else{navigator.clipboard?.writeText(items.map(x=>x.id+': '+x.disposition+(x.note?' — '+x.note:'')).join('\n'));st.textContent='Copiat; lipiți în conversație.';}});}
+  btn.addEventListener('click',()=>{i=(i+1)%3;const m=modes[i];if(m==='auto')root.removeAttribute('data-theme');else root.setAttribute('data-theme',m);btn.textContent='Temă: '+(m==='auto'?'auto':m==='light'?'deschisă':'întunecată');});
+})();
+</script>
+</body>
+</html>

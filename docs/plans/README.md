@@ -28,5 +28,6 @@ Starea fiecărui plan, la 2 noiembrie 2026. Detaliile și dovezile sunt în lini
 | [stergere-cabinet.md](stergere-cabinet.md) | livrat | „Șterge cabinetul” din Platformă |
 | [suport-cabinete.md](suport-cabinete.md) | livrat | sesizări de la cabinete către platformă |
 | [signing-cnas-implementation-plan.md](signing-cnas-implementation-plan.md) | livrat parțial | semnătură digitală și CNAS |
-| [telemedicina.md](telemedicina.md) | amânat | teleconsultații, etapa 5 |
+| [telemedicina.md](telemedicina.md) | design gata | teleconsultații, etapa 5 |
+| [telemedicina-design/index.html](telemedicina-design/index.html) | design gata | parcursurile, machetele și deciziile telemedicinei |
 | [telemedicina-cercetare.md](telemedicina-cercetare.md) | cercetare | furnizori și costuri pentru telemedicină |
