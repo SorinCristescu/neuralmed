@@ -56,7 +56,7 @@ function NMTabsTrigger({
         className={cn(
           "-mb-px border-b-2 border-transparent px-1 py-3 font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground outline-none transition-colors duration-150 ease-out",
           "hover:text-foreground focus-visible:text-foreground",
-          "data-[state=active]:border-primary data-[state=active]:text-foreground",
+          "data-[state=active]:border-primary data-[state=active]:text-primary",
           "disabled:pointer-events-none disabled:opacity-50",
           className,
         )}
