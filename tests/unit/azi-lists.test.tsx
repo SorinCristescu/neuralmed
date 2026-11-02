@@ -50,6 +50,16 @@ describe("the draft list", () => {
     expect(rows[0].getAttribute("href")).toBe("/visits/v1");
   });
 
+  // Three lines like an appointment row (name, type, forms), so both lists'
+  // rows are equally tall: the note type, then how long it has waited.
+  it("puts the waiting time on its own third line", () => {
+    render(<ReviewQueue items={drafts} now={now} sort="asc" sortHref="?schite=desc" />);
+    const row = document.querySelector('[data-slot="day-row"]') as HTMLElement;
+    expect(within(row).getByText("Notă consultație")).toBeTruthy();
+    expect(within(row).queryByText(/Notă consultație ·/)).toBeNull();
+    expect(within(row).getByText(/^acum /i)).toBeTruthy();
+  });
+
   it("has a sort control in its header", () => {
     render(<ReviewQueue items={drafts} now={now} sort="asc" sortHref="?schite=desc" />);
     const link = screen.getByRole("link", { name: /Sortare după dată/ });

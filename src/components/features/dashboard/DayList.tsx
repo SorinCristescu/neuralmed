@@ -50,6 +50,21 @@ export function DayListHeader({
   );
 }
 
+/**
+ * One list on Azi: its header (title, sort, action) stays put and only the
+ * rows under it scroll. The scroll only kicks in where the page gives the
+ * section a height (side by side on a wide screen); stacked on a phone or a
+ * tablet, the page scrolls as before.
+ */
+export function DaySection({ header, children }: { header: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="flex min-h-0 flex-col gap-2">
+      {header}
+      <div className="relative min-h-0 flex-1 overflow-y-auto">{children}</div>
+    </section>
+  );
+}
+
 export function DayList({ children }: { children: React.ReactNode }) {
   return <ul className="grid gap-px border border-border-muted bg-border-muted">{children}</ul>;
 }
@@ -83,7 +98,9 @@ export function DayRow({
         <Link
           href={href}
           data-slot="day-row"
-          className="group flex flex-wrap items-center justify-between gap-4 p-4 outline-none transition-colors duration-150 ease-out hover:bg-primary focus-visible:bg-primary"
+          // min-h: a draft row (two lines) is as tall as an appointment row
+          // with its forms line, so both lists' rows match.
+          className="group flex min-h-[5.8125rem] flex-wrap items-center justify-between gap-4 p-4 outline-none transition-colors duration-150 ease-out hover:bg-primary focus-visible:bg-primary"
         >
           <span className="flex min-w-0 items-center gap-4">
             <span className="w-12 shrink-0 font-mono text-sm tabular-nums text-foreground group-hover:text-white group-focus-visible:text-white">
