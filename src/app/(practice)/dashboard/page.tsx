@@ -2,7 +2,7 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { DoorOpen } from "lucide-react";
 import { redirect } from "next/navigation";
 
-import { DayListHeader } from "@/components/features/dashboard/DayList";
+import { DayListHeader, DaySection } from "@/components/features/dashboard/DayList";
 import { parseSortDir, sortByDate, sortHref } from "@/components/features/dashboard/day-sort";
 import { ReviewQueue } from "@/components/features/dashboard/ReviewQueue";
 import { DirectArrivalDialog } from "@/components/features/schedule/DirectArrivalDialog";
@@ -107,44 +107,50 @@ export default async function DashboardPage({
           .catch(() => undefined)
       : new Map();
   return (
-    <main className="flex flex-1 flex-col overflow-y-auto">
-      <div className="grid gap-8 p-8">
+    // On a wide screen the lists sit side by side and fill the height: each
+    // keeps its title and sort in place and scrolls its own rows. Stacked
+    // (phone, tablet), the page scrolls as a whole.
+    <main className="flex min-h-0 flex-1 flex-col overflow-y-auto xl:overflow-hidden">
+      <div className="grid gap-8 p-8 xl:min-h-0 xl:flex-1 xl:grid-rows-[minmax(0,1fr)]">
         {/* The day's lists side by side on a desktop, one under the other on
             a tablet or a phone, where a third of the width is too narrow for
             an appointment row. */}
         <div
-          className="grid items-start gap-8 [&>*]:min-w-0 xl:grid-cols-2"
+          className="grid items-start gap-8 [&>*]:min-w-0 xl:h-full xl:auto-rows-[minmax(0,1fr)] xl:grid-cols-2 xl:items-stretch"
         >
           {/* Today's schedule leads the page: it is what the practice is
               actually doing right now, and every card opens the record the
               consultation starts from. */}
-          <section className="grid gap-2">
-            <DayListHeader
-              title="Programările de azi"
-              sort={todaysAppointments.length > 1 ? order.programari : undefined}
-              sortHref={sortHref(order, "programari", order.programari)}
-              action={
-                // Pacient sosit (ticket #10): a Venit direct patient joins today's list.
-                calendar?.ok &&
-                canSchedule(ctx) && (
-                  <DirectArrivalDialog
-                    physicians={calendar.physicians}
-                    visitTypes={calendar.visitTypes}
-                    defaultPhysicianId={ownDay ? ctx.memberId : undefined}
-                  >
-                    <NMButton
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      hint="Adăugați în lista de azi un pacient venit fără programare"
+          <DaySection
+            header={
+              <DayListHeader
+                title="Programările de azi"
+                sort={todaysAppointments.length > 1 ? order.programari : undefined}
+                sortHref={sortHref(order, "programari", order.programari)}
+                action={
+                  // Pacient sosit (ticket #10): a Venit direct patient joins today's list.
+                  calendar?.ok &&
+                  canSchedule(ctx) && (
+                    <DirectArrivalDialog
+                      physicians={calendar.physicians}
+                      visitTypes={calendar.visitTypes}
+                      defaultPhysicianId={ownDay ? ctx.memberId : undefined}
                     >
-                      <DoorOpen />
-                      Pacient sosit
-                    </NMButton>
-                  </DirectArrivalDialog>
-                )
-              }
-            />
+                      <NMButton
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        hint="Adăugați în lista de azi un pacient venit fără programare"
+                      >
+                        <DoorOpen />
+                        Pacient sosit
+                      </NMButton>
+                    </DirectArrivalDialog>
+                  )
+                }
+              />
+            }
+          >
             {calendar && !calendar.ok ? (
               <div className="border border-warning bg-warning/10 p-4 text-sm text-foreground">
                 {calendar.error.message}
@@ -157,7 +163,7 @@ export default async function DashboardPage({
                 readiness={readiness}
               />
             )}
-          </section>
+          </DaySection>
 
           {/* Drafts owed after clinic, next to the day that produced them. */}
           {queue &&
@@ -180,13 +186,12 @@ export default async function DashboardPage({
               physician's own view: chasing paperwork is not their job, and
               their Azi page is already the review queue plus their day. */}
           {view.formsToComplete && (
-            <section className="grid gap-2">
-              <DayListHeader title="Formulare de completat" />
+            <DaySection header={<DayListHeader title="Formulare de completat" />}>
               <ReadinessPanel
                 appointments={todaysAppointments}
                 readiness={readiness}
               />
-            </section>
+            </DaySection>
           )}
         </div>
       </div>
