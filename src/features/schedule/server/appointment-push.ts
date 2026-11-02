@@ -52,7 +52,13 @@ export async function pushAppointmentEvent(
       {
         practiceId: input.practiceId,
         patientId: a.patientId,
-        payload: { title: TITLE[input.kind], body, url: `/portal/programari/${input.appointmentId}`, tag: `programare-${input.appointmentId}` },
+        payload: {
+          title: TITLE[input.kind],
+          body,
+          // The Teleconsultație's memento opens the call itself (#253).
+          url: input.kind === "teleconsult_soon" ? `/portal/teleconsultatie/${input.appointmentId}` : `/portal/programari/${input.appointmentId}`,
+          tag: `programare-${input.appointmentId}`,
+        },
       },
       sender,
     );

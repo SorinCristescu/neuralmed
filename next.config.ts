@@ -29,6 +29,25 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // Whereby's optional camera-effects (an Emscripten build) names Node's «fs»
+  // in code that never runs in the browser (#253): give the browser bundle an
+  // empty module, as the Next 16 upgrade guide advises for this case.
+  turbopack: {
+    resolveAlias: {
+      fs: { browser: "./src/lib/empty/index.ts" },
+    },
+  },
+  // The camera and the microphone serve this site only (#253): the scribe,
+  // the tablet's QR scanner and the Teleconsultație call run in our own page
+  // (the Whereby SDK is not an iframe); no embedded frame may ask for them.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(self), display-capture=(self)" }],
+      },
+    ];
+  },
   experimental: {
     // React <ViewTransition> on route navigations: the patient portal's
     // push/pop and folder-to-person morph (#142, DESIGN.md § 14).

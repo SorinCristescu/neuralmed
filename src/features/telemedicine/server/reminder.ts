@@ -24,8 +24,7 @@ export async function sendTeleconsultReminder(
       forChild: a.forChild,
       startsAt: a.startsAt,
       physicianName: a.physicianName,
-      // The call page arrives with 5.4 (#253); until then the Programare in the portal.
-      joinUrl: `${base}/portal/programari/${input.appointmentId}`,
+      joinUrl: `${base}/portal/teleconsultatie/${input.appointmentId}`,
       assetBase: process.env.APP_URL,
     });
     return await email({

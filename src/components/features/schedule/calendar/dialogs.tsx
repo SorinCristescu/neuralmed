@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import * as React from "react";
 import { format, parseISO } from "date-fns";
 import { ro } from "date-fns/locale";
@@ -43,6 +44,7 @@ import type { PatientCandidate } from "@/features/patients/server/identity";
 import { appNow, formatAppTime } from "@/lib/datetime";
 import { notify } from "@/lib/toast";
 import { useCalendar } from "./context";
+import { callWindow } from "@/features/telemedicine/call-window";
 import { ChannelIcon, VideoMark } from "./event-styles";
 import { newPatientGap } from "@/components/features/patients/NewPatientFields";
 
@@ -582,6 +584,20 @@ export function AppointmentDetailsDialog({
               : "Ora programării a trecut și pacientul nu s-a prezentat."}
           </div>
         )}
+
+        {/* A Teleconsultație inside its window (#253): its doctor enters from here. */}
+        {appointment.modality === "video" &&
+          appointment.status !== "cancelled" &&
+          callWindow({ startsAt: new Date(appointment.startsAt), endsAt: new Date(appointment.endsAt) }) === "open" && (
+            <Link
+              href={`/patients/${appointment.patientRef}?teleconsult=${appointment.id}`}
+              className="inline-flex items-center justify-center gap-2 bg-primary px-4 py-2.5 font-mono text-xs font-medium uppercase tracking-[0.04em] text-primary-foreground hover:bg-primary-strong"
+              data-doc="intra-in-apel"
+            >
+              <VideoMark modality="video" className="size-4" />
+              Intră în apel
+            </Link>
+          )}
 
         <div className="space-y-4">
           <div className="flex items-start gap-2">
