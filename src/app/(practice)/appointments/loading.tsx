@@ -17,23 +17,27 @@ export default function AppointmentsLoading() {
     <main className="flex flex-1 flex-col overflow-y-auto">
       <div className="flex flex-1 flex-col gap-4 p-4 lg:p-6">
         <div className="overflow-hidden border bg-background">
-          <div className="flex flex-col gap-4 border-b p-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-center gap-3">
-              <Skeleton className="size-14 rounded-none" />
-              <div className="space-y-1.5">
-                <Skeleton className="h-6 w-44" />
-                <Skeleton className="h-5 w-52" />
+          <div className="@container border-b">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 @min-[72rem]:gap-x-3 @min-[96rem]:gap-x-4">
+              <div className="order-1 flex items-center gap-3">
+                <Skeleton className="size-14 rounded-none" />
+                <div className="space-y-1.5">
+                  <Skeleton className="h-6 w-44" />
+                  <Skeleton className="h-5 w-52" />
+                </div>
               </div>
-            </div>
 
-            <div className="flex flex-col items-center gap-1.5 sm:flex-row sm:justify-between">
-              <div className="flex w-full items-center gap-1.5">
+              <div className="order-3 flex w-full items-center gap-1.5 @min-[72rem]:order-2 @min-[72rem]:ml-auto @min-[72rem]:w-auto">
                 {/* the five view-switcher icon buttons, as one strip */}
-                <Skeleton className="h-9 w-45" />
-                <Skeleton className="h-9 w-52" />
-                <Skeleton className="size-9" />
+                <Skeleton className="h-8 w-40" />
+                <Skeleton className="h-8 w-44" />
+                <Skeleton className="size-8" />
               </div>
-              <Skeleton className="h-9 w-40" />
+
+              <div className="order-2 ml-auto flex gap-2 @min-[72rem]:order-3 @min-[72rem]:ml-0">
+                <Skeleton className="h-8 w-32" />
+                <Skeleton className="h-8 w-40" />
+              </div>
             </div>
           </div>
 
