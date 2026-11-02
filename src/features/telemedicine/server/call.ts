@@ -3,7 +3,7 @@ import "server-only";
 import { and, eq, isNull, sql } from "drizzle-orm";
 
 import { ownPortalAppointment } from "@/features/portal/server/appointments";
-import { callWindow, roomEndsAt } from "@/features/telemedicine/call-window";
+import { callProvider, callWindow, roomEndsAt } from "@/features/telemedicine/call-window";
 import { telemedicineEnabled } from "@/features/telemedicine/eligibility";
 import { getAcceptance } from "@/features/telemedicine/server/portal";
 import type { PracticeContext } from "@/lib/auth/context";
@@ -18,8 +18,9 @@ import { createMeeting, deleteMeeting, wherebyConfigured } from "@/lib/video/whe
 // The room is created the first time the patient or the doctor enters the
 // window (callWindow: 10 minutes before until 30 after), and lives as long:
 // a cancelled or moved Programare leaves nothing at Whereby. The demo, and a
-// machine without WHEREBY_API_KEY, get a «simulated» session: same rules, no
-// room (the client's simulator plays both sides).
+// developer's machine without WHEREBY_API_KEY, get a «simulated» session:
+// same rules, no room (the client's simulator plays both sides). Production
+// without the key refuses the call («unavailable»).
 //
 // The patient gets the room's URL, the appointment's doctor the host URL
 // (only they enter, Q-C6), each only while the window is open; the patient
@@ -27,8 +28,8 @@ import { createMeeting, deleteMeeting, wherebyConfigured } from "@/lib/video/whe
 
 export type CallProvider = "whereby" | "simulated";
 
-function providerNow(): CallProvider {
-  return !isDemo() && wherebyConfigured() ? "whereby" : "simulated";
+function providerNow(): CallProvider | null {
+  return callProvider({ demo: isDemo(), keyed: wherebyConfigured(), production: process.env.NODE_ENV === "production" });
 }
 
 type SessionRow = typeof teleconsultSessions.$inferSelect;
@@ -38,6 +39,7 @@ export async function ensureSession(appt: { id: string; practiceId: string; ends
   const [existing] = await db1.select().from(teleconsultSessions).where(eq(teleconsultSessions.appointmentId, appt.id));
   if (existing) return existing;
   const provider = providerNow();
+  if (!provider) throw new Error("No call provider");
   const endsAt = roomEndsAt(appt);
   const meeting = provider === "whereby" ? await createMeeting({ endDate: endsAt, prefix: "tc" }) : null;
   const [inserted] = await db1
@@ -80,7 +82,7 @@ export async function patientCallAccess(
   appointmentId: string,
   now: Date = new Date(),
 ): Promise<PatientCallAccess> {
-  if (!telemedicineEnabled()) return { ok: false, reason: "unavailable" };
+  if (!telemedicineEnabled() || !providerNow()) return { ok: false, reason: "unavailable" };
   const appt = await ownPortalAppointment(ctx, appointmentId);
   if (!appt) return { ok: false, reason: "not_found" };
   if (appt.modality !== "video") return { ok: false, reason: "not_video" };
@@ -124,7 +126,7 @@ export async function doctorCallAccess(
   appointmentId: string,
   now: Date = new Date(),
 ): Promise<DoctorCallAccess> {
-  if (!telemedicineEnabled()) return { ok: false, reason: "unavailable" };
+  if (!telemedicineEnabled() || !providerNow()) return { ok: false, reason: "unavailable" };
   const [appt] = await db1
     .select({
       id: appointments.id,

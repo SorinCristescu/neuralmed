@@ -20,3 +20,14 @@ export function callWindow(appt: { startsAt: Date; endsAt: Date }, now: Date = n
 export function roomEndsAt(appt: { endsAt: Date }): Date {
   return new Date(appt.endsAt.getTime() + JOIN_CLOSES_AFTER_MINUTES * 60_000);
 }
+
+/**
+ * Who carries the call: Whereby when the key is set; the simulator on the
+ * demo and on a developer's machine. Production without a key has no call
+ * at all (null): a real patient never lands in a simulated one.
+ */
+export function callProvider(env: { demo: boolean; keyed: boolean; production: boolean }): "whereby" | "simulated" | null {
+  if (env.demo) return "simulated";
+  if (env.keyed) return "whereby";
+  return env.production ? null : "simulated";
+}
