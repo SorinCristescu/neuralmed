@@ -9,6 +9,7 @@ import { submitMyForm } from "@/features/portal/server/form-actions";
 import { getMyAppointment, getMyAppointmentForms, getMyTeleconsult, getPortalFamily } from "@/features/portal/server/actions";
 import { TeleconsultAcceptance } from "@/components/features/portal/shell/TeleconsultAcceptance";
 import { TeleconsultAfter } from "@/components/features/telemedicine/TeleconsultAfter";
+import { TeleconsultChat } from "@/components/features/telemedicine/chat/TeleconsultChat";
 import { callLineFor, deadlineLine } from "@/features/schedule/move-days";
 import { formatAppTime } from "@/lib/datetime";
 
@@ -104,6 +105,13 @@ export default async function PortalAppointment({
 
       {teleconsult && <TeleconsultAfter block={teleconsult} />}
       {teleconsult && <TeleconsultAcceptance block={teleconsult} />}
+      {/* The chat with the doctor, from the booking until the call ends (#254). */}
+      {teleconsult && (
+        <section className="grid gap-3 rounded-[var(--r-card)] border border-border-muted bg-card p-4 lg:border-border lg:p-6" data-doc="mesaje-teleconsultatie">
+          <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">Mesaje cu {teleconsult.doctor.name}</h2>
+          <TeleconsultChat appointmentId={teleconsult.appointmentId} side="patient" otherName={teleconsult.doctor.name} className="max-h-[28rem]" />
+        </section>
+      )}
 
       {/* The forms this Programare owes (#88): where the invitation e-mail leads. */}
       {live && forms && (forms.forms.length > 0 || forms.inOffice.length > 0) && (

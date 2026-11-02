@@ -18,6 +18,8 @@ import {
 import { markNoShows } from "@/features/schedule/server/no-show";
 import { closeTeleconsult, moveTeleconsult } from "@/features/telemedicine/server/close";
 import { markDoctorAbsent } from "@/features/telemedicine/server/doctor-absent";
+import { CHAT_BUCKET, chatHead, prepareChatUploads, readChat, sendChat } from "@/features/telemedicine/server/chat";
+import { storageAdmin } from "@/lib/storage/client";
 import {
   answerReport,
   cabinetReport,
@@ -295,5 +297,59 @@ describe("the Teleconsultație call (#253)", () => {
 
   it("reads the call quality per cabinet without error", async () => {
     expect(Array.isArray(await callQuality(30))).toBe(true);
+  });
+
+  // ── The chat (#254) ─────────────────────────────────────────────────────
+  it("lets the patient and the appointment's doctor write, from the booking; nobody else reads", async () => {
+    const s = await setup();
+    const patient = { kind: "patient" as const, ctx: s.patient };
+    const doctor = { kind: "doctor" as const, ctx: s.ctx };
+    expect(await chatHead(patient, s.appointmentId)).toEqual({ count: 0, open: true });
+    expect(await sendChat(patient, s.appointmentId, { body: "  " })).toMatchObject({ ok: false });
+    expect(await sendChat(patient, s.appointmentId, { body: "Am analizele de luna trecută." })).toEqual({ ok: true });
+    expect(await sendChat(doctor, s.appointmentId, { body: "Le puteți trimite aici." })).toEqual({ ok: true });
+    expect(await chatHead(doctor, s.appointmentId)).toEqual({ count: 2, open: true });
+    const seen = await readChat(doctor, s.appointmentId);
+    expect(seen?.messages.map((m) => [m.author, m.body])).toEqual([
+      ["patient", "Am analizele de luna trecută."],
+      ["doctor", "Le puteți trimite aici."],
+    ]);
+    // Another doctor of the cabinet, another account: nothing.
+    expect(await readChat({ kind: "doctor", ctx: s.otherCtx }, s.appointmentId)).toBeNull();
+    expect(await sendChat({ kind: "doctor", ctx: s.otherCtx }, s.appointmentId, { body: "x" })).toMatchObject({ ok: false });
+    expect(await readChat({ kind: "patient", ctx: account(mail()) }, s.appointmentId)).toBeNull();
+    // The Recepție's RLS sees no message (0149).
+    const reception: PracticeContext = { ...s.ctx, memberId: randomUUID(), clinicalRole: "receptionist" };
+    const visible = await runWithAuditedPracticeContext(reception, { action: "teleconsult_chat.read" }, async (tx) =>
+      (await tx.execute(sql`select count(*)::int as n from tier2.teleconsult_messages where appointment_id = ${s.appointmentId}`)) as unknown as { n: number }[],
+    );
+    expect(visible[0].n).toBe(0);
+  });
+
+  it("keeps only what the bytes prove is an image or a PDF, and closes with the call", async () => {
+    const s = await inCall();
+    const patient = { kind: "patient" as const, ctx: s.patient };
+    const prep = await prepareChatUploads(patient, s.appointmentId, [
+      { mime: "image/png", size: 100 },
+      { mime: "image/png", size: 100 },
+    ]);
+    if (!prep.ok) throw new Error(prep.message);
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
+    const gif = new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 2]);
+    await storageAdmin.storage.from(CHAT_BUCKET).upload(prep.uploads[0].path, new Blob([png]), { contentType: "image/png" });
+    await storageAdmin.storage.from(CHAT_BUCKET).upload(prep.uploads[1].path, new Blob([gif]), { contentType: "image/png" });
+    expect(await sendChat(patient, s.appointmentId, { body: "", files: [{ path: prep.uploads[1].path, name: "x.png" }] })).toMatchObject({
+      ok: false,
+      message: "Atașați doar imagini (JPEG, PNG) sau PDF.",
+    });
+    expect(await sendChat(patient, s.appointmentId, { body: "", files: [{ path: "pending/p_altcineva/" + randomUUID(), name: "x.png" }] })).toMatchObject({ ok: false });
+    expect(await sendChat(patient, s.appointmentId, { body: "", files: [{ path: prep.uploads[0].path, name: "C:\\poze\\eczema.png" }] })).toEqual({ ok: true });
+    const [m] = (await readChat({ kind: "doctor", ctx: s.ctx }, s.appointmentId))!.messages;
+    expect(m.files).toEqual([expect.objectContaining({ name: "eczema.png", mime: "image/png", url: expect.stringContaining("http") })]);
+
+    await closeTeleconsult(s.ctx, s.appointmentId, { outcome: "completed" });
+    expect(await chatHead(patient, s.appointmentId)).toEqual({ count: 1, open: false });
+    expect(await sendChat(patient, s.appointmentId, { body: "Încă ceva" })).toMatchObject({ ok: false });
+    expect((await readChat(patient, s.appointmentId))?.messages).toHaveLength(1);
   });
 });

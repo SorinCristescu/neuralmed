@@ -8,6 +8,7 @@ import { imHere, patientIncident } from "@/features/telemedicine/server/call-act
 import type { CallProvider } from "@/features/telemedicine/server/call";
 
 import { useCall, type CallIncident } from "./call-context";
+import { TeleconsultChat } from "../chat/TeleconsultChat";
 import SimulatedCall from "./SimulatedCall";
 import { CallControls, VideoTile } from "./ui";
 import WherebyCall from "./WherebyCall";
@@ -163,6 +164,7 @@ function InCall({ appointmentId, physicianName }: PatientCallProps) {
             {doctorMessage}
           </div>
         )}
+        <ChatCard appointmentId={appointmentId} physicianName={physicianName} />
         <VideoTile stream={call.local} muted mirrored label="Previzualizare" className="aspect-video w-full rounded-[var(--r-card)]" />
         <NMButton type="button" variant="ghost" onClick={call.leave}>
           Ies din sală
@@ -172,6 +174,7 @@ function InCall({ appointmentId, physicianName }: PatientCallProps) {
   }
 
   return (
+    <div className="grid gap-4">
     <div className="relative grid h-[min(78dvh,720px)] grid-rows-[minmax(0,1fr)_auto] gap-2 rounded-[var(--r-card)] bg-[#0E0F12] p-2" data-doc="apel-pacient">
       <div className="relative min-h-0">
         <VideoTile stream={call.remote} label={call.remoteName ?? physicianName} className="size-full rounded-[18px]" />
@@ -185,6 +188,18 @@ function InCall({ appointmentId, physicianName }: PatientCallProps) {
         )}
       </div>
       <CallControls rounded micOn={call.micOn} camOn={call.camOn} onMic={call.toggleMic} onCam={call.toggleCam} onLeave={call.leave} leaveLabel="Ies din apel" />
+    </div>
+    <ChatCard appointmentId={appointmentId} physicianName={physicianName} />
+    </div>
+  );
+}
+
+/** The chat with the doctor (Q-B6, Q-B11): photos or PDFs, in the waiting room and under the call. */
+function ChatCard({ appointmentId, physicianName }: { appointmentId: string; physicianName: string }) {
+  return (
+    <div className="grid gap-2 rounded-[var(--r-card)] bg-card p-3">
+      <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">Mesaje cu {physicianName}</p>
+      <TeleconsultChat appointmentId={appointmentId} side="patient" otherName={physicianName} className="max-h-80" />
     </div>
   );
 }

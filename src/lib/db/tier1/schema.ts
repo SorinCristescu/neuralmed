@@ -1233,6 +1233,18 @@ export const teleconsultReports = tier1.table("teleconsult_reports", {
   decidedAt: timestamp("decided_at", { withTimezone: true }),
 });
 
+// Telemedicina (0149, #254): how many chat messages a Teleconsultație has; both sides poll it.
+export const teleconsultChatHeads = tier1.table("teleconsult_chat_heads", {
+  appointmentId: uuid("appointment_id")
+    .primaryKey()
+    .references(() => appointments.id, { onDelete: "cascade" }),
+  practiceId: uuid("practice_id")
+    .notNull()
+    .references(() => practices.id, { onDelete: "cascade" }),
+  messageCount: integer("message_count").notNull().default(0),
+  lastMessageAt: timestamp("last_message_at", { withTimezone: true }),
+});
+
 // Telemedicina (0143, #250): the specialties of HG 1133/2022 Anexa 1 art. 2,
 // one row per catalogue code, with the Platform's two switches.
 export const teleconsultSpecialties = tier1.table("teleconsult_specialties", {
