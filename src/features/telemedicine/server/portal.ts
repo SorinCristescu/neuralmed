@@ -10,7 +10,8 @@ import {
   type PatientPortalContext,
 } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
-import { appointments, specialty } from "@/lib/db/tier1/schema";
+import { appointments, specialty, teleconsultOutcomes } from "@/lib/db/tier1/schema";
+import type { Outcome } from "@/features/telemedicine/outcome";
 import { parseTelemedicineTexts } from "@/features/telemedicine/setup";
 
 // The patient's side of a Teleconsultație booking (#252): the identity it
@@ -152,6 +153,8 @@ export type TeleconsultBlock = {
   acceptance: Acceptance | null;
   /** The call has not ended and the Programare is live: the acceptance may still be given. */
   open: boolean;
+  /** How it ended (#256), once it did. */
+  outcome: Outcome | null;
 };
 
 const lei = (cents: number) => `${(cents / 100).toLocaleString("ro-RO", { maximumFractionDigits: 2 })} lei`;
@@ -179,6 +182,11 @@ export async function teleconsultBlock(
     ? await db1.select({ nameRo: specialty.nameRo }).from(specialty).where(eq(specialty.code, appt.physicianSpecialty))
     : [];
   const texts = parseTelemedicineTexts(appt.settings);
+  const [ended] = await db1
+    .select({ outcome: teleconsultOutcomes.outcome })
+    .from(teleconsultOutcomes)
+    .where(eq(teleconsultOutcomes.appointmentId, appt.id));
+  const outcome = (ended?.outcome as Outcome | undefined) ?? null;
   return {
     appointmentId: appt.id,
     patientId: appt.patientRef,
@@ -188,6 +196,7 @@ export async function teleconsultBlock(
     doctor: { name: appt.physicianName, qualification: name ? `medic, ${name.nameRo}` : "medic" },
     fee: lei(appt.priceCents),
     acceptance: await getAcceptance(ctx, { appointmentId: appt.id, patientId: appt.patientRef }),
-    open: appt.status !== "cancelled" && appt.endsAt.getTime() > now.getTime(),
+    open: !outcome && (appt.status === "booked" || appt.status === "confirmed") && appt.endsAt.getTime() > now.getTime(),
+    outcome,
   };
 }

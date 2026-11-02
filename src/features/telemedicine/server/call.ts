@@ -191,7 +191,7 @@ export async function markPatientSeen(
 }
 
 /** The appointment's doctor, while the session is open: the only one who may act on the call. */
-async function ownSession(ctx: PracticeContext, appointmentId: string): Promise<SessionRow | null> {
+export async function ownSession(ctx: PracticeContext, appointmentId: string): Promise<SessionRow | null> {
   const [row] = await db1
     .select({ session: teleconsultSessions, physicianId: appointments.physicianId })
     .from(teleconsultSessions)
@@ -255,16 +255,4 @@ export async function recordIncident(
     .update(teleconsultSessions)
     .set({ incidents: sql`${teleconsultSessions.incidents} || ${entry}::jsonb` })
     .where(and(eq(teleconsultSessions.appointmentId, appointmentId), isNull(teleconsultSessions.endedAt)));
-}
-
-/** The doctor closes the call: the room ends for everyone. The outcome buttons come with T7. */
-export async function endCall(ctx: PracticeContext, appointmentId: string): Promise<CallActionResult> {
-  const s = await ownSession(ctx, appointmentId);
-  if (!s) return NOT_YOURS;
-  await db1
-    .update(teleconsultSessions)
-    .set({ endedAt: sql`coalesce(${teleconsultSessions.endedAt}, now())` })
-    .where(eq(teleconsultSessions.appointmentId, appointmentId));
-  if (s.meetingId) await deleteMeeting(s.meetingId).catch(() => undefined);
-  return { ok: true };
 }

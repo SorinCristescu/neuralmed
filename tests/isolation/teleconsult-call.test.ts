@@ -7,7 +7,6 @@ import { bookAppointmentForContext } from "@/features/schedule/server/appointmen
 import { TELECONSULT_INFO_VERSION } from "@/features/telemedicine/info-text";
 import {
   doctorCallAccess,
-  endCall,
   ensureSession,
   markAdmitted,
   markPatientSeen,
@@ -16,13 +15,18 @@ import {
   sendQuickMessage,
   verifyIdentity,
 } from "@/features/telemedicine/server/call";
+import { markNoShows } from "@/features/schedule/server/no-show";
+import { closeTeleconsult, moveTeleconsult } from "@/features/telemedicine/server/close";
+import { markDoctorAbsent } from "@/features/telemedicine/server/doctor-absent";
 import { listTeleconsultLive } from "@/features/telemedicine/server/live";
+import { runWithAuditedPracticeContext } from "@/lib/db/session";
+import { sql } from "drizzle-orm";
 import { recordAcceptance } from "@/features/telemedicine/server/portal";
 import { passTestCall, testCallStatus } from "@/features/telemedicine/server/test-call";
 import type { PracticeContext } from "@/lib/auth/context";
 import type { PatientPortalContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
-import { appointments, memberAvailability, members, practices, teleconsultSessions, visitTypes } from "@/lib/db/tier1/schema";
+import { appointments, memberAvailability, members, practices, teleconsultOutcomes, teleconsultSessions, visitTypes } from "@/lib/db/tier1/schema";
 
 // The call's rules (#253), on the simulated provider (run without
 // WHEREBY_API_KEY): the window, the acceptance, only the appointment's own
@@ -113,7 +117,7 @@ describe("the Teleconsultație call (#253)", () => {
     expect(await verifyIdentity(s.ctx, s.appointmentId)).toEqual({ ok: true });
     await recordIncident(s.appointmentId, { kind: "reconnecting", side: "patient" });
     await recordIncident(s.appointmentId, { kind: "made-up", side: "patient" });
-    expect(await endCall(s.ctx, s.appointmentId)).toEqual({ ok: true });
+    expect(await closeTeleconsult(s.ctx, s.appointmentId, { outcome: "completed" })).toEqual({ ok: true });
     const [row] = await db1.select().from(teleconsultSessions).where(eq(teleconsultSessions.appointmentId, s.appointmentId));
     expect(row.patientArrivedAt).not.toBeNull();
     expect(row.admittedAt).not.toBeNull();
@@ -162,5 +166,85 @@ describe("the Teleconsultație call (#253)", () => {
     expect((await testCallStatus(s.ctx)).passedAt).not.toBeNull();
     await db1.update(practices).set({ telemedicineEnabled: false }).where(eq(practices.id, s.practiceId));
     expect(await passTestCall(s.ctx)).toMatchObject({ ok: false });
+  });
+
+  // ── After the call (#256) ──────────────────────────────────────────────
+  const journals = (ctx: PracticeContext, appointmentId: string) =>
+    runWithAuditedPracticeContext(ctx, { action: "teleconsult_journal.read" }, async (tx) =>
+      (await tx.execute(sql`select outcome, journal from tier2.teleconsult_journals where appointment_id = ${appointmentId} order by created_at`)) as unknown as {
+        outcome: string;
+        journal: { patientName: string; identityVerifiedAt: string | null; incidents: unknown[] };
+      }[],
+    );
+  const statusOf = async (id: string) => (await db1.select({ s: appointments.status }).from(appointments).where(eq(appointments.id, id)))[0].s;
+  async function inCall() {
+    const s = await setup();
+    await recordAcceptance(s.patient, { appointmentId: s.appointmentId, patientId: s.patientId, infoVersion: TELECONSULT_INFO_VERSION, scribeConsent: false });
+    await patientCallAccess(s.patient, s.appointmentId);
+    await doctorCallAccess(s.ctx, s.appointmentId);
+    return s;
+  }
+
+  it("closes normally: the outcome once, the journal in the Fișa, the appointment held, the call over", async () => {
+    const s = await inCall();
+    await markAdmitted(s.ctx, s.appointmentId);
+    await verifyIdentity(s.ctx, s.appointmentId);
+    await recordIncident(s.appointmentId, { kind: "reconnecting", side: "doctor" });
+    expect(await closeTeleconsult(s.otherCtx, s.appointmentId, { outcome: "completed" })).toMatchObject({ ok: false });
+    expect(await closeTeleconsult(s.ctx, s.appointmentId, { outcome: "completed" })).toEqual({ ok: true });
+    expect(await closeTeleconsult(s.ctx, s.appointmentId, { outcome: "technical" })).toMatchObject({ ok: false, message: "Teleconsultația e deja închisă." });
+    const [o] = await db1.select().from(teleconsultOutcomes).where(eq(teleconsultOutcomes.appointmentId, s.appointmentId));
+    expect(o).toMatchObject({ outcome: "completed", decidedBy: s.ctx.memberId });
+    const [j] = await journals(s.ctx, s.appointmentId);
+    expect(j.outcome).toBe("completed");
+    expect(j.journal).toMatchObject({ patientName: "Ion Apel" });
+    expect(j.journal.identityVerifiedAt).not.toBeNull();
+    expect(j.journal.incidents).toHaveLength(1);
+    expect(await statusOf(s.appointmentId)).toBe("completed");
+    expect(await doctorCallAccess(s.ctx, s.appointmentId)).toMatchObject({ ok: false, reason: "ended" });
+  });
+
+  it("marks «Pacientul nu a venit» only 10 minutes after the start, and only before admission (Q-B10)", async () => {
+    const s = await inCall();
+    expect(await closeTeleconsult(s.ctx, s.appointmentId, { outcome: "patient_absent" })).toMatchObject({ ok: false });
+    const later = new Date(s.startsAt.getTime() + 11 * 60_000);
+    const sent: { kind: string; subject: string }[] = [];
+    const email = async (m: { kind: string; subject: string }) => (sent.push(m), true);
+    expect(await closeTeleconsult(s.ctx, s.appointmentId, { outcome: "patient_absent" }, later, { email })).toEqual({ ok: true });
+    expect(sent).toEqual([expect.objectContaining({ kind: "teleconsult_not_held", subject: expect.stringContaining("a fost ratată") })]);
+    expect(await statusOf(s.appointmentId)).toBe("no_show");
+  });
+
+  it("moves: the journal of the hour that did not happen, and a new room at the next entry", async () => {
+    const s = await inCall();
+    const moved = await moveTeleconsult(s.ctx, s.appointmentId);
+    expect(moved).toMatchObject({ ok: true, href: expect.stringContaining(`appointment=${s.appointmentId}`) });
+    expect(await db1.select().from(teleconsultSessions).where(eq(teleconsultSessions.appointmentId, s.appointmentId))).toEqual([]);
+    expect((await journals(s.ctx, s.appointmentId)).map((j) => j.outcome)).toEqual(["moved"]);
+    expect(await doctorCallAccess(s.ctx, s.appointmentId)).toMatchObject({ ok: true });
+  });
+
+  it("ends a Teleconsultație whose doctor never came in, 15 minutes after the start, once", async () => {
+    const s = await setup();
+    const sent: { kind: string; subject: string }[] = [];
+    const scope = { practiceIds: [s.practiceId], email: async (m: { kind: string; subject: string }) => (sent.push(m), true) };
+    expect(await markDoctorAbsent(new Date(s.startsAt.getTime() + 14 * 60_000), scope)).toEqual([]);
+    const at = new Date(s.startsAt.getTime() + 16 * 60_000);
+    expect(await markDoctorAbsent(at, scope)).toEqual([{ appointmentId: s.appointmentId, practiceId: s.practiceId }]);
+    expect(await markDoctorAbsent(at, scope)).toEqual([]);
+    expect(await statusOf(s.appointmentId)).toBe("cancelled");
+    expect(sent).toEqual([expect.objectContaining({ kind: "teleconsult_not_held", subject: expect.stringContaining("nu a avut loc") })]);
+    // The doctor who came in is never marked absent.
+    const t = await inCall();
+    expect(await markDoctorAbsent(new Date(t.startsAt.getTime() + 16 * 60_000), { practiceIds: [t.practiceId] })).toEqual([]);
+  });
+
+  it("leaves a Teleconsultație to its call: no «Neprezentat» before the window shuts", async () => {
+    const s = await setup();
+    const scope = { practiceIds: [s.practiceId] };
+    await markNoShows(new Date(s.startsAt.getTime() + 60_000), scope);
+    expect(await statusOf(s.appointmentId)).toBe("booked");
+    await markNoShows(new Date(s.startsAt.getTime() + 51 * 60_000), scope); // 20 min + 30 min window + 1
+    expect(await statusOf(s.appointmentId)).toBe("no_show");
   });
 });

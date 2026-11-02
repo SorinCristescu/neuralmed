@@ -57,6 +57,9 @@ import {
   listPublishedConsentTemplates,
 } from "@/features/patients/server/actions";
 import { canClinical, isPhysician } from "@/lib/auth/capabilities";
+import { TeleconsultJournals } from "@/components/features/telemedicine/TeleconsultJournals";
+import { telemedicineEnabled } from "@/features/telemedicine/eligibility";
+import { listTeleconsultJournals } from "@/features/telemedicine/server/close";
 import { getPracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
 import { members, practices, visitTypes } from "@/lib/db/tier1/schema";
@@ -368,6 +371,11 @@ export default async function PatientPage({
   const historyVisits = visits.filter(
     (v) => v.status === "confirmed" || v.status === "manual",
   );
+  // Teleconsultații journals (#256, HG 1133 art. 10): clinical staff, best-effort.
+  const teleJournals =
+    clinicalView && telemedicineEnabled()
+      ? await listTeleconsultJournals(ctx, id).catch(() => [])
+      : [];
 
   // P2 — CNAS insured status and referral lookup: physicians in a cabinet
   // with a CNAS contract. The card explains any missing setup itself.
@@ -453,6 +461,10 @@ export default async function PatientPage({
 
       {/* No heading here — the tab label already names this panel. */}
       <section className="grid gap-2">
+        <TeleconsultJournals entries={teleJournals} />
+        {teleJournals.length > 0 && (
+          <p className="mt-4 font-mono text-[11px] uppercase tracking-[0.04em] text-faint">Consultații</p>
+        )}
         {historyVisits.length === 0 ? (
           <p className="border border-dashed border-border-muted p-8 text-center font-mono text-xs uppercase tracking-[0.04em] text-faint">
             Nicio consultație încheiată încă — apar aici după confirmare.

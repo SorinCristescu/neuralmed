@@ -8,6 +8,7 @@ import { InvitationForms } from "@/components/features/onboarding/InvitationForm
 import { submitMyForm } from "@/features/portal/server/form-actions";
 import { getMyAppointment, getMyAppointmentForms, getMyTeleconsult, getPortalFamily } from "@/features/portal/server/actions";
 import { TeleconsultAcceptance } from "@/components/features/portal/shell/TeleconsultAcceptance";
+import { TeleconsultAfter } from "@/components/features/telemedicine/TeleconsultAfter";
 import { callLineFor, deadlineLine } from "@/features/schedule/move-days";
 import { formatAppTime } from "@/lib/datetime";
 
@@ -101,6 +102,7 @@ export default async function PortalAppointment({
         )}
       </div>
 
+      {teleconsult && <TeleconsultAfter block={teleconsult} />}
       {teleconsult && <TeleconsultAcceptance block={teleconsult} />}
 
       {/* The forms this Programare owes (#88): where the invitation e-mail leads. */}

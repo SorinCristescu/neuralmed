@@ -10,6 +10,7 @@ import { moveFormsDue, revokeFormsForCancelled } from "@/features/onboarding/ser
 import { listSlots, type Slot } from "@/features/schedule/server/slots";
 import { sendAppointmentConfirmation } from "@/features/schedule/server/confirmation";
 import { sendAppointmentCancelled, sendAppointmentMoved } from "@/features/schedule/server/appointment-change";
+import { resetTeleconsultSession } from "@/features/telemedicine/server/session-reset";
 import { pushAppointmentEvent } from "@/features/schedule/server/appointment-push";
 import { videoBookingRefusal } from "@/features/telemedicine/server/booking-guard";
 import type { PushSender } from "@/features/notifications/server/push";
@@ -798,6 +799,9 @@ export async function rescheduleAppointmentForContext(
         ),
       );
     await moveFormsDue(ctx.practiceId, params.appointmentId, startsAt);
+    // A Teleconsultație at a new hour gets a new call (#256): the old
+    // session (maybe ended) and its room are forgotten.
+    if (timeChanged) await resetTeleconsultSession(params.appointmentId);
     // The move e-mail (ticket #70): the new time and the old one, whoever
     // moved it — only when the time changed; a change of Medic at the same
     // time sends none. Never for Venit direct, the demo or the reception test

@@ -5,6 +5,7 @@ import { and, eq, inArray, lte, sql } from "drizzle-orm";
 import { runWithAuditedSystemContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { appointments } from "@/lib/db/tier1/schema";
+import { JOIN_CLOSES_AFTER_MINUTES } from "@/features/telemedicine/call-window";
 
 // No-show marking. An appointment still BOOKED (never confirmed — not by the
 // patient from the e-mail, not by reception's "Confirmă") whose start time
@@ -17,6 +18,8 @@ import { appointments } from "@/lib/db/tier1/schema";
 //   · an appointment whose consultation was already started (a non-aborted
 //     tier2 visit linked to it) is NOT a no-show, even if nobody confirmed it
 //     — the patient is in the room.
+//
+// A Teleconsultație waits until its call window shuts (see below).
 //
 // A patient who turns up after being marked still gets seen: starting the
 // consultation links to a no_show appointment and completing it moves it to
@@ -33,6 +36,15 @@ export async function markNoShows(
       and(
         eq(appointments.status, "booked"),
         lte(appointments.startsAt, now),
+        // A Teleconsultație (#256) is decided in the call: «Pacientul nu a
+        // venit» by the doctor, «Medicul nu a intrat» by its own cron. Only
+        // one nobody closed is marked here, once its call window has shut,
+        // and only if the patient never came into the waiting room.
+        sql`(${appointments.modality} <> 'video' or (
+              ${appointments.endsAt} <= ${new Date(now.getTime() - JOIN_CLOSES_AFTER_MINUTES * 60_000).toISOString()}::timestamptz
+              and not exists (select 1 from tier1.teleconsult_outcomes o where o.appointment_id = ${appointments.id})
+              and not exists (select 1 from tier1.teleconsult_sessions s
+                               where s.appointment_id = ${appointments.id} and s.patient_arrived_at is not null)))`,
         opts.practiceIds ? inArray(appointments.practiceId, opts.practiceIds) : undefined,
       ),
     );
