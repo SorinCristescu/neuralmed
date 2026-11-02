@@ -16,6 +16,8 @@ import {
 import { readClerkError } from "@/components/features/org/create-cabinet-form";
 import { CnasSigningSettings } from "@/components/features/settings/CnasSigningSettings";
 import { PricesPanel } from "@/components/features/settings/PricesPanel";
+import { TelemedicinePanel } from "@/components/features/settings/TelemedicinePanel";
+import { telemedicineTabAvailable } from "@/features/telemedicine/server/setupActions";
 import { DeclarePhysicianDialog } from "@/components/features/org/DeclarePhysicianDialog";
 import { MemberEditDialog, type EditableMember } from "@/components/features/org/MemberEditDialog";
 import { adminText, clinicalRoleText } from "@/features/members/labels";
@@ -462,6 +464,14 @@ export default function OrganizationPage() {
     void refreshTeam();
   }, [refreshTeam]);
 
+  // Organizație › Telemedicină (#251): admins only, while it is available.
+  const [teleTab, setTeleTab] = React.useState(false);
+  React.useEffect(() => {
+    telemedicineTabAvailable()
+      .then(setTeleTab)
+      .catch(() => undefined);
+  }, []);
+
   // Recepție lives here (it is how the practice answers). This page is a
   // client component, so the keyword list comes through the same server
   // action the settings hub used; null simply drops the keyword column.
@@ -506,6 +516,7 @@ export default function OrganizationPage() {
       ...(canManage ? (["preturi"] as const) : []),
       "receptie",
       ...(canManage ? (["cnas"] as const) : []),
+      ...(canManage && teleTab ? (["telemedicina"] as const) : []),
     ],
     "date-organizatie",
   );
@@ -672,6 +683,15 @@ export default function OrganizationPage() {
                 hint="Contractul CNAS, parafele și semnătura electronică a medicilor"
               >
                 CNAS și semnătură
+              </NMTabsTrigger>
+            )}
+            {canManage && teleTab && (
+              <NMTabsTrigger
+                value="telemedicina"
+                data-doc="tab-telemedicina"
+                hint="Teleconsultații video: pornire, medici, program și textele pentru pacienți"
+              >
+                Telemedicină
               </NMTabsTrigger>
             )}
           </NMTabsList>
@@ -995,6 +1015,12 @@ export default function OrganizationPage() {
           {canManage && (
             <NMTabsContent value="cnas" className="flex flex-col gap-6 p-8 pt-6">
               <CnasSigningSettings />
+            </NMTabsContent>
+          )}
+
+          {canManage && teleTab && (
+            <NMTabsContent value="telemedicina" className="flex flex-col gap-6 p-8 pt-6">
+              <TelemedicinePanel onOpenTab={setTab} />
             </NMTabsContent>
           )}
         </div>

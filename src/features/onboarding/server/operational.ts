@@ -147,6 +147,13 @@ export async function savePhysicianSchedule(params: z.infer<typeof hoursSchema>)
       .update(members)
       .set({ specialty: parsed.data.specialty })
       .where(eq(members.id, member.id));
+    // Each weekday keeps its La cabinet / Video / Ambele mode, set in
+    // Organizație › Telemedicină (#251): the rewrite must not reset it.
+    const before = await tx
+      .select({ weekday: memberAvailability.weekday, modality: memberAvailability.modality })
+      .from(memberAvailability)
+      .where(eq(memberAvailability.memberId, member.id));
+    const modalityOf = new Map(before.map((r) => [r.weekday, r.modality]));
     await tx
       .delete(memberAvailability)
       .where(eq(memberAvailability.memberId, member.id));
@@ -158,6 +165,7 @@ export async function savePhysicianSchedule(params: z.infer<typeof hoursSchema>)
           weekday: h.weekday,
           startTime: h.startTime,
           endTime: h.endTime,
+          modality: modalityOf.get(h.weekday) ?? "office",
         })),
       );
     }

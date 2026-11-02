@@ -3,6 +3,7 @@ import "server-only";
 import { and, asc, count, eq, gt, ne, sql } from "drizzle-orm";
 
 import { validateAssignableTemplate } from "@/features/forms/server/archive";
+import { telemedicineEnabled } from "@/features/telemedicine/eligibility";
 import type { SpecialtyValue } from "@/features/onboarding/specialties";
 import { canManage } from "@/lib/auth/capabilities";
 import type { PracticeContext } from "@/lib/auth/context";
@@ -39,6 +40,8 @@ export type VisitTypeRow = {
   priceCents: number;
   onlineBooking: boolean;
   active: boolean;
+  /** «office» or «video» (0143, #251). */
+  modality: string;
   noteTemplateId: string | null;
   intakeTemplateId: string | null;
   /** Appointments that point at it: when > 0 it can be deactivated, not deleted. */
@@ -49,6 +52,8 @@ export type PricesView = {
   visitTypes: VisitTypeRow[];
   templates: { id: string; kind: string; name: string }[];
   disclosePrices: boolean;
+  /** Telemedicina is available: the editor offers «Video» (#251). */
+  telemedicine: boolean;
 };
 
 export async function getPricesViewForContext(ctx: PracticeContext): Promise<PricesView | null> {
@@ -69,6 +74,7 @@ export async function getPricesViewForContext(ctx: PracticeContext): Promise<Pri
         priceCents: visitTypes.priceCents,
         onlineBooking: visitTypes.onlineBooking,
         active: visitTypes.active,
+        modality: visitTypes.modality,
         noteTemplateId: visitTypes.noteTemplateId,
         intakeTemplateId: visitTypes.intakeTemplateId,
         appointmentCount: sql<number>`coalesce(${used.n}, 0)::int`,
@@ -98,6 +104,7 @@ export async function getPricesViewForContext(ctx: PracticeContext): Promise<Pri
     visitTypes: types,
     templates,
     disclosePrices: settings.voicePriceDisclosure === true,
+    telemedicine: telemedicineEnabled(),
   };
 }
 
@@ -112,13 +119,32 @@ export type VisitTypeInput = {
   intakeTemplateId?: string | null;
   onlineBooking?: boolean;
   active?: boolean;
+  /** «video» makes it a Teleconsultație (#251); undefined leaves it as it is. */
+  modality?: "office" | "video";
 };
+
+const VIDEO_NEEDS_PRICE = "O teleconsultație are un preț mai mare decât 0.";
 
 export async function saveVisitTypeForContext(
   ctx: PracticeContext,
   input: VisitTypeInput,
 ): Promise<{ ok: true; id: string } | VisitTypeFailure> {
   if (!canManage(ctx)) return FORBIDDEN;
+
+  // A video visit type is never free (Q-P4). When the save leaves the
+  // modality as it is, the stored one decides.
+  let modality = input.modality;
+  if (modality === undefined && input.id && input.priceCents <= 0) {
+    const [existing] = await db1
+      .select({ modality: visitTypes.modality })
+      .from(visitTypes)
+      .where(and(eq(visitTypes.id, input.id), eq(visitTypes.practiceId, ctx.practiceId)));
+    modality = existing?.modality === "video" ? "video" : undefined;
+  }
+  if (modality === "video" && input.priceCents <= 0) return fail("VALIDATION", VIDEO_NEEDS_PRICE);
+  if (input.modality === "video" && !telemedicineEnabled()) {
+    return fail("VALIDATION", "Telemedicina nu este disponibilă încă.");
+  }
 
   // Assigned templates must be the cabinet's own, of the right kind, and not
   // archived (TASK-077). Clearing a slot is always allowed — it is how a
@@ -141,6 +167,7 @@ export async function saveVisitTypeForContext(
     ...(input.intakeTemplateId !== undefined ? { intakeTemplateId: input.intakeTemplateId } : {}),
     ...(input.onlineBooking !== undefined ? { onlineBooking: input.onlineBooking } : {}),
     ...(input.active !== undefined ? { active: input.active } : {}),
+    ...(input.modality !== undefined ? { modality: input.modality } : {}),
   };
 
   if (input.id) {
