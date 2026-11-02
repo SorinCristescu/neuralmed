@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { NMButton } from "@/components/nm/button";
 import { NMDialog, NMDialogContent, NMDialogTitle, NMDialogTrigger } from "@/components/nm/dialog";
+import { NMSwitch } from "@/components/nm/switch";
+import { NMTabs, NMTabsList, NMTabsTrigger } from "@/components/nm/tabs";
 import { Hint } from "@/components/ui/hint";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
@@ -268,5 +270,27 @@ describe("NMButton hint", () => {
     expect((await screen.findByRole("tooltip")).textContent).toBe(
       "Fișa devine definitivă",
     );
+  });
+
+  // The tooltip trigger stamps its own data-state ("closed") on the control.
+  // On a tab or a switch that hid the active tab's blue bar and the switch's
+  // "on" look, both styled off the control's own data-state.
+  it("leaves a hinted tab's and switch's own state alone", () => {
+    inShell(
+      <>
+        <NMTabs value="b">
+          <NMTabsList>
+            <NMTabsTrigger value="a" hint="Primul">A</NMTabsTrigger>
+            <NMTabsTrigger value="b" hint="Al doilea">B</NMTabsTrigger>
+          </NMTabsList>
+        </NMTabs>
+        <Hint text="Pornește">
+          <NMSwitch checked aria-label="Comutator" />
+        </Hint>
+      </>,
+    );
+    expect(screen.getByRole("tab", { name: "B" }).getAttribute("data-state")).toBe("active");
+    expect(screen.getByRole("tab", { name: "A" }).getAttribute("data-state")).toBe("inactive");
+    expect(screen.getByRole("switch", { name: "Comutator" }).getAttribute("data-state")).toBe("checked");
   });
 });
