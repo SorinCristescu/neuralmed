@@ -44,7 +44,7 @@ import type { CalendarAppointment, TCalendarView } from "./types";
 // - From 72rem (a 1440px screen with the sidebar open): still one row,
 //   compact (smaller text, buttons and selects).
 // - Below 72rem: two rows. The date and the two actions on top; the views
-//   and filters under them. Nothing runs off the page.
+//   and filters under them, both rows aligned right. Nothing runs off the page.
 
 function deLinker(n: number): string {
   return n >= 20 ? "de " : "";
@@ -263,7 +263,7 @@ export function CalendarHeader({
           <DateNavigator view={view} appointments={appointments} />
         </div>
 
-        <div className="order-3 flex w-full flex-wrap items-center gap-1.5 @min-[40rem]:flex-nowrap @min-[72rem]:order-2 @min-[72rem]:ml-auto @min-[72rem]:w-auto">
+        <div className="order-3 flex w-full flex-wrap items-center gap-1.5 @min-[40rem]:flex-nowrap @min-[40rem]:justify-end @min-[72rem]:order-2 @min-[72rem]:ml-auto @min-[72rem]:w-auto">
           <div className="inline-flex shrink-0">
             {VIEWS.map(({ view: v, label, hint, icon: Icon }, i) => (
               <Hint key={v} text={hint} side="bottom">
