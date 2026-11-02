@@ -195,6 +195,8 @@ function MemberRow({
                 </button>
               </Hint>
             )}
+            {/* Holds the trash icon's place, so every pencil sits in one column. */}
+            {(isSelf || isOwner) && <span aria-hidden className="size-4" />}
           </div>
         </td>
       )}
