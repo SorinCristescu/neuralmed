@@ -1,6 +1,6 @@
 # Etapa 4 — Abonament, plăți, onboarding, GDPR
 
-> **Stare (2 noiembrie 2026):** plan aprobat; tichetele 4.1–4.13 pe GitHub. Înlocuiește secțiunea „Etapa 4” din `plan-unic.md`.
+> **Stare (2 noiembrie 2026):** plan aprobat; tichetele 4.1–4.13 pe GitHub: #280 (4.1), #281 (4.2), #282 (4.3), #283 (4.4), #284 (4.5), #285 (4.6), #286 (4.7), #287 (4.8), #288 (4.9), #289 (4.10), #290 (4.11), #291 (4.12), #292 (4.13). Înlocuiește secțiunea „Etapa 4” din `plan-unic.md`.
 
 ## Context
 Etapa 4 din `docs/plans/plan-unic.md` e ultima piesă dinaintea plăților din telemedicină (5.9–5.13). Abonamentul există azi, dar e incomplet:
