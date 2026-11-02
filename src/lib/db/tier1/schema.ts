@@ -1212,6 +1212,27 @@ export const teleconsultOutcomes = tier1.table("teleconsult_outcomes", {
   decidedAt: timestamp("decided_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+// Telemedicina (0148, #256): «Nu s-a ținut», answered by the cabinet, decided by the Platform.
+export const teleconsultReports = tier1.table("teleconsult_reports", {
+  appointmentId: uuid("appointment_id")
+    .primaryKey()
+    .references(() => appointments.id, { onDelete: "cascade" }),
+  practiceId: uuid("practice_id")
+    .notNull()
+    .references(() => practices.id, { onDelete: "cascade" }),
+  reason: text("reason").notNull(),
+  patientNote: text("patient_note"),
+  reportedBy: text("reported_by").notNull(),
+  reportedAt: timestamp("reported_at", { withTimezone: true }).notNull().defaultNow(),
+  cabinetVersion: text("cabinet_version"),
+  cabinetAnsweredBy: uuid("cabinet_answered_by"),
+  cabinetAnsweredAt: timestamp("cabinet_answered_at", { withTimezone: true }),
+  decision: text("decision"),
+  decisionNote: text("decision_note"),
+  decidedBy: text("decided_by"),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+});
+
 // Telemedicina (0143, #250): the specialties of HG 1133/2022 Anexa 1 art. 2,
 // one row per catalogue code, with the Platform's two switches.
 export const teleconsultSpecialties = tier1.table("teleconsult_specialties", {

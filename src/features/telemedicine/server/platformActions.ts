@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { setTeleconsultSpecialtySwitch } from "@/features/telemedicine/server/specialties";
+import { decideReport } from "@/features/telemedicine/server/reports";
 import { requirePlatformCap } from "@/lib/auth/platform-context";
 import { logPlatformAction } from "@/lib/db/audit/log";
 
@@ -37,6 +38,30 @@ export async function setTeleconsultSpecialty(input: z.infer<typeof schema>): Pr
     actorClerkId: ctx.clerkUserId,
     action: `tele_spec_${field}=${value}.write`,
     resourceType: `specialty:${code}`,
+  });
+  revalidatePath("/platform/telemedicine");
+  return { ok: true };
+}
+
+const decideSchema = z.object({
+  appointmentId: z.uuid(),
+  decision: z.enum(["held", "not_held"]),
+  note: z.string().max(500).optional(),
+});
+
+/** The Platform decides a «Nu s-a ținut» (#256, Q-E2). Faza B attaches the refund to «not_held». */
+export async function decideTeleconsultReport(input: z.infer<typeof decideSchema>): Promise<Result> {
+  const ctx = await requirePlatformCap("telemedicine");
+  if (!ctx.isSuperAdmin) return { ok: false, message: "Doar superAdmin decide semnalările." };
+  const parsed = decideSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Date invalide." };
+  const r = await decideReport(parsed.data.appointmentId, { decision: parsed.data.decision, note: parsed.data.note }, ctx.clerkUserId);
+  if (!r.ok) return r;
+  await logPlatformAction({
+    actorClerkId: ctx.clerkUserId,
+    action: `tele_report=${parsed.data.decision}.write`,
+    resourceType: "appointment",
+    resourceId: parsed.data.appointmentId,
   });
   revalidatePath("/platform/telemedicine");
   return { ok: true };

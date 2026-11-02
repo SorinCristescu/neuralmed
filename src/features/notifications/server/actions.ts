@@ -14,7 +14,8 @@ import { listCalendarDataForContext } from "@/features/schedule/server/appointme
 import { countNotificationsForContext } from "@/features/notifications/server/count";
 import { listInboxForContext } from "@/features/messages/server/inbox";
 import { getNotificationPrefs } from "@/features/notifications/server/prefs";
-import { eventNotification, teleconsultWaitingItem } from "@/features/notifications/center";
+import { eventNotification, teleconsultReportItem, teleconsultWaitingItem } from "@/features/notifications/center";
+import { reportsAwaitingCabinet } from "@/features/telemedicine/server/reports";
 import { waitingForMe } from "@/features/telemedicine/server/live";
 import {
   eventType,
@@ -179,6 +180,10 @@ export async function getNotifications(): Promise<{
   // A patient in the waiting room of the doctor's Teleconsultație (#253, Q-C2).
   if (prefs.teleconsult_waiting.inApp) {
     for (const w of await waitingForMe(ctx).catch(() => [])) items.push(teleconsultWaitingItem(w));
+  }
+  // A «Nu s-a ținut» the cabinet owes an answer to (#256).
+  if (prefs.teleconsult_report.inApp) {
+    for (const r of await reportsAwaitingCabinet(ctx).catch(() => [])) items.push(teleconsultReportItem(r));
   }
 
   // What patients did on their own (#180): bookings, moves, cancellations

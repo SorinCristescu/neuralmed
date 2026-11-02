@@ -164,3 +164,17 @@ export function teleconsultWaitingItem(w: WaitingTeleconsult, now: Date = new Da
     read: false,
   };
 }
+
+/** The bell's item for a «Nu s-a ținut» the cabinet has not answered yet (#256, Q-E2). */
+export function teleconsultReportItem(r: { appointmentId: string; reportedAt: string; startsAt: string }): CenterItem {
+  return {
+    id: `tele-report:${r.appointmentId}`,
+    priority: "normal",
+    title: "Un pacient spune că teleconsultația nu s-a ținut",
+    detail: `Teleconsultația din ${formatAppTime(new Date(r.startsAt), "d MMMM, HH:mm")} · scrieți versiunea cabinetului`,
+    href: `/appointments/semnalari/${r.appointmentId}`,
+    createdAt: r.reportedAt,
+    dismissible: false,
+    read: false,
+  };
+}

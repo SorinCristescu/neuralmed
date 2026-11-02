@@ -9,6 +9,7 @@ import { db1 } from "@/lib/db/tier1/client";
 import { appointments } from "@/lib/db/tier1/schema";
 import { EVENT_WINDOW_DAYS } from "@/features/notifications/server/center";
 import { waitingForMe } from "@/features/telemedicine/server/live";
+import { reportsAwaitingCabinet } from "@/features/telemedicine/server/reports";
 import { teleconsultWaitingItemId } from "@/features/notifications/center";
 import {
   NOTIFICATION_META,
@@ -60,6 +61,9 @@ export async function countNotificationsForContext(
   const waiting = prefs.teleconsult_waiting.inApp
     ? (await waitingForMe(ctx, now).catch(() => [])).map(teleconsultWaitingItemId)
     : [];
+  const reports = prefs.teleconsult_report.inApp
+    ? (await reportsAwaitingCabinet(ctx).catch(() => [])).map((r) => `tele-report:${r.appointmentId}`)
+    : [];
 
   const since = new Date(now.getTime() - EVENT_WINDOW_DAYS * 86_400_000).toISOString();
   const high = NOTIFICATION_TYPES.filter((t) => NOTIFICATION_META[t].priority === "high");
@@ -100,6 +104,8 @@ export async function countNotificationsForContext(
           select 'appointment_upcoming', unnest(${textArray(upcoming)})
           union all
           select 'teleconsult_waiting', unnest(${textArray(waiting)})
+          union all
+          select 'teleconsult_report', unnest(${textArray(reports)})
         )
         select k, count(*)::int as n
           from items i

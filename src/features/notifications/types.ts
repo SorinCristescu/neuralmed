@@ -21,7 +21,9 @@ export type NotificationType =
   | "portal_appointment"
   | "form_completed"
   // A patient in the waiting room of the doctor's Teleconsultație (#253, Q-C2).
-  | "teleconsult_waiting";
+  | "teleconsult_waiting"
+  // A patient's «Nu s-a ținut» the cabinet has not answered yet (#256, Q-E2).
+  | "teleconsult_report";
 
 export type NotificationPriority = "high" | "normal";
 
@@ -99,6 +101,11 @@ export const NOTIFICATION_META: Record<
     priority: "high",
     href: "/dashboard",
   },
+  teleconsult_report: {
+    title: "Teleconsultație semnalată „Nu s-a ținut”",
+    priority: "normal",
+    href: "/notifications",
+  },
 };
 
 // Derived from the metadata so there is no second list to drift.
@@ -115,7 +122,8 @@ export const PHYSICIAN_ONLY_TYPES: NotificationType[] = ["draft_ready", "telecon
 export const MESSAGE_ONLY_TYPES: NotificationType[] = ["patient_message"];
 
 // The Recepție does not see completed forms (0142): a form is clinical.
-export const NOT_FOR_RECEPTION_TYPES: NotificationType[] = ["form_completed"];
+// Nor «Nu s-a ținut»: the cabinet's Admin or the appointment's doctor answers it.
+export const NOT_FOR_RECEPTION_TYPES: NotificationType[] = ["form_completed", "teleconsult_report"];
 
 // urgency_triage is the "patient redirected to 112" alert. Its IN-APP channel
 // is not a preference: a member cannot switch off the one durable channel that
@@ -176,6 +184,7 @@ export const DEFAULT_PREFS: NotificationPrefs = {
   form_completed: channels(true, false),
   // A patient waiting on camera: the doctor hears a chime in the app (Q-C2).
   teleconsult_waiting: channels(true, false),
+  teleconsult_report: channels(true, false),
   appointment_upcoming: {
     inApp: true,
     push: false,
