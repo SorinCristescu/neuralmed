@@ -104,7 +104,7 @@ export function Hint({
         onPointerMove={show ? claimOrYield : undefined}
         onFocus={show ? claimOrYield : undefined}
       >
-        {trigger}
+        <KeepControlState>{trigger}</KeepControlState>
       </TooltipTrigger>
       {show && (
         <TooltipContent side={side} align={align}>
@@ -113,6 +113,17 @@ export function Hint({
       )}
     </Tooltip>
   )
+}
+
+// Radix's TooltipTrigger stamps the tooltip's own data-state ("closed",
+// "delayed-open") on its child, and a child's own data-state loses to it. On a
+// tab ("active") or a switch ("checked") that wiped the state their styles read:
+// the active tab lost its blue bar. Nothing styles the tooltip's state on the
+// trigger, so it stops here and the control keeps its own.
+function KeepControlState(props: React.ComponentProps<typeof Slot.Root> & { "data-state"?: string }) {
+  const { "data-state": tooltipState, ...rest } = props
+  void tooltipState
+  return <Slot.Root {...rest} />
 }
 
 // Hints can nest: a channel icon inside an appointment card, a badge inside a
