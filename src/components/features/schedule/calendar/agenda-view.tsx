@@ -17,7 +17,7 @@ import { Hint } from "@/components/ui/hint";
 import { cn } from "@/lib/utils";
 import { useCalendar } from "./context";
 import { AppointmentDetailsDialog } from "./dialogs";
-import { ChannelIcon, EventDot, eventColorKey, eventColorVariants } from "./event-styles";
+import { ChannelIcon, EventDot, eventColorKey, eventColorVariants, VideoMark } from "./event-styles";
 import { appointmentCardHint, confirmationAlertClass } from "./helpers";
 import { useConfirmationAlert } from "./use-now";
 import {
@@ -99,6 +99,7 @@ function AgendaCard({
           </div>
 
           <div className="flex shrink-0 flex-col items-end gap-1">
+            <VideoMark modality={appointment.modality} className="size-4 text-primary" />
             <ChannelIcon channel={appointment.channel} className="size-4" />
             <span className="font-mono text-[10px] uppercase tracking-[0.04em]">
               {STATUS_LABEL_RO[appointment.status]}

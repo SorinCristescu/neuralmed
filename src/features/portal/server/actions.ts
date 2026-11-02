@@ -8,6 +8,7 @@ import { sql } from "drizzle-orm";
 import { portalLinkState, type PortalLinkState } from "@/features/patients/server/account-link";
 import {
   getPortalAppointment,
+  ownPortalAppointment,
   listPortalAppointments,
   portalFreeSlots,
   type PortalAppointment,
@@ -16,6 +17,7 @@ import {
 import type { FreeSlotsResult } from "@/features/schedule/server/action-link";
 import { listLinkQuestions, type LinkQuestion } from "@/features/portal/server/link-answers";
 import { listPortalFamily, type PortalPerson } from "@/features/portal/server/practices";
+import { teleconsultBlock, type TeleconsultBlock } from "@/features/telemedicine/server/portal";
 import { getPortalFollowup, portalFollowupsDue, type PortalFollowup } from "@/features/followup/server/portal";
 import {
   portalDocumentFile,
@@ -348,6 +350,14 @@ export async function deliverMyProfile(): Promise<void> {
   } catch (err) {
     console.error("[portal] sending the profile to the cabinets failed:", err instanceof Error ? err.message : err);
   }
+}
+
+/** A Teleconsultație's information and acceptance for its portal page (#252); null otherwise. */
+export async function getMyTeleconsult(appointmentId: string): Promise<TeleconsultBlock | null> {
+  const ctx = await portalContextFromClerk();
+  if (!ctx) return null;
+  const appt = await ownPortalAppointment(ctx, appointmentId);
+  return appt ? teleconsultBlock(ctx, appt) : null;
 }
 
 /** One Programare of the account (#86), or null when it is not one of its own. */

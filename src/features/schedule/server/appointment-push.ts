@@ -15,13 +15,15 @@ import { appointments, practices } from "@/lib/db/tier1/schema";
 // time, never the visit type or anything clinical; the tap opens the
 // Programare in the portal, behind the sign-in. Never throws.
 
-export type AppointmentPushKind = "booked" | "moved" | "cancelled" | "reminder";
+export type AppointmentPushKind = "booked" | "moved" | "cancelled" | "reminder" | "teleconsult_soon";
 
 const TITLE: Record<AppointmentPushKind, string> = {
   booked: "Programare nouă",
   moved: "Programare mutată",
   cancelled: "Programare anulată",
   reminder: "Programarea de mâine",
+  // A Teleconsultație, 10 minutes before (#252, Q-B4).
+  teleconsult_soon: "Teleconsultația începe în 10 minute",
 };
 
 export async function pushAppointmentEvent(
@@ -44,6 +46,7 @@ export async function pushAppointmentEvent(
       moved: `${a.practiceName}: noua oră este ${when}.`,
       cancelled: `${a.practiceName}: programarea de ${when} nu mai are loc.`,
       reminder: `${a.practiceName}: ${when}. Vă așteptăm.`,
+      teleconsult_soon: `${a.practiceName}: ${formatAppTime(a.startsAt, "'ora' HH:mm")}. Intrați din portal.`,
     }[input.kind];
     return await notifyPatient(
       {

@@ -38,6 +38,7 @@ export function CalendarContainer({ initialView }: { initialView: TCalendarView 
     selectedDate,
     setSelectedDate,
     selectedPhysicianId,
+    modalityFilter,
     appointments,
     ensureRange,
   } = useCalendar();
@@ -69,6 +70,7 @@ export function CalendarContainer({ initialView }: { initialView: TCalendarView 
         selectedPhysicianId === "all" ||
         appointment.physician.id === selectedPhysicianId;
       if (!physicianMatch) return false;
+      if (modalityFilter !== "all" && (appointment.modality ?? "office") !== modalityFilter) return false;
 
       if (view === "year") {
         const yearStart = new Date(selectedDate.getFullYear(), 0, 1);
@@ -125,7 +127,7 @@ export function CalendarContainer({ initialView }: { initialView: TCalendarView 
       );
       return start <= dayEnd && end >= dayStart;
     });
-  }, [appointments, selectedDate, selectedPhysicianId, view]);
+  }, [appointments, selectedDate, selectedPhysicianId, modalityFilter, view]);
 
   const singleDay = React.useMemo(
     () =>

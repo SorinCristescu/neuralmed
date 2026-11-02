@@ -42,6 +42,8 @@ async function claimDue(nowIso: string): Promise<Claimed[]> {
       and coalesce(p.settings->>'receptionTest', 'false') <> 'true'
       and a.status in ('booked', 'confirmed')
       and a.channel <> 'direct'
+      -- A Teleconsultație has its own memento, 10 minutes before (#252).
+      and a.modality = 'office'
       and a.reminder_t24_sent_at is null
       and a.starts_at > ${nowIso}::timestamptz
       and a.starts_at <= ${nowIso}::timestamptz + interval '24 hours'

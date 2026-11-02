@@ -88,6 +88,22 @@ export const patients = tier2.table(
   (t) => [index("patients_phone_hash_idx").on(t.phoneHash)],
 );
 
+// 0144 (#252): the patient accepted the HG 1133 information for one
+// Teleconsultație, and decided on the AI scribe listening (Q-B2, Q-B3).
+// Written in the portal only; appointment_id is tier1.appointments.id.
+export const teleconsultAcceptances = tier2.table("teleconsult_acceptances", {
+  appointmentId: uuid("appointment_id").primaryKey(),
+  practiceId: uuid("practice_id").notNull(),
+  patientId: uuid("patient_id")
+    .notNull()
+    .references(() => patients.id, { onDelete: "cascade" }),
+  infoVersion: text("info_version").notNull(),
+  acceptedAt: timestamp("accepted_at", { withTimezone: true }).notNull().defaultNow(),
+  acceptedByClerkUserId: text("accepted_by_clerk_user_id").notNull(),
+  scribeConsent: boolean("scribe_consent").notNull().default(false),
+  scribeDecidedAt: timestamp("scribe_decided_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const consents = tier2.table(
   "consents",
   {

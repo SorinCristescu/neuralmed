@@ -78,10 +78,12 @@ export function DirectArrivalDialog({
   // The physician is busy now: the server's message and today's free hours.
   const [busy, setBusy] = React.useState<{ message: string; slots: Slot[] } | null>(null);
   const [done, setDone] = React.useState<Done | null>(null);
-  const [visitTypeId, setVisitTypeId] = React.useState(visitTypes[0]?.id ?? "");
+  // Venit direct is in the cabinet: never a Teleconsultație (#252).
+  const officeTypes = visitTypes.filter((v) => v.modality !== "video");
+  const [visitTypeId, setVisitTypeId] = React.useState(officeTypes[0]?.id ?? "");
   const [physicianId, setPhysicianId] = React.useState(defaultPhysicianId ?? physicians[0]?.id ?? "");
 
-  const visitType = visitTypes.find((v) => v.id === visitTypeId);
+  const visitType = officeTypes.find((v) => v.id === visitTypeId);
   const eligible = eligiblePhysicians(physicians, visitType);
   const effectivePhysicianId = eligible.some((p) => p.id === physicianId) ? physicianId : (eligible[0]?.id ?? "");
 
@@ -239,7 +241,7 @@ export function DirectArrivalDialog({
                       <NMSelectValue placeholder="Alegeți…" />
                     </NMSelectTrigger>
                     <NMSelectContent>
-                      {visitTypes.map((v) => (
+                      {officeTypes.map((v) => (
                         <NMSelectItem key={v.id} value={v.id}>
                           {v.name} · {v.durationMin} min
                         </NMSelectItem>

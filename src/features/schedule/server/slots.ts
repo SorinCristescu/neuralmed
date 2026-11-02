@@ -60,7 +60,7 @@ export async function listSlots(params: {
 
   const rows = (await db1.execute(sql`
     with vt as (
-      select vt.id, vt.duration_min, vt.specialty, vt.practice_id,
+      select vt.id, vt.duration_min, vt.specialty, vt.practice_id, vt.modality,
              -- NULLIF so an empty-string setting falls back to the default
              -- rather than reaching AT TIME ZONE (which would raise on '').
              coalesce(nullif(p.settings->>'timezone', ''), ${APP_TIMEZONE}) as tz
@@ -97,9 +97,11 @@ export async function listSlots(params: {
              ((days.day + a.end_time)   at time zone vt.tz) as win_end,
              vt.duration_min
       from days
-      join tier1.member_availability a on a.weekday = days.weekday
-      join docs on docs.id = a.member_id
       cross join vt
+      join tier1.member_availability a on a.weekday = days.weekday
+        -- An interval serves the cabinet, video or both (#252, Q-A3).
+        and (a.modality = 'both' or a.modality = vt.modality)
+      join docs on docs.id = a.member_id
     ),
     grid as (
       select w.member_id, w.display_name,

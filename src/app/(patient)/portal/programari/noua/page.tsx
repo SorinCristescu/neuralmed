@@ -8,8 +8,9 @@ export const metadata = { title: "Programare nouă" };
 // «Programare nouă» (ticket #87): at a Cabinet where the person is already a
 // Pacient, for the visit types it allows online, at a free hour.
 
-export default async function NewPortalAppointment() {
+export default async function NewPortalAppointment({ searchParams }: { searchParams: Promise<{ mod?: string }> }) {
   const people = await getBookingOptions();
+  const { mod } = await searchParams;
   return (
     <PortalScreen
       title="Programare nouă"
@@ -20,7 +21,7 @@ export default async function NewPortalAppointment() {
         <Empty>Cabinetele dumneavoastră nu primesc încă programări online. Sunați la cabinet.</Empty>
       ) : (
         <div className="rounded-[var(--r-card)] border border-border-muted bg-card p-4 lg:border-border lg:p-6">
-          <NewAppointment people={people} />
+          <NewAppointment people={people} initialMode={mod === "video" ? "video" : undefined} />
         </div>
       )}
     </PortalScreen>

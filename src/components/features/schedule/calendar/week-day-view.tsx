@@ -29,7 +29,7 @@ import { cn } from "@/lib/utils";
 import { useCalendar } from "./context";
 import { DraggableAppointment, DroppableTimeBlock } from "./dnd";
 import { AppointmentDetailsDialog, QuickBookDialog } from "./dialogs";
-import { ChannelIcon, EventDot, eventColorKey, eventColorVariants } from "./event-styles";
+import { ChannelIcon, EventDot, eventColorKey, eventColorVariants, VideoMark } from "./event-styles";
 import { appointmentCardHint, confirmationAlertClass } from "./helpers";
 import { useConfirmationAlert } from "./use-now";
 import {
@@ -99,9 +99,10 @@ function AppointmentBlock({ appointment }: { appointment: CalendarAppointment })
               <p className="truncate font-semibold">{appointment.patientName}</p>
               {/* The forms' state (#106): ■ ready, ▶ waiting, ▲ at the cabinet. */}
               <ReadinessBadge row={appointment.forms} compact className="ml-auto" />
+              <VideoMark modality={appointment.modality} className={cn("size-3 shrink-0 text-primary", !appointment.forms?.total && "ml-auto")} />
               <ChannelIcon
                 channel={appointment.channel}
-                className={cn("size-3 shrink-0", !appointment.forms?.total && "ml-auto")}
+                className={cn("size-3 shrink-0", !appointment.forms?.total && appointment.modality !== "video" && "ml-auto")}
               />
             </div>
 

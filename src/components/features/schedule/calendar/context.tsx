@@ -111,6 +111,9 @@ interface ICalendarContext {
   setSelectedDate: (date: Date | undefined) => void;
   selectedPhysicianId: string | "all";
   setSelectedPhysicianId: (id: string | "all") => void;
+  /** Programări › the «Video» filter (#252, Q-D2). */
+  modalityFilter: "all" | "office" | "video";
+  setModalityFilter: (m: "all" | "office" | "video") => void;
   badgeVariant: TBadgeVariant;
   setBadgeVariant: (v: TBadgeVariant) => void;
   workingHours: TWorkingHours;
@@ -189,6 +192,7 @@ export function CalendarProvider({
   const [selectedPhysicianId, setSelectedPhysicianId] = React.useState<
     string | "all"
   >("all");
+  const [modalityFilter, setModalityFilter] = React.useState<"all" | "office" | "video">("all");
   const [appointments, setAppointments] =
     React.useState<CalendarAppointment[]>(() => initialAppointments.map(toWall));
   const [cancelled, setCancelled] =
@@ -355,6 +359,8 @@ export function CalendarProvider({
         setSelectedDate,
         selectedPhysicianId,
         setSelectedPhysicianId,
+        modalityFilter,
+        setModalityFilter,
         badgeVariant,
         setBadgeVariant,
         workingHours,

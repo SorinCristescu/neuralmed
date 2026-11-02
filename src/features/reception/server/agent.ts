@@ -1097,7 +1097,7 @@ async function getCabinetInfo(practiceId: string): Promise<unknown> {
   const priced = await db1
     .select({ name: visitTypes.name, priceCents: visitTypes.priceCents, active: visitTypes.active })
     .from(visitTypes)
-    .where(and(eq(visitTypes.practiceId, practiceId), eq(visitTypes.active, true)))
+    .where(and(eq(visitTypes.practiceId, practiceId), eq(visitTypes.active, true), eq(visitTypes.modality, "office")))
     .orderBy(visitTypes.name);
 
   return {
@@ -1622,7 +1622,8 @@ export async function buildAgentSystemPrompt(args: {
       })
       .from(visitTypes)
       .where(
-        and(eq(visitTypes.practiceId, args.practiceId), eq(visitTypes.active, true)),
+        // A Teleconsultație is booked from the portal or the calendar only (#252).
+        and(eq(visitTypes.practiceId, args.practiceId), eq(visitTypes.active, true), eq(visitTypes.modality, "office")),
       ),
     listProviders({ practiceId: args.practiceId }),
     callerContextForPhone(args.practiceId, args.patientPhone),

@@ -11,6 +11,7 @@ import { listSlots, type Slot } from "@/features/schedule/server/slots";
 import { sendAppointmentConfirmation } from "@/features/schedule/server/confirmation";
 import { sendAppointmentCancelled, sendAppointmentMoved } from "@/features/schedule/server/appointment-change";
 import { pushAppointmentEvent } from "@/features/schedule/server/appointment-push";
+import { videoBookingRefusal } from "@/features/telemedicine/server/booking-guard";
 import type { PushSender } from "@/features/notifications/server/push";
 import type { PatientEmailSender } from "@/features/notifications/server/patient-email";
 import { sameFullName, type MatchReason } from "@/features/patients/match";
@@ -54,6 +55,8 @@ export type CalendarVisitType = {
   name: string;
   specialty: string;
   durationMin: number;
+  /** «video»: a Teleconsultație (#252); absent means in the cabinet. */
+  modality?: "office" | "video";
 };
 
 export type CalendarAppointment = {
@@ -70,6 +73,8 @@ export type CalendarAppointment = {
   visitTypeName: string;
   status: AppointmentStatus;
   channel: AppointmentChannel;
+  /** «video»: a Teleconsultație (#252); absent means in the cabinet. */
+  modality?: "office" | "video";
   physician: CalendarPhysician;
   /**
    * The forms' state for the card (#106): counts from readinessForAppointments,
@@ -219,6 +224,7 @@ export async function listCalendarDataForContext(
       name: visitTypes.name,
       specialty: visitTypes.specialty,
       durationMin: visitTypes.durationMin,
+      modality: sql<"office" | "video">`${visitTypes.modality}`,
     })
     .from(visitTypes)
     .where(
@@ -238,6 +244,7 @@ export async function listCalendarDataForContext(
       endsAt: appointments.endsAt,
       status: appointments.status,
       channel: appointments.channel,
+      modality: appointments.modality,
       visitTypeName: visitTypes.name,
       rescheduleCount: appointments.rescheduleCount,
     })
@@ -329,6 +336,7 @@ export async function listCalendarDataForContext(
       visitTypeName: r.visitTypeName,
       status: r.status as AppointmentStatus,
       channel: r.channel as AppointmentChannel,
+      modality: r.modality === "video" ? "video" : "office",
       physician: physicianById.get(r.physicianId) ?? {
         id: r.physicianId,
         name: "Medic",
@@ -560,7 +568,7 @@ export async function bookAppointmentForContext(
   // physician belongs to OUR practice and is a physician; visit type is OURS
   // and active. Booking in the past is a typo, not a workflow.
   const [vt] = await db1
-    .select({ durationMin: visitTypes.durationMin, active: visitTypes.active })
+    .select({ durationMin: visitTypes.durationMin, active: visitTypes.active, modality: visitTypes.modality })
     .from(visitTypes)
     .where(
       and(
@@ -586,6 +594,15 @@ export async function bookAppointmentForContext(
   if (startsAt.getTime() < Date.now() - 60_000) {
     return failure("VALIDATION", "Nu se poate programa în trecut.");
   }
+  // A Teleconsultație (#252): only where and with whom it may be held.
+  if (vt.modality === "video") {
+    const refusal = await videoBookingRefusal({
+      practiceId: ctx.practiceId,
+      physicianId: params.physicianId,
+      channel: params.channel,
+    });
+    if (refusal) return failure("VALIDATION", refusal);
+  }
 
   const resolved = await resolvePatient(ctx, params.patient);
   if ("ok" in resolved) return resolved;
@@ -602,6 +619,7 @@ export async function bookAppointmentForContext(
         startsAt,
         endsAt,
         channel: params.channel,
+        modality: vt.modality,
         ...(direct ? { status: "confirmed" as const } : {}),
       })
       .returning({ id: appointments.id });
@@ -768,6 +786,7 @@ export async function rescheduleAppointmentForContext(
           ? {
               reminderT24SentAt: null,
               reminderT2SentAt: null,
+              reminderT10SentAt: null,
               ...(appt.status === "confirmed" ? { status: "booked" as const } : {}),
             }
           : {}),

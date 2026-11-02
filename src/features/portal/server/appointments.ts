@@ -44,6 +44,8 @@ export type PortalAppointment = {
   startsAt: string; // ISO instant
   endsAt: string;
   status: PortalAppointmentStatus;
+  /** «video»: a Teleconsultație (#252). */
+  modality: "office" | "video";
   /** «Confirm prezența» applies. */
   canConfirm: boolean;
   /** «Mut» and «Anulez» apply: a live Programare before the Cabinet's deadline. */
@@ -75,6 +77,7 @@ function toPortal(appt: SelfServiceAppointment, now: Date): PortalAppointment {
     startsAt: new Date(appt.startsAt).toISOString(),
     endsAt: new Date(appt.endsAt).toISOString(),
     status: appt.status as PortalAppointmentStatus,
+    modality: appt.modality === "video" ? "video" : "office",
     canConfirm: view.canConfirm,
     canChange: view.canCancel,
   };
@@ -91,6 +94,11 @@ async function ownAppointment(ctx: PatientPortalContext, appointmentId: string):
   if (ids.length === 0) return null;
   const [appt] = await findAppointmentsById([appointmentId]);
   return appt && ids.includes(appt.patientRef) ? appt : null;
+}
+
+/** The Programare as the database has it, when it is the account's own (the Teleconsultație block, #252). */
+export async function ownPortalAppointment(ctx: PatientPortalContext, appointmentId: string): Promise<SelfServiceAppointment | null> {
+  return ownAppointment(ctx, appointmentId);
 }
 
 export async function getPortalAppointment(

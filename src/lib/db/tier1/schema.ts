@@ -753,6 +753,8 @@ export const appointments = tier1.table(
     // 0143 (#250): «office» or «video», copied from the visit type.
     modality: text("modality").notNull().default("office"),
     reminderT24SentAt: timestamp("reminder_t24_sent_at", { withTimezone: true }),
+    // 0144 (#252): the memento 10 minutes before a Teleconsultație, claimed by stamping it.
+    reminderT10SentAt: timestamp("reminder_t10_sent_at", { withTimezone: true }),
     reminderT2SentAt: timestamp("reminder_t2_sent_at", { withTimezone: true }),
     // 0079: a move is recorded, not just applied — the calendar counts them.
     rescheduledAt: timestamp("rescheduled_at", { withTimezone: true }),
