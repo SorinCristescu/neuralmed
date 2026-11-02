@@ -83,7 +83,9 @@ export function DayRow({
         <Link
           href={href}
           data-slot="day-row"
-          className="group flex flex-wrap items-center justify-between gap-4 p-4 outline-none transition-colors duration-150 ease-out hover:bg-primary focus-visible:bg-primary"
+          // min-h: a draft row (two lines) is as tall as an appointment row
+          // with its forms line, so both lists' rows match.
+          className="group flex min-h-[5.8125rem] flex-wrap items-center justify-between gap-4 p-4 outline-none transition-colors duration-150 ease-out hover:bg-primary focus-visible:bg-primary"
         >
           <span className="flex min-w-0 items-center gap-4">
             <span className="w-12 shrink-0 font-mono text-sm tabular-nums text-foreground group-hover:text-white group-focus-visible:text-white">
