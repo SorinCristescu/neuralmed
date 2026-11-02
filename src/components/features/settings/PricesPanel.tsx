@@ -399,7 +399,7 @@ function VisitTypeDialog({
                 <span>
                   Teleconsultație (video)
                   <span className="block text-xs text-muted-foreground">
-                    Se ține prin video, din portal, cu medicii aleși în Organizație › Telemedicină. Are mereu un preț.
+                    Se ține prin video, din portal, cu medicii aleși în Organizație › Teleconsultații. Are mereu un preț.
                   </span>
                 </span>
               </label>

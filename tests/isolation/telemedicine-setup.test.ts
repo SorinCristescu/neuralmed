@@ -15,7 +15,7 @@ import type { PracticeContext } from "@/lib/auth/context";
 import { db1 } from "@/lib/db/tier1/client";
 import { memberAvailability, members, practices, visitTypes } from "@/lib/db/tier1/schema";
 
-// Organizație › Telemedicină (#251): the admin turns it on alone with the
+// Organizație › Teleconsultații (#251): the admin turns it on alone with the
 // declaration (Q-A1), picks the eligible doctors (Q-A6), marks video hours
 // (Q-A3) and confirms the texts (Q-A8). Everything stays inside the cabinet.
 
@@ -70,7 +70,7 @@ beforeAll(async () => {
   other = { practiceId: o, memberId: oa.id, isAdmin: true, clinicalRole: "none" };
 });
 
-describe("Organizație › Telemedicină (#251)", () => {
+describe("Organizație › Teleconsultații (#251)", () => {
   it("is for admins only", async () => {
     expect(await getTelemedicineSetupForContext(assistantCtx)).toBeNull();
     expect(await enableTelemedicineForContext(assistantCtx, { declared: true })).toMatchObject({ ok: false });

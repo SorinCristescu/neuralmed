@@ -21,7 +21,7 @@ import type { StepKey, StepStatus } from "@/features/telemedicine/setup";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
-// Organizație › Telemedicină (docs/plans/telemedicina.md, #251): a list of
+// Organizație › Teleconsultații (docs/plans/telemedicina.md, #251): a list of
 // steps with progress (Q-A2). The admin turns telemedicine on alone, with the
 // declaration (Q-A1), picks the eligible doctors (Q-A6), marks video hours
 // (Q-A3) and confirms the texts patients read (Q-A8). Video visit types are

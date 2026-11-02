@@ -74,7 +74,7 @@ export function requiresPriorVisit(specialty: string | null, rules: readonly Tel
   return ruleFor(specialty, rules)?.inPersonFirst ?? false;
 }
 
-/** Why a doctor shows greyed out in Organizație › Telemedicină (Q-A6). */
+/** Why a doctor shows greyed out in Organizație › Teleconsultații (Q-A6). */
 export function eligibilityLabel(reason: IneligibleReason, specialtyName?: string): string {
   switch (reason) {
     case "not_physician":
