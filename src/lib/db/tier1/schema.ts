@@ -1193,6 +1193,9 @@ export const teleconsultSessions = tier1.table("teleconsult_sessions", {
   identityVerifiedBy: uuid("identity_verified_by"),
   endedAt: timestamp("ended_at", { withTimezone: true }),
   incidents: jsonb("incidents").notNull().default([]),
+  // The doctor's last quick message to the waiting patient (0146, Q-C5): a key, never free text.
+  doctorMessage: text("doctor_message"),
+  doctorMessageAt: timestamp("doctor_message_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

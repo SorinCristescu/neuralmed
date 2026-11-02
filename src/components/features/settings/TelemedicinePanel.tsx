@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 
 import { NMButton } from "@/components/nm/button";
 import { NMConfirmDialog } from "@/components/nm/confirm-dialog";
@@ -122,10 +123,7 @@ export function TelemedicinePanel({ onOpenTab }: { onOpenTab: (tab: "preturi") =
           <TextsStep setup={setup} onChanged={load} />
         </Step>
         <Step n={7} k="apel_test" status={status.apel_test}>
-          <p className="text-sm text-muted-foreground">
-            Fiecare medic face o dată un apel de test, cu un pacient simulat, înainte să poată fi programat video. Apelul
-            de test apare aici odată cu apelul video.
-          </p>
+          <TestCallStep doctors={setup.doctors.filter((d) => d.eligible && d.picked)} />
         </Step>
         <Step n={8} k="plata" status={status.plata} last>
           <p className="text-sm text-muted-foreground">
@@ -544,5 +542,32 @@ function TextsStep({ setup, onChanged }: { setup: TelemedicineSetup; onChanged: 
         )}
       </div>
     </form>
+  );
+}
+
+/** Step 7 (Q-A7): each picked doctor runs the test call once, from their own account. */
+function TestCallStep({ doctors }: { doctors: SetupDoctorRow[] }) {
+  return (
+    <div className="grid gap-3 text-sm">
+      <p className="text-muted-foreground">
+        Fiecare medic ales face o dată un apel de test, cu un pacient simulat, din contul lui: îndemnul îi apare în Azi.
+        Pacienții îl pot programa video abia după aceea.
+      </p>
+      {doctors.length > 0 && (
+        <ul className="grid gap-1" data-doc="medici-apel-test">
+          {doctors.map((d) => (
+            <li key={d.memberId} className="flex items-center justify-between gap-2 font-mono text-xs">
+              <span>{d.name}</span>
+              <span className={d.testPassedAt ? "text-success" : "text-muted-foreground"}>
+                {d.testPassedAt ? "test făcut" : "fără test"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Link href="/profile/test-call" className="w-fit text-primary underline-offset-4 hover:underline" data-doc="deschide-apel-test">
+        Deschide apelul de test
+      </Link>
+    </div>
   );
 }

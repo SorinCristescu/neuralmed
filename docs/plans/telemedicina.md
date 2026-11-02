@@ -1,6 +1,6 @@
 # Telemedicina, v1
 
-> **Stare (2 noiembrie 2026):** în lucru — tichetul părinte #249 (5.1–5.13: #250–#262); 5.1 livrat (#264), 5.2 livrat (#267), 5.3 livrat (#270), 5.4 în lucru. Etapa 5 din [plan-unic.md](plan-unic.md).
+> **Stare (2 noiembrie 2026):** în lucru — tichetul părinte #249 (5.1–5.13: #250–#262); 5.1 livrat (#264), 5.2 livrat (#267), 5.3 livrat (#270), 5.4 livrat (#274 apelul; 5.4b starea live, mesajele rapide, apelul de test). Etapa 5 din [plan-unic.md](plan-unic.md).
 
 - **Designul:** [telemedicina-design/index.html](telemedicina-design/index.html). Conține parcursurile, machetele și tabelul cu toate deciziile.
 - **Depinde de:** Contul de pacient și portalul (etapa 2, aproape gata pe `main`). Plata depinde de Stripe Connect.
@@ -184,7 +184,8 @@ Cabinetele care vor oferă **Teleconsultații**: video, la o oră programată, �
   - layout-ul A, identitatea, mesajele rapide;
   - reconectarea.
 - **Recepția:** starea, fără conținut.
-- **Apelul de test** cu pacient simulat.
+- **Apelul de test** cu pacient simulat, în Profil › Apelul de test (`/profile/test-call`); îndemnul apare în Azi medicului ales care nu l-a făcut.
+- **Cum s-a construit (5.4):** camera Whereby se creează la prima intrare în fereastră, nu la programare; sesiunea stă în `tier1.teleconsult_sessions` (0145), fără date clinice. Mesajele rapide trec prin serverul nostru (0146, o cheie dintr-o listă fixă), ca să ajungă la pacient și înainte ca medicul să intre în cameră.
 - **Antetul `Permissions-Policy`** pentru cameră și microfon.
 - **Demo-ul** blochează domeniile Whereby.
 

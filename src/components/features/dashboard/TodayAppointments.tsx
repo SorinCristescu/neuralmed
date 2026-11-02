@@ -3,6 +3,7 @@ import type {
   CalendarAppointment,
 } from "@/features/schedule/server/appointments";
 import { DayList, DayRow } from "@/components/features/dashboard/DayList";
+import { TeleconsultRowLive } from "@/components/features/telemedicine/live/TeleconsultLive";
 import { ReadinessBadge } from "@/components/features/onboarding/OutstandingWork";
 import type { ReadinessRow } from "@/features/onboarding/server/assign";
 import { formatAppTime } from "@/lib/datetime";
@@ -53,6 +54,7 @@ export function TodayAppointments({
           lead={formatAppTime(a.startsAt, "HH:mm")}
           title={a.patientName}
           meta={
+            (a.modality === "video" ? "Teleconsultație · " : "") +
             a.visitTypeName +
             (isPhysician && a.physician.id === memberId ? "" : ` · ${a.physician.name}`)
           }
@@ -67,6 +69,8 @@ export function TodayAppointments({
               />
             )
           }
+          // A Teleconsultație's live state and the way into the call (#253).
+          aside={a.modality === "video" ? <TeleconsultRowLive appointmentId={a.id} /> : undefined}
           badge={STATUS_LABELS[a.status] ?? a.status}
           hoverLabel="Vezi pacient"
           hint={

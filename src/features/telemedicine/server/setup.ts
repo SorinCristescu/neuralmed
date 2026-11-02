@@ -22,9 +22,6 @@ import { memberAvailability, members, practices, specialty, visitTypes } from "@
 // it with a hand-built context; setupActions.ts wraps it. Tier1 has no RLS:
 // every query is scoped to ctx.practiceId here.
 
-/** The test call arrives with the call itself (5.4, #253). */
-const TEST_CALL_AVAILABLE = false;
-
 /** Shown when the cabinet has not written its own technical-support line yet. */
 const DEFAULT_SUPPORT = "Echipa NeuralMed: office@neuralmed.io";
 
@@ -165,7 +162,7 @@ export async function getTelemedicineSetupForContext(ctx: PracticeContext): Prom
     videoTypeCount: videoTypes.length,
     textsConfirmed: texts.confirmedAt !== null,
   };
-  const steps = setupSteps(input, { testCallAvailable: TEST_CALL_AVAILABLE });
+  const steps = setupSteps(input);
 
   return {
     cabinetName: practice.name,

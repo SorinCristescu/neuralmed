@@ -142,3 +142,25 @@ export function portalAppointmentEvent(
   }
   return null;
 }
+
+/** The bell's item for a patient in a Teleconsultație's waiting room (#253, Q-C2). */
+type WaitingTeleconsult = { appointmentId: string; patientRef: string; startsAt: string; waitingSince: string | null };
+
+export function teleconsultWaitingItemId(w: Pick<WaitingTeleconsult, "appointmentId">): string {
+  return `tele:${w.appointmentId}`;
+}
+
+export function teleconsultWaitingItem(w: WaitingTeleconsult, now: Date = new Date()): CenterItem {
+  const since = w.waitingSince ? new Date(w.waitingSince) : now;
+  const minutes = Math.max(1, Math.floor((now.getTime() - since.getTime()) / 60_000));
+  return {
+    id: teleconsultWaitingItemId(w),
+    priority: "high",
+    title: "Pacientul vă așteaptă la teleconsultație",
+    detail: `Programarea de la ${formatAppTime(new Date(w.startsAt), "HH:mm")} · în sala de așteptare de ${minutes} min`,
+    href: `/patients/${w.patientRef}?teleconsult=${w.appointmentId}`,
+    createdAt: since.toISOString(),
+    dismissible: false,
+    read: false,
+  };
+}

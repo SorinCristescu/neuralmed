@@ -3,13 +3,15 @@
 import * as React from "react";
 import { useRoomConnection, WherebyProvider } from "@whereby.com/browser-sdk/react";
 
-import { CallContext, type CallApi, type CallProps, type CallStatus } from "./call-context";
+import { CallContext, useConnectionLost, type CallApi, type CallProps, type CallStatus } from "./call-context";
 
 // The call on Whereby (#253; docs.whereby.com/reference/react-hooks-reference).
 // The room is locked: the patient knocks and waits (Q-B6); the doctor, host
-// through the roomKey of their URL, sees the waiting room, lets them in or
-// answers with a message (holdWaitingParticipant). Connection trouble is
-// reported as an incident for the journal (Q-C7).
+// through the roomKey of their URL, sees the waiting room and lets them in.
+// (The doctor's quick messages go through our server, so they reach the
+// patient before the doctor is in the room: call.ts sendQuickMessage.)
+// Connection trouble is reported as an incident for the journal, and lost
+// after 60 s (Q-C7).
 
 const STATUS: Record<string, CallStatus> = {
   ready: "idle",
@@ -23,6 +25,8 @@ const STATUS: Record<string, CallStatus> = {
   leaving: "left",
   left: "left",
   disconnected: "error",
+  // The SDK restoring the connection on its own: still the call.
+  reconnecting: "connected",
 };
 
 function Room({ roomUrl, host, displayName, remoteName, onIncident, children }: CallProps & { roomUrl: string }) {
@@ -37,8 +41,10 @@ function Room({ roomUrl, host, displayName, remoteName, onIncident, children }: 
     displayName,
     ...(roomKey ? { roomKey } : {}),
   });
-  const [reconnecting, setReconnecting] = React.useState(false);
+  const [signalTrouble, setSignalTrouble] = React.useState(false);
   const raw = state.connectionStatus as string;
+  const reconnecting = signalTrouble || raw === "reconnecting";
+  const { lost, dismiss } = useConnectionLost(reconnecting, onIncident);
 
   // A locked room answers the patient's join with «room_locked»: knock. A
   // knock made before the doctor is in may not reach them, so while nobody
@@ -55,11 +61,11 @@ function Room({ roomUrl, host, displayName, remoteName, onIncident, children }: 
   React.useEffect(() => {
     if (!events) return;
     const trouble = () => {
-      setReconnecting(true);
+      setSignalTrouble(true);
       onIncident?.("reconnecting");
     };
     const ok = () => {
-      setReconnecting((was) => {
+      setSignalTrouble((was) => {
         if (was) onIncident?.("reconnected");
         return false;
       });
@@ -78,17 +84,18 @@ function Room({ roomUrl, host, displayName, remoteName, onIncident, children }: 
     local: state.localParticipant?.stream ?? null,
     remote: remote?.stream ?? null,
     remoteName: remote?.displayName || remoteName,
-    waiting: state.waitingParticipants.map((w) => ({ id: w.id, name: w.displayName || remoteName })),
-    holdMessage: state.knockResponse?.message ?? null,
+    // The patient knocks again every 15 s and the SDK lists each knock: one entry per participant.
+    waiting: [...new Map(state.waitingParticipants.map((w) => [w.id, { id: w.id, name: w.displayName || remoteName }])).values()],
     micOn: state.localParticipant?.isAudioEnabled ?? false,
     camOn: state.localParticipant?.isVideoEnabled ?? false,
     reconnecting,
+    lost,
+    dismissLost: dismiss,
     join: () => void actions.joinRoom().catch(() => undefined),
     leave: () => actions.leaveRoom(),
     toggleMic: () => actions.toggleMicrophone(),
     toggleCam: () => actions.toggleCamera(),
     admit: (id) => actions.acceptWaitingParticipant(id),
-    hold: (id, message) => actions.holdWaitingParticipant(id, message),
     endForAll: () => actions.endMeeting(),
   };
   return <CallContext.Provider value={api}>{children}</CallContext.Provider>;

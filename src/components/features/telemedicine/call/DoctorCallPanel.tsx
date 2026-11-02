@@ -10,11 +10,15 @@ import {
   confirmIdentity,
   doctorIncident,
   getDoctorCall,
+  quickMessage,
 } from "@/features/telemedicine/server/call-actions";
+import { QUICK_MESSAGES, type QuickMessage } from "@/features/telemedicine/live";
 import type { DoctorCallAccess } from "@/features/telemedicine/server/call";
 import { notify } from "@/lib/toast";
 
-import { useCall } from "./call-context";
+import { waitingToastId } from "../live/TeleconsultLive";
+
+import { useCall, type CallIncident } from "./call-context";
 import SimulatedCall from "./SimulatedCall";
 import { CallControls, VideoTile } from "./ui";
 import WherebyCall from "./WherebyCall";
@@ -23,7 +27,9 @@ import WherebyCall from "./WherebyCall";
 // Q-C1; HG 1133 art. 9(3) wants the record open during the call). The doctor
 // enters, sees the waiting room, lets the patient in, confirms the identity
 // (Q-C3: the patient shows the ID to the camera) and closes the call for
-// everyone. Only the appointment's own doctor gets in (Q-C6).
+// everyone. Only the appointment's own doctor gets in (Q-C6). Until the
+// patient is in, the doctor can send a quick message to the waiting room
+// (Q-C5); a connection lost for 60 s asks what to do (Q-C7).
 
 const REFUSAL: Record<string, string> = {
   early: "Apelul se deschide cu 10 minute înainte de ora programării.",
@@ -38,8 +44,10 @@ export default function DoctorCallPanel({ appointmentId, patientName }: { appoin
   const router = useRouter();
   const [access, setAccess] = React.useState<DoctorCallAccess | null>(null);
   const [entered, setEntered] = React.useState(false);
+  const onIncident = React.useCallback((kind: CallIncident) => void doctorIncident(appointmentId, kind), [appointmentId]);
 
   React.useEffect(() => {
+    notify.dismiss(waitingToastId(appointmentId));
     let live = true;
     void getDoctorCall(appointmentId).then((a) => live && setAccess(a));
     return () => {
@@ -68,6 +76,7 @@ export default function DoctorCallPanel({ appointmentId, patientName }: { appoin
         <NMButton type="button" onClick={() => setEntered(true)}>
           Intră în apel
         </NMButton>
+        <QuickMessages appointmentId={appointmentId} />
         <NMButton type="button" variant="ghost" size="sm" onClick={close}>
           Închide panoul
         </NMButton>
@@ -78,7 +87,7 @@ export default function DoctorCallPanel({ appointmentId, patientName }: { appoin
     host: true,
     displayName: access.physicianName,
     remoteName: patientName,
-    onIncident: (kind: "reconnecting" | "reconnected") => void doctorIncident(appointmentId, kind),
+    onIncident,
   };
   const room = <Room access={access} patientName={patientName} onDone={close} />;
   return access.provider === "whereby" && access.hostRoomUrl ? (
@@ -132,6 +141,21 @@ function Room({
   const inCall = Boolean(call.remote);
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 p-2 text-white" data-doc="apel-medic">
+      {call.lost && (
+        <div role="alert" className="grid gap-2 border border-warning bg-warning-soft p-3 text-sm text-foreground" data-doc="legatura-pierduta">
+          <p>
+            <b>Legătura nu s-a refăcut în 60 de secunde.</b> Incidentul e trecut în jurnal.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <NMButton type="button" size="sm" variant="ghost" onClick={call.dismissLost}>
+              Mai aștept
+            </NMButton>
+            <NMButton type="button" size="sm" onClick={() => !ending && void end()}>
+              Închide teleconsultația
+            </NMButton>
+          </div>
+        </div>
+      )}
       {call.waiting.length > 0 && (
         <div className="grid gap-2 border border-success/60 bg-[#0D2F2B] p-3" role="status" data-doc="sala-asteptare-medic">
           {call.waiting.map((w) => (
@@ -161,6 +185,7 @@ function Room({
           </p>
         )}
       </div>
+      {(!inCall || call.reconnecting) && <QuickMessages appointmentId={access.appointmentId} />}
       {inCall && !identityAt && (
         <div className="flex flex-wrap items-center justify-between gap-2 border border-warning bg-warning-soft p-2 text-sm text-foreground" data-doc="confirmare-identitate">
           <span>
@@ -180,6 +205,35 @@ function Room({
         onLeave={() => !ending && void end()}
         leaveLabel="Închide teleconsultația pentru amândoi"
       />
+    </div>
+  );
+}
+
+/** The quick messages to the waiting room (Q-C5): the patient sees them within 15 s. */
+function QuickMessages({ appointmentId }: { appointmentId: string }) {
+  const [sent, setSent] = React.useState<QuickMessage | null>(null);
+  async function send(key: QuickMessage) {
+    const r = await quickMessage(appointmentId, key);
+    if (r.ok) setSent(key);
+    else notify.error(r.message);
+  }
+  return (
+    <div className="grid gap-1.5" data-doc="mesaje-rapide">
+      <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-[#9E9E9E]">Mesaj pentru pacient</p>
+      <div className="flex flex-wrap gap-1.5">
+        {(Object.keys(QUICK_MESSAGES) as QuickMessage[]).map((key) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => void send(key)}
+            aria-pressed={sent === key}
+            className="border border-white/25 px-2 py-1 text-left text-xs text-white hover:bg-white/10 aria-pressed:border-success aria-pressed:bg-success/20"
+          >
+            {QUICK_MESSAGES[key]}
+          </button>
+        ))}
+      </div>
+      {sent && <p className="font-mono text-[11px] text-[#9E9E9E]" role="status">Trimis. Pacientul îl vede în sala de așteptare.</p>}
     </div>
   );
 }

@@ -78,6 +78,7 @@ export function DayRow({
   badge,
   hoverLabel,
   hint,
+  aside,
 }: {
   href: string;
   /** Short, tabular: an hour, or a day for an older draft. */
@@ -91,9 +92,12 @@ export function DayRow({
   /** What opening the row leads to, beyond its hover label. Opens above the
    *  call to action at the row's right end. */
   hint?: string;
+  /** Live controls under the row, outside its link (a Teleconsultație's state
+   *  and «Intră în apel»). A waiting patient colours the whole row. */
+  aside?: React.ReactNode;
 }) {
   return (
-    <li className="bg-card">
+    <li className="bg-card has-[[data-live=waiting]]:bg-success-soft">
       <Hint text={hint} align="end">
         <Link
           href={href}
@@ -136,6 +140,8 @@ export function DayRow({
           </span>
         </Link>
       </Hint>
+      {/* Under the row, aligned with the name: the row keeps its shape. */}
+      {aside && <div className="-mt-2 pb-4 pl-20 pr-4 empty:hidden">{aside}</div>}
     </li>
   );
 }

@@ -20,12 +20,11 @@ const complete: SetupInput = {
   textsConfirmed: true,
 };
 
-const status = (input: SetupInput, opts = { testCallAvailable: true }) =>
-  Object.fromEntries(setupSteps(input, opts).map((s) => [s.key, s.status]));
+const status = (input: SetupInput) => Object.fromEntries(setupSteps(input).map((s) => [s.key, s.status]));
 
 describe("setupSteps", () => {
   it("lists the eight steps in order", () => {
-    expect(setupSteps(complete, { testCallAvailable: true }).map((s) => s.key)).toEqual([
+    expect(setupSteps(complete).map((s) => s.key)).toEqual([
       "pornire",
       "specialitati",
       "medici",
@@ -77,15 +76,17 @@ describe("setupSteps", () => {
     expect(s.program).toBe("todo");
   });
 
-  it("the test call waits for the call itself (5.4)", () => {
-    expect(status(complete, { testCallAvailable: false }).apel_test).toBe("blocked");
+  it("the test call is done once a picked doctor passed it (Q-A7)", () => {
+    expect(status(complete).apel_test).toBe("done");
+    const untested = { ...complete, doctors: complete.doctors.map((d) => ({ ...d, testPassed: false })) };
+    expect(status(untested).apel_test).toBe("todo");
   });
 });
 
 describe("setupProgress", () => {
   it("counts the seven steps of Faza A; the payment step is not counted", () => {
-    expect(setupProgress(setupSteps(complete, { testCallAvailable: true }))).toEqual({ done: 7, total: 7 });
-    const half = setupSteps({ ...complete, textsConfirmed: false, videoTypeCount: 0 }, { testCallAvailable: true });
+    expect(setupProgress(setupSteps(complete))).toEqual({ done: 7, total: 7 });
+    const half = setupSteps({ ...complete, textsConfirmed: false, videoTypeCount: 0 });
     expect(setupProgress(half)).toEqual({ done: 5, total: 7 });
   });
 });

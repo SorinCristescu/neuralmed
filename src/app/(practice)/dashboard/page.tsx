@@ -20,6 +20,9 @@ import { isDemo } from "@/lib/demo/mode";
 import { demoAppUrl, isDemoProspect } from "@/lib/demo/access";
 
 import { OrgOnboarding } from "./org-onboarding";
+import Link from "next/link";
+import { telemedicineEnabled } from "@/features/telemedicine/eligibility";
+import { testCallStatus } from "@/features/telemedicine/server/test-call";
 
 export const metadata = { title: "Azi" };
 
@@ -106,11 +109,31 @@ export default async function DashboardPage({
           .then((rows) => new Map(rows.map((r) => [r.appointmentRef, r])))
           .catch(() => undefined)
       : new Map();
+  // A doctor picked for Teleconsultații owes the test call once (#253, Q-A7).
+  const testCall =
+    ownDay && telemedicineEnabled() ? await testCallStatus(ctx).catch(() => null) : null;
+  const testCallDue = testCall?.practiceEnabled && testCall.picked && !testCall.passedAt;
   return (
     // On a wide screen the lists sit side by side and fill the height: each
     // keeps its title and sort in place and scrolls its own rows. Stacked
     // (phone, tablet), the page scrolls as a whole.
     <main className="flex min-h-0 flex-1 flex-col overflow-y-auto xl:overflow-hidden">
+      {testCallDue && (
+        <div className="px-8 pt-8" data-doc="indemn-apel-test">
+          <div className="flex flex-wrap items-center justify-between gap-3 border border-primary bg-primary-soft p-4 text-sm">
+            <p>
+              <b>Teleconsultații:</b> faceți o dată apelul de test, cu un pacient simulat (două minute). Abia apoi pacienții vă pot
+              programa video.
+            </p>
+            <Link
+              href="/profile/test-call"
+              className="inline-flex h-9 items-center bg-primary px-4 font-mono text-xs uppercase tracking-[0.04em] text-white hover:bg-primary/90"
+            >
+              Fă apelul de test
+            </Link>
+          </div>
+        </div>
+      )}
       <div className="grid gap-8 p-8 xl:min-h-0 xl:flex-1 xl:grid-rows-[minmax(0,1fr)]">
         {/* The day's lists side by side on a desktop, one under the other on
             a tablet or a phone, where a third of the width is too narrow for

@@ -14,7 +14,8 @@ import { listCalendarDataForContext } from "@/features/schedule/server/appointme
 import { countNotificationsForContext } from "@/features/notifications/server/count";
 import { listInboxForContext } from "@/features/messages/server/inbox";
 import { getNotificationPrefs } from "@/features/notifications/server/prefs";
-import { eventNotification } from "@/features/notifications/center";
+import { eventNotification, teleconsultWaitingItem } from "@/features/notifications/center";
+import { waitingForMe } from "@/features/telemedicine/server/live";
 import {
   eventType,
   listPatientEventsForContext,
@@ -173,6 +174,11 @@ export async function getNotifications(): Promise<{
         });
       }
     }
+  }
+
+  // A patient in the waiting room of the doctor's Teleconsultație (#253, Q-C2).
+  if (prefs.teleconsult_waiting.inApp) {
+    for (const w of await waitingForMe(ctx).catch(() => [])) items.push(teleconsultWaitingItem(w));
   }
 
   // What patients did on their own (#180): bookings, moves, cancellations

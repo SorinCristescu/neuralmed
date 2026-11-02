@@ -13,9 +13,12 @@ import {
   markPatientSeen,
   patientCallAccess,
   recordIncident,
+  sendQuickMessage,
   verifyIdentity,
 } from "@/features/telemedicine/server/call";
+import { listTeleconsultLive } from "@/features/telemedicine/server/live";
 import { recordAcceptance } from "@/features/telemedicine/server/portal";
+import { passTestCall, testCallStatus } from "@/features/telemedicine/server/test-call";
 import type { PracticeContext } from "@/lib/auth/context";
 import type { PatientPortalContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
@@ -74,7 +77,7 @@ async function setup() {
     { email: async () => true },
   );
   if (!booked.ok) throw new Error(JSON.stringify(booked));
-  return { ctx, otherCtx, appointmentId: booked.appointmentId, patientId: booked.patientId, patient: account(email), startsAt };
+  return { practiceId: p.id, ctx, otherCtx, appointmentId: booked.appointmentId, patientId: booked.patientId, patient: account(email), startsAt };
 }
 
 describe("the Teleconsultație call (#253)", () => {
@@ -104,7 +107,7 @@ describe("the Teleconsultație call (#253)", () => {
     const s = await setup();
     await recordAcceptance(s.patient, { appointmentId: s.appointmentId, patientId: s.patientId, infoVersion: TELECONSULT_INFO_VERSION, scribeConsent: true });
     await patientCallAccess(s.patient, s.appointmentId);
-    expect(await markPatientSeen(s.patient, s.appointmentId)).toBe(true);
+    expect(await markPatientSeen(s.patient, s.appointmentId)).toEqual({ message: null });
     expect(await markAdmitted(s.otherCtx, s.appointmentId)).toMatchObject({ ok: false });
     expect(await markAdmitted(s.ctx, s.appointmentId)).toEqual({ ok: true });
     expect(await verifyIdentity(s.ctx, s.appointmentId)).toEqual({ ok: true });
@@ -120,6 +123,44 @@ describe("the Teleconsultație call (#253)", () => {
     // After the end, nobody re-enters and nothing more is recorded.
     expect(await patientCallAccess(s.patient, s.appointmentId)).toMatchObject({ ok: false, reason: "ended" });
     expect(await doctorCallAccess(s.ctx, s.appointmentId)).toMatchObject({ ok: false, reason: "ended" });
-    expect(await markPatientSeen(s.patient, s.appointmentId)).toBe(false);
+    expect(await markPatientSeen(s.patient, s.appointmentId)).toBeNull();
+  });
+
+  it("shows the live state: the doctor sees their own, the Recepție the state only (5.4b)", async () => {
+    const s = await setup();
+    const reception: PracticeContext = { ...s.ctx, memberId: randomUUID(), clinicalRole: "receptionist" };
+    const before = await listTeleconsultLive(s.ctx);
+    expect(before).toEqual([expect.objectContaining({ appointmentId: s.appointmentId, mine: true, state: null })]);
+    await recordAcceptance(s.patient, { appointmentId: s.appointmentId, patientId: s.patientId, infoVersion: TELECONSULT_INFO_VERSION, scribeConsent: false });
+    await patientCallAccess(s.patient, s.appointmentId);
+    await markPatientSeen(s.patient, s.appointmentId);
+    const [mine] = await listTeleconsultLive(s.ctx);
+    expect(mine).toMatchObject({ state: "waiting", mine: true });
+    expect(mine.waitingSince).not.toBeNull();
+    expect(await listTeleconsultLive(s.otherCtx)).toEqual([]);
+    expect(await listTeleconsultLive(reception)).toEqual([expect.objectContaining({ appointmentId: s.appointmentId, mine: false, state: "waiting" })]);
+    await markAdmitted(s.ctx, s.appointmentId);
+    expect((await listTeleconsultLive(reception))[0].state).toBe("in_call");
+  });
+
+  it("carries the doctor's quick message to the waiting patient (Q-C5)", async () => {
+    const s = await setup();
+    await recordAcceptance(s.patient, { appointmentId: s.appointmentId, patientId: s.patientId, infoVersion: TELECONSULT_INFO_VERSION, scribeConsent: false });
+    await patientCallAccess(s.patient, s.appointmentId);
+    expect(await sendQuickMessage(s.otherCtx, s.appointmentId, "late5")).toMatchObject({ ok: false });
+    expect(await sendQuickMessage(s.ctx, s.appointmentId, "Vino repede")).toMatchObject({ ok: false });
+    expect(await sendQuickMessage(s.ctx, s.appointmentId, "late5")).toEqual({ ok: true });
+    expect(await markPatientSeen(s.patient, s.appointmentId)).toMatchObject({ message: "Întârzii 5 minute." });
+  });
+
+  it("marks the doctor ready after the test call (Q-A7)", async () => {
+    const s = await setup();
+    await db1.update(members).set({ teleconsultTestPassedAt: null }).where(eq(members.id, s.ctx.memberId));
+    expect(await testCallStatus(s.ctx)).toMatchObject({ passedAt: null, practiceEnabled: true });
+    expect(await passTestCall({ ...s.ctx, clinicalRole: "receptionist" })).toMatchObject({ ok: false });
+    expect(await passTestCall(s.ctx)).toEqual({ ok: true });
+    expect((await testCallStatus(s.ctx)).passedAt).not.toBeNull();
+    await db1.update(practices).set({ telemedicineEnabled: false }).where(eq(practices.id, s.practiceId));
+    expect(await passTestCall(s.ctx)).toMatchObject({ ok: false });
   });
 });

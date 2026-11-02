@@ -6,12 +6,12 @@ import { CallContext, type CallApi, type CallProps, type CallStatus } from "./ca
 
 // The call without Whereby (#253): the demo, and a machine without a Whereby
 // key. The real camera and microphone show on the local side; the other side
-// is a drawn picture with a name. The patient waits a moment in the waiting
+// is a drawn picture. The patient waits a moment in the waiting
 // room, then is let in; the doctor sees a patient knock and lets them in.
 // Nothing leaves the browser.
 
-/** A moving picture of the other participant: a silhouette and a name, drawn on a canvas. */
-function syntheticStream(name: string): { stream: MediaStream; stop: () => void } {
+/** A moving picture of the other participant: a silhouette drawn on a canvas (the tile carries the name). */
+function syntheticStream(): { stream: MediaStream; stop: () => void } {
   const canvas = document.createElement("canvas");
   canvas.width = 640;
   canvas.height = 480;
@@ -31,11 +31,6 @@ function syntheticStream(name: string): { stream: MediaStream; stop: () => void 
     g.beginPath();
     g.ellipse(320, 420 + breathe, 150, 120, 0, Math.PI, 0);
     g.fill();
-    g.fillStyle = "rgba(0,0,0,.5)";
-    g.fillRect(16, 432, Math.min(608, 24 + name.length * 11), 32);
-    g.fillStyle = "#fff";
-    g.font = "16px ui-monospace, monospace";
-    g.fillText(name, 28, 454);
     raf = requestAnimationFrame(draw);
   };
   raf = requestAnimationFrame(draw);
@@ -74,9 +69,9 @@ export default function SimulatedCall({ host, remoteName, children }: CallProps)
   React.useEffect(() => stopAll, [stopAll]);
 
   const bringRemote = React.useCallback(() => {
-    synthetic.current = syntheticStream(remoteName);
+    synthetic.current = syntheticStream();
     setRemote(synthetic.current.stream);
-  }, [remoteName]);
+  }, []);
 
   const join = React.useCallback(async () => {
     setStatus("connecting");
@@ -110,10 +105,11 @@ export default function SimulatedCall({ host, remoteName, children }: CallProps)
     remote,
     remoteName,
     waiting,
-    holdMessage: null,
     micOn,
     camOn,
     reconnecting: false,
+    lost: false,
+    dismissLost: () => undefined,
     join: () => void join(),
     leave: () => {
       stopAll();
@@ -131,7 +127,6 @@ export default function SimulatedCall({ host, remoteName, children }: CallProps)
       setWaiting([]);
       bringRemote();
     },
-    hold: () => undefined,
     endForAll: () => {
       stopAll();
       setStatus("ended");
