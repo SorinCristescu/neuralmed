@@ -83,7 +83,11 @@ function NMField({
       : children;
 
   return (
-    <div className={cn("grid gap-2", className)}>
+    // content-start: in a form grid the row is as tall as its tallest field;
+    // a field without a hint must not stretch its input to match. min-w-0: a
+    // long select value must not push its column wider than its neighbour's
+    // (grid-cols-1 is minmax(0, 1fr), so the value truncates instead).
+    <div className={cn("grid min-w-0 grid-cols-1 content-start gap-2", className)}>
       {label && <NMLabel htmlFor={htmlFor}>{label}</NMLabel>}
       {describedChildren}
       {(error || hint) && (
