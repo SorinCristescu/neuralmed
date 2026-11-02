@@ -140,6 +140,11 @@ export function PricesPanel() {
                           <span className={cn(CHIP, "bg-surface-deep text-muted-foreground")}>Inactiv</span>
                         </Hint>
                       )}
+                      {t.modality === "video" && (
+                        <Hint text="Teleconsultație: se ține prin video, din portal">
+                          <span className={cn(CHIP, "bg-primary-soft text-primary-strong")}>Video</span>
+                        </Hint>
+                      )}
                       {t.active && t.onlineBooking && (
                         <Hint text="Pacienții îl pot programa singuri, din portal">
                           <span className={cn(CHIP, "bg-surface-card text-muted-foreground")}>Online</span>
@@ -171,6 +176,7 @@ export function PricesPanel() {
           key={editing === "new" ? "new" : editing.id}
           row={editing === "new" ? null : editing}
           templates={view.templates}
+          telemedicine={view.telemedicine}
           onClose={() => setEditing(null)}
           onSaved={async () => {
             setEditing(null);
@@ -224,11 +230,14 @@ function DisclosureCard({ on, onChange }: { on: boolean; onChange: (on: boolean)
 function VisitTypeDialog({
   row,
   templates,
+  telemedicine,
   onClose,
   onSaved,
 }: {
   row: VisitTypeRow | null;
   templates: PricesView["templates"];
+  /** Telemedicina is available: offer the «Teleconsultație» switch (#251). */
+  telemedicine: boolean;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
@@ -240,6 +249,7 @@ function VisitTypeDialog({
   const [intake, setIntake] = React.useState(row?.intakeTemplateId ?? NONE);
   const [online, setOnline] = React.useState(row?.onlineBooking ?? false);
   const [active, setActive] = React.useState(row?.active ?? true);
+  const [video, setVideo] = React.useState(row?.modality === "video");
   const [error, setError] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState(false);
 
@@ -252,6 +262,10 @@ function VisitTypeDialog({
     const priceCents = parseLeiToCents(price);
     if (priceCents === null) {
       setError("Prețul trebuie să fie o sumă în lei, de exemplu 250 sau 250,50.");
+      return;
+    }
+    if (video && priceCents <= 0) {
+      setError("O teleconsultație are un preț mai mare decât 0.");
       return;
     }
     const durationMin = Number(duration);
@@ -272,6 +286,7 @@ function VisitTypeDialog({
         intakeTemplateId: intake === NONE ? null : intake,
         onlineBooking: online,
         active,
+        ...(telemedicine || row?.modality === "video" ? { modality: video ? ("video" as const) : ("office" as const) } : {}),
       });
       if (!result.ok) {
         setError(result.error.message);
@@ -378,6 +393,17 @@ function VisitTypeDialog({
           </div>
 
           <div className="grid gap-3">
+            {(telemedicine || row?.modality === "video") && (
+              <label className="flex items-center gap-3 text-sm" data-doc="comutator-teleconsultatie">
+                <NMSwitch checked={video} onCheckedChange={setVideo} aria-label="Teleconsultație (video)" />
+                <span>
+                  Teleconsultație (video)
+                  <span className="block text-xs text-muted-foreground">
+                    Se ține prin video, din portal, cu medicii aleși în Organizație › Telemedicină. Are mereu un preț.
+                  </span>
+                </span>
+              </label>
+            )}
             <label className="flex items-center gap-3 text-sm">
               <NMSwitch checked={online} onCheckedChange={setOnline} aria-label="Se poate programa online" />
               <span>

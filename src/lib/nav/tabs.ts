@@ -9,6 +9,7 @@ export const ACCOUNT_TABS = {
   preturi: "Prețuri",
   receptie: "Recepție",
   cnas: "CNAS și semnătură",
+  telemedicina: "Telemedicină",
 } as const;
 
 // Organizație › Recepție, on subtabs (7.8), in the `sectiune` param:

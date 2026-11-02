@@ -1,6 +1,6 @@
 # Telemedicina, v1
 
-> **Stare (2 noiembrie 2026):** în lucru — tichetul părinte #249 (5.1–5.13: #250–#262); 5.1 în lucru. Etapa 5 din [plan-unic.md](plan-unic.md).
+> **Stare (2 noiembrie 2026):** în lucru — tichetul părinte #249 (5.1–5.13: #250–#262); 5.1 livrat (#264), 5.2 în lucru. Etapa 5 din [plan-unic.md](plan-unic.md).
 
 - **Designul:** [telemedicina-design/index.html](telemedicina-design/index.html). Conține parcursurile, machetele și tabelul cu toate deciziile.
 - **Depinde de:** Contul de pacient și portalul (etapa 2, aproape gata pe `main`). Plata depinde de Stripe Connect.

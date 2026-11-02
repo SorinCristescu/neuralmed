@@ -113,6 +113,20 @@ describe("visit types in Organizație › Prețuri", () => {
     expect(await db1.select().from(visitTypes).where(eq(visitTypes.id, unused.id))).toEqual([]);
   });
 
+  // Telemedicina (#251, Q-P4): a video visit type is never free.
+  it("a video visit type needs a price above 0, also when only the price changes", async () => {
+    const free = await saveVisitTypeForContext(ctx, input({ name: "Video gratuit", modality: "video", priceCents: 0 }));
+    expect(free).toMatchObject({ ok: false, error: { code: "VALIDATION", message: "O teleconsultație are un preț mai mare decât 0." } });
+    const video = await saveVisitTypeForContext(ctx, input({ name: "Consultație video", modality: "video", priceCents: 25000, durationMin: 20 }));
+    expect(video.ok).toBe(true);
+    if (!video.ok) return;
+    const zeroed = await saveVisitTypeForContext(ctx, input({ id: video.id, name: "Consultație video", priceCents: 0 }));
+    expect(zeroed).toMatchObject({ ok: false, error: { code: "VALIDATION" } });
+    const view = await getPricesViewForContext(ctx);
+    expect(view?.visitTypes.find((v) => v.id === video.id)).toMatchObject({ modality: "video", priceCents: 25000 });
+    expect(view?.telemedicine).toBe(true);
+  });
+
   it("the price switch is stored on the cabinet and the old price list goes", async () => {
     expect((await getPricesViewForContext(ctx))?.disclosePrices).toBe(false);
     expect(await setPriceDisclosureForContext(ctx, { on: true })).toEqual({ ok: true });

@@ -34,6 +34,7 @@ const visitTypeSchema = z.object({
   intakeTemplateId: z.uuid().nullable(),
   onlineBooking: z.boolean(),
   active: z.boolean(),
+  modality: z.enum(["office", "video"]).optional(),
 });
 
 export async function saveVisitType(input: z.infer<typeof visitTypeSchema>) {
