@@ -635,16 +635,13 @@ export default function OrganizationPage() {
   }
 
   return (
-    <main className="flex flex-1 flex-col overflow-y-auto">
+    <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <NMTabs
         value={tab}
         onValueChange={setTab}
-        // Recepție keeps its subtab strip still and scrolls only its right
-        // pane, so there the tabs take the screen's height instead of growing
-        // with the content (the other tabs scroll the whole page).
-        className={cn("flex flex-1 flex-col", tab === "receptie" && "min-h-0")}
+        className="flex min-h-0 flex-1 flex-col"
       >
-        <div className="sticky top-0 z-10 bg-background px-8 pt-6">
+        <div className="shrink-0 bg-background px-8 pt-6">
           <NMTabsList>
             <NMTabsTrigger
               value="date-organizatie"
@@ -679,325 +676,328 @@ export default function OrganizationPage() {
             )}
           </NMTabsList>
         </div>
+        {/* Only what is under the tab bar scrolls; the bar stays put. */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
 
-        <NMTabsContent
-          value="date-organizatie"
-          className="flex flex-col gap-6 p-8 pt-6 [&>section:first-of-type]:border-t-0 [&>section:first-of-type]:pt-0"
-        >
-          <section className="grid max-w-2xl gap-4 border-t border-border-muted pt-6">
-            <div className="flex items-center gap-4">
-              <Hint text={canManage ? "Încărcați o imagine nouă pentru sigla cabinetului" : undefined} side="right">
-                <button
-                  type="button"
-                  onClick={() => canManage && logoInputRef.current?.click()}
-                  disabled={!canManage || pending}
-                  className="flex size-16 shrink-0 items-center justify-center overflow-hidden border border-border bg-card transition-colors duration-150 ease-out hover:bg-surface-card disabled:cursor-default"
-                  aria-label="Schimbă sigla"
-                >
-                  {organization.imageUrl ? (
-                    <Image
-                      src={organization.imageUrl}
-                      alt="Sigla organizației"
-                      width={64}
-                      height={64}
-                      unoptimized
-                      className="size-full object-cover"
+          <NMTabsContent
+            value="date-organizatie"
+            className="flex flex-col gap-6 p-8 pt-6 [&>section:first-of-type]:border-t-0 [&>section:first-of-type]:pt-0"
+          >
+            <section className="grid max-w-2xl gap-4 border-t border-border-muted pt-6">
+              <div className="flex items-center gap-4">
+                <Hint text={canManage ? "Încărcați o imagine nouă pentru sigla cabinetului" : undefined} side="right">
+                  <button
+                    type="button"
+                    onClick={() => canManage && logoInputRef.current?.click()}
+                    disabled={!canManage || pending}
+                    className="flex size-16 shrink-0 items-center justify-center overflow-hidden border border-border bg-card transition-colors duration-150 ease-out hover:bg-surface-card disabled:cursor-default"
+                    aria-label="Schimbă sigla"
+                  >
+                    {organization.imageUrl ? (
+                      <Image
+                        src={organization.imageUrl}
+                        alt="Sigla organizației"
+                        width={64}
+                        height={64}
+                        unoptimized
+                        className="size-full object-cover"
+                      />
+                    ) : (
+                      <span aria-hidden className="text-2xl text-faint">
+                        +
+                      </span>
+                    )}
+                  </button>
+                </Hint>
+                <NMLabel>
+                  {canManage
+                    ? "Click pe sigla pentru a o schimba"
+                    : "Sigla organizației"}
+                </NMLabel>
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/svg+xml,image/webp"
+                  className="sr-only"
+                  onChange={handleLogo}
+                />
+              </div>
+
+              <CabinetProfileForm
+                headerValid={displayName.trim().length > 0}
+                headerDirty={displayName.trim() !== organization.name}
+                onSaveHeader={saveOrganizationName}
+                header={
+                  <NMField label="Numele organizației" htmlFor="acc-name">
+                    <NMInput
+                      id="acc-name"
+                      value={displayName}
+                      disabled={!canManage}
+                      onChange={(e) => setName(e.target.value)}
                     />
-                  ) : (
-                    <span aria-hidden className="text-2xl text-faint">
-                      +
-                    </span>
-                  )}
-                </button>
-              </Hint>
-              <NMLabel>
-                {canManage
-                  ? "Click pe sigla pentru a o schimba"
-                  : "Sigla organizației"}
-              </NMLabel>
-              <input
-                ref={logoInputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/svg+xml,image/webp"
-                className="sr-only"
-                onChange={handleLogo}
+                  </NMField>
+                }
               />
-            </div>
+            </section>
+          </NMTabsContent>
 
-            <CabinetProfileForm
-              headerValid={displayName.trim().length > 0}
-              headerDirty={displayName.trim() !== organization.name}
-              onSaveHeader={saveOrganizationName}
-              header={
-                <NMField label="Numele organizației" htmlFor="acc-name">
-                  <NMInput
-                    id="acc-name"
-                    value={displayName}
-                    disabled={!canManage}
-                    onChange={(e) => setName(e.target.value)}
-                  />
-                </NMField>
-              }
-            />
-          </section>
-        </NMTabsContent>
-
-        <NMTabsContent
-          value="membri"
-          className="flex flex-col gap-6 p-8 pt-6 [&>section:first-of-type]:border-t-0 [&>section:first-of-type]:pt-0"
-        >
-          <section className="grid gap-4">
-            <div className="flex items-center justify-between gap-4">
-              <h2 className="font-sans text-xl font-semibold tracking-tight">
-                Echipa organizației
-              </h2>
-              <div className="flex items-center gap-2">
-                {self?.isAdmin && self.clinicalRole === "none" && (
-                  <DeclarePhysicianDialog onDeclared={refreshTeam} />
-                )}
-                {canManage && (
-                <NMDialog open={inviteOpen} onOpenChange={setInviteOpen}>
-                  <NMDialogTrigger asChild>
-                    <NMButton size="sm" hint="Trimiteți o invitație pe email, cu rolul ales" hintSide="left">
-                      <Plus aria-hidden />
-                      Adaugă membru
-                    </NMButton>
-                  </NMDialogTrigger>
-                  <NMDialogContent>
-                    <NMDialogHeader>
-                      <NMDialogTitle>Invită un coleg</NMDialogTitle>
-                      <NMDialogDescription>
-                        Primește un email cu invitația.
-                      </NMDialogDescription>
-                    </NMDialogHeader>
-                    <form onSubmit={handleInvite} className="grid gap-3">
-                      <NMField label="Email" htmlFor="invite-email">
-                        <NMInput
-                          id="invite-email"
-                          type="email"
-                          placeholder="coleg@cabinet.ro"
-                          required
-                          value={inviteEmail}
-                          onChange={(e) => setInviteEmail(e.target.value)}
-                        />
-                      </NMField>
-                      <div className="grid gap-2">
-                        <NMLabel htmlFor="invite-role">Rol</NMLabel>
-                        <NMSelect
-                          value={inviteRole}
-                          onValueChange={setInviteRole}
-                        >
-                          <NMSelectTrigger id="invite-role" aria-label="Rol">
-                            <NMSelectValue />
-                          </NMSelectTrigger>
-                          <NMSelectContent>
-                            {ROLE_OPTIONS.map((r) => (
-                              <NMSelectItem key={r.value} value={r.value}>
-                                {r.label}
-                              </NMSelectItem>
-                            ))}
-                          </NMSelectContent>
-                        </NMSelect>
-                      </div>
-                      {inviteRole === "physician" && (
+          <NMTabsContent
+            value="membri"
+            className="flex flex-col gap-6 p-8 pt-6 [&>section:first-of-type]:border-t-0 [&>section:first-of-type]:pt-0"
+          >
+            <section className="grid gap-4">
+              <div className="flex items-center justify-between gap-4">
+                <h2 className="font-sans text-xl font-semibold tracking-tight">
+                  Echipa organizației
+                </h2>
+                <div className="flex items-center gap-2">
+                  {self?.isAdmin && self.clinicalRole === "none" && (
+                    <DeclarePhysicianDialog onDeclared={refreshTeam} />
+                  )}
+                  {canManage && (
+                  <NMDialog open={inviteOpen} onOpenChange={setInviteOpen}>
+                    <NMDialogTrigger asChild>
+                      <NMButton size="sm" hint="Trimiteți o invitație pe email, cu rolul ales" hintSide="left">
+                        <Plus aria-hidden />
+                        Adaugă membru
+                      </NMButton>
+                    </NMDialogTrigger>
+                    <NMDialogContent>
+                      <NMDialogHeader>
+                        <NMDialogTitle>Invită un coleg</NMDialogTitle>
+                        <NMDialogDescription>
+                          Primește un email cu invitația.
+                        </NMDialogDescription>
+                      </NMDialogHeader>
+                      <form onSubmit={handleInvite} className="grid gap-3">
+                        <NMField label="Email" htmlFor="invite-email">
+                          <NMInput
+                            id="invite-email"
+                            type="email"
+                            placeholder="coleg@cabinet.ro"
+                            required
+                            value={inviteEmail}
+                            onChange={(e) => setInviteEmail(e.target.value)}
+                          />
+                        </NMField>
                         <div className="grid gap-2">
-                          <NMLabel htmlFor="invite-specialty">
-                            Specialitatea medicului
-                          </NMLabel>
+                          <NMLabel htmlFor="invite-role">Rol</NMLabel>
                           <NMSelect
-                            value={inviteSpecialty}
-                            onValueChange={(v) =>
-                              setInviteSpecialty(v as SpecialtyValue)
-                            }
+                            value={inviteRole}
+                            onValueChange={setInviteRole}
                           >
-                            <NMSelectTrigger
-                              id="invite-specialty"
-                              aria-label="Specialitate"
-                            >
-                              <NMSelectValue placeholder="Alegeți specialitatea" />
+                            <NMSelectTrigger id="invite-role" aria-label="Rol">
+                              <NMSelectValue />
                             </NMSelectTrigger>
                             <NMSelectContent>
-                              {SPECIALTIES.map((s) => (
-                                <NMSelectItem key={s.value} value={s.value}>
-                                  {s.label}
+                              {ROLE_OPTIONS.map((r) => (
+                                <NMSelectItem key={r.value} value={r.value}>
+                                  {r.label}
                                 </NMSelectItem>
                               ))}
                             </NMSelectContent>
                           </NMSelect>
                         </div>
-                      )}
-                      <NMDialogFooter>
-                        <NMButton
-                          type="submit"
-                          disabled={
-                            pending ||
-                            !inviteEmail ||
-                            (inviteRole === "physician" && !inviteSpecialty)
-                          }
-                          hint="Persoana primește pe email linkul de intrare în cabinet"
-                          disabledHint={
-                            pending ? "Se trimite…" : "Completați emailul și, pentru medic, specialitatea"
-                          }
-                        >
-                          Trimite invitația
-                        </NMButton>
-                      </NMDialogFooter>
-                    </form>
-                  </NMDialogContent>
-                </NMDialog>
-                )}
-              </div>
-            </div>
-
-            {/* Wide content pans inside its own container — the page itself
-                never scrolls horizontally. */}
-            <div className="w-full min-w-0 overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr className="border-b border-border-muted text-left">
-                  <th className="pb-2 font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
-                    Membru
-                  </th>
-                  <th className="pb-2 font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
-                    Rol clinic
-                  </th>
-                  <th className="pb-2 font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
-                    Admin
-                  </th>
-                  <th className="pb-2 font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
-                    Status
-                  </th>
-                  {canManage && (
-                    <th className="pb-2">
-                      <span className="sr-only">Acțiuni</span>
-                    </th>
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {team.map((m) => (
-                  <MemberRow
-                    key={m.id}
-                    member={m}
-                    isSelf={m.id === self?.memberId}
-                    isOwner={!!ownerUserId && m.clerkUserId === ownerUserId}
-                    canManage={canManage}
-                    onChanged={refreshTeam}
-                    onRemove={() =>
-                      setRemoveTarget({
-                        id: m.id,
-                        name: m.displayName,
-                        kind: "member",
-                      })
-                    }
-                  />
-                ))}
-
-                {(invitations?.data ?? []).map((inv) => (
-                  <tr
-                    key={inv.id}
-                    className="border-b border-dashed border-border-muted"
-                  >
-                    <td className="py-2.5 pr-3 font-mono text-sm">
-                      <span className="min-w-0 truncate">
-                        {inv.emailAddress}
-                      </span>
-                    </td>
-                    <td className="py-2.5 pr-3">
-                      <RoleBadges role={inv.role} />
-                    </td>
-                    <td className="py-2.5 pr-3" />
-                    <td className="py-2.5 pr-3">
-                      <StatusBadge status="pending" />
-                    </td>
-                    {canManage && (
-                      <td className="py-2.5 text-right">
-                        <Hint text="Anulează invitația; linkul trimis nu mai funcționează" side="left">
-                          <button
-                            type="button"
-                            aria-label={`Anulează invitația pentru ${inv.emailAddress}`}
-                            disabled={pending}
-                            onClick={() =>
-                              setRemoveTarget({
-                                id: inv.id,
-                                name: inv.emailAddress,
-                                kind: "invitation",
-                              })
+                        {inviteRole === "physician" && (
+                          <div className="grid gap-2">
+                            <NMLabel htmlFor="invite-specialty">
+                              Specialitatea medicului
+                            </NMLabel>
+                            <NMSelect
+                              value={inviteSpecialty}
+                              onValueChange={(v) =>
+                                setInviteSpecialty(v as SpecialtyValue)
+                              }
+                            >
+                              <NMSelectTrigger
+                                id="invite-specialty"
+                                aria-label="Specialitate"
+                              >
+                                <NMSelectValue placeholder="Alegeți specialitatea" />
+                              </NMSelectTrigger>
+                              <NMSelectContent>
+                                {SPECIALTIES.map((s) => (
+                                  <NMSelectItem key={s.value} value={s.value}>
+                                    {s.label}
+                                  </NMSelectItem>
+                                ))}
+                              </NMSelectContent>
+                            </NMSelect>
+                          </div>
+                        )}
+                        <NMDialogFooter>
+                          <NMButton
+                            type="submit"
+                            disabled={
+                              pending ||
+                              !inviteEmail ||
+                              (inviteRole === "physician" && !inviteSpecialty)
                             }
-                            className="inline-flex text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-destructive focus-visible:text-destructive disabled:pointer-events-none disabled:opacity-50"
+                            hint="Persoana primește pe email linkul de intrare în cabinet"
+                            disabledHint={
+                              pending ? "Se trimite…" : "Completați emailul și, pentru medic, specialitatea"
+                            }
                           >
-                            <Trash2 className="size-4" />
-                          </button>
-                        </Hint>
-                      </td>
+                            Trimite invitația
+                          </NMButton>
+                        </NMDialogFooter>
+                      </form>
+                    </NMDialogContent>
+                  </NMDialog>
+                  )}
+                </div>
+              </div>
+
+              {/* Wide content pans inside its own container — the page itself
+                  never scrolls horizontally. */}
+              <div className="w-full min-w-0 overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="border-b border-border-muted text-left">
+                    <th className="pb-2 font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                      Membru
+                    </th>
+                    <th className="pb-2 font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                      Rol clinic
+                    </th>
+                    <th className="pb-2 font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                      Admin
+                    </th>
+                    <th className="pb-2 font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                      Status
+                    </th>
+                    {canManage && (
+                      <th className="pb-2">
+                        <span className="sr-only">Acțiuni</span>
+                      </th>
                     )}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-            </div>
-          </section>
+                </thead>
+                <tbody>
+                  {team.map((m) => (
+                    <MemberRow
+                      key={m.id}
+                      member={m}
+                      isSelf={m.id === self?.memberId}
+                      isOwner={!!ownerUserId && m.clerkUserId === ownerUserId}
+                      canManage={canManage}
+                      onChanged={refreshTeam}
+                      onRemove={() =>
+                        setRemoveTarget({
+                          id: m.id,
+                          name: m.displayName,
+                          kind: "member",
+                        })
+                      }
+                    />
+                  ))}
 
-          {/* Confirm removing a member or revoking a pending invitation. */}
-          <NMDialog
-            open={removeTarget !== null}
-            onOpenChange={(open) => {
-              if (!open) setRemoveTarget(null);
-            }}
+                  {(invitations?.data ?? []).map((inv) => (
+                    <tr
+                      key={inv.id}
+                      className="border-b border-dashed border-border-muted"
+                    >
+                      <td className="py-2.5 pr-3 font-mono text-sm">
+                        <span className="min-w-0 truncate">
+                          {inv.emailAddress}
+                        </span>
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <RoleBadges role={inv.role} />
+                      </td>
+                      <td className="py-2.5 pr-3" />
+                      <td className="py-2.5 pr-3">
+                        <StatusBadge status="pending" />
+                      </td>
+                      {canManage && (
+                        <td className="py-2.5 text-right">
+                          <Hint text="Anulează invitația; linkul trimis nu mai funcționează" side="left">
+                            <button
+                              type="button"
+                              aria-label={`Anulează invitația pentru ${inv.emailAddress}`}
+                              disabled={pending}
+                              onClick={() =>
+                                setRemoveTarget({
+                                  id: inv.id,
+                                  name: inv.emailAddress,
+                                  kind: "invitation",
+                                })
+                              }
+                              className="inline-flex text-muted-foreground outline-none transition-colors duration-150 ease-out hover:text-destructive focus-visible:text-destructive disabled:pointer-events-none disabled:opacity-50"
+                            >
+                              <Trash2 className="size-4" />
+                            </button>
+                          </Hint>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              </div>
+            </section>
+
+            {/* Confirm removing a member or revoking a pending invitation. */}
+            <NMDialog
+              open={removeTarget !== null}
+              onOpenChange={(open) => {
+                if (!open) setRemoveTarget(null);
+              }}
+            >
+              <NMDialogContent>
+                <NMDialogHeader>
+                  <NMDialogTitle>
+                    {removeTarget?.kind === "member"
+                      ? "Eliminați membrul?"
+                      : "Eliminați accesul?"}
+                  </NMDialogTitle>
+                  <NMDialogDescription>
+                    {removeTarget?.kind === "member"
+                      ? `${removeTarget.name} își pierde accesul la această organizație.`
+                      : `Invitația pentru ${removeTarget?.name} va fi anulată.`}{" "}
+                    Acțiunea nu poate fi anulată.
+                  </NMDialogDescription>
+                </NMDialogHeader>
+                <NMDialogFooter closeSize="sm" closeDisabled={pending}>
+                  <NMButton
+                    variant="danger"
+                    size="sm"
+                    disabled={pending}
+                    onClick={handleConfirmRemove}
+                    hint={
+                      removeTarget?.kind === "member"
+                        ? "Membrul pierde accesul la cabinet; nu se poate anula"
+                        : "Invitația se anulează; nu se poate anula"
+                    }
+                  >
+                    {removeTarget?.kind === "member"
+                      ? "Elimină membrul"
+                      : "Elimină accesul"}
+                  </NMButton>
+                </NMDialogFooter>
+              </NMDialogContent>
+            </NMDialog>
+          </NMTabsContent>
+
+          {canManage && (
+            <NMTabsContent value="preturi" className="flex flex-col gap-6 p-8 pt-6">
+              <PricesPanel />
+            </NMTabsContent>
+          )}
+
+          <NMTabsContent
+            value="receptie"
+            className="flex min-h-0 flex-1 flex-col p-8 pt-6"
           >
-            <NMDialogContent>
-              <NMDialogHeader>
-                <NMDialogTitle>
-                  {removeTarget?.kind === "member"
-                    ? "Eliminați membrul?"
-                    : "Eliminați accesul?"}
-                </NMDialogTitle>
-                <NMDialogDescription>
-                  {removeTarget?.kind === "member"
-                    ? `${removeTarget.name} își pierde accesul la această organizație.`
-                    : `Invitația pentru ${removeTarget?.name} va fi anulată.`}{" "}
-                  Acțiunea nu poate fi anulată.
-                </NMDialogDescription>
-              </NMDialogHeader>
-              <NMDialogFooter closeSize="sm" closeDisabled={pending}>
-                <NMButton
-                  variant="danger"
-                  size="sm"
-                  disabled={pending}
-                  onClick={handleConfirmRemove}
-                  hint={
-                    removeTarget?.kind === "member"
-                      ? "Membrul pierde accesul la cabinet; nu se poate anula"
-                      : "Invitația se anulează; nu se poate anula"
-                  }
-                >
-                  {removeTarget?.kind === "member"
-                    ? "Elimină membrul"
-                    : "Elimină accesul"}
-                </NMButton>
-              </NMDialogFooter>
-            </NMDialogContent>
-          </NMDialog>
-        </NMTabsContent>
-
-        {canManage && (
-          <NMTabsContent value="preturi" className="flex flex-col gap-6 p-8 pt-6">
-            <PricesPanel />
+            <ReceptionSettings isAdmin={self ? self.isAdmin : null} triage={triage} dispatch={dispatch} />
           </NMTabsContent>
-        )}
 
-        <NMTabsContent
-          value="receptie"
-          className="flex min-h-0 flex-1 flex-col p-8 pt-6"
-        >
-          <ReceptionSettings isAdmin={self ? self.isAdmin : null} triage={triage} dispatch={dispatch} />
-        </NMTabsContent>
-
-        {canManage && (
-          <NMTabsContent value="cnas" className="flex flex-col gap-6 p-8 pt-6">
-            <CnasSigningSettings />
-          </NMTabsContent>
-        )}
+          {canManage && (
+            <NMTabsContent value="cnas" className="flex flex-col gap-6 p-8 pt-6">
+              <CnasSigningSettings />
+            </NMTabsContent>
+          )}
+        </div>
       </NMTabs>
     </main>
   );
