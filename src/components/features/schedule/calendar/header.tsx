@@ -37,6 +37,14 @@ import type { CalendarAppointment, TCalendarView } from "./types";
 // Calendar header (big-calendar port): today tile, month + range navigator,
 // view switch (single page — buttons set state instead of routing), physician
 // filter, display settings, quick-book.
+//
+// Fitting the width: the header is a container, sized by the calendar column
+// (the sidebar may be open or collapsed), not by the window.
+// - From 96rem: everything on one row, full size.
+// - From 72rem (a 1440px screen with the sidebar open): still one row,
+//   compact (smaller text, buttons and selects).
+// - Below 72rem: two rows. The date and the two actions on top; the views
+//   and filters under them. Nothing runs off the page.
 
 function deLinker(n: number): string {
   return n >= 20 ? "de " : "";
@@ -82,9 +90,9 @@ export function DateNavigator({
   );
 
   return (
-    <div className="space-y-0.5">
-      <div className="flex items-center gap-2">
-        <span className="text-lg font-semibold capitalize">
+    <div className="min-w-0 space-y-0.5">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="whitespace-nowrap text-base font-semibold capitalize @min-[96rem]:text-lg">
           {month} {year}
         </span>
         <Badge variant="outline" className="px-1.5">
@@ -105,7 +113,7 @@ export function DateNavigator({
           </Button>
         </Hint>
 
-        <p className="text-sm text-muted-foreground">
+        <p className="whitespace-nowrap text-xs text-muted-foreground @min-[96rem]:text-sm">
           {rangeText(view, selectedDate)}
         </p>
 
@@ -124,6 +132,9 @@ export function DateNavigator({
     </div>
   );
 }
+
+// Smaller text in the compact band only; the two-row layout has room for full size.
+const COMPACT_TEXT = "@min-[72rem]:text-xs @min-[96rem]:text-sm";
 
 function InitialsAvatar({ name, className }: { name: string; className?: string }) {
   const initials = name
@@ -152,7 +163,7 @@ export function ModalitySelect() {
   return (
     <Select value={modalityFilter} onValueChange={(v) => setModalityFilter(v as "all" | "office" | "video")}>
       <Hint text="Arătați toate programările, doar cele la cabinet sau doar teleconsultațiile" side="bottom">
-        <SelectTrigger className="flex-1 md:w-40" aria-label="Filtru: la cabinet sau video" data-doc="filtru-video">
+        <SelectTrigger className={cn("w-auto min-w-28 flex-1 @min-[40rem]:w-40 @min-[40rem]:flex-none @min-[72rem]:w-28 @min-[96rem]:w-40", COMPACT_TEXT)} aria-label="Filtru: la cabinet sau video" data-doc="filtru-video">
           <SelectValue />
         </SelectTrigger>
       </Hint>
@@ -175,7 +186,7 @@ export function PhysicianSelect() {
   return (
     <Select value={selectedPhysicianId} onValueChange={setSelectedPhysicianId}>
       <Hint text="Arătați programările unui singur medic sau ale tuturor" side="bottom">
-        <SelectTrigger className="flex-1 md:w-52" aria-label="Filtru medic">
+        <SelectTrigger className={cn("w-auto min-w-28 flex-1 @min-[40rem]:w-52 @min-[40rem]:flex-none @min-[72rem]:w-44 @min-[96rem]:w-52", COMPACT_TEXT)} aria-label="Filtru medic">
           <SelectValue />
         </SelectTrigger>
       </Hint>
@@ -218,7 +229,7 @@ function DirectArrivalButton() {
       onBooked={refresh}
     >
       <Hint text="Programați acum un pacient venit fără programare" side="bottom">
-        <Button variant="outline" className="flex-1 sm:flex-none">
+        <Button variant="outline" className={cn("flex-1 @min-[40rem]:flex-none", COMPACT_TEXT)}>
           <DoorOpen />
           Pacient sosit
         </Button>
@@ -245,22 +256,22 @@ export function CalendarHeader({
   appointments: CalendarAppointment[];
 }) {
   return (
-    <div className="flex flex-col gap-4 border-b p-4 lg:flex-row lg:items-center lg:justify-between">
-      <div className="flex items-center gap-3">
-        <TodayButton />
-        <DateNavigator view={view} appointments={appointments} />
-      </div>
+    <div className="@container border-b">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 @min-[72rem]:gap-x-3 @min-[96rem]:gap-x-4">
+        <div className="order-1 flex max-w-full items-center gap-3 @min-[72rem]:shrink-0">
+          <TodayButton />
+          <DateNavigator view={view} appointments={appointments} />
+        </div>
 
-      <div className="flex flex-col items-center gap-1.5 sm:flex-row sm:justify-between">
-        <div className="flex w-full items-center gap-1.5">
-          <div className="inline-flex">
+        <div className="order-3 flex w-full flex-wrap items-center gap-1.5 @min-[40rem]:flex-nowrap @min-[72rem]:order-2 @min-[72rem]:ml-auto @min-[72rem]:w-auto">
+          <div className="inline-flex shrink-0">
             {VIEWS.map(({ view: v, label, hint, icon: Icon }, i) => (
               <Hint key={v} text={hint} side="bottom">
                 <Button
                   aria-label={`Vezi pe ${label.toLowerCase()}`}
                   size="icon"
                   variant={view === v ? "default" : "outline"}
-                  className={cn("[&_svg]:size-4.5", i > 0 && "-ml-px")}
+                  className={cn("[&_svg]:size-4.5 @min-[72rem]:size-7 @min-[72rem]:[&_svg]:size-4 @min-[96rem]:size-8 @min-[96rem]:[&_svg]:size-4.5", i > 0 && "-ml-px")}
                   onClick={() => onViewChange(v)}
                 >
                   <Icon strokeWidth={1.8} />
@@ -274,11 +285,11 @@ export function CalendarHeader({
           <CalendarSettings />
         </div>
 
-        <div className="flex w-full gap-2 sm:w-auto">
+        <div className="order-2 ml-auto flex w-full gap-2 @min-[40rem]:w-auto @min-[72rem]:order-3 @min-[72rem]:ml-0">
           <DirectArrivalButton />
           <QuickBookDialog>
             <Hint text="Alegeți pacientul, medicul, ziua și ora" side="bottom" align="end">
-              <Button className="flex-1 sm:flex-none">
+              <Button className={cn("flex-1 @min-[40rem]:flex-none", COMPACT_TEXT)}>
                 <Plus />
                 Programare nouă
               </Button>
