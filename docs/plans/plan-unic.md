@@ -240,6 +240,8 @@ Emailul „E timpul pentru control”, doar cu consimțământ de contact și cu
 - Tool-ul „mesaj către pacient” propune o Notă de la medic (Q30).
 
 ## Etapa 4 — Stripe, GDPR, onboarding (vechile 1.8 și 1.9)
+
+> Planul detaliat, cu deciziile din 2 noiembrie 2026: `docs/plans/etapa-4.md`. Textul de mai jos e versiunea inițială.
 - **Stripe:** mut munca din `neuralmed-stripe-onboarding` pe codul actual, fixez versiunea de API, testez în sandbox, migrarea Stripe.
 - **GDPR:**
   - mut `feat/gdpr-legal` pe codul actual;
