@@ -10,6 +10,7 @@ import {
   doctorIncident,
   getDoctorCall,
   quickMessage,
+  startCallScribe,
 } from "@/features/telemedicine/server/call-actions";
 import { QUICK_MESSAGES, type QuickMessage } from "@/features/telemedicine/live";
 import type { DoctorCallAccess } from "@/features/telemedicine/server/call";
@@ -19,6 +20,7 @@ import { waitingToastId } from "../live/TeleconsultLive";
 
 import { useCall, type CallIncident } from "./call-context";
 import { afterClose, CloseSheet, type Closed } from "./CloseSheet";
+import { createCallMixer, registerCallAudio, useCallAudioInUse } from "@/lib/capture/call-audio";
 import { TeleconsultChat } from "../chat/TeleconsultChat";
 import SimulatedCall from "./SimulatedCall";
 import { CallControls, VideoTile } from "./ui";
@@ -41,7 +43,7 @@ const REFUSAL: Record<string, string> = {
   unavailable: "Teleconsultațiile nu sunt disponibile.",
 };
 
-export default function DoctorCallPanel({ appointmentId, patientName }: { appointmentId: string; patientName: string }) {
+export default function DoctorCallPanel({ appointmentId }: { appointmentId: string }) {
   const router = useRouter();
   const [access, setAccess] = React.useState<DoctorCallAccess | null>(null);
   const [entered, setEntered] = React.useState(false);
@@ -76,6 +78,7 @@ export default function DoctorCallPanel({ appointmentId, patientName }: { appoin
       </div>
     );
   }
+  const patientName = access.patientName;
   if (!entered && closing) {
     return <CloseSheet appointmentId={appointmentId} onBack={() => setClosing(false)} beforeClose={() => undefined} onClosed={onClosed} />;
   }
@@ -126,6 +129,28 @@ function Room({
   const call = useCall();
   const [identityAt, setIdentityAt] = React.useState(access.identityVerifiedAt);
   const [closing, setClosing] = React.useState(false);
+  const router = useRouter();
+
+  // The call's sound for the scribe (#255): the doctor's microphone and the
+  // patient's voice, offered to the capture screen on the Fișa.
+  const [mixer] = React.useState(createCallMixer);
+  React.useEffect(() => mixer.setStreams([call.local, call.remote]), [mixer, call.local, call.remote]);
+  React.useEffect(() => {
+    const off = registerCallAudio(mixer);
+    return () => {
+      off();
+      mixer.dispose();
+    };
+  }, [mixer]);
+  const scribeOn = useCallAudioInUse();
+  const [startingScribe, setStartingScribe] = React.useState(false);
+  async function startScribe() {
+    setStartingScribe(true);
+    const r = await startCallScribe(access.appointmentId);
+    setStartingScribe(false);
+    if (!r.ok) return notify.error(r.message);
+    router.push(r.href);
+  }
 
   React.useEffect(() => {
     call.join();
@@ -209,6 +234,22 @@ function Room({
         </div>
       )}
       {identityAt && <p className="font-mono text-[11px] text-[#9E9E9E]">Identitate verificată.</p>}
+      {inCall &&
+        (scribeOn ? (
+          <p role="status" className="font-mono text-[11px] text-[#9E9E9E]" data-doc="scribe-apel">
+            <span className="mr-1.5 inline-block size-2 animate-pulse rounded-full bg-danger-strong" aria-hidden />
+            Scribe-ul înregistrează apelul. Îl opriți din Fișă, cu «Încheie consultația».
+          </p>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2" data-doc="scribe-apel">
+            <NMButton type="button" size="sm" variant="ghost" disabled={startingScribe} onClick={() => void startScribe()}>
+              Pornește scribe-ul
+            </NMButton>
+            <span className="text-[11px] text-[#9E9E9E]">
+              {access.scribeConsent ? "Pacientul a permis asistentul AI." : "Pacientul nu a permis asistentul AI în portal."}
+            </span>
+          </div>
+        ))}
       <CallControls
         micOn={call.micOn}
         camOn={call.camOn}

@@ -16,6 +16,8 @@ import {
   type PatientCallAccess,
 } from "@/features/telemedicine/server/call";
 import { portalContextFromClerk } from "@/features/portal/server/actions";
+import { setScribeConsent } from "@/features/telemedicine/server/portal";
+import { startTeleconsultScribe } from "@/features/telemedicine/server/scribe";
 import { closeTeleconsult, journalPreview, moveTeleconsult, type CloseResult } from "@/features/telemedicine/server/close";
 import { answerReport, reportNotHeld } from "@/features/telemedicine/server/reports";
 import { revalidatePath } from "next/cache";
@@ -107,5 +109,23 @@ export async function answerTeleconsultReport(appointmentId: string, version: st
   if (!id.safeParse(appointmentId).success) return INVALID;
   const r = await answerReport(await getPracticeContext(), appointmentId, version);
   if (r.ok) revalidatePath(`/appointments/semnalari/${appointmentId}`);
+  return r;
+}
+
+/** The doctor starts the scribe in the call (#255); the capture opens on the Fișa. */
+export async function startCallScribe(appointmentId: string): Promise<{ ok: true; href: string } | { ok: false; message: string }> {
+  if (!id.safeParse(appointmentId).success) return INVALID;
+  const r = await startTeleconsultScribe(await getPracticeContext(), appointmentId);
+  if (!r.ok) return { ok: false, message: r.error.message };
+  return { ok: true, href: `/patients/${r.patientId}?teleconsult=${appointmentId}&visit=${r.visitId}` };
+}
+
+/** The patient changes the scribe decision until entering the call (Q-B3). */
+export async function setMyScribeConsent(appointmentId: string, patientId: string, allow: boolean): Promise<CallActionResult> {
+  const ok = id.safeParse(appointmentId).success && id.safeParse(patientId).success && typeof allow === "boolean";
+  const ctx = ok ? await portalContextFromClerk() : null;
+  if (!ctx) return INVALID;
+  const r = await setScribeConsent(ctx, { appointmentId, patientId, scribeConsent: allow });
+  if (r.ok) revalidatePath(`/portal/programari/${appointmentId}`);
   return r;
 }

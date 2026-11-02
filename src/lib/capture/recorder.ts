@@ -126,6 +126,9 @@ export class ChunkedRecorder {
   // dataavailable/stop asynchronously — polling state would let stop() race
   // a rotation boundary and drop the final chunk.
   #segmentDone: Promise<void> = Promise.resolve();
+  // A stream handed in by the caller (a Teleconsultație's mixed sound, #255):
+  // given back through this instead of the microphone being opened.
+  #release: (() => void) | null = null;
 
   constructor(opts: RecorderOptions) {
     this.#opts = opts;
@@ -135,19 +138,26 @@ export class ChunkedRecorder {
     return this.#state;
   }
 
-  /** Must be called from a user gesture (iOS Safari mic permission). */
-  async start(): Promise<void> {
+  /**
+   * Must be called from a user gesture (iOS Safari mic permission). With
+   * `stream`, records that instead of the microphone (the call's mix, #255);
+   * `release` gives it back when the recorder is done with it.
+   */
+  async start(opts?: { stream?: MediaStream; release?: () => void }): Promise<void> {
     if (this.#state !== "idle") return;
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    this.#release = opts?.stream ? (opts.release ?? null) : null;
+    const stream = opts?.stream ?? (await navigator.mediaDevices.getUserMedia({ audio: true }));
     // stop() may have been called while the permission prompt was open
     // (unmount, navigation) — recording anyway would leak a live mic.
     if (this.#state !== "idle") {
       stream.getTracks().forEach((t) => t.stop());
+      this.#giveBack();
       return;
     }
     const mime = pickSupportedMime((m) => MediaRecorder.isTypeSupported(m));
     if (!mime) {
       stream.getTracks().forEach((t) => t.stop());
+      this.#giveBack();
       throw new Error("Niciun format audio suportat de acest browser.");
     }
     this.#stream = stream;
@@ -194,7 +204,13 @@ export class ChunkedRecorder {
       this.#stream?.getTracks().forEach((t) => t.stop());
       this.#stream = null;
       this.#recorder = null;
+      this.#giveBack();
     });
+  }
+
+  #giveBack(): void {
+    this.#release?.();
+    this.#release = null;
   }
 
   #startSegment(): void {
