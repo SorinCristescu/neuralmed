@@ -14,6 +14,8 @@ import {
 } from "@/features/telemedicine/outcome";
 import { ownSession } from "@/features/telemedicine/server/call";
 import { resetTeleconsultSession } from "@/features/telemedicine/server/session-reset";
+import { sendTeleconsultNotHeld } from "@/features/telemedicine/server/outcome-email";
+import type { PatientEmailSender } from "@/features/notifications/server/patient-email";
 import type { PracticeContext } from "@/lib/auth/context";
 import { appDayKey } from "@/lib/datetime";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
@@ -137,6 +139,7 @@ export async function closeTeleconsult(
   appointmentId: string,
   input: { outcome: DoctorOutcome; reason?: string | null },
   now: Date = new Date(),
+  deps: { email?: PatientEmailSender } = {},
 ): Promise<CloseResult> {
   const session = await ownSession(ctx, appointmentId);
   const appt = session ? await loadAppt(ctx, appointmentId) : null;
@@ -170,6 +173,10 @@ export async function closeTeleconsult(
     .set({ status: appointmentStatusFor(input.outcome), updatedAt: now })
     .where(and(eq(appointments.id, appointmentId), inArray(appointments.status, ["booked", "confirmed", "no_show"])));
   if (session.meetingId) await deleteMeeting(session.meetingId).catch(() => undefined);
+  // Not held: the patient hears it by e-mail (the design's «stări roșii»).
+  if (input.outcome === "technical" || input.outcome === "patient_absent") {
+    await sendTeleconsultNotHeld({ practiceId: ctx.practiceId, appointmentId, outcome: input.outcome }, deps.email);
+  }
   return { ok: true };
 }
 

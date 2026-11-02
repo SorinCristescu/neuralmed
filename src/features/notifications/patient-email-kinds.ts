@@ -15,6 +15,7 @@ export const PATIENT_EMAIL_KINDS = [
   "physician_note",
   "followup_invite",
   "recall",
+  "teleconsult_not_held",
 ] as const;
 export type PatientEmailKind = (typeof PATIENT_EMAIL_KINDS)[number];
 
@@ -31,6 +32,7 @@ export const PATIENT_EMAIL_KIND_LABEL: Record<PatientEmailKind, string> = {
   followup_invite: "Follow-up",
   recall: "E timpul pentru control",
   message_reply: "Răspuns la mesaj",
+  teleconsult_not_held: "Teleconsultație neefectuată",
 };
 
 export const PATIENT_EMAIL_OUTCOMES = ["sent", "failed", "skipped"] as const;

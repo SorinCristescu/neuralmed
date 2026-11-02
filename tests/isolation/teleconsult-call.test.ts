@@ -208,7 +208,10 @@ describe("the Teleconsultație call (#253)", () => {
     const s = await inCall();
     expect(await closeTeleconsult(s.ctx, s.appointmentId, { outcome: "patient_absent" })).toMatchObject({ ok: false });
     const later = new Date(s.startsAt.getTime() + 11 * 60_000);
-    expect(await closeTeleconsult(s.ctx, s.appointmentId, { outcome: "patient_absent" }, later)).toEqual({ ok: true });
+    const sent: { kind: string; subject: string }[] = [];
+    const email = async (m: { kind: string; subject: string }) => (sent.push(m), true);
+    expect(await closeTeleconsult(s.ctx, s.appointmentId, { outcome: "patient_absent" }, later, { email })).toEqual({ ok: true });
+    expect(sent).toEqual([expect.objectContaining({ kind: "teleconsult_not_held", subject: expect.stringContaining("a fost ratată") })]);
     expect(await statusOf(s.appointmentId)).toBe("no_show");
   });
 
@@ -223,12 +226,14 @@ describe("the Teleconsultație call (#253)", () => {
 
   it("ends a Teleconsultație whose doctor never came in, 15 minutes after the start, once", async () => {
     const s = await setup();
-    const scope = { practiceIds: [s.practiceId] };
+    const sent: { kind: string; subject: string }[] = [];
+    const scope = { practiceIds: [s.practiceId], email: async (m: { kind: string; subject: string }) => (sent.push(m), true) };
     expect(await markDoctorAbsent(new Date(s.startsAt.getTime() + 14 * 60_000), scope)).toEqual([]);
     const at = new Date(s.startsAt.getTime() + 16 * 60_000);
     expect(await markDoctorAbsent(at, scope)).toEqual([{ appointmentId: s.appointmentId, practiceId: s.practiceId }]);
     expect(await markDoctorAbsent(at, scope)).toEqual([]);
     expect(await statusOf(s.appointmentId)).toBe("cancelled");
+    expect(sent).toEqual([expect.objectContaining({ kind: "teleconsult_not_held", subject: expect.stringContaining("nu a avut loc") })]);
     // The doctor who came in is never marked absent.
     const t = await inCall();
     expect(await markDoctorAbsent(new Date(t.startsAt.getTime() + 16 * 60_000), { practiceIds: [t.practiceId] })).toEqual([]);

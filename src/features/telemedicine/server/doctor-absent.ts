@@ -6,16 +6,18 @@ import { DOCTOR_ABSENT_AFTER_MINUTES } from "@/features/telemedicine/outcome";
 import { db1 } from "@/lib/db/tier1/client";
 import { appointments, teleconsultSessions } from "@/lib/db/tier1/schema";
 import { deleteMeeting } from "@/lib/video/whereby";
+import type { PatientEmailSender } from "@/features/notifications/server/patient-email";
+import { sendTeleconsultNotHeld } from "@/features/telemedicine/server/outcome-email";
 
 // «Medicul nu a intrat» (#256, T7): a Teleconsultație whose doctor is not in
 // the call 15 minutes after the start ends on its own, as not held by the
-// cabinet (the appointment is cancelled; in Faza B the patient is refunded in
-// full). The outcome row is the lock, so a run twice marks once, and a doctor
+// cabinet (the appointment is cancelled, the patient gets an e-mail; in
+// Faza B they are refunded in full). The outcome row is the lock, so a run twice marks once, and a doctor
 // arriving later finds the call over. The reception test cabinet is left out.
 
 export async function markDoctorAbsent(
   now: Date = new Date(),
-  opts: { practiceIds?: string[] } = {},
+  opts: { practiceIds?: string[]; email?: PatientEmailSender } = {},
 ): Promise<{ appointmentId: string; practiceId: string }[]> {
   const due = new Date(now.getTime() - DOCTOR_ABSENT_AFTER_MINUTES * 60_000);
   const since = new Date(now.getTime() - 24 * 3_600_000);
@@ -47,6 +49,8 @@ export async function markDoctorAbsent(
     .where(and(inArray(teleconsultSessions.appointmentId, ids), isNull(teleconsultSessions.endedAt)))
     .returning({ meetingId: teleconsultSessions.meetingId });
   for (const r of rooms) if (r.meetingId) await deleteMeeting(r.meetingId).catch(() => undefined);
+  // The patient hears it, with the way to a new hour.
+  for (const m of marked) await sendTeleconsultNotHeld({ ...m, outcome: "doctor_absent" }, opts.email);
   return marked;
 }
 
