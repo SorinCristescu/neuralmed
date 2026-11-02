@@ -15,7 +15,7 @@ import {
   NMDialogHeader,
   NMDialogTitle,
 } from "@/components/nm/dialog";
-import { NMField, NMInput, NMTextarea } from "@/components/nm/input";
+import { NMField, NMInput, NMTextarea, RequiredMark } from "@/components/nm/input";
 import { createSupportTicket, prepareSupportUploads } from "@/features/support/server/actions";
 import {
   SUPPORT_BODY_MAX,
@@ -30,13 +30,16 @@ import {
 import { notify } from "@/lib/toast";
 
 // Sesizare nouă (#224): type, subject, description and the screen it is
-// about, pre-filled with the last screen before Suport. On success the
-// sesizare opens, with its number.
+// about, pre-filled with the last screen before Suport. Tip starts on Eroare,
+// the most common reason to write. On success the sesizare opens, with its
+// number.
+
+const DEFAULT_CATEGORY: SupportCategory = "bug";
 
 export function NewTicketDialog() {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
-  const [category, setCategory] = React.useState<SupportCategory | null>(null);
+  const [category, setCategory] = React.useState<SupportCategory | null>(DEFAULT_CATEGORY);
   const [subject, setSubject] = React.useState("");
   const [body, setBody] = React.useState("");
   const [pagePath, setPagePath] = React.useState("");
@@ -45,7 +48,7 @@ export function NewTicketDialog() {
   const [pending, setPending] = React.useState(false);
 
   const reset = () => {
-    setCategory(null);
+    setCategory(DEFAULT_CATEGORY);
     setSubject("");
     setBody("");
     setFiles([]);
@@ -121,8 +124,11 @@ export function NewTicketDialog() {
         </NMDialogHeader>
         <form onSubmit={submit} className="grid gap-4" noValidate>
           <fieldset className="grid gap-2">
-            <legend className="mb-1 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">Tip</legend>
-            <div role="radiogroup" aria-label="Tip" aria-invalid={errors.category ? true : undefined} className="flex w-fit flex-wrap border border-border">
+            <legend className="mb-1 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
+              Tip
+              <RequiredMark />
+            </legend>
+            <div role="radiogroup" aria-label="Tip" aria-required aria-invalid={errors.category ? true : undefined} className="flex w-fit flex-wrap border border-border">
               {SUPPORT_CATEGORIES.map((c) => (
                 <button
                   key={c}
@@ -148,7 +154,7 @@ export function NewTicketDialog() {
             )}
           </fieldset>
 
-          <NMField label="Subiect" htmlFor="sesizare-subiect" error={errors.subject}>
+          <NMField label="Subiect" htmlFor="sesizare-subiect" error={errors.subject} required>
             <NMInput
               id="sesizare-subiect"
               value={subject}
@@ -161,7 +167,7 @@ export function NewTicketDialog() {
             />
           </NMField>
 
-          <NMField label="Descriere" htmlFor="sesizare-descriere" error={errors.body} hint="Ce ați făcut, ce s-a întâmplat și ce vă așteptați să se întâmple.">
+          <NMField label="Descriere" htmlFor="sesizare-descriere" error={errors.body} required hint="Ce ați făcut, ce s-a întâmplat și ce vă așteptați să se întâmple.">
             <NMTextarea
               id="sesizare-descriere"
               value={body}

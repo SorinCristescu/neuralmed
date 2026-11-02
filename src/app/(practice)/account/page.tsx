@@ -464,7 +464,7 @@ export default function OrganizationPage() {
     void refreshTeam();
   }, [refreshTeam]);
 
-  // Organizație › Telemedicină (#251): admins only, while it is available.
+  // Organizație › Teleconsultații (#251): admins only, while it is available.
   const [teleTab, setTeleTab] = React.useState(false);
   React.useEffect(() => {
     telemedicineTabAvailable()
@@ -691,7 +691,7 @@ export default function OrganizationPage() {
                 data-doc="tab-telemedicina"
                 hint="Teleconsultații video: pornire, medici, program și textele pentru pacienți"
               >
-                Telemedicină
+                Teleconsultații
               </NMTabsTrigger>
             )}
           </NMTabsList>

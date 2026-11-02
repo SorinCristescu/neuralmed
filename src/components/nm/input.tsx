@@ -57,12 +57,14 @@ function NMLabel({
 
 // Field = label + control + hint/error line, per the DS Input spec. The
 // error message is announced (role="alert") and associated to the control
-// via aria-describedby; children get aria-invalid when in error.
+// via aria-describedby; children get aria-invalid when in error. A required
+// field shows a red asterisk after its label and gets aria-required.
 function NMField({
   label,
   htmlFor,
   error,
   hint,
+  required,
   children,
   className,
 }: {
@@ -70,6 +72,7 @@ function NMField({
   htmlFor?: string;
   error?: string | null;
   hint?: string;
+  required?: boolean;
   children: React.ReactNode;
   className?: string;
 }) {
@@ -79,6 +82,7 @@ function NMField({
       ? React.cloneElement(children, {
           "aria-invalid": error ? true : undefined,
           "aria-describedby": error || hint ? messageId : undefined,
+          ...(required ? { "aria-required": true } : {}),
         })
       : children;
 
@@ -88,7 +92,12 @@ function NMField({
     // long select value must not push its column wider than its neighbour's
     // (grid-cols-1 is minmax(0, 1fr), so the value truncates instead).
     <div className={cn("grid min-w-0 grid-cols-1 content-start gap-2", className)}>
-      {label && <NMLabel htmlFor={htmlFor}>{label}</NMLabel>}
+      {label && (
+        <NMLabel htmlFor={htmlFor}>
+          {label}
+          {required && <RequiredMark />}
+        </NMLabel>
+      )}
       {describedChildren}
       {(error || hint) && (
         <p
@@ -106,4 +115,14 @@ function NMField({
   );
 }
 
-export { NMField, NMInput, NMLabel, NMTextarea };
+// The red asterisk after a required field's label. Screen readers get
+// aria-required on the control instead.
+function RequiredMark() {
+  return (
+    <span aria-hidden className="ml-1 text-destructive">
+      *
+    </span>
+  );
+}
+
+export { NMField, NMInput, NMLabel, NMTextarea, RequiredMark };

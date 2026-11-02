@@ -36,7 +36,7 @@ export type TeleconsultConfirmationInput = Common & {
   visitTypeName: string;
   /** «250 lei». */
   fee: string;
-  /** The cabinet's lines from Organizație › Telemedicină (Q-A8). */
+  /** The cabinet's lines from Organizație › Teleconsultații (Q-A8). */
   contact: string;
   support: string;
   practicePhone?: string | null;
