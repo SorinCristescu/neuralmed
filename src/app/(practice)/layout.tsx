@@ -117,9 +117,12 @@ export default async function PracticeLayout({
               changes the member inside the same cabinet. */}
           {/* Sibling keys must differ (practiceShellKeys): with equal keys
               React kept the old column next to the new one. */}
+          {/* relative: absolute bits deep in a page (Radix Select's hidden native
+              select) are placed and clipped here, not on <body>, where they
+              made the whole document scroll and hid the top bar. */}
           <div
             key={shellKeys.column}
-            className="flex h-svh min-w-0 flex-1 flex-col overflow-hidden"
+            className="relative flex h-svh min-w-0 flex-1 flex-col overflow-hidden"
           >
             <Topbar superAdmin={isSuperAdmin(userId)} canSwitchCabinet={ctx.isAdmin} />
             <ParafaMissingBanner ctx={ctx} />

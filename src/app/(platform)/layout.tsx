@@ -51,7 +51,10 @@ export default async function PlatformLayout({
       <SidebarProvider defaultOpen={defaultOpen} className="h-svh overflow-hidden">
         <PlatformSidebar caps={caps} badges={{ "/platform/support": supportUnread }} />
         <BreadcrumbTabProvider>
-          <div className="flex h-svh min-w-0 flex-1 flex-col overflow-hidden">
+          {/* relative: absolute bits deep in a page (Radix Select's hidden native
+              select) are placed and clipped here, not on <body>, where they made the
+              whole document scroll and hid the top bar. */}
+          <div className="relative flex h-svh min-w-0 flex-1 flex-col overflow-hidden">
             <Topbar plane="platform" superAdmin={ctx.isSuperAdmin} />
             {children}
           </div>
