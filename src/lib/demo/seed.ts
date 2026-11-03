@@ -45,7 +45,7 @@ import {
   type RecordContext,
 } from "@/lib/demo/builders/record";
 import { templateRows } from "@/lib/demo/builders/templates";
-import { DEMO_PERSONAS, demoPatientClerkId, personaClerkId, type DemoPersonaIds } from "@/lib/demo/personas";
+import { DEMO_PATIENT, DEMO_PERSONAS, demoPatientClerkId, personaClerkId, type DemoPersonaIds } from "@/lib/demo/personas";
 import { buildJournal } from "@/features/telemedicine/outcome";
 import { TELECONSULT_INFO_VERSION } from "@/features/telemedicine/info-text";
 
@@ -283,6 +283,14 @@ export async function seedDemoCabinet(input: {
 
   // --- 6b. The Teleconsultații (#257) ---------------------------------------
   await writeTeleconsults(ctx, ctxFor("owner"), patientId, appointment);
+
+  // --- 6c. The Pacient persona's Cont de pacient (#95): the portal reads it --
+  await runWithPracticeContext(ctxFor("owner"), (tx) =>
+    tx.execute(sql`
+      update tier2.patients set clerk_user_id = ${demoPatientClerkId(practiceId, DEMO_PATIENT.patientKey)}
+       where id = ${patientId.get(DEMO_PATIENT.patientKey)!} and clerk_user_id is null
+    `),
+  );
 
   // --- 7. What patients did on their own, for the bell (#180) -------------
   // Written by the system context, as the portal's own paths write them.

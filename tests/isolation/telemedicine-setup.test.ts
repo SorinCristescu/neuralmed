@@ -124,11 +124,12 @@ describe("Organizație › Teleconsultații (#251)", () => {
     expect(s?.texts.confirmedAt).not.toBeNull();
   });
 
-  it("counts a video visit type, then is not yet visible: the test call is still to come", async () => {
+  it("counts a video visit type, then is not yet visible: the test call is still to do", async () => {
     await db1.insert(visitTypes).values({ practiceId: admin.practiceId, name: "Consultație video", specialty: "cardiologie", modality: "video", priceCents: 25000, durationMin: 20 });
     const s = await getTelemedicineSetupForContext(admin);
     expect(s?.steps.find((x) => x.key === "tipuri")?.status).toBe("done");
-    expect(s?.steps.find((x) => x.key === "apel_test")?.status).toBe("blocked");
+    // The test call exists since #275: the step is to do, no longer «În curând».
+    expect(s?.steps.find((x) => x.key === "apel_test")?.status).toBe("todo");
     expect(s?.visible).toBe(false);
   });
 

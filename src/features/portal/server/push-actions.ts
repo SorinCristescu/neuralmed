@@ -2,6 +2,8 @@
 
 import { z } from "zod";
 
+import { isDemo } from "@/lib/demo/mode";
+
 import { isAllowedPushEndpoint } from "@/features/notifications/server/push";
 import { portalContextFromClerk } from "@/features/portal/server/actions";
 import {
@@ -23,6 +25,8 @@ const endpoint = z.string().url().max(1000).refine(isAllowedPushEndpoint);
 const subscription = z.object({ endpoint, p256dh: z.string().min(1).max(255), auth: z.string().min(1).max(255) });
 
 async function account(): Promise<string | null> {
+  // The demo Pacient has no devices and no recall e-mails to choose (#95).
+  if (isDemo()) return null;
   return (await portalContextFromClerk())?.clerkUserId ?? null;
 }
 

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { roomEndsAt } from "@/features/telemedicine/call-window";
+
 import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { cnpFacts, isValidCnp } from "@/lib/cnp";
@@ -239,7 +241,8 @@ export async function teleconsultBlock(
     doctor: { name: appt.physicianName, qualification: name ? `medic, ${name.nameRo}` : "medic" },
     fee: lei(appt.priceCents),
     acceptance: await getAcceptance(ctx, { appointmentId: appt.id, patientId: appt.patientRef }),
-    open: !outcome && (appt.status === "booked" || appt.status === "confirmed") && appt.endsAt.getTime() > now.getTime(),
+    // Open while the call can still be entered: 30 minutes past the end (#95).
+    open: !outcome && (appt.status === "booked" || appt.status === "confirmed") && now.getTime() < roomEndsAt(appt).getTime(),
     outcome,
     ...((outcome && (await myReportState(ctx, appt.id, now))) || { canReport: false, report: null }),
   };

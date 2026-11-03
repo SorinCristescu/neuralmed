@@ -8,6 +8,9 @@ import { SignOut } from "@/components/features/portal/shell/SignOut";
 import { PortalNotifications } from "@/components/features/portal/shell/PortalNotifications";
 import { getMyProfile, getPortalFamily } from "@/features/portal/server/actions";
 import { getMyNotificationPrefs } from "@/features/portal/server/push-actions";
+import { DEMO_PROFILE_READ_ONLY } from "@/features/portal/demo";
+import { isDemo } from "@/lib/demo/mode";
+import { DEMO_PATIENT } from "@/lib/demo/personas";
 
 export const metadata = { title: "Profil" };
 
@@ -16,8 +19,10 @@ export const metadata = { title: "Profil" };
 // a Propunere de modificare; a change is sent to them again.
 
 export default async function PortalProfile() {
-  const [user, family, profile, prefs] = await Promise.all([currentUser(), getPortalFamily(), getMyProfile(), getMyNotificationPrefs()]);
-  const email = user?.emailAddresses.find((e) => e.id === user.primaryEmailAddressId)?.emailAddress ?? null;
+  // The demo Pacient (#95) has no Clerk account: its e-mail is the seed's.
+  const demo = isDemo();
+  const [user, family, profile, prefs] = await Promise.all([demo ? null : currentUser(), getPortalFamily(), getMyProfile(), getMyNotificationPrefs()]);
+  const email = demo ? DEMO_PATIENT.email : (user?.emailAddresses.find((e) => e.id === user.primaryEmailAddressId)?.emailAddress ?? null);
   const self = family.find((p) => p.relation === "self");
   const cabinets = [...new Map(family.flatMap((p) => p.practices).map((c) => [c.id, c])).values()];
 
@@ -57,7 +62,11 @@ export default async function PortalProfile() {
             Cabinetele primesc aceste date ca propunere și le verifică înainte să le treacă în fișă. O schimbare ajunge din nou la
             ele.
           </p>
-          <ProfileForm profile={profile} submitLabel={profile ? "Trimite schimbările" : "Salvează profilul"} />
+          {demo ? (
+            <p className="text-sm" data-doc="profil-demo">{DEMO_PROFILE_READ_ONLY}</p>
+          ) : (
+            <ProfileForm profile={profile} submitLabel={profile ? "Trimite schimbările" : "Salvează profilul"} />
+          )}
         </div>
       </Section>
 
@@ -79,9 +88,11 @@ export default async function PortalProfile() {
         <ThemeChoice />
       </Section>
 
-      <List>
-        <SignOut />
-      </List>
+      {!demo && (
+        <List>
+          <SignOut />
+        </List>
+      )}
     </PortalScreen>
   );
 }

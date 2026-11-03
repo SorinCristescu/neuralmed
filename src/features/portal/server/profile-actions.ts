@@ -6,11 +6,14 @@ import { revalidatePath } from "next/cache";
 import { PROFILE_KEY, PROPOSED_KEY, type PatientProfileInput } from "@/features/portal/patient-profile";
 import { portalContextFromClerk } from "@/features/portal/server/actions";
 import { deliverProfile, saveProfile } from "@/features/portal/server/profile";
+import { DEMO_PROFILE_READ_ONLY } from "@/features/portal/demo";
+import { isDemo } from "@/lib/demo/mode";
 
 // «Profilul meu» (ticket #85): the account fills it in once; the cabinets
 // receive it as a Propunere de modificare when they link the account.
 
 export async function saveMyProfile(input: PatientProfileInput): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (isDemo()) return { ok: false, error: DEMO_PROFILE_READ_ONLY };
   const user = await currentUser();
   if (!user) return { ok: false, error: "Sesiunea a expirat. Autentificați-vă din nou." };
   const result = await saveProfile(user.id, input);

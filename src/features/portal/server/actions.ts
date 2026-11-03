@@ -3,6 +3,9 @@ import "server-only";
 import { createHash } from "node:crypto";
 
 import { currentUser } from "@clerk/nextjs/server";
+
+import { isDemo } from "@/lib/demo/mode";
+import { demoPatientPortalContext } from "@/lib/demo/patient";
 import { sql } from "drizzle-orm";
 
 import { portalLinkState, type PortalLinkState } from "@/features/patients/server/account-link";
@@ -92,6 +95,8 @@ export type PortalRecord = {
 // Verified identifiers only — Clerk marks each email/phone with a
 // verification status; unverified entries never reach the bind policy.
 export async function portalContextFromClerk(): Promise<PatientPortalContext | null> {
+  // The demo shows the portal as its Pacient persona, never the visitor (#95).
+  if (isDemo()) return demoPatientPortalContext();
   const user = await currentUser();
   if (!user) return null;
   const verifiedEmail = user.emailAddresses.find(
@@ -334,6 +339,8 @@ export async function getPrescriptionForPdf(
 
 /** The account's own profile (#85), or null when it has none yet. */
 export async function getMyProfile(): Promise<PatientProfile | null> {
+  // The demo Pacient has no Clerk account to keep a profile in (#95).
+  if (isDemo()) return null;
   const user = await currentUser();
   return user ? profileFromMetadata(user.privateMetadata) : null;
 }
@@ -344,6 +351,7 @@ export async function getMyProfile(): Promise<PatientProfile | null> {
  * again on the next visit.
  */
 export async function deliverMyProfile(): Promise<void> {
+  if (isDemo()) return;
   try {
     const [user, ctx] = await Promise.all([currentUser(), portalContextFromClerk()]);
     if (user && ctx) await deliverProfile(ctx, user.privateMetadata);

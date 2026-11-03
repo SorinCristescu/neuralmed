@@ -11,6 +11,7 @@ import {
 import { countPatientEmailsSentToday, logPatientEmail } from "@/features/notifications/server/patient-email-log";
 import type { PatientEmailKind, PatientEmailOutcome } from "@/features/notifications/patient-email-kinds";
 import { DEMO_MAIL_DAILY_CAP, demoMailAddressAllowed, demoSubject } from "@/lib/demo/mail";
+import { keepDemoMail } from "@/lib/demo/mailbox";
 import { demoMailFetch, isDemo } from "@/lib/demo/mode";
 import { db1 } from "@/lib/db/tier1/client";
 import { practices } from "@/lib/db/tier1/schema";
@@ -45,20 +46,42 @@ export function patientEmailFrom(practiceName: string): string {
 }
 
 export function createPatientEmailSender(
-  deps: { post?: ResendPost; apiKey?: () => string | undefined; timeoutMs?: number } = {},
+  deps: {
+    post?: ResendPost;
+    apiKey?: () => string | undefined;
+    timeoutMs?: number;
+    /** The demo inbox writer; tests collect instead. */
+    keepDemoMail?: typeof keepDemoMail;
+  } = {},
 ): PatientEmailSender {
   return async (email) => {
-    const record = (outcome: PatientEmailOutcome, extra: { error?: string; resendId?: string | null } = {}) =>
-      logPatientEmail({ kind: email.kind, practiceId: email.practiceId, to: email.to, outcome, ...extra }).catch(
+    const demo = isDemo();
+    const keep = deps.keepDemoMail ?? keepDemoMail;
+    const record = async (outcome: PatientEmailOutcome, extra: { error?: string; resendId?: string | null } = {}) => {
+      await logPatientEmail({ kind: email.kind, practiceId: email.practiceId, to: email.to, outcome, ...extra }).catch(
         (err: unknown) => {
           console.error(`[patient-email] log write failed (${email.kind}):`, err instanceof Error ? err.message : err);
         },
       );
+      // The demo's simulated inbox (#95) keeps every e-mail, sent or not.
+      if (demo) {
+        await keep({
+          practiceId: email.practiceId,
+          kind: email.kind,
+          to: email.to,
+          subject: demoSubject(email.subject),
+          html: email.html,
+          text: email.text,
+          outcome,
+        }).catch((err: unknown) => {
+          console.error(`[patient-email] demo inbox write failed (${email.kind}):`, err instanceof Error ? err.message : err);
+        });
+      }
+    };
 
     // The demo sends for real only to a real-looking address, marked [Demo],
     // at most DEMO_MAIL_DAILY_CAP a day per Cabinet (lib/demo/mail.ts); a
     // seed patient's address is never reached.
-    const demo = isDemo();
     if (demo && !demoMailAddressAllowed(email.to)) {
       await record("skipped", { error: "demo_address" });
       return false;

@@ -91,6 +91,13 @@ export default clerkMiddleware(async (auth, req) => {
   // First: the kiosk never has a Clerk session, so it must not be protected.
   if (isKioskRoute(req)) return;
   if (isPortalRoute(req)) {
+    if (process.env.DEMO_MODE === "1") {
+      // The demo Pacient (#95) is a staff or prospect session, often pending
+      // (no organization chosen): signed in, like on the practice pages.
+      const { isAuthenticated, redirectToSignIn } = await auth({ treatPendingAsSignedOut: false });
+      if (!isAuthenticated) return redirectToSignIn();
+      return;
+    }
     await auth.protect(); // session only; patient binding + RLS live below
     return;
   }
