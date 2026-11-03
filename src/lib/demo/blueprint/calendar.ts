@@ -30,6 +30,7 @@ export type VisitTypeKey =
   | "cardio_control"
   | "cardio_echo"
   | "cardio_stress"
+  | "cardio_tele"
   | "mf_consult"
   | "mf_chronic"
   | "mf_vaccine";
@@ -42,6 +43,8 @@ export type DemoVisitType = {
   specialty: string;
   durationMin: number;
   priceCents: number;
+  /** A Teleconsultație (tier1.visit_types.modality 'video'); office otherwise. */
+  modality?: "video";
 };
 
 export const VISIT_TYPES: DemoVisitType[] = [
@@ -49,6 +52,7 @@ export const VISIT_TYPES: DemoVisitType[] = [
   { key: "cardio_control", physician: "owner", name: "Control cardiologie", specialty: "cardiologie", durationMin: 20, priceCents: 20000 },
   { key: "cardio_echo", physician: "owner", name: "Ecocardiografie", specialty: "cardiologie", durationMin: 30, priceCents: 35000 },
   { key: "cardio_stress", physician: "owner", name: "Test de efort EKG", specialty: "cardiologie", durationMin: 60, priceCents: 40000 },
+  { key: "cardio_tele", physician: "owner", name: "Teleconsultație cardiologie", specialty: "cardiologie", durationMin: 30, priceCents: 20000, modality: "video" },
   { key: "mf_consult", physician: "doctor", name: "Consultație medicină de familie", specialty: "medicina_familie", durationMin: 20, priceCents: 15000 },
   { key: "mf_chronic", physician: "doctor", name: "Control boli cronice", specialty: "medicina_familie", durationMin: 20, priceCents: 10000 },
   { key: "mf_vaccine", physician: "doctor", name: "Vaccinare și bilanț", specialty: "medicina_familie", durationMin: 20, priceCents: 8000 },
@@ -153,6 +157,8 @@ export type CalendarInput = {
   fill: Record<DemoPhysicianKey, PatientRef[]>;
   /** Scenario patients (#19): appointments ahead, earliest working day ≥ minDay. */
   scenarioUpcoming: { patient: PatientRef; physician: DemoPhysicianKey; visitType: VisitTypeKey; channel: AppointmentChannel; minDay: number; from: string }[];
+  /** The Teleconsultație of the day (#257): today, in the slot whose call is open now. */
+  teleconsultNow: { patientKey: string; physician: DemoPhysicianKey; visitType: VisitTypeKey } | null;
   /** «Pacient sosit»: today, on the latest free slot that has started by now. */
   direct: { patient: PatientRef; physician: DemoPhysicianKey; visitType: VisitTypeKey } | null;
 };
@@ -202,6 +208,31 @@ export function buildCalendar(input: CalendarInput): CalendarOutput {
       status: "completed",
       channel: "staff",
     });
+  }
+
+  // 1b. The Teleconsultație of the day: in the slot whose call is open now,
+  //     else the nearest one of the video hours (before them: the first;
+  //     after them: the last, its call closed). Azi keeps it open later in
+  //     the day (src/lib/demo/teleconsult.ts).
+  if (input.teleconsultNow) {
+    const t = input.teleconsultNow;
+    const duration = visitType(t.visitType).durationMin;
+    const step = GRID_MIN[t.physician];
+    const target = demoTeleconsultSlot(nowMinute, duration) ?? (nowMinute < minutesOf(VIDEO_START) ? minutesOf(VIDEO_START) : lastVideoStart(duration));
+    const tries = [0, -1, 1, -2, 2, 3, 4, 5, 6].map((k) => target + k * step);
+    const start = tries.find((m) => m >= minutesOf(VIDEO_START) && m <= lastVideoStart(duration) && ledger.free(t.physician, 0, m, duration));
+    if (start !== undefined && ledger.patientFree({ kind: "profile", key: t.patientKey }, 0)) {
+      ledger.add({
+        ref: `tele:${t.patientKey}`,
+        physician: t.physician,
+        patient: { kind: "profile", key: t.patientKey },
+        at: { day: 0, time: timeOf(start) },
+        durationMin: duration,
+        visitType: t.visitType,
+        status: "confirmed",
+        channel: "portal",
+      });
+    }
   }
 
   // 2. The scribe patients, today, after now (two per physician, one free
@@ -399,10 +430,46 @@ export function buildCalendar(input: CalendarInput): CalendarOutput {
   return { appointments: ledger.appointments, previousWorkday };
 }
 
-/** Mon–Fri working hours for both physicians. */
-export function availability(): { physician: DemoPhysicianKey; weekday: number; start: string; end: string }[] {
-  return (["owner", "doctor"] as const).flatMap((physician) =>
-    [1, 2, 3, 4, 5].map((wd) => ({ physician, weekday: wd, start: WORK_START, end: WORK_END })),
-  );
+/**
+ * Mon–Fri working hours for both physicians. Dr. Ana Pop also sees patients
+ * by video (#257): in the cabinet's hours, then video only until VIDEO_END.
+ */
+export function availability(): {
+  physician: DemoPhysicianKey;
+  weekday: number;
+  start: string;
+  end: string;
+  modality: "office" | "video" | "both";
+}[] {
+  return [1, 2, 3, 4, 5].flatMap((wd) => [
+    { physician: "owner" as const, weekday: wd, start: WORK_START, end: WORK_END, modality: "both" as const },
+    { physician: "owner" as const, weekday: wd, start: WORK_END, end: VIDEO_END, modality: "video" as const },
+    { physician: "doctor" as const, weekday: wd, start: WORK_START, end: WORK_END, modality: "office" as const },
+  ]);
+}
+
+/** Dr. Ana Pop's video hours: the cabinet's, then video only until 19:00. */
+export const VIDEO_START = WORK_START;
+export const VIDEO_END = "19:00";
+
+/** JOIN_OPENS_MINUTES and JOIN_CLOSES_AFTER_MINUTES of call-window.ts: the blueprint stays free of feature imports. */
+const JOIN_OPENS = 10;
+const JOIN_CLOSES = 30;
+const VIDEO_STEP = GRID_MIN.owner;
+
+const lastVideoStart = (duration: number) => minutesOf(VIDEO_END) - duration;
+
+/**
+ * The start, on the 30-minute grid of the video hours, of a Teleconsultație
+ * whose call is open at `nowMinute` (it opens 10 minutes before the start);
+ * null outside the video hours.
+ */
+export function demoTeleconsultSlot(nowMinute: number, duration: number): number | null {
+  const start = Math.floor((nowMinute + JOIN_OPENS) / VIDEO_STEP) * VIDEO_STEP;
+  if (start < minutesOf(VIDEO_START)) return null;
+  const last = lastVideoStart(duration);
+  if (start <= last) return start;
+  // After the last start: the last slot, while its call is still open.
+  return nowMinute < last + duration + JOIN_CLOSES ? last : null;
 }
 

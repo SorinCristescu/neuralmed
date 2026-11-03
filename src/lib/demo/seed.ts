@@ -6,19 +6,21 @@ export { DEMO_FILES_PREFIX, DEMO_SEED_VERSION, demoStaticFiles };
 
 import { randomUUID } from "node:crypto";
 
-import { inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { assignForAppointment } from "@/features/onboarding/server/assign";
 import { systemPracticeContext, type PracticeContext } from "@/lib/auth/context";
 import { runWithPatientContext, runWithPracticeContext, type Tier2Tx } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
-import { icd10Codes, specialty } from "@/lib/db/tier1/schema";
+import { icd10Codes, members, practices, specialty } from "@/lib/db/tier1/schema";
 import {
   blueprintIcd10Codes,
   buildBlueprint,
   newCallerPhone,
+  DEMO_TELECONSULTS,
   NOTE_STARTER,
   patientPhones,
+  teleRef,
   TEMPLATE_STARTERS,
   visitRef,
   type Blueprint,
@@ -43,7 +45,9 @@ import {
   type RecordContext,
 } from "@/lib/demo/builders/record";
 import { templateRows } from "@/lib/demo/builders/templates";
-import { DEMO_PERSONAS, demoPatientClerkId, type DemoPersonaIds } from "@/lib/demo/personas";
+import { DEMO_PERSONAS, demoPatientClerkId, personaClerkId, type DemoPersonaIds } from "@/lib/demo/personas";
+import { buildJournal } from "@/features/telemedicine/outcome";
+import { TELECONSULT_INFO_VERSION } from "@/features/telemedicine/info-text";
 
 // Demo blueprint seeder (docs/plans/cabinet-demo.md §Step 5).
 //
@@ -135,6 +139,7 @@ export async function seedDemoCabinet(input: {
         note_template_id: forms.templateId[NOTE_STARTER[v.physician]],
         intake_template_id: forms.templateId.intake_generic,
         active: true,
+        modality: v.modality ?? "office",
       })),
     );
     await insertRows(
@@ -147,8 +152,18 @@ export async function seedDemoCabinet(input: {
         weekday: a.weekday,
         start_time: a.start,
         end_time: a.end,
+        modality: a.modality,
       })),
     );
+    // Telemedicina is on (#257): the owner turned it on and passed the test call.
+    await tx
+      .update(practices)
+      .set({ telemedicineEnabled: true, telemedicineEnabledAt: new Date(), telemedicineEnabledBy: personaClerkId(practiceId, "owner") })
+      .where(eq(practices.id, practiceId));
+    await tx
+      .update(members)
+      .set({ teleconsultEnabled: true, teleconsultTestPassedAt: new Date() })
+      .where(and(eq(members.id, personas.owner), eq(members.practiceId, practiceId)));
   });
 
   const ctx: RecordContext = {
@@ -176,6 +191,7 @@ export async function seedDemoCabinet(input: {
 
   // --- 3. appointments -------------------------------------------------------
   const appointment = new Map<string, SeededAppointment>();
+  const modalityOf = new Map(bp.visitTypes.map((v) => [v.key, v.modality ?? "office"]));
   const appointmentRows: Row[] = bp.appointments.map((a) => {
     const id = newId();
     const startsAt = instantOf(bp.todayDate, a.at);
@@ -198,6 +214,7 @@ export async function seedDemoCabinet(input: {
       ends_at: endsAt.toISOString(),
       status: a.status,
       channel: a.channel,
+      modality: modalityOf.get(a.visitType) ?? "office",
     };
   });
   // Chunked: one transaction, so the calendar lands whole or not at all.
@@ -251,6 +268,9 @@ export async function seedDemoCabinet(input: {
 
   // --- 6. Mesaje between the Pacienți and the Recepție ---------------------
   await writeMessages(bp, ctx, ctxFor("owner"), patientId, personas, input.today);
+
+  // --- 6b. The Teleconsultații (#257) ---------------------------------------
+  await writeTeleconsults(ctx, ctxFor("owner"), patientId, appointment);
 
   // --- 7. What patients did on their own, for the bell (#180) -------------
   // Written by the system context, as the portal's own paths write them.
@@ -381,6 +401,112 @@ async function writeMessages(
       }
     });
   }
+}
+
+/**
+ * Dr. Ana Pop's Teleconsultații (#257). Each patient accepted the HG 1133
+ * information in the portal, as their own Cont de pacient (the bind trigger
+ * links it); today's patient also agreed to the scribe. Yesterday's was held:
+ * its call, its outcome and its journal in the Fișă.
+ */
+async function writeTeleconsults(
+  ctx: RecordContext,
+  ownerCtx: PracticeContext,
+  patientId: Map<string, string>,
+  appointment: Map<string, SeededAppointment>,
+): Promise<void> {
+  const cases = [
+    { ...DEMO_TELECONSULTS.today, scribe: true },
+    { ...DEMO_TELECONSULTS.upcoming, scribe: false },
+    { ...DEMO_TELECONSULTS.held, scribe: false },
+  ]
+    .map((c) => ({ ...c, pid: patientId.get(c.patientKey)!, appt: appointment.get(teleRef(c.patientKey)), account: demoPatientClerkId(ctx.practiceId, c.patientKey) }))
+    .filter((c): c is typeof c & { appt: SeededAppointment } => c.appt !== undefined);
+  if (cases.length === 0) return;
+
+  await runWithPracticeContext(ownerCtx, async (tx) => {
+    for (const c of cases) {
+      await tx.execute(sql`update tier2.patients set clerk_user_id = ${c.account} where id = ${c.pid} and clerk_user_id is null`);
+    }
+  });
+  for (const c of cases) {
+    // Accepted the day before, or a minute after booking if that was later.
+    const accepted = new Date(Math.min(Date.now(), new Date(c.appt.startsAt).getTime() - 86_400_000)).toISOString();
+    await runWithPatientContext({ clerkUserId: c.account }, (tx) =>
+      insertRows(tx, "tier2.teleconsult_acceptances", [
+        {
+          appointment_id: c.appt.id,
+          practice_id: ctx.practiceId,
+          patient_id: c.pid,
+          info_version: TELECONSULT_INFO_VERSION,
+          accepted_at: accepted,
+          accepted_by_clerk_user_id: c.account,
+          scribe_consent: c.scribe,
+          scribe_decided_at: accepted,
+        },
+      ]),
+    );
+  }
+
+  const held = cases.find((c) => c.patientKey === DEMO_TELECONSULTS.held.patientKey);
+  if (!held) return;
+  const start = new Date(held.appt.startsAt).getTime();
+  const at = (min: number) => new Date(start + min * 60_000);
+  await db1.transaction(async (tx) => {
+    await insertRows(tx, "tier1.teleconsult_sessions", [
+      {
+        appointment_id: held.appt.id,
+        practice_id: ctx.practiceId,
+        provider: "simulated",
+        room_ends_at: new Date(new Date(held.appt.endsAt).getTime() + 30 * 60_000).toISOString(),
+        patient_arrived_at: at(-4).toISOString(),
+        patient_last_seen_at: at(24).toISOString(),
+        doctor_joined_at: at(1).toISOString(),
+        admitted_at: at(1).toISOString(),
+        identity_verified_at: at(2).toISOString(),
+        identity_verified_by: ctx.physicianId.owner,
+        ended_at: at(24).toISOString(),
+      },
+    ]);
+    await insertRows(tx, "tier1.teleconsult_outcomes", [
+      {
+        appointment_id: held.appt.id,
+        practice_id: ctx.practiceId,
+        outcome: "completed",
+        decided_by: ctx.physicianId.owner,
+        decided_at: at(24).toISOString(),
+      },
+    ]);
+  });
+  const [patient] = (await runWithPracticeContext(ownerCtx, (tx) =>
+    tx.execute(sql`select full_name from tier2.patients where id = ${held.pid}`),
+  )) as unknown as { full_name: string }[];
+  const owner = DEMO_PERSONAS.find((p) => p.key === "owner")!;
+  const journal = buildJournal({
+    provider: "simulated",
+    admittedAt: at(1),
+    doctorJoinedAt: at(1),
+    endedAt: at(24),
+    physicianName: owner.displayName,
+    patientName: patient?.full_name ?? "Pacient",
+    identityVerifiedAt: at(2),
+    documents: [],
+    incidents: [{ at: at(9).toISOString(), kind: "reconnecting", side: "patient" }, { at: at(9.5).toISOString(), kind: "reconnected", side: "patient" }],
+    reason: null,
+  });
+  await runWithPracticeContext(ownerCtx, (tx) =>
+    insertRows(tx, "tier2.teleconsult_journals", [
+      {
+        practice_id: ctx.practiceId,
+        patient_id: held.pid,
+        physician_id: ctx.physicianId.owner,
+        appointment_id: held.appt.id,
+        outcome: "completed",
+        journal: json(journal),
+        created_at: at(24).toISOString(),
+      },
+    ]),
+  );
 }
 
 // ---------------------------------------------------------------------------

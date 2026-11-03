@@ -23,6 +23,7 @@ import { OrgOnboarding } from "./org-onboarding";
 import Link from "next/link";
 import { telemedicineEnabled } from "@/features/telemedicine/eligibility";
 import { testCallStatus } from "@/features/telemedicine/server/test-call";
+import { keepDemoTeleconsultOpen } from "@/lib/demo/teleconsult";
 
 export const metadata = { title: "Azi" };
 
@@ -67,6 +68,9 @@ export default async function DashboardPage({
   // day view uses. The server runs in UTC, so its own midnight would put
   // the first three hours of the day (a patient Venit direct at 01:00) on
   // the wrong Azi.
+  // Demo: the doctor's Teleconsultație of the day stays in an open call (#257).
+  await keepDemoTeleconsultOpen(ctx, now).catch(() => undefined);
+
   const wallToday = formatAppTime(now, "yyyy-MM-dd");
   const dayStart = fromAppTime(`${wallToday}T00:00:00`);
   const dayEnd = fromAppTime(`${wallToday}T23:59:59.999`);

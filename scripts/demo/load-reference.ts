@@ -21,6 +21,7 @@ const PROD_REFS = (process.env.PROD_SUPABASE_REFS ?? "tckhftermzbfttpnyxhx").spl
 // Copy order: parents before children (FKs between reference tables).
 const ORDER = [
   "tier1.specialty",
+  "tier1.teleconsult_specialties",
   "tier1.competence",
   "tier1.terminology",
   "tier1.terminology_item",

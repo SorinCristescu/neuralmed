@@ -4,7 +4,7 @@
 import { buildBlueprint } from "@/lib/demo/blueprint";
 
 /** Bump with the blueprint; old files stay valid for old cabinets until the reset. */
-export const DEMO_SEED_VERSION = 4;
+export const DEMO_SEED_VERSION = 5;
 export const DEMO_FILES_PREFIX = `demo-blueprint/v${DEMO_SEED_VERSION}`;
 
 export const labFilePath = (prefix: string, patientKey: string, n: number) =>
