@@ -278,7 +278,7 @@ describe("seedDemoCabinet", () => {
       await keepDemoTeleconsultOpen(as(c, "owner"), later);
       const [moved] = await todays();
       expect(callWindow(moved, later)).toBe("open");
-      // Once the doctor entered, it stays where it is.
+      // A call in progress stays where it is.
       await db1.insert(teleconsultSessions).values({
         appointmentId: moved.id,
         practiceId: c.practiceId,
@@ -286,9 +286,16 @@ describe("seedDemoCabinet", () => {
         roomEndsAt: new Date(moved.endsAt.getTime() + 30 * 60_000),
         doctorJoinedAt: later,
       });
-      const evening = new Date(later.getTime() + 3 * 3_600_000);
-      await keepDemoTeleconsultOpen(as(c, "owner"), evening);
+      const during = new Date(later.getTime() + 15 * 60_000);
+      await keepDemoTeleconsultOpen(as(c, "owner"), during);
       expect((await todays())[0].startsAt).toEqual(moved.startsAt);
+      // Left without closing it: once its window closed, it moves again and the old call is forgotten.
+      const afterwards = new Date(later.getTime() + 2 * 3_600_000);
+      await keepDemoTeleconsultOpen(as(c, "owner"), afterwards);
+      const [again] = await todays();
+      expect(callWindow(again, afterwards)).toBe("open");
+      const sessions = await db1.select().from(teleconsultSessions).where(eq(teleconsultSessions.appointmentId, again.id));
+      expect(sessions).toEqual([]);
     } finally {
       process.env.DEMO_MODE = before;
     }
