@@ -7,18 +7,19 @@ import { resetTeleconsultSession } from "@/features/telemedicine/server/session-
 import type { PracticeContext } from "@/lib/auth/context";
 import { formatAppTime, fromAppTime } from "@/lib/datetime";
 import { db1 } from "@/lib/db/tier1/client";
-import { appointments, teleconsultOutcomes, teleconsultSessions } from "@/lib/db/tier1/schema";
+import { appointments, teleconsultOutcomes } from "@/lib/db/tier1/schema";
 import { demoTeleconsultSlot, GRID_MIN, VIDEO_START } from "@/lib/demo/blueprint/calendar";
 import { minutesOf, timeOf } from "@/lib/demo/blueprint/dates";
 import { isDemo } from "@/lib/demo/mode";
 
 // The demo's Teleconsultație of the day (#257). The cabinet is seeded at
 // night, but a visitor comes at any hour: when Azi opens and none of the
-// doctor's Teleconsultații has its call open, the first one nobody has
-// entered yet moves to the slot that is open now (video hours only). Demo
+// doctor's Teleconsultații has its call open, the first one not closed yet
+// moves to the slot that is open now (video hours only), its old call
+// forgotten. A call in progress has its window open, so it never moves. Demo
 // deployment only; the nightly crons that would close it do not run there.
 
-type Row = { id: string; startsAt: Date; endsAt: Date; entered: boolean };
+type Row = { id: string; startsAt: Date; endsAt: Date };
 
 export async function keepDemoTeleconsultOpen(ctx: PracticeContext, now: Date = new Date()): Promise<void> {
   if (!isDemo() || ctx.clinicalRole !== "physician") return;
@@ -28,11 +29,9 @@ export async function keepDemoTeleconsultOpen(ctx: PracticeContext, now: Date = 
       id: appointments.id,
       startsAt: appointments.startsAt,
       endsAt: appointments.endsAt,
-      entered: sql<boolean>`coalesce(${teleconsultSessions.doctorJoinedAt} is not null or ${teleconsultSessions.endedAt} is not null, false)`,
     })
     .from(appointments)
     .leftJoin(teleconsultOutcomes, eq(teleconsultOutcomes.appointmentId, appointments.id))
-    .leftJoin(teleconsultSessions, eq(teleconsultSessions.appointmentId, appointments.id))
     .where(
       and(
         eq(appointments.practiceId, ctx.practiceId),
@@ -46,7 +45,7 @@ export async function keepDemoTeleconsultOpen(ctx: PracticeContext, now: Date = 
     )
     .orderBy(asc(appointments.startsAt));
   if (rows.some((r) => callWindow(r, now) === "open")) return;
-  const moving = rows.find((r) => !r.entered);
+  const moving = rows[0];
   if (!moving) return;
 
   const duration = Math.round((moving.endsAt.getTime() - moving.startsAt.getTime()) / 60_000);
