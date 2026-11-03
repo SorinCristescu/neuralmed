@@ -1,6 +1,6 @@
 # Telemedicina, v1
 
-> **Stare (2 noiembrie 2026):** în lucru — tichetul părinte #249 (5.1–5.13: #250–#262); 5.1 livrat (#264), 5.2 livrat (#267), 5.3 livrat (#270), 5.4 livrat (#274, #275), 5.7 livrat (#276, #277), 5.5 livrat (#278), 5.6 scribe-ul în apel în PR. Etapa 5 din [plan-unic.md](plan-unic.md).
+> **Stare (3 noiembrie 2026):** în lucru — tichetul părinte #249 (5.1–5.13: #250–#262); 5.1 livrat (#264), 5.2 livrat (#267), 5.3 livrat (#270), 5.4 livrat (#274, #275), 5.7 livrat (#276, #277), 5.5 livrat (#278), 5.6 livrat (#293), 5.8 demo și documentație în PR; ecranul împărțit și QR-ul s-au mutat în #294, după #95. Etapa 5 din [plan-unic.md](plan-unic.md).
 
 - **Designul:** [telemedicina-design/index.html](telemedicina-design/index.html). Conține parcursurile, machetele și tabelul cu toate deciziile.
 - **Depinde de:** Contul de pacient și portalul (etapa 2, aproape gata pe `main`). Plata depinde de Stripe Connect.
@@ -208,8 +208,9 @@ Cabinetele care vor oferă **Teleconsultații**: video, la o oră programată, �
 - Calitatea apelurilor în Platformă.
 
 **T8 — Demo și documentație**
-- Ecranul împărțit și QR-ul; depinde de #95.
-- Documentația pentru Cabinet și pentru Pacient.
+- Telemedicina pornită în cabinetul demo: Dr. Ana Pop, un tip video, ore video până la 19:00, o teleconsultație azi cu apelul deschis (Azi o mută la ora curentă), una înainte, una ținută ieri, cu jurnal.
+- Documentația pentru Cabinet și pentru Pacient (secțiunea Telemedicina).
+- Ecranul împărțit și QR-ul: #294, după #95 (persoana „Pacient” în demo).
 
 ### Faza B (după Stripe Connect și aviz)
 

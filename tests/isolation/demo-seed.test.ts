@@ -11,8 +11,10 @@ import { listPendingProposals } from "@/features/patients/server/declarations-re
 import { toE164 } from "@/lib/phone";
 import { runWithPracticeContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
-import { appointments, members, practices } from "@/lib/db/tier1/schema";
-import { AGENDA_TOTAL, DEMO_PROFILES, SCRIBE_CASES, SEEN_TODAY } from "@/lib/demo/blueprint";
+import { appointments, members, practices, teleconsultOutcomes, teleconsultSessions } from "@/lib/db/tier1/schema";
+import { AGENDA_TOTAL, DEMO_PROFILES, DEMO_TELECONSULTS, SCRIBE_CASES, SEEN_TODAY } from "@/lib/demo/blueprint";
+import { callWindow } from "@/features/telemedicine/call-window";
+import { keepDemoTeleconsultOpen } from "@/lib/demo/teleconsult";
 import { addDays, bucharestNow, isWorkday } from "@/lib/demo/blueprint/dates";
 import { SCENARIO_PATIENTS, SHARED_DOCUMENTED_PHONES } from "@/lib/demo/blueprint/scenarios";
 import { DEMO_PERSONAS, personaClerkId, type DemoPersonaIds, type DemoPersonaKey } from "@/lib/demo/personas";
@@ -208,6 +210,87 @@ describe("seedDemoCabinet", () => {
         expect(todays, s.fullName).toHaveLength(1);
         expect(["booked", "confirmed"]).toContain(todays[0].status);
       }
+    }
+  });
+
+  it("turns telemedicine on: Dr. Ana Pop's Teleconsultații, the patients' acceptances, yesterday's journal", async () => {
+    for (const c of cabinets) {
+      const [practice] = await db1.select({ on: practices.telemedicineEnabled }).from(practices).where(eq(practices.id, c.practiceId));
+      expect(practice.on).toBe(true);
+      const [owner] = await db1
+        .select({ on: members.teleconsultEnabled, passed: members.teleconsultTestPassedAt })
+        .from(members)
+        .where(eq(members.id, c.personas.owner));
+      expect(owner.on).toBe(true);
+      expect(owner.passed).not.toBeNull();
+
+      const video = await db1
+        .select({ id: appointments.id, patientRef: appointments.patientRef, physicianId: appointments.physicianId })
+        .from(appointments)
+        .where(and(eq(appointments.practiceId, c.practiceId), eq(appointments.modality, "video")));
+      expect(video).toHaveLength(3);
+      expect(video.every((v) => v.physicianId === c.personas.owner)).toBe(true);
+
+      const accepted = await q<{ appointment_id: string; full_name: string; scribe_consent: boolean }>(
+        c,
+        "owner",
+        sql`select a.appointment_id, p.full_name, a.scribe_consent
+              from tier2.teleconsult_acceptances a join tier2.patients p on p.id = a.patient_id`,
+      );
+      expect(accepted.map((a) => a.appointment_id).sort()).toEqual(video.map((v) => v.id).sort());
+      expect(accepted.find((a) => a.full_name === fullName(DEMO_TELECONSULTS.today.patientKey))?.scribe_consent).toBe(true);
+
+      const outcomes = await db1.select({ outcome: teleconsultOutcomes.outcome }).from(teleconsultOutcomes).where(eq(teleconsultOutcomes.practiceId, c.practiceId));
+      expect(outcomes).toEqual([{ outcome: "completed" }]);
+      const journals = await q<{ outcome: string; journal: { patientName: string; physicianName: string } }>(
+        c,
+        "owner",
+        sql`select outcome, journal from tier2.teleconsult_journals`,
+      );
+      expect(journals).toHaveLength(1);
+      expect(journals[0].outcome).toBe("completed");
+      expect(journals[0].journal.patientName).toBe(fullName(DEMO_TELECONSULTS.held.patientKey));
+      expect(journals[0].journal.physicianName).toBe("Dr. Ana Pop");
+    }
+  });
+
+  it("keeps today's Teleconsultație in an open call when Azi opens later in the day (demo only)", async () => {
+    const c = cabinets[0]; // seeded at 10:30 on the fixed Wednesday
+    const later = new Date(c.today.getTime() + 4 * 3_600_000); // 14:30
+    const todays = async () => {
+      const rows = await db1
+        .select({ id: appointments.id, startsAt: appointments.startsAt, endsAt: appointments.endsAt })
+        .from(appointments)
+        .leftJoin(teleconsultOutcomes, eq(teleconsultOutcomes.appointmentId, appointments.id))
+        .where(and(eq(appointments.practiceId, c.practiceId), eq(appointments.modality, "video"), sql`${teleconsultOutcomes.appointmentId} is null`));
+      return rows.filter((r) => bucharestNow(r.startsAt).date === bucharestNow(c.today).date);
+    };
+    expect(callWindow((await todays())[0], later)).toBe("closed");
+
+    // Off the demo: nothing moves.
+    const before = process.env.DEMO_MODE;
+    process.env.DEMO_MODE = "0";
+    await keepDemoTeleconsultOpen(as(c, "owner"), later);
+    expect(callWindow((await todays())[0], later)).toBe("closed");
+
+    process.env.DEMO_MODE = "1";
+    try {
+      await keepDemoTeleconsultOpen(as(c, "owner"), later);
+      const [moved] = await todays();
+      expect(callWindow(moved, later)).toBe("open");
+      // Once the doctor entered, it stays where it is.
+      await db1.insert(teleconsultSessions).values({
+        appointmentId: moved.id,
+        practiceId: c.practiceId,
+        provider: "simulated",
+        roomEndsAt: new Date(moved.endsAt.getTime() + 30 * 60_000),
+        doctorJoinedAt: later,
+      });
+      const evening = new Date(later.getTime() + 3 * 3_600_000);
+      await keepDemoTeleconsultOpen(as(c, "owner"), evening);
+      expect((await todays())[0].startsAt).toEqual(moved.startsAt);
+    } finally {
+      process.env.DEMO_MODE = before;
     }
   });
 

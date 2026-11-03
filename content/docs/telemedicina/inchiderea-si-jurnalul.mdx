@@ -1,0 +1,51 @@
+---
+title: Închiderea și jurnalul
+description: Cum închideți o teleconsultație, ce alegeți când nu s-a ținut și ce rămâne în Fișă.
+routes: []
+audience: [medic, asistent]
+---
+
+Aflați cum închideți teleconsultația și unde găsiți jurnalul ei.
+
+## Pentru cine
+
+<Rol>Medic</Rol> închide teleconsultația. <Rol>Asistent</Rol> vede jurnalul în Fișă.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți închiderea">
+    Apăsați <Buton>Închide teleconsultația</Buton> în panoul apelului. Vedeți jurnalul care se va scrie în Fișă: canalul, intervalul, participanții și identitatea, documentele emise, incidentele.
+  </Pas>
+  <Pas titlu="Alegeți cum s-a încheiat">
+    De obicei, <Buton>Încheiată normal</Buton>. Pentru celelalte situații, vedeți tabelul de mai jos.
+  </Pas>
+</Pasi>
+
+<Ecran id="telemedicina/inchidere" alt="Închiderea teleconsultației, cu jurnalul și variantele de încheiere">
+  <Marcaj tinta="jurnal" nr={1} eticheta="Jurnalul, așa cum intră în Fișă." />
+  <Marcaj tinta="incheiata-normal" nr={2} eticheta="Încheiată normal." />
+</Ecran>
+
+| Varianta | Când | Ce urmează |
+|---|---|---|
+| <Buton>Încheiată normal</Buton> | Consultația s-a ținut | Programarea devine **Finalizat** |
+| <Buton secundar>Transformă în consultație la cabinet</Buton> | Pacientul trebuie examinat | Scrieți motivul, apăsați <Buton>Transformă și programează la cabinet</Buton>, apoi programați-l din calendar |
+| <Buton secundar>Mută teleconsultația</Buton> | Nu se poate ține acum | Alegeți ora nouă din calendar; pacientul primește emailul cu ora nouă |
+| <Buton secundar>Neefectuată (motive tehnice)</Buton> | Apelul nu a mers | Programarea se anulează; pacientul primește un email |
+| <Buton secundar>Pacientul nu a venit</Buton> | La 10 minute după oră, fără pacient | Programarea devine **Neprezentat**; pacientul primește un email |
+
+## Ce se întâmplă după
+
+- Jurnalul cerut de HG 1133/2022 (art. 10) se scrie automat și nu se mai modifică. Îl găsiți în Fișă, în <Meniu>Istoric vizite</Meniu>, la **Teleconsultații**.
+- Consultația înregistrată în apel primește modul **telemedicină**.
+- Pacientul vede rezultatul pe pagina programării din portal.
+
+<Ecran id="telemedicina/jurnal" alt="Istoric vizite, cu teleconsultația de ieri în secțiunea Teleconsultații">
+  <Marcaj tinta="jurnale" nr={1} eticheta="Teleconsultațiile pacientului, cu rezultatul fiecăreia." />
+</Ecran>
+
+## Vezi și
+
+- [„Nu s-a ținut”](/documentatie/telemedicina/nu-s-a-tinut)
+- [Istoricul vizitelor](/documentatie/pacienti)

@@ -1,0 +1,54 @@
+---
+title: Programarea unei teleconsultații
+description: Cum ajunge o teleconsultație în calendar, din portal sau de la recepție, și cum o recunoașteți.
+routes: []
+---
+
+Aflați cum se programează o teleconsultație și cum o deosebiți în calendar de o consultație la cabinet.
+
+## Pentru cine
+
+<Rol>Recepționer</Rol>, <Rol>Asistent</Rol> și <Rol>Medic</Rol>. Pacientul se programează singur din portal.
+
+## Înainte să începeți
+
+Telemedicina e pornită și medicul e gata: vedeți [Pornirea telemedicinei](/documentatie/telemedicina/pornirea).
+
+## Pași
+
+<Taburi items={["Din portal", "Din calendar"]}>
+  <Tab value="Din portal">
+    Pacientul alege cabinetul, apoi **Teleconsultație (video)**, tipul de vizită, medicul și ora. Înainte de confirmare citește informațiile cerute de HG 1133/2022, bifează acordul și alege dacă asistentul AI al medicului poate asculta apelul. Pentru prima teleconsultație completează o dată CNP-ul.
+  </Tab>
+  <Tab value="Din calendar">
+    În <Meniu>Programări</Meniu> faceți o programare nouă și alegeți un tip de vizită video (îl recunoașteți după „· video”). Pacientul primește emailul de confirmare; înainte de apel, citește informațiile și își dă acordul din portal, pe pagina programării. Fără acord, nu poate intra în apel.
+  </Tab>
+</Taburi>
+
+<Ecran id="telemedicina/calendar" alt="Calendarul, filtrat pe teleconsultații, cu dialogul unei teleconsultații deschis">
+  <Marcaj tinta="filtru-video" nr={1} eticheta="Filtrul: Toate, La cabinet sau Video." />
+  <Marcaj tinta="marcaj-teleconsultatie" nr={2} eticheta="Marcajul Teleconsultație din dialogul programării." />
+</Ecran>
+
+## Ce se întâmplă după
+
+- Pacientul primește confirmarea pe email, iar cu 10 minute înainte un memento cu linkul de intrare.
+- În calendar și în <Meniu>Azi</Meniu>, teleconsultația poartă iconița video și marcajul **Teleconsultație**.
+- Cât timp apelul e deschis, toată echipa vede starea: **În sala de așteptare**, **În apel** sau **Încheiată**. Doar medicul programării vede ce se discută.
+- Dacă mutați ora, apelul vechi se uită: la ora nouă se deschide un apel nou.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Pacientul nu vede ora pe care i-o propun.">
+    Ora trebuie să fie într-un interval marcat **Video** sau **Ambele** în programul video al medicului.
+  </Intrebare>
+  <Intrebare intrebare="Pacientul nu poate intra în apel.">
+    Verificați că și-a dat acordul pe pagina programării din portal și că intrarea e deschisă: cu 10 minute înainte de oră, până la 30 de minute după sfârșitul intervalului.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Calendarul](/documentatie/programari)
+- [Ce vede pacientul](/documentatie/telemedicina/ce-vede-pacientul)

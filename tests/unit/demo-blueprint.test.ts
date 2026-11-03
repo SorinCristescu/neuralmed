@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { isValidCnp } from "@/lib/cnp";
 import { blueprintIcd10Codes, buildBlueprint, SCRIBE_CASES, SEEN_TODAY, type Blueprint } from "@/lib/demo/blueprint";
 import { addDays, bucharestNow, instantOf, minutesOf, shiftText } from "@/lib/demo/blueprint/dates";
-import { refKey } from "@/lib/demo/blueprint/calendar";
+import { demoTeleconsultSlot, refKey } from "@/lib/demo/blueprint/calendar";
+import { DEMO_TELECONSULTS, teleRef } from "@/lib/demo/blueprint";
+import { callWindow } from "@/features/telemedicine/call-window";
 import { DEMO_ICD10 } from "@/lib/demo/blueprint/icd10";
 import { demoCnp, demoPhone } from "@/lib/demo/blueprint/identity";
 import { MESSAGE_MAX, STANDARD_REPLY } from "@/features/messages/messages";
@@ -171,6 +173,49 @@ describe("demo blueprint", () => {
       }
     }
   }, 60_000); // builds the blueprint for many days and hours
+
+  it("puts Dr. Ana Pop's Teleconsultație of the day in an open call during the video hours", () => {
+    for (const today of TODAYS) {
+      const b = buildBlueprint(today);
+      const label = today.toISOString();
+      const tele = b.appointments.find((a) => a.ref === teleRef(DEMO_TELECONSULTS.today.patientKey));
+      expect(tele, label).toBeDefined();
+      expect(tele!.at.day).toBe(0);
+      expect(tele!.physician).toBe("owner");
+      expect(tele!.visitType).toBe("cardio_tele");
+      const minute = bucharestNow(today).minute;
+      if (minute >= minutesOf("08:00") && minute < minutesOf("18:30")) {
+        const startsAt = instantOf(b.todayDate, tele!.at);
+        const endsAt = new Date(startsAt.getTime() + tele!.durationMin * 60_000);
+        expect(callWindow({ startsAt, endsAt }, today), label).toBe("open");
+      }
+      // Held yesterday (a working day) and booked ahead.
+      expect(b.appointments.find((a) => a.ref === teleRef(DEMO_TELECONSULTS.held.patientKey))?.at.day, label).toBe(b.previousWorkday);
+      expect(b.appointments.find((a) => a.ref === teleRef(DEMO_TELECONSULTS.upcoming.patientKey))?.at.day, label).toBeGreaterThan(0);
+    }
+  });
+
+  it("gives Dr. Ana Pop video hours: the cabinet's, then video only until 19:00", () => {
+    const b = buildBlueprint(WEDNESDAY_MORNING);
+    const owner = b.availability.filter((a) => a.physician === "owner" && a.weekday === 3);
+    expect(owner).toEqual([
+      expect.objectContaining({ start: "08:00", end: "16:00", modality: "both" }),
+      expect.objectContaining({ start: "16:00", end: "19:00", modality: "video" }),
+    ]);
+    expect(b.availability.filter((a) => a.physician === "doctor").every((a) => a.modality === "office")).toBe(true);
+    expect(b.visitTypes.filter((v) => v.modality === "video").map((v) => v.key)).toEqual(["cardio_tele"]);
+  });
+
+  it("finds the slot whose call is open now, inside the video hours only", () => {
+    expect(demoTeleconsultSlot(minutesOf("10:05"), 30)).toBe(minutesOf("10:00"));
+    expect(demoTeleconsultSlot(minutesOf("10:21"), 30)).toBe(minutesOf("10:30")); // opens at 10:20
+    expect(demoTeleconsultSlot(minutesOf("07:49"), 30)).toBeNull();
+    expect(demoTeleconsultSlot(minutesOf("07:50"), 30)).toBe(minutesOf("08:00"));
+    expect(demoTeleconsultSlot(minutesOf("18:25"), 30)).toBe(minutesOf("18:30"));
+    expect(demoTeleconsultSlot(minutesOf("18:50"), 30)).toBe(minutesOf("18:30"));
+    expect(demoTeleconsultSlot(minutesOf("19:25"), 30)).toBe(minutesOf("18:30"));
+    expect(demoTeleconsultSlot(minutesOf("19:30"), 30)).toBeNull();
+  });
 
   it("fills a working day to about half", () => {
     const b = buildBlueprint(WEDNESDAY_MORNING);

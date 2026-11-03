@@ -17,6 +17,9 @@ export const DEMO_KEEP_TABLES = new Set([
   "tier1.supplements",
   "tier1.platform_form_templates",
   "tier1.specialty",
+  // The HG 1133 specialties and the Platform's switches (0143, #257): without
+  // them no demo doctor may offer Teleconsultații after the nightly reset.
+  "tier1.teleconsult_specialties",
   "tier1.competence",
   "tier1.terminology",
   "tier1.terminology_item",

@@ -111,6 +111,19 @@ export const SEEN_TODAY = [
   { patientKey: "f01", physician: "doctor", visitType: "mf_chronic" },
 ] as const satisfies readonly { patientKey: string; physician: DemoPhysicianKey; visitType: VisitTypeKey }[];
 
+/**
+ * Telemedicina (#257): Dr. Ana Pop's Teleconsultații. Today's sits in the
+ * slot whose call is open (src/lib/demo/teleconsult.ts keeps it there);
+ * one is booked ahead, one was held yesterday (its journal in the Fișă).
+ */
+export const DEMO_TELECONSULTS = {
+  today: { patientKey: "c01", physician: "owner", visitType: "cardio_tele" },
+  upcoming: { patientKey: "c02", physician: "owner", visitType: "cardio_tele" },
+  held: { patientKey: "c03", physician: "owner", visitType: "cardio_tele" },
+} as const satisfies Record<string, { patientKey: string; physician: DemoPhysicianKey; visitType: VisitTypeKey }>;
+
+export const teleRef = (patientKey: string) => `tele:${patientKey}`;
+
 export type BlueprintAgendaPatient = Omit<AgendaPatient, "dob"> & { dob: number };
 
 /** A scenario patient (#19), re-dated: `dob` a day offset, null when not asked yet. */
@@ -284,8 +297,10 @@ export function buildBlueprint(today: Date): Blueprint {
     rng: prng(`demo-calendar:${now.date}`),
     pastVisits,
     scribe: seenToday.map((s) => ({ patientKey: s.patientKey, physician: s.physician, visitType: s.visitType })),
+    teleconsultNow: DEMO_TELECONSULTS.today,
     previousDay: [
       { ref: draftRef("f06"), patientKey: "f06", physician: "owner", visitType: "cardio_consult", from: "11:00" },
+      { ref: teleRef(DEMO_TELECONSULTS.held.patientKey), ...DEMO_TELECONSULTS.held, from: "15:00" },
       { ref: draftRef("f03"), patientKey: "f03", physician: "doctor", visitType: "mf_chronic", from: "09:00" },
     ],
     upcoming: [
@@ -293,6 +308,8 @@ export function buildBlueprint(today: Date): Blueprint {
       { ref: "upcoming:f06", patientKey: "f06", physician: "owner", visitType: "cardio_stress", minDay: 1, from: "10:00", status: "confirmed" },
       // Control at the end of the sick leave.
       { ref: "upcoming:f05", patientKey: "f05", physician: "doctor", visitType: "mf_consult", minDay: 1, from: "08:00", status: "confirmed" },
+      // A Teleconsultație booked from the portal.
+      { ref: teleRef(DEMO_TELECONSULTS.upcoming.patientKey), ...DEMO_TELECONSULTS.upcoming, minDay: 1, from: "14:00", status: "confirmed" },
     ],
     documented: patients
       .filter((p) => !todayKeys.has(p.key) && !fixedFuture.has(p.key) && !draftKeys.has(p.key))

@@ -1,0 +1,76 @@
+---
+title: Pornirea telemedicinei
+description: Cei opt pași din Organizație › Teleconsultații, de la pornire la apelul de test.
+routes: ["/profile/test-call"]
+audience: [admin, medic]
+---
+
+Aflați cum pornește administratorul telemedicina în cabinet și ce mai trebuie făcut până când pacienții văd „Teleconsultație” în portal.
+
+<InDemo>
+În cabinetul demo, toți pașii sunt deja făcuți pentru Dr. Ana Pop. Dr. Ioana Marin nu e aleasă; o puteți alege dumneavoastră.
+</InDemo>
+
+## Pentru cine
+
+<Rol>Administrator</Rol> pentru pași. Apelul de test îl face fiecare <Rol>Medic</Rol> ales, din contul lui.
+
+## Pași
+
+Deschideți <Meniu>Organizație › Teleconsultații</Meniu>. Tabul arată pașii în ordine, fiecare cu starea lui: **Gata**, **De făcut** sau **Faza B**.
+
+<Pasi>
+  <Pas titlu="Pornirea">
+    Bifați declarația că cabinetul este unitate medicală autorizată, apoi apăsați <Buton>Pornește telemedicina</Buton>. Pornirea e gratuită și nu are nevoie de aprobare.
+  </Pas>
+  <Pas titlu="Specialități eligibile">
+    Teleconsultațiile se pot oferi doar în specialitățile din HG 1133/2022. Lista e a platformei; aici o vedeți, nu o modificați.
+  </Pas>
+  <Pas titlu="Medicii">
+    Porniți comutatorul din dreptul fiecărui medic care oferă teleconsultații. Un medic fără specialitate eligibilă apare gri, cu motivul.
+  </Pas>
+  <Pas titlu="Tipuri video și prețuri">
+    Tipurile video se creează în **Prețuri**, cu bifa „Teleconsultație (video)”, durata și prețul. Apăsați <Buton secundar>Adaugă în Prețuri</Buton> sau <Buton secundar>Modifică în Prețuri</Buton>. O teleconsultație are întotdeauna un preț.
+  </Pas>
+  <Pas titlu="Programul video">
+    Pentru fiecare interval din programul medicului alegeți **La cabinet**, **Video** sau **Ambele**. Pacienții văd orele video doar în intervalele marcate așa.
+  </Pas>
+  <Pas titlu="Textele pentru pacient">
+    Completați **Contactul cabinetului** și **Suport tehnic**: apar în informațiile pe care pacientul le citește înainte de programare. Verificați previzualizarea, apoi apăsați <Buton>Confirm textele</Buton>.
+  </Pas>
+  <Pas titlu="Apelul de test">
+    Fiecare medic ales face o dată un apel de test, cu un pacient simulat. Medicul deschide <Buton secundar>Deschide apelul de test</Buton>, primește pacientul de test și apasă <Buton>Testul a reușit</Buton>.
+  </Pas>
+  <Pas titlu="Plata online">
+    Conectarea contului Stripe al cabinetului vine într-o etapă următoare (**Faza B**).
+  </Pas>
+</Pasi>
+
+<Ecran id="telemedicina/pornirea" alt="Tabul Teleconsultații din Organizație, cu pașii de pregătire">
+  <Marcaj tinta="pas-pornire" nr={1} eticheta="Pornirea: cine a pornit și când." />
+  <Marcaj tinta="pas-medici" nr={3} eticheta="Medicii care oferă teleconsultații." />
+  <Marcaj tinta="pas-tipuri" nr={4} eticheta="Tipurile video, cu durata și prețul." />
+</Ecran>
+
+## Ce se întâmplă după
+
+- Pacienții văd „Teleconsultație” în portal pentru medicii gata: aleși, cu apelul de test făcut, cu un tip video și cu ore video în program.
+- Mesajul de sub pași spune ce mai lipsește, dacă lipsește ceva.
+- <Buton secundar>Oprește telemedicina</Buton> oprește programările noi. Medicii aleși, programul video și textele rămân, pentru o repornire.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Comutatorul unui medic e gri.">
+    Medicul nu are o specialitate din HG 1133/2022, nu e medic sau e suspendat. Motivul apare sub numele lui. Specialitatea o schimbați din **Membri**.
+  </Intrebare>
+  <Intrebare intrebare="Apelul de test nu pornește camera.">
+    Permiteți camera și microfonul din setările browserului, apoi deschideți din nou apelul de test.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Tipuri de vizită și prețuri](/documentatie/configurare-cabinet/tipuri-de-vizita-si-preturi)
+- [Membri și roluri](/documentatie/configurare-cabinet/membri-si-roluri)
+- [Programarea unei teleconsultații](/documentatie/telemedicina/programarea)
