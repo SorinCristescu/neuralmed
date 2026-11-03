@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, isNull, lt, ne } from "drizzle-orm";
 
 import { callWindow } from "@/features/telemedicine/call-window";
 import { resetTeleconsultSession } from "@/features/telemedicine/server/session-reset";
@@ -8,7 +8,7 @@ import type { PracticeContext } from "@/lib/auth/context";
 import { formatAppTime, fromAppTime } from "@/lib/datetime";
 import { db1 } from "@/lib/db/tier1/client";
 import { appointments, teleconsultOutcomes } from "@/lib/db/tier1/schema";
-import { demoTeleconsultSlot, GRID_MIN, VIDEO_START } from "@/lib/demo/blueprint/calendar";
+import { demoTeleconsultStarts } from "@/lib/demo/blueprint/calendar";
 import { minutesOf, timeOf } from "@/lib/demo/blueprint/dates";
 import { isDemo } from "@/lib/demo/mode";
 
@@ -50,25 +50,25 @@ export async function keepDemoTeleconsultOpen(ctx: PracticeContext, now: Date = 
 
   const duration = Math.round((moving.endsAt.getTime() - moving.startsAt.getTime()) / 60_000);
   const nowMinute = minutesOf(formatAppTime(now, "HH:mm"));
-  const slot = demoTeleconsultSlot(nowMinute, duration);
-  if (slot === null) return;
-  // The open slot, else the one before it (its call is still open too).
-  for (const start of [slot, slot - GRID_MIN.owner].filter((m) => m >= minutesOf(VIDEO_START))) {
+  const starts = demoTeleconsultStarts(nowMinute, duration);
+  if (starts.length === 0) return;
+  // The doctor's other appointments today: the new hour must not overlap one.
+  const others = await db1
+    .select({ startsAt: appointments.startsAt, endsAt: appointments.endsAt })
+    .from(appointments)
+    .where(
+      and(
+        eq(appointments.physicianId, ctx.memberId),
+        ne(appointments.id, moving.id),
+        ne(appointments.status, "cancelled"),
+        lt(appointments.startsAt, fromAppTime(`${day}T23:59:59.999`)),
+        gt(appointments.endsAt, fromAppTime(`${day}T00:00:00`)),
+      ),
+    );
+  for (const start of starts) {
     const startsAt = fromAppTime(`${day}T${timeOf(start)}:00`);
     const endsAt = new Date(startsAt.getTime() + duration * 60_000);
-    const [busy] = await db1
-      .select({ id: appointments.id })
-      .from(appointments)
-      .where(
-        and(
-          eq(appointments.physicianId, ctx.memberId),
-          ne(appointments.id, moving.id),
-          ne(appointments.status, "cancelled"),
-          lt(appointments.startsAt, endsAt),
-          sql`${appointments.endsAt} > ${startsAt.toISOString()}::timestamptz`,
-        ),
-      )
-      .limit(1);
+    const busy = others.some((o) => o.startsAt < endsAt && o.endsAt > startsAt);
     if (busy) continue;
     try {
       await db1.update(appointments).set({ startsAt, endsAt, updatedAt: now }).where(eq(appointments.id, moving.id));
