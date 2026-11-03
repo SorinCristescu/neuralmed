@@ -29,6 +29,8 @@ import { isDemo } from "@/lib/demo/mode";
 import { getDemoIdentity } from "@/lib/demo/identity";
 import { practiceShellKeys } from "@/lib/practice-shell-keys";
 import { TeleconsultLiveProvider } from "@/components/features/telemedicine/live/TeleconsultLive";
+import { DoctorCallLoader } from "@/components/features/telemedicine/call/DoctorCallLoader";
+import { Suspense } from "react";
 import { telemedicineEnabled } from "@/features/telemedicine/eligibility";
 
 // Navigation is capability-driven, not role-driven, so a member who is both an
@@ -133,7 +135,19 @@ export default async function PracticeLayout({
             {/* Teleconsultații (#253): the live state for Azi and the calendar,
                 and the doctor's chime when a patient waits. Inside the keyed
                 column, so a cabinet switch starts it over. */}
-            {telemedicineEnabled() ? <TeleconsultLiveProvider>{children}</TeleconsultLiveProvider> : children}
+            {/* The page beside the doctor's call dock (?teleconsult=, #253):
+                the dock is here, outside the page's loading boundary, so a
+                navigation inside the Fișa keeps the call (#255). */}
+            <div className="flex min-h-0 flex-1">
+              <div className="flex min-w-0 flex-1 flex-col">
+                {telemedicineEnabled() ? <TeleconsultLiveProvider>{children}</TeleconsultLiveProvider> : children}
+              </div>
+              {telemedicineEnabled() && isPhysician(ctx) && (
+                <Suspense fallback={null}>
+                  <DoctorCallLoader />
+                </Suspense>
+              )}
+            </div>
           </div>
           {/* Ask NeuralMed launcher (TASK-102): physicians only — the server
             action forbids everyone else regardless. Inside the breadcrumb

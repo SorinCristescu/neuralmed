@@ -32,12 +32,23 @@ import {
 import { listTeleconsultLive } from "@/features/telemedicine/server/live";
 import { runWithAuditedPracticeContext } from "@/lib/db/session";
 import { sql } from "drizzle-orm";
-import { recordAcceptance } from "@/features/telemedicine/server/portal";
+import { recordAcceptance, setScribeConsent } from "@/features/telemedicine/server/portal";
+import { startTeleconsultScribe } from "@/features/telemedicine/server/scribe";
 import { passTestCall, testCallStatus } from "@/features/telemedicine/server/test-call";
 import type { PracticeContext } from "@/lib/auth/context";
 import type { PatientPortalContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
-import { appointments, memberAvailability, members, practices, teleconsultOutcomes, teleconsultSessions, visitTypes } from "@/lib/db/tier1/schema";
+import {
+  appointments,
+  formTemplates,
+  formTemplateVersions,
+  memberAvailability,
+  members,
+  practices,
+  teleconsultOutcomes,
+  teleconsultSessions,
+  visitTypes,
+} from "@/lib/db/tier1/schema";
 
 // The call's rules (#253), on the simulated provider (run without
 // WHEREBY_API_KEY): the window, the acceptance, only the appointment's own
@@ -351,5 +362,51 @@ describe("the Teleconsultație call (#253)", () => {
     expect(await chatHead(patient, s.appointmentId)).toEqual({ count: 1, open: false });
     expect(await sendChat(patient, s.appointmentId, { body: "Încă ceva" })).toMatchObject({ ok: false });
     expect((await readChat(patient, s.appointmentId))?.messages).toHaveLength(1);
+  });
+
+  // ── The scribe in the call (#255) ───────────────────────────────────────
+  /** The scribe needs the Professional plan and a note template on the visit type (scribe-capture.test.ts). */
+  async function scribeReady(practiceId: string, appointmentId: string) {
+    await db1.update(practices).set({ subscriptionTier: "professional" }).where(eq(practices.id, practiceId));
+    const [t] = await db1
+      .insert(formTemplates)
+      .values({ practiceId, kind: "clinical_note", name: "Notă teleconsultație", status: "active", currentVersion: 1 })
+      .returning({ id: formTemplates.id });
+    await db1.insert(formTemplateVersions).values({ templateId: t.id, version: 1, schema: { title: "v1", locale: "ro", fields: [] }, publishedAt: new Date() });
+    const [a] = await db1.select({ vt: appointments.visitTypeId }).from(appointments).where(eq(appointments.id, appointmentId));
+    await db1.update(visitTypes).set({ noteTemplateId: t.id }).where(eq(visitTypes.id, a.vt));
+  }
+
+  it("starts the scribe only in the call and only with the patient's consent, which may change until the call", async () => {
+    const s = await setup();
+    await scribeReady(s.practiceId, s.appointmentId);
+    await recordAcceptance(s.patient, { appointmentId: s.appointmentId, patientId: s.patientId, infoVersion: TELECONSULT_INFO_VERSION, scribeConsent: false });
+    await patientCallAccess(s.patient, s.appointmentId);
+    expect(await doctorCallAccess(s.ctx, s.appointmentId)).toMatchObject({ ok: true, scribeConsent: false, patientId: s.patientId });
+    expect(await startTeleconsultScribe(s.ctx, s.appointmentId)).toMatchObject({ ok: false }); // not admitted yet
+    // The patient allows it before entering.
+    expect(await setScribeConsent(s.patient, { appointmentId: s.appointmentId, patientId: s.patientId, scribeConsent: true })).toEqual({ ok: true });
+    expect(await doctorCallAccess(s.ctx, s.appointmentId)).toMatchObject({ ok: true, scribeConsent: true });
+    await markAdmitted(s.ctx, s.appointmentId);
+    // In the call, the decision stands.
+    expect(await setScribeConsent(s.patient, { appointmentId: s.appointmentId, patientId: s.patientId, scribeConsent: false })).toMatchObject({ ok: false });
+    expect(await startTeleconsultScribe(s.otherCtx, s.appointmentId)).toMatchObject({ ok: false });
+    const started = await startTeleconsultScribe(s.ctx, s.appointmentId);
+    if (!started.ok) throw new Error(JSON.stringify(started.error));
+    const [visit] = await runWithAuditedPracticeContext(s.ctx, { action: "visit.read" }, async (tx) =>
+      (await tx.execute(sql`select setting, appointment_id, status from tier2.visits where id = ${started.visitId}`)) as unknown as {
+        setting: string;
+        appointment_id: string;
+        status: string;
+      }[],
+    );
+    expect(visit).toEqual({ setting: "telemedicine", appointment_id: s.appointmentId, status: "in_progress" });
+  });
+
+  it("refuses the scribe when the patient did not consent", async () => {
+    const s = await inCall();
+    await scribeReady(s.practiceId, s.appointmentId);
+    await markAdmitted(s.ctx, s.appointmentId);
+    expect(await startTeleconsultScribe(s.ctx, s.appointmentId)).toMatchObject({ ok: false, error: { code: "CONSENT_MISSING" } });
   });
 });

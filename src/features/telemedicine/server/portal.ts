@@ -10,7 +10,7 @@ import {
   type PatientPortalContext,
 } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
-import { appointments, specialty, teleconsultOutcomes } from "@/lib/db/tier1/schema";
+import { appointments, specialty, teleconsultOutcomes, teleconsultSessions } from "@/lib/db/tier1/schema";
 import type { Outcome } from "@/features/telemedicine/outcome";
 import { myReportState, type MyReport } from "@/features/telemedicine/server/reports";
 import { parseTelemedicineTexts } from "@/features/telemedicine/setup";
@@ -116,6 +116,45 @@ export async function recordAcceptance(
         on conflict (appointment_id) do nothing
       `);
       return true;
+    },
+    undefined,
+    { patientId: input.patientId },
+  ).catch(() => null);
+  return written ? { ok: true } : { ok: false, message: "Acordul nu s-a putut salva. Reîncercați." };
+}
+
+/**
+ * The patient changes the scribe decision (Q-B3): until the doctor lets them
+ * into the call; after that the scribe may already be listening.
+ */
+export async function setScribeConsent(
+  ctx: PatientPortalContext,
+  input: { appointmentId: string; patientId: string; scribeConsent: boolean },
+): Promise<AcceptanceResult> {
+  const [appt] = await db1
+    .select({ patientRef: appointments.patientRef, modality: appointments.modality, status: appointments.status })
+    .from(appointments)
+    .where(eq(appointments.id, input.appointmentId));
+  if (!appt || appt.patientRef !== input.patientId || appt.modality !== "video") {
+    return { ok: false, message: "Teleconsultația nu a fost găsită." };
+  }
+  const [session] = await db1
+    .select({ admittedAt: teleconsultSessions.admittedAt, endedAt: teleconsultSessions.endedAt })
+    .from(teleconsultSessions)
+    .where(eq(teleconsultSessions.appointmentId, input.appointmentId));
+  if (session?.admittedAt || session?.endedAt || (appt.status !== "booked" && appt.status !== "confirmed")) {
+    return { ok: false, message: "Acordul se poate schimba doar până intrați în apel." };
+  }
+  const written = await runWithAuditedPatientContext(
+    ctx,
+    { action: "teleconsult_acceptance.write", resourceTable: "tier2.teleconsult_acceptances", resourceId: input.appointmentId },
+    async (tx, patient) => {
+      const rows = (await tx.execute(sql`
+        update tier2.teleconsult_acceptances set scribe_consent = ${input.scribeConsent}, scribe_decided_at = now()
+         where appointment_id = ${input.appointmentId} and patient_id = ${patient.id}
+         returning appointment_id
+      `)) as unknown as { appointment_id: string }[];
+      return rows.length > 0;
     },
     undefined,
     { patientId: input.patientId },

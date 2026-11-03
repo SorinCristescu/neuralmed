@@ -6,6 +6,7 @@ import { NMButton } from "@/components/nm/button";
 import { OUTCOME_LABEL, type DoctorOutcome } from "@/features/telemedicine/outcome";
 import { closeTeleconsultation, getCloseJournal, moveTeleconsultation } from "@/features/telemedicine/server/call-actions";
 import { notify } from "@/lib/toast";
+import { useCallAudioInUse } from "@/lib/capture/call-audio";
 
 // Closing a Teleconsultație (#256, T7; the design's «Închiderea apelului»):
 // the journal the Fișa will receive (HG 1133 art. 10) and the way it ended.
@@ -33,6 +34,7 @@ export function CloseSheet({
   const [busy, setBusy] = React.useState(false);
   const [converting, setConverting] = React.useState(false);
   const [reason, setReason] = React.useState("");
+  const scribeOn = useCallAudioInUse();
 
   React.useEffect(() => {
     let live = true;
@@ -70,6 +72,11 @@ export function CloseSheet({
         <p className="font-mono text-[11px] uppercase tracking-[0.04em] text-[#9E9E9E]">Închideți teleconsultația</p>
         <p className="text-xs text-[#C9CBD1]">Se scrie automat în Fișă (HG 1133, art. 10):</p>
       </div>
+      {scribeOn && (
+        <p role="alert" className="border border-warning bg-warning-soft p-2 text-xs text-foreground">
+          Scribe-ul încă înregistrează. Apăsați întâi «Încheie consultația» în Fișă, ca nota să primească tot apelul.
+        </p>
+      )}
       {preview ? (
         <dl className="grid gap-1.5 border border-white/20 p-3 text-xs" data-doc="jurnal-previzualizare">
           {preview.lines.map((l) => (

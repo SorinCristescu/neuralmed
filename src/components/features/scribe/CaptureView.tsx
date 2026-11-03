@@ -32,6 +32,7 @@ import {
   NMDialogTitle,
 } from "@/components/nm/dialog";
 import { notify } from "@/lib/toast";
+import { takeCallAudio, useCallAudioAvailable } from "@/lib/capture/call-audio";
 
 // Capture surface (TASK-034, FR-006, PRD § UI/UX Visit — Capture & Review,
 // capture mode): minimal — recording indicator + elapsed, pause/resume, end,
@@ -152,6 +153,8 @@ export function CaptureView({
   );
 
   const recorderRef = React.useRef<ChunkedRecorder | null>(null);
+  // A Teleconsultație's call is on this page (#255).
+  const teleconsult = useCallAudioAvailable();
   // Failed chunks keep their blob for manual retry; in-flight uploads are
   // awaited before endVisit so the pipeline never misses a closed segment.
   const failedBlobsRef = React.useRef(
@@ -283,10 +286,14 @@ export function CaptureView({
     // Assigned before the await so unmount-during-permission-prompt still
     // reaches the recorder and releases the microphone.
     recorderRef.current = recorder;
+    // A Teleconsultație on this page (#255): record the call's mix (the
+    // doctor's microphone and the patient's voice), not the microphone alone.
+    const call = takeCallAudio();
     try {
-      await recorder.start();
+      await recorder.start(call ? { stream: call.stream, release: call.release } : undefined);
       setPhase(recorder.state === "recording" ? "recording" : "idle");
     } catch (err) {
+      call?.release();
       recorderRef.current = null;
       setPhase("idle");
       notify.error(
@@ -481,9 +488,10 @@ export function CaptureView({
   return (
     <div className="grid gap-6">
       {/* Consent notice (FR-006): shown for the whole capture session. */}
-      <p className="border border-border-muted bg-surface-card p-4 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground">
-        Pacientul are consimțământ activ pentru înregistrare audio. Informați
-        pacientul că această consultație este înregistrată.
+      <p className="border border-border-muted bg-surface-card p-4 font-mono text-[11px] uppercase tracking-[0.04em] text-muted-foreground" data-doc="aviz-inregistrare">
+        {teleconsult
+          ? "Se înregistrează teleconsultația: vocea dumneavoastră și a pacientului, cu acordul dat de pacient în portal. Sunetul se șterge după transcriere."
+          : "Pacientul are consimțământ activ pentru înregistrare audio. Informați pacientul că această consultație este înregistrată."}
       </p>
 
       {showResumeBanner && (

@@ -20,6 +20,7 @@ import { storageAdmin } from "@/lib/storage/client";
 import { writeNoteFields } from "@/features/scribe/server/note-fields";
 import { readVisitPicks } from "@/features/scribe/server/visit-picks";
 import { applyPicks } from "@/features/scribe/medication-picks";
+import { purgeVisitAudio } from "@/features/scribe/server/capture";
 
 // visit.ended → assemble chunks → STT (transcript.ready) → redaction gate →
 // extraction → note_drafts row → draft.ready event (TASK-039, PRD § API —
@@ -404,6 +405,21 @@ export const processVisitRecording = inngest.createFunction(
         "Transcrierea este goală — audio inutilizabil (microfon oprit?). Ascultați înregistrarea și folosiți nota manuală.",
       );
     }
+
+    // A Teleconsultație's audio is not kept (#255, plan T6): the note
+    // stands on the transcript, and the chunks go once the draft is saved.
+    // (In-office recordings stay for playback and recovery.)
+    await step.run("purge-teleconsult-audio", async () => {
+      const [visit] = await runWithAuditedPracticeContext(
+        ctx,
+        { action: "visit.read", resourceTable: "tier2.visits" },
+        async (tx) => (await tx.execute(sql`select setting from tier2.visits where id = ${visitId}`)) as unknown as { setting: string }[],
+      );
+      if (visit?.setting !== "telemedicine") return { purged: false };
+      const result = await purgeVisitAudio(ctx.practiceId, visitId);
+      if ("error" in result) throw new Error(`teleconsult audio purge failed: ${result.error}`);
+      return { purged: true, chunks: result.deletedChunks };
+    });
 
     // 4. Notification seam (FR-030 minimal): IDs only; the dashboard queue
     // reads visits.status, the bell (TASK-043) will consume this event.

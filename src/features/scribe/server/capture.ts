@@ -160,7 +160,18 @@ export async function completeVisitAppointment(
 
 export async function startCaptureForContext(
   ctx: PracticeContext,
-  params: { patientId: string; visitTypeId: string },
+  params: {
+    patientId: string;
+    visitTypeId: string;
+    /**
+     * A Teleconsultație (#255): the visit binds to that appointment, is set
+     * «telemedicine», and the consent is the patient's, given in the portal
+     * for that appointment (tier2.teleconsult_acceptances.scribe_consent),
+     * not the in-office audio_recording one. The caller has checked the
+     * appointment is the doctor's and the call is on.
+     */
+    teleconsultAppointmentId?: string;
+  },
 ): Promise<StartCaptureResult> {
   // The AI scribe is a professional+ feature, and it's off in read-only grace
   // (TASK-065). Gate before any work — the UI hides it, this is the backstop.
@@ -188,10 +199,8 @@ export async function startCaptureForContext(
   );
   if ("error" in resolved) return { ok: false, error: resolved.error };
 
-  const appointmentId = await resolveAppointmentId(
-    ctx.practiceId,
-    params.patientId,
-  );
+  const teleconsult = params.teleconsultAppointmentId ?? null;
+  const appointmentId = teleconsult ?? (await resolveAppointmentId(ctx.practiceId, params.patientId));
 
   try {
     const result = await runWithAuditedPracticeContext(
@@ -206,21 +215,32 @@ export async function startCaptureForContext(
         // consent row so a concurrent revokeConsent UPDATE waits until this
         // capture commits — at READ COMMITTED a bare SELECT would let a
         // racing revoke slip between check and INSERT.
-        const consent = (await tx.execute(sql`
-          select id from tier2.consents
-          where patient_id = ${params.patientId}
-            and kind = 'audio_recording' and revoked_at is null
-          limit 1
-          for share
-        `)) as unknown as { id: string }[];
+        // A Teleconsultație: the consent given remotely, for this appointment
+        // (Q-B3). The patient may change it only until the doctor lets them
+        // in, and the scribe starts only in the call, so no lock is needed
+        // (and FOR SHARE would apply the portal-only UPDATE policy).
+        const consent = teleconsult
+          ? ((await tx.execute(sql`
+              select appointment_id as id from tier2.teleconsult_acceptances
+              where appointment_id = ${teleconsult} and patient_id = ${params.patientId}
+                and scribe_consent
+            `)) as unknown as { id: string }[])
+          : ((await tx.execute(sql`
+              select id from tier2.consents
+              where patient_id = ${params.patientId}
+                and kind = 'audio_recording' and revoked_at is null
+              limit 1
+              for share
+            `)) as unknown as { id: string }[]);
         if (consent.length === 0) return null;
 
         const [visit] = (await tx.execute(sql`
           insert into tier2.visits
             (practice_id, physician_id, patient_id, note_template_version_id,
-             appointment_id, status, started_at)
+             appointment_id, status, started_at, setting)
           values (${ctx.practiceId}, ${ctx.memberId}, ${params.patientId},
-                  ${resolved.versionId}, ${appointmentId}, 'in_progress', now())
+                  ${resolved.versionId}, ${appointmentId}, 'in_progress', now(),
+                  ${teleconsult ? "telemedicine" : "office"})
           returning id
         `)) as unknown as { id: string }[];
 
@@ -239,7 +259,9 @@ export async function startCaptureForContext(
     if (!result) {
       return failure(
         "CONSENT_MISSING",
-        "Pacientul nu are consimțământ de înregistrare audio — colectați-l din fișa pacientului.",
+        teleconsult
+          ? "Pacientul nu și-a dat acordul în portal ca asistentul AI să asculte teleconsultația."
+          : "Pacientul nu are consimțământ de înregistrare audio — colectați-l din fișa pacientului.",
       );
     }
     return { ok: true, ...result };
@@ -562,7 +584,7 @@ export async function abortVisitForContext(
 // Deletes every uploaded chunk of a visit from storage. Callers have already
 // removed the recording row in a committed transaction, so no new chunk can
 // be signed for upload (createChunkUploadUrlForContext needs that row).
-async function purgeVisitAudio(
+export async function purgeVisitAudio(
   practiceId: string,
   visitId: string,
 ): Promise<{ deletedChunks: number } | { error: string }> {

@@ -9,7 +9,7 @@ import { isQuickMessage, quickMessageText } from "@/features/telemedicine/live";
 import { getAcceptance } from "@/features/telemedicine/server/portal";
 import type { PracticeContext } from "@/lib/auth/context";
 import { isDemo } from "@/lib/demo/mode";
-import type { PatientPortalContext } from "@/lib/db/session";
+import { runWithAuditedPracticeContext, type PatientPortalContext } from "@/lib/db/session";
 import { db1 } from "@/lib/db/tier1/client";
 import { appointments, members, teleconsultSessions } from "@/lib/db/tier1/schema";
 import { createMeeting, deleteMeeting, wherebyConfigured } from "@/lib/video/whereby";
@@ -108,6 +108,22 @@ export async function patientCallAccess(
   };
 }
 
+/** The patient's name and whether they allowed the scribe (Q-B3), read on the cabinet's side for the call panel. */
+async function patientForCall(ctx: PracticeContext, appointmentId: string, patientId: string): Promise<{ name: string; scribeConsent: boolean }> {
+  const rows = await runWithAuditedPracticeContext(
+    ctx,
+    { action: "teleconsult_acceptance.read", resourceTable: "tier2.teleconsult_acceptances", patientId },
+    async (tx) =>
+      (await tx.execute(sql`
+        select p.full_name,
+               coalesce((select a.scribe_consent from tier2.teleconsult_acceptances a
+                          where a.appointment_id = ${appointmentId} and a.patient_id = p.id), false) as scribe_consent
+          from tier2.patients p where p.id = ${patientId}
+      `)) as unknown as { full_name: string; scribe_consent: boolean }[],
+  );
+  return { name: rows[0]?.full_name ?? "Pacient", scribeConsent: rows[0]?.scribe_consent === true };
+}
+
 export type DoctorCallAccess =
   | {
       ok: true;
@@ -119,6 +135,10 @@ export type DoctorCallAccess =
       physicianName: string;
       identityVerifiedAt: string | null;
       admittedAt: string | null;
+      patientId: string;
+      patientName: string;
+      /** The patient allowed the scribe in the portal (Q-B3). */
+      scribeConsent: boolean;
     }
   | { ok: false; reason: CallRefusal | "not_your_patient" };
 
@@ -133,6 +153,7 @@ export async function doctorCallAccess(
       id: appointments.id,
       practiceId: appointments.practiceId,
       physicianId: appointments.physicianId,
+      patientRef: appointments.patientRef,
       modality: appointments.modality,
       status: appointments.status,
       startsAt: appointments.startsAt,
@@ -151,6 +172,7 @@ export async function doctorCallAccess(
   if (window !== "open") return { ok: false, reason: window };
   const session = await ensureSession(appt);
   if (session.endedAt) return { ok: false, reason: "ended" };
+  const patient = await patientForCall(ctx, appt.id, appt.patientRef).catch(() => ({ name: "Pacient", scribeConsent: false }));
   await db1
     .update(teleconsultSessions)
     .set({ doctorJoinedAt: sql`coalesce(${teleconsultSessions.doctorJoinedAt}, now())` })
@@ -165,6 +187,9 @@ export async function doctorCallAccess(
     physicianName: appt.physicianName,
     identityVerifiedAt: session.identityVerifiedAt?.toISOString() ?? null,
     admittedAt: session.admittedAt?.toISOString() ?? null,
+    patientId: appt.patientRef,
+    patientName: patient.name,
+    scribeConsent: patient.scribeConsent,
   };
 }
 
