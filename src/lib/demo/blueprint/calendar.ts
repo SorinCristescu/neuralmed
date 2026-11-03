@@ -460,6 +460,20 @@ const VIDEO_STEP = GRID_MIN.owner;
 const lastVideoStart = (duration: number) => minutesOf(VIDEO_END) - duration;
 
 /**
+ * Every start in the video hours whose call is open at `nowMinute`, best
+ * first: the grid slot, the one before it, then any 5-minute start (a busy
+ * cabinet hour leaves gaps off the grid, 15:50 after a 20-minute visit).
+ */
+export function demoTeleconsultStarts(nowMinute: number, duration: number): number[] {
+  const open = (m: number) =>
+    m >= minutesOf(VIDEO_START) && m <= lastVideoStart(duration) && m - JOIN_OPENS <= nowMinute && nowMinute < m + duration + JOIN_CLOSES;
+  const grid = demoTeleconsultSlot(nowMinute, duration);
+  const out = grid === null ? [] : [grid, grid - VIDEO_STEP];
+  for (let m = Math.floor((nowMinute + JOIN_OPENS) / 5) * 5; m > nowMinute - duration - JOIN_CLOSES; m -= 5) out.push(m);
+  return [...new Set(out)].filter(open);
+}
+
+/**
  * The start, on the 30-minute grid of the video hours, of a Teleconsultație
  * whose call is open at `nowMinute` (it opens 10 minutes before the start);
  * null outside the video hours.

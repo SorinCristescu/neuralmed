@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { isValidCnp } from "@/lib/cnp";
 import { blueprintIcd10Codes, buildBlueprint, SCRIBE_CASES, SEEN_TODAY, type Blueprint } from "@/lib/demo/blueprint";
 import { addDays, bucharestNow, instantOf, minutesOf, shiftText } from "@/lib/demo/blueprint/dates";
-import { demoTeleconsultSlot, refKey } from "@/lib/demo/blueprint/calendar";
+import { demoTeleconsultSlot, demoTeleconsultStarts, refKey } from "@/lib/demo/blueprint/calendar";
 import { DEMO_TELECONSULTS, teleRef } from "@/lib/demo/blueprint";
 import { callWindow } from "@/features/telemedicine/call-window";
 import { DEMO_ICD10 } from "@/lib/demo/blueprint/icd10";
@@ -215,6 +215,21 @@ describe("demo blueprint", () => {
     expect(demoTeleconsultSlot(minutesOf("18:50"), 30)).toBe(minutesOf("18:30"));
     expect(demoTeleconsultSlot(minutesOf("19:25"), 30)).toBe(minutesOf("18:30"));
     expect(demoTeleconsultSlot(minutesOf("19:30"), 30)).toBeNull();
+  });
+
+  it("offers every start with an open call, the grid first, then the gaps off it", () => {
+    const at = (t: string) => minutesOf(t);
+    const starts = demoTeleconsultStarts(at("15:48"), 30);
+    expect(starts.slice(0, 2)).toEqual([at("15:30"), at("15:00")]);
+    expect(starts).toContain(at("15:50")); // after a 15:30–15:50 visit
+    expect(starts).toContain(at("14:50"));
+    expect(starts).not.toContain(at("14:45")); // its call closed at 15:45
+    expect(starts).not.toContain(at("16:00")); // opens at 15:50
+    for (const m of starts) {
+      expect(callWindow({ startsAt: new Date(m * 60_000), endsAt: new Date((m + 30) * 60_000) }, new Date(at("15:48") * 60_000))).toBe("open");
+    }
+    expect(demoTeleconsultStarts(at("07:00"), 30)).toEqual([]);
+    expect(demoTeleconsultStarts(at("19:40"), 30)).toEqual([]);
   });
 
   it("fills a working day to about half", () => {
