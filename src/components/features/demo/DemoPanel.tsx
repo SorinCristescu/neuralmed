@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { NMButton } from "@/components/nm/button";
@@ -10,7 +11,7 @@ import {
   switchDemoPersona,
   type DemoPanelData,
 } from "@/features/demo/server/actions";
-import { DEMO_PERSONAS, type DemoPersonaKey } from "@/lib/demo/personas";
+import { DEMO_PATIENT, DEMO_PERSONAS, type DemoVisitorPersona } from "@/lib/demo/personas";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -34,7 +35,7 @@ export function DemoPanel() {
     };
   }, []);
 
-  function choose(key: DemoPersonaKey) {
+  function choose(key: DemoVisitorPersona) {
     startTransition(async () => {
       const r = await switchDemoPersona(key);
       if (!r.ok) {
@@ -42,8 +43,9 @@ export function DemoPanel() {
         return;
       }
       setData((d) => (d ? { ...d, active: key } : d));
-      // Every persona can see this page: stay here.
-      router.refresh();
+      // The Pacient lives in the portal (#95); every cabinet persona can see this page: stay here.
+      if (key === DEMO_PATIENT.key) router.push("/portal");
+      else router.refresh();
     });
   }
 
@@ -101,6 +103,43 @@ export function DemoPanel() {
             </li>
           ))}
         </ul>
+        <div className="flex flex-col gap-2 border border-border-muted p-4 sm:flex-row sm:items-center sm:justify-between" data-doc="persoana-pacient">
+          <div className="grid gap-1">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-medium">{DEMO_PATIENT.displayName}</span>
+              <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-faint">{DEMO_PATIENT.label}</span>
+            </div>
+            <p className="text-sm text-muted-foreground">{DEMO_PATIENT.summary}</p>
+          </div>
+          <NMButton
+            size="sm"
+            variant="ghost"
+            disabled={pending}
+            onClick={() => choose(DEMO_PATIENT.key)}
+            className="w-fit shrink-0"
+            hint="Deschide portalul pacientului; reveniți cu «Înapoi la cabinet»"
+          >
+            Deschide portalul
+          </NMButton>
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-3 border border-border-muted bg-card p-6 sm:flex-row sm:items-center sm:justify-between" data-doc="emailuri-pacienti">
+        <div className="grid gap-1">
+          <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
+            Emailuri către pacienți
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Ce primesc pacienții de la cabinetul demo: confirmări, mutări, mementouri, formulare. Adresele din datele demo sunt
+            fictive, așa că emailurile lor apar doar aici.
+          </p>
+        </div>
+        <Link
+          href="/demo-cabinet/emailuri"
+          className="w-fit shrink-0 border border-border px-3 py-2 font-mono text-xs uppercase tracking-[0.04em] hover:bg-surface-card"
+        >
+          Deschide căsuța
+        </Link>
       </section>
 
       {/* The scribe is a doctor's tool: a physician persona gets the recordings of its own scribe patients. */}

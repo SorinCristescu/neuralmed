@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CalendarDays, ChevronRight } from "lucide-react";
 
 import type { PortalAppointment } from "@/features/portal/server/appointments";
+import { JOIN_CLOSES_AFTER_MINUTES } from "@/features/telemedicine/call-window";
 import type { PortalPerson } from "@/features/portal/server/practices";
 import { formatAppTime } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
@@ -208,8 +209,10 @@ export const STATUS: Record<PortalAppointment["status"], { label: string; tone: 
   cancelled: { label: "Anulată", tone: "danger" },
 };
 
+/** Still ahead, or a Teleconsultație whose way in is still open (30 minutes past its end). */
 export const isUpcoming = (a: PortalAppointment, now = Date.now()) =>
-  (a.status === "booked" || a.status === "confirmed") && new Date(a.endsAt).getTime() >= now;
+  (a.status === "booked" || a.status === "confirmed") &&
+  new Date(a.endsAt).getTime() + (a.modality === "video" ? JOIN_CLOSES_AFTER_MINUTES * 60_000 : 0) >= now;
 
 /** A Programare in a list; it opens the Programare, with its buttons (#86). */
 export function AppointmentCard({ a, people, showPerson = true }: { a: PortalAppointment; people: PortalPerson[]; showPerson?: boolean }) {

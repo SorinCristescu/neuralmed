@@ -12,11 +12,14 @@ import { db1 } from "@/lib/db/tier1/client";
 import { members, practices } from "@/lib/db/tier1/schema";
 import { readDemoPhones } from "@/lib/demo/identity";
 import {
+  DEMO_PATIENT,
+  DEMO_PERSONA_BACK_COOKIE,
   DEMO_PERSONA_COOKIE,
   DEMO_PHONE_COOKIE,
+  isDemoPatientKey,
   personaByKey,
   splitPersonaName,
-  type DemoPersonaKey,
+  type DemoVisitorPersona,
 } from "@/lib/demo/personas";
 import { recordingsFor } from "@/lib/demo/recordings";
 import { DEMO_BLUEPRINT_PREFIX, DEMO_BUCKET } from "@/lib/demo/storage";
@@ -27,20 +30,36 @@ import { SCRIBE_CASES } from "@/lib/demo/blueprint";
 // Demo cabinet controls (docs/plans/cabinet-demo.md §Step 4–5). Every action
 // refuses outside the demo deployment.
 
-const personaSchema = z.enum(["owner", "doctor", "assistant", "reception", "admin"]);
+const personaSchema = z.enum(["owner", "doctor", "assistant", "reception", "admin", "patient"]);
 
-export async function switchDemoPersona(persona: DemoPersonaKey) {
+const PERSONA_COOKIE_OPTIONS = {
+  httpOnly: true,
+  sameSite: "lax" as const,
+  secure: process.env.NODE_ENV === "production",
+  path: "/",
+  maxAge: 60 * 60 * 24 * 30,
+};
+
+/** A cabinet persona, or the Pacient (#95): the visitor goes to the portal then. */
+export async function switchDemoPersona(persona: DemoVisitorPersona) {
   if (!isDemo()) return { ok: false as const, error: "Disponibil doar în cabinetul demo." };
   const parsed = personaSchema.safeParse(persona);
   if (!parsed.success) return { ok: false as const, error: "Rol necunoscut." };
   const jar = await cookies();
-  jar.set(DEMO_PERSONA_COOKIE, parsed.data, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 30,
-  });
+  // Remember the cabinet persona, for «Înapoi la cabinet» in the portal.
+  const current = jar.get(DEMO_PERSONA_COOKIE)?.value;
+  if (isDemoPatientKey(parsed.data) && !isDemoPatientKey(current)) {
+    jar.set(DEMO_PERSONA_BACK_COOKIE, personaByKey(current).key, PERSONA_COOKIE_OPTIONS);
+  }
+  jar.set(DEMO_PERSONA_COOKIE, parsed.data, PERSONA_COOKIE_OPTIONS);
+  return { ok: true as const };
+}
+
+/** «Înapoi la cabinet» from the portal: the cabinet persona the visitor came from. */
+export async function leaveDemoPatient() {
+  if (!isDemo()) return { ok: false as const, error: "Disponibil doar în cabinetul demo." };
+  const jar = await cookies();
+  jar.set(DEMO_PERSONA_COOKIE, personaByKey(jar.get(DEMO_PERSONA_BACK_COOKIE)?.value).key, PERSONA_COOKIE_OPTIONS);
   return { ok: true as const };
 }
 
@@ -103,7 +122,7 @@ export async function resetDemoCabinet() {
 
 export type DemoPanelData = {
   cabinetName: string;
-  active: DemoPersonaKey;
+  active: DemoVisitorPersona;
   recordings: {
     slug: string;
     title: string;
@@ -120,7 +139,9 @@ export async function getDemoPanel(): Promise<DemoPanelData | null> {
   const owner = await demoOwnerKey();
   if (!owner) return null;
   const jar = await cookies();
-  const active = personaByKey(jar.get(DEMO_PERSONA_COOKIE)?.value).key;
+  const cookie = jar.get(DEMO_PERSONA_COOKIE)?.value;
+  if (isDemoPatientKey(cookie)) return { cabinetName: owner.label, active: DEMO_PATIENT.key, recordings: [] };
+  const active = personaByKey(cookie).key;
   // The scribe is a doctor's tool: recordings only for a doctor persona.
   const ctx = await getDemoPracticeContext();
   if (ctx.clinicalRole !== "physician") {

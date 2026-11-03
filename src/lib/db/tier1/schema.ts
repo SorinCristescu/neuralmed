@@ -1653,6 +1653,29 @@ export const workflowSendLog = tier1.table(
 
 // Jurnalul emailurilor (0114, ticket #68): one row per e-mail to a Pacient,
 // written by the one patient sender. The recipient is masked; no content.
+// Demo (0150, #95): the simulated inbox of the demo's Pacienți. Written only
+// on the demo deployment (src/lib/demo/mailbox.ts).
+export const demoMailbox = tier1.table(
+  "demo_mailbox",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    practiceId: uuid("practice_id")
+      .notNull()
+      .references(() => practices.id, { onDelete: "cascade" }),
+    kind: varchar("kind", { length: 40 }).notNull(),
+    recipient: varchar("recipient", { length: 320 }).notNull(),
+    subject: text("subject").notNull(),
+    html: text("html"),
+    text: text("text").notNull(),
+    outcome: varchar("outcome", { length: 10 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("demo_mailbox_practice_idx").on(t.practiceId, t.createdAt),
+    check("demo_mailbox_outcome_check", sql`${t.outcome} IN ('sent','failed','skipped')`),
+  ],
+);
+
 export const patientEmailLog = tier1.table(
   "patient_email_log",
   {
