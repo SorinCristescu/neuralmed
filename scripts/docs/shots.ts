@@ -14,6 +14,7 @@ import { PRIMII_PASI } from "./ecrane/primii-pasi";
 import { PROGRAMARI } from "./ecrane/programari";
 import { RAPOARTE } from "./ecrane/rapoarte";
 import { RECEPTIE_SI_TABLETE } from "./ecrane/receptie-si-tablete";
+import { TELEMEDICINA } from "./ecrane/telemedicina";
 import type { ShotDef } from "./ecrane/types";
 
 export type { Persona, ShotDef } from "./ecrane/types";
@@ -24,6 +25,7 @@ export const SHOTS: ShotDef[] = [
   ...PROGRAMARI,
   ...PACIENTI,
   ...CONSULTATIA,
+  ...TELEMEDICINA,
   ...DOCUMENTE,
   ...FORMULARE,
   ...RECEPTIE_SI_TABLETE,

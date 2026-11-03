@@ -1,0 +1,75 @@
+---
+title: Apelul
+description: Cum primiți pacientul din sala de așteptare, îi confirmați identitatea și vorbiți cu el, cu Fișa alături.
+routes: []
+audience: [medic]
+---
+
+Aflați cum intrați în apel, primiți pacientul și lucrați în Fișă în timpul teleconsultației.
+
+<InDemo>
+Pacientul din apel e simulat: vedeți o filmare în buclă, iar camera dumneavoastră apare doar la dumneavoastră. Teleconsultația de azi a Dr. Ana Pop are apelul deschis oricând deschideți <Meniu>Azi</Meniu>, între 08:00 și 19:00.
+</InDemo>
+
+## Pentru cine
+
+<Rol>Medic</Rol>: doar medicul programării intră în apel.
+
+## Înainte să începeți
+
+- Ați făcut apelul de test: vedeți [Pornirea telemedicinei](/documentatie/telemedicina/pornirea).
+- Browserul are acces la cameră și la microfon.
+
+## Pași
+
+<Pasi>
+  <Pas titlu="Deschideți teleconsultația">
+    În <Meniu>Azi</Meniu>, apăsați <Buton>Intră în apel</Buton> pe rândul teleconsultației. Butonul apare cu 10 minute înainte de oră. Când pacientul intră în sala de așteptare, primiți un sunet și o notificare, din orice pagină.
+  </Pas>
+  <Pas titlu="Intrați în apel">
+    Fișa pacientului se deschide, cu panoul teleconsultației în dreapta. Apăsați <Buton>Intră în apel</Buton>. Până intrați, îi puteți trimite pacientului un mesaj rapid, de exemplu „Întârzii 5 minute.”.
+  </Pas>
+  <Pas titlu="Primiți pacientul">
+    Când pacientul vă așteaptă, apăsați <Buton>Primește</Buton>.
+  </Pas>
+  <Pas titlu="Confirmați identitatea">
+    Rugați pacientul să arate actul de identitate la cameră, apoi apăsați <Buton>Am verificat actul</Buton>. Ora verificării intră în jurnal.
+  </Pas>
+  <Pas titlu="Lucrați în Fișă">
+    Apelul rămâne deschis cât navigați în Fișă: analize, tratamente, documente. Sub video sunt mesajele, unde pacientul vă poate trimite poze sau PDF-uri.
+  </Pas>
+</Pasi>
+
+<Ecran id="telemedicina/azi" alt="Azi, cu teleconsultația și butonul Intră în apel">
+  <Sageata tinta="intra-in-apel" eticheta="1. Intră în apel" pozitie="dreapta" />
+</Ecran>
+
+<Ecran id="telemedicina/apel" alt="Panoul apelului lângă Fișă, după ce pacientul a fost primit">
+  <Marcaj tinta="apel" nr={3} eticheta="Apelul: pacientul mare, dumneavoastră în colț." />
+  <Marcaj tinta="confirmare-identitate" nr={4} eticheta="Confirmați identitatea." />
+  <Marcaj tinta="mesaje" nr={5} eticheta="Mesajele și fișierele pacientului." />
+</Ecran>
+
+## Ce se întâmplă după
+
+- Închideți apelul cu <Buton>Închide teleconsultația</Buton>: vedeți [Închiderea și jurnalul](/documentatie/telemedicina/inchiderea-si-jurnalul).
+- Reconectările de o parte sau de alta intră în jurnal ca incidente.
+
+## Probleme frecvente
+
+<Intrebari>
+  <Intrebare intrebare="Apare „Legătura nu s-a refăcut în 60 de secunde”.">
+    Pacientul a pierdut legătura. Apăsați <Buton secundar>Mai aștept</Buton> dacă vă sună că revine, sau <Buton>Închide teleconsultația</Buton> și alegeți cum s-a încheiat.
+  </Intrebare>
+  <Intrebare intrebare="Pacientul nu a intrat.">
+    La 10 minute după ora programării puteți închide teleconsultația cu <Buton secundar>Pacientul nu a venit</Buton>.
+  </Intrebare>
+  <Intrebare intrebare="Nu am putut intra la ora programării.">
+    La 15 minute după oră, fără ca medicul să fi intrat, teleconsultația se închide singură ca **Medicul nu a intrat**, iar pacientul primește un email. Cabinetul îl contactează pentru o oră nouă.
+  </Intrebare>
+</Intrebari>
+
+## Vezi și
+
+- [Scribul în apel](/documentatie/telemedicina/scribe-ul-in-apel)
+- [Închiderea și jurnalul](/documentatie/telemedicina/inchiderea-si-jurnalul)

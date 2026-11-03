@@ -2647,5 +2647,153 @@ export const SHOTS: Record<string, Shot> = {
       "light",
       "dark"
     ]
+  },
+  "telemedicina/apel": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "apel": {
+        "x": 1022,
+        "y": 56,
+        "w": 418,
+        "h": 844
+      },
+      "confirmare-identitate": {
+        "x": 1030,
+        "y": 698,
+        "w": 402,
+        "h": 100
+      },
+      "mesaje": {
+        "x": 1030,
+        "y": 437,
+        "w": 402,
+        "h": 253
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "telemedicina/azi": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "intra-in-apel": {
+        "x": 321,
+        "y": 688,
+        "w": 116,
+        "h": 32
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "telemedicina/calendar": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "filtru-video": {
+        "x": 757,
+        "y": 70,
+        "w": 112,
+        "h": 32
+      },
+      "marcaj-teleconsultatie": {
+        "x": 638,
+        "y": 199,
+        "w": 144,
+        "h": 20
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "telemedicina/inchidere": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "jurnal": {
+        "x": 1034,
+        "y": 117,
+        "w": 394,
+        "h": 146
+      },
+      "incheiata-normal": {
+        "x": 1034,
+        "y": 275,
+        "w": 394,
+        "h": 46
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "telemedicina/jurnal": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "jurnale": {
+        "x": 240,
+        "y": 323,
+        "w": 1168,
+        "h": 95
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "telemedicina/pornirea": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "pas-pornire": {
+        "x": 240,
+        "y": 277,
+        "w": 768,
+        "h": 111
+      },
+      "pas-medici": {
+        "x": 240,
+        "y": 535,
+        "w": 768,
+        "h": 193
+      },
+      "pas-tipuri": {
+        "x": 240,
+        "y": 728,
+        "w": 768,
+        "h": 165
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "telemedicina/scribe": {
+    "width": 1440,
+    "height": 900,
+    "targets": {
+      "scribe-apel": {
+        "x": 1030,
+        "y": 806,
+        "w": 402,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
   }
 };

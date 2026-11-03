@@ -1,0 +1,14 @@
+{
+  "title": "Telemedicina",
+  "icon": "Video",
+  "audience": ["medic", "admin", "receptie", "asistent"],
+  "pages": [
+    "pornirea",
+    "programarea",
+    "apelul",
+    "scribe-ul-in-apel",
+    "inchiderea-si-jurnalul",
+    "nu-s-a-tinut",
+    "ce-vede-pacientul"
+  ]
+}

@@ -75,6 +75,13 @@ import { TELECONSULT_INFO_VERSION } from "@/features/telemedicine/info-text";
 /** Storage prefix of the static demo files (lab reports, issued documents). */
 
 
+/** Organizație › Teleconsultații › Textele pentru pacient, confirmed (#257). */
+const DEMO_TELEMEDICINE_TEXTS = () => ({
+  contact: "Recepția cabinetului, la telefon în programul de lucru, sau prin Mesaje în portal.",
+  support: "Dacă apelul nu pornește, sunați la recepție: vă ajutăm sau mutăm teleconsultația.",
+  confirmedAt: new Date().toISOString(),
+});
+
 type SeededAppointment = { id: string; startsAt: string; endsAt: string; patientRef: string; visitType: string };
 
 export async function seedDemoCabinet(input: {
@@ -158,7 +165,12 @@ export async function seedDemoCabinet(input: {
     // Telemedicina is on (#257): the owner turned it on and passed the test call.
     await tx
       .update(practices)
-      .set({ telemedicineEnabled: true, telemedicineEnabledAt: new Date(), telemedicineEnabledBy: personaClerkId(practiceId, "owner") })
+      .set({
+        telemedicineEnabled: true,
+        telemedicineEnabledAt: new Date(),
+        telemedicineEnabledBy: personaClerkId(practiceId, "owner"),
+        settings: sql`jsonb_set(coalesce(${practices.settings}, '{}'::jsonb), '{telemedicine}', ${JSON.stringify(DEMO_TELEMEDICINE_TEXTS())}::jsonb)`,
+      })
       .where(eq(practices.id, practiceId));
     await tx
       .update(members)
