@@ -20,6 +20,7 @@ import {
 } from "@/lib/auth/capabilities";
 import { getPracticeContext } from "@/lib/auth/context";
 import { isSuperAdmin } from "@/lib/auth/platform-capabilities";
+import { DemoFrameMarker } from "@/components/features/demo/DemoFrameMarker";
 import { DemoIdentityProvider } from "@/components/features/demo/DemoIdentity";
 import { DemoNoAccess, DemoPreparing } from "@/components/features/demo/DemoScreens";
 import { DemoAccessError, DemoPreparingError, demoAccessEnded } from "@/lib/demo/cabinet";
@@ -109,6 +110,7 @@ export default async function PracticeLayout({
         style={isDemo() ? ({ "--sidebar-width": "13rem" } as React.CSSProperties) : undefined}
       >
         <Sidebar caps={caps} badges={{ "/support": supportUnread }} />
+        {isDemo() && <DemoFrameMarker />}
         <BreadcrumbTabProvider>
           {/* Keyed on the practice: switching the cabinet (OrgSwitcher →
               setActive + router.refresh) re-runs the server tree, but React
@@ -157,7 +159,11 @@ export default async function PracticeLayout({
               panel holds the conversation — both belong to ONE cabinet. */}
           {/* Keyed on the member too: a demo persona switch is a new doctor, so the
               chat (and its greeting) starts over. */}
-          {isPhysician(ctx) && <AssistantLauncher key={shellKeys.assistant} />}
+          {isPhysician(ctx) && (
+            <div className="contents" data-demo-frame-hide>
+              <AssistantLauncher key={shellKeys.assistant} />
+            </div>
+          )}
         </BreadcrumbTabProvider>
         {/* Replays offline manual notes on reconnect, from any page (physicians
           only — the server action forbids non-physicians regardless). */}

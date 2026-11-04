@@ -1,7 +1,7 @@
 ---
 title: Configurator demo
 description: Alegeți rolul cu care vedeți aplicația, deschideți portalul ca pacient, citiți emailurile către pacienți, luați înregistrările pentru scrib și resetați cabinetul.
-routes: ["/demo-cabinet", "/demo-cabinet/emailuri"]
+routes: ["/demo-cabinet", "/demo-cabinet/emailuri", "/demo-cabinet/teleconsultatie"]
 ---
 
 **Configurator demo** este singura pagină în plus față de aplicația reală. O găsiți în meniu, sub Documentație, oricare ar fi rolul ales.
@@ -26,9 +26,34 @@ Numele și telefonul rolului ales se pot schimba din **Profil**, ca în aplicaț
 
 Sub echipă este **Vlad Munteanu**, pacientul Dr. Ana Pop. Apăsați <Buton secundar>Deschide portalul</Buton>: vedeți portalul pacientului exact cum îl vede el, cu programările, teleconsultația de azi, Mesajele cu recepția și fișa lui.
 
-- Bara de sus vă amintește că sunteți în demo. Apăsați <Buton secundar>Înapoi la cabinet</Buton> ca să reveniți la rolul de dinainte.
+- Bara de sus vă amintește că sunteți în demo. Apăsați <Buton secundar>Înapoi la cabinet</Buton> ca să reveniți în Configurator demo. Rolul ales în cabinet rămâne același.
 - Ce face Vlad în portal ajunge în cabinet: un Mesaj apare la recepție, o programare făcută de el apare în calendar.
 - Teleconsultația de azi are intrarea deschisă: vedeți verificarea camerei și sala de așteptare, cum le vede pacientul.
+
+## Teleconsultația, din ambele părți
+
+Apăsați <Buton secundar>Deschide</Buton> la **Teleconsultația, din ambele părți**. Pe același ecran vedeți, în stânga, Fișa lui Vlad deschisă de Dr. Ana Pop, cu panoul apelului, iar în dreapta portalul lui Vlad.
+
+<Pasi>
+  <Pas titlu="Vlad intră în sala de așteptare">
+    În dreapta, apăsați <Buton>Intră în sala de așteptare</Buton>. În stânga, Dr. Ana Pop primește notificarea că pacientul așteaptă.
+  </Pas>
+  <Pas titlu="Dr. Ana Pop îl primește">
+    În stânga, apăsați <Buton>Intră în apel</Buton>, apoi <Buton>Primește</Buton>. Apelul pornește în ambele părți.
+  </Pas>
+  <Pas titlu="Vorbiți și scrieți">
+    Mesajele scrise într-o parte apar în cealaltă. Închideți teleconsultația din stânga, ca un medic.
+  </Pas>
+</Pasi>
+
+<Ecran id="demo/teleconsultatie-ambele-parti" alt="Teleconsultația pe același ecran: Dr. Ana Pop în stânga, Vlad Munteanu în dreapta, în apel">
+  <Marcaj tinta="ecran-impartit" nr={2} eticheta="Medicul în stânga, pacientul în dreapta." />
+  <Sageata tinta="deschide-pe-telefon" eticheta="Partea lui Vlad pe telefon" pozitie="jos" />
+</Ecran>
+
+- <Buton secundar>Deschide pe telefon</Buton> arată un cod QR: scanați-l și partea lui Vlad pornește pe telefonul dumneavoastră, direct la verificarea camerei. Codul merge o singură dată, în 5 minute. <Buton secundar>Pacientul înapoi pe ecran</Buton> îl aduce înapoi.
+- Apelul e simulat: fiecare parte își vede propria cameră și o filmare a celeilalte.
+- Teleconsultația lui Vlad are intrarea deschisă oricând deschideți pagina, la orice oră. Dacă ați închis-o, apăsați <Buton>Pregătește o teleconsultație acum</Buton>.
 - Profilul lui Vlad nu se modifică în demo, iar notificările push nu sunt disponibile.
 
 ## Emailuri către pacienți

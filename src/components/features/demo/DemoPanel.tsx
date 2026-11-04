@@ -11,13 +11,16 @@ import {
   switchDemoPersona,
   type DemoPanelData,
 } from "@/features/demo/server/actions";
-import { DEMO_PATIENT, DEMO_PERSONAS, type DemoVisitorPersona } from "@/lib/demo/personas";
+import { DEMO_PATIENT, DEMO_PERSONAS, type DemoPersonaKey } from "@/lib/demo/personas";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 // The Demo page (docs/plans/cabinet-demo.md §Step 4, §Step 7).
 // Who you are in the demo, the scribe recordings, and a clean reset.
 // Fetched on mount; the (practice) column remounts per cabinet (AGENTS.md).
+
+const LINK_BUTTON =
+  "w-fit shrink-0 border border-border px-3 py-2 font-mono text-xs uppercase tracking-[0.04em] hover:bg-surface-card";
 
 export function DemoPanel() {
   const router = useRouter();
@@ -35,7 +38,7 @@ export function DemoPanel() {
     };
   }, []);
 
-  function choose(key: DemoVisitorPersona) {
+  function choose(key: DemoPersonaKey) {
     startTransition(async () => {
       const r = await switchDemoPersona(key);
       if (!r.ok) {
@@ -43,9 +46,8 @@ export function DemoPanel() {
         return;
       }
       setData((d) => (d ? { ...d, active: key } : d));
-      // The Pacient lives in the portal (#95); every cabinet persona can see this page: stay here.
-      if (key === DEMO_PATIENT.key) router.push("/portal");
-      else router.refresh();
+      // Every persona can see this page: stay here.
+      router.refresh();
     });
   }
 
@@ -111,17 +113,25 @@ export function DemoPanel() {
             </div>
             <p className="text-sm text-muted-foreground">{DEMO_PATIENT.summary}</p>
           </div>
-          <NMButton
-            size="sm"
-            variant="ghost"
-            disabled={pending}
-            onClick={() => choose(DEMO_PATIENT.key)}
-            className="w-fit shrink-0"
-            hint="Deschide portalul pacientului; reveniți cu «Înapoi la cabinet»"
-          >
+<Link href="/portal" className={LINK_BUTTON} data-doc="deschide-portalul">
             Deschide portalul
-          </NMButton>
+          </Link>
         </div>
+      </section>
+
+      <section className="flex flex-col gap-3 border border-border-muted bg-card p-6 sm:flex-row sm:items-center sm:justify-between" data-doc="teleconsultatie-ambele-parti">
+        <div className="grid gap-1">
+          <h2 className="font-mono text-xs font-medium uppercase tracking-[0.04em] text-muted-foreground">
+            Teleconsultația, din ambele părți
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Dr. Ana Pop și Vlad Munteanu pe același ecran: Vlad intră în sala de așteptare, medicul îl primește, apelul
+            pornește. Partea lui Vlad se poate deschide și pe telefon, cu un cod QR. Apelul e simulat.
+          </p>
+        </div>
+        <Link href="/demo-cabinet/teleconsultatie" className={LINK_BUTTON}>
+          Deschide
+        </Link>
       </section>
 
       <section className="flex flex-col gap-3 border border-border-muted bg-card p-6 sm:flex-row sm:items-center sm:justify-between" data-doc="emailuri-pacienti">
@@ -134,10 +144,7 @@ export function DemoPanel() {
             fictive, așa că emailurile lor apar doar aici.
           </p>
         </div>
-        <Link
-          href="/demo-cabinet/emailuri"
-          className="w-fit shrink-0 border border-border px-3 py-2 font-mono text-xs uppercase tracking-[0.04em] hover:bg-surface-card"
-        >
+        <Link href="/demo-cabinet/emailuri" className={LINK_BUTTON}>
           Deschide căsuța
         </Link>
       </section>

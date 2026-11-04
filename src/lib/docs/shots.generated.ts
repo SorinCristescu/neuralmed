@@ -840,6 +840,28 @@ export const SHOTS: Record<string, Shot> = {
       "dark"
     ]
   },
+  "demo/teleconsultatie-ambele-parti": {
+    "width": 1600,
+    "height": 1000,
+    "targets": {
+      "ecran-impartit": {
+        "x": 232,
+        "y": 192,
+        "w": 1344,
+        "h": 784
+      },
+      "deschide-pe-telefon": {
+        "x": 232,
+        "y": 142,
+        "w": 204,
+        "h": 34
+      }
+    },
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
   "documente/buton-emite": {
     "width": 1440,
     "height": 900,

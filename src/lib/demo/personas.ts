@@ -93,12 +93,11 @@ export const DEMO_PERSONAS: readonly DemoPersona[] = [
 export const DEFAULT_PERSONA: DemoPersonaKey = "owner";
 
 /**
- * The sixth way to see the demo (#95): as a Pacient, in the portal. Not a
- * Membru: the portal reads the seeded patient's Cont de pacient
- * (demoPatientClerkId), the cabinet personas stay as they are.
+ * The demo's Pacient (#95): the portal on the demo is his. Not a Membru: the
+ * portal reads the seeded patient's Cont de pacient (demoPatientClerkId), the
+ * cabinet personas stay as they are.
  */
 export const DEMO_PATIENT = {
-  key: "patient",
   /** Vlad Munteanu: Dr. Ana Pop's patient, with today's Teleconsultație. */
   patientKey: "c01",
   displayName: "Vlad Munteanu",
@@ -107,13 +106,6 @@ export const DEMO_PATIENT = {
   summary:
     "Vlad Munteanu, pacientul Dr. Ana Pop, în portal: programările, teleconsultația de azi, Mesajele cu recepția și fișa lui.",
 } as const;
-
-/** What the visitor sees the demo as: a cabinet persona or the Pacient. */
-export type DemoVisitorPersona = DemoPersonaKey | typeof DEMO_PATIENT.key;
-
-export function isDemoPatientKey(key: string | undefined | null): boolean {
-  return key === DEMO_PATIENT.key;
-}
 
 export function personaByKey(key: string | undefined | null): DemoPersona {
   return DEMO_PERSONAS.find((p) => p.key === key) ?? DEMO_PERSONAS[0];
@@ -133,8 +125,6 @@ export function demoPatientClerkId(practiceId: string, patientKey: string): stri
 }
 
 export const DEMO_PERSONA_COOKIE = "nm_demo_persona";
-/** The cabinet persona to go back to from the Pacient. */
-export const DEMO_PERSONA_BACK_COOKIE = "nm_demo_persona_back";
 /** Per-viewer contact phone edits on the persona's Profil page. */
 export const DEMO_PHONE_COOKIE = "nm_demo_phones";
 

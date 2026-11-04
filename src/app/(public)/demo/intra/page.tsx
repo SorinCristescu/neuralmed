@@ -7,7 +7,7 @@ import { LoaderCircle } from "lucide-react";
 
 import { BrandLock } from "@/components/brand/brand-lock";
 import { nmButtonVariants } from "@/components/nm/button";
-import { demoLandingPath } from "@/lib/demo/entry";
+import { demoLandingPath, demoNextPath } from "@/lib/demo/entry";
 import { DEMO_PROSPECT_COOKIE } from "@/lib/demo/prospect-cookie";
 
 // Demo deployment: the way in from the real app. On *.vercel.app the two
@@ -49,6 +49,9 @@ export default function DemoSignIn() {
       return;
     }
     started.current = true;
+    // «Deschide pe telefon» (#294) goes straight to the Teleconsultație: no
+    // first-visit welcome on the way (src/proxy.ts).
+    if (demoNextPath(hash)) document.cookie = "nm_demo_welcomed=1; Max-Age=31536000; Path=/; SameSite=Lax";
     // Staff and cabinet members entering here are not prospects (any more).
     document.cookie =
       hash.get("p") === "1"

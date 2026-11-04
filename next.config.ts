@@ -39,7 +39,8 @@ const nextConfig: NextConfig = {
   },
   // The camera and the microphone serve this site only (#253): the scribe,
   // the tablet's QR scanner and the Teleconsultație call run in our own page
-  // (the Whereby SDK is not an iframe); no embedded frame may ask for them.
+  // (the Whereby SDK is not an iframe); no frame of another site may ask for
+  // them. Our own frames may: the demo's split Teleconsultație (#294).
   async headers() {
     return [
       {
