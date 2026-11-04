@@ -5,6 +5,7 @@ import { ASISTENT_AI } from "./ecrane/asistent-ai";
 import { COMUNICARE } from "./ecrane/comunicare-cu-pacientii";
 import { CONFIGURARE_CABINET } from "./ecrane/configurare-cabinet";
 import { CONSULTATIA } from "./ecrane/consultatia";
+import { DEMO } from "./ecrane/demo";
 import { DOCUMENTE } from "./ecrane/documente";
 import { FORMULARE } from "./ecrane/formulare";
 import { INTREBARI_FRECVENTE } from "./ecrane/intrebari-frecvente";
@@ -35,6 +36,7 @@ export const SHOTS: ShotDef[] = [
   ...CONFIGURARE_CABINET,
   ...PLATFORMA,
   ...INTREBARI_FRECVENTE,
+  ...DEMO,
 ];
 
 export function shotById(id: string): ShotDef | undefined {

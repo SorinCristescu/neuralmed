@@ -1,9 +1,8 @@
 import { currentUser } from "@clerk/nextjs/server";
-import { redirect } from "next/navigation";
 
 import { DemoPortalBar } from "@/components/features/demo/DemoPortalBar";
 import { isDemo } from "@/lib/demo/mode";
-import { isDemoPatient } from "@/lib/demo/patient";
+import { keepDemoPatientTeleconsultOpen } from "@/lib/demo/patient";
 import { DEMO_PATIENT } from "@/lib/demo/personas";
 
 import { PortalShell } from "@/components/features/portal/shell/PortalShell";
@@ -30,10 +29,10 @@ export const metadata = {
 // BreadcrumbTrailContext, TooltipProvider) is inherited here.
 
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
-  // The demo shows the portal as its Pacient persona only (#95); a cabinet
-  // persona picks it in Configurator demo.
+  // The demo's portal is always its Pacient's (#95, #294), his Teleconsultație
+  // of the day kept in an open call.
   const demo = isDemo();
-  if (demo && !(await isDemoPatient())) redirect("/demo-cabinet");
+  if (demo) await keepDemoPatientTeleconsultOpen().catch(() => undefined);
   const user = demo ? null : await currentUser();
   const email = demo ? DEMO_PATIENT.email : (user?.emailAddresses.find((e) => e.id === user.primaryEmailAddressId)?.emailAddress ?? null);
   const name = demo ? DEMO_PATIENT.displayName : [user?.firstName, user?.lastName].filter(Boolean).join(" ") || email || "Contul meu";

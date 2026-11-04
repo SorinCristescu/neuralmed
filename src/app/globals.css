@@ -469,3 +469,11 @@
     animation: none !important;
   }
 }
+
+/* The demo's split Teleconsultație (#294): the cabinet inside a frame of its
+   own site drops the menu and the assistant button (DemoFrameMarker). */
+html[data-demo-frame] [data-slot="sidebar-gap"],
+html[data-demo-frame] [data-slot="sidebar-container"],
+html[data-demo-frame] [data-demo-frame-hide] {
+  display: none !important;
+}
